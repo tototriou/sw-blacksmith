@@ -22,9 +22,10 @@ emplacements · antiques (`SetFilter`, `SlotFilter`, `AncientFilter`), puis
   reçoivent l'intitulé « Runes », comme leurs voisins « Sets » et « Slot »
   (c'est celui que leur donne l'Optimisation).
 - **Le symbole d'un set** est doré (`runeSetIconFilter`, `effects.ts`), dans
-  la recette du thème : doré clair en Forge, or foncé en Cendre et en Atelier.
+  la recette du thème : doré clair en Forge ; en Cendre et en Atelier, le même
+  doré cerné d'un liseré bronze qui le détache du fond clair.
   Quand le set est actif, il contraste un cran de plus avec son fond (plus
-  clair en Forge, plus foncé en clair) — sauf **à la souris** : posé sur
+  clair en Forge, or et liseré plus soutenus en clair) — sauf **à la souris** : posé sur
   l'aplat de braise, il prend le doré clair du repos de Forge dans tous les
   thèmes (accentué sur l'orange plein, le contraste agresserait l'œil). Au
   doigt, l'actif garde un fond doux et le doré accentué.

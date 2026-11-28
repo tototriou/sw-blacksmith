@@ -170,11 +170,11 @@ export const RARITY_FILTER: Record<number, string> = {
 //
 // ⚠️ La recette vient du THÈME (`--filtre-glyphe-set*`, index.css) : le doré
 // clair qui ressort sur le charbon de Forge ne fait que 1,75 sur une carte
-// claire. En clair, le symbole est un or foncé.
+// claire. En clair, le symbole reste doré et un liseré bronze le détache.
 //
 // `accentue` : l'entrée porte l'emphase (état actif d'un filtre) — le symbole
-// contraste un cran de plus avec son fond : plus clair en Forge, plus foncé en
-// clair.
+// contraste un cran de plus avec son fond : plus clair en Forge ; en clair, un
+// or et un liseré plus soutenus.
 // `surAplat` : le symbole est posé sur un aplat de braise
 // (`ACTIF_FILTRE_LG`, filtre de sets à la souris), le même orange dans tous
 // les thèmes. Il y garde le doré clair du repos de Forge, quel que soit le

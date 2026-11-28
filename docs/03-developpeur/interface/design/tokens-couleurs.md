@@ -63,12 +63,15 @@ Tailwind : ils se lisent par `var()`.
 
 | Jeton | Forge | Cendre et Atelier | Rôle |
 |---|---|---|---|
-| `--filtre-glyphe-set` | doré clair (8,3 sur son bouton) | or foncé (3,4 sur son bouton) | Le symbole au repos |
-| `--filtre-glyphe-set-accentue` | un cran plus clair | un cran plus foncé | L'entrée porte l'emphase : un cran de contraste en plus avec son fond |
+| `--filtre-glyphe-set` | doré clair (8,3 sur son bouton) | le même doré, plus saturé, cerné d'un **liseré bronze** (6,9 sur son bouton) | Le symbole au repos |
+| `--filtre-glyphe-set-accentue` | un cran plus clair | or et liseré un cran plus soutenus | L'entrée porte l'emphase : un cran de contraste en plus avec son fond |
 | `--filtre-glyphe-set-aplat` | le doré du repos | le doré du repos **de Forge** | Le symbole posé sur un aplat de braise, le même orange dans tous les thèmes |
 
-⚠️ Le doré clair de Forge ne fait que 1,7 sur une carte claire : un symbole de
-set n'emprunte jamais la recette d'un autre thème, sauf sur l'aplat de braise.
+⚠️ Le doré clair de Forge ne fait que 1,7 sur une carte claire, et un or foncé
+est terne : ce n'est plus du doré. En clair, **le symbole reste doré et c'est
+son liseré qui porte le contraste**, comme le contour des runes dans le jeu
+(un `drop-shadow` en fin de filtre). Un symbole de set n'emprunte jamais la
+recette d'un autre thème, sauf sur l'aplat de braise.
 
 ### Paliers des résumés du compte
 

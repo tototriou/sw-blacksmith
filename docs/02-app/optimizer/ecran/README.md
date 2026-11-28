@@ -199,7 +199,7 @@ statistiques principales imposées sont des `Pastille` au téléphone, un
 set recherché. La grille de sets à ajouter est en `BoutonIcone cadre`, ses
 symboles colorisés par le **filtre doré partagé** `runeSetIconFilter`
 (effects.ts) — le même que les barres de filtre par set (`SetFilter`). Sa
-recette vient du thème (doré clair en Forge, or foncé en clair), pour que
+recette vient du thème (doré clair en Forge, doré cerné d'un liseré bronze en clair), pour que
 l'icône ressorte partout au lieu de se fondre, en clair, dans le panneau.
 
 ⚠️ **Largeur de l'écran — pleine largeur.** Jamais une colonne bornée

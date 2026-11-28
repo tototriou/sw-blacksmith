@@ -201,12 +201,13 @@
   --star-aplat: 203 159 0;
   /* Filtre doré des symboles de set (`runeSetIconFilter`, lib/effects.ts) : au
      repos, accentué, puis posé sur un aplat de braise. Le doré clair de Forge
-     ne fait que 1.75 sur une carte claire : en clair, le symbole est un or
-     foncé, plus saturé et plus chaud pour ne pas virer au kaki, et l'accentué
-     est plus FONCÉ encore (en Forge, plus clair). Sur l'aplat de braise, le
-     même orange partout, il garde le doré clair de Forge. */
-  --filtre-glyphe-set: sepia(1) saturate(8) hue-rotate(-25deg) brightness(0.65) contrast(1.1);
-  --filtre-glyphe-set-accentue: sepia(1) saturate(8) hue-rotate(-25deg) brightness(0.55) contrast(1.1);
+     ne fait que 1.75 sur une carte claire, et foncé il vire au kaki. En clair,
+     le symbole reste DORÉ (un or plus saturé, à peine plus soutenu) et c'est un
+     liseré bronze, celui des runes du jeu, qui le détache du fond ; accentué,
+     l'or et le liseré sont plus soutenus (en Forge, le doré est plus clair).
+     Sur l'aplat de braise, le même orange partout, il garde le doré de Forge. */
+  --filtre-glyphe-set: sepia(1) saturate(5) hue-rotate(-14deg) brightness(0.88) contrast(1.1) drop-shadow(0 0 0.5px rgb(122 74 0)) drop-shadow(0 0 0.5px rgb(122 74 0));
+  --filtre-glyphe-set-accentue: sepia(1) saturate(6) hue-rotate(-16deg) brightness(0.82) contrast(1.1) drop-shadow(0 0 0.6px rgb(104 60 0)) drop-shadow(0 0 0.6px rgb(104 60 0));
   --filtre-glyphe-set-aplat: sepia(1) saturate(3.2) hue-rotate(-12deg) brightness(0.95) contrast(1.05);
 
   /* Le CRISTAL du logo : deux facettes,
