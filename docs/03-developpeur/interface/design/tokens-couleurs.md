@@ -56,6 +56,20 @@ thème (4,85 au pire en Cendre comme en Atelier). Le contour du monstre affiché
 | `star` | `#c9a227` | `#8c6d0e` | `#8c6d0e` | Le laiton : étoiles, maxima d'efficience |
 | `star-aplat` | `#c9a227` | `#cb9f00` | `#cb9f00` | Le laiton en APLAT : piste et curseur d'un interrupteur, barre. Jamais du texte |
 
+**Symboles de sets** (`runeSetIconFilter`, `effects.ts`) : les PNG du jeu sont
+ramenés à une seule teinte dorée par un filtre CSS, dont la **recette vient du
+thème**. Ce ne sont pas des couleurs mais des filtres entiers, donc hors de
+Tailwind : ils se lisent par `var()`.
+
+| Jeton | Forge | Cendre et Atelier | Rôle |
+|---|---|---|---|
+| `--filtre-glyphe-set` | doré clair (8,3 sur son bouton) | or foncé (3,4 sur son bouton) | Le symbole au repos |
+| `--filtre-glyphe-set-accentue` | un cran plus clair | un cran plus foncé | L'entrée porte l'emphase : un cran de contraste en plus avec son fond |
+| `--filtre-glyphe-set-aplat` | le doré du repos | le doré du repos **de Forge** | Le symbole posé sur un aplat de braise, le même orange dans tous les thèmes |
+
+⚠️ Le doré clair de Forge ne fait que 1,7 sur une carte claire : un symbole de
+set n'emprunte jamais la recette d'un autre thème, sauf sur l'aplat de braise.
+
 ### Paliers des résumés du compte
 
 | Token | Forge (sombre) | Cendre et Atelier : texte | Cendre et Atelier : `-aplat` | Rôle |

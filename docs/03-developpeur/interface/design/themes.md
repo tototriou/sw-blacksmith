@@ -65,6 +65,10 @@ Cendre n'inverse pas Forge : il en reprend la **famille de teintes** et la
   d'interrupteur : chacune a son jeton `-aplat`, dans sa teinte de Forge et au
   contraste de la braise vive (voir « Paliers des résumés du compte » dans
   [tokens-couleurs.md](tokens-couleurs.md)).
+- **Un symbole de set à la recette de son thème.** Le doré clair qui ressort
+  sur le charbon s'efface sur une carte claire : en clair, le filtre donne un
+  or foncé (voir « Symboles de sets » dans
+  [tokens-couleurs.md](tokens-couleurs.md)).
 
 ### Ce que les deux clairs partagent
 

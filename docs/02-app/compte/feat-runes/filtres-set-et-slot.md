@@ -21,11 +21,13 @@ emplacements · antiques (`SetFilter`, `SlotFilter`, `AncientFilter`), puis
   « Effacer les filtres » est à la même hauteur (32 px), et les antiques
   reçoivent l'intitulé « Runes », comme leurs voisins « Sets » et « Slot »
   (c'est celui que leur donne l'Optimisation).
-- **Le symbole d'un set** est doré (`runeSetIconFilter`, `effects.ts`),
-  éclairci quand le set est actif — sauf **à la souris** : posé sur l'aplat
-  de braise, il garde le doré du repos (éclairci sur l'orange plein, le
-  contraste agresserait l'œil). Au doigt, l'actif garde un fond doux et le doré
-  éclairci.
+- **Le symbole d'un set** est doré (`runeSetIconFilter`, `effects.ts`), dans
+  la recette du thème : doré clair en Forge, or foncé en Cendre et en Atelier.
+  Quand le set est actif, il contraste un cran de plus avec son fond (plus
+  clair en Forge, plus foncé en clair) — sauf **à la souris** : posé sur
+  l'aplat de braise, il prend le doré clair du repos de Forge dans tous les
+  thèmes (accentué sur l'orange plein, le contraste agresserait l'œil). Au
+  doigt, l'actif garde un fond doux et le doré accentué.
 - « Effacer les filtres » remet tous les sets, tous les emplacements et
   toutes les runes. Il est **toujours affiché**, désactivé quand rien n'est
   filtré (« Aucun filtre posé »).

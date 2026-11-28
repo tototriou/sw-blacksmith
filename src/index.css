@@ -199,6 +199,15 @@
      Forge, au poids de la braise vive : 2.00 sur `panel2`, 2.43 sur `panel`.
      ⚠️ Jamais du texte. */
   --star-aplat: 203 159 0;
+  /* Filtre doré des symboles de set (`runeSetIconFilter`, lib/effects.ts) : au
+     repos, accentué, puis posé sur un aplat de braise. Le doré clair de Forge
+     ne fait que 1.75 sur une carte claire : en clair, le symbole est un or
+     foncé, plus saturé et plus chaud pour ne pas virer au kaki, et l'accentué
+     est plus FONCÉ encore (en Forge, plus clair). Sur l'aplat de braise, le
+     même orange partout, il garde le doré clair de Forge. */
+  --filtre-glyphe-set: sepia(1) saturate(8) hue-rotate(-25deg) brightness(0.65) contrast(1.1);
+  --filtre-glyphe-set-accentue: sepia(1) saturate(8) hue-rotate(-25deg) brightness(0.55) contrast(1.1);
+  --filtre-glyphe-set-aplat: sepia(1) saturate(3.2) hue-rotate(-12deg) brightness(0.95) contrast(1.05);
 
   /* Le CRISTAL du logo : deux facettes,
      la gauche plus claire que la droite, comme l'identité du mainteneur. Aucun
@@ -449,6 +458,9 @@
 
   /* Le laiton de la toile : 5.75 au pire. */
   --forge-star: 201 162 39;
+  /* Symboles de set : le doré d'origine, un cran plus clair quand il est accentué. */
+  --forge-filtre-glyphe-set: sepia(1) saturate(3.2) hue-rotate(-12deg) brightness(0.95) contrast(1.05);
+  --forge-filtre-glyphe-set-accentue: sepia(1) saturate(3.2) hue-rotate(-12deg) brightness(1.15) contrast(1.05);
   --forge-logo-cristal: 255 122 26;
   --forge-logo-cristal-clair: 255 154 77;
 
@@ -526,6 +538,9 @@
     --el-unknown-soft: var(--forge-el-unknown-soft);
     --star: var(--forge-star);
     --star-aplat: var(--forge-star);
+    --filtre-glyphe-set: var(--forge-filtre-glyphe-set);
+    --filtre-glyphe-set-accentue: var(--forge-filtre-glyphe-set-accentue);
+    --filtre-glyphe-set-aplat: var(--forge-filtre-glyphe-set);
     --logo-cristal: var(--forge-logo-cristal);
     --logo-cristal-clair: var(--forge-logo-cristal-clair);
     --pal-1: var(--forge-pal-1);
@@ -601,6 +616,9 @@
   --el-unknown-soft: var(--forge-el-unknown-soft);
   --star: var(--forge-star);
   --star-aplat: var(--forge-star);
+  --filtre-glyphe-set: var(--forge-filtre-glyphe-set);
+  --filtre-glyphe-set-accentue: var(--forge-filtre-glyphe-set-accentue);
+  --filtre-glyphe-set-aplat: var(--forge-filtre-glyphe-set);
   --logo-cristal: var(--forge-logo-cristal);
   --logo-cristal-clair: var(--forge-logo-cristal-clair);
   --pal-1: var(--forge-pal-1);

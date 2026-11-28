@@ -198,9 +198,9 @@ statistiques principales imposées sont des `Pastille` au téléphone, un
 `SelecteurMultiple` par slot au bureau, qui sert aussi de champ fermé au
 set recherché. La grille de sets à ajouter est en `BoutonIcone cadre`, ses
 symboles colorisés par le **filtre doré partagé** `runeSetIconFilter`
-(effects.ts) — le même que les barres de filtre par set (`SetFilter`), pour
-que l'icône ressorte sur les deux thèmes au lieu de se fondre, en clair,
-dans le panneau.
+(effects.ts) — le même que les barres de filtre par set (`SetFilter`). Sa
+recette vient du thème (doré clair en Forge, or foncé en clair), pour que
+l'icône ressorte partout au lieu de se fondre, en clair, dans le panneau.
 
 ⚠️ **Largeur de l'écran — pleine largeur.** Jamais une colonne bornée
 (768 px) : ~2 000 px de réglages s'empileraient à faire défiler sur un écran

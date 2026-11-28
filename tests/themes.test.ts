@@ -148,6 +148,18 @@ export function testThemesContrastes() {
     );
   }
   egal(APLATS.map((j) => forge.get(`${j}-aplat`)), APLATS.map((j) => forge.get(j)), 'Forge : un aplat a la valeur de sa couleur de texte');
+  // Le doré des symboles de set : clair sur le charbon, foncé sur une carte
+  // claire ; accentué, il contraste un cran de plus avec son fond. Sur l'aplat
+  // de braise, le même orange partout, c'est le doré de Forge dans les trois thèmes.
+  const eclat = (theme: Jetons, jeton: string) => Number(theme.get(jeton)?.match(/brightness\(([\d.]+)\)/)?.[1]);
+  for (const [nom, theme] of [['Cendre', cendre], ['Atelier', atelier]] as const) {
+    ok(
+      eclat(theme, 'filtre-glyphe-set') < eclat(forge, 'filtre-glyphe-set') && eclat(theme, 'filtre-glyphe-set-accentue') < eclat(theme, 'filtre-glyphe-set'),
+      `${nom} : un symbole de set plus foncé qu’en Forge, et plus foncé encore accentué`,
+    );
+  }
+  ok(eclat(forge, 'filtre-glyphe-set-accentue') > eclat(forge, 'filtre-glyphe-set'), 'Forge : un symbole de set plus clair accentué');
+  egal([cendre, atelier, forge].map((t) => t.get('filtre-glyphe-set-aplat')), Array(3).fill(forge.get('filtre-glyphe-set')), 'sur l’aplat de braise : le doré de Forge dans les trois thèmes');
 }
 
 export function testThemeClairReglage() {

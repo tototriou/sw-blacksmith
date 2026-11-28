@@ -115,10 +115,10 @@ export default function SetFilter({
               {/* ⚠️ Taille selon le POINTEUR : 24 px au doigt (visée du pouce),
                   18 px à la souris — la taille est posée en `style` inline par
                   RuneIcon, donc un `coarse:` en `className` serait ignoré. */}
-              {/* Actif à la souris, sur l'aplat d'accent : le doré du repos,
-                  pas l'éclairci. Au doigt, l'actif garde un fond doux : doré
-                  éclairci. */}
-              <RuneIcon setKey={s.key} size={auDoigt ? 24 : 18} filter={runeSetIconFilter(active && !aLaSouris)} />
+              {/* Actif à la souris, sur l'aplat d'accent : le doré clair de
+                  Forge dans tous les thèmes, pas l'accentué. Au doigt, l'actif
+                  garde un fond doux : doré accentué. */}
+              <RuneIcon setKey={s.key} size={auDoigt ? 24 : 18} filter={runeSetIconFilter(active && !aLaSouris, active && aLaSouris)} />
             </button>
           );
         })}
