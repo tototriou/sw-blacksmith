@@ -63,7 +63,7 @@ Tailwind : ils se lisent par `var()`.
 
 | Jeton | Forge | Cendre et Atelier | Rôle |
 |---|---|---|---|
-| `--filtre-glyphe-set` | doré clair (8,3 sur son bouton) | le même doré, plus saturé, cerné d'un **liseré bronze** (6,9 sur son bouton) | Le symbole au repos |
+| `--filtre-glyphe-set` | doré clair (8,3 sur son bouton) | le même doré, plus saturé, cerné d'un **fin liseré bronze** (4,7 sur son bouton) | Le symbole au repos |
 | `--filtre-glyphe-set-accentue` | un cran plus clair | or et liseré un cran plus soutenus | L'entrée porte l'emphase : un cran de contraste en plus avec son fond |
 | `--filtre-glyphe-set-aplat` | le doré du repos | le doré du repos **de Forge** | Le symbole posé sur un aplat de braise, le même orange dans tous les thèmes |
 
