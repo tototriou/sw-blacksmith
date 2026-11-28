@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { selonSupport } from '../lib/bureau';
 import type { Dictionnaire } from '../i18n';
 
-// Thème de l'application : **Forge** (sombre), **Givre** (clair, le défaut)
+// Thème de l'application : **Forge** (sombre), **Cendre** (clair, le défaut)
 // ou **Atelier** (clair, au choix). Voir docs/03-developpeur/interface/.
 //
 // ⚠️ TROIS états, pas un interrupteur. Un binaire clair/sombre force à choisir
@@ -13,7 +13,7 @@ export type ResolvedTheme = 'light' | 'dark';
 // Lequel des deux thèmes clairs s'applique quand le thème appliqué est clair.
 // ⚠️ Un réglage à part, pas un quatrième cran du choix ci-dessus : « Auto »
 // doit pouvoir suivre le système ET retomber sur Atelier en clair.
-export type ThemeClair = 'givre' | 'atelier';
+export type ThemeClair = 'cendre' | 'atelier';
 
 // Les trois choix et leurs textes, dans la langue affichée. ⚠️ Lu à
 // l'affichage : dans l'app de bureau, c'est le thème du système que suit
@@ -30,7 +30,7 @@ export function choixTheme(t: Dictionnaire): { key: ThemeChoice; label: string; 
 // langue ; seule l'aide se traduit.
 export function choixThemeClair(t: Dictionnaire): { key: ThemeClair; label: string; hint: string }[] {
   return [
-    { key: 'givre', label: t.theme.givre, hint: t.theme.givreAide },
+    { key: 'cendre', label: t.theme.cendre, hint: t.theme.cendreAide },
     { key: 'atelier', label: t.theme.atelier, hint: t.theme.atelierAide },
   ];
 }
@@ -52,17 +52,17 @@ function load(): ThemeChoice {
   }
 }
 
-// Toute autre valeur que `atelier` vaut Givre : c'est le défaut, et celui
+// Toute autre valeur que `atelier` vaut Cendre : c'est le défaut, et celui
 // d'un stockage vide ou illisible.
 export function lireThemeClair(valeur: string | null): ThemeClair {
-  return valeur === 'atelier' ? 'atelier' : 'givre';
+  return valeur === 'atelier' ? 'atelier' : 'cendre';
 }
 
 function loadClair(): ThemeClair {
   try {
     return lireThemeClair(localStorage.getItem(CLE_THEME_CLAIR));
   } catch {
-    return 'givre';
+    return 'cendre';
   }
 }
 
@@ -109,8 +109,8 @@ export function useTheme(): ThemeChoice {
   return useSyncExternalStore(subscribe, () => current, () => current);
 }
 
-// Pose l'attribut lu par index.css. Givre est le `:root` nu : on RETIRE
-// l'attribut plutôt que d'écrire `givre`, comme `auto` retire `data-theme`.
+// Pose l'attribut lu par index.css. Cendre est le `:root` nu : on RETIRE
+// l'attribut plutôt que d'écrire `cendre`, comme `auto` retire `data-theme`.
 function applyClair(choix: ThemeClair) {
   const root = document.documentElement;
   if (choix === 'atelier') root.setAttribute('data-theme-clair', 'atelier');

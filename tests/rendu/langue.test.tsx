@@ -81,10 +81,10 @@ export function testRenduLangueParametres() {
   for (const attendu of ['Language', 'Theme', 'Light theme', 'Keep my data', 'Delete everything', 'Account exported on']) {
     ok(texte.includes(attendu), `« ${attendu} »`);
   }
-  // Givre et Atelier sont des noms propres : seuls leurs intitulés d'aide se traduisent.
+  // Cendre et Atelier sont des noms propres : seuls leurs intitulés d'aide se traduisent.
   const choix = enAnglais(() => boutons(reglages()));
   ok(
-    choix.some((b) => b.texte === 'Givre' && b.title === 'Soft greys, white cards') && choix.some((b) => b.texte === 'Atelier' && b.title === 'Warm paper, warm ink'),
+    choix.some((b) => b.texte === 'Cendre' && b.title === 'Pale stone, charcoal ink') && choix.some((b) => b.texte === 'Atelier' && b.title === 'Warm paper, warm ink'),
     'les deux thèmes clairs gardent leur nom, l’aide est en anglais',
   );
   for (const absent of ['Thème', 'Garder mes données', 'Tout supprimer', 'Compte exporté']) {

@@ -200,7 +200,7 @@ fragile. Au démarrage, la page demande au bureau la session choisie
   par `lireTravail` (le miroir d'abord), jamais par `localStorage` seul.
   Le thème et le thème clair, que le script d'`index.html` a déjà posés sur
   `<html>` d'après le stockage d'avant, sont reposés au chargement de
-  `useTheme.ts`. Un fichier sans la clé du thème clair donne Givre, son
+  `useTheme.ts`. Un fichier sans la clé du thème clair donne Cendre, son
   défaut ;
 - **le compte** : écrit dans IndexedDB si la conservation est acceptée
   (effacé si la session n'en a pas), et relu par `App.tsx` depuis
@@ -295,7 +295,7 @@ plus que par la colonne VIT) s'y relit `spd`, sans avertissement, par
   `VERSION_SESSION` (« mets-la à jour pour la charger ») ; un `stockage`
   qui n'est pas un objet ; une valeur de stockage qui n'est pas un texte de
   la forme que son hook relit (`valeurStockageValide` : thème `auto`,
-  `light`, `dark` ; thème clair `givre`, `atelier` ; score `eff`, `score` ; overcap et adversaire `0`, `1` ;
+  `light`, `dark` ; thème clair `cendre`, `atelier` ; score `eff`, `score` ; overcap et adversaire `0`, `1` ;
   le reste du JSON, sauf le texte opaque du point de sauvegarde Optimizer).
 - **Lu, avec un avertissement** : un compte qui ne passe pas `compteValide`
   (schéma périmé) devient `null` ; une équipe qui ne passe pas

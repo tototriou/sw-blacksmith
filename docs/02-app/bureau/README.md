@@ -20,7 +20,7 @@ Electron `44.11.4`, electron-builder `26.15.3`, electron-updater `6.8.9`
   `bureau/preload.ts` avec esbuild en `main.cjs` et `preload.cjs`, dans le
   dossier `dist-bureau` (non suivi) : un fichier chacun, CommonJS, cible `node22`, `electron`
   laissé externe. Il lit dans `src/index.css` les couleurs du clair par défaut et du sombre
-  (`--bg`, `--bar`, `--ink` de Givre, leur première déclaration ;
+  (`--bg`, `--bar`, `--ink` de Cendre, leur première déclaration ;
   `--forge-bg`, `--forge-bar`, `--forge-ink`) et les injecte en `#rrggbb`
   (`__COULEURS_THEMES__`) : la fenêtre s'habille avant que la page soit
   chargée. Atelier n'y figure pas : qui l'a choisi retrouve ses couleurs par

@@ -21,9 +21,9 @@ tout cela ne se voit à l'œil sur un écran calibré.
 `panel2` — c'est `panel2` la plus exigeante : la plus sombre des trois en
 clair, la plus claire en sombre.
 
-**Les trois thèmes comptent.** Un jeton commun à Givre et à Atelier (la braise,
-les éléments, le laiton, les séries) se mesure sur les surfaces de chacun : le
-blanc de Givre lui donne plus de contraste que le papier d'Atelier. Les seuils
+**Les trois thèmes comptent.** Un jeton commun à Cendre et à Atelier (la braise,
+les éléments, le laiton, les séries) se mesure sur les surfaces de chacun : la
+pierre de Cendre et le papier d'Atelier ne lui donnent pas le même contraste. Les seuils
 de ce tableau sont vérifiés sur les trois thèmes par
 `node tests/run.mjs themes`.
 
@@ -55,11 +55,11 @@ libellés courts et gras, pas du texte courant. Même tolérance pour les palier
 du résumé de compte et pour le laiton (`star`).
 **La règle** : 4,5 sur `panel`, rien de plus.
 
-| Jeton | Givre : `panel` / `bg` / `panel2` | Atelier : `panel` / `bg` / `panel2` |
+| Jeton | Cendre : `panel` / `bg` / `panel2` | Atelier : `panel` / `bg` / `panel2` |
 |-------|-----------------------------------|-------------------------------------|
-| Vent | 4,63 / 4,35 / 3,98 | 4,56 / 4,08 / 3,74 |
-| Lumière | 5,29 / 4,97 / 4,55 | 5,21 / 4,66 / 4,27 |
-| `star` | 4,87 / 4,58 / 4,19 | 4,79 / 4,29 / 3,93 |
+| Vent | 4,56 / 4,14 / 3,76 | 4,56 / 4,08 / 3,74 |
+| Lumière | 5,21 / 4,73 / 4,29 | 5,21 / 4,66 / 4,27 |
+| `star` | 4,79 / 4,36 / 3,95 | 4,79 / 4,29 / 3,93 |
 
 ### Les trois surfaces se distinguent deux à deux
 
@@ -67,18 +67,18 @@ du résumé de compte et pour le laiton (`star`).
 barre) et de surface posée sur `bg`. Il lui faut donc un écart perceptible avec
 les deux — ni confondu avec le blanc, ni avec le fond de page.
 
-| Paire | Forge | Givre | Atelier |
+| Paire | Forge | Cendre | Atelier |
 |-------|-------|-------|---------|
-| `panel2` / `panel` | 1,15 | 1,16 | 1,22 |
-| `panel2` / `bg` | 1,31 | **1,09** | **1,09** |
-| `panel` / `bg` | 1,14 | **1,06** | **1,12** |
+| `panel2` / `panel` | 1,15 | 1,21 | 1,22 |
+| `panel2` / `bg` | 1,31 | **1,10** | **1,09** |
+| `panel` / `bg` | 1,14 | **1,10** | **1,12** |
 
 L'écart `panel2` / `panel` est tenu : à 1,08, le détail d'une rune « semblerait
 n'avoir aucun fond ».
 ⚠️ En clair, `panel2` ne se distingue presque pas de `bg` : une surface
 `panel2` posée directement sur la page est séparée par sa BORDURE, pas par son
-fond. De même, une carte `panel` ne se détache du fond qu'à 1,06 en Givre (une
-carte blanche sur une page gris-bleu très pâle) et 1,12 en Atelier (un papier
+fond. De même, une carte `panel` ne se détache du fond qu'à 1,10 en Cendre (une
+carte blanc chaud sur une pierre claire) et 1,12 en Atelier (un papier
 clair sur un papier chaud) : c'est son contour qui la dessine.
 
 ### Raretés : deux couleurs, deux usages
@@ -94,8 +94,8 @@ par rareté, parce qu'elles servent à deux choses :
 ⚠️ Utiliser `color` comme couleur de texte est le bug qu'il faut éviter : le vert
 magique `#7cf0a6` sur fond blanc est illisible.
 
-⚠️ **`border` et `border-soft` sont volontairement sous 3,0** (en Givre
-`border` 1,30 à 1,51, `border-soft` 1,10 à 1,28 ; en Atelier 1,50 à 1,83 et
+⚠️ **`border` et `border-soft` sont volontairement sous 3,0** (en Cendre
+`border` 1,32 à 1,61, `border-soft` 1,10 à 1,33 ; en Atelier 1,50 à 1,83 et
 1,13 à 1,37 ; en Forge 1,86 à 2,44 et 1,18 à 1,54 — `border-soft` pour les
 cadres, `border` un cran plus marquée pour qu'on voie où taper). Ce
 seuil vaut pour un contour qui *porte une information* — un champ de saisie, un
@@ -105,8 +105,8 @@ une carte, c'est sa surface (`panel` sur `bg`), pas son trait.
 
 ### Une seule source par thème
 
-Givre est le `:root` nu ; Atelier ne redéfinit, dans son bloc, que les jetons
-qui diffèrent de Givre ([themes.md](themes.md), « Trois blocs, un ordre »).
+Cendre est le `:root` nu ; Atelier ne redéfinit, dans son bloc, que les jetons
+qui diffèrent de Cendre ([themes.md](themes.md), « Trois blocs, un ordre »).
 Les valeurs de Forge vivent dans des variables `--forge-*` déclarées **une fois**,
 que les deux déclencheurs (media query et `[data-theme="dark"]`) se contentent de
 référencer.

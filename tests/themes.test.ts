@@ -1,4 +1,4 @@
-// Les trois thèmes (docs/03-developpeur/interface/design/themes.md) : Givre,
+// Les trois thèmes (docs/03-developpeur/interface/design/themes.md) : Cendre,
 // le clair par défaut ; Atelier, le clair au choix ; Forge, le sombre.
 //
 // Les jetons se lisent dans la feuille elle-même : une couleur n'existe nulle
@@ -36,12 +36,12 @@ const VALEURS_FORGE = corps('\n:root {', 1);
 const FORGE_SYSTEME = corps("\n  :root:not([data-theme='light']) {");
 const FORGE_FORCE = corps("\n:root[data-theme='dark'] {");
 
-const givre = jetons(RACINE.texte);
-const atelier = new Map([...givre, ...jetons(ATELIER.texte)]);
+const cendre = jetons(RACINE.texte);
+const atelier = new Map([...cendre, ...jetons(ATELIER.texte)]);
 // Forge tel qu'il s'applique : chaque jeton que le déclencheur renvoie à sa
 // variable `--forge-*`, résolu.
 const valeursForge = jetons(VALEURS_FORGE.texte);
-const forge = new Map(givre);
+const forge = new Map(cendre);
 for (const [nom, valeur] of jetons(FORGE_FORCE.texte)) {
   const renvoi = valeur.match(/^var\(--(forge-[a-z0-9-]+)\)$/);
   forge.set(nom, renvoi ? (valeursForge.get(renvoi[1]) ?? valeur) : valeur);
@@ -68,12 +68,12 @@ const TEXTE = ['ink', 'ink-dim', 'ink-dimmer', 'accent-lisible', 'good', 'warn',
 const ELEMENTS = ['fire', 'water', 'wind', 'light', 'dark', 'unknown'];
 
 export function testThemesBlocs() {
-  titre('thèmes · Givre par défaut, Atelier au choix, Forge par-dessus');
+  titre('thèmes · Cendre par défaut, Atelier au choix, Forge par-dessus');
 
   const propres = jetons(ATELIER.texte);
   ok(propres.size > 0 && [...propres.values()].every((v) => canaux(v) !== null), 'Atelier ne pose que des couleurs, en canaux');
-  egal([...propres.keys()].filter((nom) => !givre.has(nom)), [], 'Atelier ne redéfinit que des jetons que Givre définit');
-  egal([...propres].filter(([nom, valeur]) => givre.get(nom) === valeur).map(([nom]) => nom), [], 'Atelier ne répète pas une valeur que Givre a déjà');
+  egal([...propres.keys()].filter((nom) => !cendre.has(nom)), [], 'Atelier ne redéfinit que des jetons que Cendre définit');
+  egal([...propres].filter(([nom, valeur]) => cendre.get(nom) === valeur).map(([nom]) => nom), [], 'Atelier ne répète pas une valeur que Cendre a déjà');
 
   // ⚠️ Les trois sélecteurs ont la même spécificité : c'est la place dans la
   // feuille qui fait gagner Forge quand `data-theme-clair="atelier"` reste
@@ -87,13 +87,13 @@ export function testThemesBlocs() {
   // L'application de bureau habille sa fenêtre de la PREMIÈRE déclaration de
   // ces trois jetons (scripts/construire-bureau.mjs) : celle du clair par défaut.
   for (const nom of ['bg', 'bar', 'ink']) {
-    egal(BRUT.match(new RegExp(`--${nom}:\\s*(\\d+ \\d+ \\d+)\\s*;`))?.[1], givre.get(nom), `première déclaration de --${nom} : celle de Givre`);
+    egal(BRUT.match(new RegExp(`--${nom}:\\s*(\\d+ \\d+ \\d+)\\s*;`))?.[1], cendre.get(nom), `première déclaration de --${nom} : celle de Cendre`);
   }
 }
 
 export function testThemesContrastes() {
   titre('thèmes · contrastes tenus par chaque thème');
-  for (const [nom, theme] of [['Givre', givre], ['Atelier', atelier], ['Forge', forge]] as const) {
+  for (const [nom, theme] of [['Cendre', cendre], ['Atelier', atelier], ['Forge', forge]] as const) {
     const sous = (seuil: number, paires: [string, string][]) =>
       paires.filter(([a, b]) => contraste(theme, a, b) < seuil).map(([a, b]) => `${a} sur ${b} : ${contraste(theme, a, b).toFixed(2)}`);
     egal(sous(4.5, TEXTE.flatMap((t) => SURFACES.map((s): [string, string] => [t, s]))), [], `${nom} : le texte tient 4,5 sur les trois surfaces`);
@@ -115,21 +115,25 @@ export function testThemesContrastes() {
     );
     ok(contraste(theme, 'panel2', 'panel') >= 1.1, `${nom} : panel2 se détache de panel (${contraste(theme, 'panel2', 'panel').toFixed(2)})`);
   }
-  // Ce qui fait de Givre un autre thème qu'Atelier : des surfaces sans teinte
-  // chaude (le bleu n'y est jamais sous le rouge), et la même braise en aplat.
+  // Ce qui fait de Cendre un autre thème qu'Atelier : la teinte chaude de Forge
+  // (le rouge n'y est jamais sous le bleu), mais au plus moitié moins de
+  // couleur que le papier d'Atelier — et la même braise en aplat.
+  const teinte = (theme: Jetons, s: string) => {
+    const c = canaux(theme.get(s))!;
+    return c[0] - c[2];
+  };
   for (const s of ['bg', 'bar', 'panel', 'panel2', 'border', 'border-soft']) {
-    const c = canaux(givre.get(s))!;
-    ok(c[2] >= c[0], `Givre : ${s} n’est pas chaud`);
+    ok(teinte(cendre, s) >= 0 && teinte(cendre, s) <= teinte(atelier, s) / 2, `Cendre : ${s} est chaud, et au plus moitié moins teinté qu’en Atelier (${teinte(cendre, s)} pour ${teinte(atelier, s)})`);
   }
-  egal(givre.get('accent'), '255 122 26', 'Givre : la braise vive de l’app');
+  egal(cendre.get('accent'), '255 122 26', 'Cendre : la braise vive de l’app');
   ok(!jetons(ATELIER.texte).has('accent'), 'Atelier garde la même braise vive');
 }
 
 export function testThemeClairReglage() {
   titre('thèmes · le réglage « Thème clair »');
-  egal([null, '', 'givre', 'atelier', 'forge', 'ATELIER'].map(lireThemeClair), ['givre', 'givre', 'givre', 'atelier', 'givre', 'givre'], 'toute valeur autre qu’« atelier » vaut Givre');
-  egal(choixThemeClair(fr).map((c) => [c.key, c.label, c.hint]), [['givre', 'Givre', 'Gris doux, cartes blanches'], ['atelier', 'Atelier', 'Papier chaud, encre chaude']], 'deux choix, Givre en premier');
-  egal(choixThemeClair(en).map((c) => [c.key, c.label, c.hint]), [['givre', 'Givre', 'Soft greys, white cards'], ['atelier', 'Atelier', 'Warm paper, warm ink']], 'en anglais : les mêmes noms, l’aide traduite');
+  egal([null, '', 'cendre', 'atelier', 'forge', 'ATELIER'].map(lireThemeClair), ['cendre', 'cendre', 'cendre', 'atelier', 'cendre', 'cendre'], 'toute valeur autre qu’« atelier » vaut Cendre');
+  egal(choixThemeClair(fr).map((c) => [c.key, c.label, c.hint]), [['cendre', 'Cendre', 'Pierre claire, encre charbon'], ['atelier', 'Atelier', 'Papier chaud, encre chaude']], 'deux choix, Cendre en premier');
+  egal(choixThemeClair(en).map((c) => [c.key, c.label, c.hint]), [['cendre', 'Cendre', 'Pale stone, charcoal ink'], ['atelier', 'Atelier', 'Warm paper, warm ink']], 'en anglais : les mêmes noms, l’aide traduite');
 
   // Le script d'index.html pose l'attribut avant la première peinture, par la
   // même clé et la même valeur que le hook.
@@ -148,8 +152,8 @@ export function testThemeClairReglage() {
   try {
     setThemeClair('atelier');
     egal([mem.get(CLE_THEME_CLAIR), attributs.get('data-theme-clair')], ['atelier', 'atelier'], 'Atelier : écrit, et posé sur la racine');
-    setThemeClair('givre');
-    egal([mem.get(CLE_THEME_CLAIR), attributs.has('data-theme-clair')], ['givre', false], 'Givre : écrit, et l’attribut retiré (le `:root` nu)');
+    setThemeClair('cendre');
+    egal([mem.get(CLE_THEME_CLAIR), attributs.has('data-theme-clair')], ['cendre', false], 'Cendre : écrit, et l’attribut retiré (le `:root` nu)');
   } finally {
     (globalThis as { document?: unknown }).document = avant;
   }

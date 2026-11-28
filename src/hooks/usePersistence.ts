@@ -32,7 +32,7 @@ const CLES_DE_REGLAGE = new Set([
   ANCIENNE_CLE,
   'swblacksmith-rune-metric-v1',
   'swblacksmith-theme-v1',
-  // Givre ou Atelier, pour le thème clair (useTheme.ts).
+  // Cendre ou Atelier, pour le thème clair (useTheme.ts).
   'swblacksmith-theme-clair-v1',
   // La langue de l'interface (useLangue.ts).
   'swblacksmith-langue-v1',

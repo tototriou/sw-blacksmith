@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 /* ==========================================================================
-   Système visuel — trois thèmes : Givre (clair, le défaut), Atelier (clair,
+   Système visuel — trois thèmes : Cendre (clair, le défaut), Atelier (clair,
    au choix) et Forge (sombre).
    Source de vérité : docs/03-developpeur/interface/
    ==========================================================================
@@ -16,7 +16,7 @@
 
    Le thème s'applique par `data-theme` sur <html>, posé AVANT la première
    peinture par le script inline d'index.html. Quatre cas :
-     1. `:root`                         → Givre (clair), le défaut ;
+     1. `:root`                         → Cendre (clair), le défaut ;
      2. `[data-theme-clair="atelier"]`  → Atelier, l'autre thème clair, choisi
                                           dans les Paramètres ;
      3. media dark SANS data-theme      → Forge, quand on suit son OS ;
@@ -27,50 +27,53 @@
    devant Atelier quand le thème appliqué est sombre. */
 
 :root {
-  /* ---- Givre (clair) — le défaut ----
+  /* ---- Cendre (clair) — le défaut ----
      ⚠️ Valeurs MESURÉES au contraste WCAG, pas choisies à l'œil. Seuils :
      4.5 pour le texte, 3.0 pour les bordures et éléments d'interface.
      Voir docs/03-developpeur/interface/ § Contraste. */
-  /* Des gris à peine bleutés, des cartes blanches, la braise en accent.
+  /* Le miroir de Forge : la teinte chaude de ses charbons, presque sans
+     couleur (chroma OKLCH 0.006 sur `bg`, 0.017 en Atelier) — une pierre
+     claire, des cartes blanc chaud, une encre charbon, la braise en accent.
      ⚠️ Les trois surfaces se distinguent deux à deux, mais faiblement
-     (`panel2` / `panel` 1.16, `panel2` / `bg` 1.09, `panel` / `bg` 1.06) :
+     (`panel2` / `panel` 1.21, `panel2` / `bg` 1.10, `panel` / `bg` 1.10) :
      c'est la BORDURE qui sépare une surface posée sur la page. */
-  --bg: 246 248 250;
-  --panel: 255 255 255;
-  --panel2: 235 238 242;
+  --bg: 244 242 238;
+  --panel: 254 253 251;
+  --panel2: 234 231 226;
   /* Bandes d'équipes alternées, indépendantes de la sélection et de l'élément.
-     `ink-dimmer` s'y lit : 4.78 sur la braise douce, 4.60 sur le bleu doux. */
-  --equipe-a: 255 238 222;
-  --equipe-b: 227 238 248;
+     `ink-dimmer` s'y lit : 5.22 sur la braise douce, 4.85 sur le bleu doux. */
+  --equipe-a: 255 236 226;
+  --equipe-b: 222 233 243;
   /* Contour du monstre affiché dans sa bande d'équipe : la teinte de la bande, saturée. */
   --equipe-a-trait: 222 140 80;
   --equipe-b-trait: 96 150 175;
   /* Barres de l'application (barre latérale, barre du haut). Elle vaut
      `panel` : elle se détache du fond de page par sa bordure. */
-  --bar: 255 255 255;
+  --bar: 254 253 251;
   /* `border-soft` (séparateurs, cadres de carte) et `border` (champs, boutons,
-     puces : là où l'on tape). Mesuré : `border` 1.30 à 1.51, `border-soft`
-     1.10 à 1.28. Aucune n'atteint 3:1, le seuil d'un contour porteur de sens :
+     puces : là où l'on tape). Mesuré : `border` 1.32 à 1.61, `border-soft`
+     1.10 à 1.33. Aucune n'atteint 3:1, le seuil d'un contour porteur de sens :
      elles séparent, elles ne signifient rien (l'état, lui, passe par
      `accent-lisible`). */
-  --border: 203 211 219;
-  --border-soft: 223 228 234;
-  /* `ink-dimmer` : 5.08 sur `bg`, 5.41 sur `panel`, 4.65 sur `panel2` —
-     au-dessus de 4.5 sur les trois. */
-  --ink: 31 35 40;
-  --ink-dim: 69 76 84;
-  --ink-dimmer: 98 107 117;
+  --border: 206 202 194;
+  --border-soft: 225 221 215;
+  /* Encres charbon, dans la teinte de la crème de Forge. `ink-dimmer` : 5.34
+     sur `bg`, 5.88 sur `panel`, 4.84 sur `panel2` — au-dessus de 4.5 sur les
+     trois. */
+  --ink: 26 25 23;
+  --ink-dim: 66 63 58;
+  --ink-dimmer: 103 99 92;
 
   /* ⚠️ **Deux braises**. La braise VIVE
      (`--accent`) ne tient qu'en APLAT : comme texte ou comme contour, elle
-     tombe à 2.24-2.61 sur les fonds clairs. Tout ce qui se LIT ou se VOIT comme
+     tombe à 2.11-2.57 sur les fonds clairs. Tout ce qui se LIT ou se VOIT comme
      un trait — texte, contour d'état, anneau de focus, trait de graphique —
-     prend `--accent-lisible` : 4.70 à 5.46 sur les trois surfaces.
+     prend `--accent-lisible` : 4.76 à 5.77 sur les trois surfaces.
      Le partage se fait dans tailwind.config.js (`textColor`, `borderColor`,
      `ringColor`, `outlineColor`) : un composant écrit toujours `text-accent`
      ou `border-accent`, et reçoit la bonne braise. */
   --accent: 255 122 26;
-  --accent-lisible: 173 77 11;
+  --accent-lisible: 165 74 3;
   /* SURVOL et APPUI de l'aplat de braise (bouton principal). En clair, il
      fonce au survol ; l'appui ne peut pas foncer davantage sans que l'encre
      posée dessus passe sous 4.5 (4.90 ici) : il garde la valeur du survol, et
@@ -79,38 +82,42 @@
   --accent-appui: 224 98 10;
   /* ⚠️ **Fonds doux : vifs, pas des gris teintés.** Chacun garde la chroma
      et l'écart de clarté du fond doux d'Atelier, reportés sur ce `panel`,
-     dans la teinte de la couleur qu'il accompagne. L'encre y fait 12.97 au
+     dans la teinte de la couleur qu'il accompagne. L'encre y fait 14.16 au
      pire. */
-  --accent-soft: 255 238 222;
+  --accent-soft: 255 236 226;
   /* Texte posé SUR un aplat de braise (bouton principal plein) : l'encre
      sombre, pas le blanc. Mesuré : 6.66. */
   --accent-ink: 27 26 25;
-  /* Sémantique. Chacune lisible sur les trois surfaces (5.03 au pire) et sur
-     son fond doux (5.07 au pire). */
-  --good: 26 116 49;
+  /* Sémantique : les teintes de Forge, réglées avec la braise lisible au MÊME
+     contraste (4.75 à 4.78 sur `panel2`, la surface la plus exigeante) —
+     aucune ne pèse plus que les autres. Chacune fait 4.81 au pire sur son
+     fond doux. */
+  --good: 54 113 49;
   /* Fond doux de `good`. Ils vont par PAIRE avec `bad-soft` — le speed tuning
      oppose ton équipe (`good`) au camp d'en face (`bad`). */
-  --good-soft: 220 245 225;
+  --good-soft: 228 241 226;
   /* ⚠️ `warn` est JAUNE / OCRE, pas orange : un orange ou un ambre lisible se
-     confondrait avec la braise lisible. ΔE 9.7 avec elle, 5.68 sur `bg`,
-     5.20 sur `panel2`. Il reste proche de l'or du lead (`star`, ΔE 5.1) :
+     confondrait avec la braise lisible. ΔE 9.0 avec elle, 5.24 sur `bg`,
+     4.75 sur `panel2`. Il reste proche de l'or du lead (`star`, ΔE 4.4) :
      c'est le LIBELLÉ qui porte l'avertissement, jamais la couleur seule.
-     Fond doux : ΔE 7.5 avec `panel2`, l'ocre y fait 5.42. */
-  --warn: 125 94 0;
-  --warn-soft: 255 243 191;
+     Fond doux : ΔE 6.3 avec `panel2`, l'ocre y fait 4.98. */
+  --warn: 125 97 2;
+  --warn-soft: 255 235 184;
   /* (Pas de token `--siege-card-*`, fond coloré des cartes de siège : une
      PASTILLE écrite porte le statut, dans tous les thèmes.) */
 
-  --bad: 194 31 44;
+  /* Le rouge de Forge, tiré de 2° vers le rose : il se sépare ainsi de la
+     braise lisible (ΔE 8.6) et du feu (ΔE 7.0). */
+  --bad: 175 60 79;
   /* Fond doux de `bad`. ⚠️ Il manquait un AXE, pas une variante : l'accent et
      les éléments avaient leur `-soft`, la sémantique non. Il porte le camp
      ADVERSE du speed tuning, en face de `--good-soft`. */
-  --bad-soft: 255 233 231;
+  --bad-soft: 248 228 229;
   /* Les SÉRIES des graphes (Siège › Statistiques) : trois teintes d'identité,
      dans cet ordre, jamais réordonnées — bleu, orange, aqua. Validées toutes
      paires confondues contre la carte (`panel`) de chaque thème : séparation
      daltonienne ≥ 9 (OKLab ×100), vision normale ≥ 20. ⚠️ Pas `good` et `bad` :
-     ce vert et ce rouge se confondent pour un deutéranope (ΔE 5,8 en Givre,
+     ce vert et ce rouge se confondent pour un deutéranope (ΔE 4,2 en Cendre,
      2,5 en Atelier, pour un seuil de 9).
      L'aqua est sous 3:1 sur le clair : légende et libellés directs requis. */
   --serie-1: 42 120 214;
@@ -125,7 +132,7 @@
   --guilde-rouge: 184 34 47;
   --guilde-jaune: 179 143 16;
   /* Encre SUR un aplat de `bad` (bouton danger plein), le pendant
-     d'`accent-ink` : blanc ici (5.96 sur `bad`), sombre en Forge, où le rouge
+     d'`accent-ink` : blanc ici (5.86 sur `bad`), sombre en Forge, où le rouge
      est clair. */
   --bad-ink: 255 255 255;
   /* Les NIVEAUX d'un objectif du compte (Mon compte › Objectifs) : rouge,
@@ -157,8 +164,8 @@
      `bg` le fait virer au kaki, et un joueur ne reconnaît plus son élément.
      On tient donc 4.5 sur `panel` — la surface des cartes et des listes, là où
      ces libellés apparaissent réellement — et on accepte moins ailleurs : le
-     vent fait 4.63 sur `panel`, 4.35 sur `bg`, 3.98 sur `panel2` ; la lumière
-     5.29 / 4.97 / 4.55.
+     vent fait 4.56 sur `panel`, 4.14 sur `bg`, 3.76 sur `panel2` ; la lumière
+     5.21 / 4.73 / 4.29.
      Ce sont des LIBELLÉS courts et gras, pas du texte courant.
      Voir docs/03-developpeur/interface/ § Contraste. */
   --el-wind: 148 111 0;
@@ -171,15 +178,15 @@
      une pastille sélectionnée, un en-tête d'écran, une carte de résumé.
      ⚠️ Assez pâles pour que `--ink` reste lisible dessus — ce sont des FONDS,
      jamais du texte. Même construction que `--accent-soft`. */
-  --el-fire-soft: 250 228 224;
-  --el-water-soft: 227 238 247;
-  --el-wind-soft: 250 237 208;
-  --el-light-soft: 253 239 211;
-  --el-dark-soft: 239 232 251;
-  --el-unknown-soft: 234 237 244;
+  --el-fire-soft: 248 226 222;
+  --el-water-soft: 225 236 245;
+  --el-wind-soft: 247 235 210;
+  --el-light-soft: 249 237 213;
+  --el-dark-soft: 237 230 249;
+  --el-unknown-soft: 232 235 242;
 
-  /* Le LAITON : étoiles, maxima d'efficience. 4.87 sur `panel`, 4.58 sur
-     `bg`, 4.19 sur `panel2` — même règle que le vent. */
+  /* Le LAITON : étoiles, maxima d'efficience. 4.79 sur `panel`, 4.36 sur
+     `bg`, 3.95 sur `panel2` — même règle que le vent. */
   --star: 140 109 14;
 
   /* Le CRISTAL du logo : deux facettes,
@@ -197,7 +204,7 @@
      — cinq des six étaient invisibles.
      Chaque barre porte son libellé ET sa valeur en clair : l'identité ne repose
      jamais sur la couleur seule. Voir docs/03-developpeur/interface/ § Dataviz.
-     `pal-1` : 4.61 sur `panel`. */
+     `pal-1` : 4.53 sur `panel`. */
   --pal-1: 149 111 10; /* or       — ≥ 110 % */
   --pal-2: 122 61 158; /* violet   — 100-110 % */
   --pal-3: 28 122 74; /* vert     — 90-100 % */
@@ -220,7 +227,7 @@
      élément séparé — il n'y a rien à cliquer dessus, le `<select>` capte tout.
      ⚠️ La couleur est écrite en dur (`%23827c72`) : une `data:` URI ne peut
      pas lire une variable CSS. Teinte moyenne choisie pour les trois thèmes à
-     la fois : 3.56 sur le `panel2` de Givre, 3.34 sur celui d'Atelier, 3.36
+     la fois : 3.35 sur le `panel2` de Cendre, 3.34 sur celui d'Atelier, 3.36
      sur celui de Forge. */
   --chevron-select: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23827c72' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5'/%3E%3C/svg%3E");
   /* Arrondis — LES MÊMES dans tous les thèmes. Quatre crans, chacun un rôle :
@@ -268,8 +275,9 @@
 
 /* ---- Atelier (clair, au choix) ----
    Le thème clair d'origine : un papier chaud, l'encre de l'atelier, la braise
-   en accent. Il ne redéfinit que ce qui le distingue de Givre — surfaces,
-   encres, braise lisible, sémantique, fonds doux ; la braise vive, les
+   en accent. Il ne redéfinit que ce qui le distingue de Cendre — surfaces,
+   encres, braise lisible, sémantique, fonds doux (ceux de l'eau, des
+   ténèbres et de l'élément inconnu sont les mêmes) ; la braise vive, les
    éléments, le laiton, les séries et les palettes sont communs aux deux
    thèmes clairs.
    ⚠️ Placé AVANT les deux déclencheurs de Forge, de même spécificité : un
@@ -313,11 +321,8 @@
   /* Vent : 4.56 sur `panel`, 4.08 sur `bg`, 3.74 sur `panel2` ; lumière 5.21 /
      4.66 / 4.27 ; laiton 4.79 / 4.29 / 3.93 ; blanc sur `bad` 6.9. */
   --el-fire-soft: 248 226 220;
-  --el-water-soft: 225 236 245;
   --el-wind-soft: 242 236 218;
   --el-light-soft: 244 238 224;
-  --el-dark-soft: 237 230 249;
-  --el-unknown-soft: 232 235 242;
 }
 
 /* ---- Forge (sombre) : les valeurs, définies UNE SEULE FOIS ----

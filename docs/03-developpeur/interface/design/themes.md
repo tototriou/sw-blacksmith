@@ -7,8 +7,8 @@ Partie de [Système visuel](README.md).
 | Thème | Nom | Quand |
 |-------|-----|-------|
 | Sombre | **Forge** | `prefers-color-scheme: dark` |
-| Clair | **Givre** | `prefers-color-scheme: light`, et défaut si non exprimé |
-| Clair, au choix | **Atelier** | à la place de Givre, pour qui l'a choisi |
+| Clair | **Cendre** | `prefers-color-scheme: light`, et défaut si non exprimé |
+| Clair, au choix | **Atelier** | à la place de Cendre, pour qui l'a choisi |
 
 Le thème suit le navigateur **par défaut**, et se force depuis le menu ⚙
 (`Auto` / `Clair` / `Sombre`). Un second réglage, « Thème clair », dit lequel
@@ -24,32 +24,47 @@ chaque visite serait un bug, pas une protection.
 ### Pourquoi des directions nommées et pas une palette inversée
 
 Une inversion mécanique produit un thème clair délavé : les gris qui portaient la
-profondeur en sombre deviennent des gris sales sur blanc. Forge, Givre et
+profondeur en sombre deviennent des gris sales sur blanc. Forge, Cendre et
 Atelier sont **trois systèmes cohérents chacun**, qui partagent leur structure
 de tokens mais pas leurs valeurs.
 
 - **Forge** — charbon brun presque noir, **braise** (`#FF7A1A`) en accent
   unique, laiton pour les étoiles, données chiffrées en mono. La braise reste à
   distance du rouge de l'élément Feu : ΔE 9,7 (OKLab ×100).
-- **Givre** — page gris-bleu très pâle (`#F6F8FA`), cartes et barres blanches,
-  encre anthracite froide, bordures gris-bleu. La même braise en aplat, et une
-  **braise foncée** (`#AD4D0B`) pour tout ce qui se lit ou se trace : la vive
-  tombe sous 2,7 sur fond clair (voir « Deux braises » dans
-  [tokens-couleurs.md](tokens-couleurs.md)). Aucune surface n'y est chaude : la
-  seule chaleur de l'écran est la braise, qui en ressort d'autant.
+- **Cendre** — le pendant clair de Forge : page pierre claire (`#F4F2EE`),
+  cartes et barres blanc chaud, encre charbon. La même braise en aplat, et une
+  **braise foncée** (`#A54A03`) pour tout ce qui se lit ou se trace : la vive
+  tombe sous 2,6 sur fond clair (voir « Deux braises » dans
+  [tokens-couleurs.md](tokens-couleurs.md)).
 - **Atelier** — papier chaud, encre de l'atelier, la même braise en aplat et
   sa braise foncée (`#A64F11`).
 
+### Ce que Cendre tient de Forge
+
+Cendre n'inverse pas Forge : il en reprend la **famille de teintes** et la
+**hiérarchie**, mesurées en OKLCH.
+
+- **La teinte des neutres.** Les charbons de Forge sont tous dans la même
+  teinte chaude, avec très peu de couleur (chroma 0,003 à 0,007), et son texte
+  est une crème. Les surfaces et les encres de Cendre sont dans cette teinte.
+- **Très peu de couleur dans les fonds.** Chroma 0,006 sur `bg`, contre 0,017
+  en Atelier : c'est la dose, pas la teinte, qui fait le beige d'un papier.
+- **Les mêmes couleurs, au même poids.** Vert, ocre et rouge gardent la teinte
+  qu'ils ont dans Forge, et sont réglés avec la braise lisible au même
+  contraste (4,75 à 4,78 sur `panel2`) : aucune ne pèse plus que les autres.
+- **Un seul accent.** La braise vive reste l'aplat du bouton principal et du
+  cran sélectionné, comme dans Forge.
+
 ### Ce que les deux clairs partagent
 
-Givre est le `:root` nu d'[index.css](../../../../src/index.css) ; Atelier
+Cendre est le `:root` nu d'[index.css](../../../../src/index.css) ; Atelier
 n'y redéfinit que ce qui fait sa chaleur : surfaces, bordures, encres, braise
 lisible, sémantique et fonds doux. Tout le reste est commun aux deux clairs —
 la braise vive et son encre, les couleurs d'élément, le laiton, les séries et
 les guildes des graphes, les raretés, les paliers du résumé de compte, les
 rayons.
 
-⚠️ **Un jeton commun se mesure sur les deux clairs** : le blanc de Givre et le
+⚠️ **Un jeton commun se mesure sur les deux clairs** : la pierre de Cendre et le
 papier d'Atelier ne lui donnent pas le même contraste
 ([contraste.md](contraste.md)).
 
@@ -57,8 +72,8 @@ papier d'Atelier ne lui donnent pas le même contraste
 
 | Bloc d'`index.css` | Sélecteur | Porte |
 |---|---|---|
-| Givre | `:root` | toutes les valeurs du clair par défaut |
-| Atelier | `:root[data-theme-clair='atelier']` | les seuls jetons qui diffèrent de Givre |
+| Cendre | `:root` | toutes les valeurs du clair par défaut |
+| Atelier | `:root[data-theme-clair='atelier']` | les seuls jetons qui diffèrent de Cendre |
 | Forge | `@media (prefers-color-scheme: dark)` sous `:root:not([data-theme='light'])`, et `:root[data-theme='dark']` | des renvois aux variables `--forge-*` |
 
 ⚠️ **Le bloc d'Atelier précède les déclencheurs de Forge.** Les trois

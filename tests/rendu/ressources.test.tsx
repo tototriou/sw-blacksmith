@@ -138,9 +138,9 @@ export function testRenduParametres() {
     ['Auto', 'Suit le thème de ton navigateur', true],
     // « Clair » ne nomme plus un thème : il y en a deux, et le réglage
     // « Thème clair » dit lequel.
-    ['Clair', 'Givre ou Atelier — fond clair', false],
+    ['Clair', 'Cendre ou Atelier — fond clair', false],
     ['Sombre', 'Forge — fond profond, accent braise', false],
-    ['Givre', 'Gris doux, cartes blanches', true],
+    ['Cendre', 'Pierre claire, encre charbon', true],
     ['Atelier', 'Papier chaud, encre chaude', false],
     ['Efficience', 'Efficience communautaire (principale incluse, /2,8)', true],
     ['Score SW', 'Score affiché dans le jeu (stats secondaires uniquement)', false],

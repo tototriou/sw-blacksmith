@@ -5,7 +5,7 @@
 // `electron` laissé externe — il est fourni par l'exécutable, jamais embarqué.
 //
 // ⚠️ Les couleurs du clair et du sombre sont LUES dans `src/index.css` (jetons
-// `--bg`, `--bar`, `--ink` de Givre, le clair par défaut — leur PREMIÈRE
+// `--bg`, `--bar`, `--ink` de Cendre, le clair par défaut — leur PREMIÈRE
 // déclaration, celle de `:root` ; `--forge-*` de Forge) et injectées dans le
 // processus principal (`__COULEURS_THEMES__`) : la fenêtre s'habille avant que
 // la page soit chargée, sans une couleur recopiée à la main. Atelier n'y est

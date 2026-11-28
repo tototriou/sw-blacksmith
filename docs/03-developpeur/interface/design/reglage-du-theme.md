@@ -20,20 +20,20 @@ Dans le menu ⚙ ([SettingsMenu.tsx](../../../../src/components/SettingsMenu.tsx
 
 | Option | Comportement |
 |--------|--------------|
-| **Givre** (défaut) | Le clair aux gris doux et aux cartes blanches |
+| **Cendre** (défaut) | Le pendant clair de Forge : pierre claire, encre charbon |
 | **Atelier** | Le clair au papier chaud |
 
 ⚠️ **Trois états, pas un interrupteur.** Un binaire clair/sombre force à choisir
 une valeur qui cesse alors de suivre le système : quelqu'un dont le téléphone
 bascule le soir perdrait ce comportement sans l'avoir demandé.
 
-⚠️ **Deux réglages, pas quatre crans.** Un seul réglage `Auto` / `Givre` /
+⚠️ **Deux réglages, pas quatre crans.** Un seul réglage `Auto` / `Cendre` /
 `Atelier` / `Sombre` ne laisserait pas dire « suis le système, et en clair
 prends Atelier ». Le second réglage reste affiché sous un thème sombre : il
 vaut pour le prochain passage au clair, et un réglage qui apparaît et
 disparaît déplacerait ceux qui le suivent.
 
-Givre et Atelier sont des noms propres, les mêmes dans chaque langue ; seule
+Cendre et Atelier sont des noms propres, les mêmes dans chaque langue ; seule
 leur aide se traduit.
 
 ### Deux attributs sur `<html>`
@@ -41,7 +41,7 @@ leur aide se traduit.
 | Attribut | Valeurs | Absent |
 |---|---|---|
 | `data-theme` | `light`, `dark` | `Auto` : la media query décide |
-| `data-theme-clair` | `atelier` | Givre, le `:root` nu |
+| `data-theme-clair` | `atelier` | Cendre, le `:root` nu |
 
 Les deux sont posés **avant la première peinture** par un script inline dans
 `index.html` — sinon la page apparaît dans le mauvais thème le temps d'un
@@ -52,4 +52,4 @@ démarrage de l'application de bureau écrit ses réglages entre les deux
 | Réglage | Clé de `localStorage` | Valeurs |
 |---|---|---|
 | Thème | `swblacksmith-theme-v1` | `auto`, `light`, `dark` |
-| Thème clair | `swblacksmith-theme-clair-v1` | `givre`, `atelier` ; toute autre valeur vaut Givre |
+| Thème clair | `swblacksmith-theme-clair-v1` | `cendre`, `atelier` ; toute autre valeur vaut Cendre |
