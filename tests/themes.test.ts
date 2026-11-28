@@ -103,7 +103,7 @@ export function testThemesContrastes() {
       `${nom} : les éléments et le laiton tiennent 4,5 sur panel`,
     );
     egal(
-      sous(4.5, [['accent-lisible', 'accent-soft'], ['good', 'good-soft'], ['warn', 'warn-soft'], ['bad', 'bad-soft'], ['accent-ink', 'accent'], ['bad-ink', 'bad']]),
+      sous(4.5, [['accent-lisible', 'accent-soft'], ['good', 'good-soft'], ['warn', 'warn-soft'], ['bad', 'bad-soft'], ['accent-ink', 'accent'], ['accent-ink', 'accent-hover'], ['accent-ink', 'accent-appui'], ['bad-ink', 'bad']]),
       [],
       `${nom} : chaque couleur tient 4,5 sur son fond doux, chaque libellé sur son aplat`,
     );
@@ -117,7 +117,7 @@ export function testThemesContrastes() {
   }
   // Ce qui fait de Cendre un autre thème qu'Atelier : la teinte chaude de Forge
   // (le rouge n'y est jamais sous le bleu), mais au plus moitié moins de
-  // couleur que le papier d'Atelier — et la même braise en aplat.
+  // couleur que le papier d'Atelier.
   const teinte = (theme: Jetons, s: string) => {
     const c = canaux(theme.get(s))!;
     return c[0] - c[2];
@@ -125,8 +125,15 @@ export function testThemesContrastes() {
   for (const s of ['bg', 'bar', 'panel', 'panel2', 'border', 'border-soft']) {
     ok(teinte(cendre, s) >= 0 && teinte(cendre, s) <= teinte(atelier, s) / 2, `Cendre : ${s} est chaud, et au plus moitié moins teinté qu’en Atelier (${teinte(cendre, s)} pour ${teinte(atelier, s)})`);
   }
-  egal(cendre.get('accent'), '255 122 26', 'Cendre : la braise vive de l’app');
-  ok(!jetons(ATELIER.texte).has('accent'), 'Atelier garde la même braise vive');
+  // La braise vive : Atelier garde la valeur de Forge ; celle de Cendre est
+  // compensée pour le fond clair, où le même orange paraît plus sombre et plus
+  // rouge — plus claire, donc, et moins rouge (le vert monte, le rouge reste).
+  egal(['accent', 'accent-appui'].map((j) => atelier.get(j)), ['accent', 'accent-appui'].map((j) => forge.get(j)), 'Atelier : la braise vive de Forge, et son appui');
+  const [braise, braiseForge] = [canaux(cendre.get('accent'))!, canaux(forge.get('accent'))!];
+  ok(luminance(braise) > luminance(braiseForge) && braise[0] === braiseForge[0] && braise[1] > braiseForge[1], `Cendre : une braise vive plus claire et moins rouge que celle de Forge (${cendre.get('accent')} pour ${forge.get('accent')})`);
+  for (const [nom, theme] of [['Cendre', cendre], ['Atelier', atelier]] as const) {
+    egal([theme.get('logo-cristal-clair'), theme.get('logo-cristal')], [theme.get('accent'), theme.get('accent-hover')], `${nom} : le cristal du logo suit la braise vive et son survol`);
+  }
 }
 
 export function testThemeClairReglage() {

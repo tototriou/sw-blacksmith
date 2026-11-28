@@ -32,12 +32,13 @@ de tokens mais pas leurs valeurs.
   unique, laiton pour les étoiles, données chiffrées en mono. La braise reste à
   distance du rouge de l'élément Feu : ΔE 9,7 (OKLab ×100).
 - **Cendre** — le pendant clair de Forge : page pierre claire (`#F4F2EE`),
-  cartes et barres blanc chaud, encre charbon. La même braise en aplat, et une
-  **braise foncée** (`#A54A03`) pour tout ce qui se lit ou se trace : la vive
-  tombe sous 2,6 sur fond clair (voir « Deux braises » dans
+  cartes et barres blanc chaud, encre charbon. En aplat, la braise de Forge
+  **compensée pour le fond clair** (`#FF8924`), et une **braise foncée**
+  (`#A54A03`) pour tout ce qui se lit ou se trace : la vive tombe sous 2,4 sur
+  fond clair (voir « Deux braises » dans
   [tokens-couleurs.md](tokens-couleurs.md)).
-- **Atelier** — papier chaud, encre de l'atelier, la même braise en aplat et
-  sa braise foncée (`#A64F11`).
+- **Atelier** — papier chaud, encre de l'atelier, la braise de Forge en aplat
+  (`#FF7A1A`) et sa braise foncée (`#A64F11`).
 
 ### Ce que Cendre tient de Forge
 
@@ -54,13 +55,19 @@ Cendre n'inverse pas Forge : il en reprend la **famille de teintes** et la
   contraste (4,75 à 4,78 sur `panel2`) : aucune ne pèse plus que les autres.
 - **Un seul accent.** La braise vive reste l'aplat du bouton principal et du
   cran sélectionné, comme dans Forge.
+- ⚠️ **La même braise à l'œil, pas la même valeur.** Entouré de clair, l'orange
+  de Forge paraît plus sombre et plus rouge que sur le charbon (contraste
+  simultané). La braise vive de Cendre est donc un peu plus claire et tirée de
+  5° vers le jaune (`#FF8924` pour `#FF7A1A`), pour **paraître** la même ; son
+  survol, son appui et le cristal du logo en découlent.
 
 ### Ce que les deux clairs partagent
 
 Cendre est le `:root` nu d'[index.css](../../../../src/index.css) ; Atelier
-n'y redéfinit que ce qui fait sa chaleur : surfaces, bordures, encres, braise
-lisible, sémantique et fonds doux. Tout le reste est commun aux deux clairs —
-la braise vive et son encre, les couleurs d'élément, le laiton, les séries et
+n'y redéfinit que ce qui fait sa chaleur : surfaces, bordures, encres, les
+deux braises (la vive y garde la valeur de Forge) et le cristal du logo,
+sémantique et fonds doux. Tout le reste est commun aux deux clairs —
+l'encre posée sur la braise, les couleurs d'élément, le laiton, les séries et
 les guildes des graphes, les raretés, les paliers du résumé de compte, les
 rayons.
 

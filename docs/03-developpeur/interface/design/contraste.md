@@ -14,15 +14,15 @@ tout cela ne se voit à l'œil sur un écran calibré.
 | Texte courant | **4,5** | `ink`, `ink-dim`, `ink-dimmer`, `accent-lisible`, `good`, `warn`, `bad`, `star` |
 | Couleurs d'élément | **4,5** | les six, sur `panel` (voir l'arbitrage plus bas) |
 | Bordure porteuse de sens | **3,0** | `accent-lisible` (champ actif, sélection, focus) |
-| Aplat | *son libellé* | `accent` (bouton plein : `accent-ink` dessus, 6,66) |
+| Aplat | *son libellé* | `accent` (bouton plein : `accent-ink` dessus, 6,66 au pire) |
 | Bordure décorative | *aucun* | `border`, `border-soft` |
 
 **Les trois surfaces comptent.** Un token doit passer sur `bg`, `panel` **et**
 `panel2` — c'est `panel2` la plus exigeante : la plus sombre des trois en
 clair, la plus claire en sombre.
 
-**Les trois thèmes comptent.** Un jeton commun à Cendre et à Atelier (la braise,
-les éléments, le laiton, les séries) se mesure sur les surfaces de chacun : la
+**Les trois thèmes comptent.** Un jeton commun à Cendre et à Atelier (les
+éléments, le laiton, les séries) se mesure sur les surfaces de chacun : la
 pierre de Cendre et le papier d'Atelier ne lui donnent pas le même contraste. Les seuils
 de ce tableau sont vérifiés sur les trois thèmes par
 `node tests/run.mjs themes`.

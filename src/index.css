@@ -66,27 +66,31 @@
 
   /* ⚠️ **Deux braises**. La braise VIVE
      (`--accent`) ne tient qu'en APLAT : comme texte ou comme contour, elle
-     tombe à 2.11-2.57 sur les fonds clairs. Tout ce qui se LIT ou se VOIT comme
+     tombe à 1.92-2.33 sur les fonds clairs. Tout ce qui se LIT ou se VOIT comme
      un trait — texte, contour d'état, anneau de focus, trait de graphique —
      prend `--accent-lisible` : 4.76 à 5.77 sur les trois surfaces.
      Le partage se fait dans tailwind.config.js (`textColor`, `borderColor`,
      `ringColor`, `outlineColor`) : un composant écrit toujours `text-accent`
-     ou `border-accent`, et reçoit la bonne braise. */
-  --accent: 255 122 26;
+     ou `border-accent`, et reçoit la bonne braise.
+     ⚠️ La braise vive n'a PAS la valeur de Forge (`255 122 26`) : entouré de
+     clair, le même orange paraît plus sombre et plus rouge que sur le charbon
+     (contraste simultané). Elle est donc un peu plus claire et tirée de 5°
+     vers le jaune (OKLCH), pour PARAÎTRE la même. */
+  --accent: 255 137 36;
   --accent-lisible: 165 74 3;
   /* SURVOL et APPUI de l'aplat de braise (bouton principal). En clair, il
-     fonce au survol ; l'appui ne peut pas foncer davantage sans que l'encre
-     posée dessus passe sous 4.5 (4.90 ici) : il garde la valeur du survol, et
+     fonce au survol (l'encre posée dessus y fait 5.44) ; un cran de plus la
+     ferait passer sous 4.5 (3.96) : l'appui garde la valeur du survol, et
      c'est le déplacement d'1 px qui accuse le clic. */
-  --accent-hover: 224 98 10;
-  --accent-appui: 224 98 10;
+  --accent-hover: 225 113 22;
+  --accent-appui: 225 113 22;
   /* ⚠️ **Fonds doux : vifs, pas des gris teintés.** Chacun garde la chroma
      et l'écart de clarté du fond doux d'Atelier, reportés sur ce `panel`,
      dans la teinte de la couleur qu'il accompagne. L'encre y fait 14.16 au
      pire. */
   --accent-soft: 255 236 226;
   /* Texte posé SUR un aplat de braise (bouton principal plein) : l'encre
-     sombre, pas le blanc. Mesuré : 6.66. */
+     sombre, pas le blanc. Mesuré : 7.33. */
   --accent-ink: 27 26 25;
   /* Sémantique : les teintes de Forge, réglées avec la braise lisible au MÊME
      contraste (4.75 à 4.78 sur `panel2`, la surface la plus exigeante) —
@@ -193,9 +197,10 @@
      la gauche plus claire que la droite, comme l'identité du mainteneur. Aucun
      jeton existant ne donne cette paire en clair comme en sombre — la braise
      claire de Forge est plus claire que la braise, celle des thèmes clairs ne
-     l'est pas. Décoratif : pas de seuil de contraste (le symbole se lit à sa forme). */
-  --logo-cristal: 224 98 10;
-  --logo-cristal-clair: 255 122 26;
+     l'est pas. Décoratif : pas de seuil de contraste (le symbole se lit à sa forme).
+     En clair, les deux facettes sont la braise vive et son survol. */
+  --logo-cristal: 225 113 22;
+  --logo-cristal-clair: 255 137 36;
 
   /* Palette du résumé de compte (paliers d'efficience, qualité du stock).
      ⚠️ MÊMES TEINTES que le thème sombre, assombries pour tenir sur blanc.
@@ -276,8 +281,8 @@
 /* ---- Atelier (clair, au choix) ----
    Le thème clair d'origine : un papier chaud, l'encre de l'atelier, la braise
    en accent. Il ne redéfinit que ce qui le distingue de Cendre — surfaces,
-   encres, braise lisible, sémantique, fonds doux (ceux de l'eau, des
-   ténèbres et de l'élément inconnu sont les mêmes) ; la braise vive, les
+   encres, les deux braises et le cristal du logo, sémantique, fonds doux
+   (ceux de l'eau, des ténèbres et de l'élément inconnu sont les mêmes) ; les
    éléments, le laiton, les séries et les palettes sont communs aux deux
    thèmes clairs.
    ⚠️ Placé AVANT les deux déclencheurs de Forge, de même spécificité : un
@@ -300,8 +305,15 @@
   --ink: 27 26 25;
   --ink-dim: 63 58 52;
   --ink-dimmer: 107 98 89;
-  /* La braise vive fait 2.11 à 2.57 sur ces fonds ; la lisible, 4.52 à 5.51. */
+  /* La braise vive garde ici la valeur de Forge, avec son survol et son appui
+     (l'encre posée dessus : 6.66, puis 4.90) et le cristal du logo. Elle fait
+     2.11 à 2.57 sur ces fonds ; la lisible, 4.52 à 5.51. */
+  --accent: 255 122 26;
   --accent-lisible: 166 79 17;
+  --accent-hover: 224 98 10;
+  --accent-appui: 224 98 10;
+  --logo-cristal: 224 98 10;
+  --logo-cristal-clair: 255 122 26;
   /* Fonds doux : la plus vive (chroma OKLCH) de deux constructions — la
      teinte fondue à 12 % dans `panel`, ou la chroma et l'écart de clarté d'un
      fond doux plus ancien reportés sur ce `panel`. Le 12 % seul donnait des
@@ -710,8 +722,8 @@ html {
    clavier, qui bavait sur ses voisins dans une rangée serrée. La couleur
    d'accent suffit à le repérer — c'est le contraste qui fait un marqueur de
    focus, pas l'épaisseur. Voir docs/03-developpeur/interface/ § contours. */
-/* ⚠️ `accent-lisible`, pas `accent` : en clair, la braise vive fait 2.11 à
-   2.61 sur les fonds — un anneau de focus doit tenir 3:1. */
+/* ⚠️ `accent-lisible`, pas `accent` : en clair, la braise vive fait 1.91 à
+   2.57 sur les fonds — un anneau de focus doit tenir 3:1. */
 :focus-visible {
   outline: 1px solid rgb(var(--accent-lisible));
   outline-offset: 1px;

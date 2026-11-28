@@ -37,10 +37,10 @@ thème (4,85 au pire en Cendre comme en Atelier).
 
 | Token | Forge | Cendre | Atelier | Rôle |
 |-------|-------|-------|---------|------|
-| `accent` | `#ff7a1a` | `#ff7a1a` | `#ff7a1a` | La braise VIVE : aplats seulement (`bg-accent`, bouton principal) |
+| `accent` | `#ff7a1a` | `#ff8924` | `#ff7a1a` | La braise VIVE : aplats seulement (`bg-accent`, bouton principal) ; en Cendre, compensée pour paraître celle de Forge (voir plus bas) |
 | `accent-lisible` | `#ff7a1a` | `#a54a03` | `#a64f11` | La braise qui se LIT : texte, contour d'état, focus, trait de graphique |
-| `accent-hover` | `#ff9a4d` | `#e0620a` | `#e0620a` | Survol de l'APLAT de braise (bouton principal) |
-| `accent-appui` | `#e0620a` | `#e0620a` | `#e0620a` | Appui du même aplat ; en clair, il ne peut pas foncer plus sans que l'encre passe sous 4,5 (4,90) |
+| `accent-hover` | `#ff9a4d` | `#e17116` | `#e0620a` | Survol de l'APLAT de braise (bouton principal) |
+| `accent-appui` | `#e0620a` | `#e17116` | `#e0620a` | Appui du même aplat ; en clair, il garde la valeur du survol : un cran de plus, et l'encre passe sous 4,5 (elle y fait 5,44 en Cendre, 4,90 en Atelier) |
 | `accent-soft` | `#3a2415` | `#ffece2` | `#ffeddd` | Fond d'un élément actif — en Forge, une braise sombre |
 | `accent-ink` | `#1b1a19` | `#1b1a19` | `#1b1a19` | Texte posé SUR un aplat de braise (bouton principal plein) |
 | `good` | `#73e06b` | `#367131` | `#2f6b36` | Au tick, gain, succès — et **ton camp** |
@@ -111,8 +111,8 @@ il se DESSINE en jaune / ocre. Lire `warn`, pas une teinte. (Ne concerne pas
 les couleurs du jeu : rareté légendaire, part de meule, etc.)
 
 ⚠️ **Deux braises, un seul nom de classe**.
-En clair, la braise vive fait **2,11 à 2,57** sur les fonds de Cendre comme
-sur ceux d'Atelier : illisible comme texte, invisible comme
+En clair, la braise vive fait **1,92 à 2,33** sur les fonds de Cendre et
+**2,11 à 2,57** sur ceux d'Atelier : illisible comme texte, invisible comme
 contour (seuil 3:1 d'un trait qui porte un état). Elle reste l'aplat ; tout ce
 qui se lit ou se trace prend `accent-lisible` (4,76 à 5,77 en Cendre, 4,52 à
 5,51 en Atelier). Le partage est fait **dans `tailwind.config.js`** : `textColor`,
@@ -123,6 +123,13 @@ ou `border-accent` et reçoit la bonne braise — aucun renommage, et un
 (`--ctx-lisible`), dont la valeur par défaut est l'accent. Ce que Tailwind ne
 voit pas s'écrit à la main : l'anneau `:focus-visible` (index.css), les traits
 SVG des courbes (`rgb(var(--accent-lisible))`).
+
+⚠️ **La braise vive de Cendre n'a pas la valeur de Forge.** Le même `#ff7a1a`
+paraît plus sombre et plus rouge entouré de pierre claire que sur le charbon
+(contraste simultané). Cendre le compense : `#ff8924`, un peu plus clair et
+tiré de 5° vers le jaune en OKLCH, pour **paraître** la braise de Forge. Son
+survol et son appui (`#e17116`) et le cristal du logo en découlent. Atelier
+garde la valeur de Forge.
 
 ⚠️ **L'avertissement ressemble à l'accent — assumé.** `warn` a la valeur du
 survol de la braise : ΔE 6,7 avec l'accent en Forge ; avec la braise lisible,
@@ -174,8 +181,8 @@ données ; `accent` dit « ceci est actif ou sélectionné ». Les confondre ren
 filtre actif indiscernable d'une alerte.
 
 ⚠️ **`accent-ink` n'est jamais du blanc.** Sur la braise, le blanc tombe sous
-le seuil ; l'encre sombre (`#1b1a19`) y fait **6,66**, dans tous les
-thèmes. En clair, l'aplat de braise ne se détache du fond qu'à 2,33 en Cendre
+le seuil ; l'encre sombre (`#1b1a19`) y fait **6,66** en Forge et en Atelier, 7,33 en
+Cendre. En clair, l'aplat de braise ne se détache du fond qu'à 2,12 en Cendre
 et 2,30 en Atelier — sous le 3,0 d'un élément d'interface — mais un bouton plein porte son
 libellé, et c'est lui qui l'identifie.
 
@@ -207,7 +214,7 @@ l'écran devient bruyant dès que trois filtres sont posés.
 |---------|----------|----------------------|
 | **Champ de saisie** (`select`, `input`, `textarea`) | `border-accent` | Un fond coloré passe derrière du texte qu'on doit lire, et concurrence le curseur |
 | **Pastille de filtre** (`Pastille`, sets, emplacements, étoiles du Bestiaire) | `MARQUEUR_FILTRE_ACTIF` : `border-accent bg-accent-soft text-ink` | **La couleur de l'app, teintée** : le contour porte l'état, le fond le rend lisible d'un coup d'œil. Le fond est une braise sombre (`accent-soft`, `#3a2415` en Forge) ; **ni coche ni gras**, qui élargiraient la pastille au clic. Contraste mesuré : texte 11,44 (Forge), 15,35 (Cendre) et 15,23 (Atelier) ; contour, en `accent-lisible`, 5,58, 5,12 et 4,91. Pas de couleur inversée (aplat d'encre) : ce serait un aplat blanc en thème sombre. Une seule constante, exportée de `Pastille`, importée par les filtres qui ne passent pas par elle. ⚠️ **Exception, à la souris : les filtres de sets et d'emplacements des RUNES** prennent le gabarit et le marqueur du `Segmented` (sans contour ; un aplat de braise) — posés sur une ligne à côté du filtre des antiques, qui EST un `Segmented`, deux marqueurs se liraient comme deux familles de boutons (`gabaritFiltre.ts`) |
-| **Cran de `Segmented`, onglet** | `bg-accent text-accent-ink` (le cadre porte le contour) | Un choix UNIQUE dans un cadre commun, pas un filtre en rangée. **Un APLAT de braise.** Toujours un seul marqueur. Encre dessus : 6,66 |
+| **Cran de `Segmented`, onglet** | `bg-accent text-accent-ink` (le cadre porte le contour) | Un choix UNIQUE dans un cadre commun, pas un filtre en rangée. **Un APLAT de braise.** Toujours un seul marqueur. Encre dessus : 6,66 au pire |
 
 ⚠️ **Les pastilles voisines partagent le même marqueur.** Les numéros de
 `SlotFilter`, les sets de `SetFilter`, les étoiles du Bestiaire et les filtres
