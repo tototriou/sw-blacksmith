@@ -151,6 +151,7 @@ export function testRenduRunesCourbes() {
   // Le graphe : aide, plein écran, axes, une légende par courbe (masquable).
   ok(b.some((x) => x.ariaLabel === 'Comment lire ce graphe ?' && x.presse === false), 'aide « Comment lire ce graphe ? »');
   ok(b.some((x) => x.ariaLabel === 'Afficher le graphe en plein écran'), 'plein écran');
+  ok(b.some((x) => x.ariaLabel === 'Revenir à la vue entière' && x.desactive), '« Revenir à la vue entière », désactivé à la vue entière');
   ok(t.includes('Nombre de runes') && t.includes('Efficience (%)'), 'les axes');
   for (const c of ['Actuelle', 'Potentiel Héro', 'Potentiel Légend'])
     ok(b.some((x) => x.texte === c && x.title === 'Masquer cette courbe' && x.presse === true), `courbe « ${c} », affichée et masquable`);
@@ -172,6 +173,7 @@ export function testRenduRunesComparaison() {
   ok(valeurs(html, 'aria-label').includes('Nombre de runes'), 'nombre de runes à tracer');
   ok(b.some((x) => x.ariaLabel === 'Diminuer') && b.some((x) => x.ariaLabel === 'Augmenter'), '« Diminuer » / « Augmenter »');
   ok(b.some((x) => x.ariaLabel === 'Afficher le graphe en plein écran'), 'plein écran');
+  ok(b.some((x) => x.ariaLabel === 'Revenir à la vue entière' && x.desactive), '« Revenir à la vue entière », désactivé à la vue entière');
   ok(b.some((x) => x.texte === 'Moi' && x.title === 'Masquer cette courbe' && x.presse === true), 'ma courbe, « Moi », masquable');
 }
 

@@ -29,6 +29,8 @@ import { verificationsEquipesOptimizer } from './equipes-optimizer.test';
 import { verificationsEquipesSources } from './equipes-sources.test';
 import { verificationsFenetreImport } from './fenetre-import.test';
 import { testRenduFenetreImportSources, testRenduTelephoneFenetreImportSources } from './rendu/fenetre-import-navigateur.test';
+import { testRenduGraphesZoom, testRenduTelephoneGraphesZoom } from './rendu/graphes-zoom.test';
+import { testZoomGrapheFenetres, testZoomGrapheGraduations } from './zoom-graphe.test';
 import { verificationsRenduEquipes } from './rendu/equipes.test';
 import { testOptimizerImportNavigation } from './optimizer-import-navigation.test';
 import { testOptimizerColonnes, testOptimizerColonnesOnglet, testOptimizerColonnesGuidages, testOptimizerColonnesAttenteResultats, testOptimizerColonnesCoffreSets, testOptimizerColonnesTableau } from './optimizer-colonnes.test';
@@ -1346,6 +1348,10 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testOptimizerImportCollision', testOptimizerImportCollision],
   ['testRenduFenetreImportSources', testRenduFenetreImportSources],
   ['testRenduTelephoneFenetreImportSources', testRenduTelephoneFenetreImportSources],
+  ['testZoomGrapheFenetres', testZoomGrapheFenetres],
+  ['testZoomGrapheGraduations', testZoomGrapheGraduations],
+  ['testRenduGraphesZoom', testRenduGraphesZoom],
+  ['testRenduTelephoneGraphesZoom', testRenduTelephoneGraphesZoom],
   ['testRenduOptimizerImportDefenses', testRenduOptimizerImportDefenses],
   ['testRenduTelephoneOptimizerImportDefenses', testRenduTelephoneOptimizerImportDefenses],
   ['testRenduOptimizerImportOffense', testRenduOptimizerImportOffense],

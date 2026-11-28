@@ -878,6 +878,8 @@ export const fr = {
         `${nom} : ${attaques > 1 ? `${attaques} attaques` : `${attaques} attaque`}, ${victoires > 1 ? `${victoires} gagnées` : `${victoires} gagnée`} · WR ${wr}`,
       courbeWr: 'WR',
       infobulles: 'Infobulles',
+      // Ajouté à l'aide de chaque graphe zoomable.
+      aideZoom: 'Molette pour zoomer, glisser pour te déplacer dans le graphe.',
       // Une entrée de légende cliquable (graphes).
       legendeMasquer: (nom: string) => `Masquer : ${nom}`,
       legendeAfficher: (nom: string) => `Afficher : ${nom}`,
@@ -1037,6 +1039,8 @@ export const fr = {
 
   // Les contrôles de src/ui/ et les composants partagés par plusieurs écrans.
   controles: {
+    // Les graphes zoomables (src/hooks/useZoomGraphe.ts).
+    vueEntiere: 'Revenir à la vue entière',
     trierCroissant: 'Trier du plus petit au plus grand',
     trierDecroissant: 'Trier du plus grand au plus petit',
     diminuer: 'Diminuer',
@@ -1286,6 +1290,8 @@ export const fr = {
     aidePourVoir: 'pour voir',
     aideAmeliorer: 'quelles runes améliorer',
     aideFin: 'et augmenter ton efficience.',
+    aideZoom:
+      'Molette pour zoomer, glisser pour te déplacer dans le graphe ; sur téléphone, pince le graphe en plein écran. Le bouton « Revenir à la vue entière » remet tout le classement.',
     aucuneRune: 'Aucune rune à afficher.',
     fermerDetail: 'Fermer le détail',
     precedente: 'Rune précédente',

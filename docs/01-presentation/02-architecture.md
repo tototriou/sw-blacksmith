@@ -338,7 +338,8 @@ rangée** des sets portés par un monstre : taille, espacement et marge par écr
 `troisSetsSerres`, trois sets à 10 px collés au doigt), `RuneSlotIcon`, `RuneWheel`,
 `ArtifactIcon`, `ArtifactFrameIcon`, `ArtifactSlots`, `BoutonSensTri`, `ElementIcon`,
 `IconePrincipale` (l'icône en couleur de la principale d'un artéfact : Top 10 par propriété,
-objectifs), `InventaireIcon`, `CollabPortrait`, `HelpPopover`.
+objectifs), `InventaireIcon`, `CollabPortrait`, `HelpPopover`, `BoutonVueEntiere` (« Revenir à
+la vue entière » d'un graphe zoomable, toujours affiché, désactivé à la vue entière).
 
 ⚠️ **Frontière interface / jeu** : les composants de `src/ui/` suivent la règle du contour unique de
 1 px. Runes, artéfacts et reliques se marquent **comme dans le jeu** (halo, éclat) et en sont
@@ -360,6 +361,7 @@ exemptés.
 | `useLangue`, `useTraduction` | réglage global de la langue ; la langue affichée et ses textes (dictionnaires de `src/i18n/`) : [feat-langues.md](../02-app/transverse/feat-langues.md) |
 | `useMediaQuery` | une media query lue depuis React ; ⚠️ dans un volet de l'écran partagé, une requête de largeur répond selon le volet (`LargeurVolet`) |
 | `useScrollBloque` | ⚠️ **compteur de verrous** — blocage du défilement, verrou `position: fixed` sur `body` (iOS ignore `overflow: hidden` au toucher) |
+| `useZoomGraphe` | zoom et déplacement d'un graphe : la vue (`useVueGraphe`) et les gestes (`useGestesGraphe` : molette, glisser à la souris, pincement si l'appelant le permet), calcul dans `src/lib/zoomGraphe.ts` ; « Revenir à la vue entière » est `src/components/BoutonVueEntiere.tsx`. Branché sur `CurveChart` et les graphes du Siège ([courbes.md](../02-app/compte/feat-runes/courbes.md), [statistiques.md](../02-app/siege/statistiques.md)) |
 | `useClavierOuvert` | clavier virtuel déployé ? via `visualViewport` |
 | `useComboboxNav` | ↑/↓/Entrée/Échap des barres de recherche à suggestions |
 | `useSpeedTune` | ⚠️ **tout** l'état, les actions et les dérivées du speed tuning — la page ne fait que rendre |
@@ -383,6 +385,7 @@ Fonctions **pures**, testables sans rendu. C'est ici que va toute logique, jamai
 | Résultats Optimizer | `contexteResultat.ts` (photographie pure partagée Node), `candidatsCompacts.ts` (stockage), `classementCompact.ts` (index et corps propriétaire), `cacheResolutionCompact.ts` (cache typé), `cession.ts` (cession entre deux tranches), `colonnesResultats.ts` (les onze colonnes des résultats, et la lecture d'un objectif ou d'un tri enregistré comme colonne), `filtresResultats.ts` (bornes min/max par colonne : validation, valeur comparée, catégorie de chaque ligne), `valeursAffichees.ts` (ce qu'une carte de résultat écrit d'une valeur, en nombre : la moyenne par rune et ses chiffres, l'entier des PV effectifs et des dégâts), `filtresAffichage.ts` (ce que l'écran écrit des onze colonnes : libellés, unités, résumé des bornes, ligne de comptes), `epinglesOptimizer.ts` (les builds épinglés : dix au plus par membre, ordre et numéros, libération) ; `classement.worker.ts` et `classementDistant.ts` (transport, versions et instantané de la page) ; `useBuildOptimSearch` garde les Workers vivants pendant la navigation et reçoit l'instantané de la vue |
 | Reliques | `relicOptim.ts` (choix de la meilleure relique pour un build, pertinence et dominance structurelle) ; `relicQueue.ts` (résolution EXACTE de l'équipement d'un build — paire d'artéfacts ET relique, ensemble — la partie pure de la file du classeur, et l'état de la relique d'un candidat pour l'écran) ; `resolutionRapide.ts` (la résolution de l'app, appelée par `relicQueue.ts` : elle ne note que les paires faisables) ; `resolutionExhaustive.ts` (la même résolution, toutes les paires notées : référence des tests et diagnostic d'un build rejeté, à la demande) |
 | Tri | `tri.ts` (le SENS d'un tri, partagé par toutes les listes) |
+| Graphes | `zoomGraphe.ts` (la fenêtre visible d'un axe : zoom autour d'un point, déplacement, bornes ; graduations rondes), lu par `src/hooks/useZoomGraphe.ts` |
 | Artéfacts | `artifacts.ts` |
 | Dégâts réels | `damage.ts`, `saisieAdversaire.ts` (l'adversaire saisi en parties, qui écrit ses totaux) ([degats-reels/](../02-app/degats-reels/README.md)) |
 | Import de compte | `importAccount.ts` (parse SWEX, decks enregistrés compris), `journalSwex.ts` (journal complet de SWEX : la box de l'arène dimensionnelle), `compteDirect.ts` (« Mon compte » en direct : le fichier live du plugin SWEX converti objet par objet par les fonctions de l'import), `applyAccount.ts` (→ états), `accountStore.ts` (IndexedDB), `accountViews.ts` |

@@ -11,7 +11,7 @@ import Tableau from '../../src/ui/Tableau';
 import { Legende } from '../../src/components/siege/SiegeGraphes';
 import type { Monster } from '../../src/types';
 import { ok, titre } from '../outils';
-import { auTelephone, rendre, texteVisible, valeurs } from './outils-rendu';
+import { auTelephone, boutons, rendre, texteVisible, valeurs } from './outils-rendu';
 
 const s = fr.siegeStats;
 const MOI = 1;
@@ -159,6 +159,10 @@ function verifierEnsemble(html: string, format: string) {
   // d'équipes.
   ok(texte.split(e.infobulles).length - 1 === 1 && html.split('role="switch"').length - 1 === 1, `${format} : la courbe porte l’interrupteur de ses infobulles, les classements d’équipes non`);
   ok(
+    boutons(html).filter((x) => x.ariaLabel === fr.controles.vueEntiere && x.desactive).length === 1 && texte.includes(e.aideZoom),
+    `${format} : la courbe se zoome — « Revenir à la vue entière » à côté de ses infobulles, désactivé à la vue entière ; son aide dit les gestes`
+  );
+  ok(
     texte.includes(e.tableauAttaquesTitre) &&
       [e.colonnes.victoires, e.colonnes.defaites, e.colonnes.manquees, e.colonnes.taux].every((c) => texte.includes(c)),
     `${format} : le tableau des attaques et ses colonnes`
@@ -203,7 +207,8 @@ function verifierMembre(html: string, format: string) {
     `${format} : son WR au fil des sièges — un seul siège relevé, la page le dit ; attaque et défense légendées`
   );
   ok(texte.split(e.infobulles).length - 1 === 1, `${format} : la courbe porte l’interrupteur de ses infobulles`);
-  ok(!html.includes('touch-pan-y cursor-pointer'), `${format} : sa courbe n’ouvre pas de siège (celle de la guilde seulement)`);
+  ok(boutons(html).filter((x) => x.ariaLabel === fr.controles.vueEntiere && x.desactive).length === 1, `${format} : sa courbe se zoome — « Revenir à la vue entière », désactivé à la vue entière`);
+  ok(!html.includes('touch-pan-y select-none cursor-pointer') && html.includes('touch-pan-y select-none cursor-grab'), `${format} : sa courbe n’ouvre pas de siège (celle de la guilde seulement), elle se tire`);
   ok([m.legendeAttaque, m.legendeDefense].every((nom) => html.includes(`title="${e.legendeMasquer(nom)}"`)), `${format} : attaque et défense se masquent depuis la légende`);
   ok(
     texte.includes(m.offenses5Titre) && texte.includes(e.combatsEquipe(1, '100')) && html.includes('Gardien Un, Gardien Deux, Gardien Trois'),
@@ -226,7 +231,7 @@ export function testRenduSiegeStatistiques() {
     'la page s’ouvre sur « Tous les sièges » : le nombre de sièges, pas de courbe heure par heure'
   );
   ok(
-    texteVisible(parDefaut).includes(s.ensemble.evolutionTitre) && texteVisible(parDefaut).includes(s.membre.unSeulSiege) && parDefaut.includes('touch-pan-y cursor-pointer'),
+    texteVisible(parDefaut).includes(s.ensemble.evolutionTitre) && texteVisible(parDefaut).includes(s.membre.unSeulSiege) && parDefaut.includes('touch-pan-y select-none cursor-pointer'),
     '« Tous les sièges » : le WR de la guilde siège par siège, qui ouvre un siège au clic — un seul siège relevé, la page le dit'
   );
   ok(

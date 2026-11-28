@@ -837,6 +837,7 @@ export const en: Dictionnaire = {
         `${nom}: ${attaques === 1 ? `${attaques} attack` : `${attaques} attacks`}, ${victoires} won · WR ${wr}`,
       courbeWr: 'WR',
       infobulles: 'Tooltips',
+      aideZoom: 'Scroll to zoom, drag to move around the chart.',
       legendeMasquer: (nom: string) => `Hide: ${nom}`,
       legendeAfficher: (nom: string) => `Show: ${nom}`,
       legendeDerniere: 'At least one series stays shown',
@@ -988,6 +989,7 @@ export const en: Dictionnaire = {
   },
 
   controles: {
+    vueEntiere: 'Back to the full view',
     trierCroissant: 'Sort from smallest to largest',
     trierDecroissant: 'Sort from largest to smallest',
     diminuer: 'Decrease',
@@ -1222,6 +1224,8 @@ export const en: Dictionnaire = {
     aidePourVoir: 'tab to see',
     aideAmeliorer: 'which runes to improve',
     aideFin: 'and raise your efficiency.',
+    aideZoom:
+      'Scroll to zoom, drag to move around the chart; on a phone, pinch the chart in full screen. The “Back to the full view” button shows the whole ranking again.',
     aucuneRune: 'No rune to show.',
     fermerDetail: 'Close the detail',
     precedente: 'Previous rune',
