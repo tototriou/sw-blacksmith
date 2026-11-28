@@ -115,6 +115,8 @@ export function testThemesContrastes() {
       `${nom} : les encres tiennent 4,5 sur les deux bandes d’équipes`,
     );
     ok(contraste(theme, 'panel2', 'panel') >= 1.1, `${nom} : panel2 se détache de panel (${contraste(theme, 'panel2', 'panel').toFixed(2)})`);
+    // Le contour du monstre affiché porte un état : 3,0 sur sa bande d'équipe.
+    egal(sous(3, [['equipe-a-trait', 'equipe-a'], ['equipe-b-trait', 'equipe-b']]), [], `${nom} : le contour du monstre affiché tient 3,0 sur sa bande d’équipe`);
   }
   // Ce qui fait de Cendre un autre thème qu'Atelier : la teinte chaude de Forge
   // (le rouge n'y est jamais sous le bleu), mais au plus moitié moins de

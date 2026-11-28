@@ -31,7 +31,10 @@ vaut `panel`, et c'est son filet qui la détache du fond.
 
 **Bandes d'équipes** (`equipe-a`, `equipe-b`, listes de l'Optimizer) : la
 braise douce et un bleu doux, sur lesquels `ink-dimmer` tient 4,5 dans chaque
-thème (4,85 au pire en Cendre comme en Atelier).
+thème (4,85 au pire en Cendre comme en Atelier). Le contour du monstre affiché
+(`equipe-a-trait`, `equipe-b-trait`) garde la teinte de sa bande et porte un
+état : **3,0 au moins sur sa bande** dans chaque thème (3,09 et 3,28 en Forge,
+3,10 et 3,31 en clair).
 
 ### Accent et sémantique
 

@@ -44,9 +44,11 @@
      `ink-dimmer` s'y lit : 5.22 sur la braise douce, 4.85 sur le bleu doux. */
   --equipe-a: 255 236 226;
   --equipe-b: 222 233 243;
-  /* Contour du monstre affiché dans sa bande d'équipe : la teinte de la bande, saturée. */
-  --equipe-a-trait: 222 140 80;
-  --equipe-b-trait: 96 150 175;
+  /* Contour du monstre affiché dans sa bande d'équipe : la teinte que le trait
+     a dans Forge, au contraste qu'il y fait sur sa bande — 3.10 sur la braise
+     douce, 3.31 sur le bleu doux (un contour qui porte un état : 3.0 au moins). */
+  --equipe-a-trait: 198 115 60;
+  --equipe-b-trait: 64 133 170;
   /* Barres de l'application (barre latérale, barre du haut). Elle vaut
      `panel` : elle se détache du fond de page par sa bordure. */
   --bar: 254 253 251;
