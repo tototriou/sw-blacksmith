@@ -38,11 +38,13 @@ export default function Switch({
       data-cible-fine
       className={`cible-tactile relative h-[22px] w-[40px] flex-none rounded-full border transition
         ${disabled ? 'cursor-not-allowed opacity-40' : ''}
-        ${checked ? 'border-star/70 bg-star/30' : 'border-border bg-panel2'}`}
+        ${checked ? 'border-star-aplat/70 bg-star-aplat/30' : 'border-border bg-panel2'}`}
     >
+      {/* `star-aplat`, pas `star` : en clair, le laiton du texte est foncé, et
+          la piste comme le curseur en sortaient ternes. */}
       <span
         className={`absolute top-[2px] h-[16px] w-[16px] rounded-full transition-all
-          ${checked ? 'left-[20px] bg-star' : 'left-[2px] bg-ink-dim'}`}
+          ${checked ? 'left-[20px] bg-star-aplat' : 'left-[2px] bg-ink-dim'}`}
       />
     </button>
   );

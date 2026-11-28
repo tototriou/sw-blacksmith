@@ -60,6 +60,11 @@ Cendre n'inverse pas Forge : il en reprend la **famille de teintes** et la
   simultané). La braise vive de Cendre est donc un peu plus claire et tirée de
   5° vers le jaune (`#FF8924` pour `#FF7A1A`), pour **paraître** la même ; son
   survol, son appui et le cristal du logo en découlent.
+- **Des aplats au poids de la braise.** Une couleur foncée pour se lire en
+  texte (le laiton, les paliers des résumés) est terne en barre ou en piste
+  d'interrupteur : chacune a son jeton `-aplat`, dans sa teinte de Forge et au
+  contraste de la braise vive (voir « Paliers des résumés du compte » dans
+  [tokens-couleurs.md](tokens-couleurs.md)).
 
 ### Ce que les deux clairs partagent
 
@@ -68,7 +73,8 @@ n'y redéfinit que ce qui fait sa chaleur : surfaces, bordures, encres, les
 deux braises (la vive y garde la valeur de Forge) et le cristal du logo,
 sémantique et fonds doux. Tout le reste est commun aux deux clairs —
 l'encre posée sur la braise, les couleurs d'élément, le laiton, les séries et
-les guildes des graphes, les raretés, les paliers du résumé de compte, les
+les guildes des graphes, les raretés, les paliers du résumé de compte et les
+aplats, les
 rayons.
 
 ⚠️ **Un jeton commun se mesure sur les deux clairs** : la pierre de Cendre et le

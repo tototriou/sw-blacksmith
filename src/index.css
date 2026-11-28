@@ -192,6 +192,11 @@
   /* Le LAITON : étoiles, maxima d'efficience. 4.79 sur `panel`, 4.36 sur
      `bg`, 3.95 sur `panel2` — même règle que le vent. */
   --star: 140 109 14;
+  /* Le laiton en APLAT (piste et curseur d'un interrupteur, barre) : foncé
+     pour se lire en texte, `--star` y devient terne. Même teinte que dans
+     Forge, au poids de la braise vive : 2.00 sur `panel2`, 2.43 sur `panel`.
+     ⚠️ Jamais du texte. */
+  --star-aplat: 203 159 0;
 
   /* Le CRISTAL du logo : deux facettes,
      la gauche plus claire que la droite, comme l'identité du mainteneur. Aucun
@@ -216,6 +221,16 @@
   --pal-4: 15 110 148; /* bleu     — 80-90 % */
   --pal-5: 90 99 140; /* gris-bleu — 70-80 % */
   --pal-6: 107 114 128; /* gris     — < 70 % */
+  /* Les mêmes paliers en APLAT (les barres) : les teintes de Forge, au poids
+     de la braise vive — 2.0 sur la piste (`panel2`), 2.4 sur `panel`. Les
+     valeurs ci-dessus, foncées pour le texte, y sont ternes.
+     ⚠️ Jamais du texte : le chiffre et le libellé gardent `--pal-N`. */
+  --pal-1-aplat: 225 148 0;
+  --pal-2-aplat: 201 136 255;
+  --pal-3-aplat: 26 188 107;
+  --pal-4-aplat: 83 173 225;
+  --pal-5-aplat: 152 162 214;
+  --pal-6-aplat: 156 163 196;
 
   /* Raretés — couleur de TEXTE seulement (la bannière garde le dégradé du jeu,
      identique dans tous les thèmes). Voir RARITY_META dans lib/effects.ts. */
@@ -508,6 +523,7 @@
     --el-dark-soft: var(--forge-el-dark-soft);
     --el-unknown-soft: var(--forge-el-unknown-soft);
     --star: var(--forge-star);
+    --star-aplat: var(--forge-star);
     --logo-cristal: var(--forge-logo-cristal);
     --logo-cristal-clair: var(--forge-logo-cristal-clair);
     --pal-1: var(--forge-pal-1);
@@ -516,6 +532,12 @@
   --pal-4: var(--forge-pal-4);
   --pal-5: var(--forge-pal-5);
   --pal-6: var(--forge-pal-6);
+  --pal-1-aplat: var(--forge-pal-1);
+  --pal-2-aplat: var(--forge-pal-2);
+  --pal-3-aplat: var(--forge-pal-3);
+  --pal-4-aplat: var(--forge-pal-4);
+  --pal-5-aplat: var(--forge-pal-5);
+  --pal-6-aplat: var(--forge-pal-6);
   --rarity-5: var(--forge-rarity-5);
     --rarity-4: var(--forge-rarity-4);
     --rarity-3: var(--forge-rarity-3);
@@ -576,6 +598,7 @@
   --el-dark-soft: var(--forge-el-dark-soft);
   --el-unknown-soft: var(--forge-el-unknown-soft);
   --star: var(--forge-star);
+  --star-aplat: var(--forge-star);
   --logo-cristal: var(--forge-logo-cristal);
   --logo-cristal-clair: var(--forge-logo-cristal-clair);
   --pal-1: var(--forge-pal-1);
@@ -584,6 +607,12 @@
   --pal-4: var(--forge-pal-4);
   --pal-5: var(--forge-pal-5);
   --pal-6: var(--forge-pal-6);
+  --pal-1-aplat: var(--forge-pal-1);
+  --pal-2-aplat: var(--forge-pal-2);
+  --pal-3-aplat: var(--forge-pal-3);
+  --pal-4-aplat: var(--forge-pal-4);
+  --pal-5-aplat: var(--forge-pal-5);
+  --pal-6-aplat: var(--forge-pal-6);
   --rarity-5: var(--forge-rarity-5);
   --rarity-4: var(--forge-rarity-4);
   --rarity-3: var(--forge-rarity-3);

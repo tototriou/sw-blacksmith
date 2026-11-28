@@ -66,6 +66,7 @@ function contraste(theme: Jetons, a: string, b: string): number {
 const SURFACES = ['bg', 'panel', 'panel2'];
 const TEXTE = ['ink', 'ink-dim', 'ink-dimmer', 'accent-lisible', 'good', 'warn', 'bad'];
 const ELEMENTS = ['fire', 'water', 'wind', 'light', 'dark', 'unknown'];
+const APLATS = ['star', 'pal-1', 'pal-2', 'pal-3', 'pal-4', 'pal-5', 'pal-6'];
 
 export function testThemesBlocs() {
   titre('thèmes · Cendre par défaut, Atelier au choix, Forge par-dessus');
@@ -134,6 +135,17 @@ export function testThemesContrastes() {
   for (const [nom, theme] of [['Cendre', cendre], ['Atelier', atelier]] as const) {
     egal([theme.get('logo-cristal-clair'), theme.get('logo-cristal')], [theme.get('accent'), theme.get('accent-hover')], `${nom} : le cristal du logo suit la braise vive et son survol`);
   }
+  // Les aplats (barres des résumés, interrupteurs) : en clair, la couleur du
+  // TEXTE est trop foncée pour un aplat. Chaque `*-aplat` y est plus clair que
+  // elle, et se détache encore de la piste des barres ; en Forge, c'est elle.
+  for (const [nom, theme] of [['Cendre', cendre], ['Atelier', atelier]] as const) {
+    egal(
+      APLATS.filter((j) => contraste(theme, `${j}-aplat`, 'panel2') < 1.9 || luminance(canaux(theme.get(`${j}-aplat`))!) <= luminance(canaux(theme.get(j))!)),
+      [],
+      `${nom} : chaque aplat est plus clair que sa couleur de texte, et tient 1,9 sur panel2`,
+    );
+  }
+  egal(APLATS.map((j) => forge.get(`${j}-aplat`)), APLATS.map((j) => forge.get(j)), 'Forge : un aplat a la valeur de sa couleur de texte');
 }
 
 export function testThemeClairReglage() {

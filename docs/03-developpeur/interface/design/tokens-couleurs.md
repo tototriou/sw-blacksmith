@@ -51,6 +51,27 @@ thème (4,85 au pire en Cendre comme en Atelier).
 | `bad-soft` | `#372324` | `#f8e4e5` | `#f8e4e3` | Fond doux de `bad` |
 | `bad-ink` | `#1b1a19` | `#ffffff` | `#ffffff` | Encre SUR un aplat de `bad` (bouton danger plein) — le pendant d'`accent-ink` |
 | `star` | `#c9a227` | `#8c6d0e` | `#8c6d0e` | Le laiton : étoiles, maxima d'efficience |
+| `star-aplat` | `#c9a227` | `#cb9f00` | `#cb9f00` | Le laiton en APLAT : piste et curseur d'un interrupteur, barre. Jamais du texte |
+
+### Paliers des résumés du compte
+
+| Token | Forge (sombre) | Cendre et Atelier : texte | Cendre et Atelier : `-aplat` | Rôle |
+|---|---|---|---|---|
+| `pal-1` | `#f8b24a` | `#956f0a` | `#e19400` | Or — ≥ 110 % |
+| `pal-2` | `#c88cff` | `#7a3d9e` | `#c988ff` | Violet — 100 à 110 % ; gemmées |
+| `pal-3` | `#7cf0a6` | `#1c7a4a` | `#1abc6b` | Vert — 90 à 100 % ; 4 substats ; artéfacts d'attribut |
+| `pal-4` | `#8fd4ff` | `#0f6e94` | `#53ade1` | Bleu — 80 à 90 % ; antiques ; stats principales ; artéfacts de type |
+| `pal-5` | `#8890b8` | `#5a638c` | `#98a2d6` | Gris-bleu — 70 à 80 % |
+| `pal-6` | `#8187a2` | `#6b7280` | `#9ca3c4` | Gris — moins de 70 % |
+
+⚠️ **Une couleur de texte n'est pas un aplat.** En clair, `pal-N` et `star`
+sont foncés pour se lire (4,5 sur `panel`) : en barre ou en piste
+d'interrupteur, ils sortent ternes. Chacun a donc son jeton `-aplat`, dans la
+teinte qu'il a en Forge et **au poids de la braise vive** : 2,0 sur la piste
+des barres (`panel2`), 2,4 sur `panel`, en Cendre comme en Atelier. Un chiffre
+ou un libellé prend `pal-N` ; une barre, `pal-N-aplat` — jamais l'inverse. En
+Forge, les deux ont la même valeur. Chaque barre porte son libellé et sa
+valeur : son identité ne repose jamais sur la couleur seule.
 
 ### Séries des graphes
 

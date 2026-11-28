@@ -72,6 +72,8 @@ export function testRenduUiEtats() {
   ok(/role="switch"/.test(inter) && /aria-checked="true"/.test(inter), 'Interrupteur : role="switch", aria-checked="true" quand actif');
   ok(/aria-checked="false"/.test(rendre(<Interrupteur actif={false} onChange={rien} libelle="x" />)), 'Interrupteur inactif : aria-checked="false"');
   ok(texteVisible(inter).includes('Garder mes données'), 'Interrupteur : libellé visible');
+  const laiton = rendre(<Interrupteur actif ton="star" onChange={rien} libelle="Surligner" />);
+  ok(laiton.includes('bg-star-aplat') && !/bg-star[ "]/.test(laiton), 'Interrupteur en laiton : la piste prend l’aplat, pas la couleur de texte');
 
   ok(/type="checkbox"[^>]*checked=""/.test(rendre(<Case libelle="Antiques" checked onChange={rien} />)), 'Case cochée : case à cocher native cochée');
   ok(!/checked=""/.test(rendre(<Case libelle="Antiques" checked={false} onChange={rien} />)), 'Case décochée : pas cochée');
