@@ -7,7 +7,7 @@
 import HomePage from '../../src/pages/HomePage';
 import SetFilter from '../../src/components/account/SetFilter';
 import { runeSetIconFilter } from '../../src/lib/effects';
-import { ok, titre } from '../outils';
+import { egal, ok, titre } from '../outils';
 import { RUNES } from './runes.test';
 import { auTelephone, rendre } from './outils-rendu';
 
@@ -33,9 +33,12 @@ export function testRenduIcones() {
   const filtre = () => rendre(<SetFilter runes={RUNES} value={new Set([sets[0]])} onChange={() => {}} />);
   const filtres = (html: string) => [...html.matchAll(/filter:([^;"]+)/g)].map((m) => m[1].trim());
   const repos = runeSetIconFilter(false);
-  const eclairci = runeSetIconFilter(true);
+  const accentue = runeSetIconFilter(true);
+  const surAplat = runeSetIconFilter(false, true);
+  egal([repos, accentue, surAplat], ['var(--filtre-glyphe-set)', 'var(--filtre-glyphe-set-accentue)', 'var(--filtre-glyphe-set-aplat)'], 'la recette du filtre vient du thème : trois jetons');
   const souris = filtres(filtre());
-  ok(souris.length === sets.length && souris.every((f) => f === repos), 'à la souris : l’actif, sur l’aplat, garde le doré du repos, comme les autres');
+  ok(souris.length === sets.length && souris.filter((f) => f === surAplat).length === 1 && souris.filter((f) => f === repos).length === sets.length - 1,
+    'à la souris : l’actif prend le doré de l’aplat de braise, les autres celui du repos');
   const doigt = filtres(auTelephone(filtre));
-  ok(doigt.filter((f) => f === eclairci).length === 1, 'au doigt : l’actif, sur fond doux, garde le doré éclairci');
+  ok(doigt.filter((f) => f === accentue).length === 1 && !doigt.includes(surAplat), 'au doigt : l’actif, sur fond doux, prend le doré accentué');
 }

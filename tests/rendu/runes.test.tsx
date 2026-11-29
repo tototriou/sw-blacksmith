@@ -87,7 +87,14 @@ function modePotentiel(
 
 export function testRenduRunesResume() {
   titre('rendu · Mon compte · Runes — Résumé');
-  const t = texteVisible(rendreVue('resume'));
+  const html = rendreVue('resume');
+  const t = texteVisible(html);
+  // En clair, la couleur qui se lit en texte est trop foncée pour un aplat.
+  ok(
+    !/background:rgb\(var\(--(pal-\d|star)\)\)/.test(html) && html.includes('background:rgb(var(--pal-1-aplat))') && html.includes('background:rgb(var(--star-aplat))'),
+    'les barres prennent les jetons d’aplat, jamais une couleur de texte',
+  );
+  ok(html.includes('color:rgb(var(--pal-4))') && !/color:rgb\(var\(--[a-z0-9-]+-aplat\)\)/.test(html), 'les chiffres clés gardent la couleur de texte, jamais un aplat');
   for (const bout of [
     'Runes 9', '7 au +15',
     'Eff. moyenne 85.2 %', 'médiane 83.3 %', 'top 100 85.2 %', 'top 10 : 85.2 %', 'Meilleure 109.5 %',

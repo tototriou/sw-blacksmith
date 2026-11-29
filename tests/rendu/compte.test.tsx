@@ -94,7 +94,14 @@ export function testRenduCompteMonstres() {
 
 export function testRenduCompteArtefactsResume() {
   titre('rendu · Mon compte · Artéfacts — Résumé');
-  const t = texteVisible(rendreCompte('artefacts', 'resume'));
+  const html = rendreCompte('artefacts', 'resume');
+  const t = texteVisible(html);
+  // Une sorte a deux couleurs : celle de son texte, et l'aplat de ses barres.
+  ok(
+    !/background:rgb\(var\(--pal-\d\)\)/.test(html) && html.includes('background:rgb(var(--pal-3-aplat))') && html.includes('background:rgb(var(--pal-4-aplat))'),
+    'les barres des deux sortes prennent les jetons d’aplat',
+  );
+  ok(html.includes('color:rgb(var(--pal-3))') && html.includes('color:rgb(var(--pal-4))'), 'les libellés des deux sortes gardent la couleur de texte');
   for (const bout of [
     'Artéfacts 8', '5 attribut · 3 type · 2 à monter',
     'Eff. moy. · Attribut 50.9 % sur 5', 'Eff. moy. · Type 31.6 % sur 3',
