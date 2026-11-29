@@ -382,7 +382,9 @@ minimum et le verrou « Effet aug. VIT » :
   206 de la classe, 0 pour la classe sans artéfact) et « Set Rapide » (oui ou non) ; les
   titres passent sur deux lignes plutôt que d'élargir la carte. Le titre de la zone
   (« Vitesses de Lushen qui respectent l'ordre et le speed tuning comme défini ») replie et
-  déplie le tableau, déplié par défaut ;
+  déplie le tableau, replié par défaut à chaque ouverture du membre (rien n'est mémorisé) ;
+  les messages d'erreur (verdict, zone vide, aucun set admis, VIT maximum sous la zone) sont
+  hors du tableau et restent visibles replié ;
 - les autres lignes, leur origine (plan, build validé, figé faute de membre) et
   les écarts de la section dédiée, avec leurs boutons ;
 - un bouton « Détacher le speed tune ».
@@ -391,7 +393,12 @@ Le verdict d'équipe s'affiche en tête de l'encart de chaque membre de l'équip
 pas encore dans la liste des équipes. Tant que le membre est attaché, la case
 « Min » de VIT dit « speed tune » et ne se saisit pas, et l'« Effet aug. VIT »
 disparaît de l'éditeur des sous-propriétés verrouillées (sans être effacé des
-critères) ; la VIT maximum reste saisissable et resserre l'enveloppe. Les
+critères) ; la VIT maximum reste saisissable et resserre l'enveloppe. Une VIT
+maximum sous le bas de l'enveloppe ne laisse partir aucune recherche : à la
+sortie du champ, celui-ci passe en rouge et un message sous les conditions donne
+les deux valeurs (dans l'unité du champ, bonus ou totale). La valeur n'est pas
+effacée, la zone pouvant changer ; « Rechercher » reste sans effet et ramène aux
+conditions (onglet « Critères » au bureau). Les
 deux formats ont le même contenu ; l'encart suit la grille des conditions de
 chaque format.
 

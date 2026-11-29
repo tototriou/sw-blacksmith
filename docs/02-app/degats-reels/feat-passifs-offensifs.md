@@ -167,7 +167,7 @@ du jeu de chaque entrée) :
 | Eye of the Desert / Eagle Deception | Desert Warrior/Salah, Bayek | compté sur la seule cible configurée malgré « random enemy » — même monstre, même passif (Bayek = version collaboration, Salah = version SW native), confirmation étendue de l'un à l'autre |
 | Turning Slash / Flash Step | Birgitta, Ciri (Lumière), Magic Order Swordsinger | **2 coups** (prose) ; magnitude croissante avec les PV bas NON modélisée → plancher |
 | Hidden Gun / Meticulous Attack | Ezio, Evan, Steel Commander | **critique toujours** ; base inconditionnelle, seul le +100 % dépend du bouton |
-| Improvisation | Dominic, Weapon Master | bouton `bonus`/`dejaInclus` (+100 % si PV > 50 %, formule déjà majorée) |
+| Improvisation | Dominic, Weapon Master | bouton `bonus`/`dejaInclus` (+120 % si PV > 50 % depuis le patch de novembre 2026, formule déjà majorée) |
 | Ruins | Silver | **3 coups**, critique normalement, déclenchement `defBreak` |
 | Slash Waves / Slash Wind | Roid | déclenchement `defBreak` (2 coups pour Slash Waves) |
 | Tempest | Teshar, Phoenix (Vent) | formule curée `3.7 × ATQ` (données vides), en zone, +30 % d'améliorations, une instance ; bouton `conditionnel`, après S1 ou S2 seulement ; aussi choisissable comme sort, jamais par défaut |
@@ -289,8 +289,8 @@ sens sont testés (`'toujours'` retient, `'jamais'` ne rattrape rien).
 
 ## VIT de l'adversaire — `{Relative SPD}` et l'ignore-DEF proportionnel
 
-`DamageSetup.enemySpd` (VIT totale de l'adversaire, buffs compris — saisie
-manuelle, comme `enemyDef`) sert **deux** mécaniques distinctes, confirmées
+`DamageSetup.enemySpd` (VIT totale de l'adversaire, buffs compris — le
+total de la ligne VIT de la saisie de l'adversaire, comme `enemyDef`) sert **deux** mécaniques distinctes, confirmées
 par l'utilisateur, ni l'une ni l'autre déductible du texte du jeu seul :
 
 - **`{Relative SPD}`** — `(Ta VIT − VIT cible) / VIT cible`. 20 sorts du
@@ -315,7 +315,7 @@ par l'utilisateur, ni l'une ni l'autre déductible du texte du jeu seul :
 - **`Relative SPD` ajoutée à `variables` même quand la FORMULE ne la lit
   pas** (Concentrated Stab est `4.7*{ATK}` nu) : c'est le mécanisme
   d'ignore-DEF qui en dépend, pas la formule — sans cet ajout, ni le champ
-  « VIT adversaire » ni la VIT dans le pré-filtrage (`damageRelevantStats`)
+  la ligne VIT de l'adversaire ni la VIT dans le pré-filtrage (`damageRelevantStats`)
   n'apparaîtraient pour ces sorts.
 
 
@@ -364,7 +364,7 @@ un passif avec son propre `'jamais'`/`'toujours'` (fait plus précis sur
 cette contribution précise) garde la priorité sur ce modificateur
 monstre-wide.
 
-⚠️ **Le champ « VIT adversaire » apparaît dès que la VIT de la cible
+⚠️ **La ligne VIT du tableau de l'adversaire apparaît dès que la VIT de la cible
 compte**, même si le sort choisi ne la lit pas (Rigna S1, tout sort de
 Sonia) : `utilise('Relative SPD') || utilise('Target SPD') ||
 critSiPlusRapide || bonusDegatsSelonVit || demandeVitCible`

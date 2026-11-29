@@ -164,6 +164,28 @@ tant qu'elle est ouverte. Pas de panneau « Options » : aucune action de page (
       monstres) reste. Le score par siège n'a **ni infobulle ni interrupteur** : sa date, son
       score et son rang sont écrits sur chaque ligne. Les tableaux gardent les leurs (le sens des
       en-têtes).
+    - **Les courbes se zooment et se déplacent** (la courbe d'un siège, le WR au fil des sièges
+      de la guilde et d'un membre ; `src/hooks/useZoomGraphe.ts`, les mêmes gestes que les
+      Courbes des runes : [courbes.md](../compte/feat-runes/courbes.md)) : la **molette** zoome
+      autour du pointeur, sur les deux axes, dès qu'il est sur la courbe ; **glisser** déplace la
+      vue ; **« Revenir à la vue entière »** (toujours affiché, désactivé à la vue entière) se
+      range dans la ligne de la légende, à côté des infobulles. L'aide de chaque courbe le dit
+      (`aideZoom`).
+      - ⚠️ **La courbe d'un siège zoome la BANDE sous le pointeur** : le temps est commun, mais
+        les attaques et le WR gardent chacun leur échelle (jamais deux échelles sur un même
+        tracé). Chaque bande a son propre détourage : zoomée, une ligne d'attaques ne descend
+        pas dans le WR.
+      - La vue reste dans les données (pas de vide au-delà du premier ou du dernier point) ;
+        planchers : dix minutes et deux attaques pour la courbe d'un siège, deux sièges pour
+        l'évolution, deux points de WR. Les graduations restent les deux bords et le milieu de
+        la fenêtre, avec une décimale quand un bord tombe entre deux entiers ; les attaques
+        restent des entiers.
+      - Les libellés en bout de ligne (dernières valeurs) ne s'écrivent que si leur point est
+        à l'écran.
+      - ⚠️ **Le clic qui termine un glisser n'ouvre pas de siège** (le WR de la guilde, où un
+        clic ouvre le siège visé) ; un clic sans glisser l'ouvre.
+      - La vue n'est pas retenue : un graphe rouvert montre tout. **Ni plein écran ni
+        pincement** : ces statistiques ne vivent que dans l'application de bureau, à la souris.
     - Pas de filtres sur les vues d'ensemble : ils servent le détail.
   - **Guilde › Détail** : chaque membre (`bilanParJoueur`) — attaques, victoires, défaites, decks en
     défense ; un membre s'ouvre sur sa vue d'ensemble. Puis **les combats de la

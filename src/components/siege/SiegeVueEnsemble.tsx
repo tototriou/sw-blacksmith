@@ -37,7 +37,8 @@ import {
   type SiegeReleve,
 } from '../../lib/siegeStatistiques';
 import { Bloc, Section, Tendance, Tuile, type ParCom2us } from './SiegeStatsElements';
-import { BarresEquipes, FOND_GUILDE, Graphe, GrapheEvolution, Legende, TRAIT_GUILDE, useLargeur } from './SiegeGraphes';
+import { BarresEquipes, FOND_GUILDE, Graphe, GrapheEvolution, Legende, TRAIT_GUILDE, graduationsBords, useDetourage, useLargeur } from './SiegeGraphes';
+import { fenetreDe, pointDansSvg, useGestesGraphe, type AxeZoom, type EtatVue, type Reperage } from '../../hooks/useZoomGraphe';
 import { TableauAttaques, TableauDefenses } from './SiegeTableauxMembres';
 import SiegeComparatif from './SiegeComparatif';
 
@@ -119,7 +120,7 @@ export default function SiegeVueEnsemble({
             { trait: 'plein' as const, nom: e.legendeGagnees, cle: 'gagnees' },
           ]}
         >
-          {(infobulles, visible) => <CourbeVictoires siege={siege} couleurDe={couleurDe} infobulles={infobulles} visible={visible} />}
+          {(infobulles, visible, vue) => <CourbeVictoires siege={siege} couleurDe={couleurDe} infobulles={infobulles} visible={visible} vue={vue} />}
         </Graphe>
       )}
 
@@ -247,17 +248,21 @@ function CourbeVictoires({
   couleurDe,
   infobulles,
   visible,
+  vue,
 }: {
   siege: SiegeReleve;
   couleurDe: (guilde: number) => CouleurGuilde;
   infobulles: boolean;
   visible: (cle: string) => boolean;
+  vue: EtatVue;
 }) {
   const textes = useTraduction();
   const langue = useLangue();
   const e = textes.siegeStats.ensemble;
   const [ref, largeur] = useLargeur<HTMLDivElement>();
   const [survol, setSurvol] = useState<number | null>(null);
+  const detourageAttaques = useDetourage();
+  const detourageWr = useDetourage();
   // ⚠️ Mémorisées : le survol redessine la courbe à chaque mouvement.
   const toutes = useMemo(() => courbesDuSiege(siege), [siege]);
   // Les guildes masquées depuis la légende disparaissent ; les axes restent
@@ -269,19 +274,46 @@ function CourbeVictoires({
   const t1 = Math.max(siege.fin ?? 0, ...siege.attaques.map((x) => x.t));
   const max = Math.max(1, ...toutes.map((c) => c.points[c.points.length - 1].attaques));
   const lx = largeur - MARGE.gauche - MARGE.droite;
-  const x = (t: number) => MARGE.gauche + (t1 > t0 ? ((t - t0) / (t1 - t0)) * lx : 0);
-  const y = (n: number) => MARGE.haut + HAUTEUR - (n / max) * HAUTEUR;
   const hautWr = MARGE.haut + HAUTEUR + ECART;
   // L'échelle du WR, centrée sur ses valeurs (`bornesWr`) : de 50 à 100 %
   // plutôt que de 0, quand le WR ne descend pas plus bas.
   const { bas, haut } = bornesWr(toutes);
-  const yWr = (p: number) => hautWr + HAUTEUR_WR - ((p - bas) / (haut - bas)) * HAUTEUR_WR;
+
+  // ── Zoom : le temps en X (dix minutes au moins à l'écran), et l'échelle de
+  // la BANDE sous le pointeur en Y — deux bandes, deux échelles, chacune se
+  // zoome de son côté (jamais deux échelles sur un même tracé, voir plus haut).
+  const axeX: AxeZoom = { etendue: { min: t0, max: Math.max(t0, t1) }, largeurMin: 600 };
+  const axesY: Record<string, AxeZoom> = {
+    attaques: { etendue: { min: 0, max }, largeurMin: 2 },
+    wr: { etendue: { min: bas, max: haut }, largeurMin: 2 },
+  };
+  // La bande d'un point : celle des attaques jusqu'au milieu de l'écart entre
+  // les deux ; `bande` imposée, `fy` se mesure dans celle-là (un glisser qui
+  // déborde sur l'autre bande continue de déplacer la sienne).
+  const reperer = (clientX: number, clientY: number, bande?: string): Reperage | null => {
+    const p = pointDansSvg(zoom.ref.current, clientX, clientY);
+    if (!p) return null;
+    const b = bande ?? (p.y < MARGE.haut + HAUTEUR + ECART / 2 ? 'attaques' : 'wr');
+    const fy = b === 'attaques' ? (MARGE.haut + HAUTEUR - p.y) / HAUTEUR : (hautWr + HAUTEUR_WR - p.y) / HAUTEUR_WR;
+    return { fx: (p.x - MARGE.gauche) / lx, fy, bande: b };
+  };
+  const zoom = useGestesGraphe<SVGSVGElement>({ etat: vue, axeX, axesY, reperer });
+  const fenT = fenetreDe(vue.vue.x, axeX);
+  const fenA = fenetreDe(vue.vue.y.attaques, axesY.attaques);
+  const fenW = fenetreDe(vue.vue.y.wr, axesY.wr);
+
+  const x = (t: number) => MARGE.gauche + (fenT.max > fenT.min ? ((t - fenT.min) / (fenT.max - fenT.min)) * lx : 0);
+  const y = (n: number) => MARGE.haut + HAUTEUR - ((n - fenA.min) / (fenA.max - fenA.min)) * HAUTEUR;
+  const yWr = (p: number) => hautWr + HAUTEUR_WR - ((p - fenW.min) / (fenW.max - fenW.min)) * HAUTEUR_WR;
+  const dans = (f: { min: number; max: number }, v: number) => v >= f.min - 1e-6 && v <= f.max + 1e-6;
   const nomDe = (id: number) => siege.guildes.find((g) => g.id === id)?.nom ?? '';
   const heure = (t: number) => formatDateHeure(t * 1000, langue, { hour: '2-digit', minute: '2-digit' });
   const pourcent = (p: number) => `${formatNombre(p, langue, { maximumFractionDigits: 0 })} %`;
-  // Les graduations : 0, la moitié, le haut ; 0, 50, 100 % ; cinq heures.
-  const gradY = [...new Set([0, Math.round(max / 2), max])];
-  const gradX = Array.from({ length: 5 }, (_, i) => t0 + ((t1 - t0) * i) / 4);
+  // Les graduations : le bas, le milieu, le haut de chaque bande (des attaques
+  // entières) ; cinq heures sur la fenêtre de temps.
+  const gradY = graduationsBords(fenA, true).valeurs;
+  const gradW = graduationsBords(fenW);
+  const gradX = Array.from({ length: 5 }, (_, i) => fenT.min + ((fenT.max - fenT.min) * i) / 4);
   // Un escalier : la valeur tient jusqu'au point suivant, puis jusqu'à la fin.
   const chemin = (points: PointCourbe[], v: (p: PointCourbe) => number | null, yv: (n: number) => number) => {
     let d = '';
@@ -294,25 +326,43 @@ function CourbeVictoires({
     }
     return dernier === null ? '' : `${d}H${x(t1)}`;
   };
+  // Un mouvement qui appartient à un glisser ne survole pas.
   const surDeplacement = (ev: React.PointerEvent<SVGSVGElement>) => {
-    const r = ev.currentTarget.getBoundingClientRect();
-    const px = ev.clientX - r.left;
-    if (px < MARGE.gauche || px > largeur - MARGE.droite) return setSurvol(null);
-    setSurvol(t0 + ((px - MARGE.gauche) / lx) * (t1 - t0));
+    if (zoom.gestes.onPointerMove(ev) || !infobulles) return setSurvol(null);
+    const r = reperer(ev.clientX, ev.clientY);
+    if (!r || r.fx < 0 || r.fx > 1) return setSurvol(null);
+    setSurvol(fenT.min + r.fx * (fenT.max - fenT.min));
   };
   const hauteurTotale = hautWr + HAUTEUR_WR + MARGE.bas;
   const derniers = courbes.map((c) => ({ c, p: c.points[c.points.length - 1] }));
+  // La fin du siège est-elle à l'écran ? Sinon, pas de libellé en bout de ligne.
+  const finVisible = dans(fenT, t1);
   return (
     <div ref={ref} className="relative px-1 pb-2 pt-1">
       <svg
+        ref={zoom.ref}
         width={largeur}
         height={hauteurTotale}
-        className="block max-w-full touch-pan-y"
-        onPointerMove={infobulles ? surDeplacement : undefined}
+        className={`block max-w-full touch-pan-y select-none ${zoom.enGeste ? 'cursor-grabbing' : 'cursor-grab'}`}
+        onPointerDown={zoom.gestes.onPointerDown}
+        onPointerMove={surDeplacement}
+        onPointerUp={zoom.gestes.onPointerUp}
+        onPointerCancel={zoom.gestes.onPointerCancel}
         onPointerLeave={() => setSurvol(null)}
         role="img"
         aria-label={derniers.map(({ c, p }) => e.courbePoint(nomDe(c.guilde), p.attaques, p.victoires, p.wr === null ? '—' : pourcent(p.wr))).join(' ; ')}
       >
+        {/* Une aire de tracé par bande : zoomée, une ligne d'attaques ne doit
+            pas descendre dans la bande du WR. Débord de 4 px, le rayon des
+            points, pour qu'un point posé sur le bord reste entier. */}
+        <defs>
+          <clipPath id={detourageAttaques.id}>
+            <rect x={MARGE.gauche - 4} y={MARGE.haut - 4} width={lx + 8} height={HAUTEUR + 8} />
+          </clipPath>
+          <clipPath id={detourageWr.id}>
+            <rect x={MARGE.gauche - 4} y={hautWr - 4} width={lx + 8} height={HAUTEUR_WR + 8} />
+          </clipPath>
+        </defs>
         {gradY.map((n) => (
           <g key={`a${n}`}>
             <line x1={MARGE.gauche} x2={largeur - MARGE.droite} y1={y(n)} y2={y(n)} stroke="rgb(var(--border-soft))" strokeWidth={1} />
@@ -321,11 +371,11 @@ function CourbeVictoires({
             </text>
           </g>
         ))}
-        {[bas, (bas + haut) / 2, haut].map((p) => (
+        {gradW.valeurs.map((p) => (
           <g key={`w${p}`}>
             <line x1={MARGE.gauche} x2={largeur - MARGE.droite} y1={yWr(p)} y2={yWr(p)} stroke="rgb(var(--border-soft))" strokeWidth={1} />
             <text x={MARGE.gauche - 6} y={yWr(p) + 4} textAnchor="end" className="fill-ink-dim text-micro">
-              {p}
+              {formatNombre(p, langue, { minimumFractionDigits: gradW.decimales, maximumFractionDigits: gradW.decimales })}
             </text>
           </g>
         ))}
@@ -339,19 +389,22 @@ function CourbeVictoires({
         ))}
         {courbes.map((c) => (
           <g key={c.guilde} fill="none" stroke={TRAIT_GUILDE[couleurDe(c.guilde)]} strokeLinejoin="round">
-            {faites && <path d={chemin(c.points, (p) => p.attaques, y)} strokeWidth={1.5} strokeDasharray="4 3" />}
-            {gagnees && <path d={chemin(c.points, (p) => p.victoires, y)} strokeWidth={2} />}
-            {gagnees && <path d={chemin(c.points, (p) => p.wr, yWr)} strokeWidth={2} />}
+            {faites && <path d={chemin(c.points, (p) => p.attaques, y)} strokeWidth={1.5} strokeDasharray="4 3" clipPath={detourageAttaques.url} />}
+            {gagnees && <path d={chemin(c.points, (p) => p.victoires, y)} strokeWidth={2} clipPath={detourageAttaques.url} />}
+            {gagnees && <path d={chemin(c.points, (p) => p.wr, yWr)} strokeWidth={2} clipPath={detourageWr.url} />}
           </g>
         ))}
         {/* Libellés directs en bout de ligne, à l'encre : les attaques gagnées,
-            et le WR final. */}
-        {gagnees && derniers.map(({ c, p }) => (
+            et le WR final — tant que la fin du siège et la valeur sont à
+            l'écran. */}
+        {gagnees && finVisible && derniers.map(({ c, p }) => (
           <g key={c.guilde} className="fill-ink text-micro font-semibold">
-            <text x={x(t1) + 6} y={y(p.victoires) + 4}>
-              {p.victoires}
-            </text>
-            {p.wr !== null && (
+            {dans(fenA, p.victoires) && (
+              <text x={x(t1) + 6} y={y(p.victoires) + 4}>
+                {p.victoires}
+              </text>
+            )}
+            {p.wr !== null && dans(fenW, p.wr) && (
               <text x={x(t1) + 6} y={yWr(p.wr) + 4}>
                 {formatNombre(p.wr, langue, { maximumFractionDigits: 0 })}
               </text>
@@ -365,9 +418,9 @@ function CourbeVictoires({
               const p = pointA(c.points, survol);
               return (
                 <g key={c.guilde} fill={TRAIT_GUILDE[couleurDe(c.guilde)]} stroke="rgb(var(--panel))" strokeWidth={2}>
-                  {faites && <circle cx={x(survol)} cy={y(p.attaques)} r={3} />}
-                  {gagnees && <circle cx={x(survol)} cy={y(p.victoires)} r={4} />}
-                  {gagnees && p.wr !== null && <circle cx={x(survol)} cy={yWr(p.wr)} r={4} />}
+                  {faites && <circle cx={x(survol)} cy={y(p.attaques)} r={3} clipPath={detourageAttaques.url} />}
+                  {gagnees && <circle cx={x(survol)} cy={y(p.victoires)} r={4} clipPath={detourageAttaques.url} />}
+                  {gagnees && p.wr !== null && <circle cx={x(survol)} cy={yWr(p.wr)} r={4} clipPath={detourageWr.url} />}
                 </g>
               );
             })}

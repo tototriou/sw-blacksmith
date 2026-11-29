@@ -41,9 +41,13 @@ export const fr = {
     autoNavigateur: 'Suit le thème de ton navigateur',
     autoSysteme: 'Suit le thème de ton système',
     clair: 'Clair',
-    clairAide: 'Atelier — fond clair, encre chaude',
+    clairAide: 'Cendre ou Atelier — fond clair',
     sombre: 'Sombre',
     sombreAide: 'Forge — fond profond, accent braise',
+    cendre: 'Cendre',
+    cendreAide: 'Pierre claire, encre charbon',
+    atelier: 'Atelier',
+    atelierAide: 'Papier chaud, encre chaude',
   },
 
   mesure: {
@@ -223,6 +227,8 @@ export const fr = {
     blocApplication: 'Application',
     toutVoir: 'Tout voir',
     theme: 'Thème',
+    themeClair: 'Thème clair',
+    themeClairAide: 'Celui que prennent « Clair » et « Auto » quand le fond est clair.',
     score: 'Score',
     resultatsOptimizer: "Résultats de l'Optimizer",
     resultatsOptimizerAide:
@@ -878,6 +884,8 @@ export const fr = {
         `${nom} : ${attaques > 1 ? `${attaques} attaques` : `${attaques} attaque`}, ${victoires > 1 ? `${victoires} gagnées` : `${victoires} gagnée`} · WR ${wr}`,
       courbeWr: 'WR',
       infobulles: 'Infobulles',
+      // Ajouté à l'aide de chaque graphe zoomable.
+      aideZoom: 'Molette pour zoomer, glisser pour te déplacer dans le graphe.',
       // Une entrée de légende cliquable (graphes).
       legendeMasquer: (nom: string) => `Masquer : ${nom}`,
       legendeAfficher: (nom: string) => `Afficher : ${nom}`,
@@ -1069,6 +1077,8 @@ export const fr = {
 
   // Les contrôles de src/ui/ et les composants partagés par plusieurs écrans.
   controles: {
+    // Les graphes zoomables (src/hooks/useZoomGraphe.ts).
+    vueEntiere: 'Revenir à la vue entière',
     trierCroissant: 'Trier du plus petit au plus grand',
     trierDecroissant: 'Trier du plus grand au plus petit',
     diminuer: 'Diminuer',
@@ -1121,7 +1131,7 @@ export const fr = {
     telechargement: 'Téléchargement…',
     redemarrer: 'Redémarrer',
     reessayer: 'Réessayer',
-    aucune: 'Les nouvelles versions sont cherchées au lancement.',
+    aucune: 'Les nouvelles versions sont cherchées au lancement, puis chaque jour.',
     enRecherche: "Recherche d'une nouvelle version…",
     aJour: 'Tu as la dernière version.',
     injoignable: 'Impossible de vérifier : pas de connexion ?',
@@ -1318,6 +1328,8 @@ export const fr = {
     aidePourVoir: 'pour voir',
     aideAmeliorer: 'quelles runes améliorer',
     aideFin: 'et augmenter ton efficience.',
+    aideZoom:
+      'Molette pour zoomer, glisser pour te déplacer dans le graphe ; sur téléphone, pince le graphe en plein écran. Le bouton « Revenir à la vue entière » remet tout le classement.',
     aucuneRune: 'Aucune rune à afficher.',
     fermerDetail: 'Fermer le détail',
     precedente: 'Rune précédente',
@@ -1659,13 +1671,22 @@ export const fr = {
     aidePlan: 'dans le plan',
     aideVert: 'vert',
     aideVertSuite: ", tu l'as en réserve ;",
+    aideHeroiqueMarque: 'violet',
+    aideHeroiqueMarqueSuite: ", tu ne l'as qu'en héroïque pour un plan légendaire, et il améliore déjà la rune ;",
+    memeGain: 'Gemme au même gain :',
+    marqueReserve: {
+      grade: 'En réserve',
+      heroique: 'En réserve en héroïque seulement : améliore la rune, sans le max légendaire',
+      manque: 'À farmer',
+    },
     aideGrise: 'grisé',
     aideGriseSuite: ', il est à farmer. Les',
     aideImmemoriaux: 'immémoriaux',
     aideImmemoriauxSuite: 'vont sur tous les sets.',
-    aideFaisable: ': seulement les runes améliorables',
-    aideFaisableGras: 'tout de suite',
-    aideFaisableSuite: ", avec le gain réellement atteignable aujourd'hui.",
+    aideFaisable: ': seulement les runes dont',
+    aideFaisableGras: 'au moins une meule ou une gemme',
+    aideFaisableSuite:
+      ' du plan est en réserve — en légendaire, une héroïque compte si elle améliore la rune. Le potentiel et le plan ne changent pas : la réserve ne décide que des runes gardées.',
     aideGrades:
       'Ses cases choisissent les meules et gemmes à utiliser, héroïques et/ou légendaires ; une seule cochée décide aussi du potentiel retenu.',
     aideSansImmemoriaux: ': la même chose, sans toucher à tes gemmes et meules immémoriales.',
@@ -3595,6 +3616,7 @@ export const fr = {
       reinitialiser: 'Réinitialiser les conditions',
       vitesseSpeedTune: 'La VIT minimum est tenue par le speed tune du membre ; la détacher la rend saisissable.',
       vitesseSpeedTuneCourt: 'Speed tune',
+      vitesseMaxSousSpeedTune: (max: string, min: string) => `La VIT maximum (${max}) est sous le minimum imposé par le speed tune (${min}) : la recherche ne peut pas partir. Relève-la ou vide le champ.`,
       parSort: 'Précision par sort',
       parSortAide:
         'Sorts cochés, le minimum de Précision porte sur chacun d’eux plutôt que sur la stat : la Précision de la fiche (auras comprises si elles comptent) plus la ligne « [Comp.N] Aug. Précision » de l’artéfact de type. Le maximum reste sur la stat. Le jeu ne donne cette ligne qu’aux sorts 1 à 3.',
@@ -4320,6 +4342,9 @@ export const fr = {
       tour: (rang: number) => `${rang}ᵉ tour`,
       sur: 'sur',
       allieVise: (nom: string) => `Allié visé par le sort de ${nom}`,
+      // Un sort qui touche plusieurs alliés (Judgment Storm : 4 cibles).
+      alliesVises: (nom: string) => `Alliés visés par le sort de ${nom}`,
+      ciblesAuPlus: (max: number) => `Ce sort touche ${max} cibles au plus : retire un allié pour en choisir un autre.`,
       barreLaPlusBasse: 'barre la plus basse',
       luiMeme: ' (lui-même)',
       tourDePlus: (nom: string) => `${nom} joue un tour de plus — ajoute une ligne pour désigner ce qu'il y lance`,
@@ -4700,11 +4725,21 @@ export const fr = {
     },
     adversaire: {
       titre: 'Adversaire',
-      aide: "Ce sont les PV et la DEF totaux de l'adversaire, y compris stats de base, runes, lead…",
-      pvAria: "Points de vie de l'adversaire",
-      defAria: "Défense de l'adversaire",
-      atq: 'ATQ adverse',
-      atqAria: "Attaque totale de l'adversaire",
+      aide:
+        "Saisis le lead de l'équipe adverse, les stats de base de la cible (ou importe un monstre) et ses bonus de runes. Le total ajoute le lead et les compétences d'invocateur, appliqués à la base ; c'est lui que le calcul utilise.",
+      lead: 'Lead',
+      leadType: 'Type du leader skill adverse',
+      leadValeur: 'Valeur du leader skill adverse',
+      aucunLead: 'Aucun',
+      monstre: 'Monstre',
+      importer: 'Importer un monstre…',
+      importerAria: "Importer les stats de base d'un monstre adverse",
+      colonnes: { base: 'Base', runes: 'Runes', lead: 'Lead', invocateur: 'Invoc.', total: 'Total' },
+      baseAria: (stat: string) => `${stat} de base de l'adversaire`,
+      runesAria: (stat: string) => `Bonus de runes en ${stat} de l'adversaire`,
+      totalAria: (stat: string) => `Total ${stat} de l'adversaire`,
+      invocateur: (contenu: string, pv: number, def: number, atq: number, vit: number, elementCompris: boolean) =>
+        `Compétences d'invocateur (${contenu}, comme ton monstre) : +${pv} % PV, +${def} % DEF, +${atq} % ATQ${elementCompris ? ' (élément compris)' : ''}, +${vit} % VIT, sur la base.`,
       pvRestants: 'PV restants',
       pvRestantsAria: "Pourcentage de PV restants de l'adversaire",
       pvNonDetruits: 'PV ennemis non détruits',
@@ -4715,8 +4750,6 @@ export const fr = {
       surToiAria: (buffs: boolean) => `Nombre de ${buffs ? 'buffs' : 'débuffs'} sur toi-même`,
       beneficesCible: 'Effets bénéfiques présents sur la cible',
       buffRetireGarantie: ' Un buff retire cette garantie ; le mode critique choisi s’applique alors.',
-      vit: 'VIT adversaire',
-      vitAria: "Vitesse totale de l'adversaire",
     },
     entreCoups: {
       titre: 'Prendre en compte les débuffs posés entre les coups',

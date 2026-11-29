@@ -32,7 +32,7 @@ Code dans **`bureau/`** (hors de `src/` : il tourne dans Node) :
   fichier servi, adresse interne, lien ouvrable dehors), `navigation.ts` (liens vers le
   navigateur, navigations bloquées, « Enregistrer sous »), `fenetre.ts` (état mémorisé, pur),
   `preload.ts` ;
-- `miseAJour.ts` (mise à jour automatique, `electron-updater`) ;
+- `miseAJour.ts` + `miseAJourPur.ts` (mise à jour automatique, `electron-updater` : au lancement, puis chaque jour) ;
 - `swex.ts` + `swexPur.ts` (dossier SW Exporter : « Mon compte » suit les exports) ;
   `swexLive.ts` (le fichier live du plugin SWEX, lu au fil de l'eau : « Mon compte » en direct,
   « Mettre à jour mon compte », la version du plugin installé) ;
@@ -119,7 +119,7 @@ Source de vérité du rendu : [03-developpeur/interface/](../03-developpeur/inte
 
 - ⚠️ **Les tokens sont des TRIPLETS RGB**, consommés avec `<alpha-value>`. Écrits en hexadécimal,
   Tailwind n'émet **aucune** règle pour `bg-panel/50`.
-- **Deux thèmes** : Forge (sombre) / Atelier (clair), + `data-theme` forcé.
+- **Trois thèmes** : Forge (sombre), Cendre (clair, le défaut) et Atelier (clair, au choix), + `data-theme` forcé et `data-theme-clair`.
 - **Accent contextuel `--ctx`** : posé par un `data-ctx` sur un ancêtre. Un composant écrit
   `text-ctx` sans rien savoir de l'élément courant.
 - **Variantes maison** : `hoverable:` (remplace `hover:`), `no-hover:`, `coarse:` (cibles),

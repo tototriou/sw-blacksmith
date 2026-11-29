@@ -48,7 +48,7 @@ const Interrupteur = forwardRef<HTMLButtonElement, InterrupteurProps>(function I
         className={`relative inline-flex h-5 w-9 flex-none items-center rounded-full transition-colors ${
           actif
             ? ton === 'star'
-              ? 'bg-star'
+              ? 'bg-star-aplat'
               : 'bg-accent'
             : 'border border-border bg-panel2'
         }`}

@@ -22,14 +22,16 @@ interface Props {
 // l'ordre dans la couleur. Six teintes différentes (ambre, violet, vert, bleu…)
 // dépensaient le canal identité pour re-encoder ce que la longueur de barre dit
 // déjà, et cinq d'entre elles étaient illisibles sur fond clair.
-// Les valeurs vivent dans index.css (`--pal-1..6`), elles suivent le thème.
+// Les valeurs vivent dans index.css, elles suivent le thème.
+// ⚠️ Une BARRE prend `--pal-N-aplat`, un CHIFFRE `--pal-N` : en clair, la
+// couleur qui se lit en texte est trop foncée pour un aplat, et inversement.
 const EFF_BUCKETS: { min: number; label: string; color: string }[] = [
-  { min: 110, label: '≥ 110 %', color: 'rgb(var(--pal-1))' },
-  { min: 100, label: '100 – 110 %', color: 'rgb(var(--pal-2))' },
-  { min: 90, label: '90 – 100 %', color: 'rgb(var(--pal-3))' },
-  { min: 80, label: '80 – 90 %', color: 'rgb(var(--pal-4))' },
-  { min: 70, label: '70 – 80 %', color: 'rgb(var(--pal-5))' },
-  { min: 0, label: '< 70 %', color: 'rgb(var(--pal-6))' },
+  { min: 110, label: '≥ 110 %', color: 'rgb(var(--pal-1-aplat))' },
+  { min: 100, label: '100 – 110 %', color: 'rgb(var(--pal-2-aplat))' },
+  { min: 90, label: '90 – 100 %', color: 'rgb(var(--pal-3-aplat))' },
+  { min: 80, label: '80 – 90 %', color: 'rgb(var(--pal-4-aplat))' },
+  { min: 70, label: '70 – 80 %', color: 'rgb(var(--pal-5-aplat))' },
+  { min: 0, label: '< 70 %', color: 'rgb(var(--pal-6-aplat))' },
 ];
 
 // Slots à stat principale variable (les impairs sont figés : 1 ATQ, 3 DEF, 5 PV).
@@ -269,10 +271,10 @@ export default function RunesSummary({ runes }: Props) {
             {/* Quatre mesures indépendantes : quatre teintes de la palette,
                 comme avant. Chaque barre porte son libellé et sa valeur, donc
                 l'identité ne repose jamais sur la couleur seule. */}
-            <BarRow label={r.montees} n={s.maxed} total={s.total} max={s.total} color="rgb(var(--star))" />
-            <BarRow label={r.quatreSubstats} n={s.fourSubs} total={s.total} max={s.total} color="rgb(var(--pal-3))" />
-            <BarRow label={r.gemmees} n={s.gemmed} total={s.total} max={s.total} color="rgb(var(--pal-2))" />
-            <BarRow label={r.antiques} n={s.ancient} total={s.total} max={s.total} color="rgb(var(--pal-4))" />
+            <BarRow label={r.montees} n={s.maxed} total={s.total} max={s.total} color="rgb(var(--star-aplat))" />
+            <BarRow label={r.quatreSubstats} n={s.fourSubs} total={s.total} max={s.total} color="rgb(var(--pal-3-aplat))" />
+            <BarRow label={r.gemmees} n={s.gemmed} total={s.total} max={s.total} color="rgb(var(--pal-2-aplat))" />
+            <BarRow label={r.antiques} n={s.ancient} total={s.total} max={s.total} color="rgb(var(--pal-4-aplat))" />
           </div>
 
           <div className="mt-3 border-t border-border pt-3 flex flex-col gap-1.5">
@@ -332,13 +334,13 @@ export default function RunesSummary({ runes }: Props) {
           {s.slots.map(({ slot, agg }) => (
             <div key={slot} className="flex min-w-0 flex-col items-center gap-1">
               <span className="font-mono text-micro text-ink">{fmt(avg(agg))} %</span>
-              {/* Même teinte que les barres des stats principales (`pal-4`),
-                  passée en `style` comme dans `BarRow`. */}
+              {/* Même teinte que les barres des stats principales
+                  (`pal-4-aplat`), passée en `style` comme dans `BarRow`. */}
               <div
                 className="w-full rounded-t"
                 style={{
                   height: `${Math.max(4, (avg(agg) / moyMax) * 88)}px`,
-                  background: 'rgb(var(--pal-4))',
+                  background: 'rgb(var(--pal-4-aplat))',
                 }}
                 aria-hidden
               />
@@ -364,7 +366,7 @@ export default function RunesSummary({ runes }: Props) {
                 /* Série NOMINALE (ATQ%, PV%, VIT…) : une seule couleur pour
                    toutes les barres. Colorer chacune re-encoderait en couleur
                    ce que la longueur dit déjà. */
-                color="rgb(var(--pal-4))"
+                color="rgb(var(--pal-4-aplat))"
               />
             ))}
           </div>

@@ -298,7 +298,7 @@ export default function Segmented<T extends string>({
                               // ⚠️ Un APLAT de braise, texte `accent-ink`
                               // (la planche « Actions » de la toile).
                               // Toujours un seul marqueur. Encre
-                              // dessus : 6.66.
+                              // dessus : 6.66 au pire.
                               active
                               ? 'bg-accent text-accent-ink'
                               : 'text-ink-dim hoverable:text-ink'

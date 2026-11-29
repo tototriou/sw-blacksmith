@@ -19,10 +19,12 @@ Electron `44.11.4`, electron-builder `26.15.3`, electron-updater `6.8.9`
 - `scripts/construire-bureau.mjs` compile `bureau/main.ts` et
   `bureau/preload.ts` avec esbuild en `main.cjs` et `preload.cjs`, dans le
   dossier `dist-bureau` (non suivi) : un fichier chacun, CommonJS, cible `node22`, `electron`
-  laissé externe. Il lit dans `src/index.css` les couleurs des deux thèmes
-  (`--bg`, `--bar`, `--ink` ; `--forge-bg`, `--forge-bar`, `--forge-ink`) et
-  les injecte en `#rrggbb` (`__COULEURS_THEMES__`) : la fenêtre s'habille
-  avant que la page soit chargée.
+  laissé externe. Il lit dans `src/index.css` les couleurs du clair par défaut et du sombre
+  (`--bg`, `--bar`, `--ink` de Cendre, leur première déclaration ;
+  `--forge-bg`, `--forge-bar`, `--forge-ink`) et les injecte en `#rrggbb`
+  (`__COULEURS_THEMES__`) : la fenêtre s'habille avant que la page soit
+  chargée. Atelier n'y figure pas : qui l'a choisi retrouve ses couleurs par
+  celles du dernier thème, mémorisées à la fermeture.
 - `npm run bureau` : le serveur de dev Vite (par son API), la compilation,
   puis Electron sur l'adresse du serveur (`SWBLACKSMITH_DEV_URL`),
   rechargement à chaud ; fermer la fenêtre arrête tout.
@@ -156,7 +158,8 @@ change pas. Ce qui en dépend aujourd'hui :
   `SW Blacksmith`, icône `favicon.png`.
 - **Les couleurs** : au démarrage (`habillerBureau`, `main.tsx`), la page
   pose `data-bureau` et envoie `--bg`, `--bar`, `--ink` calculés, puis à
-  chaque changement de `data-theme` ou du thème du système ; le processus
+  chaque changement de `data-theme`, de `data-theme-clair` ou du thème du
+  système ; le processus
   principal n'accepte que trois `#rrggbb` (`couleursValides`) et recolore
   boutons et fond.
 - **Navigation** (`bureau/navigation.ts`) : un lien externe s'ouvre dans le
@@ -442,8 +445,19 @@ notification), `BlocApplication` (Réglages).
   fermeture. « Réessayer » si le téléchargement demandé échoue.
 - **Remise à plus tard** : le bloc « Application » des Réglages garde
   l'offre, et peut relancer une recherche (« Rechercher »).
+- **Puis chaque jour, le même mécanisme** : app restée ouverte, un contrôle
+  toutes les heures (`PAS_CONTROLE_MS`) et au réveil de la machine
+  (`powerMonitor` `resume`) relance la recherche du lancement dès que 24 h
+  (`DELAI_VERIFICATION_MS`) sont passées depuis la précédente — du
+  lancement, de « Rechercher » ou périodique ; l'heure reste en mémoire,
+  chaque lancement recherchant déjà. Une version déjà proposée (notification
+  fermée par la croix, ou téléchargement échoué) n'est pas recherchée à
+  nouveau : la même question « Nouvelle version X disponible · Mettre à
+  jour » revient, et une recherche hors ligne ne peut pas effacer l'offre.
+  Rien pendant une recherche, un téléchargement, ni une mise à jour prête.
+  Décision pure : `actionPeriodique` (`bureau/miseAJourPur.ts`).
 - **Jamais de bruit sans demande** : une recherche qui échoue au lancement
-  ne dit rien ; tout va dans `mise-a-jour.log` (dossier des données).
+  ou au contrôle quotidien ne dit rien ; tout va dans `mise-a-jour.log` (dossier des données).
 - ⚠️ **Une recherche se conclut toujours** : quand `checkForUpdates` se
   termine sans aucun événement (il rend `null` quand electron-updater
   s'estime inactif, une AppImage extraite par exemple), elle passe en
@@ -464,7 +478,7 @@ boutons restent affichés, désactivés quand il n'y a rien à faire.
 
   | Phase | Bouton | Ligne dessous |
   |-------|--------|---------------|
-  | `aucune` (ou rien reçu) | Rechercher | Les nouvelles versions sont cherchées au lancement. |
+  | `aucune` (ou rien reçu) | Rechercher | Les nouvelles versions sont cherchées au lancement, puis chaque jour. |
   | `recherche` | Recherche… (désactivé) | Recherche d'une nouvelle version… |
   | `a-jour` | Rechercher | Tu as la dernière version. |
   | `injoignable` | Rechercher | Impossible de vérifier : pas de connexion ? |
@@ -503,6 +517,6 @@ il ne touche jamais celles de l'utilisateur. Il note les liens au lieu de
 les ouvrir, range les téléchargements dans `<dossier>/telechargements` et
 les sessions dans `<dossier>/swblacksmith/sessions` (le dossier SW
 Blacksmith « choisi ») sans boîte de dialogue, simule la
-mise à jour, se contrôle de l'intérieur,
+mise à jour (et son contrôle quotidien, à une heure simulée), se contrôle de l'intérieur,
 écrit ses résultats en JSON puis quitte, sans capture d'écran ; le script
 compare et rend 1 si un verdict échoue.

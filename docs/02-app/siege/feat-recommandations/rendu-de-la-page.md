@@ -245,7 +245,7 @@ une page confrontée deviendrait un patchwork :
   un point de 6 px ne serait pas assez vive. Non analysé : neutre. Le point
   reste dedans (son creux distingue « monstre manquant » de « à revoir »).
   `PASTILLE_STATUT` dans RecoCard.tsx ; contrastes texte / fond doux mesurés
-  dans les deux thèmes, 4,63:1 au plus bas ;
+  dans chaque thème, 4,63:1 au plus bas ;
 - le bilan dans la liste de la vue Decks : un point et un compte par verdict
   (`BilanMini`) ;
 - jetons de sets et de propriétés d'artéfact, rapport d'import : les **fonds
