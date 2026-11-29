@@ -113,6 +113,9 @@ export default {
         'ctx-soft': 'rgb(var(--ctx-soft) / <alpha-value>)',
 
         star: 'rgb(var(--star) / <alpha-value>)',
+        // Le laiton en APLAT (piste et curseur d'un interrupteur) : en clair,
+        // `star` est foncé pour se lire en texte. Jamais `text-star-aplat`.
+        'star-aplat': 'rgb(var(--star-aplat) / <alpha-value>)',
       },
 
       // ⚠️ **Deux braises, un seul nom de classe**. En Atelier, la braise vive

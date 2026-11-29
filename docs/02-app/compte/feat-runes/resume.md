@@ -54,7 +54,10 @@ Blocs, dans l'ordre :
    > ⚠️ Le sous-titre du top 100 s'écrit **« top 10 : X % »**, deux-points
    > compris : sans lui, « top 10 126.1 % » se lit comme un seul nombre.
 2. **Distribution d'efficience** : barres par palier **≥ 110 · 100–110 · 90–100 ·
-   80–90 · 70–80 · < 70 %**, avec effectif et part du stock.
+   80–90 · 70–80 · < 70 %**, avec effectif et part du stock. Une barre prend
+   le jeton `pal-N-aplat`, un chiffre clé `pal-N` : en clair, la couleur qui
+   se lit en texte est trop foncée pour un aplat
+   ([tokens-couleurs.md](../../../03-developpeur/interface/design/tokens-couleurs.md)).
 3. **Qualité du stock** : barres *montées au +15* · *4 substats révélés* ·
    *gemmées* (≥ 1 substat `enchant`) · *antiques* ; puis une **barre empilée des
    raretés** aux couleurs du jeu (`RARITY_META`) + légende chiffrée.
