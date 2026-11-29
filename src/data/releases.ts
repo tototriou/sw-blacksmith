@@ -87,6 +87,7 @@ export const RELEASES: Release[] = [
       { kind: 'feat', scope: 'Application', text: 'Nouveau thème clair par défaut, « Cendre », le pendant clair de Forge ; l’ancien, « Atelier », reste au choix dans les Paramètres.' },
       { kind: 'feat', scope: 'Mon compte', text: 'Une section « Objectifs » compare tes runes et tes artéfacts à ce que tu vises : runes set par set et emplacement par emplacement, artéfacts par élément ou style et par principale ; les objectifs s’y règlent, s’exportent et s’importent.' },
       { kind: 'fix', scope: 'SW Exporter', text: 'Avec un invocateur suivi, une page vide (prépa RTA, siège, arène) se remplit de son dernier export.' },
+      { kind: 'fix', scope: 'Speed tuning', text: 'Le S3 de Driana vise jusqu’à 4 alliés : coche dans l’ordre des sorts ceux qui reçoivent sa barre.' },
     ],
   },
   {
