@@ -7,6 +7,7 @@ import { saveAccount } from '../../src/lib/accountStore';
 import { runesUtiliseesVides } from '../../src/lib/importAccount';
 import { reinitialiserSticky } from '../../src/hooks/useStickyState';
 import { setPersistence, viderMiroir } from '../../src/hooks/usePersistence';
+import type { RecosPourAjout } from '../../src/components/siege/AjoutOffenseReco';
 import type { RelevesSiege, SiegeReleve } from '../../src/lib/siegeStatistiques';
 import type { EffectLine, RuneDetail } from '../../src/types';
 
@@ -86,6 +87,11 @@ const siege = (jour: number, matchId: number): SiegeReleve => ({
 });
 const SIEGES = [siege(10, 2026111001), siege(13, 2026111302), siege(17, 2026111703)];
 const releves: RelevesSiege = { moi: MOI, maGuilde: 10, sieges: SIEGES, saison: null, membres: null };
+// Aucune recommandation : les graphes n'y touchent pas.
+const RECOS: RecosPourAjout = {
+  state: { recos: [] }, addReco: () => '', ajouterOffense: () => {},
+  synchroniserDiscord: () => ({ ajoutees: 0, misesAJour: 0, conflits: 0, retirees: 0, detachees: 0 }), apresPublicationDiscord: () => {}, apresConflitDiscord: () => {},
+};
 
 // ── Lectures ──────────────────────────────────────────────────────────────────
 const VUE_ENTIERE = 'Revenir à la vue entière';
@@ -220,7 +226,7 @@ async function siegeSouris(verifier: (v: boolean, m: string) => void) {
   const racine = createRoot(document.getElementById('racine')!);
   try {
     // La courbe d'UN siège : deux bandes, deux échelles.
-    await geste(() => racine.render(<StrictMode><Releves releves={releves} monsters={[]} maintenant={heure(20, 0)} siegeDepart={SIEGES[2].matchId} /></StrictMode>));
+    await geste(() => racine.render(<StrictMode><Releves releves={releves} monsters={[]} recos={RECOS} maintenant={heure(20, 0)} siegeDepart={SIEGES[2].matchId} /></StrictMode>));
     const courbeSiege = () => [...document.querySelectorAll<SVGSVGElement>('svg[role="img"]')].find((s) => textes(s, () => true).includes('WR'))!;
     await attendre(() => !!courbeSiege(), 'la courbe du siège');
     const svg = courbeSiege();
@@ -253,7 +259,7 @@ async function siegeSouris(verifier: (v: boolean, m: string) => void) {
 
     // L'évolution siège par siège, sur « Tous les sièges » : un clic ouvre un
     // siège, mais le clic qui termine un glisser n'ouvre rien.
-    await geste(() => racine.render(<StrictMode><Releves releves={releves} monsters={[]} maintenant={heure(20, 0)} /></StrictMode>));
+    await geste(() => racine.render(<StrictMode><Releves releves={releves} monsters={[]} recos={RECOS} maintenant={heure(20, 0)} /></StrictMode>));
     const evolution = () => [...document.querySelectorAll<SVGSVGElement>('svg[role="img"]')].find((s) => !textes(s, () => true).includes('WR') && s.querySelector('circle'))!;
     await attendre(() => !!evolution(), 'la courbe d’évolution');
     const valeurs = () => etiquettesY(evolution(), 10, 150);
