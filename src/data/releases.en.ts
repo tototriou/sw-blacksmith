@@ -9,9 +9,14 @@ import type { Release } from './releases';
 
 export const RELEASES_EN: Release[] = [
   {
-    version: null,
-    date: '2026-11-23',
-    title: 'My teams sooner, lighter Optimizer options',
+    version: '2.6.0',
+    date: '2026-11-29',
+    title: 'Simpler recommendations, account goals and the Cendre theme',
+    highlights: [
+      'Recommendations: two views, Defenses and Decks, and a counter added in one go, from a screenshot, a Siege win or My teams.',
+      'My account: a Goals section compares your runes and artifacts with what you aim for.',
+      'A new default light theme, “Cendre”, and curves you can zoom.',
+    ],
     changes: [
       { kind: 'feat', scope: 'Optimizer', text: '“Save to My teams” turns on as soon as one monster of the team has validated runes.' },
       { kind: 'feat', scope: 'Optimizer', text: '“Simulate +15” and “Simulate max grinds/gems” become two separate options.' },

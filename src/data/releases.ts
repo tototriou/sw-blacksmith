@@ -70,9 +70,14 @@ export function journal(langue: Langue): Release[] {
 // Si une ligne dépasse ~15 mots, c'est qu'elle raconte l'implémentation.
 export const RELEASES: Release[] = [
   {
-    version: null,
-    date: '2026-11-23',
-    title: 'Mes équipes plus tôt, options de l’Optimizer allégées',
+    version: '2.6.0',
+    date: '2026-11-29',
+    title: 'Recommandations simplifiées, objectifs du compte et thème Cendre',
+    highlights: [
+      'Recommandations : deux vues, Défenses et Decks, et un counter ajouté d’un geste, depuis une capture, une victoire de siège ou Mes équipes.',
+      'Mon compte : une section Objectifs compare tes runes et tes artéfacts à ce que tu vises.',
+      'Un nouveau thème clair par défaut, « Cendre », et des courbes qui se zooment.',
+    ],
     changes: [
       { kind: 'feat', scope: 'Optimizer', text: '« Enregistrer dans Mes équipes » s’active dès qu’un monstre de l’équipe a ses runes validées.' },
       { kind: 'feat', scope: 'Optimizer', text: '« Simuler +15 » et « Simuler max meules/gemmes » deviennent deux options séparées.' },
