@@ -95,8 +95,9 @@ Détail : [service-discord.md](../02-app/siege/feat-recommandations/service-disc
 
 **Prototype** : une seconde fonction, `api/interactions.mjs`, répond à la commande Discord
 `/speedtune` — la lecture d'une capture de l'écran de préparation de siège
-(`api/_source/capture/`), puis le moteur de speed tuning de l'app (`api/_source/speedtune/`). Elle ne
-touche pas l'app : c'est le joueur qui envoie sa capture à Discord. Détail :
+(`src/lib/capture/`, partagée avec l'app ; le décodage Node dans `api/_source/capture/`), puis le
+moteur de speed tuning de l'app (`api/_source/speedtune/`). Elle ne touche pas l'app : c'est le
+joueur qui envoie sa capture à Discord. Détail :
 [feat-discord-capture.md](../02-app/speed-tuning/feat-discord-capture.md).
 
 ## Le shell — `src/App.tsx`
@@ -134,14 +135,14 @@ tous les autres dans n'importe quelle analyse de dépendances.
 | Accueil | `#/` | `src/pages/HomePage.tsx` | `src/components/accueil/ExemplesAccueil.tsx` (les vrais composants des outils en exemple), `src/lib/demoAccueil.ts` (leurs équipes de démo), `ElementIcon`, `src/data/releases.ts` | [accueil/](../02-app/accueil/README.md) |
 | **RTA** | `#/rta`, `#/rta/ami` | `src/pages/RtaPage.tsx` | tout `src/components/rta/` | [rta/](../02-app/rta/README.md) |
 | **Siège** | `#/siege/defense`, `/offense`, `/recommandations`, `/statistiques` | `src/pages/SiegePage.tsx` | tout `src/components/siege/` | [siege/](../02-app/siege/README.md) |
-| **Mon compte** | `#/compte`, `/runes`, `/artefacts`, `/equipes` | `src/pages/AccountPage.tsx` ; « Mes équipes » : `EquipesSection`, rendue par `App.tsx` avant elle | tout `src/components/account/` | [compte/](../02-app/compte/README.md) |
+| **Mon compte** | `#/compte`, `/runes`, `/artefacts`, `/objectifs`, `/equipes` | `src/pages/AccountPage.tsx` ; « Objectifs » et « Mes équipes » : `ObjectifsSection` et `EquipesSection`, rendues par `App.tsx` avant elle | tout `src/components/account/` | [compte/](../02-app/compte/README.md) |
 | **Outils** | `#/outils/optimizer`, `/speed-tuning` | `src/pages/OutilsPage.tsx` | tout `src/components/outils/` | [outils/](../02-app/outils/README.md), [optimizer/](../02-app/optimizer/README.md), [speed-tuning/](../02-app/speed-tuning/README.md), [degats-reels/](../02-app/degats-reels/README.md) |
 | Bestiaire | `#/bestiary` | `src/pages/BestiaryPage.tsx` | `MonsterGrid`, `FilterBar`, `SearchBar`, `MonsterDetailDialog`, `Pager` | [bestiaire/](../02-app/bestiaire/README.md) |
 | Paramètres | `#/parametres` | `src/pages/SettingsPage.tsx` | `SettingsMenu`, `AccountImportControl` | [feat-navigation/compte-et-parametres.md](../02-app/transverse/feat-navigation/compte-et-parametres.md) |
 | Mécaniques | `#/mecaniques` | `src/pages/MechanicsPage.tsx` | `src/i18n/articles/mecaniques.*.tsx` (l'article, un par langue), `src/components/mecaniques/blocs.tsx` | [mecaniques/](../02-app/mecaniques/README.md) |
 | Nouveautés | `#/releases` | `src/pages/ReleasesPage.tsx` | `src/data/releases.ts`, `src/data/releases.en.ts` (un journal par langue) | [nouveautes/](../02-app/nouveautes/README.md) |
 | Bot Discord | `#/bot-discord` | `src/pages/BotDiscordPage.tsx` | `src/lib/botDiscord.ts` (captures, étapes), `public/bot-discord/` (les captures), `inviterLeBot` de `DialoguesDiscord.tsx` | [bot-discord/](../02-app/bot-discord/README.md) |
-| SW Exporter | `#/sw-exporter` | `src/pages/SwExporterPage.tsx` | `src/lib/pluginSwex.ts` (adresse du plugin), `plugin-swex/` | [sw-exporter/](../02-app/sw-exporter/README.md) |
+| SW Exporter | `#/sw-exporter` | `src/pages/SwExporterPage.tsx` | `src/lib/pluginSwex.ts` (adresse du plugin), `src/components/MiseAJourPlugin.tsx` (notification d'un plugin à remplacer), `plugin-swex/` | [sw-exporter/](../02-app/sw-exporter/README.md) |
 | Télécharger (site seulement) | `#/telecharger` | `src/pages/TelechargerPage.tsx` | `src/lib/bureau.ts` (`TELECHARGEMENTS`), `src/components/IconesSystemes.tsx` | [telecharger/](../02-app/telecharger/README.md) |
 | Arène | `#/arene/defense`, `/offense`, `/interserveur` | `src/pages/ArenePage.tsx` | `SiegeBoard` et `SiegeTeam` en mode arène, `useEquipesArene` | [arene/](../02-app/arene/README.md) |
 | Arène dimensionnelle | `#/arene-dimensionnelle/defense`, `/offense`, `/runes` | `src/pages/ArenePage.tsx` | `SiegeBoard` en mode arène, `useEquipesArene('dimension-defense' \| 'dimension-offense')` ; `RunesDimensionPage` (`RunesList`, `useRunesDimension`) | [arene-dimensionnelle/](../02-app/arene-dimensionnelle/README.md) |
@@ -170,22 +171,34 @@ Hooks : `useRtaState`, `useRtaCategories`, `useRtaBackup`, `useRuneMetric`, `use
 **Siège** — dans `src/components/siege/` : `SiegeBoard.tsx` (défense et offense), `SiegeStatistiques.tsx`
 (les sièges joués, hook `useSiegesSwex` ; ses vues d'ensemble `SiegeVueEnsemble.tsx` pour la guilde
 et `SiegeVueMembre.tsx` pour un membre, leurs pièces de graphe `SiegeGraphes.tsx`, le comparatif des
-guildes d'un siège `SiegeComparatif.tsx`), `SiegeTeam.tsx`,
-`RecoBoard.tsx` + `RecoCard.tsx` (recommandations), `ChoixFusionRecos.tsx` (fusionner ou ajouter
-à part un import qui complète une recommandation), `LeadPill.tsx`. Hooks `useSiegeState`,
-`useSiegeRecos`. Lib `recoMatch`, `recoSearch`, `recoShare`, `recoFromSiege`, `recoDefenses` (la
-vue Défense, calculée à partir des decks, et la clé d'une équipe que la fusion reprend), `recoFusion` (la fusion d'un import), `ownedBuilds`, **`siegeStatut`** (le statut
+guildes d'un siège `SiegeComparatif.tsx`, l'ajout d'un combat gagné à une recommandation
+`AjoutOffenseReco.tsx`), `SiegeTeam.tsx`,
+`RecoBoard.tsx` (recommandations : la page et ses deux vues), `VoletDefenses.tsx` (la vue Défenses),
+`ListeRecos.tsx` (la liste de la vue Decks), `RecoCard.tsx` (le volet d'une recommandation, la ligne
+d'un deck), `AjoutCounter.tsx` (« + Ajouter un counter » : capture, mes decks et équipes, deck
+vide), `ChoixFusionRecos.tsx` (fusionner ou ajouter à part un import qui complète une
+recommandation), `EtoilesFiabilite.tsx` (la fiabilité d'un deck contre une défense, en étoiles),
+`LeadPill.tsx`. Hooks `useSiegeState`, `useSiegeRecos`. Lib `recoMatch`, `recoSearch`, `recoShare`,
+`recoFromSiege` (un deck depuis un deck d'offense ou une équipe de Mes équipes), `ajoutOffenseReco`
+(une offense venue d'ailleurs — un combat gagné des statistiques, une équipe de Mes équipes — ajoutée à
+une recommandation en un geste, sans doublon), `recoDefenses` (les
+défenses visées de toutes les recommandations, calculées à partir des decks, et la clé d'une équipe
+que la fusion reprend), `src/lib/capture/` (la lecture de capture du bot, partagée avec l'app : un counter lu
+sur une capture, dans un Web Worker), `recoFusion` (la fusion d'un import), `pagesRecos` (une page de decks à la fois), `ownedBuilds`, **`siegeStatut`** (le statut
 vert / orange / rouge d'une équipe en mode « Vérifier mes tick ATB » — pur et testé, il ne vit pas
 dans la carte).
 
 **Mon compte** — dans `src/components/account/`, `RunesSection.tsx` et `ArtifactsSection.tsx`
 sont les deux racines ; dessous : `RunesList`, `RunesSummary` + `BuildsRapides`, `RunesCurve` +
-`CurveChart` + `curveColors`, `RunesCompare`, `RunesOptim`, `SetFilter`, `SlotFilter`,
+`CurveChart` + `curveColors`, `RunesCompare`, `RunesOptim` + `FenetreRunesExclues`, `SetFilter`, `SlotFilter`,
 `SubSearchBar` + `SubSearchDialog`, `Pager`, `SummaryBits`, `ArtifactsList`, `ArtifactsSummary`,
-`ArtifactsTop` ; « Mes équipes » dans `src/components/account/equipes/` : `EquipesSection` (racine), `CarteEquipe`,
+`ArtifactsTop`, `ObjectifsSection` (la section Objectifs : ses vues Résumé, Runes et Artéfacts
+dans `VueObjectifs`, son Réglage dans `src/components/ReglagesObjectifs.tsx`) ; « Mes équipes » dans `src/components/account/equipes/` : `EquipesSection` (racine), `CarteEquipe`,
 `DetailEquipe`, `AjoutMonstreModale` ; la fenêtre « Importer » est `src/components/FenetreImport.tsx`,
 partagée avec l'Optimizer (modèle pur `src/lib/fenetreImport.ts`).
 Lib `accountStore` (IndexedDB), `accountViews`, `runeSort`, `runeOptim`, `runeCourbes`, `buildsRapides`,
+`objectifsCompte` (objectifs du compte : défauts, fichier, scores), `farmObjectifs` (où farmer :
+les drops des donjons de Cairos, le Raid des mondes pour les meules, la part acquise et le manque de chacun),
 `artifactsTop`, `monsterSort`, `crafts`, `historiqueRunes` (un état de l'archive du plugin, pour
 Comparaison › Historique ; hook `useHistoriqueSwex`) ; « Mes équipes » : `equipesEnregistrees`
 (modèle pur), `equipesStore` (sa base IndexedDB), `equipesFichier`, `sourcesEquipesEnregistrees`
@@ -194,7 +207,8 @@ l'Optimizer) ; hook `useEquipesEnregistrees`.
 
 **Optimizer** — dans `src/components/outils/` : `OptimizerSection.tsx` (racine),
 `MonsterSourcePicker` (recherche — deux modes, bestiaire ou compte réel), `OptimizerListPicker`
-(listes de travail), `SetComboPicker`, `BuildCandidateCard` — fiche :
+(listes de travail), `SetComboPicker`, `BuildCandidateCard`, `SaisieAdversaire` (l'adversaire des
+dégâts réels en parties, calcul dans `src/lib/saisieAdversaire.ts`) — fiche :
 [optimizer/ecran/](../02-app/optimizer/ecran/README.md). Hooks `useOptimizerState` +
 `useBuildOptimSearch` (saisie et recherche, jamais persistées) et `useOptimizerLists` (listes de
 travail créées par l'utilisateur + runes validées scopées par liste — seul état PERSISTÉ de
@@ -332,7 +346,9 @@ coquille unique** des fiches de rune ET d'artéfact), `RuneIcon`, `SetsPortes` (
 rangée** des sets portés par un monstre : taille, espacement et marge par écran, et l'option
 `troisSetsSerres`, trois sets à 10 px collés au doigt), `RuneSlotIcon`, `RuneWheel`,
 `ArtifactIcon`, `ArtifactFrameIcon`, `ArtifactSlots`, `BoutonSensTri`, `ElementIcon`,
-`InventaireIcon`, `CollabPortrait`, `HelpPopover`.
+`IconePrincipale` (l'icône en couleur de la principale d'un artéfact : Top 10 par propriété,
+objectifs), `InventaireIcon`, `CollabPortrait`, `HelpPopover`, `BoutonVueEntiere` (« Revenir à
+la vue entière » d'un graphe zoomable, toujours affiché, désactivé à la vue entière).
 
 ⚠️ **Frontière interface / jeu** : les composants de `src/ui/` suivent la règle du contour unique de
 1 px. Runes, artéfacts et reliques se marquent **comme dans le jeu** (halo, éclat) et en sont
@@ -354,12 +370,14 @@ exemptés.
 | `useLangue`, `useTraduction` | réglage global de la langue ; la langue affichée et ses textes (dictionnaires de `src/i18n/`) : [feat-langues.md](../02-app/transverse/feat-langues.md) |
 | `useMediaQuery` | une media query lue depuis React ; ⚠️ dans un volet de l'écran partagé, une requête de largeur répond selon le volet (`LargeurVolet`) |
 | `useScrollBloque` | ⚠️ **compteur de verrous** — blocage du défilement, verrou `position: fixed` sur `body` (iOS ignore `overflow: hidden` au toucher) |
+| `useZoomGraphe` | zoom et déplacement d'un graphe : la vue (`useVueGraphe`) et les gestes (`useGestesGraphe` : molette, glisser à la souris, pincement si l'appelant le permet), calcul dans `src/lib/zoomGraphe.ts` ; « Revenir à la vue entière » est `src/components/BoutonVueEntiere.tsx`. Branché sur `CurveChart` et les graphes du Siège ([courbes.md](../02-app/compte/feat-runes/courbes.md), [statistiques.md](../02-app/siege/statistiques.md)) |
 | `useClavierOuvert` | clavier virtuel déployé ? via `visualViewport` |
 | `useComboboxNav` | ↑/↓/Entrée/Échap des barres de recherche à suggestions |
 | `useSpeedTune` | ⚠️ **tout** l'état, les actions et les dérivées du speed tuning — la page ne fait que rendre |
 | `useDonneesKit` | charge kits, sorts et passifs d'une poignée de monstres (outil **et** siège, un seul chemin) |
 | `useAdversaireReference` | réglage global : toujours poser l'adversaire de référence en face |
 | `useBuildsRapides` | réglage global : les combinaisons et le nombre de builds du bloc « Builds les plus rapides » (Résumé des runes) |
+| `useObjectifsCompte` | réglage global : les objectifs du compte (Mon compte › Objectifs › Réglage), lus par les vues de la section |
 | `useFormeResultats` | réglage : les résultats de l'Optimizer en cartes ou en tableau (bureau) |
 | `useEtatSwex` | l'état du dossier SW Exporter au bureau, lu par les Réglages et par `SidebarCompte` |
 | `useCompteDirect` | le compte en direct du plugin SWEX au bureau, pour « Mon compte » seulement ; l'interrupteur « Direct » et « Mettre à jour mon compte » par `DirectSwexContext` |
@@ -372,17 +390,18 @@ Fonctions **pures**, testables sans rendu. C'est ici que va toute logique, jamai
 | --- | --- |
 | Vitesse & stats | `speed.ts` (source de vérité), `stats.ts` |
 | Speed tuning | `speedTune.ts` (moteur de ticks), `speedTuneLignes.ts` (modèle de l'écran), `speedTuneAuto.ts` (analyse partagée outil/siège), `speedTuneKit.ts` + `speedTunePassif.ts` (lecture des kits), `speedTuneDeck.ts` (import d'un deck), `siegeStatut.ts` (statut d'une équipe de siège) |
-| Runes | `runeOptim.ts`, `runeCourbes.ts` (les trois distributions de l'onglet Courbes), `runesMaxees.ts` (inventaire maxé de « Simuler +15 et max meules/gemmes »), `runeBuildOptim.ts` (moteur, référence), `rechercheRunes.ts` (orchestration : `searchBuilds`, `construireMoitie`, `apparier`), `constructionRapide.ts`, `appariementRapide.ts` et `validationRapide.ts` (noyaux sur tableaux typés), `retentionEmboitee.ts` (union des rétentions des préréglages emboîtés) et `constructionEmboitee.ts` (un Worker de construction par moitié et par préréglage), `appariementRapideParallele.ts` (appariement parallèle) et `travailleurAppariement.ts` (ce que fait chacun de ses Workers), `runeSort.ts`, `runeCurveShare.ts` |
+| Runes | `runeOptim.ts`, `runeCourbes.ts` (les trois distributions de l'onglet Courbes), `runesMaxees.ts` (inventaire maxé des lignes « Simuler +15 » et « Simuler max meules/gemmes »), `runeBuildOptim.ts` (moteur, référence), `rechercheRunes.ts` (orchestration : `searchBuilds`, `construireMoitie`, `apparier`), `constructionRapide.ts`, `appariementRapide.ts` et `validationRapide.ts` (noyaux sur tableaux typés), `retentionEmboitee.ts` (union des rétentions des préréglages emboîtés) et `constructionEmboitee.ts` (un Worker de construction par moitié et par préréglage), `appariementRapideParallele.ts` (appariement parallèle) et `travailleurAppariement.ts` (ce que fait chacun de ses Workers), `runeSort.ts`, `runeCurveShare.ts` |
 | Résultats Optimizer | `contexteResultat.ts` (photographie pure partagée Node), `candidatsCompacts.ts` (stockage), `classementCompact.ts` (index et corps propriétaire), `cacheResolutionCompact.ts` (cache typé), `cession.ts` (cession entre deux tranches), `colonnesResultats.ts` (les onze colonnes des résultats, et la lecture d'un objectif ou d'un tri enregistré comme colonne), `filtresResultats.ts` (bornes min/max par colonne : validation, valeur comparée, catégorie de chaque ligne), `valeursAffichees.ts` (ce qu'une carte de résultat écrit d'une valeur, en nombre : la moyenne par rune et ses chiffres, l'entier des PV effectifs et des dégâts), `filtresAffichage.ts` (ce que l'écran écrit des onze colonnes : libellés, unités, résumé des bornes, ligne de comptes), `epinglesOptimizer.ts` (les builds épinglés : dix au plus par membre, ordre et numéros, libération) ; `classement.worker.ts` et `classementDistant.ts` (transport, versions et instantané de la page) ; `useBuildOptimSearch` garde les Workers vivants pendant la navigation et reçoit l'instantané de la vue |
 | Reliques | `relicOptim.ts` (choix de la meilleure relique pour un build, pertinence et dominance structurelle) ; `relicQueue.ts` (résolution EXACTE de l'équipement d'un build — paire d'artéfacts ET relique, ensemble — la partie pure de la file du classeur, et l'état de la relique d'un candidat pour l'écran) ; `resolutionRapide.ts` (la résolution de l'app, appelée par `relicQueue.ts` : elle ne note que les paires faisables) ; `resolutionExhaustive.ts` (la même résolution, toutes les paires notées : référence des tests et diagnostic d'un build rejeté, à la demande) |
 | Tri | `tri.ts` (le SENS d'un tri, partagé par toutes les listes) |
+| Graphes | `zoomGraphe.ts` (la fenêtre visible d'un axe : zoom autour d'un point, déplacement, bornes ; graduations rondes), lu par `src/hooks/useZoomGraphe.ts` |
 | Artéfacts | `artifacts.ts` |
-| Dégâts réels | `damage.ts` ([degats-reels/](../02-app/degats-reels/README.md)) |
+| Dégâts réels | `damage.ts`, `saisieAdversaire.ts` (l'adversaire saisi en parties, qui écrit ses totaux) ([degats-reels/](../02-app/degats-reels/README.md)) |
 | Import de compte | `importAccount.ts` (parse SWEX, decks enregistrés compris), `journalSwex.ts` (journal complet de SWEX : la box de l'arène dimensionnelle), `compteDirect.ts` (« Mon compte » en direct : le fichier live du plugin SWEX converti objet par objet par les fonctions de l'import), `applyAccount.ts` (→ états), `accountStore.ts` (IndexedDB), `accountViews.ts` |
 | Mes équipes | `equipesEnregistrees.ts` (modèle, comparaison au compte, opérations), `equipesStore.ts` (IndexedDB `swblacksmith-equipes`), `equipesFichier.ts` (format `swblacksmith/equipes`), `sourcesEquipesEnregistrees.ts` (sources d'équipement et d'import), `importEquipesEnregistrees.ts` (export vers l'Optimizer et mise à jour au retour), `fenetreImport.ts` (filtres, sélection et produits de la fenêtre d'import commune) |
 | Monstres | `monsterForms.ts`, `monsterSkills.ts`, `monsterSort.ts`, `collabPairs.ts` |
 | Siège / statistiques | `siegeStatistiques.ts` (les sièges tirés des fichiers de guilde du plugin SWEX : combats, défenses, résultat, saison, bilan par joueur) |
-| Siège / recos | `recoMatch.ts`, `recoSearch.ts`, `recoShare.ts`, `recoFromSiege.ts`, `recoDefenses.ts`, `recoFusion.ts` (import qui fusionne dans la recommandation qu'il complète), `ownedBuilds.ts`, `annulerEdition.ts` (« Annuler les modifications » d'une reco ou d'un deck en édition), `reinsererA.ts` (« Annuler » une suppression : l'élément revient à sa place, équipes et recos) |
+| Siège / recos | `recoMatch.ts`, `recoSearch.ts`, `recoShare.ts`, `recoFromSiege.ts`, `ajoutOffenseReco.ts` (un combat gagné des statistiques ou une équipe de Mes équipes ajoutés à une recommandation), `recoModifies.ts` (« Modifiés » : les decks d'une recommandation de salon pas encore publiés), `recoDefenses.ts`, `recoFusion.ts` (import qui fusionne dans la recommandation qu'il complète), `pagesRecos.ts` (pagination des decks, des listes et de la vue Défenses), `src/lib/capture/` (lecture d'une capture de siège : `counterDepuisCapture.ts`, `lectureNavigateur.ts`, lue dans `src/workers/lectureCapture.worker.ts`), `ownedBuilds.ts`, `annulerEdition.ts` (« Annuler les modifications » d'une reco ou d'un deck en édition), `reinsererA.ts` (« Annuler » une suppression : l'élément revient à sa place, équipes et recos) |
 | Optimizer — listes et équipes | `optimizerMemberStorage.ts` (stockage indépendant des membres, de leurs identités et des équipes ; contenu de liste), `equipesOptimizer.ts` (équipes, lead effectif d'un membre selon le contenu), `criteresOptimizer.ts` (classement des champs en critères personnels du membre ou globaux), `optimizerCriteriaOwner.ts` (à quel membre appartiennent les critères affichés), `optimizerRattachement.ts` (re-rattachement des membres et revérification au réimport du compte), `optimizerBackup.ts` (point de sauvegarde des listes), `optimizerListNames.ts` (premier nom « Liste N » libre), `combatListeOptimizer.ts` + `competencesInvocateur.ts` (le contenu de la liste décide des compétences d'invocateur ; lecture commune de ce réglage) |
 | Optimizer — import d'équipes | `importEquipes.ts` (import commun : rapport, création de liste et d'équipes), `actionImportOptimizer.ts` (action d'import et navigation après acceptation), `importRecoOptimizer.ts` (deck recommandé → membres), `importSpeedTuneOptimizer.ts` (lignes du speed tuning → membres), `deckCompositionOptimizer.ts` (retrouve le deck de siège d'une recommandation ou d'un speed tuning) |
 | Optimizer — speed tune | `planSpeedTune.ts` (le plan photographié à l'export : plateau, verdict, zone d'un membre, sets des cumuls), `contrainteSpeedTune.ts` (la contrainte telle que la recherche la lit : enveloppe des runes, plages de 206 d'un build), `speedTuneEquipe.ts` (le speed tune stocké sur l'équipe, ses liens lignes ↔ membres), `speedTuneMembre.ts` (lignes de l'équipe, bornes du membre, verdict, écarts, Recalculer et Restaurer) ; `src/hooks/useZoneSpeedTune.ts` et `src/workers/zoneSpeedTune.worker.ts` (kits du plan, zone hors du fil de l'interface), `src/hooks/useSpeedTuneMembre.ts` (assemblage sur l'état de l'Optimizer), `src/components/outils/optimizer/SpeedTuneEncart.tsx` (l'encart) — [feat-contrainte-speed-tune.md](../02-app/optimizer/feat-contrainte-speed-tune.md) ; `src/lib/speedTuneDepuisPlan.ts` (l'outil rouvert sur un plan ou sur les membres, « Appliquer à l'équipe » jugé, liens et replis reconstruits) et `src/hooks/useSpeedTuneDepuisOptimizer.ts` (la modale de l'outil ouverte sur une équipe, `SpeedTuneModale.tsx` en mode « appliquer ») — [feat-speed-tune-depuis-optimizer.md](../02-app/optimizer/feat-speed-tune-depuis-optimizer.md) |

@@ -1,9 +1,9 @@
 import { memo, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { RotateCw, AlertTriangle, PackageCheck, Swords, Lock, Hammer, Gem, ChevronDown, Tag } from 'lucide-react';
+import { RotateCw, AlertTriangle, PackageCheck, Swords, Lock, Hammer, Gem, ChevronDown, Tag, EyeOff } from 'lucide-react';
 import { CraftLine, RuneDetail } from '../../types';
 import { formatRuneEffect, RUNE_EFFECT } from '../../lib/effects';
 import { useTraduction } from '../../hooks/useLangue';
-import { runePotential, RunePotential, runePlan, planNeeds } from '../../lib/runeOptim';
+import { GemmeChoix, runePotential, RunePotential, runePlan } from '../../lib/runeOptim';
 import {
   PERIMETRES_UTILISES,
   PerimetreUtilise,
@@ -15,15 +15,18 @@ import {
   EMPTY_STOCK,
   GRADES_RESERVE,
   buildCraftStock,
-  dispoReserve,
+  EtatReserve,
+  etatsReserve,
+  planEnReserve,
   reserveDesGrades,
   scenarioDeLaReserve,
 } from '../../lib/crafts';
 import { nomGrade } from '../../i18n/jeu';
-import { useRuneMetric, formatRuneMetric, convertirPalier, runeMetricValue } from '../../hooks/useRuneMetric';
+import { useRuneMetric, formatRuneMetric, convertirPalier } from '../../hooks/useRuneMetric';
 import { useStickyState } from '../../hooks/useStickyState';
 import { useMediaQuery, SOUS_LG } from '../../hooks/useMediaQuery';
 import RuneSlotIcon from '../RuneSlotIcon';
+import FenetreRunesExclues from './FenetreRunesExclues';
 import { VIOLET } from '../PieceDetail';
 import Pager from './Pager';
 import SetFilter from './SetFilter';
@@ -86,6 +89,14 @@ const SORT_VAL: Record<SortMode, (p: RunePotential) => number> = {
 // Scénario (héro/légend) du plan affiché au clic, déduit du tri.
 const scenarioOf = (s: SortMode): 'hero' | 'legend' =>
   s === 'gainHero' || s === 'potHero' ? 'hero' : 'legend';
+
+// ⚠️ **Le palier mesure le POTENTIEL du grade retenu**, pas la valeur actuelle :
+// la question de l'écran est « que vaudra cette rune une fois travaillée ? ».
+// Une rune à 95 % qui monte à 120 % en légendaire mérite d'être vue sous un
+// palier de 110 ; filtrée sur l'actuelle, elle disparaissait. Le grade est
+// celui du plan (`scenario`) : celui du tri, ou le seul coché sous « Faisable ».
+export const potentielDuScenario = (p: RunePotential, s: 'hero' | 'legend') =>
+  s === 'hero' ? p.heroEff : p.legendEff;
 
 // Gain signé (« +2.3 » / « -1.4 »), à la précision de la mesure (score = entier).
 export const signed = (g: number, metric: 'eff' | 'score') =>
@@ -293,6 +304,33 @@ export default function RunesOptim({
   const libelleMarqueur = (k: number) =>
     k === SANS_MARQUEUR ? o.sansMarqueur : runeMarkerLabels[k] ?? o.marqueur(k);
   const [page, setPage] = useState(0);
+  const [openId, setOpenId] = useState<number | null>(null);
+  // Runes EXCLUES à la main (`rune.id`, l'identifiant du jeu) : celles qu'on a
+  // déjà regardées et écartées, qui encombraient la tête de chaque tri. Le seul
+  // filtre qui vise une rune précise ; il s'applique par-dessus tous les autres.
+  // ⚠️ Un id qui ne vise plus aucune rune de l'inventaire (rune vendue, autre
+  // compte) ne compte pas : `runesExclues` ne liste que les présentes.
+  const [exclues, setExclues] = useStickyState<Set<number>>('optim.runesExclues', new Set());
+  const [voirExclues, setVoirExclues] = useState(false);
+  const runesExclues = useMemo(() => runes.filter((r) => exclues.has(r.id)), [runes, exclues]);
+  const exclure = useCallback(
+    (id: number) => {
+      setExclues((avant) => new Set(avant).add(id));
+      setOpenId(null);
+    },
+    [setExclues]
+  );
+  const remettre = (id: number) => {
+    const next = new Set(exclues);
+    next.delete(id);
+    setExclues(next);
+    // La dernière remise : la fenêtre n'a plus rien à montrer.
+    if (!runesExclues.some((r) => r.id !== id)) setVoirExclues(false);
+  };
+  const toutRemettre = () => {
+    setExclues(new Set());
+    setVoirExclues(false);
+  };
   // Changer un filtre ramène à la première page.
   const choisirSets = (next: Set<string>) => {
     setSets(next);
@@ -302,7 +340,6 @@ export default function RunesOptim({
     setSlots(next);
     setPage(0);
   };
-  const [openId, setOpenId] = useState<number | null>(null);
   const toggleOpen = useCallback((id: number) => setOpenId((c) => (c === id ? null : id)), []);
   const withGem = gemMode === 'gem';
   // Sous `lg`, la grille passe à DEUX colonnes fixes et les tuiles au rendu
@@ -420,66 +457,46 @@ export default function RunesOptim({
 
   // Potentiel calculé une fois par import (linéaire, mémoïsé).
   //
-  // ⚠️ Sous le filtre, le calcul change deux fois :
-  //  - `noDowngrade` : on ne redescend jamais une meule déjà posée ;
-  //  - `dispo` : **seules les stats dont le consommable est en réserve** sont
-  //    poussées.
-  //
-  // Exiger le plan COMPLET écartait des runes parfaitement travaillables : une
-  // Swift dont trois substats sur quatre étaient meulables disparaissait parce
-  // qu'il manquait la meule VIT. Le gain affiché est donc celui qu'on peut
-  // vraiment aller chercher aujourd'hui, ni plus ni moins.
-  //
-  // ⚠️ **Chaque chiffre contre la réserve de SON grade** (`dispoReserve`) : le
-  // potentiel héroïque d'une tuile contre les consommables héroïques ou mieux,
-  // le légendaire contre les légendaires — quel que soit le tri. Une seule
-  // réserve, celle du grade du tri, surestimait le chiffre légendaire (trié en
-  // héroïque, une meule héroïque y passait pour légendaire) et sous-estimait
-  // l'héroïque (trié autrement, une meule héroïque présente était refusée).
-  // Le tri ne choisit plus que le grade du FILTRE et du PLAN, plus bas.
+  // ⚠️ **La réserve n'entre pas dans le calcul** : potentiel, gemme et plan sont
+  // ceux d'un sac sans limite, filtre allumé ou non. Sous le filtre, seul
+  // `noDowngrade` change — on ne redescend jamais une meule déjà posée, une
+  // question de grade et pas de sac.
   const rows = useMemo(
     () =>
       runes.map(
         (rune, id): OptimRow => ({
           rune,
           id,
-          pot: runePotential(
-            rune,
-            withGem,
-            metric,
-            verifie,
-            verifie
-              ? { hero: dispoReserve(stock, rune, 'hero'), legend: dispoReserve(stock, rune, 'legend') }
-              : undefined,
-            regemLibre,
-            !regemLibre
-          ),
+          pot: runePotential(rune, withGem, metric, verifie, regemLibre, !regemLibre),
         })
       ),
-    [runes, withGem, metric, verifie, stock, regemLibre]
+    [runes, withGem, metric, verifie, regemLibre]
   );
 
-  // Une rune est retenue si le plan **restreint à la réserve** apporte encore
-  // quelque chose. Plus de confrontation à faire : le plan ne contient déjà que
-  // du réalisable.
+  // Une rune est retenue dès qu'UNE ligne de son plan se pose avec la réserve,
+  // pour l'une des gemmes au même gain (`planEnReserve`) : le filtre choisit
+  // les runes, il ne touche pas aux chiffres.
   const faisable = useMemo(() => {
     if (!verifie) return null;
     const ok = new Set<number>();
     for (const r of rows) {
-      const plan = runePlan(r.rune, scenario, withGem, metric, true, dispoReserve(stock, r.rune, scenario), regemLibre, !regemLibre);
-      if (planNeeds(plan).length > 0 && plan.targetEff > plan.eff) ok.add(r.id);
+      const planDe = (choix?: GemmeChoix) =>
+        runePlan(r.rune, scenario, withGem, metric, true, regemLibre, !regemLibre, choix);
+      if (planEnReserve(planDe, r.rune, stock, metric).faisable) ok.add(r.id);
     }
     return ok;
   }, [verifie, rows, scenario, withGem, metric, stock, regemLibre]);
 
-  // Runes dont l'efficience actuelle dépasse le palier, triées selon le mode choisi.
+  // Runes dont le potentiel du grade retenu atteint le palier, triées selon le
+  // mode choisi.
   const filtered = useMemo(() => {
     const val = SORT_VAL[sort];
     const signe = signeTri(sens);
     return rows
       .filter(
         (r) =>
-          r.pot.eff >= threshold &&
+          potentielDuScenario(r.pot, scenario) >= threshold &&
+          !exclues.has(r.rune.id) &&
           keepAncient(r.rune, ancient) &&
           (!filtreUtilisees || utilisees.has(r.rune.id)) &&
           sets.has(r.rune.set) &&
@@ -491,6 +508,8 @@ export default function RunesOptim({
   }, [
     rows,
     threshold,
+    scenario,
+    exclues,
     sort,
     ancient,
     sets,
@@ -512,20 +531,30 @@ export default function RunesOptim({
   // question que le palier pose. Elle ne s'exécute qu'au **changement** de
   // mesure : la recalculer en continu écraserait la valeur qu'on est en train
   // de taper.
+  //
+  // ⚠️ Les rangs se prennent sur ce que le palier MESURE — le potentiel du grade
+  // retenu, calculé avec les mêmes réglages — et non sur la valeur actuelle :
+  // sinon la conversion préserverait une sélection que le palier ne fait plus.
   const mesurePrecedente = useRef(metric);
   useEffect(() => {
     const avant = mesurePrecedente.current;
     if (avant === metric) return;
     mesurePrecedente.current = metric;
-    if (runes.length === 0) return;
+    if (rows.length === 0) return;
     setThreshold(
       convertirPalier(
-        runes.map((r) => ({ avant: runeMetricValue(r, avant), apres: runeMetricValue(r, metric) })),
+        rows.map((r) => ({
+          avant: potentielDuScenario(
+            runePotential(r.rune, withGem, avant, verifie, regemLibre, !regemLibre),
+            scenario
+          ),
+          apres: potentielDuScenario(r.pot, scenario),
+        })),
         threshold
       )
     );
     setPage(0);
-  }, [metric, runes, threshold, setThreshold]);
+  }, [metric, rows, threshold, setThreshold, withGem, verifie, regemLibre, scenario]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE));
   const safePage = Math.min(page, pageCount - 1);
@@ -869,6 +898,7 @@ export default function RunesOptim({
                   <Gem size={12} className="inline mb-0.5" /> {o.aidePlan}
                 </span>{' '}
                 : <b className="text-good">{o.aideVert}</b>{o.aideVertSuite}{' '}
+                <b style={{ color: 'rgb(var(--rarity-4))' }}>{o.aideHeroiqueMarque}</b>{o.aideHeroiqueMarqueSuite}{' '}
                 <b className="text-ink">{o.aideGrise}</b>{o.aideGriseSuite}{' '}
                 <b className="text-ink">{o.aideImmemoriaux}</b> {o.aideImmemoriauxSuite}
               </p>
@@ -880,6 +910,9 @@ export default function RunesOptim({
               <p className="mt-2">
                 <span className="text-ink font-semibold">{o.utilisees}</span> {o.aideUtilisees}{' '}
                 <span className="text-ink font-semibold">{o.marqueurs}</span> {o.aideMarqueurs}
+              </p>
+              <p className="mt-2">
+                <span className="text-ink font-semibold">{o.exclusesTitre}</span> {o.aideExclure}
               </p>
           </HelpPopover>
         </div>
@@ -896,8 +929,9 @@ export default function RunesOptim({
       </MobileSheet>
 
       <div className="flex items-center justify-between gap-3 mb-3 flex-wrap">
+        <div className="flex items-center gap-3 flex-wrap">
         <p className="font-mono text-xs text-ink-dim">
-          {o.nRunes(filtered.length)} ≥ {threshold}
+          {o.nRunes(filtered.length)} · {o.palierDe[scenario]} ≥ {threshold}
           {metric === 'eff' ? '%' : ''}
           {ancient === 'without' && o.resume.horsAntiques}
           {ancient === 'only' && o.resume.antiquesSeules}
@@ -916,8 +950,31 @@ export default function RunesOptim({
             })`}
           {filtreMarqueurs && o.resume.marqueurs(nbMarqueursExclus)}
         </p>
+        {/* ⚠️ Au bout du compteur, et seulement s'il y a des exclues : c'est
+            là qu'on lit ce que la liste montre, donc ce qu'elle cache. Il
+            apparaît quand on exclut depuis le plan d'une tuile — ce n'est pas
+            lui qu'on vient de cliquer, rien ne bouge sous le doigt. */}
+        {runesExclues.length > 0 && (
+          <Bouton
+            onClick={() => setVoirExclues(true)}
+            taille="sm"
+            title={o.exclusesAide}
+            icone={<EyeOff size={14} />}
+            libelle={o.exclues(runesExclues.length)}
+          />
+        )}
+        </div>
         <Pager page={safePage} pageCount={pageCount} onChange={setPage} />
       </div>
+
+      {voirExclues && runesExclues.length > 0 && (
+        <FenetreRunesExclues
+          runes={runesExclues}
+          onRemettre={remettre}
+          onToutRemettre={toutRemettre}
+          onFermer={() => setVoirExclues(false)}
+        />
+      )}
 
       {/* Clé POSITIONNELLE : la tuile est réutilisée d'une page/d'un tri à
           l'autre, donc le cadre de rune pivote vers son nouveau slot (voir SPIN).
@@ -938,10 +995,10 @@ export default function RunesOptim({
             withGem={withGem}
             regemLibre={regemLibre}
             noDowngrade={verifie}
-            restreint={verifie}
             stock={stockDispo ? stock : null}
             open={openId === row.id}
             onToggle={toggleOpen}
+            onExclure={exclure}
             etroit={etroit}
           />
         ))}
@@ -949,7 +1006,7 @@ export default function RunesOptim({
 
       {filtered.length === 0 && (
         <p className="text-ink-dim text-sm">
-          {o.vide.aucune} {threshold}
+          {o.vide.aucune(o.palierDe[scenario])} {threshold}
           {metric === 'eff' ? '%' : ''}
           {ancient !== 'all' && (ancient === 'without' ? o.vide.horsAntiques : o.vide.parmiAntiques)}
           {filtreUtilisees && (perimetres.size === 0 ? o.vide.aucunPerimetre : o.vide.parmiUtilisees)}
@@ -976,10 +1033,10 @@ export const OptimTile = memo(function OptimTile({
   withGem,
   regemLibre,
   noDowngrade,
-  restreint,
   stock,
   open,
   onToggle,
+  onExclure,
   etroit = false,
 }: {
   row: OptimRow;
@@ -987,10 +1044,14 @@ export const OptimTile = memo(function OptimTile({
   withGem: boolean;
   regemLibre: boolean;
   noDowngrade: boolean;
-  restreint: boolean; // le plan se limite à ce que la réserve permet
   stock: CraftStock | null;
   open: boolean;
   onToggle: (id: number) => void;
+  // Retire la rune de la liste (`rune.id`). Le bouton vit dans le plan ouvert,
+  // pas sur la tuile : à ~175 px de large au doigt, une icône de plus sur la
+  // tuile mangeait le texte, et un clic d'exclusion se distingue mieux d'un clic
+  // d'ouverture une fois le plan sous les yeux.
+  onExclure?: (runeId: number) => void;
   // Rendu resserré des DEUX colonnes sur téléphone : police et icône réduites
   // pour que la tuile tienne à ~175 px. Lu une fois par la liste, passé ici (voir
   // RunesOptim). Ne touche QUE la tuile fermée — le plan ouvert (FlottantAuto)
@@ -1064,16 +1125,26 @@ export const OptimTile = memo(function OptimTile({
           se cale dans l'écran (voir son clamp horizontal) au lieu de déborder —
           sur la grille à deux colonnes du téléphone, une tuile de ~170 px ne
           laissait sinon pas la place à ses 340 px. */}
-      <FlottantAuto ouvert={open} ancre={ref} hauteur={300} largeur={340} rembourrage="md">
+      <FlottantAuto ouvert={open} ancre={ref} hauteur={onExclure ? 340 : 300} largeur={340} rembourrage="md">
         <OptimPlanBox
           rune={rune}
           scenario={scenario}
           withGem={withGem}
           regemLibre={regemLibre}
           noDowngrade={noDowngrade}
-          restreint={restreint}
           stock={stock}
         />
+        {onExclure && (
+          <div className="mt-3 flex justify-end border-t border-border/40 pt-2">
+            <Bouton
+              onClick={() => onExclure(rune.id)}
+              taille="sm"
+              title={textes.optimRunes.exclureAide}
+              icone={<EyeOff size={14} />}
+              libelle={textes.optimRunes.exclure}
+            />
+          </div>
+        )}
       </FlottantAuto>
     </div>
   );
@@ -1102,10 +1173,11 @@ function SubLine({
   baseViolet?: boolean;
   grindViolet?: boolean;
   // `null` = rien à poser sur cette ligne, ou réserve inconnue → aucun marquage.
-  enReserve?: { kind: 'grind' | 'gem'; ok: boolean } | null;
+  enReserve?: { kind: 'grind' | 'gem'; etat: EtatReserve } | null;
 }) {
   const textes = useTraduction();
   const jeu = textes.jeu;
+  const o = textes.optimRunes;
   const def = RUNE_EFFECT[code];
   // La stat seule : la ligne porte déjà le « % » après sa valeur.
   const label = def ? jeu.stats[def.stat] : `#${code}`;
@@ -1137,20 +1209,25 @@ function SubLine({
       )}
       {/* ⚠️ La ligne qu'on peut poser TOUT DE SUITE est marquée. L'icône dit de
           quel consommable il s'agit, la couleur dit s'il est en réserve : vert
-          = disponible, grisé = à farmer. Sans ce repère, il fallait aller
-          compter ses meules ailleurs pour savoir par où commencer. */}
+          = disponible au grade du plan, couleur de l'héroïque = seulement en
+          héroïque (plan légendaire, il améliore déjà), grisé = à farmer. Sans
+          ce repère, il fallait aller compter ses meules ailleurs pour savoir
+          par où commencer. */}
       {enReserve &&
-        (enReserve.kind === 'grind' ? (
-          <Hammer
-            size={10}
-            className={`ml-auto flex-none ${enReserve.ok ? 'text-good' : 'text-ink-dim opacity-40'}`}
-          />
-        ) : (
-          <Gem
-            size={10}
-            className={`ml-auto flex-none ${enReserve.ok ? 'text-good' : 'text-ink-dim opacity-40'}`}
-          />
-        ))}
+        (() => {
+          const { etat } = enReserve;
+          const props = {
+            size: 10,
+            'aria-label': o.marqueReserve[etat],
+            className: etat === 'grade' ? 'text-good' : etat === 'manque' ? 'text-ink-dim opacity-40' : undefined,
+            style: etat === 'heroique' ? { color: 'rgb(var(--rarity-4))' } : undefined,
+          };
+          return (
+            <span title={o.marqueReserve[etat]} className="ml-auto flex-none inline-flex">
+              {enReserve.kind === 'grind' ? <Hammer {...props} /> : <Gem {...props} />}
+            </span>
+          );
+        })()}
     </div>
   );
 }
@@ -1163,7 +1240,6 @@ export function OptimPlanBox({
   withGem,
   regemLibre = false,
   noDowngrade = false,
-  restreint = false,
   stock = null,
 }: {
   rune: RuneDetail;
@@ -1171,22 +1247,42 @@ export function OptimPlanBox({
   withGem: boolean;
   regemLibre?: boolean;
   noDowngrade?: boolean;
-  restreint?: boolean;
   stock?: CraftStock | null;
 }) {
   const textes = useTraduction();
   const jeu = textes.jeu;
   const metric = useRuneMetric();
+  const o = textes.optimRunes;
+  // Le plan affiché est CELUI du chiffre affiché : entier, réserve ou non. Le
+  // marquage ci-dessous dit ce qui est en réserve.
+  const planDe = (g?: GemmeChoix) =>
+    runePlan(rune, scenario, withGem, metric, noDowngrade, regemLibre, !regemLibre, g);
+  // ⚠️ **Plusieurs gemmes au même gain** (ATQ% et DEF% ont les mêmes tables) :
+  // le joueur choisit celle qui va avec sa rune. Par défaut, celle qui est en
+  // réserve (`planEnReserve`, la même règle que le filtre), sinon la première.
+  // Le gain annoncé ne bouge pas, seule la gemme change.
+  const [choix, setChoix] = useState<GemmeChoix | null>(null);
+  const plan = choix ? planDe(choix) : stock ? planEnReserve(planDe, rune, stock, metric).plan : planDe();
   // ⚠️ **Quelle ligne puis-je poser MAINTENANT.** Le plan dit quoi faire, la
   // réserve dit ce qui est à portée : sans le croisement, il faut aller compter
-  // ses meules ailleurs pour savoir par où commencer.
-  // Même règle que la liste (`dispoReserve`) : il n'y en a qu'une.
-  const dispo = stock ? dispoReserve(stock, rune, scenario) : () => false;
-
-  // Le plan affiché doit être CELUI du chiffre affiché : sous le filtre, il se
-  // limite lui aussi à ce que la réserve permet.
-  const plan = runePlan(rune, scenario, withGem, metric, noDowngrade, restreint ? dispo : undefined, regemLibre, !regemLibre);
+  // ses meules ailleurs pour savoir par où commencer. Même règle que le filtre
+  // (`etatsReserve`) : il n'y en a qu'une.
+  const etats = stock ? etatsReserve(plan, rune, stock, metric) : null;
   const gain = plan.targetEff - plan.eff;
+  const cleGemme = (g: GemmeChoix) => `${g.slot}-${g.code}`;
+  const nomStat = (code: number) => {
+    const def = RUNE_EFFECT[code];
+    return def ? `${jeu.stats[def.stat]}${def.suffix ?? ''}` : `#${code}`;
+  };
+  // Sur plusieurs lignes, le choix dit aussi laquelle est remplacée.
+  const plusieursLignes = new Set(plan.gemmes.map((g) => g.slot)).size > 1;
+  const gemmeDuPlan = plan.subs.findIndex((s) => s.isGem);
+  const etatGemme = (g: GemmeChoix) => {
+    if (!stock) return undefined;
+    const p = planDe(g);
+    const e = etatsReserve(p, rune, stock, metric)[g.slot];
+    return e ? o.marqueReserve[e] : undefined;
+  };
 
   return (
     // Sans cadre : le seul appelant (`RuneCard` ci-dessus) l'affiche dans un
@@ -1202,6 +1298,21 @@ export function OptimPlanBox({
           <span className={gain >= 0 ? 'text-good' : 'text-bad'}>({signed(gain, metric)})</span>
         </span>
       </div>
+
+      {plan.gemmes.length > 1 && (
+        <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1" data-gemmes-meme-gain>
+          <span className="text-micro text-ink-dim">{o.memeGain}</span>
+          <Segmented
+            options={plan.gemmes.map((g) => ({
+              key: cleGemme(g),
+              label: plusieursLignes ? `${nomStat(rune.subs[g.slot].code)} → ${nomStat(g.code)}` : nomStat(g.code),
+              hint: etatGemme(g),
+            }))}
+            value={gemmeDuPlan >= 0 ? cleGemme({ slot: gemmeDuPlan, code: plan.subs[gemmeDuPlan].code }) : null}
+            onChange={(k) => setChoix(plan.gemmes.find((g) => cleGemme(g) === k) ?? null)}
+          />
+        </div>
+      )}
 
       {/* stat principale + innée (communes aux deux colonnes) */}
       <div className="text-sm font-black text-ink leading-tight">{formatRuneEffect(rune.main, jeu)}</div>
@@ -1231,11 +1342,7 @@ export function OptimPlanBox({
           {plan.subs.map((s, i) => {
             // Une seule marque par ligne : la gemme prime, c'est elle qui
             // conditionne le reste (elle remet la meule du slot à zéro).
-            const marque = s.isGem
-              ? { kind: 'gem' as const, ok: dispo('gem', s.code) }
-              : s.grindable && s.grind > s.curGrind
-                ? { kind: 'grind' as const, ok: dispo('grind', s.code) }
-                : null;
+            const etat = etats?.[i] ?? null;
             return (
               <SubLine
                 key={i}
@@ -1245,7 +1352,7 @@ export function OptimPlanBox({
                 enchant={s.isGem || rune.subs[i]?.enchant}
                 baseViolet={s.isGem} // la stat/base ne change qu'à la gemme
                 grindViolet={s.isGem || s.grind !== s.curGrind}
-                enReserve={stock ? marque : null}
+                enReserve={etat ? { kind: s.isGem ? 'gem' : 'grind', etat } : null}
               />
             );
           })}

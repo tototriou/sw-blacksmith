@@ -26,7 +26,8 @@ export function testRenduTelephoneOutilsRessources() {
     return rendre(<SpeedTuningSection allMonsters={MONSTRES} siegeDefenseTeams={[]} siegeOffenseTeams={[]} />);
   });
   const ts = texteVisible(speed);
-  ok(ts.startsWith('Speed tuning À chaque tick, la barre d\'action monte de vitesse × 7 %'), 'Speed tuning : titre et règle');
+  ok(ts.startsWith('Speed tuning À chaque tick, la barre d\'action monte de vitesse × taille du tick'), 'Speed tuning : titre et règle');
+  ok(ts.includes('Contenu Siège · Arène Raid RTA'), 'Speed tuning : le choix du contenu, au téléphone aussi');
   ok(ts.includes('repère de speed tune 3 477 4 358 5 286 6 239'), 'Speed tuning : le repère des ticks');
   ok(valeurs(speed, 'aria-label').includes('Lead de vitesse — Ton équipe') && valeurs(speed, 'aria-label').includes('Lead de vitesse — En face'), 'Speed tuning : les deux camps et leur lead');
   ok(ts.endsWith('Ajoute au moins un monstre pour visualiser le remplissage des barres et l\'ordre de tour.'), 'Speed tuning : ce qu\'il faut faire');
@@ -59,10 +60,14 @@ export function testRenduTelephoneOutilsRessources() {
     'Paramètres : la langue en premier, les réglages, puis les données, jusqu\'à « Tout supprimer »'
   );
   ok(
+    tp.includes('Thème clair Cendre Atelier') && tp.indexOf('Thème Auto Clair Sombre') < tp.indexOf('Thème clair Cendre Atelier'),
+    'Paramètres : le thème clair (Cendre · Atelier), sous le thème'
+  );
+  ok(
     tp.includes('Builds les plus rapides Choisir… 9 combinaisons · 5 builds par combinaison, au Résumé des runes.'),
     'Paramètres : le réglage des builds les plus rapides, et son résumé'
   );
-  egal(boutons(param).length, 16, 'Paramètres : les seize boutons (dont Auto · Français · English de la langue, Cartes · Tableau des résultats de l’Optimizer)');
+  egal(boutons(param).length, 18, 'Paramètres : les dix-huit boutons (dont Auto · Français · English de la langue, Cendre · Atelier du thème clair, Cartes · Tableau des résultats de l’Optimizer)');
 
   egal(texteVisible(auTelephone(() => rendre(<ComingSoon title="Arène" icon={Trophy} />))), 'Bientôt disponible Cet outil est en cours de construction.', 'Bientôt : le message');
 }

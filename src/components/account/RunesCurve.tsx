@@ -135,6 +135,7 @@ export default function RunesCurve({ runes }: Props) {
           </li>
         </ul>
         <p className="mt-2">{k.aideRangs}</p>
+        <p className="mt-2">{k.aideZoom}</p>
         <p className="mt-2">
           {k.aideSelecteur} <b className="text-ink">{k.gemmeMeule} / {k.meuleSeule}</b> {k.aideSelecteur2}{' '}
           <b className="text-ink">{k.gemmeMeule}</b> {k.aideGemmeMeuleCourbes}{' '}
@@ -241,36 +242,28 @@ export default function RunesCurve({ runes }: Props) {
         </div>
       </div>
 
-      {/* Graphe + bouton d'aide superposé.
-          ⚠️ **Même plafond de largeur et même centrage que la carte du graphe**
-          (voir CurveChart) : sans eux, cette boîte débordait la carte au-delà de
-          980 px et le bouton d'aide se posait à côté du dessin, pendant que le
-          bouton de plein écran restait dans son coin. Les deux commandes doivent
-          tomber sur la MÊME verticale. */}
       {/* ⚠️ **À la SOURIS, le graphe et sa légende côte à côte** (la
           maquette) : la légende passe dans une carte « Séries » à droite, en
           colonne, au lieu d'une rangée sous le graphe. Au doigt, la rangée
           d'avant. */}
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_220px] lg:items-start lg:gap-3">
-      <div className="relative mx-auto w-full max-w-[980px]">
-        {/* Aide « ? » posée sur le coin du graphe — bulle à la souris, panneau
-            montant au doigt (voir HelpPopover). Le wrapper `absolute` la cale sur
-            la même verticale que le bouton de plein écran de CurveChart. Libellé
-            du bouton et titre du panneau diffèrent volontairement. */}
-        <div className="absolute right-2 top-2 z-20">
-          <HelpPopover title={k.aideTitre} ariaLabel={k.aideBouton}>
-            {aide}
-          </HelpPopover>
-        </div>
-
+        {/* Aide « ? » posée par CurveChart dans le coin haut du graphe, au-dessus
+            de « Revenir à la vue entière » — bulle à la souris, panneau montant
+            au doigt (voir HelpPopover). Libellé du bouton et titre du panneau
+            diffèrent volontairement. */}
         <CurveChart
           series={visible}
           yLabel={metric === 'eff' ? k.axeEfficience : k.axeScore}
           unit={metric === 'eff' ? '%' : ''}
           ordreCartes="series"
           valeursRune={valeursRune}
+          aide={
+            <HelpPopover title={k.aideTitre} ariaLabel={k.aideBouton}>
+              {aide}
+            </HelpPopover>
+          }
         />
-      </div>
+
 
       {/* Légende partagée avec l'onglet Comparaison (voir CurveLegend) — sous le
           graphe, en rangée : la couleur et le nom, rien d'autre. Les valeurs

@@ -164,6 +164,28 @@ tant qu'elle est ouverte. Pas de panneau « Options » : aucune action de page (
       monstres) reste. Le score par siège n'a **ni infobulle ni interrupteur** : sa date, son
       score et son rang sont écrits sur chaque ligne. Les tableaux gardent les leurs (le sens des
       en-têtes).
+    - **Les courbes se zooment et se déplacent** (la courbe d'un siège, le WR au fil des sièges
+      de la guilde et d'un membre ; `src/hooks/useZoomGraphe.ts`, les mêmes gestes que les
+      Courbes des runes : [courbes.md](../compte/feat-runes/courbes.md)) : la **molette** zoome
+      autour du pointeur, sur les deux axes, dès qu'il est sur la courbe ; **glisser** déplace la
+      vue ; **« Revenir à la vue entière »** (toujours affiché, désactivé à la vue entière) se
+      range dans la ligne de la légende, à côté des infobulles. L'aide de chaque courbe le dit
+      (`aideZoom`).
+      - ⚠️ **La courbe d'un siège zoome la BANDE sous le pointeur** : le temps est commun, mais
+        les attaques et le WR gardent chacun leur échelle (jamais deux échelles sur un même
+        tracé). Chaque bande a son propre détourage : zoomée, une ligne d'attaques ne descend
+        pas dans le WR.
+      - La vue reste dans les données (pas de vide au-delà du premier ou du dernier point) ;
+        planchers : dix minutes et deux attaques pour la courbe d'un siège, deux sièges pour
+        l'évolution, deux points de WR. Les graduations restent les deux bords et le milieu de
+        la fenêtre, avec une décimale quand un bord tombe entre deux entiers ; les attaques
+        restent des entiers.
+      - Les libellés en bout de ligne (dernières valeurs) ne s'écrivent que si leur point est
+        à l'écran.
+      - ⚠️ **Le clic qui termine un glisser n'ouvre pas de siège** (le WR de la guilde, où un
+        clic ouvre le siège visé) ; un clic sans glisser l'ouvre.
+      - La vue n'est pas retenue : un graphe rouvert montre tout. **Ni plein écran ni
+        pincement** : ces statistiques ne vivent que dans l'application de bureau, à la souris.
     - Pas de filtres sur les vues d'ensemble : ils servent le détail.
   - **Guilde › Détail** : chaque membre (`bilanParJoueur`) — attaques, victoires, défaites, decks en
     défense ; un membre s'ouvre sur sa vue d'ensemble. Puis **les combats de la
@@ -216,6 +238,53 @@ tant qu'elle est ouverte. Pas de panneau « Options » : aucune action de page (
   guilde n'est jamais nommée, elle va de soi. ⚠️ Ce nom est
   le seul texte à la couleur d'une guilde (demande de l'utilisateur), en gras : le jaune n'atteint
   que 3:1 sur le clair.
+- **Ajouter une offense à une recommandation** : chaque carte de combat (les combats de la guilde,
+  les attaques d'un membre) porte, au bout de sa ligne d'en-tête, le bouton « Ajouter à une
+  recommandation » (icône liste +). Il ouvre une fenêtre
+  ([AjoutOffenseReco.tsx](../../../src/components/siege/AjoutOffenseReco.tsx), calcul dans
+  [ajoutOffenseReco.ts](../../../src/lib/ajoutOffenseReco.ts), la même fenêtre que depuis
+  [Mes équipes](../compte/feat-equipes.md)) : les trois monstres de l'attaque deviennent
+  un deck, les trois de la défense battue sa **défense visée**, sans note de fiabilité (un jugement
+  de l'auteur, pas un taux de victoire) ; ni runes, ni stats, ni sets : les combats ne les donnent
+  pas.
+  - ⚠️ **Toujours affiché, actif sur une VICTOIRE aux six monstres connus** — seule une victoire
+    dit que l'offense bat la défense, et un deck se compose de monstres des données chargées. Sur
+    une défaite, un résultat inconnu ou un monstre absent (journal jamais ouvert, monstre hors des
+    données), désactivé, la raison en infobulle.
+  - **La fenêtre** montre le combat, puis une ligne par recommandation qui dit d'avance ce que fera
+    le clic : **« Nouveau deck »** ; **« Défense ajoutée à son deck »** quand l'offense y est déjà
+    (même équipe au sens de `cleEquipe`, [modele.md](feat-recommandations/modele.md)) ;
+    **« Déjà dedans »**, désactivée, quand elle y bat déjà cette défense. ⚠️ **Jamais de doublon** :
+    une offense déjà recommandée ne refait pas de deck. Une recommandation neuve (« Nouvelle
+    recommandation », dans le pied) reçoit le deck à la place de son deck vide.
+  - Dans une recommandation de salon, le deck qui reçoit l'offense est **« Modifié »** tant
+    qu'il n'est pas publié : la page Recommandations le retrouve d'un interrupteur pour y poser
+    stats et sets ([interactions.md](feat-recommandations/interactions.md#modifiés)).
+  - La fenêtre **reste ouverte** après un ajout : la ligne passe à « Ajoutée », on peut ajouter
+    ailleurs ; « Voir les recommandations » mène à `#/siege/recommandations` — après un ajout
+    dans une recommandation de salon, il devient « Voir mes modifications » et la page s'ouvre
+    filtre « Modifiés » allumé. La liste a une
+    **hauteur fixe** : une recommandation créée ne regrandit pas la fenêtre (recentrée, elle ferait
+    bouger le bouton touché).
+  - ⚠️ **Les recommandations partagées viennent de Discord.** La page lit les salons **en
+    arrière-plan** à son ouverture (`useDiscord`, comme la page Recommandations,
+    [synchronisation-discord.md](feat-recommandations/synchronisation-discord.md)) quand Discord
+    est activé : la fenêtre les propose déjà, chacune avec le nom de son salon. Éteint, rien ne
+    part. Une zone à **hauteur réservée**, sous le combat, dit l'état de Discord :
+    - **pas connecté** (jamais connecté, déconnecté, connexion en attente de son code) : la phrase
+      le dit, et « Se connecter à Discord » mène à la page Recommandations, où l'on se connecte ;
+    - **lecture des salons** en cours ; **Discord injoignable** (les recommandations partagées sont
+      celles de la dernière lecture) ;
+    - **connecté** : une recommandation d'un salon se publie ensuite depuis la page
+      Recommandations. L'ajout est une modification de la copie locale (état « modifiée »),
+      **jamais publiée d'office**.
+  - ⚠️ **SUPPOSÉ : le premier monstre d'une équipe du journal est son leader.** Le deck garde
+    l'ordre du combat, et le slot 0 d'un deck porte le lead ; rien dans les données relevées ne
+    l'établit (« Une équipe = ses trois monstres », plus haut). La fenêtre dit de vérifier le
+    leader. Si c'est faux, une offense déjà recommandée avec un autre chef ne se reconnaît pas :
+    elle fait un deck de plus, sans rien perdre. Un relevé en jeu le tranchera : sur un combat dont
+    le leader de l'attaque n'est pas le premier monstre affiché par la carte, comparer la carte à
+    l'écran du jeu.
   **Une défense** : ses trois monstres, son joueur, ses combats gagnés sur les combats
   subis, son WR. ⚠️ Côté défense, la page dit **gagnés** ou **perdus**, jamais « tenus ». Des monstres jamais montrés par le jeu : « monstres non vus en jeu » (une équipe
   inconnue dans un combat : « ? »).

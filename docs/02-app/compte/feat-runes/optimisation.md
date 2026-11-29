@@ -54,8 +54,9 @@ distinctes**) :
 classiques/antiques, héro/légend) et l'**algorithme complet** `best()` sont dans
 [feat-calcul-runes.md §4](../feat-calcul-runes.md).
 
-Les mêmes tables légendaires servent à l'Optimizer, sous « Simuler +15 et max
-meules/gemmes » (`meuleMaxLegendaire`, `gemmeMaxLegendaire`) : il y meule au
+Les mêmes tables, héroïques et légendaires, servent à l'Optimizer, sous
+« Simuler max meules/gemmes » et « … antiques » (`meuleMax`, `gemmeMax`, au grade
+choisi) : il y meule au
 maximum toute ligne meulable, pousse les gemmes déjà posées sans en ajouter, et colore ce qu'il a simulé du
 même violet que le plan ci-dessous (voir
 [optimizer/ecran/conditions-et-reglages.md](../../optimizer/ecran/conditions-et-reglages.md)).
@@ -76,6 +77,17 @@ même violet que le plan ci-dessous (voir
   regemmer. ⚠️ **Pas aux Courbes**, qui ne changent jamais la stat d'une gemme
   et n'en simulent aucune sur une rune qui n'en a pas (voir
   [courbes.md](courbes.md)).
+  - ⚠️ **Les gemmes au même gain sont toutes proposées.** PV%, ATQ% et DEF% ont
+    les mêmes tables : sur une même ligne, elles donnent le même potentiel. Le
+    plan ouvert les montre côte à côte (« Gemme au même gain : », un
+    `Segmented`) et le joueur prend celle qui va avec sa rune — le gain
+    annoncé ne bouge pas. Choisir pour lui la première de la liste lui imposait
+    PV% sur une rune d'attaque. Par défaut, le plan pose celle qui est **en
+    réserve** (`planEnReserve` dans [crafts.ts](src/lib/crafts.ts)), sinon la
+    première ; l'infobulle de chaque choix dit si elle est en réserve. Si
+    l'égalité porte sur plusieurs lignes, le choix nomme la ligne remplacée
+    (« RES → ATQ% »). Calcul : `gemmes` de `runePlan`, et son argument `choix`
+    ([runeOptim.ts](src/lib/runeOptim.ts)) ; test `testGemmesMemeGain`.
   - ⚠️ **Un réglage du CALCUL, pas un filtre** : il change le potentiel, le
     gain, le plan « Actuel | Optimisé » et la faisabilité sous « Faisable avec
     ma réserve » (la gemme réclamée peut devenir une autre). Le Résumé, lui,
@@ -87,8 +99,19 @@ même violet que le plan ci-dessous (voir
   Liste) : Efficience actuelle (défaut) · Potentiel héroïque ·
   Potentiel légendaire · Gain héroïque · Gain légendaire. **Gain** = potentiel −
   efficience actuelle.
-- **Palier** : champ % — n'affiche que les runes dont l'efficience actuelle ≥ palier
-  (défaut 100 %).
+- **Palier** : champ % (défaut 100 %) — n'affiche que les runes dont le
+  **potentiel** atteint le palier, **celui du grade du tri** : héroïque sous
+  « Potentiel héroïque » et « Gain héroïque », légendaire sous les trois autres
+  — ou le seul grade coché sous « Faisable avec ma réserve »
+  (`scenarioDeLaReserve`), comme le plan. C'est `potentielDuScenario`.
+  - ⚠️ **Le potentiel, pas la valeur actuelle** : la question de l'écran est
+    « que vaudra cette rune une fois travaillée ? ». Une rune à 95 % qui monte à
+    120 % en légendaire doit passer un palier de 110 ; filtrée sur l'actuelle,
+    elle disparaissait.
+  - Le compteur le dit : « 5 runes · potentiel légendaire ≥ 100% » ; le message
+    de liste vide aussi.
+  - Le palier **garde sa valeur** quand le tri change de grade : la coupe se
+    déplace avec ce qu'elle mesure, c'est voulu.
   - ⚠️ **Converti au changement de mesure** (`convertirPalier` dans
     [useRuneMetric.ts](src/hooks/useRuneMetric.ts)) : « 100 » ne veut pas dire la
     même chose en efficience et en score, et garder la valeur brute déplacerait la
@@ -100,7 +123,10 @@ même violet que le plan ci-dessous (voir
     **457 runes au lieu de 139**.
   - La conversion se fait donc **par rang** : on compte ce qui passait, on prend
     la valeur de la n-ième meilleure dans la nouvelle mesure. Exact pour la seule
-    question que le palier pose — *où je coupe*.
+    question que le palier pose — *où je coupe*. ⚠️ Les rangs se prennent sur
+    **le potentiel du grade retenu**, recalculé dans l'ancienne mesure avec les
+    mêmes réglages (gemme, regemme, meules jamais reprises à la baisse sous le
+    filtre de réserve), pas sur la valeur actuelle.
   - Un palier qui ne gardait **rien** reste au-dessus du maximum : sans ça, la
     liste se remplirait toute seule au changement d'unité.
 - **Sets** (`SetFilter`) et **slot** (`SlotFilter`) : mêmes composants que les
@@ -145,14 +171,15 @@ même violet que le plan ci-dessous (voir
   positionnelle + `SPIN`).
 - **Détail au clic** : plan **« Actuel | Optimisé »** (`OptimPlanBox`) — substats
   actuels à gauche (base blanche + meule orange), optimisés à droite avec **seul ce
-  qui change en violet** (grind posé ou 💎 gemme/proc max).
+  qui change en violet** (grind posé ou 💎 gemme/proc max). Sous le plan,
+  **« Exclure de la liste »** (voir § « Runes exclues »).
 - **Aide « ? »** sur la ligne des filtres — le composant partagé
   [HelpPopover](src/components/HelpPopover.tsx) (bulle à la souris, **panneau
   montant** au doigt), voir l'onglet Courbes § « L'aide a DEUX supports ». Elle
   détaille les deux modes, le choix de la gemme (dont le regemme différent), le gain, **le palier** (ce qu'il
   mesure et sa reconversion), **les icônes marteau/gemme** du plan, le filtre
-  de réserve et ses grades, **« Sans les immémoriaux »**, **« Runes utilisées »** et
-  **« Marqueurs »**.
+  de réserve et ses grades, **« Sans les immémoriaux »**, **« Runes utilisées »**,
+  **« Marqueurs »** et **les runes exclues**.
 
 #### ⚠️ Le panneau « Options » (mobile) ne prend que huit contrôles
 
@@ -207,6 +234,47 @@ rangée d'options (`modeControl`, écrit une fois, posé aux deux endroits).
   voir [AncientFilter](src/components/account/AncientFilter.tsx).
 - ⚠️ Au **bureau**, les huit sont visibles dans la rangée de filtres. Le
   panneau n'existe que sous `lg`.
+
+### Runes exclues — écarter une rune à la main
+
+Le seul filtre qui vise **une rune précise** : celle qu'on a déjà regardée et
+écartée, et qui encombrait la tête de chaque tri.
+
+- **Exclure** : « Exclure de la liste » au bas du plan d'une tuile (pas sur la
+  tuile : à ~175 px au doigt, une icône de plus mangeait le texte, et le geste
+  se distingue mieux d'une ouverture une fois le plan sous les yeux). Le plan se
+  ferme, la rune sort de la liste.
+- **Remettre** : dès qu'une rune est exclue, un bouton **« Runes exclues (N) »**
+  apparaît au bout du compteur — là où on lit ce que la liste montre, donc ce
+  qu'elle cache. Ce bouton n'est pas celui qu'on vient de cliquer : son
+  apparition ne déplace rien sous le doigt. Il ouvre la fenêtre
+  [FenetreRunesExclues](src/components/account/FenetreRunesExclues.tsx), une
+  `Modale` **quasi plein écran** (1400 px max, 90 dvh) :
+  - chaque exclue **en carte complète, celle de la Liste** (`CarteRune` :
+    principale, innée, substats, meules, gemme, bascule détail ↔ total), dans la
+    grille de la Liste (`auto-fill` à 215 px), une colonne au téléphone, avec
+    **« Remettre »** dessous. ⚠️ Remettre une rune, c'est la rejuger : un
+    résumé (principale, set, valeur) ne suffisait pas ;
+  - **des filtres pour retrouver une rune** : sets (ceux des exclues
+    seulement), slot, antiques, **stat principale** et **propriété
+    secondaire** (listes déroulantes des stats que portent les exclues), le
+    compte (« 2 runes sur 5 ») et « Effacer les filtres ». ⚠️ Pas la barre de
+    recherche de la Liste (`SubSearchBar`) : elle ouvre sa propre modale, et
+    deux modales empilées se ferment ensemble à Échap. ⚠️ **État local**,
+    remis à zéro à chaque ouverture : les filtres de la page restent ceux de
+    la page ;
+  - ⚠️ **à la souris, les filtres restent en haut** et seule la grille défile ;
+    **au doigt, ils défilent avec elle** — fixés, ils prendraient la moitié de
+    l'écran avant la première carte ;
+  - le pied porte **« Tout remettre »** et « Fermer ». Remettre la dernière
+    ferme la fenêtre.
+- **S'applique par-dessus tous les autres filtres**, aux deux formats ; rien
+  dans le panneau « Options ».
+- État : `optim.runesExclues`, les `rune.id` (identifiant du jeu) — **état
+  collant** (`useStickyState`) : il survit à la navigation, pas au
+  rechargement, comme les autres réglages de l'écran. ⚠️ Un id qui ne vise plus
+  aucune rune de l'inventaire (rune vendue, autre compte) **ne compte pas** :
+  seules les exclues présentes sont comptées et listées.
 
 ### Filtres à cases — `FiltreACases`
 
@@ -333,26 +401,42 @@ contient (union).
 ### « Faisable avec ma réserve » — le filtre qui regarde le sac
 
 Un potentiel de +20 d'efficience ne vaut rien si la meule qui l'apporte n'est pas
-dans le sac. Ce bouton restreint la liste aux runes dont **le plan complet est
-couvert** par la réserve de meules et de gemmes du compte.
+dans le sac. Ce bouton restreint la liste aux runes dont **au moins une ligne du
+plan** — une meule ou la gemme — se pose avec la réserve de meules et de gemmes
+du compte.
 
 ⚠️ **Un filtre, pas un onglet.** C'est la même liste, restreinte : potentiel
 héroïque, potentiel légendaire, les deux gains et le tri restent là. En faire une
 vue séparée obligerait à tout y réimplémenter.
 
+⚠️ **La réserve ne change PAS le calcul, elle choisit les runes.** Potentiels,
+gains, gemme proposée et plan sont ceux d'une réserve sans limite, au max de
+leur grade, filtre allumé ou non ; la réserve ne décide que des runes gardées
+(`planFaisable` et `etatsReserve` dans [crafts.ts](src/lib/crafts.ts)). Un plan
+taillé à la réserve — une stat dont le consommable manque n'était pas poussée,
+une gemme absente remplacée par une autre — changeait le chiffre et la gemme
+selon le sac : la tuile annonçait un potentiel qui n'était plus celui de la
+rune, et le plan ouvert n'était pas celui qu'on viserait. Verrouillé par le test
+`testPlanFaisable`.
+
+- ⚠️ **Une ligne suffit.** Une Swift dont la meule VIT manque reste dans la liste
+  si une autre de ses meules est en réserve : son plan reste entier, la ligne VIT
+  grisée. Exiger le plan complet effaçait des chantiers qu'on peut commencer ce
+  soir.
+- ⚠️ **En légendaire, un consommable héroïque compte s'il améliore la rune.** Le
+  plan et les chiffres restent au **max légendaire** ; l'héroïque n'est qu'un pas
+  dans sa direction. Une meule héroïque compte si son max dépasse la meule déjà
+  posée sur la ligne ; une gemme héroïque, si la rune y gagne, rejouée avec la
+  meule de la réserve (légendaire, sinon héroïque, sinon aucune — le regemme
+  remet la meule du slot à zéro). La ligne gemmée se juge sur sa **gemme** : sa
+  meule seule ne s'applique à rien.
+- **Gemmes au même gain** (regemme libre) : la rune est gardée si **l'une**
+  d'elles est en réserve, et son plan s'ouvre sur celle-là.
 - Le **scénario suit le tri** (gain/potentiel héroïque → grade 4, sinon 5) :
   trier par gain héroïque tout en filtrant sur du légendaire n'aurait aucun sens.
   Ce grade décide des runes **gardées** et du **plan** ouvert au clic — sauf
-  quand une seule case de grade est cochée (ci-dessous).
-- ⚠️ **Mais chaque chiffre de la tuile se vérifie contre la réserve de SON
-  grade**, quel que soit le tri : **Héro** contre les consommables héroïques ou
-  mieux, **Légend** contre les légendaires (`dispoReserve` dans
-  [crafts.ts](src/lib/crafts.ts), une par scénario). Calculés avec la seule
-  réserve du grade du tri, les deux chiffres seraient faux : trié en héroïque,
-  une meule héroïque ferait compter au chiffre légendaire la table légendaire
-  (**surestimé** — un potentiel annoncé faisable qui ne l'est pas) ; trié
-  autrement, le chiffre héroïque refuserait une meule héroïque présente
-  (**sous-estimé**). Verrouillé par le test `testReserveParGrade`.
+  quand une seule case de grade est cochée (ci-dessous). Un plan héroïque se
+  sert d'un consommable héroïque ou mieux.
 - Les plans ne sont calculés **que si le filtre est actif** — c'est plus lourd
   qu'un potentiel, et inutile tant qu'on ne le demande pas.
 - Une rune **sans rien à appliquer** est écartée : la question posée est « que
@@ -363,19 +447,14 @@ vue séparée obligerait à tout y réimplémenter.
 - Le compteur rappelle le filtre actif (« · faisables avec ma réserve »), pour
   qu'une liste courte ne passe pas pour une absence de runes.
 
-⚠️ **Le plan est RESTREINT à la réserve, il n'est pas exigé en entier.** Une stat
-dont le consommable manque n'est simplement pas poussée (`CraftDispo` dans
-[runeOptim.ts](src/lib/runeOptim.ts)). Exiger le plan complet écarterait des
-runes parfaitement travaillables : une Swift dont trois substats sur quatre
-sont meulables disparaîtrait faute d'une seule meule VIT. Le gain affiché est donc
-**celui qu'on peut aller chercher aujourd'hui**, ni plus ni moins — et le plan du
-détail applique la même restriction, sans quoi il contredirait le chiffre.
-
 **Marquage ligne par ligne** dans le plan (`SubLine`) : chaque substat à
 travailler porte l'icône de son consommable — **marteau** pour une meule,
-**gemme** pour une gemme — en **vert s'il est en réserve**, grisé sinon. Le plan
-dit quoi faire, la réserve dit ce qui est à portée ; sans le croisement il
-faudrait aller compter ses meules ailleurs pour savoir par où commencer.
+**gemme** pour une gemme — en **vert s'il est en réserve** au grade du plan, dans
+**la couleur de l'héroïque** si seul un héroïque qui améliore est en réserve
+(plan légendaire), grisé sinon ; une infobulle le dit. C'est la même règle que le
+filtre (`etatsReserve`). Le plan dit quoi faire, la réserve dit ce qui est à
+portée ; sans le croisement il faudrait aller compter ses meules ailleurs pour
+savoir par où commencer.
 ⚠️ Une seule marque par ligne, la **gemme prime** : c'est elle qui conditionne le
 reste, puisqu'elle remet le meulage du slot à zéro. Le marquage s'affiche dès
 qu'une réserve est connue, filtre actif ou non.
@@ -399,10 +478,12 @@ côté s'il y a lieu). État collant : `optim.gradesReserve`.
 - ⚠️ **Un filtre de la RÉSERVE, pas du calcul** — même procédé que « Sans les
   immémoriaux » : un grade décoché sort de la réserve en amont de
   `buildCraftStock` (`reserveDesGrades` dans [crafts.ts](src/lib/crafts.ts)).
-  Potentiels, gains, plan et marquage vert/grisé suivent sans règle de plus.
+  Les runes gardées et le marquage vert/grisé suivent sans règle de plus ;
+  potentiels et gains ne bougent pas.
 - ⚠️ **« Héroïque » seul = héroïques STRICTEMENT.** Sans les cases, un
   scénario héroïque puise aussi dans les légendaires (grade ≥ scénario) ;
-  décochée, la légendaire n'est plus dans le sac.
+  décochée, la légendaire n'est plus dans le sac. De même, **« Légendaire »
+  seul** retire les héroïques : plus aucun ne compte pour un plan légendaire.
 - ⚠️ **Un seul grade coché impose son scénario** au filtre et au plan
   (`scenarioDeLaReserve`), quel que soit le tri : « Héroïque » seul trié par
   potentiel légendaire chercherait des légendaires absents, et la liste serait

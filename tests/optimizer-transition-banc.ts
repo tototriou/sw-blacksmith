@@ -6,6 +6,7 @@ import * as criteres from '../src/lib/criteresOptimizer';
 import * as degats from '../src/lib/damage';
 import * as combatListe from '../src/lib/combatListeOptimizer';
 import * as transitionsDegats from '../src/lib/damageSetupTransition';
+import * as saisieAdversaire from '../src/lib/saisieAdversaire';
 import * as proprietaires from '../src/lib/optimizerCriteriaOwner';
 import * as memoires from '../src/lib/optimizerMemberStorage';
 import * as exemplaires from '../src/lib/optimizerExclusion';
@@ -13,6 +14,7 @@ import * as equipes from '../src/lib/equipesOptimizer';
 import * as imports from '../src/lib/importEquipes';
 import * as sauvegardes from '../src/lib/optimizerBackup';
 import * as colonnesResultats from '../src/lib/colonnesResultats';
+import * as runesMaxees from '../src/lib/runesMaxees';
 import type { OptimizerState } from '../src/hooks/useOptimizerState';
 import { fr } from '../src/i18n/fr';
 
@@ -46,6 +48,7 @@ export async function bancOptimizer() {
     '../lib/damage': degats,
     '../lib/combatListeOptimizer': combatListe,
     '../lib/damageSetupTransition': transitionsDegats,
+    '../lib/saisieAdversaire': saisieAdversaire,
     '../lib/optimizerCriteriaOwner': proprietaires,
     '../lib/optimizerMemberStorage': memoires,
     '../lib/optimizerExclusion': exemplaires,
@@ -54,6 +57,7 @@ export async function bancOptimizer() {
     '../lib/importEquipes': imports,
     '../lib/optimizerBackup': sauvegardes,
     '../lib/colonnesResultats': colonnesResultats,
+    '../lib/runesMaxees': runesMaxees,
     react: {
       useCallback<T>(callback: T) { return callback; },
       useEffect() {},

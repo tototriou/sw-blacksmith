@@ -155,6 +155,14 @@ export function taillesPour(ecran: Ecran): Taille[] {
 }
 
 const DEFAUT: Etat = { id: 'defaut', libelle: 'à l’ouverture', preparation: [], atteint: [] };
+// Les trois lignes de simulation des runes maxées activées, et la ligne des
+// runes normales passée en Héro (réglages avancés de l'Optimizer).
+const SIMULATION_TOUT_ACTIVE: Etape[] = [
+  { cliquer: { role: 'switch', nom: 'Simuler +15' } },
+  { cliquer: { role: 'switch', nom: 'Simuler max meules/gemmes' } },
+  { cliquer: { role: 'switch', nom: 'Simuler max meules/gemmes antiques' } },
+  { cliquer: { role: 'button', nom: 'Héro', pres: { role: 'switch', nom: 'Simuler max meules/gemmes' } } },
+];
 
 /**
  * Motifs qui sélectionnent TOUS les écrans : la librairie d'interface, la
@@ -236,6 +244,39 @@ const OPT_LISTE: Etape[] = [
   { cliquer: { role: 'option', nom: 'Vanessa fire Vanessa' } },
   { saisir: { role: 'combobox', nom: 'Rechercher un monstre…' }, texte: 'Cassie' },
   { cliquer: { role: 'option', nom: 'Cassie dark Cassie' } },
+];
+// Importer Chasun comme adversaire, dans la fenêtre « Dégâts réels ».
+const IMPORT_ADVERSAIRE: Etape[] = [
+  { saisir: { role: 'combobox', nom: "Importer les stats de base d'un monstre adverse" }, texte: 'Chasun' },
+  { cliquer: { role: 'option', nom: 'Chasun wind Chasun SPD 101' } },
+];
+// La même liste en contenu Guilde : le speed tune s'y règle depuis l'équipe.
+const OPT_LISTE_GUILDE: Etape[] = OPT_LISTE.map((e) => ('cliquer' in e && e.cliquer.nom === 'Arène'
+  ? { cliquer: { ...e.cliquer, nom: 'Guilde' } } : e));
+const OPT_SPEED_TUNE: Etape[] = [
+  { cliquer: bouton('Lier une équipe') },
+  { cliquer: { role: 'texte', nom: 'Vanessa', dans: '[role="dialog"]' } },
+  { cliquer: { role: 'texte', nom: 'Cassie', dans: '[role="dialog"]' } },
+  { cliquer: { role: 'button', nom: 'Lier', dans: '[role="dialog"]' } },
+  { cliquer: bouton('Régler le speed tune') },
+  // Cassie n'est pas possédée : sa vitesse de runes se saisit.
+  { saisir: { role: 'textbox', nom: 'Vitesse des runes de Cassie' }, texte: '60' },
+  { cliquer: bouton("Appliquer à l'équipe") },
+];
+// Vanessa, par son nom : le centre de la carte tombe sur son statut au doigt.
+const OPT_MEMBRE_TUNE: Etape = { cliquer: repere('[data-membre-optimizer="13812"] > :first-child') };
+const OPT_ZONE_TUNE = repere('[data-zone-speed-tune]');
+const OPT_PREPA_TUNE = {
+  telephone: [{ cliquer: bouton('Gérer mes listes') }, ...OPT_LISTE_GUILDE, ...OPT_SPEED_TUNE, OPT_MEMBRE_TUNE,
+    { attendre: OPT_ZONE_TUNE, delaiMs: 20000 }],
+  ordinateur: [...OPT_LISTE_GUILDE, ...OPT_SPEED_TUNE, OPT_MEMBRE_TUNE, choisirReglage('Critères', 'criteres'),
+    { attendre: OPT_ZONE_TUNE, delaiMs: 20000 }],
+};
+// Stats de base exclues : 20 de bonus, sous le bas de la zone.
+const OPT_VIT_MAX: Etape[] = [
+  { saisir: { role: 'textbox', nom: 'VIT maximum' }, texte: '20' },
+  { cliquer: { role: 'texte', nom: 'Conditions' } },
+  { montrer: repere('[data-conflit-vitesse]') },
 ];
 const OPT_MEMBRES = [repere('[data-membre-optimizer="13812"]'), repere('[data-membre-optimizer="19315"]')];
 const OPT_IMPORT: Etape = {
@@ -325,23 +366,19 @@ const RECO_FERMER_PANNEAU: Etape = {
   cliquer: { role: 'button', nom: 'Fermer', pres: { role: 'heading', nom: 'Actions — recommandations' } },
 };
 const RECO_IMPORT_TELEPHONE: Etape[] = [{ cliquer: RECO_OPTIONS }, RECO_IMPORT, RECO_FERMER_PANNEAU];
-// Chaque liste s'ouvre par son bouton « Consulter », repéré par son titre ; au
-// téléphone, le titre lui-même est le bouton.
-const RECO_CONSULTER: Record<Format, Etape[]> = {
-  ordinateur: RECO_LISTES_NOMS.map((nom) => ({
-    cliquer: { role: 'button', nom: 'Consulter', pres: { role: 'heading', nom } },
-  })),
-  telephone: RECO_LISTES_NOMS.map((nom) => ({ cliquer: { role: 'button', nom } })),
-};
-// Les listes à plusieurs decks ont « Déplier tous les decks » ; celle d'un seul deck, son chevron.
-const RECO_DEPLIER: Etape[] = [
-  ...RECO_LISTES_NOMS.slice(0, 2).map((nom): Etape => ({
-    cliquer: { role: 'button', nom: 'Déplier tous les decks', pres: { role: 'heading', nom } },
-  })),
-  { cliquer: { role: 'button', nom: 'Déplier ce deck', pres: { role: 'heading', nom: RECO_LISTES_NOMS[2] } } },
-];
+// La vue Decks : la liste des recommandations à gauche, celle qu'on touche
+// dans le volet de droite (la première, à l'arrivée sur une fenêtre large).
+const RECO_VUE_DECKS: Etape = { cliquer: { role: 'button', nom: 'Decks' }, siPresse: false };
+const RECO_VUE_DEFENSES: Etape = { cliquer: { role: 'button', nom: 'Défenses' }, siPresse: false };
+const RECO_ITEM = (n: number): Cible => ({ role: 'repere', nom: `:nth-match([data-reco-liste], ${n})` });
+const RECO_CONSULTER: Etape[] = [RECO_VUE_DECKS, { cliquer: RECO_ITEM(1) }];
+// La première a plusieurs decks : « Déplier tous les decks ».
+const RECO_DEPLIER: Etape[] = [{ cliquer: { role: 'button', nom: 'Déplier tous les decks' } }];
 const RECO_IMPORTEES: Cible = { role: 'texte', nom: '3 recommandation(s) · 6 deck(s) · 18 monstre(s) importés.' };
-const RECO_LISTES: Cible[] = RECO_LISTES_NOMS.map((nom) => ({ role: 'heading', nom }));
+// La liste des trois recommandations (masquée au doigt quand une est ouverte)
+// et le titre de celle qu'on regarde.
+const RECO_LISTES: Cible[] = [{ role: 'heading', nom: RECO_LISTES_NOMS[0] }];
+const RECO_LA_LISTE: Cible[] = [RECO_ITEM(1), RECO_ITEM(2), RECO_ITEM(3)];
 // Réimport du même fichier : le choix de la fusion, puis son rapport.
 const RECO_FUSION_TITRE: Cible = { role: 'heading', nom: 'Ce fichier complète tes recommandations' };
 // Les options du choix se repèrent par leur attribut : leur nom accessible
@@ -354,15 +391,43 @@ const RECO_FUSION_FAITE: Cible = {
   nom: "Fusion : rien de nouveau, tous ses decks et leurs défenses étaient déjà là. Rien n'a été retiré ni modifié.",
 };
 // Lignes d'artéfacts propres à un seul deck du fichier.
+// Une propriété d'artéfact d'un deck de la première recommandation, ouverte.
 const RECO_DETAIL: Cible[] = [
   { role: 'texte', nom: 'Dgts de bombe +X%' },
-  { role: 'texte', nom: 'Effet aug. VIT +X%' },
 ];
-// Notes de contres propres à une seule défense visée du fichier.
+// La vue Défenses : la liste des défenses visées et le volet de la première.
 const RECO_CONTRES: Cible[] = [
-  { role: 'texte', nom: '— défense de départ, sans bouclier' },
-  { role: 'texte', nom: '— défense lente' },
+  { role: 'repere', nom: '[data-liste-defenses]' },
+  { role: 'repere', nom: '[data-volet-defense]' },
 ];
+const RECO_CONFRONTER: Cible = { role: 'switch', nom: 'Confronter à mon compte' };
+// « + Ajouter un counter » : le deck ajouté s'ouvre en édition, sans éditer
+// la recommandation. Dans la vue Défenses, la première défense du banc est
+// visée par deux recommandations : un menu demande laquelle.
+const RECO_AJOUTER_COUNTER: Cible = { role: 'repere', nom: ':nth-match([data-ajouter-counter], 1)' };
+const RECO_COUNTER_EDITE: Cible = { role: 'repere', nom: '[data-deck-ligne][data-edition]' };
+// La fenêtre d'ajout : « Deck vide » ajoute directement ; la capture se lit
+// dans le navigateur. ⚠️ Aucune vraie capture dans le dépôt (public) : une
+// image synthétique, refusée par la lecture, exerce la chaîne entière
+// (décodage, Worker, banque de portraits) — une panne afficherait un autre
+// message.
+const RECO_FENETRE_AJOUT: Cible = { role: 'dialog', nom: 'Ajouter un counter' };
+const RECO_DECK_VIDE: Cible = { role: 'button', nom: 'Deck vide', dans: '[role="dialog"]' };
+const RECO_ONGLET_MES_DECKS: Cible = { role: 'tab', nom: 'Mes decks et équipes' };
+const RECO_CAPTURE_REFUSEE: Etape = {
+  importer: { role: 'repere', nom: '[data-zone-capture]' },
+  fichier: 'capture-non-reconnue.png',
+  confirme: { role: 'texte', nom: "Écran non reconnu : il faut trois attaquants côte à côte, seuls ou sur l'écran de préparation d'un combat de siège." },
+};
+// La fiabilité notée depuis la ligne d'un deck : les étoiles (ou « Noter »)
+// ouvrent le choix dans un flottant, sans éditer le deck.
+const RECO_NOTER_DECKS: Cible = { role: 'repere', nom: ':nth-match([data-volet-reco] [data-fiabilite-rapide] button, 1)' };
+const RECO_NOTER_DEFENSES: Cible = { role: 'repere', nom: ':nth-match([data-volet-defense] [data-fiabilite-rapide] button, 1)' };
+const RECO_CHOIX_FIABILITE: Cible = { role: 'repere', nom: '[data-choix-fiabilite]' };
+// La première offense du volet, ouverte sur place.
+const RECO_OFFENSE_VOLET: Cible = { role: 'repere', nom: ':nth-match([data-volet-defense] [data-deck-ligne] button[aria-expanded], 1)' };
+// Au téléphone, le volet s'ouvre en touchant une défense de la liste.
+const RECO_PREMIERE_DEFENSE: Cible = { role: 'repere', nom: ':nth-match([data-defense-liste], 1)' };
 
 // « Mes équipes » remplie par ses propres imports : la défense de siège 1 du
 // compte du banc (deux monstres).
@@ -390,13 +455,13 @@ const EQ_PREPA: Record<Format, Etape[]> = {
   ordinateur: [{ cliquer: repere('[role="tab"]:has-text("RTA")') }, { cliquer: bouton('Importer une équipe') }, ...EQ_PREPA_SOURCE, EQ_FERMER_RAPPORT],
 };
 // L'équipe envoyée à l'Optimizer : la bande de son équipe de liste porte le
-// bouton de Mes équipes, entre son numéro et le speed tune, grisé tant que
-// les builds de ses membres ne sont pas validés (ils ne le sont pas à l'export).
+// bouton de Mes équipes, entre son numéro et le speed tune, grisé tant qu'aucun
+// de ses membres n'a de runes validées (ils n'en ont pas à l'export).
 // Au téléphone, les équipes de la liste vivent dans « Gérer mes listes », replié.
 const EQ_LISTES_TELEPHONE: Etape = { cliquer: { role: 'button', nom: 'Gérer mes listes', etendu: false } };
-const EQ_A_VALIDER: Cible = { role: 'button', nom: 'Valide d’abord les builds des monstres de l’équipe' };
+const EQ_A_VALIDER: Cible = { role: 'button', nom: 'Valide d’abord les runes d’un monstre de l’équipe' };
 // Le retour vers Mes équipes, par le menu de sa carte (le bouton de la bande
-// attend des builds validés, qu'aucune étape du banc ne produit).
+// attend des runes validées, qu'aucune étape du banc ne produit).
 const EQ_METTRE_A_JOUR: Etape[] = [
   { cliquer: { role: 'button', nom: 'Actions de l’équipe', pres: EQ_CARTE } },
   { cliquer: repere('[role="menuitem"]:has-text("Mettre à jour depuis l’Optimizer")') },
@@ -469,7 +534,7 @@ export const ECRANS: Ecran[] = [
       DEFAUT,
       {
         id: 'equipe-liee',
-        libelle: 'équipe exportée depuis Mes équipes : le bouton de Mes équipes grisé dans sa bande, builds à valider',
+        libelle: 'équipe exportée depuis Mes équipes : le bouton de Mes équipes grisé dans sa bande, runes à valider',
         // Pas en écran partagé : la barre latérale y mène le volet principal.
         tailles: ['telephone', 'ordinateur', 'bureau-portable', 'bureau-2560', 'conteneur-752', 'conteneur-1100'],
         preparation: { telephone: EQ_LIEE.telephone, ordinateur: EQ_LIEE.ordinateur },
@@ -494,9 +559,21 @@ export const ECRANS: Ecran[] = [
           ordinateur: [choisirReglage('Options', 'complements')],
         },
         atteint: {
-          telephone: [{ role: 'dialog', nom: 'Options de recherche' }, { role: 'switch', nom: 'Simuler +15 et max meules/gemmes' }],
-          ordinateur: [{ role: 'switch', nom: "Rechercher jusqu'à épuisement complet" }, { role: 'switch', nom: 'Simuler +15 et max meules/gemmes' }],
+          telephone: [{ role: 'dialog', nom: 'Options de recherche' }, { role: 'switch', nom: 'Simuler max meules/gemmes antiques' }],
+          ordinateur: [{ role: 'switch', nom: 'Simuler +15' }, { role: 'switch', nom: 'Simuler max meules/gemmes antiques' }],
         },
+      },
+      {
+        // Les trois lignes de simulation activées, la ligne des runes normales
+        // en Héro : le sélecteur de grade, entre le libellé et le « ? », ne
+        // doit rien pousser hors de la colonne de 314 px ni du panneau.
+        id: 'simulation-heroique',
+        libelle: 'réglages avancés, trois lignes de simulation activées, meules normales en Héro',
+        preparation: {
+          telephone: [{ cliquer: { role: 'button', nom: 'Filtres et actions de la page' } }, ...SIMULATION_TOUT_ACTIVE],
+          ordinateur: [choisirReglage('Options', 'complements'), ...SIMULATION_TOUT_ACTIVE],
+        },
+        atteint: [{ role: 'switch', nom: 'Simuler max meules/gemmes antiques' }, { role: 'button', nom: 'Héro', pres: { role: 'switch', nom: 'Simuler max meules/gemmes' } }],
       },
       {
         id: 'degats-reels',
@@ -524,6 +601,20 @@ export const ECRANS: Ecran[] = [
         atteint: [
           { role: 'dialog', nom: 'Dégâts réels' },
           { role: 'button', nom: 'Non critique' },
+        ],
+      },
+      {
+        id: 'degats-reels-adversaire',
+        libelle: 'modale « Dégâts réels », adversaire importé (Chasun)',
+        // La saisie de l'adversaire en parties (SaisieAdversaire.tsx) : le
+        // portrait, le nom et le tableau remplis par l'import d'un monstre.
+        preparation: {
+          telephone: [{ cliquer: bouton('Gérer mes listes') }, ...OPT_LISTE, { cliquer: OBJECTIF_DEGATS_REELS }, ...IMPORT_ADVERSAIRE],
+          ordinateur: [...OPT_LISTE, VOIR_RESULTATS, { cliquer: OBJECTIF_DEGATS_REELS }, ...IMPORT_ADVERSAIRE],
+        },
+        atteint: [
+          { role: 'dialog', nom: 'Dégâts réels' },
+          { role: 'repere', nom: '[data-saisie-adversaire] [data-portrait]' },
         ],
       },
       {
@@ -602,7 +693,8 @@ export const ECRANS: Ecran[] = [
         id: 'rune-simulee', libelle: 'résultats sous « Simuler +15 », détail d’une rune simulée ouvert', tailles: OPT_COLONNE_RESULTATS,
         preparation: [
           ...OPT_LISTE, VOIR_RESULTATS, OPT_IMPORT, choisirReglage('Options', 'complements'),
-          { cliquer: { role: 'switch', nom: 'Simuler +15 et max meules/gemmes' } },
+          { cliquer: { role: 'switch', nom: 'Simuler +15' } },
+          { cliquer: { role: 'switch', nom: 'Simuler max meules/gemmes' } },
           { cliquer: bouton('Rechercher') },
           { attendre: repere('[data-carte-resultat]:nth-child(2)'), delaiMs: 30000 },
           { attendre: bouton('Rechercher'), delaiMs: 30000 },
@@ -614,6 +706,33 @@ export const ECRANS: Ecran[] = [
         id: 'guidage-set', libelle: 'Rechercher sans set ouvre Critères et montre le set', tailles: OPT_BUREAU,
         preparation: [...OPT_LISTE, choisirReglage('Options', 'complements'), VOIR_RESULTATS, { cliquer: bouton('Rechercher') }],
         atteint: [repere('[data-colonne="criteres"]'), { role: 'texte', nom: 'Sélectionne au moins un set avant de lancer la recherche.' }],
+      },
+      {
+        // Speed tune appliqué depuis l'Optimizer : le tableau des vitesses du
+        // membre est replié par défaut, son titre et le verdict restent.
+        id: 'speed-tune-replie', libelle: 'membre attaché au speed tune : tableau des vitesses replié par défaut',
+        tailles: ['telephone', 'ordinateur'],
+        preparation: OPT_PREPA_TUNE,
+        atteint: [repere('[data-zone-speed-tune][aria-expanded="false"]')],
+      },
+      {
+        id: 'speed-tune-deplie', libelle: 'membre attaché au speed tune : tableau des vitesses déplié par son titre',
+        tailles: ['telephone', 'ordinateur'],
+        preparation: {
+          telephone: [...OPT_PREPA_TUNE.telephone, { cliquer: OPT_ZONE_TUNE }],
+          ordinateur: [...OPT_PREPA_TUNE.ordinateur, { cliquer: OPT_ZONE_TUNE }],
+        },
+        atteint: [repere('[data-zone-speed-tune][aria-expanded="true"]'), { role: 'texte', nom: 'VIT. combat' }],
+      },
+      {
+        // VIT maximum sous le bas de la zone : le champ en rouge et le message.
+        id: 'vitesse-max-speed-tune', libelle: 'membre attaché au speed tune, VIT maximum sous la zone : champ rouge et message',
+        tailles: ['telephone', 'ordinateur'],
+        preparation: {
+          telephone: [...OPT_PREPA_TUNE.telephone, ...OPT_VIT_MAX],
+          ordinateur: [...OPT_PREPA_TUNE.ordinateur, ...OPT_VIT_MAX],
+        },
+        atteint: [repere('[data-conflit-vitesse]')],
       },
       {
         // Quatre onglets : depuis Options, l'onglet Résultats montre l'objectif et « Rechercher ».
@@ -641,41 +760,140 @@ export const ECRANS: Ecran[] = [
     id: 'siege-recommandations',
     libelle: 'Siège — Recommandations',
     hash: '#/siege/recommandations',
+    // La vue Défenses range ses deux volets selon la place du CONTENEUR : à
+    // 1 100, la liste puis le volet ; à 1 920, côte à côte, le volet large.
+    tailles: [...TAILLES_PAR_DEFAUT,
+      { id: 'bureau-1100', libelle: '1100×900', format: 'ordinateur', largeur: 1100, hauteur: 900, tactile: false },
+      { id: 'bureau-1920', libelle: '1920×940', format: 'ordinateur', largeur: 1920, hauteur: 940, tactile: false }],
     motifs: [...MOTIFS_SIEGE, 'tests/fixtures/recommandations-banc'],
     etats: [
       DEFAUT,
       {
-        id: 'reco-attaque-repliee',
-        libelle: 'recommandations importées, vue Attaque, decks repliés',
+        id: 'reco-decks-liste',
+        libelle: 'vue Decks à l’arrivée : la liste des recommandations (et, sur une fenêtre large, la première ouverte)',
         preparation: {
-          telephone: [...RECO_IMPORT_TELEPHONE, ...RECO_CONSULTER.telephone],
-          ordinateur: [RECO_IMPORT, ...RECO_CONSULTER.ordinateur],
+          telephone: [...RECO_IMPORT_TELEPHONE, RECO_VUE_DECKS],
+          ordinateur: [RECO_IMPORT, RECO_VUE_DECKS],
+        },
+        atteint: [RECO_IMPORTEES, ...RECO_LA_LISTE],
+      },
+      {
+        id: 'reco-attaque-repliee',
+        libelle: 'vue Decks, la première recommandation ouverte, ses decks repliés',
+        preparation: {
+          telephone: [...RECO_IMPORT_TELEPHONE, ...RECO_CONSULTER],
+          ordinateur: [RECO_IMPORT, ...RECO_CONSULTER],
         },
         atteint: [RECO_IMPORTEES, ...RECO_LISTES],
       },
       {
         id: 'reco-attaque',
-        libelle: 'recommandations importées, vue Attaque, decks dépliés',
+        libelle: 'vue Decks, la première recommandation ouverte, ses decks dépliés',
         preparation: {
-          telephone: [...RECO_IMPORT_TELEPHONE, ...RECO_CONSULTER.telephone, ...RECO_DEPLIER],
-          ordinateur: [RECO_IMPORT, ...RECO_CONSULTER.ordinateur, ...RECO_DEPLIER],
+          telephone: [...RECO_IMPORT_TELEPHONE, ...RECO_CONSULTER, ...RECO_DEPLIER],
+          ordinateur: [RECO_IMPORT, ...RECO_CONSULTER, ...RECO_DEPLIER],
         },
         atteint: [RECO_IMPORTEES, ...RECO_LISTES, ...RECO_DETAIL],
       },
       {
-        id: 'reco-defense',
-        libelle: 'recommandations importées, vue Défense',
+        id: 'reco-ajout-fenetre',
+        libelle: 'vue Decks, « + Ajouter un counter » : la fenêtre d\'ajout, onglet capture',
         preparation: {
-          telephone: [
-            { cliquer: RECO_OPTIONS },
-            RECO_IMPORT,
-            { cliquer: { role: 'button', nom: 'Défense' } },
-            RECO_FERMER_PANNEAU,
-            ...RECO_CONSULTER.telephone,
-          ],
-          ordinateur: [RECO_IMPORT, { cliquer: { role: 'button', nom: 'Défense' } }, ...RECO_CONSULTER.ordinateur],
+          telephone: [...RECO_IMPORT_TELEPHONE, ...RECO_CONSULTER, { cliquer: RECO_AJOUTER_COUNTER }],
+          ordinateur: [RECO_IMPORT, ...RECO_CONSULTER, { cliquer: RECO_AJOUTER_COUNTER }],
         },
-        atteint: [RECO_IMPORTEES, ...RECO_LISTES, ...RECO_CONTRES],
+        atteint: [RECO_FENETRE_AJOUT, { role: 'repere', nom: '[data-zone-capture]' }],
+      },
+      {
+        id: 'reco-ajout-capture-refusee',
+        libelle: 'fenêtre d\'ajout : une image qui n\'est pas l\'écran de préparation, lue dans le navigateur et refusée',
+        preparation: {
+          telephone: [...RECO_IMPORT_TELEPHONE, ...RECO_CONSULTER, { cliquer: RECO_AJOUTER_COUNTER }, RECO_CAPTURE_REFUSEE],
+          ordinateur: [RECO_IMPORT, ...RECO_CONSULTER, { cliquer: RECO_AJOUTER_COUNTER }, RECO_CAPTURE_REFUSEE],
+        },
+        atteint: [RECO_FENETRE_AJOUT],
+      },
+      {
+        id: 'reco-ajout-mes-decks',
+        libelle: 'fenêtre d\'ajout, onglet « Mes decks et équipes » : les decks d\'offense du compte (Mes équipes, vide au banc)',
+        preparation: {
+          telephone: [...RECO_IMPORT_TELEPHONE, ...RECO_CONSULTER, { cliquer: RECO_AJOUTER_COUNTER }, { cliquer: RECO_ONGLET_MES_DECKS }],
+          ordinateur: [RECO_IMPORT, ...RECO_CONSULTER, { cliquer: RECO_AJOUTER_COUNTER }, { cliquer: RECO_ONGLET_MES_DECKS }],
+        },
+        atteint: [RECO_FENETRE_AJOUT],
+      },
+      {
+        id: 'reco-ajout-counter',
+        libelle: 'vue Decks, « Deck vide » : le deck ajouté, ouvert en édition',
+        preparation: {
+          telephone: [...RECO_IMPORT_TELEPHONE, ...RECO_CONSULTER, { cliquer: RECO_AJOUTER_COUNTER }, { cliquer: RECO_DECK_VIDE }],
+          ordinateur: [RECO_IMPORT, ...RECO_CONSULTER, { cliquer: RECO_AJOUTER_COUNTER }, { cliquer: RECO_DECK_VIDE }],
+        },
+        atteint: [RECO_IMPORTEES, ...RECO_LISTES, RECO_COUNTER_EDITE],
+      },
+      {
+        id: 'reco-noter',
+        libelle: 'vue Decks, la fiabilité notée depuis la ligne : la première défense du deck, ses étoiles en flottant',
+        preparation: {
+          telephone: [...RECO_IMPORT_TELEPHONE, ...RECO_CONSULTER, { cliquer: RECO_NOTER_DECKS }],
+          ordinateur: [RECO_IMPORT, ...RECO_CONSULTER, { cliquer: RECO_NOTER_DECKS }],
+        },
+        atteint: [RECO_IMPORTEES, ...RECO_LISTES, RECO_CHOIX_FIABILITE],
+      },
+      {
+        id: 'reco-confrontee',
+        libelle: 'vue Decks, decks dépliés, « Confronter à mon compte » allumé : bilan, verdicts et leurs causes',
+        preparation: {
+          telephone: [...RECO_IMPORT_TELEPHONE, { cliquer: RECO_OPTIONS }, { cliquer: RECO_CONFRONTER }, RECO_FERMER_PANNEAU, ...RECO_CONSULTER, ...RECO_DEPLIER],
+          ordinateur: [RECO_IMPORT, { cliquer: RECO_CONFRONTER }, ...RECO_CONSULTER, ...RECO_DEPLIER],
+        },
+        atteint: [RECO_IMPORTEES, ...RECO_LISTES, { role: 'repere', nom: ':nth-match([data-bilan-analyse], 1)' }],
+      },
+      {
+        id: 'reco-defense',
+        libelle: 'recommandations importées, vue Défenses : la liste et le volet de la première',
+        preparation: {
+          telephone: [...RECO_IMPORT_TELEPHONE, RECO_VUE_DEFENSES, { cliquer: RECO_PREMIERE_DEFENSE }],
+          // Dans une fenêtre étroite, le volet s'ouvre aussi en touchant la défense.
+          ordinateur: [RECO_IMPORT, RECO_VUE_DEFENSES, { cliquer: RECO_PREMIERE_DEFENSE }],
+        },
+        atteint: [RECO_IMPORTEES, RECO_CONTRES[1]],
+      },
+      {
+        id: 'reco-defense-offense',
+        libelle: 'vue Défenses, la première offense du volet ouverte sur place',
+        preparation: {
+          telephone: [...RECO_IMPORT_TELEPHONE, RECO_VUE_DEFENSES, { cliquer: RECO_PREMIERE_DEFENSE }, { cliquer: RECO_OFFENSE_VOLET }],
+          ordinateur: [RECO_IMPORT, RECO_VUE_DEFENSES, { cliquer: RECO_PREMIERE_DEFENSE }, { cliquer: RECO_OFFENSE_VOLET }],
+        },
+        atteint: [RECO_IMPORTEES, RECO_CONTRES[1]],
+      },
+      {
+        id: 'reco-defense-ajout-counter',
+        libelle: 'vue Défenses, « + Ajouter un counter » : l\'offense ajoutée contre la défense, ouverte en édition',
+        preparation: {
+          telephone: [...RECO_IMPORT_TELEPHONE, RECO_VUE_DEFENSES, { cliquer: RECO_PREMIERE_DEFENSE }, { cliquer: RECO_AJOUTER_COUNTER }, { cliquer: RECO_DECK_VIDE }],
+          ordinateur: [RECO_IMPORT, RECO_VUE_DEFENSES, { cliquer: RECO_PREMIERE_DEFENSE }, { cliquer: RECO_AJOUTER_COUNTER }, { cliquer: RECO_DECK_VIDE }],
+        },
+        atteint: [RECO_IMPORTEES, RECO_CONTRES[1], RECO_COUNTER_EDITE],
+      },
+      {
+        id: 'reco-defense-ajout-fenetre',
+        libelle: 'vue Défenses, la fenêtre d\'ajout : la défense visée par deux recommandations, laquelle choisir',
+        preparation: {
+          telephone: [...RECO_IMPORT_TELEPHONE, RECO_VUE_DEFENSES, { cliquer: RECO_PREMIERE_DEFENSE }, { cliquer: RECO_AJOUTER_COUNTER }],
+          ordinateur: [RECO_IMPORT, RECO_VUE_DEFENSES, { cliquer: RECO_PREMIERE_DEFENSE }, { cliquer: RECO_AJOUTER_COUNTER }],
+        },
+        atteint: [RECO_FENETRE_AJOUT, { role: 'texte', nom: 'Dans la recommandation' }],
+      },
+      {
+        id: 'reco-defense-noter',
+        libelle: 'vue Défenses, la fiabilité de la première offense notée sur place : le choix des étoiles en flottant',
+        preparation: {
+          telephone: [...RECO_IMPORT_TELEPHONE, RECO_VUE_DEFENSES, { cliquer: RECO_PREMIERE_DEFENSE }, { cliquer: RECO_NOTER_DEFENSES }],
+          ordinateur: [RECO_IMPORT, RECO_VUE_DEFENSES, { cliquer: RECO_PREMIERE_DEFENSE }, { cliquer: RECO_NOTER_DEFENSES }],
+        },
+        atteint: [RECO_IMPORTEES, RECO_CONTRES[1], RECO_CHOIX_FIABILITE],
       },
       // Le même fichier importé deux fois : il complète les trois listes (même
       // auteur, même nom), l'import propose de fusionner ou d'ajouter à part.
@@ -692,10 +910,10 @@ export const ECRANS: Ecran[] = [
         id: 'reco-fusion-faite',
         libelle: 'même fichier réimporté puis fusionné : rien de nouveau, rien de doublé',
         preparation: {
-          telephone: [...RECO_IMPORT_TELEPHONE, { cliquer: RECO_OPTIONS }, RECO_REIMPORT, { cliquer: RECO_FUSIONNER }, RECO_FERMER_PANNEAU],
-          ordinateur: [RECO_IMPORT, RECO_REIMPORT, { cliquer: RECO_FUSIONNER }],
+          telephone: [...RECO_IMPORT_TELEPHONE, { cliquer: RECO_OPTIONS }, RECO_REIMPORT, { cliquer: RECO_FUSIONNER }, RECO_FERMER_PANNEAU, RECO_VUE_DECKS],
+          ordinateur: [RECO_IMPORT, RECO_REIMPORT, { cliquer: RECO_FUSIONNER }, RECO_VUE_DECKS],
         },
-        atteint: [RECO_FUSION_FAITE, ...RECO_LISTES],
+        atteint: [RECO_FUSION_FAITE, ...RECO_LA_LISTE],
       },
     ],
   },

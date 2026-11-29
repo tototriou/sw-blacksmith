@@ -161,20 +161,26 @@ export const RARITY_FILTER: Record<number, string> = {
 // SetComboPicker). Les PNG du jeu sont multicolores : alignés par dizaines ils
 // font une frise bruyante où rien ne ressort, et en thème clair leurs teintes
 // pâles se fondent dans le panneau. Ramenés à une seule teinte dorée, la rangée
-// se lit d'un coup et l'icône ressort sur les deux thèmes.
+// se lit d'un coup.
 //
 // ⚠️ **Un FILTRE CSS, pas un masque** (contrairement au `tintColor` de
 // RuneIcon) : masquer l'alpha remplit le glyphe d'aplat et l'icône paraît floue
 // à 18 px. Le filtre conserve la luminance d'origine — le dessin reste net.
 // Même technique que `RARITY_FILTER` ci-dessus.
 //
-// `accentue` : légèrement plus clair quand l'entrée porte l'emphase (état actif
-// d'un filtre), un cran plus sombre au repos.
-// ⚠️ Pas sur l'aplat d'accent (`ACTIF_FILTRE_LG`, filtre de sets à la souris) :
-// éclairci sur l'orange plein, le contraste agressait l'œil ; le symbole y
-// garde le doré du repos.
-export const runeSetIconFilter = (accentue: boolean) =>
-  `sepia(1) saturate(3.2) hue-rotate(-12deg) brightness(${accentue ? 1.15 : 0.95}) contrast(1.05)`;
+// ⚠️ La recette vient du THÈME (`--filtre-glyphe-set*`, index.css) : le doré
+// clair qui ressort sur le charbon de Forge ne fait que 1,75 sur une carte
+// claire. En clair, le symbole reste doré et un liseré bronze le détache.
+//
+// `accentue` : l'entrée porte l'emphase (état actif d'un filtre) — le symbole
+// contraste un cran de plus avec son fond : plus clair en Forge ; en clair, un
+// or et un liseré plus soutenus.
+// `surAplat` : le symbole est posé sur un aplat de braise
+// (`ACTIF_FILTRE_LG`, filtre de sets à la souris), le même orange dans tous
+// les thèmes. Il y garde le doré clair du repos de Forge, quel que soit le
+// thème : accentué sur l'orange plein, le contraste agressait l'œil.
+export const runeSetIconFilter = (accentue: boolean, surAplat = false) =>
+  `var(${surAplat ? '--filtre-glyphe-set-aplat' : accentue ? '--filtre-glyphe-set-accentue' : '--filtre-glyphe-set'})`;
 
 // Bonus de set : le nombre de pièces, pour la ligne « X Set : … ». L'effet
 // est dans le lexique du jeu (`bonusSets`, src/i18n/jeu/), dans chaque langue.

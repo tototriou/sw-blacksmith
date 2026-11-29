@@ -9,12 +9,15 @@
 // la série 1. Le texte reste aux encres de l'app, jamais à la couleur d'une
 // série ; une légende accompagne chaque graphe.
 
-import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useLangue, useTraduction } from '../../hooks/useLangue';
 import { useStickyState } from '../../hooks/useStickyState';
+import { fenetreDe, pointDansSvg, useGestesGraphe, useVueGraphe, type AxeZoom, type EtatVue, type Reperage } from '../../hooks/useZoomGraphe';
 import { formatDate, formatNombre } from '../../i18n/format';
 import { bornesDesValeurs, type CouleurGuilde, type EquipeCompte, type PointEvolution } from '../../lib/siegeStatistiques';
+import type { Intervalle } from '../../lib/zoomGraphe';
 import { Interrupteur, Pastille } from '../../ui';
+import BoutonVueEntiere from '../BoutonVueEntiere';
 import { Bloc, Equipe, type ParCom2us } from './SiegeStatsElements';
 
 export const SERIES = ['rgb(var(--serie-1))', 'rgb(var(--serie-2))', 'rgb(var(--serie-3))'];
@@ -58,6 +61,13 @@ const PASTILLE_SERIE = [
 // masque ce qu'elle désigne (une guilde, une mesure), et le graphe le reçoit
 // (`visible`). Le choix se retient le temps de la session, comme les
 // infobulles.
+//
+// Chaque graphe se ZOOME (molette) et se DÉPLACE (glisser) — voir
+// src/hooks/useZoomGraphe.ts. La vue vit ici, pour que « Revenir à la vue
+// entière » se range dans la ligne de la légende, à côté des infobulles ; la
+// courbe la reçoit (`vue`). Elle n'est pas retenue : un graphe rouvert montre
+// tout. Pas de plein écran ni de pincement : ces statistiques ne vivent que
+// dans l'application de bureau, à la souris.
 export function Graphe({
   id,
   titre,
@@ -69,20 +79,24 @@ export function Graphe({
   titre: string;
   aide?: string;
   legende: ElementLegende[];
-  children: (infobulles: boolean, visible: (cle: string) => boolean) => ReactNode;
+  children: (infobulles: boolean, visible: (cle: string) => boolean, vue: EtatVue) => ReactNode;
 }) {
   const e = useTraduction().siegeStats.ensemble;
   const [infobulles, setInfobulles] = useStickyState(`siegeStats.infobulles.${id}`, true);
   const [masques, setMasques] = useStickyState<string[]>(`siegeStats.masques.${id}`, []);
+  const vue = useVueGraphe();
   const visible = (cle: string) => !masques.includes(cle);
   const basculer = (cle: string) => setMasques((m) => (m.includes(cle) ? m.filter((x) => x !== cle) : [...m, cle]));
   return (
-    <Bloc titre={titre} aide={aide}>
+    <Bloc titre={titre} aide={aide ? `${aide} ${e.aideZoom}` : e.aideZoom}>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 pt-3">
         <Legende elements={legende} masques={masques} onBasculer={basculer} />
-        <Interrupteur actif={infobulles} onChange={setInfobulles} libelle={e.infobulles} />
+        <div className="flex items-center gap-3">
+          <Interrupteur actif={infobulles} onChange={setInfobulles} libelle={e.infobulles} />
+          <BoutonVueEntiere etat={vue} />
+        </div>
       </div>
-      {children(infobulles, visible)}
+      {children(infobulles, visible, vue)}
     </Bloc>
   );
 }
@@ -235,9 +249,27 @@ export function GrapheEvolution({
         { couleur: 1, nom: m.legendeDefense, cle: 'wrDefense' },
       ]}
     >
-      {(infobulles, visible) => <CourbeEvolution points={points} infobulles={infobulles} visible={visible} onOuvrir={onOuvrir} />}
+      {(infobulles, visible, vue) => <CourbeEvolution points={points} infobulles={infobulles} visible={visible} vue={vue} onOuvrir={onOuvrir} />}
     </Graphe>
   );
+}
+
+// Les graduations d'une échelle zoomable : ses deux bords et son milieu, comme
+// à la vue entière. Des bords zoomés tombent entre deux entiers : une décimale
+// alors, pour que l'étiquette dise la hauteur où elle est posée. `entieres` :
+// une échelle qui compte (des attaques) gradue des nombres entiers, posés à
+// leur vraie hauteur.
+export function graduationsBords(f: Intervalle, entieres = false): { valeurs: number[]; decimales: number } {
+  const brutes = [f.min, (f.min + f.max) / 2, f.max];
+  if (entieres) return { valeurs: [...new Set(brutes.map((v) => Math.round(v)))].filter((v) => v >= f.min - 1e-9 && v <= f.max + 1e-9), decimales: 0 };
+  return { valeurs: brutes, decimales: brutes.every((v) => Math.abs(v - Math.round(v)) < 1e-9) ? 0 : 1 };
+}
+
+// Le détourage d'une aire de tracé : zoomée, une courbe déborde de la fenêtre,
+// et ses points se dessineraient sur les graduations et dans les marges.
+export function useDetourage() {
+  const id = `detourage-${useId().replace(/:/g, '')}`;
+  return { id, url: `url(#${id})` };
 }
 
 // Deux WR, une seule échelle (des %), centrée sur leurs valeurs
@@ -254,11 +286,13 @@ function CourbeEvolution({
   points,
   infobulles,
   visible,
+  vue,
   onOuvrir,
 }: {
   points: PointEvolution[];
   infobulles: boolean;
   visible: (cle: string) => boolean;
+  vue: EtatVue;
   onOuvrir?: (matchId: number) => void;
 }) {
   const textes = useTraduction();
@@ -267,6 +301,7 @@ function CourbeEvolution({
   const m = s.membre;
   const [ref, largeur] = useLargeur<HTMLDivElement>();
   const [survol, setSurvol] = useState<number | null>(null);
+  const detourage = useDetourage();
   // Les séries affichées ; l'échelle se resserre sur elles seules.
   const series = SERIES_EVOLUTION.filter((x) => visible(x.cle));
   const { bas, haut } = useMemo(
@@ -276,12 +311,29 @@ function CourbeEvolution({
   );
   const n = points.length;
   const lx = largeur - MARGE.gauche - MARGE.droite;
-  const x = (i: number) => MARGE.gauche + (n > 1 ? (i / (n - 1)) * lx : lx / 2);
-  const y = (v: number) => MARGE.haut + HAUTEUR - ((v - bas) / (haut - bas)) * HAUTEUR;
+  // Zoom : les sièges en X (deux au moins à l'écran), le WR en Y (deux points).
+  const axeX: AxeZoom = { etendue: { min: 0, max: Math.max(0, n - 1) }, largeurMin: 1 };
+  const axeY: AxeZoom = { etendue: { min: bas, max: haut }, largeurMin: 2 };
+  const reperer = (clientX: number, clientY: number): Reperage | null => {
+    const p = pointDansSvg(zoom.ref.current, clientX, clientY);
+    return p ? { fx: (p.x - MARGE.gauche) / lx, fy: (MARGE.haut + HAUTEUR - p.y) / HAUTEUR, bande: 'y' } : null;
+  };
+  const zoom = useGestesGraphe<SVGSVGElement>({ etat: vue, axeX, axesY: { y: axeY }, reperer });
+  const fenX = fenetreDe(vue.vue.x, axeX);
+  const fenY = fenetreDe(vue.vue.y.y, axeY);
+  const largeurX = Math.max(1e-6, fenX.max - fenX.min);
+  const x = (i: number) => MARGE.gauche + (n > 1 ? ((i - fenX.min) / largeurX) * lx : lx / 2);
+  const y = (v: number) => MARGE.haut + HAUTEUR - ((v - fenY.min) / (fenY.max - fenY.min)) * HAUTEUR;
+  const dansX = (i: number) => n <= 1 || (i >= fenX.min - 1e-6 && i <= fenX.max + 1e-6);
+  const dansY = (v: number) => v >= fenY.min - 1e-6 && v <= fenY.max + 1e-6;
   const date = (p: PointEvolution, mois: 'short' | 'long') => (p.debut !== null ? formatDate(p.debut * 1000, langue, { day: 'numeric', month: mois }) : '—');
   const pourcent = (v: number | null) => (v === null ? '—' : `${formatNombre(v, langue, { maximumFractionDigits: 0 })} %`);
-  // Une date sur `pas` : assez de place entre deux (~70 px).
-  const pas = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(lx / 70))));
+  const gradY = graduationsBords(fenY);
+  // Les sièges visibles, et une date sur `pas` parmi eux : assez de place
+  // entre deux (~70 px), à tous les zooms.
+  const premier = n > 1 ? Math.ceil(fenX.min - 1e-6) : 0;
+  const ultime = n > 1 ? Math.floor(fenX.max + 1e-6) : n - 1;
+  const pas = Math.max(1, Math.ceil((ultime - premier + 1) / Math.max(2, Math.floor(lx / 70))));
   const chemin = (cle: (typeof SERIES_EVOLUTION)[number]['cle']) => {
     let d = '';
     points.forEach((p, i) => {
@@ -292,12 +344,19 @@ function CourbeEvolution({
   };
   // Le siège sous le pointeur : le plus proche en abscisse.
   const indexSous = (ev: React.MouseEvent<SVGSVGElement>) => {
-    const r = ev.currentTarget.getBoundingClientRect();
-    const px = ev.clientX - r.left;
-    return n > 1 ? Math.min(n - 1, Math.max(0, Math.round(((px - MARGE.gauche) / lx) * (n - 1)))) : 0;
+    const r = reperer(ev.clientX, ev.clientY);
+    if (!r || n <= 1) return 0;
+    return Math.min(n - 1, Math.max(0, Math.round(fenX.min + r.fx * largeurX)));
   };
-  const surDeplacement = (ev: React.PointerEvent<SVGSVGElement>) => setSurvol(indexSous(ev));
-  const surClic = (ev: React.MouseEvent<SVGSVGElement>) => onOuvrir?.(points[indexSous(ev)].matchId);
+  // Un mouvement qui appartient à un glisser ne survole pas.
+  const surDeplacement = (ev: React.PointerEvent<SVGSVGElement>) => {
+    if (zoom.gestes.onPointerMove(ev)) setSurvol(null);
+    else if (infobulles) setSurvol(indexSous(ev));
+  };
+  // Le clic qui termine un glisser n'ouvre pas de siège.
+  const surClic = (ev: React.MouseEvent<SVGSVGElement>) => {
+    if (zoom.clicPermis()) onOuvrir?.(points[indexSous(ev)].matchId);
+  };
   const hauteurTotale = MARGE.haut + HAUTEUR + MARGE.bas;
   const dernier = points[n - 1];
   const detail = (p: PointEvolution) =>
@@ -308,26 +367,37 @@ function CourbeEvolution({
   return (
     <div ref={ref} className="relative px-1 pb-2 pt-1">
       <svg
+        ref={zoom.ref}
         width={largeur}
         height={hauteurTotale}
-        className={`block max-w-full touch-pan-y ${onOuvrir ? 'cursor-pointer' : ''}`}
-        onPointerMove={infobulles ? surDeplacement : undefined}
+        className={`block max-w-full touch-pan-y select-none ${zoom.enGeste ? 'cursor-grabbing' : onOuvrir ? 'cursor-pointer' : 'cursor-grab'}`}
+        onPointerDown={zoom.gestes.onPointerDown}
+        onPointerMove={surDeplacement}
+        onPointerUp={zoom.gestes.onPointerUp}
+        onPointerCancel={zoom.gestes.onPointerCancel}
         onPointerLeave={() => setSurvol(null)}
         onClick={onOuvrir ? surClic : undefined}
         role="img"
         aria-label={`${date(dernier, 'long')} : ${detail(dernier).map((d) => d.texte).join(' ; ')}`}
       >
-        {[bas, (bas + haut) / 2, haut].map((v) => (
+        <defs>
+          <clipPath id={detourage.id}>
+            {/* Les points débordent de 5 px (leur rayon) : le cadre aussi, pour
+                qu'un point posé sur le bord reste entier. */}
+            <rect x={MARGE.gauche - 6} y={MARGE.haut - 6} width={lx + 12} height={HAUTEUR + 12} />
+          </clipPath>
+        </defs>
+        {gradY.valeurs.map((v) => (
           <g key={v}>
             <line x1={MARGE.gauche} x2={largeur - MARGE.droite} y1={y(v)} y2={y(v)} stroke="rgb(var(--border-soft))" strokeWidth={1} />
             <text x={MARGE.gauche - 6} y={y(v) + 4} textAnchor="end" className="fill-ink-dim text-micro">
-              {v}
+              {formatNombre(v, langue, { minimumFractionDigits: gradY.decimales, maximumFractionDigits: gradY.decimales })}
             </text>
           </g>
         ))}
         {points.map((p, i) =>
-          i % pas === 0 || i === n - 1 ? (
-            <text key={p.matchId} x={x(i)} y={hauteurTotale - 6} textAnchor={n > 1 && i === 0 ? 'start' : n > 1 && i === n - 1 ? 'end' : 'middle'} className="fill-ink-dim text-micro">
+          i >= premier && i <= ultime && ((i - premier) % pas === 0 || i === ultime) ? (
+            <text key={p.matchId} x={x(i)} y={hauteurTotale - 6} textAnchor={n > 1 && i === premier ? 'start' : n > 1 && i === ultime ? 'end' : 'middle'} className="fill-ink-dim text-micro">
               {date(p, 'short')}
             </text>
           ) : null
@@ -337,15 +407,18 @@ function CourbeEvolution({
         )}
         {series.map((serie) => (
           <g key={serie.cle}>
-            <path d={chemin(serie.cle)} fill="none" stroke={SERIES[serie.couleur]} strokeWidth={2} strokeLinejoin="round" />
-            {points.map((p, i) => {
-              const v = p[serie.cle];
-              return v === null ? null : (
-                <circle key={p.matchId} cx={x(i)} cy={y(v)} r={survol === i ? 5 : 4} fill={SERIES[serie.couleur]} stroke="rgb(var(--panel))" strokeWidth={2} />
-              );
-            })}
-            {/* Libellé direct, à l'encre : le dernier WR connu. */}
-            {dernier[serie.cle] !== null && (
+            <g clipPath={detourage.url}>
+              <path d={chemin(serie.cle)} fill="none" stroke={SERIES[serie.couleur]} strokeWidth={2} strokeLinejoin="round" />
+              {points.map((p, i) => {
+                const v = p[serie.cle];
+                return v === null ? null : (
+                  <circle key={p.matchId} cx={x(i)} cy={y(v)} r={survol === i ? 5 : 4} fill={SERIES[serie.couleur]} stroke="rgb(var(--panel))" strokeWidth={2} />
+                );
+              })}
+            </g>
+            {/* Libellé direct, à l'encre : le dernier WR connu — tant que son
+                point est à l'écran. */}
+            {dernier[serie.cle] !== null && dansX(n - 1) && dansY(dernier[serie.cle]!) && (
               <text x={x(n - 1) + 8} y={y(dernier[serie.cle]!) + 4} className="fill-ink text-micro font-semibold">
                 {formatNombre(dernier[serie.cle]!, langue, { maximumFractionDigits: 0 })}
               </text>

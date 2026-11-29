@@ -55,12 +55,15 @@ export const CLES_SESSION = [
   OPTIMIZER_BACKUP_STORAGE_KEY,
   // Les réglages.
   'swblacksmith-theme-v1',
+  'swblacksmith-theme-clair-v1',
   'swblacksmith-langue-v1',
   'swblacksmith-rune-metric-v1',
   'swblacksmith-overcap-display-v1',
   'swblacksmith-adversaire-reference-v1',
   // Du JSON, relu et validé par son hook (`lireReglageBuildsRapides`).
   'swblacksmith-builds-rapides-v1',
+  // Du JSON aussi, relu par `lireObjectifsStockes` (objectifsCompte.ts).
+  'swblacksmith-objectifs-compte-v1',
   'swblacksmith-optimizer-resultats-forme-v1',
 ] as const;
 
@@ -68,6 +71,7 @@ export const CLES_SESSION = [
 // JSON : les réglages sont des mots ou des `0`/`1` écrits tels quels.
 const VALEURS_PERMISES: Partial<Record<(typeof CLES_SESSION)[number], readonly string[]>> = {
   'swblacksmith-theme-v1': ['auto', 'light', 'dark'],
+  'swblacksmith-theme-clair-v1': ['cendre', 'atelier'],
   'swblacksmith-langue-v1': ['auto', ...LANGUES],
   'swblacksmith-rune-metric-v1': ['eff', 'score'],
   'swblacksmith-overcap-display-v1': ['0', '1'],

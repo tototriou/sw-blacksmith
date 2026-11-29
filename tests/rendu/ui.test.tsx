@@ -15,7 +15,7 @@ import Jeton from '../../src/ui/Jeton';
 import Selecteur from '../../src/ui/Selecteur';
 import SelecteurMultiple from '../../src/ui/SelecteurMultiple';
 import Menu from '../../src/ui/Menu';
-import { BandeauNotification } from '../../src/ui/Notification';
+import { BandeauNotification, questionEnAttente } from '../../src/ui/Notification';
 import Palette from '../../src/components/Palette';
 import type { GroupePalette } from '../../src/components/palette/recherchePalette';
 import { egal, ok, titre } from '../outils';
@@ -72,6 +72,8 @@ export function testRenduUiEtats() {
   ok(/role="switch"/.test(inter) && /aria-checked="true"/.test(inter), 'Interrupteur : role="switch", aria-checked="true" quand actif');
   ok(/aria-checked="false"/.test(rendre(<Interrupteur actif={false} onChange={rien} libelle="x" />)), 'Interrupteur inactif : aria-checked="false"');
   ok(texteVisible(inter).includes('Garder mes données'), 'Interrupteur : libellé visible');
+  const laiton = rendre(<Interrupteur actif ton="star" onChange={rien} libelle="Surligner" />);
+  ok(laiton.includes('bg-star-aplat') && !/bg-star[ "]/.test(laiton), 'Interrupteur en laiton : la piste prend l’aplat, pas la couleur de texte');
 
   ok(/type="checkbox"[^>]*checked=""/.test(rendre(<Case libelle="Antiques" checked onChange={rien} />)), 'Case cochée : case à cocher native cochée');
   ok(!/checked=""/.test(rendre(<Case libelle="Antiques" checked={false} onChange={rien} />)), 'Case décochée : pas cochée');
@@ -274,6 +276,16 @@ export function testRenduUiNotification() {
   const maj = rendre(<BandeauNotification annonce={{ message: 'Mise à jour prête', action: rien, libelleAction: 'Redémarrer' }} onFermer={rien} />);
   ok(texteVisible(maj).startsWith('Mise à jour prête Redémarrer'), 'libellé donné : « Redémarrer »');
   ok(!!bouton(maj, 'Redémarrer') && !bouton(maj, 'Annuler'), '« Redémarrer » remplace « Annuler », pas les deux');
+
+  // Une question remplacée par une annonce passagère revient après elle
+  // (le scénario complet, au navigateur : tests/rendu/notif-plugin.test.ts).
+  const question = { message: 'Nouvelle version', persistante: true };
+  const passagere = { message: 'Compte mis à jour' };
+  egal(questionEnAttente(question, null, passagere), question, 'une annonce passagère met la question de côté');
+  egal(questionEnAttente(passagere, question, { message: 'Deck supprimé' }), question, 'une deuxième annonce passagère la garde de côté');
+  egal(questionEnAttente(question, null, { message: 'Autre question', persistante: true }), null, 'une nouvelle question la remplace');
+  egal(questionEnAttente(passagere, question, { message: 'Autre question', persistante: true }), null, 'même mise de côté');
+  egal(questionEnAttente(null, null, passagere), null, 'rien à mettre de côté');
 }
 
 // Les onglets — ajoutés pour le Top 10 des artéfacts.

@@ -51,9 +51,11 @@ const TOP_N = 100;
 // répéter chaque panneau deux fois doublait la hauteur de la page, et le résumé
 // doit tenir d'un coup d'œil — d'où deux colonnes dans le MÊME tableau.
 // Le nom de chaque sorte : `artefactsCompte.sortes` du dictionnaire.
-const KINDS: { key: ArtifactKind; tone: string }[] = [
-  { key: 'element', tone: 'rgb(var(--pal-3))' },
-  { key: 'archetype', tone: 'rgb(var(--pal-4))' },
+// `tone` colore le TEXTE de la sorte (libellé, chiffre), `aplat` ses barres :
+// en clair, la couleur qui se lit en texte est trop foncée pour un aplat.
+const KINDS: { key: ArtifactKind; tone: string; aplat: string }[] = [
+  { key: 'element', tone: 'rgb(var(--pal-3))', aplat: 'rgb(var(--pal-3-aplat))' },
+  { key: 'archetype', tone: 'rgb(var(--pal-4))', aplat: 'rgb(var(--pal-4-aplat))' },
 ];
 
 const moyenne = (xs: number[]) => (xs.length ? xs.reduce((x, y) => x + y, 0) / xs.length : 0);
@@ -353,7 +355,7 @@ export default function ArtifactsSummary({ artifacts }: Props) {
                           className="h-full rounded-full"
                           style={{
                             width: `${pct(q.n, Math.max(...a.quads.map((x) => x.n), 1))}%`,
-                            background: k.tone,
+                            background: k.aplat,
                           }}
                         />
                       </div>
@@ -424,12 +426,12 @@ function LigneDouble({
       <div className="h-2.5 flex-1 flex gap-[2px] rounded-full bg-panel2 overflow-hidden">
         <div
           className="h-full transition-all"
-          style={{ width: `${max ? (gauche / (max * 2)) * 100 : 0}%`, background: KINDS[0].tone }}
+          style={{ width: `${max ? (gauche / (max * 2)) * 100 : 0}%`, background: KINDS[0].aplat }}
           title={`${sortes.element} — ${gauche}`}
         />
         <div
           className="h-full transition-all"
-          style={{ width: `${max ? (droite / (max * 2)) * 100 : 0}%`, background: KINDS[1].tone }}
+          style={{ width: `${max ? (droite / (max * 2)) * 100 : 0}%`, background: KINDS[1].aplat }}
           title={`${sortes.archetype} — ${droite}`}
         />
       </div>

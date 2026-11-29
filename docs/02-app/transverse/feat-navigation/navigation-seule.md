@@ -97,14 +97,14 @@ Une entrée peut porter un **badge** à droite (`badge`), par exemple
 Offense), parchemin (Recommandations), coffre (Mon compte), pierre runique
 (Runes), grimoire griffé (Bestiaire), engrenage (Mécaniques), étincelle
 (Nouveautés), curseurs (Paramètres), coupe (Arène), compagnons (Ami), œuf
-fêlé (Monstres), médaillon (Artéfacts), clé à molette (Outils), enclume
+fêlé (Monstres), médaillon (Artéfacts), cible (Objectifs), clé à molette (Outils), enclume
 (Optimizer), dossier à l'étoile (Mes équipes), chronomètre (Speed tuning). Grille 24, trait 2, `currentColor`,
 au contrat de lucide (`size`, `color`). Les ACTIONS gardent lucide (importer,
 rechercher…).
 Hors de la nav, **une icône qui nomme une section prend la sienne** : cartes
 de l'accueil ; au Siège, états vides (bouclier ou épée selon le
 côté, parchemin des Recommandations), « Voir le speed tune » (chronomètre),
-« Importer un deck d'offense » et « Fort contre » (épée) ; à la
+« Fort contre » (épée) ; à la
 RTA, l'état vide, le bouton d'ouverture et l'en-tête d'une prépa d'« Ami »
 (compagnons) ; au Bestiaire, « Aucun monstre ne correspond » (grimoire) ; au
 Speed tuning, la pastille de l'en-tête au téléphone (chronomètre) ;
@@ -117,8 +117,8 @@ rune, médaillon) ; la nav a ses propres icônes des trois inventaires.
 ### L'entrée active — en braise (bureau)
 
 ⚠️ **Dans la barre latérale BUREAU** : fond `accent-soft` (une braise sombre),
-texte et icône en braise lisible (`text-accent`, 5,58 en Forge, 4,91 en
-Atelier) ; le survol est un voile d'encre (`bg-ink/5`). Un voile d'ENCRE et
+texte et icône en braise lisible (`text-accent`, 5,58 en Forge, 5,12 en
+Cendre, 4,91 en Atelier) ; le survol est un voile d'encre (`bg-ink/5`). Un voile d'ENCRE et
 non une surface : la barre a le fond de la page, et `panel`/`panel2` ne s'en
 écartent pas dans le même ordre d'un thème à l'autre ; l'encre s'en écarte
 toujours d'autant plus qu'elle est dense. **Une section déroulée ne porte pas

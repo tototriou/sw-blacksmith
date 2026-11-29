@@ -32,11 +32,15 @@ const CLES_DE_REGLAGE = new Set([
   ANCIENNE_CLE,
   'swblacksmith-rune-metric-v1',
   'swblacksmith-theme-v1',
+  // Cendre ou Atelier, pour le thème clair (useTheme.ts).
+  'swblacksmith-theme-clair-v1',
   // La langue de l'interface (useLangue.ts).
   'swblacksmith-langue-v1',
   'swblacksmith-overcap-display-v1',
   'swblacksmith-adversaire-reference-v1',
   'swblacksmith-builds-rapides-v1',
+  // Les objectifs du compte (useObjectifsCompte.ts).
+  'swblacksmith-objectifs-compte-v1',
   // Cartes ou tableau, pour les résultats de l'Optimizer (useFormeResultats.ts).
   'swblacksmith-optimizer-resultats-forme-v1',
   // Discord activé, et salons favoris (useReglagesDiscord.ts).

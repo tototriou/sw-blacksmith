@@ -51,7 +51,9 @@ Détails :
 - Rendu SVG **sobre** et **maison** (aucune dépendance) via
   [CurveChart.tsx](src/components/account/CurveChart.tsx) : courbes **lissées**
   (Catmull-Rom → Bézier), aire discrète sous « Actuelle », grille, graduations,
-  titres d'axes, axe Y ajusté aux données, sous-échantillonnage ~240 points.
+  titres d'axes, axe Y ajusté aux données, sous-échantillonnage ~240 points
+  **de la fenêtre visible** (zoomé sur cinquante rangs, la courbe passe par
+  chaque rune au lieu d'un point sur treize).
 - **Interactif** : au survol, ligne verticale + points sur chaque courbe +
   **infobulle**, ordonnée de la plus haute à la plus basse valeur au point
   survolé. Chaque ligne = **pastille de couleur · NOM de la courbe · valeur**,
@@ -79,8 +81,8 @@ téléphone de 390 px il est donc réduit à **42 %**, et ses graduations écrit
   même bord que le bouton d'aide, qui occupe le haut : les deux commandes du
   graphe se lisent sur une même verticale, du côté du pouce, plutôt que dans
   deux angles opposés.
-- ⚠️ **Les deux boutons font 28 px, et portent `data-cible-fine` +
-  `cible-tactile` ENSEMBLE.** Le premier exempte de la règle tactile globale
+- ⚠️ **Les boutons du graphe (aide, « Revenir à la vue entière », plein
+  écran) font 28 px, et portent `data-cible-fine` + `cible-tactile` ENSEMBLE.** Le premier exempte de la règle tactile globale
   (`min-height: 40px` au doigt), qui étirerait un bouton de 28 px en **ovale
   de 28 × 40** — le piège que documente index.css. Le second lui rend ses 44 px
   de zone touchable par un pseudo-élément qui déborde : la cible reste
@@ -115,32 +117,64 @@ téléphone de 390 px il est donc réduit à **42 %**, et ses graduations écrit
   pour zoomer ouvrirait une carte de rune par-dessus le graphe. Le détail reste à
   sa place, dans la page.
 
-#### ⚠️ Le zoom est fait DANS le graphe, pas délégué au navigateur
+#### Zoom et déplacement — `src/hooks/useZoomGraphe.ts`
 
-`index.html` pose `maximum-scale=1` pour empêcher Safari iOS de zoomer tout seul
-à la mise au point d'un champ — une contrainte pesée et documentée là-bas, qu'on
-ne défait pas pour un graphe. Le pincement agit donc sur la **fenêtre de rangs**
-du dessin : même résultat à l'œil, identique sur tous les navigateurs, et rien
-n'est retiré au reste de l'application.
+Le graphe se zoome et se déplace sur ses **deux axes** : les rangs en largeur,
+la mesure en hauteur. Le calcul des fenêtres est pur
+([zoomGraphe.ts](src/lib/zoomGraphe.ts)) ; les gestes sont ceux de tous les
+graphes zoomables de l'app (les graphes du Siège aussi,
+[statistiques.md](../../siege/statistiques.md)).
 
-- **Un doigt lit la courbe, deux la zooment.** C'est le nombre de pointeurs
-  posés qui départage les deux gestes.
-- ⚠️ **Le zoom porte sur l'axe des RANGS seul**, jamais sur la hauteur. Les
-  trois mille runes s'écrasent en largeur, pas en hauteur ; et une échelle
-  verticale qui bougerait ferait mentir la comparaison entre courbes — deux
-  points à la même hauteur doivent valoir la même chose.
-- Le rang sous le **milieu des doigts ne bouge pas** : on zoome là où l'on
-  regarde, et non vers le centre du graphe. Le déplacement de ce milieu fait
-  glisser la fenêtre, ce qui donne le **panoramique dans le même geste**.
-- Plancher à **5 rangs** : en dessous, la courbe n'est plus qu'un segment entre
-  deux runes et le lissage n'a plus rien à lisser.
-- ⚠️ **Détourage de l'aire de tracé** (`clipPath`) : zoomé, le classement déborde
-  des deux côtés de la fenêtre. `downsample` parcourt **toutes** les runes, et
-  celles hors fenêtre se dessineraient par-dessus les graduations Y et jusque dans
-  les marges.
+| Format | Zoomer | Se déplacer | Revenir à tout |
+|---|---|---|---|
+| Souris | **molette**, sur le graphe, sans touche à tenir | **glisser** (bouton principal) | « Revenir à la vue entière » |
+| Doigt, dans la page | — (deux doigts font défiler la page) | — | — |
+| Doigt, en plein écran | **pincer** | le milieu des deux doigts fait glisser la vue, dans le même geste | « Revenir à la vue entière », ou quitter le plein écran |
+
+- ⚠️ **Le zoom est fait DANS le graphe, pas délégué au navigateur.**
+  `index.html` pose `maximum-scale=1` pour empêcher Safari iOS de zoomer tout
+  seul à la mise au point d'un champ — une contrainte pesée et documentée
+  là-bas, qu'on ne défait pas pour un graphe. Molette, glisser et pincement
+  agissent sur les **fenêtres** du dessin : même résultat à l'œil, identique sur
+  tous les navigateurs, et rien n'est retiré au reste de l'application.
+- ⚠️ **La molette zoome dès que le pointeur est sur le graphe** (le choix du
+  mainteneur, plutôt que Ctrl + molette) : la page ne défile donc pas sous un
+  pointeur posé sur le graphe. L'écouteur de molette est **natif et non
+  passif** : celui de React est passif, son `preventDefault` resterait sans
+  effet et la page défilerait en même temps.
+- La valeur sous le **pointeur** (ou sous le milieu des doigts) **ne bouge
+  pas** : on zoome là où l'on regarde, pas vers le centre du graphe.
+- **Toutes les courbes partagent les deux échelles**, zoomées ou non : deux
+  points à la même hauteur valent toujours la même chose, d'une courbe à
+  l'autre.
+- ⚠️ **La vue reste dans les données** : on ne dézoome pas au-delà de toutes
+  les runes, on ne glisse pas au-delà du premier ou du dernier rang. Planchers :
+  **5 rangs** (en dessous, la courbe n'est plus qu'un segment entre deux runes)
+  et **un cinquantième** de l'échelle verticale.
+- Les **graduations** suivent la fenêtre : zoomé sur les cent premières runes,
+  l'axe les compte ; zoomé sur deux points d'efficience, les pas descendent
+  sous l'unité (1, 2, 2,5 ou 5 × 10ⁿ) et les étiquettes gardent leurs décimales.
+- ⚠️ **Un glisser n'est pas un clic.** Le geste ne commence qu'au-delà de 4 px,
+  et le clic qui le termine est ignoré : lâcher la courbe n'ouvre pas la rune
+  sous le pointeur. Un clic sans glisser l'ouvre, comme avant. Pendant le
+  geste, pas de ligne de visée : elle suivrait la main au lieu de la courbe.
+- **Un doigt seul ne déplace rien** : il lit la courbe (survol), dans la page
+  comme en plein écran. C'est le nombre de pointeurs posés qui départage les
+  gestes.
+- ⚠️ **« Revenir à la vue entière »** (`BoutonVueEntiere`) se pose dans le
+  coin **haut** du graphe, sous l'aide « ? » (que `RunesCurve` passe à
+  `CurveChart` par `aide`) : les commandes du graphe sur une même verticale.
+  **Toujours affiché, désactivé à la vue entière** : il ne paraît ni ne
+  disparaît au premier cran de molette. Seulement là où l'on peut zoomer : à la
+  souris (`lg`) et en plein écran ; dans la page, au doigt, il serait toujours
+  désactivé et ne dirait rien. L'aide, elle, reste dans la page.
+- ⚠️ **Détourage de l'aire de tracé** (`clipPath`) : zoomé, les courbes, la
+  ligne de visée et les points débordent de la fenêtre ; sans détourage, ils se
+  dessineraient sur les graduations et jusque dans les marges.
 - Le zoom **se remet à plat en quittant le plein écran** : gardé, on
   reviendrait à la page sur un graphe montrant cinquante runes sans rien qui
   dise pourquoi.
+- L'aide « Comment lire ce graphe ? » dit les gestes (`aideZoom`).
 
 #### ⚠️ L'aide « Comment lire ce graphe ? » a DEUX supports
 

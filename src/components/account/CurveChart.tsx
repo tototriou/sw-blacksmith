@@ -3,7 +3,7 @@
 // Réutilisé par « Courbes » (une série) et « Comparaison » (plusieurs séries).
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, Maximize2, Minimize2, X } from 'lucide-react';
 import { RuneDetail } from '../../types';
 import { RuneDetailBox } from '../PieceDetail';
@@ -13,6 +13,9 @@ import { choixAuRang, suivreChoix, type ChoixCourbe } from '../../lib/courbeChoi
 import { BoutonIcone } from '../../ui';
 import { useTraduction } from '../../hooks/useLangue';
 import { nomSet } from '../../i18n/jeu';
+import { fenetreDe, pointDansSvg, useGestesGraphe, useVueGraphe, type AxeZoom, type Reperage } from '../../hooks/useZoomGraphe';
+import { graduations } from '../../lib/zoomGraphe';
+import BoutonVueEntiere from '../BoutonVueEntiere';
 
 export interface CurveSeries {
   name: string;
@@ -59,12 +62,6 @@ interface Pt {
   y: number;
 }
 
-function niceStep(range: number): number {
-  const raw = range / 5;
-  for (const s of [5, 10, 20, 25, 50, 100]) if (raw <= s) return s;
-  return 100;
-}
-
 function smoothPath(pts: Pt[]): string {
   if (pts.length < 2) return pts.length ? `M${pts[0].x},${pts[0].y}` : '';
   let d = `M${pts[0].x.toFixed(1)},${pts[0].y.toFixed(1)}`;
@@ -82,15 +79,22 @@ function smoothPath(pts: Pt[]): string {
   return d;
 }
 
-function downsample(effs: number[], toX: (i: number) => number, toY: (e: number) => number): Pt[] {
+// ⚠️ **Échantillonne la FENÊTRE visible, pas tout le classement** (plus un rang
+// de chaque côté, pour que le tracé sorte du cadre au lieu de s'y arrêter).
+// Sur trois mille runes, un point sur treize suffit à la vue entière ; zoomé sur
+// cinquante rangs, ce même pas n'en laissait que quatre — la courbe devenait une
+// ligne brisée qui ne passait plus par les runes.
+function downsample(effs: number[], toX: (i: number) => number, toY: (e: number) => number, i0: number, i1: number): Pt[] {
   const n = effs.length;
+  if (n === 0) return [];
+  const debut = Math.max(0, Math.floor(i0) - 1);
+  const fin = Math.min(n - 1, Math.ceil(i1) + 1);
+  if (fin < debut) return [];
   const MAXP = 240;
-  const step = Math.max(1, Math.ceil(n / MAXP));
+  const step = Math.max(1, Math.ceil((fin - debut + 1) / MAXP));
   const out: Pt[] = [];
-  for (let i = 0; i < n; i += step) out.push({ x: toX(i), y: toY(effs[i]) });
-  if (out.length && n > 0 && out[out.length - 1].x !== toX(n - 1)) {
-    out.push({ x: toX(n - 1), y: toY(effs[n - 1]) });
-  }
+  for (let i = debut; i <= fin; i += step) out.push({ x: toX(i), y: toY(effs[i]) });
+  if (out[out.length - 1].x !== toX(fin)) out.push({ x: toX(fin), y: toY(effs[fin]) });
   return out;
 }
 
@@ -105,7 +109,11 @@ export default function CurveChart({
   unit = '%',
   ordreCartes = 'valeur',
   valeursRune,
+  aide,
 }: {
+  // L'aide du graphe (un `HelpPopover`), posée dans son coin haut, au-dessus de
+  // « Revenir à la vue entière » : les commandes du graphe sur une verticale.
+  aide?: ReactNode;
   series: CurveSeries[];
   yLabel?: string;
   unit?: string; // suffixe des valeurs (graduations et infobulle)
@@ -120,7 +128,6 @@ export default function CurveChart({
   const jeu = textes.jeu;
   const k = textes.courbes;
   const axeY = yLabel ?? k.axeEfficience;
-  const svgRef = useRef<SVGSVGElement>(null);
   const [hover, setHover] = useState<number | null>(null);
   // Rang cliqué, avec la rune qui l'occupe (`null` = fermé). Le rang se lit
   // sur toutes les courbes à la fois ; ⚠️ quand les courbes se recalculent (une
@@ -172,27 +179,64 @@ export default function CurveChart({
   // QUE si l'écran est encore en portrait.
   const tourne = pleinEcran && ecran.h > ecran.w;
 
-  // ── Zoom, en plein écran seulement ─────────────────────────────────────────
+  // ── Zoom et déplacement (src/hooks/useZoomGraphe.ts) ───────────────────────
   //
   // ⚠️ **Le zoom est FAIT ICI, pas délégué au navigateur.** `index.html` pose
   // `maximum-scale=1` pour empêcher Safari iOS de zoomer tout seul quand on
   // met un champ au point — une contrainte pesée et documentée là-bas, qu'on
-  // ne défait pas pour un graphe. Le pincement agit donc sur la FENÊTRE DE
-  // RANGS du dessin : le résultat est le même à l'œil, il est identique sur
-  // tous les navigateurs, et rien n'est retiré au reste de l'application.
-  const [vue, setVue] = useState<{ i0: number; i1: number } | null>(null);
+  // ne défait pas pour un graphe. Molette, glisser et pincement agissent donc
+  // sur les FENÊTRES du dessin (rangs et valeurs) : identique sur tous les
+  // navigateurs, et rien n'est retiré au reste de l'application.
+  //
+  // À la souris : molette et glisser, dans la page. Au doigt : le pincement, en
+  // plein écran seulement — dans la page, deux doigts font défiler.
+  const vueZoom = useVueGraphe();
+
+  // Bornes de toutes les données : X (nb max de runes), Y (min→max global,
+  // arrondis à la dizaine). Calculées AVANT le retour « aucune rune », les
+  // gestes en ont besoin à chaque rendu.
+  const active = series.filter((s) => s.effs.length > 0);
+  let maxLen = 1;
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const s of active) {
+    maxLen = Math.max(maxLen, s.effs.length);
+    hi = Math.max(hi, s.effs[0]);
+    lo = Math.min(lo, s.effs[s.effs.length - 1]);
+  }
+  if (!Number.isFinite(lo) || !Number.isFinite(hi)) [lo, hi] = [0, 10];
+  lo = Math.floor(lo / 10) * 10;
+  hi = Math.ceil(hi / 10) * 10;
+  if (hi <= lo) hi = lo + 10;
+  // ⚠️ Planchers : 5 rangs (en dessous, la courbe n'est plus qu'un segment entre
+  // deux runes), et un cinquantième de l'échelle verticale.
+  const axeRangs: AxeZoom = { etendue: { min: 0, max: maxLen - 1 }, largeurMin: 5 };
+  const axeValeurs: AxeZoom = { etendue: { min: lo, max: hi }, largeurMin: (hi - lo) / 50 };
+
+  // Un point de l'écran, en fractions de l'aire de tracé (survol et gestes) ;
+  // par la matrice du SVG, que le plein écran tourne (voir `pointDansSvg`).
+  function versRepere(clientX: number, clientY: number): Reperage | null {
+    const p: DOMPoint | null = pointDansSvg(zoom.ref.current, clientX, clientY);
+    return p ? { fx: (p.x - PAD_L) / IW, fy: (PAD_T + IH - p.y) / IH, bande: 'y' } : null;
+  }
+  const zoom = useGestesGraphe<SVGSVGElement>({
+    etat: vueZoom,
+    axeX: axeRangs,
+    axesY: { y: axeValeurs },
+    pincement: pleinEcran,
+    reperer: versRepere,
+  });
 
   // ⚠️ Le zoom se remet à plat en QUITTANT le plein écran : la fenêtre réduite
   // n'a de sens que dans le grand format. Gardée, on serait revenu à la page
   // sur un graphe montrant cinquante runes sans rien qui dise pourquoi.
+  const reinitialiserZoom = useRef(vueZoom.reinitialiser);
+  reinitialiserZoom.current = vueZoom.reinitialiser;
+  const etaitPleinEcran = useRef(pleinEcran);
   useEffect(() => {
-    if (!pleinEcran) setVue(null);
+    if (etaitPleinEcran.current && !pleinEcran) reinitialiserZoom.current();
+    etaitPleinEcran.current = pleinEcran;
   }, [pleinEcran]);
-
-  // Doigts posés, par identifiant de pointeur — c'est le nombre de doigts qui
-  // départage les deux gestes : UN doigt lit la courbe, DEUX la zooment.
-  const doigts = useRef(new Map<number, { x: number; y: number }>());
-  const pince = useRef<{ ecart: number; milieu: number } | null>(null);
 
   useScrollBloque(pleinEcran);
 
@@ -228,126 +272,48 @@ export default function CurveChart({
     return () => document.removeEventListener('keydown', onKey);
   }, [choisi, nbRangs]);
 
-  const active = series.filter((s) => s.effs.length > 0);
   if (active.length === 0) {
     return <p className="text-ink-dim text-sm">{k.aucuneRune}</p>;
   }
 
-  // Bornes X (nb max de runes) et Y (min→max global, arrondis).
-  let maxLen = 1;
-  let lo = Infinity;
-  let hi = -Infinity;
-  for (const s of active) {
-    maxLen = Math.max(maxLen, s.effs.length);
-    hi = Math.max(hi, s.effs[0]);
-    lo = Math.min(lo, s.effs[s.effs.length - 1]);
-  }
-  lo = Math.floor(lo / 10) * 10;
-  hi = Math.ceil(hi / 10) * 10;
-  if (hi <= lo) hi = lo + 10;
-
-  // Fenêtre de rangs visible. `null` = tout le classement.
-  //
-  // ⚠️ **Le zoom porte sur l'axe des RANGS seul**, jamais sur la hauteur. Les
-  // trois mille runes s'écrasent en largeur, pas en hauteur : c'est le début du
-  // classement qu'on veut détailler (« mes cinquante meilleures »), et une
-  // échelle verticale qui bougerait avec ferait mentir la comparaison entre
-  // courbes — deux points à la même hauteur doivent valoir la même chose.
-  const i0 = vue ? vue.i0 : 0;
-  const i1 = vue ? vue.i1 : maxLen - 1;
+  // Fenêtres visibles : rangs et valeurs. Toutes les courbes partagent les
+  // deux échelles — deux points à la même hauteur valent toujours la même
+  // chose, zoomé ou non.
+  const fenX = fenetreDe(vueZoom.vue.x, axeRangs);
+  const fenY = fenetreDe(vueZoom.vue.y.y, axeValeurs);
+  const i0 = fenX.min;
+  const i1 = fenX.max;
   const span = Math.max(1e-6, i1 - i0);
+  const y0 = fenY.min;
+  const y1 = fenY.max;
 
   const x = (i: number) => PAD_L + (maxLen <= 1 ? IW / 2 : ((i - i0) / span) * IW);
-  const y = (e: number) => PAD_T + IH - ((e - lo) / (hi - lo)) * IH;
+  const y = (e: number) => PAD_T + IH - ((e - y0) / (y1 - y0)) * IH;
 
-  const yStep = niceStep(hi - lo);
-  const yTicks: number[] = [];
-  for (let v = lo; v <= hi + 0.001; v += yStep) yTicks.push(v);
+  // Graduations sur les FENÊTRES visibles, pas sur toutes les données : zoomé
+  // sur les cent premières runes, l'axe doit les compter, pas continuer à
+  // afficher « 3 000 » à droite ; zoomé sur deux points d'efficience, il garde
+  // ses décimales.
+  const { valeurs: yTicks, decimales: yDecimales } = graduations(fenY, 5);
   const xTickCount = Math.min(6, maxLen);
-  // Graduations réparties sur la FENÊTRE visible, pas sur tout le classement :
-  // zoomé sur les cent premières runes, l'axe doit les compter, pas continuer à
-  // afficher « 3 000 » à droite.
-  const xTicks = Array.from({ length: xTickCount }, (_, k) =>
-    Math.round(i0 + (k / (xTickCount - 1 || 1)) * span)
-  );
+  const xTicks = [
+    ...new Set(Array.from({ length: xTickCount }, (_, k) => Math.round(i0 + (k / (xTickCount - 1 || 1)) * span))),
+  ];
 
   const me = active.find((s) => s.own);
 
-  // Survol : convertit la position pointeur en index de rune (X).
-  //
-  // ⚠️ **Par la matrice du SVG (`getScreenCTM`), pas par son cadre.** Le calcul
-  // passait par `getBoundingClientRect()`, qui rend un rectangle ALIGNÉ SUR
-  // L'ÉCRAN : dès que le graphe est tourné — ce que fait le plein écran sur un
-  // téléphone tenu à la verticale — ce rectangle décrit la boîte englobante de
-  // la rotation, pas le graphe, et le point visé tombait n'importe où. La
-  // matrice inverse, elle, ramène un point de l'écran dans le repère du dessin
-  // quelles que soient les transformations traversées.
-  // Abscisse d'un pointeur, dans le repère du DESSIN.
-  function versDessin(clientX: number, clientY: number): number | null {
-    const svg = svgRef.current;
-    const ctm = svg?.getScreenCTM();
-    if (!svg || !ctm) return null;
-    return new DOMPoint(clientX, clientY).matrixTransform(ctm.inverse()).x;
-  }
-
+  // Survol : le rang sous le pointeur. Un mouvement qui appartient à un geste
+  // (glisser, pincer) ne survole pas : la ligne de visée suivrait la main au
+  // lieu de la courbe.
   function onMove(e: React.PointerEvent<SVGSVGElement>) {
-    if (doigts.current.has(e.pointerId)) {
-      doigts.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    }
-
-    // ── DEUX doigts : on zoome, on ne survole plus ──────────────────────────
-    if (pleinEcran && doigts.current.size === 2) {
-      const [a, b] = [...doigts.current.values()];
-      const ecart = Math.hypot(a.x - b.x, a.y - b.y);
-      const milieu = versDessin((a.x + b.x) / 2, (a.y + b.y) / 2);
-      if (milieu == null || ecart < 1) return;
-      const prec = pince.current;
-      pince.current = { ecart, milieu };
-      if (!prec) return;
-
-      // Écarter les doigts RÉDUIT la fenêtre de rangs : c'est ce qui agrandit
-      // le dessin. D'où le rapport dans ce sens.
-      const facteur = prec.ecart / ecart;
-      // ⚠️ Plancher à 5 rangs : en dessous, la courbe n'est plus qu'un segment
-      // entre deux runes et le lissage n'a plus rien à lisser.
-      const nouveauSpan = Math.min(maxLen - 1, Math.max(5, span * facteur));
-
-      // ⚠️ Le rang sous le MILIEU DES DOIGTS ne bouge pas : c'est ce qui fait
-      // qu'on zoome là où l'on regarde, et non vers le centre du graphe.
-      const fr = (milieu - PAD_L) / IW;
-      const rangFocal = i0 + fr * span;
-      // …et le déplacement du milieu fait glisser la fenêtre, ce qui donne le
-      // panoramique dans le même geste.
-      const glissement = ((prec.milieu - milieu) / IW) * nouveauSpan;
-      let n0 = rangFocal - fr * nouveauSpan + glissement;
-      n0 = Math.max(0, Math.min(maxLen - 1 - nouveauSpan, n0));
-      setVue({ i0: n0, i1: n0 + nouveauSpan });
+    if (zoom.gestes.onPointerMove(e)) {
       setHover(null);
       return;
     }
-
-    // ── UN doigt (ou la souris) : survol ────────────────────────────────────
-    //
-    // ⚠️ **Par la matrice du SVG (`getScreenCTM`), pas par son cadre.** Le
-    // calcul passait par `getBoundingClientRect()`, qui rend un rectangle
-    // ALIGNÉ SUR L'ÉCRAN : dès que le graphe est tourné — ce que fait le plein
-    // écran sur un téléphone tenu à la verticale — ce rectangle décrit la boîte
-    // englobante de la rotation, pas le graphe, et le point visé tombait
-    // n'importe où. La matrice inverse ramène un point de l'écran dans le
-    // repère du dessin quelles que soient les transformations traversées.
-    const px = versDessin(e.clientX, e.clientY);
-    if (px == null) return;
-    const frac = maxLen <= 1 ? 0 : (px - PAD_L) / IW;
+    const r = versRepere(e.clientX, e.clientY);
+    if (!r) return;
+    const frac = maxLen <= 1 ? 0 : r.fx;
     setHover(Math.max(0, Math.min(maxLen - 1, Math.round(i0 + frac * span))));
-  }
-
-  function onDown(e: React.PointerEvent<SVGSVGElement>) {
-    doigts.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (doigts.current.size === 2) pince.current = null;
-  }
-  function onUp(e: React.PointerEvent<SVGSVGElement>) {
-    doigts.current.delete(e.pointerId);
-    if (doigts.current.size < 2) pince.current = null;
   }
 
   // Séries disposant d'une valeur au point survolé, ordonnées comme les courbes
@@ -402,7 +368,8 @@ export default function CurveChart({
     // en grand, et le geste s'y confond avec le pincement : un doigt qui se
     // pose pour zoomer ouvrait une carte de rune par-dessus le graphe. Le
     // détail reste à sa place, dans la page.
-    if (pleinEcran || !cliquable || hover == null) return;
+    // Le clic qui termine un glisser ne fait que lâcher la courbe.
+    if (pleinEcran || !cliquable || hover == null || !zoom.clicPermis()) return;
     // Re-cliquer le même rang referme : le geste est son propre inverse.
     setChoisi((cur) => (cur && cur.rang === hover ? null : choisir(hover)));
   }
@@ -465,10 +432,11 @@ export default function CurveChart({
       {/* Référentiel de l'infobulle de survol, posée en HTML sur le SVG. */}
       <div className="relative">
       <svg
-        ref={svgRef}
+        ref={zoom.ref}
         viewBox={`0 0 ${W} ${H}`}
         // Le curseur dit que le graphe répond au clic — mais seulement quand il
-        // y a réellement des runes derrière les points.
+        // y a réellement des runes derrière les points ; sinon, qu'il se tire.
+        // Pendant un glisser, la main fermée.
         // ⚠️ **`touch-pan-y` : c'est LUI qui rend le graphe interactif au
         // doigt.** Sans lui, le navigateur interprète le glissement horizontal
         // comme un début de défilement, s'approprie le geste et n'envoie plus
@@ -477,14 +445,14 @@ export default function CurveChart({
         // VERTICAL de la page doit continuer de passer, sinon on reste coincé
         // en travers du graphe. En plein écran il n'y a rien à faire défiler,
         // et c'est `touch-none` qui s'applique (voir plus bas).
-        className={`w-full h-auto touch-pan-y ${
-          cliquable && !pleinEcran ? 'cursor-pointer' : ''
+        className={`w-full h-auto touch-pan-y select-none ${
+          zoom.enGeste ? 'cursor-grabbing' : cliquable && !pleinEcran ? 'cursor-pointer' : 'cursor-grab'
         } ${pleinEcran ? 'touch-none' : ''}`}
         preserveAspectRatio="xMidYMid meet"
-        onPointerDown={onDown}
+        onPointerDown={zoom.gestes.onPointerDown}
         onPointerMove={onMove}
-        onPointerUp={onUp}
-        onPointerCancel={onUp}
+        onPointerUp={zoom.gestes.onPointerUp}
+        onPointerCancel={zoom.gestes.onPointerCancel}
         onPointerLeave={() => setHover(null)}
         onClick={onClick}
       >
@@ -518,10 +486,10 @@ export default function CurveChart({
               y2={y(v)}
               stroke="rgb(var(--border-soft))"
               strokeWidth="1"
-              strokeDasharray={v === lo ? '' : '3 5'}
+              strokeDasharray={Math.abs(v - y0) < 1e-9 ? '' : '3 5'}
             />
             <text x={PAD_L - 8} y={y(v) + 4} textAnchor="end" fontSize="11" fill="rgb(var(--ink-dimmer))" fontFamily="monospace">
-              {Math.round(v)}{unit}
+              {v.toFixed(yDecimales)}{unit}
             </text>
           </g>
         ))}
@@ -548,8 +516,11 @@ export default function CurveChart({
         {/* Aire sous ma courbe */}
         {me &&
           (() => {
-            const line = tracer(me, downsample(me.effs, x, y));
-            const area = `${line} L${x(me.effs.length - 1).toFixed(1)},${(PAD_T + IH).toFixed(1)} L${x(0).toFixed(1)},${(PAD_T + IH).toFixed(1)} Z`;
+            const pts = downsample(me.effs, x, y, i0, i1);
+            if (pts.length === 0) return null;
+            const line = tracer(me, pts);
+            const bas = (PAD_T + IH).toFixed(1);
+            const area = `${line} L${pts[pts.length - 1].x.toFixed(1)},${bas} L${pts[0].x.toFixed(1)},${bas} Z`;
             return <path d={area} fill="url(#rcFill)" />;
           })()}
 
@@ -559,7 +530,7 @@ export default function CurveChart({
           .map((s) => (
             <path
               key={s.name}
-              d={tracer(s, downsample(s.effs, x, y))}
+              d={tracer(s, downsample(s.effs, x, y, i0, i1))}
               fill="none"
               stroke={s.color}
               strokeWidth={s.own ? 1.4 : 1.2}
@@ -601,7 +572,9 @@ export default function CurveChart({
             // Liseré des points : la couleur du PANNEAU (token), pas un bleu
             // nuit en dur, qui tranchait en thème clair.
             return (
-              <g pointerEvents="none">
+              // Détourés comme les courbes : zoomé, un point peut tomber hors
+              // de la fenêtre.
+              <g pointerEvents="none" clipPath="url(#rcClip)">
                 <line
                   x1={hx}
                   y1={PAD_T}
@@ -632,7 +605,7 @@ export default function CurveChart({
             tombe à 2.1-2.6 sur les fonds clairs.
             Voir docs/03-developpeur/interface/. */}
         {choisi && runesChoisies.length > 0 && (
-          <g pointerEvents="none">
+          <g pointerEvents="none" clipPath="url(#rcClip)">
             <line
               x1={x(choisi.rang)}
               y1={PAD_T}
@@ -871,6 +844,21 @@ export default function CurveChart({
     </div>
   );
 
+  // Le coin HAUT du graphe : l'aide, puis « Revenir à la vue entière », sur la
+  // même verticale que le plein écran (même écart au bord, `right-2`).
+  // ⚠️ « Vue entière » n'existe que là où l'on peut zoomer : à la souris
+  // (`lg`), et en plein écran. Dans la page, au doigt, le graphe ne zoome pas —
+  // un bouton toujours désactivé n'y dirait rien. L'aide, elle, reste dans la
+  // page : le plein écran est fait pour lire la courbe.
+  const coinHaut = (
+    <div className="absolute right-2 top-2 z-20 flex flex-col items-end gap-1.5">
+      {!pleinEcran && aide}
+      <div className={pleinEcran ? 'flex' : 'hidden lg:flex'}>
+        <BoutonVueEntiere etat={vueZoom} />
+      </div>
+    </div>
+  );
+
   if (!pleinEcran) {
     return (
       // ⚠️ Le centrage et le plafond de largeur vivent SUR LE CONTENEUR
@@ -880,6 +868,7 @@ export default function CurveChart({
       // coin.
       <div className="relative mx-auto w-full max-w-[980px]">
         {graphe}
+        {coinHaut}
         {bouton}
       </div>
     );
@@ -905,6 +894,7 @@ export default function CurveChart({
         }}
       >
         {graphe}
+        {coinHaut}
         {bouton}
       </div>
     </div>
