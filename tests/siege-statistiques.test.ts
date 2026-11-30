@@ -524,7 +524,7 @@ export function testSiegeStatistiquesFiltres() {
     ],
     'les bases par blocs de 13, un par position, QG en tête (établi sur les sièges relevés)'
   );
-  egal(tourDeBase(2, 'tournoi'), { position: 1, numero: null }, 'un rang dont le numéro n’est pas relevé : pas de numéro inventé');
+  egal([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((r) => tourDeBase(14 + r, 'tournoi')?.numero), [1, 2, 3, 4, 6, 7, 8, 5, 9, 11, 12, 10], 'le tournoi : les douze numéros, dans l’ordre des bases');
   egal([tourDeBase(5, null), tourDeBase(1, null)], [{ position: 1, numero: null }, { position: 1, numero: 'QG' }], 'carte inconnue : pas de numéro, sauf le QG');
   egal([tourDeBase(0, 'saison'), tourDeBase(1.5, 'saison')], [null, null], 'une base invalide n’a pas de tour');
   egal([couleurDePosition(2), couleurDePosition(4)], ['rouge', null], 'la couleur d’un territoire ; au-delà de trois, aucune');

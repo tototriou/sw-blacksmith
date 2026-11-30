@@ -238,10 +238,8 @@ tant qu'elle est ouverte. Pas de panneau « Options » : aucune action de page (
     place 1 échange 1 et 3. Déduits : le rang 9 (dernier numéro restant), et par les mêmes chemins
     ce qui n'est lu que dans un territoire. SUPPOSÉ : que l'échange suive ce territoire, pas le
     côté droit de l'écran (un siège relevé, ma guilde en place 3) ;
-  - **tournoi** : relevés en comparant le journal des combats aux bases — rangs 4, 8, 9, 11, 12 →
-    tours 4, 5, 9, 12, 10. Un rang pas encore relevé (1, 2, 3, 5, 6, 7, 10) s'affiche « Base n »,
-    à la couleur de son territoire : rien d'inventé. SUPPOSÉ : la même table pour les deux
-    territoires.
+  - **tournoi** : rangs 1 à 12 → 1, 2, 3, 4, 6, 7, 8, 5, 9, 11, 12, 10. Cinq relevés sur le journal des
+    combats, les autres sur l'ordre des tours d'un siège de tournoi publié.
 - **Un combat** : en tête l'heure, la base si elle est connue et le résultat ; les trois monstres de
   l'attaque **face** aux trois de la défense (portraits, dans l'ordre du jeu) ; qui contre qui,
   **un joueur adverse suivi du nom de sa guilde à sa couleur** (`guildeDe` : sa place dans ce

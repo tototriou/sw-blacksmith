@@ -131,14 +131,13 @@ export function couleurDeGuilde(g: GuildeSiege, rang = 0, mienne: number | null 
 //    un territoire, par les mêmes chemins dans les autres. SUPPOSÉ : que
 //    l'échange suive le territoire, pas le côté droit de l'écran (un seul siège
 //    de saison relevé, ma guilde en place 3).
-//  - tournoi : le journal des combats comparé aux bases relevées. Un rang non
-//    relevé n'a pas de numéro (`null`) : la page montre alors « Base n ».
-//    SUPPOSÉ : la même table pour les deux territoires (le rang 9 donne la
-//    tour 9 en bleu comme en rouge).
+//  - tournoi : le journal des combats comparé aux bases relevées (cinq rangs), et
+//    l'ordre des tours d'un siège de tournoi publié, base après base, dans les deux
+//    territoires : les douze rangs, les cinq premiers confirmés.
 export const BASES_PAR_GUILDE = 13;
 const NUMERO_PAR_RANG: Record<CarteSiege, Partial<Record<number, number>>> = {
   saison: { 1: 1, 2: 9, 3: 3, 4: 4, 5: 5, 6: 6, 7: 8, 8: 7, 9: 2, 10: 10, 11: 12, 12: 11 },
-  tournoi: { 4: 4, 8: 5, 9: 9, 11: 12, 12: 10 },
+  tournoi: { 1: 1, 2: 2, 3: 3, 4: 4, 5: 6, 6: 7, 7: 8, 8: 5, 9: 9, 10: 11, 11: 12, 12: 10 },
 };
 const ECHANGE_SAISON_BLOC_1: Partial<Record<number, number>> = { 1: 3, 3: 1 };
 export function tourDeBase(base: number, carte: CarteSiege | null): { position: number; numero: number | 'QG' | null } | null {
