@@ -375,6 +375,7 @@ import { testBureauSwexHistorique } from './bureau-swex-historique.test';
 import { testHistoriqueRunes } from './historique-runes.test';
 import { testCourbeChoix } from './courbe-choix.test';
 import { testUiTableauTri } from './ui-tableau.test';
+import { testRenduMarqueurDev } from './rendu/marqueur-dev.test';
 import { testRenduSiegeStatistiques, testRenduSiegeStatistiquesSite, testRenduTelephoneSiegeStatistiques } from './rendu/siege-statistiques.test';
 import { testRenduAjoutOffenseReco } from './rendu/ajout-offense-reco.test';
 import { testSiegeStatistiquesCarte, testSiegeStatistiquesCodes, testSiegeStatistiquesDebuts, testSiegeStatistiquesDirect, testSiegeStatistiquesParticipation, testSiegeStatistiquesFiltres, testSiegeStatistiquesEnsemble, testSiegeStatistiquesCumul, testSiegeStatistiquesDefensesCombats, testSiegeStatistiquesTableaux, testSiegeStatistiquesJournaux, testSiegeStatistiquesPlusieurs, testSiegeStatistiquesTroisGuildes, testSiegeStatistiquesMembre, testSiegeStatistiquesAnciensMembres, testSiegeStatistiquesWrGlissant } from './siege-statistiques.test';
@@ -1304,8 +1305,8 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testSiegeStatistiquesCodes', testSiegeStatistiquesCodes],
   ['testSiegeStatistiquesJournaux', testSiegeStatistiquesJournaux],
   ['testSiegeStatistiquesDebuts', testSiegeStatistiquesDebuts],
-  ['testSiegeStatistiquesParticipation', testSiegeStatistiquesParticipation],
   ['testSiegeStatistiquesDirect', testSiegeStatistiquesDirect],
+  ['testSiegeStatistiquesParticipation', testSiegeStatistiquesParticipation],
   ['testSiegeStatistiquesFiltres', testSiegeStatistiquesFiltres],
   ['testSiegeStatistiquesEnsemble', testSiegeStatistiquesEnsemble],
   ['testSiegeStatistiquesTableaux', testSiegeStatistiquesTableaux],
@@ -1320,6 +1321,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testCompteDirect', testCompteDirect],
   ['testCourbeChoix', testCourbeChoix],
   ['testUiTableauTri', testUiTableauTri],
+  ['testRenduMarqueurDev', testRenduMarqueurDev],
   ['testRenduSiegeStatistiquesSite', testRenduSiegeStatistiquesSite],
   ['testRenduSiegeStatistiques', testRenduSiegeStatistiques],
   ['testRenduTelephoneSiegeStatistiques', testRenduTelephoneSiegeStatistiques],
