@@ -29,12 +29,9 @@ import {
   combatsParSiege,
   carteDuSiege,
   combatsSansAttaquant,
-  couleurDePosition,
   maPosition,
   guildeDe,
   guildesDesSieges,
-  tourDeBase,
-  type CarteSiege,
   type InfoGuilde,
   DEFENSES_PAR_PAGE,
   pageDe,
@@ -59,23 +56,25 @@ import {
   type RelevesSiege,
   type SiegeReleve,
 } from '../../lib/siegeStatistiques';
+import { aUneCarte, dernierAvecCarte } from '../../lib/siegeEnDirect';
 import type { Monster } from '../../types';
 import ComingSoon from '../../pages/ComingSoon';
 import MonsterAvatar from '../MonsterAvatar';
 import MonsterPicker from '../MonsterPicker';
 import { IconeStatistiques } from '../IconesAtelier';
-import { Bloc, EcussonTour, Equipe, Tuile, type ParCom2us } from './SiegeStatsElements';
+import { Bloc, Equipe, Tuile, type ParCom2us } from './SiegeStatsElements';
+import SiegeEnDirect from './SiegeEnDirect';
+import { NomJoueur, Tour } from './SiegeTour';
 import SiegeVueEnsemble from './SiegeVueEnsemble';
 import SiegeVueMembre from './SiegeVueMembre';
 import Pager from '../account/Pager';
-import { FOND_GUILDE, TEXTE_GUILDE } from './SiegeGraphes';
 import SiegeComparatif from './SiegeComparatif';
 import { Bouton, BoutonIcone, Jeton, Segmented, Selecteur, ZoneCliquable } from '../../ui';
 import { raisonNonAjoutable, trioDe, type OffenseAAjouter } from '../../lib/ajoutOffenseReco';
 import AjoutOffenseReco, { type RecosPourAjout } from './AjoutOffenseReco';
 
 export type AngleStats = 'guilde' | 'membre';
-export type VueStats = 'ensemble' | 'detail';
+export type VueStats = 'direct' | 'ensemble' | 'detail';
 
 export default function SiegeStatistiques({ monsters, recos }: { monsters: Monster[]; recos: RecosPourAjout }) {
   const textes = useTraduction();
@@ -132,7 +131,7 @@ export function Releves({
   // La vue d'ensemble de la guilde d'abord : c'est la première page de la
   // sous-section.
   const [angle, setAngle] = useState<AngleStats>(angleDepart);
-  const [vue, setVue] = useState<VueStats>(vueDepart);
+  const [vueChoisie, setVue] = useState<VueStats>(vueDepart);
   const [joueur, setJoueur] = useState(releves.moi);
   // Les filtres des combats et des défenses ; ils restent d'un siège à l'autre.
   const [filtre, setFiltre] = useState<FiltreSiege>(FILTRE_VIDE);
@@ -150,6 +149,19 @@ export function Releves({
   // Un siège qui n'est plus relevé (dossier changé) : le plus récent.
   const siegeDe = (id: number) => (id === TOUS_LES_SIEGES ? cumul : null) ?? releves.sieges.find((x) => x.matchId === id) ?? releves.sieges[0];
   const siegeChoisi = siegeDe(matchId);
+  // « Carte » : un siège dont la carte a été vue pendant qu'il se jouait, sous l'angle
+  // de la guilde. Depuis « Tous les sièges », elle ouvre le plus récent ; un siège sans
+  // carte, ou l'angle « Membre », ramène à la vue d'ensemble.
+  const avecCarte = aUneCarte(siegeChoisi) ? siegeChoisi : null;
+  const aOuvrir = avecCarte ?? (siegeChoisi.matchId === TOUS_LES_SIEGES ? dernierAvecCarte(releves.sieges) : null);
+  const vue: VueStats = vueChoisie === 'direct' && (!avecCarte || angle !== 'guilde') ? 'ensemble' : vueChoisie;
+  const choisirVue = (v: VueStats) => {
+    if (v === 'direct' && aOuvrir) {
+      setMatchId(aOuvrir.matchId);
+      setAngle('guilde');
+    }
+    setVue(v);
+  };
   useEffect(() => {
     if (siegeChoisi.matchId !== matchId) setMatchId(siegeChoisi.matchId);
   }, [siegeChoisi.matchId, matchId]);
@@ -244,8 +256,9 @@ export function Releves({
         />
         <Segmented<VueStats>
           value={vue}
-          onChange={setVue}
+          onChange={choisirVue}
           options={[
+            { key: 'direct', label: s.vues.direct, disabled: !aOuvrir, hint: aOuvrir ? undefined : s.direct.aucun },
             { key: 'ensemble', label: s.vues.ensemble },
             { key: 'detail', label: s.vues.detail },
           ]}
@@ -301,7 +314,9 @@ export function Releves({
       {vue === 'detail' && <Filtres siege={siege} filtre={filtre} onFiltre={setFiltre} parCom2us={parCom2us} />}
 
       <div className={`flex flex-col gap-5 ${PALIT(enRetard)}`}>
-      {affiche.vue === 'ensemble' ? (
+      {affiche.vue === 'direct' ? (
+        aUneCarte(siege) && maGuilde !== null && <SiegeEnDirect key={siege.matchId} siege={siege} maGuilde={maGuilde} parCom2us={parCom2us} maintenant={maintenant} onJoueur={voirJoueur} />
+      ) : affiche.vue === 'ensemble' ? (
         affiche.angle === 'guilde' ? (
           <SiegeVueEnsemble siege={siege} releves={releves} parCom2us={parCom2us} anciens={anciens} fini={fini} onJoueur={voirJoueur} onSiege={setMatchId} />
         ) : (
@@ -663,48 +678,6 @@ const CarteCombat = memo(function CarteCombat({
     </div>
   );
 });
-
-// Un joueur et, à côté, le nom de sa guilde à la couleur de sa place sur la
-// carte du jeu — seulement pour une AUTRE guilde : la mienne va de soi.
-function NomJoueur({ nom, guilde }: { nom: string; guilde: InfoGuilde | null }) {
-  return (
-    <span className="inline-flex min-w-0 max-w-full items-baseline gap-1">
-      <span className="truncate">{nom}</span>
-      {guilde && !guilde.mienne && <span className={`truncate text-xs font-semibold ${TEXTE_GUILDE[guilde.couleur]}`}>{guilde.nom}</span>}
-    </span>
-  );
-}
-
-// La base d'un combat comme la carte du jeu la montre (`tourDeBase`) :
-// l'écusson de la tour — la forme du territoire, la couleur de la guilde qui la
-// tient (`tenue`), numéro ou « QG » ; le détail et le numéro de base de la carte
-// en infobulle et pour un lecteur d'écran. ⚠️ Au moment d'un combat, une tour est
-// tenue par la guilde qui la DÉFEND. Un rang dont le numéro n'est pas relevé : la
-// couleur et « Base n ». Une base hors des territoires connus : « Base n ». Le
-// territoire se lit depuis ma place dans le siège (`mienne`) ; le numéro, de la
-// carte (`carte` : saison ou tournoi).
-function Tour({ base, mienne, carte, tenue }: { base: number; mienne: number | null; carte: CarteSiege | null; tenue: InfoGuilde | null }) {
-  const s = useTraduction().siegeStats;
-  const t = tourDeBase(base, carte);
-  const territoire = t && couleurDePosition(t.position, mienne, carte);
-  if (!t || !territoire) return <span>{s.base(base)}</span>;
-  const couleur = tenue?.couleur ?? territoire;
-  const prise = couleur === territoire ? undefined : tenue?.nom;
-  if (t.numero === null)
-    return (
-      <span className="inline-flex items-center gap-1" title={s.tourDetail(s.base(base), s.couleursGuilde[territoire], base, prise)}>
-        <span className={`h-2 w-2 flex-none rounded-sm ${FOND_GUILDE[couleur]}`} aria-hidden="true" />
-        {s.base(base)}
-      </span>
-    );
-  const nom = t.numero === 'QG' ? s.qg : s.tour(t.numero);
-  const detail = s.tourDetail(nom, s.couleursGuilde[territoire], base, prise);
-  return (
-    <span className="inline-flex items-center" title={detail} role="img" aria-label={detail}>
-      <EcussonTour couleur={couleur} territoire={territoire} numero={t.numero === 'QG' ? s.qg : t.numero} />
-    </span>
-  );
-}
 
 // Le contenu encore à l'ancien choix pâlit le temps que le nouveau arrive
 // (`useDeferredValue`) ; le délai évite un clignement quand il arrive vite.

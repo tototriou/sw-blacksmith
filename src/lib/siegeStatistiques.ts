@@ -25,7 +25,7 @@
 //    dernier siège fini à son heure.
 
 import type { EvenementGuilde } from '../../plugin-swex/source/guilde';
-import { completerParLaCarte, directVide, INCONNU, poserDirect, type DirectSiege } from './siegeDirect';
+import { completerParLaCarte, directVide, INCONNU, poserDirect, type DirectSiege, etatDeLaCarte, historiqueDe, noterEtat, type EtatDirect, type HistoriqueSiege } from './siegeDirect';
 
 type Json = Record<string, unknown>;
 const tab = (v: unknown): Json[] => (Array.isArray(v) ? (v.filter((x) => x && typeof x === 'object') as Json[]) : []);
@@ -219,6 +219,11 @@ export interface SiegeReleve {
   // de combats dont le journal détaillé a été ouvert, et si des défenses sont
   // connues (la carte pendant le siège, ou les défenses de ma guilde).
   sources: { carte: boolean; resume: boolean; journaux: number; defenses: boolean };
+  // La dernière carte vue pendant le siège, pour l'onglet « Carte » (`null` :
+  // aucune, ou le siège cumulé).
+  direct: EtatDirect | null;
+  // L'histoire de ses cartes (`null` : aucune, ou le siège cumulé).
+  historique: HistoriqueSiege | null;
 }
 
 export interface BilanSaison {
@@ -283,6 +288,8 @@ interface SiegeEnCours {
   resume: Resume | null;
   // Ce que la suite des cartes dit des combats (siegeDirect.ts).
   direct: DirectSiege;
+  // La dernière carte vue pendant le siège.
+  etat: EtatDirect | null;
   // Les défenses de MA guilde (`GetGuildSiegeParticipationInfo`) : la seule
   // source après la fin du siège, où la carte ne les donne plus.
   participation: { t: number; guilde: number | null; defenses: Json[]; assignations: Json[]; joueurs: Json[] } | null;
@@ -340,7 +347,7 @@ const DUREE_COMBAT = 900;
 function siegeDe(a: AccuSieges, matchId: number, siegeId: number): SiegeEnCours {
   let s = a.sieges.get(matchId);
   if (!s) {
-    s = { siegeId, matchId, debut: null, fin: null, vu: null, carte: null, resume: null, direct: directVide(), participation: null };
+    s = { siegeId, matchId, debut: null, fin: null, vu: null, carte: null, resume: null, direct: directVide(), etat: null, participation: null };
     a.sieges.set(matchId, s);
   }
   return s;
@@ -397,6 +404,11 @@ export function poserSiege(a: AccuSieges, ev: EvenementGuilde) {
       s.fin = num(mi?.match_finish_time) ?? s.fin;
       vuA(s, t);
       poserDirect(s.direct, r, t);
+      const etat = !s.etat || t >= s.etat.t ? etatDeLaCarte(r, t) : null;
+      if (etat) {
+        s.etat = etat;
+        noterEtat(s.direct, etat);
+      }
       // ⚠️ Liste par liste, et seulement par une liste NON VIDE : la carte de
       // fin de siège (`…ForFinished`) arrive sans les défenses
       // (`defense_deck_list` vide) — elle effaçait celles de la carte d'avant.
@@ -795,6 +807,8 @@ export function finaliserSieges(a: AccuSieges): RelevesSiege {
         journaux: journauxParMatch.get(s.matchId)?.length ?? 0,
         defenses: defenses.length > 0,
       },
+      direct: s.etat,
+      historique: s.etat && historiqueDe(s.direct),
     };
   });
 
@@ -1551,6 +1565,8 @@ export function siegesCumules(r: RelevesSiege): SiegeReleve | null {
       journaux: anciens.reduce((n, s) => n + s.sources.journaux, 0),
       defenses: anciens.some((s) => s.sources.defenses),
     },
+    direct: null,
+    historique: null,
   };
 }
 

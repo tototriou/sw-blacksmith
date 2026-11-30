@@ -57,6 +57,8 @@ interface Prise {
   t: number;
   base: number;
   guilde: number;
+  // Celle qui la tenait.
+  de: number;
   heure: number | null;
 }
 
@@ -85,6 +87,67 @@ export interface DirectSiege {
   // chaque tour.
   enCours: Map<number, { attaquant: number; guilde: number }>;
   tenues: Map<number, number>;
+  // Ce qui a changé d'une carte à l'autre : les scores de chaque guilde, l'état de
+  // chaque tour.
+  scores: Map<number, PointScore[]>;
+  tours: Map<number, { type: number; etats: EtatTour[] }>;
+  // Ce que ma guilde voit et pose : les tours atteignables, les tags, croix et
+  // messages ; ses combats en cours ; ses marques.
+  vues: VueTours[];
+  combats: Map<string, CombatSuivi>;
+  marques: Map<string, MarqueSuivie[]>;
+  // L'heure de la dernière carte notée.
+  noteA: number;
+}
+
+// Le score d'une guilde à l'heure `a`, lu sur la carte de l'heure `t`.
+export interface PointScore {
+  t: number;
+  score: number;
+  parMinute: number;
+  a: number;
+}
+// Une tour, à partir de l'heure `t`.
+export interface EtatTour {
+  t: number;
+  guilde: number;
+  ouvre: number;
+  decks: number[];
+}
+// Les tours vues par ma guilde, à partir de l'heure `t`.
+export interface VueTours {
+  t: number;
+  atteignables: number[];
+  // Les tours qui portent un tag, une croix ou un message.
+  reperes: { base: number; tag: number | null; croix: boolean; messages: TourDirecte['messages'] }[];
+}
+// Un combat en cours de ma guilde : montré à partir de `de`, disparu de la carte de
+// l'heure `a` (`null` : encore là).
+export interface CombatSuivi {
+  deck: number;
+  base: number;
+  attaquant: number;
+  t: number;
+  de: number;
+  a: number | null;
+}
+export interface MarqueSuivie {
+  deck: number;
+  joueur: number;
+  de: number;
+  a: number | null;
+}
+// L'histoire d'un siège, d'une carte à l'autre : de quoi revoir sa carte à toute
+// heure (siegeEnDirect.ts, `etatA`). ⚠️ Des CHANGEMENTS, pas des cartes : un siège
+// en compte des centaines, et l'histoire passe à la page à chaque relecture.
+export interface HistoriqueSiege {
+  scores: { guilde: number; points: PointScore[] }[];
+  tours: { base: number; type: number; etats: EtatTour[] }[];
+  abattues: { deck: number; base: number; attaquant: number; t: number }[];
+  prises: { t: number; base: number; guilde: number; de: number }[];
+  vues: VueTours[];
+  enCours: CombatSuivi[];
+  marques: MarqueSuivie[];
 }
 
 export const directVide = (): DirectSiege => ({
@@ -97,6 +160,12 @@ export const directVide = (): DirectSiege => ({
   bases: new Map(),
   enCours: new Map(),
   tenues: new Map(),
+  scores: new Map(),
+  tours: new Map(),
+  vues: [],
+  combats: new Map(),
+  marques: new Map(),
+  noteA: -Infinity,
 });
 
 // La protection d'une tour prise, en secondes, par `match_type` (saison, tournoi).
@@ -147,7 +216,7 @@ export function poserDirect(d: DirectSiege, r: Json, t: number) {
     const bati = num(x.construct_time);
     const protection = type === null ? undefined : PROTECTION[type];
     const heure = bati === null || protection === undefined ? null : bati - protection;
-    d.prises.push({ avant: carteAvant, t, base, guilde, heure: heure !== null && heure >= carteAvant && heure <= t ? heure : null });
+    d.prises.push({ avant: carteAvant, t, base, guilde, de: tenue, heure: heure !== null && heure >= carteAvant && heure <= t ? heure : null });
   }
   const enCours = new Map<number, { attaquant: number; guilde: number }>();
   for (const x of tab(r.defense_deck_status_list)) {
@@ -256,3 +325,181 @@ export function completerParLaCarte(
   }
   return liste.sort((x, y) => x.t - y.t);
 }
+
+// ── L'état du siège à la dernière carte (onglet « Carte ») ──────────
+
+// Établi sur les mêmes sièges :
+//  - `match_score` est le score à `match_score_last_update_time` ; il monte de
+//    `match_score_increment` par MINUTE, plus 5 ou 15 par combat gagné — le reste
+//    de chaque écart entre deux cartes est toujours un multiple de 5.
+//  - `match_finish_time` est la fin PRÉVUE, au rythme du premier, pause comprise :
+//    le jeu la recalcule à chaque carte.
+//  - `war_rest_…` : la pause de la nuit, où le score ne bouge pas.
+//  - `base_status` 1 : une tour prise, protégée jusqu'à `battle_start_time`. Une
+//    tour en 2 qu'une prise vient d'ouvrir a aussi un `battle_start_time` à venir.
+//  - `visible_base_number_list` : les tours que MA guilde peut atteindre. Nos 356
+//    combats en cours visaient tous une tour visible et ouverte.
+//  - `defense_deck_mark_info` : qui, dans ma guilde, a marqué une défense adverse.
+//  - `alert_ping_info_list` : les TAGS posés sur les tours (`ping`, une liste
+//    ordonnée) et les CROIX (`prohibit`). ⚠️ SUPPOSÉ : le rang dans `ping` est le
+//    numéro du tag (1 à 5), et un tag retiré décale les suivants.
+//  - `alert_memo_list` : les MESSAGES posés sur les tours. ⚠️ Un tableau quand il
+//    est vide, un OBJET rangé par base sinon (relevé en jeu).
+export interface GuildeDirecte {
+  guilde: number;
+  score: number;
+  parMinute: number;
+  // L'heure de ce score.
+  a: number;
+}
+export interface TourDirecte {
+  base: number;
+  type: number;
+  guilde: number;
+  // L'heure où on pourra l'attaquer (passée : elle est ouverte).
+  ouvre: number;
+  atteignable: boolean;
+  // Le tag et la croix que la guilde a posés dessus.
+  tag: number | null;
+  croix: boolean;
+  messages: { texte: string; auteur: number | null }[];
+  // Les défenses posées, abattues comprises.
+  decks: number[];
+}
+export interface EtatDirect {
+  t: number;
+  scoreMax: number | null;
+  pause: { debut: number; fin: number } | null;
+  guildes: GuildeDirecte[];
+  tours: TourDirecte[];
+  // Les défenses attaquées : abattues, ou en combat (ceux de ma guilde).
+  combats: { deck: number; base: number; enCours: boolean; attaquant: number; t: number }[];
+  marques: { deck: number; joueurs: number[] }[];
+}
+
+// L'état d'une carte ; `null` pour une carte sans tours ni défenses (celle
+// d'après la fin).
+export function etatDeLaCarte(r: Json, t: number): EtatDirect | null {
+  const bases = tab(r.base_list);
+  const assignations = tab(r.defense_deck_assign_list);
+  if (!bases.length || !assignations.length) return null;
+  const reglages = (r.setup_values ?? {}) as Json;
+  const debut = num(reglages.war_rest_start_time);
+  const fin = num(reglages.war_rest_finish_time);
+  const nombres = (v: unknown) => new Set(Array.isArray(v) ? v.filter((x): x is number => num(x) !== null) : []);
+  const atteignables = nombres(r.visible_base_number_list);
+  const alertes = (r.alert_ping_info_list ?? {}) as Json;
+  const tags = [...nombres(alertes.ping)];
+  const croix = nombres(alertes.prohibit);
+  const messages = new Map<number, TourDirecte['messages']>();
+  for (const x of tab(Object.values(r.alert_memo_list ?? {}))) {
+    const base = num(x.base_number);
+    const texte = typeof x.memo === 'string' ? x.memo.trim() : '';
+    if (base !== null && texte) (messages.get(base) ?? messages.set(base, []).get(base)!).push({ texte, auteur: num(x.wizard_id) });
+  }
+  const decks = new Map<number, number[]>();
+  for (const x of assignations) {
+    const base = num(x.base_number);
+    const deck = num(x.deck_id);
+    if (base !== null && deck !== null) (decks.get(base) ?? decks.set(base, []).get(base)!).push(deck);
+  }
+  return {
+    t,
+    scoreMax: num(reglages.max_match_score),
+    pause: debut !== null && fin !== null && fin > debut ? { debut, fin } : null,
+    guildes: tab(r.guild_list).flatMap((g) => {
+      const guilde = num(g.guild_id);
+      const score = num(g.match_score);
+      return guilde === null || score === null ? [] : [{ guilde, score, parMinute: num(g.match_score_increment) ?? 0, a: num(g.match_score_last_update_time) ?? t }];
+    }),
+    tours: bases.flatMap((b) => {
+      const base = num(b.base_number);
+      if (base === null) return [];
+      return [
+        {
+          base,
+          type: num(b.base_type) ?? 0,
+          guilde: num(b.guild_id) ?? INCONNU,
+          ouvre: num(b.battle_start_time) ?? 0,
+          atteignable: atteignables.has(base),
+          tag: tags.includes(base) ? tags.indexOf(base) + 1 : null,
+          croix: croix.has(base),
+          messages: messages.get(base) ?? [],
+          decks: decks.get(base) ?? [],
+        },
+      ];
+    }),
+    combats: tab(r.defense_deck_status_list).flatMap((x) => {
+      const statut = num(x.status);
+      const deck = num(x.deck_id);
+      const base = num(x.base_number);
+      if ((statut !== 2 && statut !== 3) || deck === null || base === null) return [];
+      return [{ deck, base, enCours: statut === 2, attaquant: num(x.attack_wizard_id) ?? INCONNU, t: num(x.battle_start_time) ?? t }];
+    }),
+    marques: tab(r.defense_deck_mark_info).flatMap((x) => {
+      const deck = num(x.deck_id);
+      const joueurs = [...nombres(x.mark_wizard_id_list)];
+      return deck === null || !joueurs.length ? [] : [{ deck, joueurs }];
+    }),
+  };
+}
+
+// Note ce qu'une carte a changé. Les cartes viennent dans l'ordre du temps.
+export function noterEtat(d: DirectSiege, etat: EtatDirect) {
+  for (const { guilde, score, parMinute, a } of etat.guildes) {
+    const points = d.scores.get(guilde) ?? [];
+    d.scores.set(guilde, points);
+    const dernier = points[points.length - 1];
+    if (dernier?.score !== score || dernier.parMinute !== parMinute) points.push({ t: etat.t, score, parMinute, a });
+  }
+  for (const { base, type, guilde, ouvre, decks } of etat.tours) {
+    const tour = d.tours.get(base) ?? { type, etats: [] };
+    d.tours.set(base, tour);
+    const dernier = tour.etats[tour.etats.length - 1];
+    const memesDecks = dernier && dernier.decks.length === decks.length && decks.every((x) => dernier.decks.includes(x));
+    if (!memesDecks || dernier.guilde !== guilde || dernier.ouvre !== ouvre) tour.etats.push({ t: etat.t, guilde, ouvre, decks });
+  }
+  const vue: VueTours = {
+    t: etat.t,
+    atteignables: etat.tours.flatMap((x) => (x.atteignable ? [x.base] : [])),
+    reperes: etat.tours.flatMap(({ base, tag, croix, messages }) => (tag !== null || croix || messages.length ? [{ base, tag, croix, messages }] : [])),
+  };
+  const derniere = d.vues[d.vues.length - 1];
+  if (!derniere || JSON.stringify({ ...derniere, t: 0 }) !== JSON.stringify({ ...vue, t: 0 })) d.vues.push(vue);
+  // Un combat se montre dès son début, sauf s'il a commencé avant une carte qui ne
+  // le portait pas encore.
+  const vus = new Set<string>();
+  for (const { deck, base, enCours, attaquant, t } of etat.combats) {
+    if (!enCours) continue;
+    const cle = `${deck}/${attaquant}/${t}`;
+    vus.add(cle);
+    const suivi = d.combats.get(cle);
+    if (suivi) suivi.a = null;
+    else d.combats.set(cle, { deck, base, attaquant, t, de: t > d.noteA && t <= etat.t ? t : etat.t, a: null });
+  }
+  for (const [cle, suivi] of d.combats) if (suivi.a === null && !vus.has(cle)) suivi.a = etat.t;
+  const marquees = new Set<string>();
+  for (const { deck, joueurs } of etat.marques)
+    for (const joueur of joueurs) {
+      const cle = `${deck}/${joueur}`;
+      marquees.add(cle);
+      const suite = d.marques.get(cle) ?? [];
+      d.marques.set(cle, suite);
+      if (!suite.length || suite[suite.length - 1].a !== null) suite.push({ deck, joueur, de: etat.t, a: null });
+    }
+  for (const [cle, suite] of d.marques) {
+    const posee = suite[suite.length - 1];
+    if (posee.a === null && !marquees.has(cle)) posee.a = etat.t;
+  }
+  d.noteA = etat.t;
+}
+
+export const historiqueDe = (d: DirectSiege): HistoriqueSiege => ({
+  scores: [...d.scores].map(([guilde, points]) => ({ guilde, points })),
+  tours: [...d.tours].map(([base, x]) => ({ base, type: x.type, etats: x.etats })),
+  abattues: [...d.abattues.values()].flatMap(({ deck, base, attaquant, t }) => (base === null ? [] : [{ deck, base, attaquant, t }])),
+  prises: d.prises.map((p) => ({ t: p.heure ?? p.t, base: p.base, guilde: p.guilde, de: p.de })),
+  vues: d.vues,
+  enCours: [...d.combats.values()],
+  marques: [...d.marques.values()].flat(),
+});

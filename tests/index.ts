@@ -376,9 +376,9 @@ import { testHistoriqueRunes } from './historique-runes.test';
 import { testCourbeChoix } from './courbe-choix.test';
 import { testUiTableauTri } from './ui-tableau.test';
 import { testRenduMarqueurDev } from './rendu/marqueur-dev.test';
-import { testRenduSiegeStatistiques, testRenduSiegeStatistiquesSite, testRenduTelephoneSiegeStatistiques } from './rendu/siege-statistiques.test';
+import { testRenduSiegeEnDirect, testRenduSiegeStatistiques, testRenduSiegeStatistiquesSite, testRenduTelephoneSiegeStatistiques } from './rendu/siege-statistiques.test';
 import { testRenduAjoutOffenseReco } from './rendu/ajout-offense-reco.test';
-import { testSiegeStatistiquesCarte, testSiegeStatistiquesCodes, testSiegeStatistiquesDebuts, testSiegeStatistiquesDirect, testSiegeStatistiquesParticipation, testSiegeStatistiquesFiltres, testSiegeStatistiquesEnsemble, testSiegeStatistiquesCumul, testSiegeStatistiquesDefensesCombats, testSiegeStatistiquesTableaux, testSiegeStatistiquesJournaux, testSiegeStatistiquesPlusieurs, testSiegeStatistiquesTroisGuildes, testSiegeStatistiquesMembre, testSiegeStatistiquesAnciensMembres, testSiegeStatistiquesWrGlissant } from './siege-statistiques.test';
+import { testSiegeStatistiquesCarte, testSiegeStatistiquesCodes, testSiegeStatistiquesDebuts, testSiegeStatistiquesDirect, testSiegeStatistiquesEnDirect, testSiegeStatistiquesParticipation, testSiegeStatistiquesFiltres, testSiegeStatistiquesEnsemble, testSiegeStatistiquesCumul, testSiegeStatistiquesDefensesCombats, testSiegeStatistiquesTableaux, testSiegeStatistiquesJournaux, testSiegeStatistiquesPlusieurs, testSiegeStatistiquesTroisGuildes, testSiegeStatistiquesMembre, testSiegeStatistiquesAnciensMembres, testSiegeStatistiquesWrGlissant } from './siege-statistiques.test';
 import { testCompteDirect } from './compte-direct.test';
 import {
   testPluginSwexArchive,
@@ -1306,6 +1306,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testSiegeStatistiquesJournaux', testSiegeStatistiquesJournaux],
   ['testSiegeStatistiquesDebuts', testSiegeStatistiquesDebuts],
   ['testSiegeStatistiquesDirect', testSiegeStatistiquesDirect],
+  ['testSiegeStatistiquesEnDirect', testSiegeStatistiquesEnDirect],
   ['testSiegeStatistiquesParticipation', testSiegeStatistiquesParticipation],
   ['testSiegeStatistiquesFiltres', testSiegeStatistiquesFiltres],
   ['testSiegeStatistiquesEnsemble', testSiegeStatistiquesEnsemble],
@@ -1322,6 +1323,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testCourbeChoix', testCourbeChoix],
   ['testUiTableauTri', testUiTableauTri],
   ['testRenduMarqueurDev', testRenduMarqueurDev],
+  ['testRenduSiegeEnDirect', testRenduSiegeEnDirect],
   ['testRenduSiegeStatistiquesSite', testRenduSiegeStatistiquesSite],
   ['testRenduSiegeStatistiques', testRenduSiegeStatistiques],
   ['testRenduTelephoneSiegeStatistiques', testRenduTelephoneSiegeStatistiques],

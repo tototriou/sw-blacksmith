@@ -84,6 +84,8 @@ const siege = (jour: number, matchId: number): SiegeReleve => ({
   attendues: [],
   resultat: { rang: 2, nbGuildes: 2, score: 1461, variation: 0 },
   sources: { carte: true, resume: false, journaux: 1, defenses: true },
+  direct: null,
+  historique: null,
 });
 const SIEGES = [siege(10, 2026111001), siege(13, 2026111302), siege(17, 2026111703)];
 const releves: RelevesSiege = { moi: MOI, maGuilde: 10, sieges: SIEGES, saison: null, membres: null };

@@ -62,6 +62,8 @@ import {
   type RelevesSiege,
   type SiegeReleve,
 } from '../src/lib/siegeStatistiques';
+import { cheminsDeLaCarte, HAUTEUR_CARTE, LARGEUR_CARTE, pointDeTour } from '../src/lib/siegeCarte';
+import { attaquesRestantes, heuresDesChangements, dernierChangement, avancerLecture, aUneCarte, bilansDesGuildes, combatsEnCours, defensesMarquees, dernierAvecCarte, enPause, etatA, evenementsDuSiege, filtrerEvenements, recapDesJoueurs, scoreALHeure, secondesHorsPause, territoiresEnDirect } from '../src/lib/siegeEnDirect';
 import { egal, ok, titre } from './outils';
 
 const MOI = 1001;
@@ -309,6 +311,167 @@ const abattue = (t: number, deck: number, base: number, attaquant: number, gAtt:
 });
 const unites = (t: number, deck: number, ids: number[]) =>
   vue('GetGuildSiegeBaseDefenseUnitList', t, { defense_unit_list: ids.map((m, i) => ({ deck_id: deck, pos_id: i + 1, unit_info: { unit_master_id: m } })) });
+
+export function testSiegeStatistiquesEnDirect() {
+  titre('siège · statistiques — l’onglet « Carte » : l’état à la dernière carte');
+  const t0 = 5_000;
+  const carteLue = (t: number, plus: Record<string, unknown> = {}) =>
+    vue('GetGuildSiegeMatchupInfo', t, {
+      match_info: { siege_id: 7, match_id: 70, match_type: 1, match_start_time: 1_000, match_finish_time: 90_000 },
+      setup_values: { max_match_score: 20_000, max_attack_unit_count: 30, war_rest_start_time: 8_000, war_rest_finish_time: 9_000 },
+      guild_list: [
+        { ...guildes(7, 70, [1, 1])[0], match_score: 600, match_score_increment: 12, match_score_last_update_time: 4_940 },
+        { ...guildes(7, 70, [1, 1])[1], match_score: 19_999, match_score_increment: 30, match_score_last_update_time: 5_000 },
+      ],
+      wizard_info_list: joueurs,
+      base_list: [
+        { base_number: 1, base_type: 1, guild_id: NOUS, base_status: 0, battle_start_time: 1_000 },
+        { base_number: 18, base_type: 2, guild_id: EUX, base_status: 2, battle_start_time: 1_000 },
+        { base_number: 22, base_type: 3, guild_id: NOUS, base_status: 1, battle_start_time: 6_800 },
+        { base_number: 14, base_type: 1, guild_id: EUX, base_status: 0, battle_start_time: 1_000 },
+      ],
+      visible_base_number_list: [18],
+      defense_deck_list: [72, 73, 74].map((deck_id) => ({ deck_id, wizard_id: ENNEMI, win_count: 0, lose_count: 0 })),
+      defense_deck_assign_list: [72, 73, 74].map((deck_id) => ({ deck_id, base_number: 18, status: 1 })),
+      defense_deck_status_list: [abattue(4_800, 72, 18, MOI, NOUS, EUX), abattue(4_900, 73, 18, ALLIE, NOUS, EUX, 2)],
+      defense_deck_mark_info: [72, 73, 74].map((deck_id) => ({ deck_id, mark_wizard_id_list: deck_id === 73 ? [] : [ALLIE] })),
+      alert_ping_info_list: { ping: [14, 18], prohibit: [22] },
+      alert_memo_list: { 18: { base_number: 18, wizard_id: ALLIE, memo: 'à finir  ', memo_id: 1 }, 22: { base_number: 22, wizard_id: ALLIE, memo: '  ', memo_id: 2 } },
+      used_unit_count_list: [{ wizard_id: MOI, used_unit_count: 30 }, { wizard_id: ALLIE, used_unit_count: 7 }],
+      ...plus,
+    });
+  const lus = releverSieges(MOI, [carteLue(t0), unites(5_001, 74, [21, 22, 23])]);
+  const s = dernierAvecCarte(lus.sieges);
+  ok(s !== null, 'un siège dont la carte a été vue : l’onglet s’ouvre');
+  if (!s) return;
+  ok(dernierAvecCarte(releverSieges(MOI, [resumeDirect(t0, combat(MOI, NOUS, ENNEMI, EUX, 4_000, true))]).sieges) === null, 'la carte jamais vue : pas d’onglet');
+  ok(!aUneCarte(releverSieges(MOI, [carteLue(95_000)]).sieges[0]), 'une carte vue seulement après la fin du siège ne le raconte pas');
+  const etat = s.direct;
+  egal(Math.round(scoreALHeure(etat.guildes[0], etat, 5_000)), 612, 'le score avance de ses points par minute : 12 en une minute');
+  egal(scoreALHeure(etat.guildes[1], etat, 6_000), 20_000, 'jamais au-delà du maximum');
+  egal(secondesHorsPause(7_900, 9_100, etat.pause), 200, 'la pause ne compte pas');
+  egal([secondesHorsPause(8_100, 8_900, etat.pause), enPause(etat, 8_500), enPause(etat, 9_000)], [0, true, false], 'pendant la pause, rien n’avance');
+
+  const territoires = territoiresEnDirect(s);
+  egal(territoires.map((x) => [x.position, x.tours.map((y) => y.base)]), [[1, [1]], [2, [14, 18, 22]]], 'les tours par territoire, le mien d’abord, le QG en tête');
+  const tour18 = territoires[1].tours.find((x) => x.base === 18)!;
+  egal([tour18.debout, tour18.defenses.length, tour18.enCours, tour18.atteignable, tour18.tag, tour18.croix], [2, 3, 1, true, 2, false], 'une tour : ses défenses debout (celle en combat l’est encore), atteignable, son tag — SUPPOSÉ : son rang dans la liste');
+  egal(tour18.defenses.map((x) => [x.statut, x.attaquant]), [['abattue', MOI], ['enCours', ALLIE], ['debout', null]], 'chaque défense : abattue, en combat ou debout, et par qui');
+  const tour22 = territoires[1].tours.find((x) => x.base === 22)!;
+  egal([tour22.ouvre, tour22.atteignable, tour22.tag, tour22.croix], [6_800, false, null, true], 'une tour prise : l’heure où elle s’ouvre ; sa croix, sans tag');
+  egal([tour18.messages, tour22.messages], [[{ texte: 'à finir', auteur: ALLIE }], []], 'le message d’une tour (un objet rangé par base, relevé en jeu) et son auteur ; un message vide n’en est pas un');
+  egal(releverSieges(MOI, [carteLue(t0, { alert_memo_list: [] })]).sieges[0].direct?.tours.flatMap((x) => x.messages), [], 'aucun message : le jeu envoie un tableau vide');
+  egal(combatsEnCours(territoires).map((x) => x.deck), [73], 'nos combats en cours');
+  egal(defensesMarquees(territoires).map((x) => [x.deck, x.marques, x.monstres]), [[74, [ALLIE], [21, 22, 23]]], 'les défenses marquées : celles encore debout seulement, avec leurs monstres');
+  const restantes = attaquesRestantes(s, NOUS)!;
+  egal(restantes.membres.find((x) => x.joueur.id === ALLIE)?.n, 7, 'un allié à 7 monstres utilisés : trois attaques entamées, sept restantes');
+  ok(!restantes.membres.some((x) => x.joueur.id === MOI) && restantes.finis >= 1, 'qui a tout joué ne figure pas parmi les restants');
+
+  // Les deux cartes : chaque tour a sa place, chaque chemin relie deux tours.
+  const clePoint = (p: { x: number; y: number }) => `${p.x}/${p.y}`;
+  for (const [carte, couleurs, nChemins] of [['saison', ['bleue', 'rouge', 'jaune'], 3 * 24 + 12], ['tournoi', ['bleue', 'rouge'], 2 * 25 + 8]] as const) {
+    const points = couleurs.flatMap((c) => (['QG', 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const).map((n) => pointDeTour(carte, c, n)));
+    ok(points.every((p) => p !== null && p.x > 0 && p.x < LARGEUR_CARTE && p.y > 0 && p.y < HAUTEUR_CARTE), `${carte} : chaque tour a une place, dans la carte`);
+    egal(new Set(points.map((p) => clePoint(p!))).size, 13 * couleurs.length, `${carte} : et chacune la sienne`);
+    const chemins = cheminsDeLaCarte(carte);
+    egal([chemins.length, new Set(chemins.map(([x, y]) => [clePoint(x), clePoint(y)].sort().join(' '))).size], [nChemins, nChemins], `${carte} : ses chemins, aucun en double`);
+    egal(couleurs.map((c) => chemins.filter((b) => b.some((p) => clePoint(p) === clePoint(pointDeTour(carte, c, 'QG')!))).length), couleurs.map(() => 3), `${carte} : trois chemins partent de chaque QG`);
+  }
+  ok(pointDeTour('saison', 'bleue', null) === null && pointDeTour('tournoi', 'jaune', 1) === null, 'un numéro inconnu, ou un territoire que la carte n’a pas, n’a pas de place');
+
+  // La carte d'après la fin n'a plus de défenses : elle n'efface pas la dernière.
+  const apres = releverSieges(MOI, [carteLue(t0), carteLue(t0 + 30, { defense_deck_assign_list: [], defense_deck_list: [] })]);
+  egal(apres.sieges[0].direct?.t, t0, 'une carte sans défenses ne remplace pas la dernière carte du siège');
+
+  // L'HISTOIRE : la carte revue à une heure passée. La tour 18 (à eux) perd la défense
+  // 72 à 5 020, puis est prise à 5 050 ; les nouvelles défenses sont intactes.
+  const bases = (g18: number, ouvre18: number) => [
+    { base_number: 1, base_type: 1, guild_id: NOUS, base_status: 0, battle_start_time: 1_000 },
+    { base_number: 18, base_type: 2, guild_id: g18, base_status: g18 === NOUS ? 1 : 2, battle_start_time: ouvre18, construct_time: ouvre18 },
+  ];
+  const scoresA = (t: number, score: number, inc: number) => [{ ...guildes(7, 70, [1, 1])[1], match_score: score, match_score_increment: inc, match_score_last_update_time: t }];
+  const etape = (t: number, plus: Record<string, unknown>) => carteLue(t, { defense_deck_mark_info: [], alert_ping_info_list: [], ...plus });
+  const film = releverSieges(MOI, [
+    etape(5_000, { base_list: bases(EUX, 1_000), defense_deck_status_list: [], guild_list: scoresA(5_000, 100, 10) }),
+    etape(5_030, { base_list: bases(EUX, 1_000), defense_deck_status_list: [abattue(5_020, 72, 18, MOI, NOUS, EUX)], guild_list: scoresA(5_020, 120, 10) }),
+    etape(5_060, {
+      base_list: bases(NOUS, 5_050 + 3_600),
+      defense_deck_assign_list: [{ deck_id: 90, base_number: 18, status: 1 }],
+      defense_deck_list: [{ deck_id: 90, wizard_id: ALLIE, win_count: 0, lose_count: 0 }],
+      defense_deck_status_list: [],
+      guild_list: scoresA(5_050, 140, 12),
+    }),
+  ]).sieges[0];
+  ok(aUneCarte(film), 'le siège raconté');
+  if (!aUneCarte(film)) return;
+  const tour = (t: number) => etatA(film, t).tours.find((x) => x.base === 18)!;
+  egal([tour(5_010).guilde, tour(5_040).guilde, tour(5_061).guilde], [EUX, EUX, NOUS], 'une tour revue : à eux, puis prise');
+  egal([etatA(film, 5_010).combats.length, etatA(film, 5_040).combats.map((x) => x.deck)], [0, [72]], 'une défense abattue ne l’est qu’à partir de son heure');
+  egal(etatA(film, 5_061).combats, [], 'la tour prise : ses nouvelles défenses sont intactes');
+  egal([etatA(film, 4_000).tours.length, tour(4_000).guilde], [2, EUX], 'avant la première carte : celle-ci');
+  egal(Math.round(bilansDesGuildes(film, etatA(film, 5_018), 5_018)[0].score), 103, 'le score à une heure passée : le dernier lu avant, et ses points par minute');
+  egal(film.historique.prises.map((p) => [p.t, p.base, p.guilde, p.de]), [[5_050, 18, NOUS, EUX]], 'la prise, à son heure exacte');
+  ok(JSON.stringify(film.historique.tours.find((x) => x.base === 1)).split('"t"').length === 2, 'une tour qui ne change pas ne s’écrit qu’une fois');
+
+  // Le REJEU : ce que ma guilde voyait et posait, carte après carte.
+  const rejeu = releverSieges(MOI, [
+    etape(5_000, { visible_base_number_list: [18], defense_deck_status_list: [abattue(4_990, 73, 18, ALLIE, NOUS, EUX, 2)], alert_ping_info_list: { ping: [18], prohibit: [] }, alert_memo_list: [] }),
+    etape(5_030, {
+      visible_base_number_list: [18, 22],
+      defense_deck_status_list: [abattue(5_012, 74, 18, MOI, NOUS, EUX, 2)],
+      defense_deck_mark_info: [{ deck_id: 72, mark_wizard_id_list: [ALLIE] }],
+      alert_ping_info_list: { ping: [], prohibit: [22] },
+      alert_memo_list: [],
+    }),
+    etape(5_060, { visible_base_number_list: [18, 22], defense_deck_status_list: [], alert_memo_list: [] }),
+    etape(5_090, { visible_base_number_list: [18, 22], defense_deck_status_list: [abattue(5_040, 72, 18, ALLIE, NOUS, EUX, 2)], alert_memo_list: [] }),
+    etape(5_120, { visible_base_number_list: [], defense_deck_status_list: [], alert_memo_list: [] }),
+  ]).sieges[0];
+  ok(aUneCarte(rejeu), 'le siège à rejouer');
+  if (!aUneCarte(rejeu)) return;
+  const enCoursA = (t: number) => etatA(rejeu, t).combats.filter((x) => x.enCours).map((x) => x.deck);
+  egal([enCoursA(4_980), enCoursA(5_005), enCoursA(5_030), enCoursA(5_060)], [[], [73], [74], []], 'un combat en cours : de son début à la carte qui ne le montre plus');
+  egal([enCoursA(5_020), enCoursA(5_070), enCoursA(5_095)], [[73, 74], [], [72]], 'commencé avant une carte qui ne le portait pas : montré à la carte qui le porte');
+  const vueA = (t: number) => etatA(rejeu, t).tours.filter((x) => x.base !== 1).map((x) => [x.base, x.atteignable, x.tag, x.croix]);
+  egal(vueA(5_010).find((x) => x[0] === 18), [18, true, 1, false], 'le tag d’alors, la tour atteignable');
+  egal([vueA(5_040).find((x) => x[0] === 22), vueA(5_070).find((x) => x[0] === 22)], [[22, true, null, true], [22, true, null, false]], 'une croix posée puis retirée');
+  egal([etatA(rejeu, 5_010).marques, etatA(rejeu, 5_040).marques, etatA(rejeu, 5_070).marques], [[], [{ deck: 72, joueurs: [ALLIE] }], []], 'une marque posée puis retirée');
+  egal(rejeu.historique.vues.length, 4, 'une carte qui n’y change rien ne s’écrit pas');
+  const finVue = releverSieges(MOI, [
+    etape(5_000, { defense_deck_status_list: [abattue(4_990, 73, 18, ALLIE, NOUS, EUX, 2)] }),
+    resumeDirect(5_020, combat(ALLIE, NOUS, ENNEMI, EUX, 5_010, false)),
+    etape(5_040, { defense_deck_status_list: [] }),
+  ]).sieges[0];
+  ok(aUneCarte(finVue), 'le siège à rejouer, journal ouvert');
+  if (!aUneCarte(finVue)) return;
+  egal([etatA(finVue, 5_009), etatA(finVue, 5_010)].map((e) => e.combats.filter((x) => x.enCours).length), [1, 0], 'un combat au journal finit à son heure, pas à la carte suivante');
+  const avantFin = attaquesRestantes(finVue, NOUS, { t: 5_005, enCours: [ALLIE] })!;
+  const apresFin = attaquesRestantes(finVue, NOUS, { t: 5_015, enCours: [] })!;
+  const reste = (r: typeof avantFin) => r.membres.find((x) => x.joueur.id === ALLIE)?.n;
+  egal([reste(avantFin), reste(apresFin)], [9, 9], 'les attaques restantes d’alors : entamée, puis finie, la même attaque ne compte qu’une fois');
+
+  // Entre deux changements, la carte est la même : la lecture ne la recalcule pas.
+  const heures = heuresDesChangements(rejeu);
+  ok(heures.every((h, i) => i === 0 || h > heures[i - 1]), 'les heures des changements, rangées, sans double');
+  for (const t of [5_000, 5_011, 5_012, 5_029, 5_059, 5_100, 5_119]) {
+    const sansHeure = (e: ReturnType<typeof etatA>) => ({ ...e, t: 0, guildes: e.guildes.map((g) => [g.guilde, g.score]) });
+    egal(sansHeure(etatA(rejeu, dernierChangement(heures, t))), sansHeure(etatA(rejeu, t)), `à ${t} : la carte de son dernier changement`);
+  }
+  egal(dernierChangement(heures, 10), 10, 'avant le premier changement : l’heure elle-même');
+
+  // La lecture : la vitesse, et la pause sautée.
+  const nuit = { debut: 8_000, fin: 9_000 };
+  egal(avancerLecture(5_000, 2, 120, nuit), 5_240, 'deux secondes de lecture à ×120 : quatre minutes de siège');
+  egal([avancerLecture(7_990, 1, 30, nuit), avancerLecture(8_500, 1, 30, nuit), avancerLecture(9_000, 1, 30, nuit), avancerLecture(8_500, 1, 30, null)], [9_020, 9_000, 9_030, 8_530], 'la pause du siège se saute');
+
+  const evts = evenementsDuSiege(film);
+  egal(evts.map((e) => [e.genre, e.t]), [['combat', 5_020], ['prise', 5_050]], 'le journal : les combats et les prises, dans l’ordre');
+  egal([filtrerEvenements(evts, 'prises').length, filtrerEvenements(evts, 'gagnes').length, filtrerEvenements(evts, 'perdus').length], [1, 1, 0], 'ses filtres');
+  const recap = recapDesJoueurs(film);
+  egal(recap.find((l) => l.joueur.id === MOI), { joueur: recap.find((l) => l.joueur.id === MOI)!.joueur, faites: 1, victoires: 1, defaites: 0, taux: 100, defVictoires: 0, defDefaites: 0 }, 'le récapitulatif d’un joueur');
+  egal(recap.find((l) => l.joueur.id === ENNEMI)?.defDefaites, 1, 'et de celui qu’il a battu, en défense');
+  egal(bilansDesGuildes(film, etatA(film, 5_061), 5_061)[0].tours, 1, 'les tours tenues, sans le QG');
+}
 
 export function testSiegeStatistiquesDirect() {
   titre('siège · statistiques — le direct : les combats vus par la suite des cartes');

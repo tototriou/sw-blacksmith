@@ -6,6 +6,8 @@
 import SiegeStatistiques, { Releves } from '../../src/components/siege/SiegeStatistiques';
 import { COMBATS_PAR_PAGE, JOURS_GLISSANTS, TOUS_LES_SIEGES, type RelevesSiege, type SiegeReleve } from '../../src/lib/siegeStatistiques';
 import { Tendance } from '../../src/components/siege/SiegeStatsElements';
+import SiegeEnDirect, { DefensesDeLaTour } from '../../src/components/siege/SiegeEnDirect';
+import { territoiresEnDirect, type SiegeAvecCarte } from '../../src/lib/siegeEnDirect';
 import type { RecosPourAjout } from '../../src/components/siege/AjoutOffenseReco';
 import { fr } from '../../src/i18n/fr';
 import Tableau from '../../src/ui/Tableau';
@@ -45,6 +47,8 @@ const siege = (resume: boolean): SiegeReleve => ({
   attendues: resume ? [MOI, 2, 3].map((joueur) => ({ joueur, n: 10 })) : [],
   resultat: { rang: 2, nbGuildes: 2, score: 1461, variation: 0 },
   sources: { carte: true, resume, journaux: 1, defenses: true },
+  direct: null,
+  historique: null,
 });
 const releves = (resume = true): RelevesSiege => ({
   moi: MOI,
@@ -65,6 +69,110 @@ const RECOS: RecosPourAjout = {
   state: { recos: [] }, addReco: () => '', ajouterOffense: () => {},
   synchroniserDiscord: () => ({ ajoutees: 0, misesAJour: 0, conflits: 0, retirees: 0, detachees: 0 }), apresPublicationDiscord: () => {}, apresConflitDiscord: () => {},
 };
+
+// Un siège en cours, à sa dernière carte.
+const PENDANT = Date.UTC(2026, 10, 17, 14) / 1000;
+const DEBUT = Date.UTC(2026, 10, 17, 11) / 1000;
+const enDirect = (): SiegeReleve => ({
+  ...siege(true),
+  resultat: null,
+  direct: {
+    t: PENDANT - 60,
+    scoreMax: 20000,
+    pause: { debut: PENDANT + 3600, fin: PENDANT + 7200 },
+    guildes: [
+      { guilde: 10, score: 8000, parMinute: 12, a: PENDANT - 60 },
+      { guilde: 20, score: 9000, parMinute: 30, a: PENDANT - 60 },
+    ],
+    tours: [
+      { base: 1, type: 1, guilde: 10, ouvre: 0, atteignable: false, tag: null, croix: false, messages: [], decks: [] },
+      { base: 18, type: 2, guilde: 20, ouvre: 0, atteignable: true, tag: 3, croix: false, messages: [{ texte: 'à finir', auteur: 2 }], decks: [72, 73] },
+      { base: 22, type: 3, guilde: 20, ouvre: PENDANT + 600, atteignable: true, tag: null, croix: true, messages: [], decks: [74] },
+    ],
+    combats: [{ deck: 73, base: 18, enCours: true, attaquant: 2, t: PENDANT - 180 }],
+    marques: [{ deck: 72, joueurs: [2] }],
+  },
+  historique: {
+    scores: [
+      { guilde: 10, points: [{ t: DEBUT, score: 0, parMinute: 10, a: DEBUT }, { t: PENDANT - 60, score: 8000, parMinute: 12, a: PENDANT - 60 }] },
+      { guilde: 20, points: [{ t: DEBUT, score: 0, parMinute: 10, a: DEBUT }, { t: PENDANT - 60, score: 9000, parMinute: 30, a: PENDANT - 60 }] },
+    ],
+    tours: [
+      { base: 1, type: 1, etats: [{ t: DEBUT, guilde: 10, ouvre: 0, decks: [] }] },
+      { base: 18, type: 2, etats: [{ t: DEBUT, guilde: 20, ouvre: 0, decks: [72, 73] }] },
+      { base: 22, type: 3, etats: [{ t: DEBUT, guilde: 10, ouvre: 0, decks: [71] }, { t: PENDANT - 600, guilde: 20, ouvre: PENDANT + 600, decks: [74] }] },
+    ],
+    abattues: [],
+    prises: [{ t: PENDANT - 600, base: 22, guilde: 20, de: 10 }],
+    vues: [
+      { t: DEBUT, atteignables: [18], reperes: [{ base: 18, tag: 2, croix: false, messages: [] }] },
+      { t: PENDANT - 60, atteignables: [18, 22], reperes: [{ base: 18, tag: 3, croix: false, messages: [{ texte: 'à finir', auteur: 2 }] }, { base: 22, tag: null, croix: true, messages: [] }] },
+    ],
+    enCours: [
+      { deck: 72, base: 18, attaquant: 2, t: PENDANT - 1500, de: PENDANT - 1500, a: PENDANT - 900 },
+      { deck: 73, base: 18, attaquant: 2, t: PENDANT - 180, de: PENDANT - 180, a: null },
+    ],
+    marques: [
+      { deck: 73, joueur: 2, de: DEBUT, a: PENDANT - 900 },
+      { deck: 72, joueur: 2, de: PENDANT - 60, a: null },
+    ],
+  },
+});
+
+export function testRenduSiegeEnDirect() {
+  titre('rendu · Siège › Statistiques › Carte');
+  const d = s.direct;
+  const page = (x: SiegeReleve, vueDepart: 'direct' | 'ensemble', angleDepart: 'guilde' | 'membre' = 'guilde') =>
+    rendre(<Releves recos={RECOS} releves={{ ...releves(), sieges: [x] }} monsters={MONSTRES} maintenant={PENDANT} vueDepart={vueDepart} angleDepart={angleDepart} siegeDepart={x.matchId} />);
+  for (const [format, rendu] of [['ordinateur', () => page(enDirect(), 'direct')], ['téléphone', () => auTelephone(() => page(enDirect(), 'direct'))]] as const) {
+    const html = rendu();
+    const texte = texteVisible(html);
+    ok(/8\s012/.test(texte), `${format} : le score à l’heure (8 000 et 12 points par minute)`);
+    ok(texte.includes(d.parMinute('30')) && texte.includes(d.tours(2)), `${format} : les points par minute et les tours tenues de chaque guilde, QG à part`);
+    ok(texte.includes(d.duree(4, 0)), `${format} : le temps avant la fin prévue`);
+    ok(html.includes(d.frise) && html.includes('type="range"') && texte.includes('3:00:00'), `${format} : la frise, et le temps écoulé`);
+    ok((html.match(/data-tour=/g) ?? []).length === 3, `${format} : les tours sur la carte`);
+    const tour = boutons(html).find((b) => b.ariaLabel?.includes(d.tag(3)));
+    ok(!!tour?.ariaLabel?.includes(d.debout(2, 2)) && !!tour.ariaLabel.includes(d.message('à finir', 'Allié')) && tour.ariaLabel.includes(d.attaquable), `${format} : une tour se touche, et dit ses défenses, son tag, son message`);
+    ok(html.includes(`· ${d.croix}`) && texte.includes('10:00'), `${format} : une croix, et la minuterie d’une tour pas encore ouverte`);
+    ok(texte.includes(d.filtres.prises) && texte.includes('Les Autres prend'), `${format} : le journal et ses filtres, une prise de tour`);
+    ok(texte.includes(d.enCours(1)) && texte.includes(d.attaqueDepuis('Allié', d.duree(0, 2))), `${format} : nos combats en cours, qui et depuis quand`);
+    ok(texte.includes(d.marquees(1)) && texte.includes(d.marqueePar('Allié')) && texte.includes(d.restantes), `${format} : les défenses marquées, les attaques restantes`);
+  }
+  // La frise menée avant la prise : la page montre ce qu'elle montrait alors.
+  const x = enDirect();
+  const passe = (ongletDepart: 'carte' | 'defenses' | 'recap' = 'carte') =>
+    rendre(<SiegeEnDirect siege={x as SiegeAvecCarte} maGuilde={10} parCom2us={new Map()} maintenant={PENDANT} onJoueur={() => {}} ongletDepart={ongletDepart} tempsDepart={PENDANT - 1200} />);
+  const avant = passe();
+  ok(texteVisible(avant).includes('2:40:00') && avant.includes(d.tag(2)) && !avant.includes(d.tag(3)), 'une heure passée : les tags d’alors');
+  ok(
+    texteVisible(avant).includes(d.enCours(1)) && texteVisible(avant).includes(d.attaqueDepuis('Allié', d.duree(0, 5))) && texteVisible(avant).includes(d.marquees(1)) && texteVisible(avant).includes(d.restantes),
+    'les combats en cours d’alors, depuis quand, les défenses marquées, les attaques restantes'
+  );
+  const lecture = boutons(avant).find((b) => b.ariaLabel === d.rejouer);
+  ok(lecture?.desactive === false && [1, 30, 120, 600].every((n) => texteVisible(avant).includes(d.vitesse(n))), 'la lecture et ses vitesses, à côté de l’heure');
+  ok(!texteVisible(avant).includes('Les Autres prend'), 'le journal s’arrête à l’heure montrée');
+  ok(boutons(avant).find((b) => b.texte === d.revenirAuDirect)?.desactive === false && boutons(page(enDirect(), 'direct')).find((b) => b.texte === d.revenirAuDirect)?.desactive === true, '« Revenir au direct » : toujours là, désactivé au bout');
+  const defenses = texteVisible(passe('defenses'));
+  ok(defenses.includes(d.estDebout) && defenses.includes('Adversaire') && defenses.includes('Les Forgerons'), 'toutes les défenses, par guilde');
+  const recap = texteVisible(passe('recap'));
+  ok(recap.includes(d.colonnes.defVictoires) && recap.includes('Moi-même') && recap.includes('Adversaire') && recap.includes(d.toutesLesGuildes), 'le récapitulatif : chaque joueur, toutes guildes');
+
+  const bouton = (html: string) => boutons(html).find((b) => b.texte.trim() === s.vues.direct && b.presse !== null);
+  ok(bouton(page(enDirect(), 'ensemble'))?.desactive === false, 'un siège à la carte connue : l’onglet s’ouvre');
+  const sans = page(siege(true), 'direct');
+  ok(bouton(sans)?.desactive === true && bouton(sans)?.title === d.aucun, 'un siège sans carte : l’onglet reste affiché, désactivé, et dit pourquoi');
+  ok(!texteVisible(sans).includes(d.journal), 'et la page montre la vue d’ensemble');
+  ok(!texteVisible(page(enDirect(), 'direct', 'membre')).includes(d.journal), 'sous l’angle « Membre », pas de carte');
+  const fini = rendre(<Releves recos={RECOS} releves={{ ...releves(), sieges: [enDirect()] }} monsters={MONSTRES} maintenant={APRES} vueDepart="direct" siegeDepart={enDirect().matchId} />);
+  ok(texteVisible(fini).includes(d.journal) && texteVisible(fini).includes(d.revenirALaFin) && boutons(fini).some((b) => b.ariaLabel === d.rejouer && !b.desactive), 'un siège fini se rejoue');
+
+  const laTour = territoiresEnDirect(enDirect()).flatMap((t) => t.tours).find((t) => t.base === 18)!;
+  const fenetre = texteVisible(
+    rendre(<DefensesDeLaTour tour={laTour} siege={enDirect()} parCom2us={new Map()} maintenant={PENDANT} heure={() => '13:00'} duree={() => '2 min'} nom={(id) => (id === 2 ? 'Allié' : '?')} />)
+  );
+  ok(fenetre.includes(d.estDebout) && fenetre.includes(d.marqueePar('Allié')) && fenetre.includes(d.attaqueDepuis('Allié', '2 min')), 'la fenêtre d’une tour : chaque défense, son état, qui l’attaque ou l’a marquée');
+}
 
 export function testRenduSiegeStatistiquesSite() {
   titre('rendu · Siège › Statistiques — sur le site, et au chargement dans l’app');

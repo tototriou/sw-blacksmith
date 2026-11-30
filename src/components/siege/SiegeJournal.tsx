@@ -1,0 +1,112 @@
+// Le JOURNAL d'un siège, à côté de sa carte : ses combats et ses prises de tours, du
+// plus récent au plus ancien, jusqu'à l'heure montrée. Toucher une ligne mène la
+// frise à cette heure.
+
+import { memo, useCallback, useMemo, useState } from 'react';
+import { useTraduction } from '../../hooks/useLangue';
+import { evenementsDuSiege, filtrerEvenements, type EvenementDuSiege, type FiltreEvenements } from '../../lib/siegeEnDirect';
+import { carteDuSiege, couleurDePosition, guildeDe, maPosition, nomDuJoueur, tourDeBase, type InfoGuilde, type SiegeReleve } from '../../lib/siegeStatistiques';
+import { Bouton, Segmented, ZoneCliquable } from '../../ui';
+import { tempsEcoule } from './SiegeFrise';
+import { FOND_GUILDE } from './SiegeGraphes';
+
+// Ce que la liste montre d'abord, et ce que « voir plus » ajoute.
+export const EVENEMENTS_PAR_PAGE = 100;
+const FILTRES: FiltreEvenements[] = ['tous', 'gagnes', 'perdus', 'prises'];
+const SANS_REPLI: Map<number, InfoGuilde> = new Map();
+
+// Le nom d'une tour et de son territoire : « Rouge 9 ». Stable : les lignes sont
+// mémorisées.
+export function useNomCourtDeTour(siege: SiegeReleve) {
+  const s = useTraduction().siegeStats;
+  const carte = carteDuSiege(siege);
+  const mienne = maPosition(siege);
+  return useCallback(
+    (base: number) => {
+      const t = tourDeBase(base, carte);
+      const couleur = t && couleurDePosition(t.position, mienne, carte);
+      return t && couleur && t.numero !== null ? s.direct.tourCourte(s.couleursGuilde[couleur], t.numero === 'QG' ? s.qg : String(t.numero)) : s.base(base);
+    },
+    [s, carte, mienne]
+  );
+}
+
+const SiegeJournal = memo(function SiegeJournal({
+  siege,
+  debut,
+  jusqua,
+  onTemps,
+}: {
+  siege: SiegeReleve;
+  debut: number;
+  // L'heure montrée ; `null` : tout.
+  jusqua: number | null;
+  onTemps: (t: number) => void;
+}) {
+  const s = useTraduction().siegeStats;
+  const d = s.direct;
+  const [filtre, setFiltre] = useState<FiltreEvenements>('tous');
+  const [pages, setPages] = useState(1);
+  const tous = useMemo(() => evenementsDuSiege(siege), [siege]);
+  // La place de chacun dans le siège : sa clé, la même d'une heure à l'autre.
+  const rangs = useMemo(() => new Map(tous.map((e, i) => [e, i])), [tous]);
+  const filtres = useMemo(() => filtrerEvenements(tous, filtre).reverse(), [tous, filtre]);
+  const liste = useMemo(() => (jusqua === null ? filtres : filtres.filter((e) => e.t <= jusqua)), [filtres, jusqua]);
+  const visibles = liste.slice(0, pages * EVENEMENTS_PAR_PAGE);
+  const nomDeTour = useNomCourtDeTour(siege);
+  const choisir = (f: FiltreEvenements) => {
+    setFiltre(f);
+    setPages(1);
+  };
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="border-b border-border-soft px-3 py-2">
+        <Segmented<FiltreEvenements> size="lg" value={filtre} onChange={choisir} options={FILTRES.map((key) => ({ key, label: d.filtres[key] }))} />
+      </div>
+      {visibles.length === 0 ? (
+        <p className="px-4 py-3 text-sm text-ink-dim">{d.aucunEvenement}</p>
+      ) : (
+        <ol className="min-h-0 flex-1 divide-y divide-border-soft overflow-y-auto">
+          {visibles.map((e) => (
+            <Ligne key={rangs.get(e)} e={e} siege={siege} debut={debut} nomDeTour={nomDeTour} onTemps={onTemps} />
+          ))}
+          {liste.length > visibles.length && (
+            <li className="flex justify-center p-2">
+              <Bouton taille="sm" fond="vide" libelle={d.voirPlus(liste.length - visibles.length)} onClick={() => setPages((n) => n + 1)} />
+            </li>
+          )}
+        </ol>
+      )}
+    </div>
+  );
+});
+export default SiegeJournal;
+
+// ⚠️ Mémorisée : pendant la lecture, seules les nouvelles lignes se dessinent.
+const Ligne = memo(function Ligne({ e, siege, debut, nomDeTour, onTemps }: { e: EvenementDuSiege; siege: SiegeReleve; debut: number; nomDeTour: (base: number) => string; onTemps: (t: number) => void }) {
+  const s = useTraduction().siegeStats;
+  const d = s.direct;
+  const nom = (id: number) => nomDuJoueur(siege, id) || s.joueurInconnu;
+  const guilde = guildeDe(siege, e.genre === 'prise' ? e.guilde : e.combat.guildeAttaquante, SANS_REPLI);
+  const ou = e.genre === 'prise' ? nomDeTour(e.base) : e.combat.base === null ? null : nomDeTour(e.combat.base);
+  let texte: string;
+  let ton: string;
+  if (e.genre === 'prise') {
+    texte = d.prise(guilde?.nom ?? s.guildeInconnue, ou ?? '');
+    ton = 'text-warn font-semibold';
+  } else {
+    const x = e.combat;
+    texte =
+      x.victoire === true ? d.gagne(nom(x.attaquant), nom(x.defenseur), ou) : x.victoire === false ? d.perd(nom(x.attaquant), nom(x.defenseur), ou) : d.affronte(nom(x.attaquant), nom(x.defenseur), ou);
+    ton = x.victoire === true ? 'text-good' : x.victoire === false ? 'text-bad' : 'text-ink-dim';
+  }
+  return (
+    <li>
+      <ZoneCliquable onClick={() => onTemps(e.t)} className="flex w-full min-w-0 items-baseline gap-2 px-3 py-1.5 text-left text-sm hoverable:bg-panel2">
+        <span className="w-14 flex-none text-right font-mono text-xs tabular-nums text-ink-dim">{tempsEcoule(e.t - debut)}</span>
+        <span className={`h-2 w-2 flex-none rounded-full ${guilde ? FOND_GUILDE[guilde.couleur] : 'bg-border'}`} title={guilde?.nom} />
+        <span className={`min-w-0 break-words ${ton}`}>{texte}</span>
+      </ZoneCliquable>
+    </li>
+  );
+});

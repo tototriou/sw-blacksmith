@@ -73,7 +73,8 @@ tant qu'elle est ouverte. Pas de panneau « Options » : aucune action de page (
   défenses contre les attaques de toutes ; les équipes jouées et les défenses les plus dures à battre ne
   comptent que NOS attaques (testé sur un siège à trois guildes).
 - **Deux angles, chacun en deux vues** (deux `Segmented`) : **Guilde** ou **Membre** ; puis
-  **Vue d'ensemble** (chiffres et graphes) ou **Détail** (combats et défenses, filtrables). La
+  **Vue d'ensemble** (chiffres et graphes) ou **Détail** (combats et défenses, filtrables). Un siège
+  dont la carte a été vue en a une troisième, **Carte** (plus bas). La
   vue d'ensemble de la guilde s'ouvre par défaut ; un nom cliqué ouvre la vue d'ensemble du
   membre.
   - **Guilde › Vue d'ensemble** ([SiegeVueEnsemble.tsx](src/components/siege/SiegeVueEnsemble.tsx)) :
@@ -240,6 +241,8 @@ tant qu'elle est ouverte. Pas de panneau « Options » : aucune action de page (
     côté droit de l'écran (un siège relevé, ma guilde en place 3) ;
   - **tournoi** : rangs 1 à 12 → 1, 2, 3, 4, 6, 7, 8, 5, 9, 11, 12, 10. Cinq relevés sur le journal des
     combats, les autres sur l'ordre des tours d'un siège de tournoi publié.
+  - Les numéros des deux cartes s'accordent avec leurs chemins et les tours que le jeu dit
+    atteignables ([statistiques-carte.md](statistiques-carte.md)).
 - **Un combat** : en tête l'heure, la base si elle est connue et le résultat ; les trois monstres de
   l'attaque **face** aux trois de la défense (portraits, dans l'ordre du jeu) ; qui contre qui,
   **un joueur adverse suivi du nom de sa guilde à sa couleur** (`guildeDe` : sa place dans ce
@@ -446,6 +449,11 @@ et **88 combats de ma guilde sur 88** y sont nommés, sans le journal.
 - **Les attaques qui restent** à un membre (`manquees`) comptent ses monstres utilisés sur la carte
   (trois au plus par attaque) : une attaque en cours, ou pas encore nommée, est faite.
 - **Vérifié par rejeu** des deux sièges, carte après carte : aucun combat faux ni en double.
+
+### L'onglet « Carte »
+
+Un siège suivi en direct, ou rejoué, sur sa carte : sa fiche est
+[statistiques-carte.md](statistiques-carte.md).
 
 ### ⚠️ Le sens des codes du jeu
 

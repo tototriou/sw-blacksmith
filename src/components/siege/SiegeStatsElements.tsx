@@ -74,7 +74,7 @@ const FORMES: Record<CouleurGuilde, (trait: string) => ReactNode> = {
 };
 // `territoire` : par défaut celui de la guilde `couleur` (l'emblème d'une guilde).
 // `numero` : le numéro de la tour, ou le libellé du QG dans la langue de l'interface.
-export function EcussonTour({ couleur, territoire = couleur, numero, taille = 20 }: { couleur: CouleurGuilde; territoire?: CouleurGuilde; numero: number | string; taille?: number }) {
+export function EcussonTour({ couleur, territoire = couleur, numero, taille = 20 }: { couleur: CouleurGuilde; territoire?: CouleurGuilde; numero: number | string; taille?: number | string }) {
   return (
     <svg width={taille} height={taille} viewBox="0 0 20 20" aria-hidden="true" className="flex-none">
       <g fill="rgb(var(--forge-bg))" strokeWidth={2}>
