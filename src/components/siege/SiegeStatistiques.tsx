@@ -27,11 +27,13 @@ import {
   bilanParJoueur,
   combatsDeLaGuilde,
   combatsParSiege,
+  carteDuSiege,
   couleurDePosition,
   maPosition,
   guildeDe,
   guildesDesSieges,
   tourDeBase,
+  type CarteSiege,
   type InfoGuilde,
   DEFENSES_PAR_PAGE,
   pageDe,
@@ -604,7 +606,7 @@ const CarteCombat = memo(function CarteCombat({
     <div className={CARTE}>
       <div className="flex items-center gap-2 text-xs text-ink-dim">
         <span className="font-mono">{formatDateHeure(x.t * 1000, langue, { hour: '2-digit', minute: '2-digit' })}</span>
-        {x.base !== null && <Tour base={x.base} mienne={maPosition(siege)} />}
+        {x.base !== null && <Tour base={x.base} mienne={maPosition(siege)} carte={carteDuSiege(siege)} tenue={guildeDe(siege, x.guildeDefense, guildes)} />}
         <span className="ml-auto">
           <Resultat victoire={x.victoire} />
         </span>
@@ -669,29 +671,32 @@ function NomJoueur({ nom, guilde }: { nom: string; guilde: InfoGuilde | null }) 
 }
 
 // La base d'un combat comme la carte du jeu la montre (`tourDeBase`) :
-// l'écusson de la tour — forme et contour du territoire, numéro ou « QG » ; le
-// détail et le numéro de base de la carte en infobulle et pour un lecteur
-// d'écran. Un rang dont le numéro n'est pas relevé : la couleur du territoire
-// et « Base n ». Une base hors des territoires connus : « Base n ». La couleur
-// du territoire se lit depuis ma place dans le siège (`mienne`) : le mien est
-// toujours bleu.
-function Tour({ base, mienne }: { base: number; mienne: number | null }) {
+// l'écusson de la tour — la forme du territoire, la couleur de la guilde qui la
+// tient (`tenue`), numéro ou « QG » ; le détail et le numéro de base de la carte
+// en infobulle et pour un lecteur d'écran. ⚠️ Au moment d'un combat, une tour est
+// tenue par la guilde qui la DÉFEND. Un rang dont le numéro n'est pas relevé : la
+// couleur et « Base n ». Une base hors des territoires connus : « Base n ». Le
+// territoire se lit depuis ma place dans le siège (`mienne`) ; le numéro, de la
+// carte (`carte` : saison ou tournoi).
+function Tour({ base, mienne, carte, tenue }: { base: number; mienne: number | null; carte: CarteSiege | null; tenue: InfoGuilde | null }) {
   const s = useTraduction().siegeStats;
-  const t = tourDeBase(base);
-  const couleur = t && couleurDePosition(t.position, mienne);
-  if (!t || !couleur) return <span>{s.base(base)}</span>;
+  const t = tourDeBase(base, carte);
+  const territoire = t && couleurDePosition(t.position, mienne, carte);
+  if (!t || !territoire) return <span>{s.base(base)}</span>;
+  const couleur = tenue?.couleur ?? territoire;
+  const prise = couleur === territoire ? undefined : tenue?.nom;
   if (t.numero === null)
     return (
-      <span className="inline-flex items-center gap-1" title={s.tourDetail(s.base(base), s.couleursGuilde[couleur], base)}>
+      <span className="inline-flex items-center gap-1" title={s.tourDetail(s.base(base), s.couleursGuilde[territoire], base, prise)}>
         <span className={`h-2 w-2 flex-none rounded-sm ${FOND_GUILDE[couleur]}`} aria-hidden="true" />
         {s.base(base)}
       </span>
     );
   const nom = t.numero === 'QG' ? s.qg : s.tour(t.numero);
-  const detail = s.tourDetail(nom, s.couleursGuilde[couleur], base);
+  const detail = s.tourDetail(nom, s.couleursGuilde[territoire], base, prise);
   return (
     <span className="inline-flex items-center" title={detail} role="img" aria-label={detail}>
-      <EcussonTour couleur={couleur} numero={t.numero === 'QG' ? s.qg : t.numero} />
+      <EcussonTour couleur={couleur} territoire={territoire} numero={t.numero === 'QG' ? s.qg : t.numero} />
     </span>
   );
 }

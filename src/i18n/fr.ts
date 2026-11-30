@@ -954,7 +954,8 @@ export const fr = {
     tour: (n: number) => `Tour ${n}`,
     qg: 'QG',
     couleursGuilde: { bleue: 'bleu', rouge: 'rouge', jaune: 'jaune' },
-    tourDetail: (tour: string, couleur: string, base: number) => `${tour} du territoire ${couleur} (base ${base} de la carte)`,
+    // `tenue` : la guilde qui tient la tour, quand ce n'est pas celle du territoire.
+    tourDetail: (tour: string, couleur: string, base: number, tenue?: string) => `${tour} du territoire ${couleur}${tenue ? `, tenue par ${tenue}` : ''} (base ${base} de la carte)`,
     victoire: 'Victoire',
     defaite: 'Défaite',
     resultatInconnu: 'Résultat inconnu',

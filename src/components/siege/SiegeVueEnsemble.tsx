@@ -30,6 +30,7 @@ import {
   equipesJouees,
   equipesQuiNousBattent,
   TOUS_LES_SIEGES,
+  carteDuSiege,
   couleurDeGuilde,
   maPosition,
   type CouleurGuilde,
@@ -94,7 +95,7 @@ export default function SiegeVueEnsemble({
   const ordre = [...siege.guildes].sort((a, b) => Number(b.mienne) - Number(a.mienne) || (a.position ?? 9) - (b.position ?? 9));
   const couleurDe = (guilde: number): CouleurGuilde => {
     const i = ordre.findIndex((g) => g.id === guilde);
-    return i < 0 ? 'bleue' : couleurDeGuilde(ordre[i], i, maPosition(siege));
+    return i < 0 ? 'bleue' : couleurDeGuilde(ordre[i], i, maPosition(siege), carteDuSiege(siege));
   };
   return (
     <div className="flex flex-col gap-4">

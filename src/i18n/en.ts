@@ -910,7 +910,7 @@ export const en: Dictionnaire = {
     tour: (n: number) => `Tower ${n}`,
     qg: 'HQ',
     couleursGuilde: { bleue: 'blue', rouge: 'red', jaune: 'yellow' },
-    tourDetail: (tour: string, couleur: string, base: number) => `${tour} of the ${couleur} territory (map base ${base})`,
+    tourDetail: (tour: string, couleur: string, base: number, tenue?: string) => `${tour} of the ${couleur} territory${tenue ? `, held by ${tenue}` : ''} (map base ${base})`,
     victoire: 'Win',
     defaite: 'Loss',
     resultatInconnu: 'Unknown result',
