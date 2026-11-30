@@ -30,7 +30,9 @@ ouverte : l'onglet attend la validation de Thomas.
 
 1. `git fetch origin && git switch feat/siege-direct`, puis `npm ci`.
 2. ⚠️ Les relevés ne sont pas dans le dépôt : il faut le dossier `SWBlacksmith` de SW Exporter, dans
-   le dossier d'exports que lit l'application. Sans lui, aucun siège à rejouer.
+   le dossier d'exports que lit l'application. Sans lui, aucun siège à rejouer. SW Exporter n'est pas
+   nécessaire : le dossier se choisit dans Réglages › Application. Sur la machine de reprise, un dossier
+   `reprise` ignoré par Git, à la racine, le porte avec son mode d'emploi.
 3. `npm run bureau`, puis `#/siege/statistiques` › **Carte**. ⚠️ Après une mise à jour du code, fermer
    toute l'application avant de la relancer : le processus principal lit les sièges, un simple
    rechargement de la page garde l'ancien.
