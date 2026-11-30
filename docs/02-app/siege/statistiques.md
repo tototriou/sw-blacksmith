@@ -62,9 +62,9 @@ tant qu'elle est ouverte. Pas de panneau « Options » : aucune action de page (
     maximum) ;
   - **le face-à-face** avec chaque AUTRE guilde : **nos attaques sur elle** et **les siennes sur
     nous**, chacune en barre — gagnées pleines, perdues pâles — à la couleur de la guilde qui
-    attaque, les deux à la même échelle ; le compte et le taux à côté. ⚠️ Le journal ne montre
-    que les combats qui nous concernent : ceux entre les deux autres guildes ne s'y comptent pas
-    (la page le dit) ; score, attaques faites et monstres viennent de la carte, pour tout le
+    attaque, les deux à la même échelle ; le compte et le taux à côté. ⚠️ Il ne
+    compte que les combats entre NOUS et elle : ceux entre les deux autres guildes, que le résumé
+    donne aussi, n'y sont pas ; score, attaques faites et monstres viennent de la carte, pour tout le
     siège. Les deux cadres, côte à côte, sont **alignés et de même hauteur** (`Bloc aligne` :
     titres, aide et cadres sur les rangées de la grille) — l'aide du face-à-face ne décale pas
     son cadre.
@@ -127,8 +127,8 @@ tant qu'elle est ouverte. Pas de panneau « Options » : aucune action de page (
       guilde a perdu le plus d'attaques ; la barre, « nos attaques perdues contre elle ») — les
       trois portraits, la barre, combats et taux. ⚠️ **Toujours des équipes, jamais
       un monstre seul** : en siège, c'est l'équipe de trois qui se joue et se bat, un monstre isolé
-      ne dit rien. Une équipe = ses trois monstres, quel que soit leur ordre (le leader n'est pas
-      distingué : rien dans les données n'établit quelle place le porte), montrée dans l'ordre le
+      ne dit rien. Une équipe = ses trois monstres, quel que soit leur ordre (le leader ne
+      fait pas une autre équipe), montrée dans l'ordre le
       plus vu ;
     - **le score de la guilde par siège** (`historiqueDesSieges`), dès deux sièges relevés ;
       sans infobulle (date, score et rang sont écrits sur la ligne).
@@ -289,13 +289,11 @@ tant qu'elle est ouverte. Pas de panneau « Options » : aucune action de page (
     - **connecté** : une recommandation d'un salon se publie ensuite depuis la page
       Recommandations. L'ajout est une modification de la copie locale (état « modifiée »),
       **jamais publiée d'office**.
-  - ⚠️ **SUPPOSÉ : le premier monstre d'une équipe du journal est son leader.** Le deck garde
-    l'ordre du combat, et le slot 0 d'un deck porte le lead ; rien dans les données relevées ne
-    l'établit (« Une équipe = ses trois monstres », plus haut). La fenêtre dit de vérifier le
-    leader. Si c'est faux, une offense déjà recommandée avec un autre chef ne se reconnaît pas :
-    elle fait un deck de plus, sans rien perdre. Un relevé en jeu le tranchera : sur un combat dont
-    le leader de l'attaque n'est pas le premier monstre affiché par la carte, comparer la carte à
-    l'écran du jeu.
+  - ⚠️ **Le premier monstre d'une équipe du journal est son leader.** Le deck garde l'ordre du
+    combat, et le slot 0 d'un deck porte le lead. Établi : le `leader_unit` des replays relevés est
+    le premier monstre de l'équipe au journal du même combat (10 sur 10), et au replay (22 sur 22).
+    Une offense déjà recommandée avec un autre leader ne se reconnaît pas : elle fait un deck de
+    plus, sans rien perdre.
   **Une défense** : ses trois monstres, son joueur, ses combats gagnés sur les combats
   subis, son WR. ⚠️ Côté défense, la page dit **gagnés** ou **perdus**, jamais « tenus ». Des monstres jamais montrés par le jeu : « monstres non vus en jeu » (une équipe
   inconnue dans un combat : « ? »).

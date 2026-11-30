@@ -1278,10 +1278,11 @@ export function historiqueDesSieges(r: RelevesSiege) {
 // ── Le comparatif des guildes d'un siège ────────────────────────────────
 
 // Une colonne par guilde du siège (ma guilde d'abord, puis l'ordre de la
-// carte). ⚠️ Ce que le journal montre d'une AUTRE guilde, ce sont ses combats
-// contre NOUS : ses victoires et défaites se comptent sur eux (`contreNous`) ;
-// ses attaques faites, son score et ses monstres viennent de la carte, pour
-// tout le siège.
+// carte). ⚠️ Le face-à-face est entre NOUS et chaque autre guilde : les victoires
+// et défaites d'une autre guilde se comptent sur ses combats contre nous
+// (`contreNous`), pas sur ceux contre la troisième, que le résumé donne aussi. Ses
+// attaques faites, son score et ses monstres viennent de la carte, pour tout le
+// siège.
 export interface ColonneComparatif {
   guilde: GuildeSiege;
   couleur: CouleurGuilde;

@@ -8,13 +8,11 @@
 //    (docs/02-app/compte/feat-equipes.md, « Ajouter à une recommandation »).
 // Calcul pur.
 //
-// ⚠️ **SUPPOSÉ : le premier monstre d'une équipe du journal est son leader.**
-// Le deck garde l'ordre du combat (`view_battle_deck_info`), et le slot 0 d'un
-// deck porte le lead — mais rien dans les données relevées n'établit quelle
-// place du journal porte le leader (statistiques.md). La fenêtre d'ajout le
-// dit. Si l'hypothèse est fausse, une offense déjà recommandée avec un autre
-// chef ne se reconnaît pas (`cleEquipe`) : elle fait un deck de plus, sans
-// rien perdre. (Une équipe de Mes équipes, elle, connaît son leader.)
+// ⚠️ **Le premier monstre d'une équipe du journal est son leader** : le deck
+// garde l'ordre du combat (`view_battle_deck_info`), et le slot 0 d'un deck
+// porte le lead. Établi sur les replays (statistiques.md). Une offense déjà
+// recommandée avec un autre leader ne se reconnaît pas (`cleEquipe`) : elle fait
+// un deck de plus. (Une équipe de Mes équipes connaît aussi son leader.)
 //
 // ⚠️ **Pas de doublon.** Une offense déjà dans la recommandation (même équipe,
 // au sens de `cleEquipe`) n'y fait pas un second deck : la défense s'ajoute à
