@@ -359,6 +359,12 @@ export function testRenduSiegeStatistiques() {
     sansMonstres.length === 1 && sansMonstres[0].desactive && sansMonstres[0].title === `${a.bouton} — ${a.raisons.monstresInconnus}`,
     'ajout à une recommandation : un monstre du combat absent des données, désactivé — un deck ne se compose que de monstres connus'
   );
+  // Un siège en cours : un combat vu par la carte seule, à l'attaquant inconnu.
+  const anonyme = { ...siege(true), resultat: null, fin: APRES + 1_000, attaques: [...siege(true).attaques, { ...siege(true).attaques[1], attaquant: 0 }] };
+  const rendreSieges = (x: SiegeReleve) => texteVisible(rendre(<Releves recos={RECOS} releves={{ ...releves(), sieges: [x] }} monsters={MONSTRES} maintenant={APRES} siegeDepart={UN} />));
+  ok(rendreSieges(anonyme).includes(s.sansAttaquant(1)), 'siège en cours : la page dit le combat dont l’attaquant est encore inconnu');
+  ok(!rendreSieges({ ...anonyme, attaques: siege(true).attaques }).includes(s.sansAttaquant(1)), 'tous les attaquants connus : rien à dire');
+  ok(!rendreSieges({ ...anonyme, fin: APRES - 1_000 }).includes(s.sansAttaquant(1)), 'siège fini : rien à dire');
   const sansResume = rendre(<Releves recos={RECOS} releves={releves(false)} monsters={MONSTRES} maintenant={APRES} vueDepart="detail" siegeDepart={UN} />);
   ok(texteVisible(sansResume).includes(s.manques.resume), 'le journal des combats jamais ouvert : la page le dit');
   ok(sansResume.includes(s.monstresInconnus), 'et les monstres utilisés restent inconnus, pas zéro');

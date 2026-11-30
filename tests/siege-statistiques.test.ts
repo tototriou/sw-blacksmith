@@ -19,6 +19,7 @@ import {
   bilanParJoueur,
   combatsParSiege,
   carteDuSiege,
+  combatsSansAttaquant,
   couleurDeGuilde,
   couleurDePosition,
   comparatifDesGuildes,
@@ -279,6 +280,128 @@ export function testSiegeStatistiquesParticipation() {
   egal(manquesDuSiege(s, 10_500), [], 'plus rien ne manque');
   const ailleurs = vue('GetGuildSiegeParticipationInfo', 10_300, { participation_info: { guild_id: NOUS, siege_id: 1, match_id: 1 }, defense_deck_list: [{ deck_id: 99, wizard_id: MOI }] });
   egal(releverSieges(MOI, [sansDefenses, ailleurs]).sieges.find((x) => x.matchId === M)?.defenses, [], 'celles d’un autre match ne s’y mêlent pas');
+}
+
+// Une carte du siège : les compteurs [gagnés, perdus] de chaque deck, et les
+// défenses abattues. Deux guildes, ou trois.
+const TIERCE = 503;
+const TIERS1 = 3001;
+const carteDirecte = (
+  t: number,
+  decks: Record<number, { joueur: number; gagnes?: number; perdus?: number; base?: number }>,
+  o: { abattues?: Record<string, unknown>[]; trois?: boolean; utilises?: Record<number, number>; tenue?: { guilde: number; bati: number }; type?: number } = {}
+) =>
+  vue('GetGuildSiegeMatchupInfo', t, {
+    match_info: { siege_id: 7, match_id: 70, match_start_time: 1_000, match_finish_time: 90_000, ...(o.type ? { match_type: o.type } : {}) },
+    setup_values: { max_attack_unit_count: 30 },
+    guild_list: [...guildes(7, 70, [1, 1]), ...(o.trois ? [{ siege_id: 7, match_id: 70, guild_id: TIERCE, guild_name: 'Tiers', pos_id: 3 }] : [])],
+    wizard_info_list: [...joueurs, ...(o.trois ? [{ wizard_id: TIERS1, wizard_name: 'Tiers 1', guild_id: TIERCE }] : [])],
+    base_list: [{ base_number: 12, base_type: 2, ...(o.tenue ? { guild_id: o.tenue.guilde, construct_time: o.tenue.bati } : {}) }, { base_number: 16, base_type: 3 }],
+    defense_deck_list: Object.entries(decks).map(([deck, d]) => ({ deck_id: Number(deck), wizard_id: d.joueur, win_count: d.gagnes ?? 0, lose_count: d.perdus ?? 0, draw_count: 0 })),
+    defense_deck_assign_list: Object.entries(decks).flatMap(([deck, d]) => (d.base ? [{ deck_id: Number(deck), base_number: d.base, status: 1 }] : [])),
+    defense_deck_status_list: o.abattues ?? [],
+    used_unit_count_list: Object.entries(o.utilises ?? {}).map(([w, n]) => ({ wizard_id: Number(w), used_unit_count: n })),
+  });
+const resumeDirect = (t: number, ...lignes: Record<string, unknown>[][]) =>
+  vue('getGuildSiegeMatchBattleLogSummary_v2', t, { guild_list: guildes(7, 70, [1, 1]), wizard_info_list: joueurs, wizard_battle_log_list: lignes.flat(), max_attack_unit_count: 30, used_unit_count_list: [] });
+const abattue = (t: number, deck: number, base: number, attaquant: number, gAtt: number, gDef: number, status = 3) => ({
+  base_number: base, deck_id: deck, status, attack_wizard_id: attaquant, attack_guild_id: gAtt, defense_guild_id: gDef, battle_start_time: t,
+});
+const unites = (t: number, deck: number, ids: number[]) =>
+  vue('GetGuildSiegeBaseDefenseUnitList', t, { defense_unit_list: ids.map((m, i) => ({ deck_id: deck, pos_id: i + 1, unit_info: { unit_master_id: m } })) });
+
+export function testSiegeStatistiquesDirect() {
+  titre('siège · statistiques — le direct : les combats vus par la suite des cartes');
+  const lire = (evs: EvenementGuilde[]) => releverSieges(MOI, evs).sieges[0];
+  const court = (s: ReturnType<typeof lire>) => s.attaques.map((x) => [x.t, x.attaquant, x.guildeAttaquante, x.defenseur, x.victoire, x.base]);
+  const deck = { 72: { joueur: ENNEMI, base: 12 }, 73: { joueur: ENNEMI2, base: 16 } };
+
+  // La valeur d'un compteur ne compte pas, sa variation oui.
+  egal(lire([carteDirecte(2_000, { 72: { joueur: ENNEMI, gagnes: 5, perdus: 9 } })]).attaques, [], 'la première carte n’est pas une liste de combats : les compteurs d’un deck ne partent pas de zéro (tournoi relevé : 170 decks)');
+  const perdue = lire([carteDirecte(2_000, deck), carteDirecte(2_030, { ...deck, 72: { ...deck[72], gagnes: 1 } })]);
+  egal(court(perdue), [[2_030, 0, NOUS, ENNEMI, false, 12]], 'un compteur « gagné » qui monte : une attaque perdue contre cette défense, sa base, l’attaquant inconnu — à deux guildes, il est de l’autre');
+  egal(combatsSansAttaquant(perdue), 1, 'compté parmi les combats sans attaquant');
+  egal(perdue.attaques[0].tour, 5, 'sa tour, d’après le type de la base');
+  egal(lire([carteDirecte(2_000, { 72: { joueur: ENNEMI, gagnes: 3 } }), carteDirecte(2_030, { 72: { joueur: ENNEMI, perdus: 1 } })]).attaques, [], 'des compteurs remis à zéro par leur joueur ne sont pas des combats');
+  egal(court(lire([carteDirecte(2_000, deck, { trois: true }), carteDirecte(2_030, { ...deck, 72: { ...deck[72], gagnes: 1 } }, { trois: true })])), [[2_030, 0, 0, ENNEMI, false, 12]], 'à trois guildes, la guilde de l’attaquant est inconnue aussi : rien ne la dit');
+
+  // Une défense abattue : l'attaquant, la base et l'heure exacte.
+  const prise = [abattue(2_011, 72, 12, MOI, NOUS, EUX)];
+  const gagnee = [carteDirecte(2_000, deck), unites(2_005, 72, [21, 22, 23]), carteDirecte(2_030, { ...deck, 72: { ...deck[72], perdus: 1 } }, { abattues: prise })];
+  const sGagnee = lire(gagnee);
+  egal(court(sGagnee), [[2_011, MOI, NOUS, ENNEMI, true, 12]], 'une défense abattue (statut 3) et sa variation : UN combat, à son heure exacte, son attaquant nommé');
+  egal(sGagnee.attaques[0].monstres, { attaque: [], defense: [21, 22, 23] }, 'les monstres de la défense, connus par son deck ; ceux de l’attaque restent inconnus');
+  egal(lire([carteDirecte(2_000, deck), carteDirecte(2_030, deck, { abattues: [abattue(2_011, 72, 12, MOI, NOUS, EUX, 2)] })]).attaques, [], 'un combat en cours (statut 2) n’est pas encore un combat');
+  egal(court(lire([...gagnee, carteDirecte(2_060, { 73: deck[73] })])).length, 1, 'une défense qui quitte la carte (tour prise) : son combat reste');
+
+  // Un combat vu EN COURS (statut 2) puis fini : son attaquant est connu.
+  const statut2 = [abattue(2_003, 72, 12, ALLIE, NOUS, EUX, 2)];
+  const defaite = [carteDirecte(2_000, deck, { trois: true, abattues: statut2 }), carteDirecte(2_030, { ...deck, 72: { ...deck[72], gagnes: 1 } }, { trois: true })];
+  egal(court(lire(defaite)), [[2_030, ALLIE, NOUS, ENNEMI, false, 12]], 'une défaite vue en cours : son attaquant et sa guilde, même à trois guildes');
+  egal(court(lire([...defaite, resumeDirect(2_040, combat(ALLIE, NOUS, ENNEMI, EUX, 2_022, false))])), [[2_022, ALLIE, NOUS, ENNEMI, false, 12]], 'le résumé ouvert ensuite : le même combat, à son heure exacte');
+  egal(
+    lire([carteDirecte(2_000, deck, { trois: true, abattues: statut2 }), carteDirecte(2_030, { ...deck, 72: { ...deck[72], gagnes: 1, perdus: 1 } }, { trois: true })]).attaques.map((x) => x.attaquant),
+    [0, 0],
+    'deux combats finis sur la même défense : on ne sait pas lequel était en cours'
+  );
+  egal(
+    court(lire([carteDirecte(2_000, deck, { trois: true, abattues: statut2 }), carteDirecte(2_030, deck, { trois: true }), carteDirecte(2_060, { ...deck, 72: { ...deck[72], gagnes: 1 } }, { trois: true })])).map((x) => x[1]),
+    [0],
+    'un combat qui n’est plus en cours sur la carte d’avant ne nomme pas le suivant'
+  );
+
+  // ⚠️ La victoire qui PREND une tour : ses défenses quittent la carte, jamais en
+  // statut 3 (relevé : 40 victoires sur 241).
+  const tour = (guilde: number, bati: number) => ({ trois: true, type: 1, tenue: { guilde, bati } });
+  const sansBase = { 72: { joueur: ENNEMI, perdus: 1 }, 73: deck[73] };
+  const tourPrise = [carteDirecte(2_000, deck, { ...tour(EUX, 1_000), abattues: statut2 }), carteDirecte(2_030, sansBase, tour(NOUS, 2_029 + 3_600))];
+  egal(court(lire(tourPrise)), [[2_029, ALLIE, NOUS, ENNEMI, true, 12]], 'une tour prise : l’attaquant vu en cours, la base d’avant, et l’heure exacte (la protection d’une heure en moins)');
+  egal(court(lire([...tourPrise, resumeDirect(2_040, combat(ALLIE, NOUS, ENNEMI, EUX, 2_029, true))])).length, 1, 'le résumé ouvert ensuite ne la double pas');
+  egal(
+    court(lire([carteDirecte(2_000, deck, tour(EUX, 1_000)), carteDirecte(2_030, sansBase, tour(TIERCE, 2_029 + 3_600))])),
+    [[2_029, 0, TIERCE, ENNEMI, true, 12]],
+    'une tour prise sans combat vu en cours : l’attaquant inconnu, sa guilde est celle qui tient la tour'
+  );
+
+  // Le journal, ouvert après : le même combat, jamais deux.
+  const apres = lire([...gagnee, resumeDirect(2_040, combat(MOI, NOUS, ENNEMI, EUX, 2_011, true))]);
+  egal(court(apres), [[2_011, MOI, NOUS, ENNEMI, true, 12]], 'le résumé ouvert ensuite : le même combat, complété par la carte (base)');
+  egal(apres.attaques[0].monstres?.defense, [21, 22, 23], 'et par les monstres de sa défense');
+  const nomme = lire([carteDirecte(2_000, deck), carteDirecte(2_030, { ...deck, 72: { ...deck[72], gagnes: 1 } }), resumeDirect(2_040, combat(ALLIE, NOUS, ENNEMI, EUX, 2_022, false))]);
+  egal([court(nomme), combatsSansAttaquant(nomme)], [[[2_022, ALLIE, NOUS, ENNEMI, false, 12]], 0], 'une défaite anonyme, nommée par le résumé ouvert ensuite, à son heure exacte');
+  const suite = lire([carteDirecte(2_000, deck), resumeDirect(2_040, combat(ALLIE, NOUS, ENNEMI, EUX, 2_022, false)), carteDirecte(2_050, { ...deck, 72: { ...deck[72], gagnes: 2 } })]);
+  egal(court(suite).map((x) => x[1]), [ALLIE, 0], 'un résumé entre deux cartes : le combat qu’il donne, et le seul qu’il n’a pas');
+  egal(court(lire([resumeDirect(2_040, combat(ALLIE, NOUS, ENNEMI, EUX, 1_500, false)), carteDirecte(2_030, deck, { abattues: [abattue(1_800, 72, 12, MOI, NOUS, EUX)] })])).length, 1, 'avant le résumé, il dit TOUT : la carte n’y ajoute aucun combat');
+  const deux = lire([
+    carteDirecte(2_000, deck),
+    carteDirecte(2_030, { ...deck, 72: { ...deck[72], gagnes: 1 }, 74: { joueur: ENNEMI, base: 16 } }),
+    carteDirecte(2_060, { ...deck, 72: { ...deck[72], gagnes: 2 }, 74: { joueur: ENNEMI, base: 16, gagnes: 1 } }),
+    resumeDirect(2_070, combat(ALLIE, NOUS, ENNEMI, EUX, 2_020, false), combat(ALLIE, NOUS, ENNEMI, EUX, 2_040, false), combat(MOI, NOUS, ENNEMI, EUX, 2_050, false)),
+  ]);
+  egal(deux.attaques.map((x) => [x.t, x.base === null]), [[2_020, false], [2_040, true], [2_050, false]], 'deux défenses du même joueur attaquées entre deux cartes : le premier combat ne prend la base d’aucune (on ne sait pas laquelle) ; le dernier, seul restant, la sienne');
+
+  // Un journal détaillé ouvert après le résumé.
+  const detail = vue('GetGuildSiegeBattleLogByWizardId', 2_300, {
+    log_list: [{ battle_log_list: [{ log_id: 5, siege_id: 7, match_id: 70, log_type: 1, wizard_id: MOI, guild_id: NOUS, opp_wizard_id: ENNEMI, opp_guild_id: EUX, win_lose: 1, log_timestamp: 2_200, base_number: 12, view_battle_deck_info: [[1, 2, 3], [4, 5, 6]] }] }],
+  });
+  egal(court(lire([carteDirecte(2_000, deck), resumeDirect(2_040, combat(ALLIE, NOUS, ENNEMI, EUX, 1_500, false)), detail])).map((x) => x[0]), [1_500, 2_200], 'un combat du journal détaillé que le résumé, plus ancien, n’a pas : compté');
+
+  // Un combat regardé en cours.
+  const regarde = (t: number) =>
+    ({ ...vue('GetGuildSiegeAttackUnitListInBattle', t, { guildsiege_attack_unit_list: [{ wizard_id: ALLIE, unit_list: [{ pos_id: 2, unit_master_id: 12 }, { pos_id: 1, unit_master_id: 11 }, { pos_id: 3, unit_master_id: 13 }] }] }, { base_number: 12, deck_id: 72 }) });
+  const enCours = lire([carteDirecte(2_000, deck), regarde(2_005), regarde(2_008), carteDirecte(2_030, { ...deck, 72: { ...deck[72], gagnes: 1 } })]);
+  egal([court(enCours), enCours.attaques[0].monstres?.attaque], [[[2_030, ALLIE, NOUS, ENNEMI, false, 12]], [11, 12, 13]], 'un allié regardé en plein combat : la défaite vue par la carte est la sienne, avec ses monstres (leader en tête)');
+  const tard = lire([carteDirecte(2_000, deck), regarde(2_005), carteDirecte(3_500, { ...deck, 72: { ...deck[72], gagnes: 1 } })]);
+  egal(court(tard)[0][1], 0, 'trop tard pour être ce combat : l’attaquant reste inconnu');
+
+  // Les attaques qui restent à chacun.
+  const restant = lire([carteDirecte(2_000, deck, { utilises: { [MOI]: 6, [ALLIE]: 3 } })]);
+  egal(restant.attendues.find((x) => x.joueur === MOI)?.n, 10, 'les attaques attendues, d’après la carte, sans résumé');
+  egal(
+    tableauAttaques(restant, NOUS).map((l) => [l.joueur.id, l.faites, l.manquees]).sort((x, y) => x[0]! - y[0]!),
+    [[MOI, 0, 8], [ALLIE, 0, 9]],
+    'ce qui reste compte les monstres déjà utilisés : une attaque en cours, ou pas encore nommée, est faite'
+  );
 }
 
 export function testSiegeStatistiquesFiltres() {

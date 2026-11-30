@@ -817,9 +817,14 @@ export const fr = {
     placeSur: (place: string, n: number) => `${place} sur ${n}`,
     manques: {
       carte: 'Carte du siège jamais ouverte en jeu : guildes et défenses inconnues.',
-      resume: 'Journal des combats du match jamais ouvert en jeu : seuls les combats ouverts en détail sont comptés.',
+      resume: 'Journal des combats du match jamais ouvert en jeu : seuls les combats vus sur la carte ou ouverts en détail sont comptés.',
       resultat: 'Résultat final jamais vu en jeu.',
     },
+    // Des combats vus sur la carte seule (siège en cours).
+    sansAttaquant: (n: number) =>
+      n > 1
+        ? `${n} combats vus sur la carte seulement : ouvre le journal des combats en jeu pour connaître leurs attaquants.`
+        : 'Un combat vu sur la carte seulement : ouvre le journal des combats en jeu pour connaître son attaquant.',
     guildesTitre: 'Guildes',
     // Le comparatif des guildes d'un siège : une colonne par guilde.
     comparatif: {
@@ -963,7 +968,7 @@ export const fr = {
     aucuneAttaque: 'Aucune attaque relevée.',
     aucuneDefense: 'Aucune défense relevée.',
     combatsTitre: 'Combats de la guilde',
-    combatsAide: 'Les combats dont le jeu a montré les monstres : tes attaques, et les journaux ouverts en jeu.',
+    combatsAide: 'Les combats dont le jeu a montré les monstres : tes attaques, les journaux ouverts en jeu, et les défenses vues sur la carte.',
     aucunCombat: 'Aucun combat aux monstres connus : ouvre en jeu les journaux de combat d’un joueur ou d’une défense.',
     defensesAdversesTitre: 'Défenses adverses',
     versus: 'vs',

@@ -74,6 +74,8 @@ export const RELEASES: Release[] = [
     date: '2026-11-30',
     title: 'Les tours de siège comme sur la carte du jeu',
     changes: [
+      { kind: 'feat', scope: 'Siège', text: 'Statistiques : la carte du siège ouverte en jeu, les combats arrivent en direct, sans rouvrir le journal.' },
+      { kind: 'feat', scope: 'Siège', text: 'Statistiques : les attaques restantes de chaque membre se mettent à jour en direct.' },
       { kind: 'fix', scope: 'Siège', text: 'Statistiques : en siège à trois guildes, chaque tour a le numéro de la carte du jeu.' },
       { kind: 'fix', scope: 'Siège', text: 'Statistiques : une tour prend la couleur de la guilde qui la tient, et les guildes leur couleur en jeu.' },
     ],

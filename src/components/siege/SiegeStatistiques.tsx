@@ -28,6 +28,7 @@ import {
   combatsDeLaGuilde,
   combatsParSiege,
   carteDuSiege,
+  combatsSansAttaquant,
   couleurDePosition,
   maPosition,
   guildeDe,
@@ -280,6 +281,10 @@ export function Releves({
           {s.manques[m]}
         </p>
       ))}
+
+      {!tous && !fini && combatsSansAttaquant(siege) > 0 && (
+        <p className={`-mt-3 text-xs text-ink-dim ${PALIT(enRetard)}`}>{s.sansAttaquant(combatsSansAttaquant(siege))}</p>
+      )}
 
       {/* Le score et le rang du siège sont ceux de la guilde : pas sous l'angle
           « Membre », où ils prendraient la place du membre. */}

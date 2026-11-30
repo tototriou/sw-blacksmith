@@ -781,9 +781,13 @@ export const en: Dictionnaire = {
     placeSur: (place: string, n: number) => `${place} of ${n}`,
     manques: {
       carte: 'Siege map never opened in game: guilds and defenses unknown.',
-      resume: 'Match battle log never opened in game: only battles opened in detail are counted.',
+      resume: 'Match battle log never opened in game: only battles seen on the map or opened in detail are counted.',
       resultat: 'Final result never seen in game.',
     },
+    sansAttaquant: (n: number) =>
+      n > 1
+        ? `${n} battles seen on the map only: open the battle log in game to know their attackers.`
+        : 'One battle seen on the map only: open the battle log in game to know its attacker.',
     guildesTitre: 'Guilds',
     comparatif: {
       titre: 'The guilds of the siege',
@@ -918,7 +922,7 @@ export const en: Dictionnaire = {
     aucuneAttaque: 'No attack recorded.',
     aucuneDefense: 'No defense recorded.',
     combatsTitre: 'Guild battles',
-    combatsAide: 'Battles whose monsters the game showed: your attacks, and the logs opened in game.',
+    combatsAide: 'Battles whose monsters the game showed: your attacks, the logs opened in game, and the defenses seen on the map.',
     aucunCombat: 'No battle with known monsters: open a player’s or a defense’s battle logs in game.',
     defensesAdversesTitre: 'Enemy defenses',
     versus: 'vs',
