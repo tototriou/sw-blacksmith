@@ -70,6 +70,15 @@ export function journal(langue: Langue): Release[] {
 // Si une ligne dépasse ~15 mots, c'est qu'elle raconte l'implémentation.
 export const RELEASES: Release[] = [
   {
+    version: null,
+    date: '2026-11-30',
+    title: 'Les tours de siège comme sur la carte du jeu',
+    changes: [
+      { kind: 'fix', scope: 'Siège', text: 'Statistiques : en siège à trois guildes, chaque tour a le numéro de la carte du jeu.' },
+      { kind: 'fix', scope: 'Siège', text: 'Statistiques : une tour prend la couleur de la guilde qui la tient, et les guildes leur couleur en jeu.' },
+    ],
+  },
+  {
     version: '2.6.0',
     date: '2026-11-29',
     title: 'Recommandations simplifiées, objectifs du compte et thème Cendre',

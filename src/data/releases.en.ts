@@ -9,6 +9,15 @@ import type { Release } from './releases';
 
 export const RELEASES_EN: Release[] = [
   {
+    version: null,
+    date: '2026-11-30',
+    title: 'Siege towers as on the in-game map',
+    changes: [
+      { kind: 'fix', scope: 'Siege', text: 'Statistics: in three-guild sieges, every tower has its number from the in-game map.' },
+      { kind: 'fix', scope: 'Siege', text: 'Statistics: a tower takes the color of the guild holding it, and guilds their in-game color.' },
+    ],
+  },
+  {
     version: '2.6.0',
     date: '2026-11-29',
     title: 'Simpler recommendations, account goals and the Cendre theme',
