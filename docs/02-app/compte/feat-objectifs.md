@@ -12,12 +12,16 @@ n'est la vue d'aucun des deux.
 | Runes | `#/compte/objectifs/runes` | les paliers d'efficience et la vitesse |
 | Artéfacts | `#/compte/objectifs/artefacts` | l'Attribut et le Type, par famille |
 | Monstres | `#/compte/objectifs/monstres` | les monstres à monter, à garder et à sniper |
+| Progression | `#/compte/objectifs/progression` | l'arbre de progression aux rangs de l'arène ([feat-progression.md](feat-progression.md)) |
 | Réglage | `#/compte/objectifs/reglage` | les objectifs eux-mêmes, leur export et leur import |
 
 - ⚠️ **Rendue par App avant les écrans du compte** (`ObjectifsSection`) : le
-  Réglage se fait sans compte importé. Sans compte, les quatre autres vues
+  Réglage se fait sans compte importé. Sans compte, les autres vues
   invitent à l'importer (« Chargement… » pendant la relecture d'un compte
   conservé).
+- **L'arbre de progression tourne à côté** ([feat-progression.md](feat-progression.md)) :
+  sa vue, ses cartes de branche au Résumé et son bloc « Pour la progression »
+  dans « Où farmer ». Tout le reste suit les objectifs perso décrits ici.
 - « Régler les objectifs », en tête du Résumé, des Runes et des Artéfacts,
   mène au Réglage.
 - Navigation : l'icône de nav est une **cible** (`IconeObjectifs`), la couleur
@@ -184,6 +188,12 @@ raid), le pourcentage, et la jauge verticale à la couleur du niveau de son
 score — pas de bandeau. Un état, pas un raccourci : les cartes ne se cliquent
 pas et n'ont pas de détail (retirés à la demande de Thomas : ils ne servaient
 à rien).
+
+- **Deux blocs dans la section** : « Pour mes objectifs », ce qui suit, puis
+  « Pour la progression », les mêmes cartes pour le niveau visé de chaque
+  branche de l'arbre, sans « si max » donc sans raid
+  ([feat-progression.md](feat-progression.md#avec-les-objectifs-perso)). Hors
+  de la section (pas d'arbre), le premier bloc seul, sans son titre.
 
 - **Le score d'un lieu** : la part acquise des pièces qu'il vise,
   `(visé − manque) / visé`, sous 100 % tant qu'il manque quelque chose.

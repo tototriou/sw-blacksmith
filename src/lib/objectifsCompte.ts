@@ -636,6 +636,18 @@ export function mesurerRunes(runes: readonly RuneDetail[]): RuneMesuree[] {
   });
 }
 
+// Une rune mesurée SANS son « si max » : ce que lit la progression
+// (progressionObjectifs.ts), qui ne regarde que le compte tel qu'il est et
+// s'épargne ainsi le calcul du potentiel.
+export interface RuneEfficience {
+  rune: RuneDetail;
+  eff: number;
+}
+
+export function mesurerEfficiences(runes: readonly RuneDetail[]): RuneEfficience[] {
+  return runes.map((rune) => ({ rune, eff: runeEfficiency(rune) }));
+}
+
 // Runes rangées par set puis par emplacement, pour ne parcourir que la case.
 function parSetEtEmplacement<T extends { rune: RuneDetail }>(runes: readonly T[]): Map<string, T[]> {
   const m = new Map<string, T[]>();

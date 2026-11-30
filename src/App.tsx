@@ -276,11 +276,12 @@ export type AccountView =
   | 'optimisation'
   | 'meules'
   | 'gemmes'
-  // Les vues des Objectifs : le détail de chaque inventaire, les monstres, et
-  // le réglage.
+  // Les vues des Objectifs : le détail de chaque inventaire, les monstres,
+  // l'arbre de progression, et le réglage.
   | 'runes'
   | 'artefacts'
   | 'monstres'
+  | 'progression'
   | 'reglage';
 export type ToolSub = 'optimizer' | 'speed-tuning';
 // Les onglets de l'Arène et de l'arène dimensionnelle : un côté d'équipes, ou

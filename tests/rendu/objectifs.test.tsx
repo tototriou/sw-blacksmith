@@ -59,15 +59,20 @@ export function testRenduObjectifs() {
     'résumé par set : le score de chaque set dans chaque bloc, « — » quand le bloc ne le vise pas'
   );
   ok(/bg-niveau-0" style="height:13.3/.test(html), 'la jauge de Violente en vitesse : 13,3 %, rouge (sous 30 %)');
-  ok(!t.includes('Profondeur par efficience ·') && !t.includes('Attribut ·'), 'le résumé seul : le détail est dans les autres vues');
+  ok(
+    !t.includes('Profondeur par efficience ·') && !html.includes('id="objectifs-vitesse"') && !html.includes('id="objectifs-palier-0"'),
+    'le résumé seul : le détail est dans les autres vues'
+  );
   // Où farmer : une carte par lieu visé (donjon, raid par palier), le moins
-  // avancé d'abord.
+  // avancé d'abord ; les objectifs perso, puis la progression
+  // (rendu/progression.test.tsx).
   ok(
     t.includes(
-      'À monter — Où farmer La part des pièces visées que tu as déjà, donjon par donjon, tous blocs confondus, et raid par palier pour les meules : le moins avancé d’abord. #1 Crypte du Jugement 0,0 % #2 Castel du Géant 0,0 % #3 Nécropolis 0,0 % #4 Forteresse d’Acier 0,5 % #5 Tanière du dragon 18,5 % #6 Raid des mondes · Base 100,0 % Violente'
+      'Où farmer La part des pièces visées que tu as déjà, donjon par donjon, tous blocs confondus, et raid par palier pour les meules : le moins avancé d’abord. Pour mes objectifs #1 Crypte du Jugement 0,0 % #2 Castel du Géant 0,0 % #3 Nécropolis 0,0 % #4 Forteresse d’Acier 0,5 % #5 Tanière du dragon 18,5 % #6 Raid des mondes · Base 100,0 % Pour la progression'
     ),
-    'où farmer : les donjons et le raid du palier par part acquise, sans détail — avant le résumé par set'
+    'où farmer : pour les objectifs perso, les donjons et le raid du palier par part acquise, sans détail'
   );
+  ok(t.indexOf('Où farmer') > t.indexOf('À monter') && t.indexOf('Où farmer') < t.lastIndexOf('Violente'), 'où farmer : après les cartes, avant le résumé par set');
   ok(/<article[^>]*><span[^>]*><span[^>]*><span[^>]*>#1<\/span> Crypte du Jugement/.test(html), 'une carte : son rang avant son nom');
   ok(!html.includes('aria-pressed'), 'les cartes ne se choisissent pas');
   ok(/bg-niveau-0" style="height:18.5/.test(html), 'la jauge verticale de la Tanière : 18,5 %, comme les cartes des blocs');
@@ -239,7 +244,7 @@ export function testRenduObjectifs() {
   const presque: RuneDetail = { ...rune(5, 'violent', 1), subs: [{ code: 8, value: 26, grind: 0 }, { code: 9, value: 24 }] };
   ok(
     texteVisible(vue('resume', [presque], [])).includes(
-      '#1 Raid des mondes · Base 0,0 % #2 Tanière du dragon 100,0 % Violente'
+      'Pour mes objectifs #1 Raid des mondes · Base 0,0 % #2 Tanière du dragon 100,0 % Pour la progression'
     ),
     'ce que la meule comble : au Raid des mondes du palier, en tête ; le donjon est à 100 %'
   );

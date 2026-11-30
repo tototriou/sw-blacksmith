@@ -3,7 +3,9 @@ import conteneurs from '@tailwindcss/container-queries';
 
 /** @type {import('tailwindcss').Config} */
 export default {
-  content: ['./index.html', './src/**/*.{ts,tsx}'],
+  // L'atelier des paliers (outil de développement, servi par `npm run dev`)
+  // emploie les classes de l'app : elles doivent être émises aussi pour lui.
+  content: ['./index.html', './src/**/*.{ts,tsx}', './scripts/atelier-paliers/**/*.{html,tsx}'],
   theme: {
     extend: {
       fontFamily: {

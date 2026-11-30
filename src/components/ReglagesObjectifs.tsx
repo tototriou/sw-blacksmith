@@ -136,8 +136,9 @@ function GrilleCibles({
 }
 
 // Les sets d'un bloc (un palier, ou la vitesse) : une grille par set, son
-// retrait, et l'ajout d'un set absent.
-function ListeSets({
+// retrait, et l'ajout d'un set absent. Exportée pour l'atelier des paliers de
+// la progression (scripts/atelier-paliers/), qui écrit au même format.
+export function ListeSets({
   sets,
   colonnes,
   bornesSeuil,
@@ -324,8 +325,9 @@ function LigneArtefactReglage({
 }
 
 // Les secondaires d'une sorte d'artéfact, rangées par famille comme la vue
-// (`familleArtefact`), puis l'ajout d'une secondaire de la sorte.
-function LignesArtefacts({
+// (`familleArtefact`), puis l'ajout d'une secondaire de la sorte. Exportée pour
+// l'atelier des paliers de la progression.
+export function LignesArtefacts({
   sorte,
   lignes,
   onChange,

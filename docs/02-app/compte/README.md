@@ -18,6 +18,7 @@ prop depuis [App.tsx](src/App.tsx) : `box` (6★), `runes`, `artifacts`.
 | `src/lib/runeOptim.ts`, `src/lib/stats.ts`, `src/lib/effects.ts`, une formule d'efficience ou le décodage SWEX | [feat-calcul-runes.md](feat-calcul-runes.md) |
 | `src/lib/artifacts.ts`, le score ou l'efficience d'un artéfact | [feat-calcul-artefacts.md](feat-calcul-artefacts.md) |
 | `src/lib/objectifsCompte.ts`, `src/lib/farmObjectifs.ts`, `src/hooks/useObjectifsCompte.ts`, `src/components/account/ObjectifsSection.tsx`, `src/components/account/VueObjectifs.tsx`, `src/components/ReglagesObjectifs.tsx`, `src/components/IconePrincipale.tsx` | [feat-objectifs.md](feat-objectifs.md) |
+| `src/lib/progressionObjectifs.ts`, `src/lib/succesProgression.ts`, `src/lib/rangsArene.ts`, `src/components/account/ArbreProgression.tsx`, `src/components/account/ProgressionObjectifs.tsx`, `src/components/account/SuccesProgression.tsx`, `src/components/account/ExigencesRangs.tsx`, `src/components/account/nomsProgression.ts`, `src/components/EtoilesJeu.tsx`, l'arbre de progression et ses succès | [feat-progression.md](feat-progression.md) |
 | `src/components/account/equipes/`, `src/lib/equipesEnregistrees.ts`, `src/lib/equipesStore.ts`, `src/lib/equipesFichier.ts`, `src/lib/importEquipesEnregistrees.ts`, `src/lib/sourcesEquipesEnregistrees.ts`, `src/hooks/useEquipesEnregistrees.ts` | [feat-equipes.md](feat-equipes.md) |
 
 ## Navigation par dropdown
@@ -35,7 +36,9 @@ prop depuis [App.tsx](src/App.tsx) : `box` (6★), `runes`, `artifacts`.
 
 **Objectifs** est une section à part entière, pas une vue des inventaires : elle
 mesure les runes ET les artéfacts face aux objectifs du joueur, qu'elle règle
-elle-même (Résumé, Runes, Artéfacts, Réglage).
+elle-même (Résumé, Runes, Artéfacts, Monstres, Progression, Réglage). À côté
+des objectifs perso tourne un arbre de progression aux rangs de l'arène
+([feat-progression.md](feat-progression.md)).
 
 **Référence de calcul** (auto-suffisante : formules, tables, décodage SWEX,
 algorithme d'optimisation) : [feat-calcul-runes.md](feat-calcul-runes.md) ; pour

@@ -26,6 +26,8 @@ import type { BoxItem } from '../../lib/applyAccount';
 import MonsterAvatar from '../MonsterAvatar';
 import { ARTIFACT_MAIN, runeSetIconFilter, splitArtifactSub } from '../../lib/effects';
 import { useObjectifsCompte } from '../../hooks/useObjectifsCompte';
+import { useArbre } from './ArbreProgression';
+import { recosProgression } from '../../lib/progressionObjectifs';
 import { useLangue, useTraduction } from '../../hooks/useLangue';
 import { formatNombre } from '../../i18n/format';
 import type { Dictionnaire } from '../../i18n';
@@ -50,6 +52,11 @@ import { IconeArtefacts, IconeAtelier, IconeMonstres, IconeRunes, IconeSpeedTuni
 //    bloc — le score par emplacement (élément, style), puis une fiche par set
 //    (ou par secondaire) : un histogramme, chaque colonne remplie vers
 //    l'objectif tracé en pointillés, et dessous ses chiffres.
+//
+// Les vues lisent les objectifs PERSO. L'arbre de progression tourne à côté
+// (docs/02-app/compte/feat-progression.md) : le Résumé en reçoit les cartes de
+// branche, et « Où farmer » un second bloc pour le niveau visé de chaque
+// branche.
 
 // ⚠️ Classes ÉCRITES EN ENTIER : Tailwind n'émet que ce qu'il lit dans le
 // source, une classe assemblée (`bg-niveau-${n}`) ne serait jamais produite.
@@ -62,9 +69,10 @@ const FOND: Record<Niveau, string> = {
 };
 // ⚠️ Les niveaux ne s'écrivent qu'en APLAT, jamais en couleur de texte : ce
 // sont des pastels, les mêmes dans les deux thèmes, illisibles sur le fond clair.
-const aplat = (n: Niveau | null) => (n === null ? 'bg-panel2 text-ink-dim' : `${FOND[n]} text-niveau-ink`);
+export const aplat = (n: Niveau | null) => (n === null ? 'bg-panel2 text-ink-dim' : `${FOND[n]} text-niveau-ink`);
+export const fondNiveau = (n: Niveau) => FOND[n];
 
-function usePourcent() {
+export function usePourcent() {
   const langue = useLangue();
   return (v: number | null) =>
     v === null ? '—' : `${formatNombre(v * 100, langue, { maximumFractionDigits: 1, minimumFractionDigits: 1 })} %`;
@@ -243,6 +251,7 @@ function Fiche({
   potentiel,
   suffixeSeuil,
   aideIntangible,
+  sansMax = false,
 }: {
   tableau: TableauProfondeur;
   titre: string;
@@ -252,6 +261,8 @@ function Fiche({
   potentiel?: Potentiel;
   suffixeSeuil: string;
   aideIntangible: string;
+  // La progression : le compte tel qu'il est, sans rangée « si max ».
+  sansMax?: boolean;
 }) {
   const t = useTraduction().objectifs.vue;
   const { lignes } = tableau;
@@ -264,7 +275,7 @@ function Fiche({
   const rangees: { nom: string; aide?: string; valeurs: (number | string)[] }[] = [];
   if (seuils.size > 1) rangees.push({ nom: t.lignes.seuil, valeurs: lignes.map((l) => `${l.seuil}${suffixeSeuil}`) });
   rangees.push({ nom: t.lignes.vise, valeurs: lignes.map((l) => l.vise) });
-  if (sorte === 'efficience') {
+  if (sorte === 'efficience' && !sansMax) {
     const m = libellesMax(t, potentiel ?? 'heroique');
     rangees.push({ nom: m.ligne, aide: m.aide, valeurs: lignes.map((l) => l.siMax ?? '—') });
   }
@@ -493,7 +504,7 @@ function Detail({
 // L'en-tête : à la SOURIS, le titre de la vue et ce qu'elle mesure (comme les
 // autres vues du compte ; au doigt, la barre du haut dit déjà la vue), puis,
 // aux deux formats, le renvoi vers le réglage des objectifs.
-function EnTete({ titre, sousTitre }: { titre: string; sousTitre: string }) {
+export function EnTete({ titre, sousTitre }: { titre: string; sousTitre: string }) {
   const textes = useTraduction();
   const t = textes.objectifs.vue;
   return (
@@ -531,7 +542,7 @@ const BLOC_VIDE: BlocProfondeur = { tableaux: [], parLigne: [], global: null };
 
 // Le titre d'une ligne d'artéfact : le libellé du jeu, « ≥ » devant sa valeur
 // (« Réd. dgts reçus de l'Eau ≥ -22% »).
-function titreLigne(l: LigneArtefact, j: Dictionnaire['jeu']): string {
+export function titreLigne(l: LigneArtefact, j: Dictionnaire['jeu']): string {
   const { avant, valeur, apres } = splitArtifactSub({ code: l.effet, value: l.seuil }, j);
   return valeur ? `${avant}≥ ${valeur}${apres}` : avant;
 }
@@ -576,6 +587,49 @@ function SectionsArtefacts({ familles, sorte }: { familles: FamilleObjectifs[]; 
   );
 }
 
+// Les fiches d'un palier de la PROGRESSION, au format de celles des objectifs
+// perso : une par set (runes), ou une par secondaire rangées par famille
+// (artéfacts). Le compte tel qu'il est : pas de « si max ».
+export function FichesRunes({ bloc, sorte }: { bloc: BlocProfondeur; sorte: Sorte }) {
+  const textes = useTraduction();
+  const suffixe = sorte === 'efficience' ? ' %' : '';
+  return (
+    <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-start">
+      {bloc.tableaux.map((tab) => (
+        <Fiche
+          key={tab.cle}
+          tableau={tab}
+          titre={nomSet(textes.jeu, tab.cle)}
+          icone={<RuneIcon setKey={tab.cle} size={26} filter={runeSetIconFilter(true)} />}
+          sorte={sorte}
+          suffixeSeuil={suffixe}
+          aideIntangible={textes.objectifs.vue.intangibleAide}
+          sansMax
+        />
+      ))}
+    </div>
+  );
+}
+
+export function FichesArtefacts({ familles, lignes, sorte }: { familles: FamilleObjectifs[]; lignes: readonly LigneArtefact[]; sorte: SorteArtefact }) {
+  const textes = useTraduction();
+  const j = textes.jeu;
+  return (
+    <div className="flex flex-col gap-3">
+      {familles.map((f) => (
+        <div key={f.famille} className="flex flex-col gap-2">
+          <h4 className="text-xs font-semibold text-ink-dim">{textes.artefactsCompte.familles[f.famille]}</h4>
+          <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-start">
+            {f.bloc.tableaux.map((tab, k) => (
+              <FicheArtefact key={tab.cle} tableau={tab} titre={titreLigne(lignes[f.lignes[k]], j)} sorte={sorte} />
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 // Les blocs de runes : chaque palier et la vitesse.
 // ⚠️ Le potentiel de chaque rune se calcule UNE fois par inventaire, pas à
 // chaque changement d'objectif : c'est la part coûteuse du calcul.
@@ -599,13 +653,44 @@ const nomSorte = (j: Dictionnaire['jeu'], sorte: SorteArtefact) => j.sortesArtef
 // d'un palier pour ses meules —, le moins avancé d'abord : son rang, la part
 // des pièces visées déjà acquise et sa jauge, comme les cartes des blocs. Un
 // état, pas un raccourci : les cartes ne mènent nulle part.
-function OuFarmer({ recos }: { recos: RecoFarm[] }) {
+//
+// Deux blocs quand l'arbre de progression est mesuré : « Pour mes objectifs »
+// (les objectifs perso, Raid des mondes compris), puis « Pour la progression »
+// (le niveau visé de chaque branche, sans « si max », donc sans raid).
+function OuFarmer({ perso, progression }: { perso: RecoFarm[]; progression: RecoFarm[] | null }) {
   const textes = useTraduction();
   const pourcent = usePourcent();
   const nomPalier = useNomPalier();
   const t = textes.objectifs.vue.farm;
   const nomLieu = (l: LieuFarm) =>
     'donjon' in l ? textes.equipes.decks.sousContenus[l.donjon] : t.raid(textes.equipes.decks.contenus['raid-mondes'], nomPalier(l.raid));
+  const cartes = (recos: RecoFarm[]) =>
+    recos.length === 0 ? (
+      <p className="text-sm text-ink-dim">{t.rien}</p>
+    ) : (
+      <div className="flex flex-wrap gap-2.5">
+        {recos.map((r, i) => (
+          <article
+            key={idLieu(r.lieu)}
+            className="flex min-w-[9rem] flex-1 items-stretch justify-between gap-3 rounded-xl border border-border bg-panel px-3.5 py-3 lg:w-44 lg:flex-none"
+          >
+            <span className="flex min-w-0 flex-col justify-between gap-2">
+              <span className="font-mono text-micro font-semibold uppercase leading-tight tracking-wider text-ink-dim">
+                <span className="text-ink-dimmer">{t.rang(i + 1)}</span> {nomLieu(r.lieu)}
+              </span>
+              <span className="text-xl font-bold leading-none tabular-nums text-ink">{pourcent(r.score)}</span>
+            </span>
+            <Jauge score={r.score} className="h-12 w-3 shrink-0" />
+          </article>
+        ))}
+      </div>
+    );
+  const bloc = (titre: string, recos: RecoFarm[]) => (
+    <div className="flex flex-col gap-2">
+      <h3 className="text-sm font-semibold text-ink-dim">{titre}</h3>
+      {cartes(recos)}
+    </div>
+  );
   return (
     <section className="flex flex-col gap-2.5" aria-labelledby="objectifs-farm">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -614,28 +699,23 @@ function OuFarmer({ recos }: { recos: RecoFarm[] }) {
         </h2>
         <span className="text-xs text-ink-dim">{t.aide}</span>
       </div>
-      {recos.length === 0 ? (
-        <p className="text-sm text-ink-dim">{t.rien}</p>
+      {progression === null ? (
+        cartes(perso)
       ) : (
-        <div className="flex flex-wrap gap-2.5">
-          {recos.map((r, i) => (
-            <article
-              key={idLieu(r.lieu)}
-              className="flex min-w-[9rem] flex-1 items-stretch justify-between gap-3 rounded-xl border border-border bg-panel px-3.5 py-3 lg:w-44 lg:flex-none"
-            >
-              <span className="flex min-w-0 flex-col justify-between gap-2">
-                <span className="font-mono text-micro font-semibold uppercase leading-tight tracking-wider text-ink-dim">
-                  <span className="text-ink-dimmer">{t.rang(i + 1)}</span> {nomLieu(r.lieu)}
-                </span>
-                <span className="text-xl font-bold leading-none tabular-nums text-ink">{pourcent(r.score)}</span>
-              </span>
-              <Jauge score={r.score} className="h-12 w-3 shrink-0" />
-            </article>
-          ))}
-        </div>
+        <>
+          {bloc(t.pourPerso, perso)}
+          {bloc(t.pourProgression, progression)}
+        </>
       )}
     </section>
   );
+}
+
+// « Où farmer » pour la progression : le niveau visé de chaque branche ; null
+// sans arbre (une vue rendue hors de la section).
+function useRecosProgression(): RecoFarm[] | null {
+  const arbre = useArbre();
+  return useMemo(() => (arbre ? recosProgression(arbre.etat, arbre.compte) : null), [arbre]);
 }
 
 // Les listes de monstres face à la box 6★.
@@ -656,11 +736,14 @@ export function ObjectifsResume({
   artifacts,
   box,
   parCom2us,
+  progression,
 }: {
   runes: RuneDetail[];
   artifacts: ArtifactDetail[];
   box: readonly BoxItem[];
   parCom2us: ReadonlyMap<number, Monster>;
+  // Posé après les cartes des objectifs perso : le résumé de la progression.
+  progression?: ReactNode;
 }) {
   const textes = useTraduction();
   const t = textes.objectifs;
@@ -668,6 +751,7 @@ export function ObjectifsResume({
   const artefacts = useFamillesArtefacts(artifacts);
   const nomPalier = useNomPalier();
   const recos = useMemo(() => recosFarm(paliers, vitesse, artefacts), [paliers, vitesse, artefacts]);
+  const recosProgression = useRecosProgression();
   const monstres = useMesureMonstres(box, parCom2us);
   const versRunes = hashVue('objectifs', 'runes');
   const versArtefacts = hashVue('objectifs', 'artefacts');
@@ -690,7 +774,8 @@ export function ObjectifsResume({
         ))}
         <CarteBloc titre={t.monstres.aMonter} icone={IconeMonstres} score={monstres.score} href={hashVue('objectifs', 'monstres')} />
       </section>
-      <OuFarmer recos={recos} />
+      {progression}
+      <OuFarmer perso={recos} progression={recosProgression} />
       <ResumeParSet
         blocs={[
           ...paliers.map((bloc, i) => ({ titre: nomPalier(i), court: nomPalier(i), bloc })),

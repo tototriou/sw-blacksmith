@@ -234,8 +234,10 @@ import testRuneOptimDifferential from './rune-optim-differential.test';
 import testBuildsRapides from './builds-rapides.test';
 import testObjectifsCompte, { testObjectifsMonstresCollab, testObjectifsSousSections } from './objectifs-compte.test';
 import testFarmObjectifs from './farm-objectifs.test';
+import testProgressionObjectifs from './progression-objectifs.test';
 import { testRenduBuildsRapides } from './rendu/builds-rapides.test';
 import { testRenduObjectifs } from './rendu/objectifs.test';
+import { testRenduProgression } from './rendu/progression.test';
 import testRuneOptimOnStage from './rune-optim-onstage.test';
 import testRandomPool from './random-pool.test';
 import testDiagnosticHarness, { testDiagnosticHarnessClassementDegatsReels } from './diagnostic-harness.test';
@@ -965,8 +967,10 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testObjectifsSousSections', testObjectifsSousSections],
   ['testObjectifsMonstresCollab', testObjectifsMonstresCollab],
   ['testFarmObjectifs', testFarmObjectifs],
+  ['testProgressionObjectifs', testProgressionObjectifs],
   ['testRenduBuildsRapides', testRenduBuildsRapides],
   ['testRenduObjectifs', testRenduObjectifs],
+  ['testRenduProgression', testRenduProgression],
   ['testRuneOptimOnStage', testRuneOptimOnStage],
   ['testRandomPool', testRandomPool],
   ['testDiagnosticHarness', async () => { await testDiagnosticHarness(); }],

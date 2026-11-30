@@ -74,15 +74,7 @@ export function recosFarm(
   vitesse: BlocProfondeur,
   artefacts: Readonly<Record<SorteArtefact, readonly FamilleObjectifs[]>>
 ): RecoFarm[] {
-  const lieux = new Map<string, RecoFarm>();
-  const ajouter = (lieu: LieuFarm, vise: number, manque: number, surplus = 0) => {
-    if (vise <= 0) return;
-    const l = lieux.get(idLieu(lieu)) ?? { lieu, vise: 0, manque: 0, surplus: 0, score: 0 };
-    l.vise += vise;
-    l.manque += manque;
-    l.surplus += surplus;
-    lieux.set(idLieu(lieu), l);
-  };
+  const { ajouter, classer } = cumulFarm();
   const blocs = [...paliers.map((bloc, palier) => ({ bloc, palier })), { bloc: vitesse, palier: null }];
   for (const { bloc, palier } of blocs)
     for (const tab of bloc.tableaux) {
@@ -99,9 +91,27 @@ export function recosFarm(
       for (const tab of f.bloc.tableaux)
         for (const l of tab.lignes)
           ajouter({ donjon: ARTEFACTS_PAR_DONJON[sorte] }, l.vise, Math.max(0, l.vise - l.actuel), Math.max(0, l.actuel - l.vise));
+  return classer();
+}
 
-  const recos = [...lieux.values()].map((l) => ({ ...l, score: scoreObjectif(l.vise - l.manque, l.vise, l.surplus) ?? 0 }));
-  const cairos: string[] = [...Object.keys(RUNES_PAR_DONJON), ...Object.values(ARTEFACTS_PAR_DONJON)];
-  const ordre = (l: LieuFarm) => ('donjon' in l ? cairos.indexOf(l.donjon) : cairos.length + l.raid);
-  return recos.sort((a, b) => a.score - b.score || b.manque - a.manque || ordre(a.lieu) - ordre(b.lieu));
+// Le cumul par lieu et son classement, partagés par les objectifs perso
+// (`recosFarm`) et la progression (`recosProgression`, progressionObjectifs.ts) :
+// mêmes règles de score et d'ordre pour les deux blocs de « Où farmer ».
+export function cumulFarm() {
+  const lieux = new Map<string, RecoFarm>();
+  const ajouter = (lieu: LieuFarm, vise: number, manque: number, surplus = 0) => {
+    if (vise <= 0) return;
+    const l = lieux.get(idLieu(lieu)) ?? { lieu, vise: 0, manque: 0, surplus: 0, score: 0 };
+    l.vise += vise;
+    l.manque += manque;
+    l.surplus += surplus;
+    lieux.set(idLieu(lieu), l);
+  };
+  const classer = (): RecoFarm[] => {
+    const recos = [...lieux.values()].map((l) => ({ ...l, score: scoreObjectif(l.vise - l.manque, l.vise, l.surplus) ?? 0 }));
+    const cairos: string[] = [...Object.keys(RUNES_PAR_DONJON), ...Object.values(ARTEFACTS_PAR_DONJON)];
+    const ordre = (l: LieuFarm) => ('donjon' in l ? cairos.indexOf(l.donjon) : cairos.length + l.raid);
+    return recos.sort((a, b) => a.score - b.score || b.manque - a.manque || ordre(a.lieu) - ordre(b.lieu));
+  };
+  return { ajouter, classer };
 }

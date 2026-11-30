@@ -223,6 +223,19 @@
   --rarity-2: 20 110 66;
   --rarity-1: 90 96 112;
 
+  /* Rangs de l'arène — couleur de TEXTE seulement, relevée sur les insignes
+     du jeu (fer, bronze, argent, or, turquoise, rouge, magenta), foncée pour
+     tenir 4.5 sur `panel` et `panel2`. Le dessin des insignes et des étoiles
+     garde les teintes du jeu, identiques dans les deux thèmes : RANG_META dans
+     lib/rangsArene.ts. */
+  --rang-0: 107 94 86;
+  --rang-1: 150 88 36;
+  --rang-2: 105 102 92;
+  --rang-3: 128 91 8;
+  --rang-4: 16 112 108;
+  --rang-5: 170 28 32;
+  --rang-6: 170 30 110;
+
   /* ⚠️ Chevron de remplacement pour un `<select>` dont on retire l'habillage
      natif (`appearance-none`). C'est le seul moyen d'en réduire la HAUTEUR : un
      `<select>` natif garde un socle imposé par le navigateur, que ni le
@@ -394,6 +407,15 @@
   --forge-rarity-2: 124 240 166;
   --forge-rarity-1: 230 230 230;
 
+  /* Rangs de l'arène en sombre : les teintes claires des insignes du jeu. */
+  --forge-rang-0: 185 169 159;
+  --forge-rang-1: 230 160 100;
+  --forge-rang-2: 225 222 212;
+  --forge-rang-3: 246 210 120;
+  --forge-rang-4: 110 220 212;
+  --forge-rang-5: 240 112 100;
+  --forge-rang-6: 238 120 180;
+
   /* Pas de halo (rebranding R1) : il était violet, `#241d2e`, un éclairage
      pensé pour le bleu nuit. */
   --forge-veil: none;
@@ -460,6 +482,13 @@
     --rarity-3: var(--forge-rarity-3);
     --rarity-2: var(--forge-rarity-2);
     --rarity-1: var(--forge-rarity-1);
+    --rang-0: var(--forge-rang-0);
+    --rang-1: var(--forge-rang-1);
+    --rang-2: var(--forge-rang-2);
+    --rang-3: var(--forge-rang-3);
+    --rang-4: var(--forge-rang-4);
+    --rang-5: var(--forge-rang-5);
+    --rang-6: var(--forge-rang-6);
     --page-veil: var(--forge-veil);
   }
 }
@@ -528,6 +557,13 @@
   --rarity-3: var(--forge-rarity-3);
   --rarity-2: var(--forge-rarity-2);
   --rarity-1: var(--forge-rarity-1);
+  --rang-0: var(--forge-rang-0);
+  --rang-1: var(--forge-rang-1);
+  --rang-2: var(--forge-rang-2);
+  --rang-3: var(--forge-rang-3);
+  --rang-4: var(--forge-rang-4);
+  --rang-5: var(--forge-rang-5);
+  --rang-6: var(--forge-rang-6);
   --page-veil: var(--forge-veil);
 }
 

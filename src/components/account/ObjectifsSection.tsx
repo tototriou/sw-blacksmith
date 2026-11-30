@@ -4,15 +4,33 @@ import type { BoxItem } from '../../lib/applyAccount';
 import { useTraduction } from '../../hooks/useLangue';
 import ReglagesObjectifs from '../ReglagesObjectifs';
 import { ObjectifsArtefacts, ObjectifsMonstres, ObjectifsResume, ObjectifsRunes } from './VueObjectifs';
+import { FournisseurArbre } from './ArbreProgression';
+import { ObjectifsProgression, ResumeProgression } from './ProgressionObjectifs';
 
 // La section Mon compte › Objectifs (`#/compte/objectifs/<vue>`) : Résumé,
-// Runes, Artéfacts, Monstres, Réglage. Une section à part entière, pas une vue
-// des inventaires : elle mesure les runes, les artéfacts ET les monstres. Voir
-// docs/02-app/compte/feat-objectifs.md.
+// Runes, Artéfacts, Monstres, Progression, Réglage. Une section à part
+// entière, pas une vue des inventaires : elle mesure les runes, les artéfacts
+// ET les monstres. Voir docs/02-app/compte/feat-objectifs.md et
+// feat-progression.md.
 //
 // ⚠️ Rendue par App AVANT les écrans du compte : le Réglage se fait sans compte
 // importé. Les autres vues, sans compte, invitent à l'importer.
-export default function ObjectifsSection({
+//
+// ⚠️ Toutes les vues sous `FournisseurArbre` : l'arbre de progression, mesuré
+// sur les runes ET les artéfacts, sert à la vue Progression et au Résumé. Les
+// objectifs perso et l'arbre tournent ensemble, sans mode à choisir.
+// Stable : une box absente ne refait pas mesurer les succès à chaque rendu.
+const BOX_VIDE: BoxItem[] = [];
+
+export default function ObjectifsSection(props: Parameters<typeof Vues>[0]) {
+  return (
+    <FournisseurArbre runes={props.runes} artifacts={props.artifacts} box={props.box ?? BOX_VIDE}>
+      <Vues {...props} />
+    </FournisseurArbre>
+  );
+}
+
+function Vues({
   vue,
   runes,
   artifacts,
@@ -50,5 +68,14 @@ export default function ObjectifsSection({
   if (vue === 'runes') return <ObjectifsRunes runes={runes} />;
   if (vue === 'artefacts') return <ObjectifsArtefacts artifacts={artifacts} />;
   if (vue === 'monstres') return <ObjectifsMonstres box={box} parCom2us={monsterByCom2us} />;
-  return <ObjectifsResume runes={runes} artifacts={artifacts} box={box} parCom2us={monsterByCom2us} />;
+  if (vue === 'progression') return <ObjectifsProgression />;
+  return (
+    <ObjectifsResume
+      runes={runes}
+      artifacts={artifacts}
+      box={box}
+      parCom2us={monsterByCom2us}
+      progression={<ResumeProgression />}
+    />
+  );
 }

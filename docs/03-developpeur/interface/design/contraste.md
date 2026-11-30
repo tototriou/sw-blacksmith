@@ -81,6 +81,12 @@ par rareté, parce qu'elles servent à deux choses :
 ⚠️ Utiliser `color` comme couleur de texte est le bug qu'il faut éviter : le vert
 magique `#7cf0a6` sur fond blanc est illisible.
 
+Les **rangs de l'arène** suivent le même partage : `RANG_META`
+([rangsArene.ts](../../../../src/lib/rangsArene.ts)) garde le métal de
+l'insigne du jeu pour le **dessin** (insigne, crans), identique dans les deux
+thèmes ; le **texte** passe par `--rang-0..6`, au moins 4,5 sur `panel` et
+`panel2` dans chaque thème (l'or clair descendu à `128 91 8` pour `panel2`).
+
 ⚠️ **`border` et `border-soft` sont volontairement sous 3,0** (en clair
 `border` 1,50 à 1,83, `border-soft` 1,13 à 1,37 ; en sombre 1,86 à 2,44 et
 1,18 à 1,54 — `border-soft` pour les cadres, `border` un cran plus marquée

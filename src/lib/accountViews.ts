@@ -1,4 +1,4 @@
-import { Gauge, List, LineChart, GitCompare, Wand2, Hammer, Gem, SlidersHorizontal } from 'lucide-react';
+import { Gauge, List, LineChart, GitCompare, Wand2, Hammer, Gem, Network, SlidersHorizontal } from 'lucide-react';
 import type { AccountSub, AccountView } from '../App';
 import type { Dictionnaire } from '../i18n';
 import { IconeArtefacts, IconeMonstres, IconeRunes, type IconeAtelier } from '../components/IconesAtelier';
@@ -56,13 +56,15 @@ const ARTEFACTS: VueInventaire[] = [
 
 // Les objectifs du compte : runes ET artéfacts, d'où une section à part
 // entière plutôt qu'une vue de chaque inventaire. Le résumé d'abord, le détail
-// de chaque inventaire ensuite, les listes de monstres, et leur réglage. Voir
-// docs/02-app/compte/feat-objectifs.md.
+// de chaque inventaire ensuite, les listes de monstres, l'arbre de
+// progression, et leur réglage. Voir docs/02-app/compte/feat-objectifs.md et
+// feat-progression.md.
 const OBJECTIFS: VueInventaire[] = [
   { key: 'resume', texte: 'resume', icon: Gauge },
   { key: 'runes', texte: 'runes', icon: IconeRunes },
   { key: 'artefacts', texte: 'artefacts', icon: IconeArtefacts },
   { key: 'monstres', texte: 'monstres', icon: IconeMonstres },
+  { key: 'progression', texte: 'progression', icon: Network },
   { key: 'reglage', texte: 'reglage', icon: SlidersHorizontal },
 ];
 

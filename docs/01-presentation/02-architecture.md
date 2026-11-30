@@ -184,11 +184,16 @@ sont les deux racines ; dessous : `RunesList`, `RunesSummary` + `BuildsRapides`,
 `CurveChart` + `curveColors`, `RunesCompare`, `RunesOptim` + `FenetreRunesExclues`, `SetFilter`, `SlotFilter`,
 `SubSearchBar` + `SubSearchDialog`, `Pager`, `SummaryBits`, `ArtifactsList`, `ArtifactsSummary`,
 `ArtifactsTop`, `ObjectifsSection` (la section Objectifs : ses vues Résumé, Runes et Artéfacts
-dans `VueObjectifs`, son Réglage dans `src/components/ReglagesObjectifs.tsx`) ; « Mes équipes » dans `src/components/account/equipes/` : `EquipesSection` (racine), `CarteEquipe`,
+dans `VueObjectifs`, l'arbre de progression dans `ProgressionObjectifs` + `SuccesProgression` +
+`ExigencesRangs` + `nomsProgression`, mesuré pour toute la section dans `ArbreProgression`, son Réglage dans
+`src/components/ReglagesObjectifs.tsx`) ; « Mes équipes » dans `src/components/account/equipes/` : `EquipesSection` (racine), `CarteEquipe`,
 `DetailEquipe`, `AjoutMonstreModale` ; la fenêtre « Importer » est `src/components/FenetreImport.tsx`,
 partagée avec l'Optimizer (modèle pur `src/lib/fenetreImport.ts`).
 Lib `accountStore` (IndexedDB), `accountViews`, `runeSort`, `runeOptim`, `runeCourbes`, `buildsRapides`,
-`objectifsCompte` (objectifs du compte : défauts, fichier, scores), `farmObjectifs` (où farmer :
+`objectifsCompte` (objectifs du compte : défauts, fichier, scores), `progressionObjectifs` (l'arbre
+aux rangs de l'arène : ses paliers au format des objectifs perso, leur mesure sur le compte tel qu'il est), `succesProgression`
+(les succès de la progression : une valeur du compte, un ou trois paliers), `rangsArene` (les couleurs des
+insignes de rang du jeu : métal du dessin, token de texte), `farmObjectifs` (où farmer :
 les drops des donjons de Cairos, le Raid des mondes pour les meules, la part acquise et le manque de chacun),
 `artifactsTop`, `monsterSort`, `crafts`, `historiqueRunes` (un état de l'archive du plugin, pour
 Comparaison › Historique ; hook `useHistoriqueSwex`) ; « Mes équipes » : `equipesEnregistrees`
@@ -337,6 +342,8 @@ coquille unique** des fiches de rune ET d'artéfact), `RuneIcon`, `SetsPortes` (
 rangée** des sets portés par un monstre : taille, espacement et marge par écran, et l'option
 `troisSetsSerres`, trois sets à 10 px collés au doigt), `RuneSlotIcon`, `RuneWheel`,
 `ArtifactIcon`, `ArtifactFrameIcon`, `ArtifactSlots`, `BoutonSensTri`, `ElementIcon`,
+`EtoilesJeu` (`EtoilesRang`, les crans d'un rang de l'arène dessinés comme dans le jeu, et `TexteEtoiles`
+qui les met dans un nom de niveau),
 `IconePrincipale` (l'icône en couleur de la principale d'un artéfact : Top 10 par propriété,
 objectifs), `InventaireIcon`, `CollabPortrait`, `HelpPopover`.
 

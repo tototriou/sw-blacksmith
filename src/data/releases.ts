@@ -85,6 +85,7 @@ export const RELEASES: Release[] = [
       { kind: 'feat', scope: 'Application', text: 'Une notification qui pose une question revient après une annonce qui l’avait remplacée.' },
       { kind: 'feat', scope: 'Application', text: 'L’application de bureau restée ouverte cherche une nouvelle version chaque jour, et repropose celle que tu as remise à plus tard.' },
       { kind: 'feat', scope: 'Mon compte', text: 'Une section « Objectifs » compare tes runes et tes artéfacts à ce que tu vises : runes set par set et emplacement par emplacement, artéfacts par élément ou style et par principale ; les objectifs s’y règlent, s’exportent et s’importent.' },
+      { kind: 'feat', scope: 'Mon compte', text: 'Objectifs : un arbre de progression aux rangs de l’arène, du premier donjon à la fin de jeu — des paliers d’objectifs pour tous les comptes, en efficience et vitesse des runes, en Attribut et Type des artéfacts —, et des succès, mesurés sur ton compte tel qu’il est, à côté de tes objectifs, avec leurs propres donjons dans « Où farmer ».' },
       { kind: 'fix', scope: 'SW Exporter', text: 'Avec un invocateur suivi, une page vide (prépa RTA, siège, arène) se remplit de son dernier export.' },
     ],
   },
