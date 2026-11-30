@@ -324,6 +324,15 @@ export function testRenduSiegeStatistiques() {
     enSaison.includes(`aria-label="${s.tourDetail(s.tour(2), s.couleursGuilde.rouge, 23)}"`) && enSaison.includes('text-guilde-rouge">Les Autres<'),
     'en saison, la base 23 est la tour 2 du territoire rouge — la table de la carte à trois guildes'
   );
+  // Une tour de MON territoire (base 33, tour 6) prise par « Les Autres » : la
+  // forme reste celle du territoire, la couleur celle de qui la tient.
+  const prise: SiegeReleve = { ...saison, attaques: [{ ...saison.attaques[0], base: 33 }] };
+  const tourPrise = rendre(<Releves recos={RECOS} releves={{ ...releves(), sieges: [prise] }} monsters={MONSTRES} maintenant={APRES} vueDepart="detail" siegeDepart={UN} />);
+  const ecusson = tourPrise.split(`aria-label="${s.tourDetail(s.tour(6), s.couleursGuilde.bleue, 33, 'Les Autres')}"`)[1]?.split('</svg>')[0] ?? '';
+  ok(
+    ecusson.includes('<path d="M10 1.5') && ecusson.includes('stroke="rgb(var(--forge-guilde-rouge))"') && !ecusson.includes('guilde-bleue'),
+    'une tour prise : la forme de son territoire (bouclier), la couleur de la guilde qui la tient (rouge)'
+  );
   verifierMembre(rendre(<Releves recos={RECOS} releves={releves()} monsters={MONSTRES} maintenant={APRES} angleDepart="membre" />), 'ordinateur');
   const detailMembreHtml = rendre(<Releves recos={RECOS} releves={releves()} monsters={MONSTRES} maintenant={APRES} angleDepart="membre" vueDepart="detail" />);
   const detailMembre = texteVisible(detailMembreHtml);

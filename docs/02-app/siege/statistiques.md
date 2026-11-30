@@ -224,9 +224,12 @@ tant qu'elle est ouverte. Pas de panneau « Options » : aucune action de page (
   pas si elle n'a pas changé. Les contrôles (siège, angle, vue, membre, filtres) suivent le geste
   tout de suite ; le contenu suit en différé (`useDeferredValue`) et pâlit le temps qu'il arrive.
 - **La base d'un combat se lit comme sur la carte du jeu** (`tourDeBase`, `EcussonTour`) :
-  l'écusson de la tour — bouclier bleu, rond rouge, carré jaune selon le territoire (la forme
-  double la couleur), son numéro ou « QG » au centre, fond sombre dans les deux thèmes comme en
-  jeu ; le détail et le numéro de base de la carte en infobulle. ⚠️ Les bases vont par **blocs
+  l'écusson de la tour — **la forme dit le territoire** (bouclier : le mien, rond : celui d'en
+  haut, carré : celui de droite), **la couleur la guilde qui tient la tour** au moment du combat,
+  donc celle qui la défend (relevé en jeu : une tour prise garde sa forme et change de couleur) ;
+  son numéro ou « QG » au centre, fond sombre dans les deux thèmes comme en jeu ; le détail, la
+  guilde qui a pris la tour s'il y en a une, et le numéro de base de la carte en infobulle.
+  ⚠️ Les bases vont par **blocs
   de 13**, un par position, QG en tête (établi) ; mais **le numéro d'une tour n'est pas le rang
   de sa base** : le jeu suit sa propre table, **une par carte** (`NUMERO_PAR_RANG`,
   `carteDuSiege` : trois guildes → saison, deux → tournoi) :

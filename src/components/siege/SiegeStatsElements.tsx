@@ -62,22 +62,23 @@ export function Equipe({ ids, parCom2us, taille = 36 }: { ids: number[]; parCom2
   );
 }
 
-// L'ÉCUSSON d'une tour, comme sur la carte du jeu : la forme et le contour
-// disent le territoire — bouclier bleu, rond rouge, carré jaune —, le numéro
-// (ou « QG ») est au centre. ⚠️ Un rendu du jeu : fond sombre et chiffre clair
-// dans les DEUX thèmes (tokens `forge-*`, fixes), comme en jeu. La forme
-// double la couleur : un daltonien distingue les territoires sans elle.
+// L'ÉCUSSON d'une tour, comme sur la carte du jeu : la forme dit le territoire
+// — bouclier le mien, rond celui d'en haut, carré celui de droite —, la couleur
+// du contour la guilde qui TIENT la tour, le numéro (ou « QG ») est au centre.
+// ⚠️ Un rendu du jeu : fond sombre et chiffre clair dans les DEUX thèmes (tokens
+// `forge-*`, fixes), comme en jeu.
 const FORMES: Record<CouleurGuilde, (trait: string) => ReactNode> = {
   bleue: (trait) => <path d="M10 1.5 17.5 4v6c0 4.5-3.5 7.3-7.5 8.5C6 17.3 2.5 14.5 2.5 10V4Z" stroke={trait} />,
   rouge: (trait) => <circle cx={10} cy={10} r={8} stroke={trait} />,
   jaune: (trait) => <rect x={2} y={2} width={16} height={16} rx={3} stroke={trait} />,
 };
+// `territoire` : par défaut celui de la guilde `couleur` (l'emblème d'une guilde).
 // `numero` : le numéro de la tour, ou le libellé du QG dans la langue de l'interface.
-export function EcussonTour({ couleur, numero, taille = 20 }: { couleur: CouleurGuilde; numero: number | string; taille?: number }) {
+export function EcussonTour({ couleur, territoire = couleur, numero, taille = 20 }: { couleur: CouleurGuilde; territoire?: CouleurGuilde; numero: number | string; taille?: number }) {
   return (
     <svg width={taille} height={taille} viewBox="0 0 20 20" aria-hidden="true" className="flex-none">
       <g fill="rgb(var(--forge-bg))" strokeWidth={2}>
-        {FORMES[couleur](`rgb(var(--forge-guilde-${couleur}))`)}
+        {FORMES[territoire](`rgb(var(--forge-guilde-${couleur}))`)}
       </g>
       <text x={10} y={10.5} textAnchor="middle" dominantBaseline="middle" fill="rgb(var(--forge-ink))" fontSize={typeof numero === 'string' ? 6.5 : 9} fontWeight={700}>
         {numero}
