@@ -27,11 +27,13 @@ import {
   bilanParJoueur,
   combatsDeLaGuilde,
   combatsParSiege,
+  carteDuSiege,
   couleurDePosition,
   maPosition,
   guildeDe,
   guildesDesSieges,
   tourDeBase,
+  type CarteSiege,
   type InfoGuilde,
   DEFENSES_PAR_PAGE,
   pageDe,
@@ -604,7 +606,7 @@ const CarteCombat = memo(function CarteCombat({
     <div className={CARTE}>
       <div className="flex items-center gap-2 text-xs text-ink-dim">
         <span className="font-mono">{formatDateHeure(x.t * 1000, langue, { hour: '2-digit', minute: '2-digit' })}</span>
-        {x.base !== null && <Tour base={x.base} mienne={maPosition(siege)} />}
+        {x.base !== null && <Tour base={x.base} mienne={maPosition(siege)} carte={carteDuSiege(siege)} />}
         <span className="ml-auto">
           <Resultat victoire={x.victoire} />
         </span>
@@ -674,11 +676,11 @@ function NomJoueur({ nom, guilde }: { nom: string; guilde: InfoGuilde | null }) 
 // d'écran. Un rang dont le numéro n'est pas relevé : la couleur du territoire
 // et « Base n ». Une base hors des territoires connus : « Base n ». La couleur
 // du territoire se lit depuis ma place dans le siège (`mienne`) : le mien est
-// toujours bleu.
-function Tour({ base, mienne }: { base: number; mienne: number | null }) {
+// toujours bleu ; le numéro, de la carte (`carte` : saison ou tournoi).
+function Tour({ base, mienne, carte }: { base: number; mienne: number | null; carte: CarteSiege | null }) {
   const s = useTraduction().siegeStats;
-  const t = tourDeBase(base);
-  const couleur = t && couleurDePosition(t.position, mienne);
+  const t = tourDeBase(base, carte);
+  const couleur = t && couleurDePosition(t.position, mienne, carte);
   if (!t || !couleur) return <span>{s.base(base)}</span>;
   if (t.numero === null)
     return (

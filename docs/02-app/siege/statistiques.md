@@ -138,9 +138,10 @@ tant qu'elle est ouverte. Pas de panneau « Options » : aucune action de page (
       - **une guilde prend la couleur de sa place sur la carte du jeu** (`couleurDeGuilde`, tokens
         `guilde-bleue`, `guilde-rouge`, `guilde-jaune`) : **ma guilde toujours en bleu**, en bas
         à gauche — le jeu la montre toujours là (dit le joueur) ; les autres se lisent par leur
-        place (`pos_id`) à partir de la mienne (`maPosition`) : la suivante en rouge (en haut),
-        l'autre en jaune (à droite) — courbes, légende, cartes des guildes, territoire d'une tour.
-        Établi sur le siège relevé (ma guilde en position 1, l'autre en 2 et en rouge). ⚠️
+        place (`pos_id`) à partir de la mienne (`maPosition`) : en saison, la précédente en rouge
+        (en haut), l'autre en jaune (à droite) ; en tournoi, l'autre en rouge — courbes, légende,
+        cartes des guildes, territoire d'une tour. Établi en jeu : en saison, ma guilde en place 3,
+        la 2 en rouge et la 1 en jaune ; en tournoi, ma guilde en place 1, la 2 en rouge. ⚠️
         SUPPOSÉ : que la carte tourne ainsi quand ma guilde a une autre place ; un tel siège le
         dira ;
       - **ce qui n'est pas une guilde** (WR en attaque, en défense ; un graphe à une seule série) :
@@ -227,10 +228,17 @@ tant qu'elle est ouverte. Pas de panneau « Options » : aucune action de page (
   double la couleur), son numéro ou « QG » au centre, fond sombre dans les deux thèmes comme en
   jeu ; le détail et le numéro de base de la carte en infobulle. ⚠️ Les bases vont par **blocs
   de 13**, un par position, QG en tête (établi) ; mais **le numéro d'une tour n'est pas le rang
-  de sa base** : le jeu suit sa propre table (`NUMERO_PAR_RANG`), relevée en jeu en comparant le
-  journal des combats aux bases relevées — rangs 4, 8, 9, 11, 12 → tours 4, 5, 9, 12, 10. Un rang
-  pas encore relevé (1, 2, 3, 5, 6, 7, 10) s'affiche « Base n », à la couleur de son territoire :
-  rien d'inventé. SUPPOSÉ : la même table pour les trois territoires.
+  de sa base** : le jeu suit sa propre table, **une par carte** (`NUMERO_PAR_RANG`,
+  `carteDuSiege` : trois guildes → saison, deux → tournoi) :
+  - **saison** : tous les rangs ont leur numéro (1 à 12 → 1, 9, 3, 4, 5, 6, 8, 7, 2, 10, 12, 11),
+    relevés en comparant la carte du jeu à l'état des bases au même instant. Le territoire de la
+    place 1 échange 1 et 3. Déduits : le rang 9 (dernier numéro restant), et par les mêmes chemins
+    ce qui n'est lu que dans un territoire. SUPPOSÉ : que l'échange suive ce territoire, pas le
+    côté droit de l'écran (un siège relevé, ma guilde en place 3) ;
+  - **tournoi** : relevés en comparant le journal des combats aux bases — rangs 4, 8, 9, 11, 12 →
+    tours 4, 5, 9, 12, 10. Un rang pas encore relevé (1, 2, 3, 5, 6, 7, 10) s'affiche « Base n »,
+    à la couleur de son territoire : rien d'inventé. SUPPOSÉ : la même table pour les deux
+    territoires.
 - **Un combat** : en tête l'heure, la base si elle est connue et le résultat ; les trois monstres de
   l'attaque **face** aux trois de la défense (portraits, dans l'ordre du jeu) ; qui contre qui,
   **un joueur adverse suivi du nom de sa guilde à sa couleur** (`guildeDe` : sa place dans ce

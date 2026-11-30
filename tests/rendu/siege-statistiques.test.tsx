@@ -309,6 +309,21 @@ export function testRenduSiegeStatistiques() {
   ok(!rendre(<Legende elements={[{ couleur: 0, nom: 'Score', cle: 's' }]} onBasculer={() => {}} />).includes('<button'), 'légende : une seule entrée ne se clique pas');
   verifierEnsemble(rendre(<Releves recos={RECOS} releves={releves()} monsters={MONSTRES} maintenant={APRES} siegeDepart={UN} />), 'ordinateur');
   verifier(rendre(<Releves recos={RECOS} releves={releves()} monsters={MONSTRES} maintenant={APRES} vueDepart="detail" siegeDepart={UN} />), 'ordinateur');
+  // La même base 23 en SAISON (trois guildes, la mienne en place 3) : l'autre
+  // table des numéros, et la place 2 toujours en rouge.
+  const saison: SiegeReleve = {
+    ...siege(true),
+    guildes: [
+      { ...siege(true).guildes[0], position: 3 },
+      siege(true).guildes[1],
+      { ...siege(true).guildes[1], id: 30, nom: 'Les Tiers', position: 1 },
+    ],
+  };
+  const enSaison = rendre(<Releves recos={RECOS} releves={{ ...releves(), sieges: [saison] }} monsters={MONSTRES} maintenant={APRES} vueDepart="detail" siegeDepart={UN} />);
+  ok(
+    enSaison.includes(`aria-label="${s.tourDetail(s.tour(2), s.couleursGuilde.rouge, 23)}"`) && enSaison.includes('text-guilde-rouge">Les Autres<'),
+    'en saison, la base 23 est la tour 2 du territoire rouge — la table de la carte à trois guildes'
+  );
   verifierMembre(rendre(<Releves recos={RECOS} releves={releves()} monsters={MONSTRES} maintenant={APRES} angleDepart="membre" />), 'ordinateur');
   const detailMembreHtml = rendre(<Releves recos={RECOS} releves={releves()} monsters={MONSTRES} maintenant={APRES} angleDepart="membre" vueDepart="detail" />);
   const detailMembre = texteVisible(detailMembreHtml);

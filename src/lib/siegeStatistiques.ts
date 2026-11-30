@@ -82,50 +82,77 @@ export const TOUR_PAR_TYPE: Record<number, 4 | 5> = { 2: 5, 3: 4 };
 
 // ── La carte : couleurs des guildes, numéros des tours ──────────────────
 
+// Le jeu a DEUX cartes : celle de la saison, à trois guildes (39 bases), et
+// celle du tournoi, à deux (26 bases). Ni les chemins ni les numéros des tours
+// n'y sont les mêmes. `null` : le nombre de guildes ne dit pas laquelle.
+export type CarteSiege = 'saison' | 'tournoi';
+export const carteDuSiege = (s: { guildes: unknown[] }): CarteSiege | null =>
+  s.guildes.length === 3 ? 'saison' : s.guildes.length === 2 ? 'tournoi' : null;
+
 // La couleur d'une guilde sur la carte du jeu : bleu en bas à gauche, rouge en
 // haut, jaune à droite (carte du jeu, relevée par le joueur). ⚠️ **Ma guilde
 // est TOUJOURS en bas à gauche, en bleu** (le jeu le montre ainsi, dit le
-// joueur) : la couleur suit « moi », pas la place (`pos_id`). Les autres se
-// lisent par leur place À PARTIR DE la mienne — la suivante en rouge, l'autre
-// en jaune. Établi sur le siège relevé (ma guilde en position 1, l'autre en 2
-// et en rouge) ; SUPPOSÉ : que la carte tourne ainsi quand ma guilde a une
-// autre place — un siège où elle n'est pas en position 1 le dira.
+// joueur) : la couleur suit « moi », pas la place (`pos_id`). Établi en jeu :
+// en tournoi, ma guilde en place 1, l'autre (2) en rouge ; en saison, ma guilde
+// en place 3, la 2 en rouge et la 1 en jaune — la PRÉCÉDENTE en rouge. SUPPOSÉ :
+// que la carte de saison tourne ainsi depuis les places 1 et 2 (les chemins
+// entre territoires sont fixes), et qu'en tournoi l'autre reste rouge.
 export type CouleurGuilde = 'bleue' | 'rouge' | 'jaune';
 const COULEURS: CouleurGuilde[] = ['bleue', 'rouge', 'jaune'];
 // La place de ma guilde dans un siège (`null` : inconnue).
 export const maPosition = (s: { guildes: GuildeSiege[] }) => s.guildes.find((g) => g.mienne)?.position ?? null;
 // Une place (1 à 3) vue depuis la mienne ; ma place inconnue, la place telle quelle.
-const couleurDeLaPlace = (position: number, mienne: number | null): CouleurGuilde | null =>
-  position >= 1 && position <= 3 ? COULEURS[(position - (mienne ?? 1) + 3) % 3] : null;
-export function couleurDeGuilde(g: GuildeSiege, rang = 0, mienne: number | null = null): CouleurGuilde {
+const couleurDeLaPlace = (position: number, mienne: number | null, carte: CarteSiege | null): CouleurGuilde | null => {
+  if (position < 1 || position > 3) return null;
+  if (mienne === null) return COULEURS[position - 1];
+  if (carte === 'tournoi') return position === mienne ? 'bleue' : 'rouge';
+  return COULEURS[(mienne - position + 3) % 3];
+};
+export function couleurDeGuilde(g: GuildeSiege, rang = 0, mienne: number | null = null, carte: CarteSiege | null = null): CouleurGuilde {
   if (g.mienne) return 'bleue';
-  const parPlace = g.position !== null ? couleurDeLaPlace(g.position, mienne) : null;
+  const parPlace = g.position !== null ? couleurDeLaPlace(g.position, mienne, carte) : null;
   // Place inconnue : les autres dans l'ordre de la carte.
   return parPlace ?? COULEURS[Math.min(2, Math.max(1, rang))];
 }
 
 // Le numéro d'une base dans le territoire de sa guilde de départ, comme la
 // carte du jeu l'affiche : le QG, puis les tours 1 à 12.
-// ⚠️ Établi sur le siège relevé : les bases se suivent par blocs de 13, un par
-// position (1 à 13, 14 à 26) ; chaque bloc commence par son QG (type 1) et a
-// ses tours 4★ aux mêmes rangs.
+// ⚠️ Établi sur les sièges relevés : les bases se suivent par blocs de 13, un
+// par position (1 à 13, 14 à 26, 27 à 39) ; chaque bloc commence par son QG
+// (type 1) et a ses tours 4★ aux mêmes rangs.
 // ⚠️ Le numéro de la tour N'EST PAS le rang de la base dans son bloc : le jeu
-// suit sa propre table (`NUMERO_PAR_RANG`), relevée en jeu en comparant le
-// journal des combats aux bases relevées — rang 4 → tour 4, 8 → 5, 9 → 9,
-// 11 → 12, 12 → 10. Les rangs non relevés n'ont pas de numéro (`null`) : la
-// page montre alors « Base n ». SUPPOSÉ : que la table soit la même pour les
-// trois territoires (le rang 9 donne la tour 9 en bleu comme en rouge).
+// suit sa propre table, une par carte.
+//  - saison : la carte du jeu comparée à l'état des bases au même instant
+//    (minuteries, propriétaires, défenses tombées, tours 4★, bases interdites),
+//    et à ce que la prise d'une tour a ouvert à l'attaque. ⚠️ Le premier
+//    territoire y porte 3 et 1 là où les autres portent 1 et 3 (rangs 1 et 3).
+//    Déduit : le rang 9, dernier numéro restant (2) ; ce qui n'est lu que dans
+//    un territoire, par les mêmes chemins dans les autres. SUPPOSÉ : que
+//    l'échange suive le territoire, pas le côté droit de l'écran (un seul siège
+//    de saison relevé, ma guilde en place 3).
+//  - tournoi : le journal des combats comparé aux bases relevées. Un rang non
+//    relevé n'a pas de numéro (`null`) : la page montre alors « Base n ».
+//    SUPPOSÉ : la même table pour les deux territoires (le rang 9 donne la
+//    tour 9 en bleu comme en rouge).
 export const BASES_PAR_GUILDE = 13;
-const NUMERO_PAR_RANG: Partial<Record<number, number>> = { 4: 4, 8: 5, 9: 9, 11: 12, 12: 10 };
-export function tourDeBase(base: number): { position: number; numero: number | 'QG' | null } | null {
+const NUMERO_PAR_RANG: Record<CarteSiege, Partial<Record<number, number>>> = {
+  saison: { 1: 1, 2: 9, 3: 3, 4: 4, 5: 5, 6: 6, 7: 8, 8: 7, 9: 2, 10: 10, 11: 12, 12: 11 },
+  tournoi: { 4: 4, 8: 5, 9: 9, 11: 12, 12: 10 },
+};
+const ECHANGE_SAISON_BLOC_1: Partial<Record<number, number>> = { 1: 3, 3: 1 };
+export function tourDeBase(base: number, carte: CarteSiege | null): { position: number; numero: number | 'QG' | null } | null {
   if (!Number.isInteger(base) || base < 1) return null;
   const position = Math.floor((base - 1) / BASES_PAR_GUILDE) + 1;
   const rang = (base - 1) % BASES_PAR_GUILDE;
-  return { position, numero: rang === 0 ? 'QG' : (NUMERO_PAR_RANG[rang] ?? null) };
+  if (rang === 0) return { position, numero: 'QG' };
+  if (carte === null) return { position, numero: null };
+  const echange = carte === 'saison' && position === 1 ? ECHANGE_SAISON_BLOC_1[rang] : undefined;
+  return { position, numero: echange ?? NUMERO_PAR_RANG[carte][rang] ?? null };
 }
 // La couleur d'un territoire (le bloc de bases d'une place), vue depuis ma
 // place dans le siège.
-export const couleurDePosition = (position: number, mienne: number | null = null): CouleurGuilde | null => couleurDeLaPlace(position, mienne);
+export const couleurDePosition = (position: number, mienne: number | null = null, carte: CarteSiege | null = null): CouleurGuilde | null =>
+  couleurDeLaPlace(position, mienne, carte);
 
 // Le nom et la couleur d'une guilde, pour la nommer à côté d'un joueur ;
 // `mienne` : la page ne nomme que les AUTRES guildes.
@@ -139,13 +166,13 @@ export interface InfoGuilde {
 // récente.
 export function guildesDesSieges(sieges: SiegeReleve[]): Map<number, InfoGuilde> {
   const m = new Map<number, InfoGuilde>();
-  for (const s of [...sieges].reverse()) s.guildes.forEach((g, i) => m.set(g.id, { nom: g.nom, couleur: couleurDeGuilde(g, i, maPosition(s)), mienne: g.mienne }));
+  for (const s of [...sieges].reverse()) s.guildes.forEach((g, i) => m.set(g.id, { nom: g.nom, couleur: couleurDeGuilde(g, i, maPosition(s), carteDuSiege(s)), mienne: g.mienne }));
   return m;
 }
 // Une guilde dans un siège : sa place dans CE siège d'abord, sinon `repli`.
 export function guildeDe(s: SiegeReleve, id: number, repli: Map<number, InfoGuilde>): InfoGuilde | null {
   const i = s.guildes.findIndex((g) => g.id === id);
-  return i >= 0 ? { nom: s.guildes[i].nom, couleur: couleurDeGuilde(s.guildes[i], i, maPosition(s)), mienne: s.guildes[i].mienne } : (repli.get(id) ?? null);
+  return i >= 0 ? { nom: s.guildes[i].nom, couleur: couleurDeGuilde(s.guildes[i], i, maPosition(s), carteDuSiege(s)), mienne: s.guildes[i].mienne } : (repli.get(id) ?? null);
 }
 
 export interface DefenseSiege {
@@ -1292,7 +1319,7 @@ export function comparatifDesGuildes(s: SiegeReleve, maGuilde: number, fini: boo
     const nous = g.id === maGuilde ? null : s.attaques.filter((x) => x.guildeAttaquante === maGuilde && x.guildeDefense === g.id);
     return {
       guilde: g,
-      couleur: couleurDeGuilde(g, s.guildes.indexOf(g), maPosition(s)),
+      couleur: couleurDeGuilde(g, s.guildes.indexOf(g), maPosition(s), carteDuSiege(s)),
       rang: fini ? (g.mienne ? (s.resultat?.rang ?? g.rang) : g.rang) : null,
       score: g.score,
       joueurs: g.membres,

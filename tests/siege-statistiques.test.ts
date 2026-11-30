@@ -18,6 +18,7 @@ import {
   bilanDesCombats,
   bilanParJoueur,
   combatsParSiege,
+  carteDuSiege,
   couleurDeGuilde,
   couleurDePosition,
   comparatifDesGuildes,
@@ -351,17 +352,36 @@ export function testSiegeStatistiquesFiltres() {
 
   // La carte : la couleur d'une guilde par sa place, le numéro d'une tour par sa base.
   const g = (position: number | null, mienne = false) => ({ id: 1, nom: '', position, rang: null, score: null, membres: null, attaques: null, monstresUtilises: null, mienne });
-  egal([couleurDeGuilde(g(1, true), 0, 1), couleurDeGuilde(g(2), 1, 1), couleurDeGuilde(g(3), 2, 1)], ['bleue', 'rouge', 'jaune'], 'ma guilde en position 1 : elle en bleu, la 2 en rouge, la 3 en jaune — comme sur la carte du jeu (relevé)');
+  egal([[1, 2, 3], [1, 2], []].map((l) => carteDuSiege({ guildes: l })), ['saison', 'tournoi', null], 'trois guildes : la carte de saison ; deux : celle du tournoi ; sinon on ne sait pas');
   egal(
-    [couleurDeGuilde(g(2, true), 0, 2), couleurDeGuilde(g(3), 1, 2), couleurDeGuilde(g(1), 2, 2)],
+    [couleurDeGuilde(g(3, true), 2, 3, 'saison'), couleurDeGuilde(g(2), 1, 3, 'saison'), couleurDeGuilde(g(1), 0, 3, 'saison')],
     ['bleue', 'rouge', 'jaune'],
-    'ma guilde TOUJOURS en bleu, quelle que soit sa place ; les autres lues depuis la mienne (SUPPOSÉ : la carte tourne ainsi)'
+    'en saison, ma guilde en place 3 : elle en bleu, la 2 en rouge, la 1 en jaune — comme sur la carte du jeu (relevé)'
   );
-  egal([couleurDePosition(2, 2), couleurDePosition(3, 2), couleurDePosition(1, 2)], ['bleue', 'rouge', 'jaune'], 'les territoires des tours aussi : le mien en bleu');
-  egal([couleurDeGuilde(g(null, true), 2), couleurDeGuilde(g(null), 1)], ['bleue', 'rouge'], 'place inconnue : ma guilde en bleu, les autres dans l’ordre de la carte');
-  // Relevé en jeu : le journal des combats du siège relevé, comparé aux bases relevées.
   egal(
-    [18, 23, 25, 9, 10, 13].map(tourDeBase),
+    [couleurDeGuilde(g(2, true), 0, 2, 'saison'), couleurDeGuilde(g(1), 1, 2, 'saison'), couleurDeGuilde(g(3), 2, 2, 'saison')],
+    ['bleue', 'rouge', 'jaune'],
+    'ma guilde TOUJOURS en bleu, quelle que soit sa place ; la précédente en rouge (SUPPOSÉ : la carte tourne ainsi)'
+  );
+  egal([couleurDeGuilde(g(1, true), 0, 1, 'tournoi'), couleurDeGuilde(g(2), 1, 1, 'tournoi')], ['bleue', 'rouge'], 'en tournoi, ma guilde en place 1, l’autre en rouge (relevé)');
+  egal([couleurDeGuilde(g(2, true), 1, 2, 'tournoi'), couleurDeGuilde(g(1), 0, 2, 'tournoi')], ['bleue', 'rouge'], 'SUPPOSÉ : en place 2 en tournoi, l’autre reste rouge — jamais jaune');
+  egal([1, 2, 3].map((p) => couleurDePosition(p, 3, 'saison')), ['jaune', 'rouge', 'bleue'], 'les territoires des tours aussi : le mien en bleu');
+  egal([couleurDeGuilde(g(null, true), 2), couleurDeGuilde(g(null), 1)], ['bleue', 'rouge'], 'place inconnue : ma guilde en bleu, les autres dans l’ordre de la carte');
+  // Saison : la carte du jeu comparée à l'état des bases au même instant.
+  const numeros = (bases: number[]) => bases.map((b) => tourDeBase(b, 'saison')?.numero);
+  egal(numeros([33, 35, 34, 29, 38]), [6, 7, 8, 9, 12], 'relevé en jeu : mon territoire (place 3), par les minuteries des tours en construction');
+  egal(numeros([16, 20, 17, 19, 22, 24, 26, 25]), [9, 6, 3, 5, 7, 10, 11, 12], 'relevé en jeu : le territoire rouge (place 2)');
+  egal(numeros([3, 13, 12, 11, 7, 9, 8, 2, 5]), [9, 11, 12, 10, 6, 7, 8, 3, 4], 'relevé en jeu : le territoire jaune (place 1) — le rang 1 y est la tour 3');
+  for (const bloc of [0, 1, 2])
+    egal(
+      numeros(Array.from({ length: 12 }, (_, i) => bloc * 13 + i + 2)).sort((a, b) => Number(a) - Number(b)),
+      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+      `saison, territoire ${bloc + 1} : les douze numéros, chacun une fois`
+    );
+  egal(numeros([4, 17, 30]), [1, 3, 3], 'le premier territoire porte 1 au rang 3, les autres 3');
+  // Tournoi : le journal des combats du siège relevé, comparé aux bases relevées.
+  egal(
+    [18, 23, 25, 9, 10, 13].map((b) => tourDeBase(b, 'tournoi')),
     [
       { position: 2, numero: 4 },
       { position: 2, numero: 9 },
@@ -370,20 +390,20 @@ export function testSiegeStatistiquesFiltres() {
       { position: 1, numero: 9 },
       { position: 1, numero: 10 },
     ],
-    'relevé en jeu : bases 18, 23, 25 = tours rouges 4, 9, 12 ; bases 9, 10, 13 = tours bleues 5, 9, 10 — le numéro n’est PAS le rang de la base'
+    'relevé en jeu, en tournoi : bases 18, 23, 25 = tours rouges 4, 9, 12 ; bases 9, 10, 13 = tours bleues 5, 9, 10 — le numéro n’est PAS le rang de la base'
   );
   egal(
-    [1, 14, 27].map(tourDeBase),
+    [1, 14, 27].map((b) => tourDeBase(b, 'saison')),
     [
       { position: 1, numero: 'QG' },
       { position: 2, numero: 'QG' },
       { position: 3, numero: 'QG' },
     ],
-    'les bases par blocs de 13, un par position, QG en tête (établi sur le siège relevé)'
+    'les bases par blocs de 13, un par position, QG en tête (établi sur les sièges relevés)'
   );
-  egal(tourDeBase(2), { position: 1, numero: null }, 'un rang dont le numéro n’est pas relevé : pas de numéro inventé');
-  egal(tourDeBase(31), { position: 3, numero: 4 }, 'SUPPOSÉ : la même table pour les trois territoires (rang 4 du troisième bloc)');
-  egal([tourDeBase(0), tourDeBase(1.5)], [null, null], 'une base invalide n’a pas de tour');
+  egal(tourDeBase(2, 'tournoi'), { position: 1, numero: null }, 'un rang dont le numéro n’est pas relevé : pas de numéro inventé');
+  egal([tourDeBase(5, null), tourDeBase(1, null)], [{ position: 1, numero: null }, { position: 1, numero: 'QG' }], 'carte inconnue : pas de numéro, sauf le QG');
+  egal([tourDeBase(0, 'saison'), tourDeBase(1.5, 'saison')], [null, null], 'une base invalide n’a pas de tour');
   egal([couleurDePosition(2), couleurDePosition(4)], ['rouge', null], 'la couleur d’un territoire ; au-delà de trois, aucune');
 
   // Les guildes nommées à côté des joueurs : la place dans CE siège d'abord.
@@ -707,8 +727,8 @@ export function testSiegeStatistiquesTroisGuildes() {
     comparatifDesGuildes(s3, NOUS, false).map((k) => [k.guilde.id, k.couleur, k.contreNous, k.nosAttaques, k.nosVictoires, k.nosDefaites, k.combats, k.victoires, k.defaites, k.rang]),
     [
       [NOUS, 'bleue', null, null, null, null, 3, 2, 1, null],
-      [EUX, 'rouge', 1, 2, 2, 0, 1, 0, 1, null],
-      [TIERS, 'jaune', 1, 1, 0, 1, 1, 1, 0, null],
+      [EUX, 'jaune', 1, 2, 2, 0, 1, 0, 1, null],
+      [TIERS, 'rouge', 1, 1, 0, 1, 1, 1, 0, null],
     ],
     'comparatif : ma guilde sur tous ses combats ; une autre sur ses combats CONTRE NOUS (pas contre la troisième), et le face-à-face — nos attaques sur elle et leurs résultats ; pas de rang avant la fin'
   );
