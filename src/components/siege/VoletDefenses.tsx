@@ -114,6 +114,15 @@ export default function VoletDefenses({
   // ── L'offense ouverte, l'offense en édition ─────────────────────────────
   const [ouverts, setOuverts] = useState<Set<string>>(new Set());
   const [edition, setEdition] = useState<{ cle: string; recoId: string; deckIndex: number; avant: ContenuDeck } | null>(null);
+  // ⚠️ Une version reçue, fusionnée ou publiée remplace les decks de la recommandation :
+  // l'édition mémorisée ne désigne plus le même.
+  const versionEditee = edition ? recoDe.get(edition.recoId)?.reco.lien?.base.messageId : undefined;
+  const versionAvant = useRef<{ cle: string | undefined; version: string | undefined }>({ cle: undefined, version: undefined });
+  useEffect(() => {
+    const meme = versionAvant.current.cle === edition?.cle;
+    if (meme && versionAvant.current.version !== versionEditee) setEdition(null);
+    versionAvant.current = { cle: edition?.cle, version: versionEditee };
+  }, [edition?.cle, versionEditee]);
   const basculer = (cle: string) => setOuverts((s) => {
     const n = new Set(s);
     if (!n.delete(cle)) n.add(cle);

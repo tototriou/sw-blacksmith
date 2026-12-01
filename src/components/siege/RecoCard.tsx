@@ -64,6 +64,7 @@ import {
   MAX_SET_PIECES,
 } from '../../lib/effects';
 import { TOURS, ordreDeTour } from '../../lib/recoOrdre';
+import type { GestesDeck } from '../../hooks/useGestesDeck';
 import { UseRecoState } from '../../hooks/useSiegeRecos';
 import { useTraduction } from '../../hooks/useLangue';
 import type { EtatAffiche } from '../../lib/provenancesRecos';
@@ -280,6 +281,18 @@ export default function RecoCard({
     setAvantDeck(d && editingDeck != null ? { index: editingDeck, contenu: contenuDeck(d) } : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editingDeck]);
+
+  // ⚠️ Une version reçue, fusionnée ou publiée remplace les decks : ce qu'on avait mémorisé
+  // ne désigne plus les mêmes, « Annuler » y recopierait le contenu d'un autre.
+  const version = reco.lien?.base.messageId;
+  const versionAvant = useRef(version);
+  useEffect(() => {
+    if (versionAvant.current === version) return;
+    versionAvant.current = version;
+    setEditingDeck(null);
+    setAvantReco(editing ? metaReco(reco) : null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [version]);
 
   const deckEnCours = avantDeck ? reco.decks[avantDeck.index] : undefined;
   const deckModifie = !!avantDeck && !!deckEnCours && !memeContenu(contenuDeck(deckEnCours), avantDeck.contenu);
@@ -1690,7 +1703,7 @@ export function DetailDeck({ reco, deck, deckIndex, monsters, monsterByCom2us, m
   match: DeckMatch | null;
   editing: boolean;
   hit: DeckHit | null;
-  recos: UseRecoState;
+  recos: GestesDeck;
 }) {
   const textes = useTraduction();
   const cr = textes.carteReco;
@@ -1997,7 +2010,7 @@ function CounterBlock({
   deckIndex: number;
   monsters: Monster[];
   monsterByCom2us: Map<number, Monster>;
-  recos: UseRecoState;
+  recos: GestesDeck;
   // Index des défenses qui contiennent le monstre cherché.
   hitCounters: number[];
 }) {
@@ -2201,7 +2214,7 @@ function CounterRow({
   counterIndex: number;
   monsters: Monster[];
   monsterByCom2us: Map<number, Monster>;
-  recos: UseRecoState;
+  recos: GestesDeck;
   editing: boolean;
   onToggleEdit: () => void; // ouvre/ferme l'édition de CETTE défense
   trouve: boolean; // contient le monstre cherché
@@ -2672,7 +2685,7 @@ export function StatEditor({
 
 // Saisie d'une consigne : multi-lignes, avec compteur de caractères (le texte
 // voyage dans le code partagé, d'où une longueur bornée).
-function NoteEditor({
+export function NoteEditor({
   value,
   onChange,
   label,

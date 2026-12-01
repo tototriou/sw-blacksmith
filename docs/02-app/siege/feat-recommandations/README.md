@@ -15,6 +15,7 @@ Fichiers :
 - [EtoilesFiabilite.tsx](src/components/siege/EtoilesFiabilite.tsx) — la fiabilité d'un deck contre une défense, en étoiles : affichage, saisie, notation sur place.
 - [counterDepuisCapture.ts](src/lib/capture/counterDepuisCapture.ts), [lectureNavigateur.ts](src/lib/capture/lectureNavigateur.ts) — un counter lu sur une capture, dans le navigateur (la lecture du bot : [feat-discord-capture.md](../../speed-tuning/feat-discord-capture.md)).
 - [useSiegeRecos.ts](src/hooks/useSiegeRecos.ts) — état + persistance.
+- [useGestesDeck.ts](src/hooks/useGestesDeck.ts) — les gestes d'édition d'un deck.
 - [recoShare.ts](src/lib/recoShare.ts) — export/import JSON + validation.
 - [recoFusion.ts](src/lib/recoFusion.ts) — import qui fusionne dans la recommandation qu'il complète (calcul pur).
 - [ChoixFusionRecos.tsx](src/components/siege/ChoixFusionRecos.tsx) — le choix « fusionner » ou « ajouter à part » à l'import.

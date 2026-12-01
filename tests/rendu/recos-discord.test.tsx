@@ -8,11 +8,12 @@
 import { ColonneProvenances, type PropsProvenances } from '../../src/components/siege/discord/Provenances';
 import BandeauSalon from '../../src/components/siege/discord/BandeauSalon';
 import { CorpsCodeBureau, CorpsCodeSite, CorpsFusion, CorpsInstallation, ListeSalonsPublication } from '../../src/components/siege/discord/DialoguesDiscord';
-import { fusionEnAttente, recevoirVersion, recoLiee, type SalonAccessible } from '../../src/lib/recoDiscord';
+import { aChoisir, fusionEnAttente, recevoirVersion, recoLiee, type SalonAccessible } from '../../src/lib/recoDiscord';
 import { groupesSalons } from '../../src/lib/provenancesRecos';
 import type { Monster, Reco, RecoDeck, RecoPayload } from '../../src/types';
 import { egal, monstersJson, ok, titre } from '../outils';
-import { boutons, rendre, texteVisible } from './outils-rendu';
+import { auTelephone, boutons, rendre, texteVisible } from './outils-rendu';
+import { fr } from '../../src/i18n/fr';
 import { RECOS, rendreCarte, rendreRecos } from './recos.test';
 
 const MONSTRES = monstersJson() as Monster[];
@@ -157,9 +158,21 @@ export function testRenduRecosDiscordComposants() {
   const mien: Reco = { ...r0, decks: [deck(ids.slice(3, 6), 'ma note'), deck(ids.slice(6, 9))] };
   const r = recevoirVersion(mien, salon('b'), { messageId: 'm2', date: 'd', reco: contenu('B S12', [deck(ids.slice(3, 6), 'note du salon')]) });
   const fusion = fusionEnAttente(r, parCom2us)!;
-  const corps = rendre(<CorpsFusion fusion={fusion} choix={{ decks: {} }} onChoix={() => {}} monsterByCom2us={parCom2us} />);
+  const corps = rendre(<CorpsFusion fusion={fusion} choix={{ decks: {} }} onChoix={() => {}} monsters={MONSTRES} monsterByCom2us={parCom2us} />);
   const tf = texteVisible(corps);
   ok(tf.includes('Déjà fusionné, 1 changement') && tf.includes('ta version'), 'ce qui a passé seul est dit (le deck ajouté chez moi)');
+  ok(corps.lastIndexOf('data-choix-fusion') < corps.indexOf('Déjà fusionné'), 'les choix à faire d’abord, ce qui a passé seul ensuite');
   ok(tf.includes('À choisir, 1') && tf.includes('« ma note »') && tf.includes('« note du salon »'), 'le deck changé des deux côtés : les deux versions');
   egal(boutons(corps).filter((x) => ['Le mien', 'Celui du salon', 'Les deux'].includes(x.texte)).length, 3, 'le choix : le mien, celui du salon, les deux');
+  const f = fr.recosDiscord.fusion;
+  const crayon = (html: string, nom: string) => boutons(html).find((b) => b.ariaLabel === nom || b.title === nom);
+  ok(!!crayon(corps, f.editer(f.mien)) && !!crayon(corps, f.editer(f.leur)) && !corps.includes('data-edition-fusion'), 'chaque version se choisit et s’édite, aucun éditeur ouvert d’office');
+  const cle = aChoisir(fusion).decks[0];
+  for (const [format, vue] of [['ordinateur', (x: () => string) => x()], ['téléphone', auTelephone]] as const) {
+    const ouvert = vue(() => rendre(<CorpsFusion fusion={fusion} choix={{ decks: { [cle]: 'leur' } }} onChoix={() => {}} monsters={MONSTRES} monsterByCom2us={parCom2us} editionDepart={{ cle, cote: 'leur' }} />));
+    ok(ouvert.includes('data-edition-fusion') && ouvert.includes('note du salon</textarea>') && ouvert.split('data-stat-reco').length > 8 && ouvert.includes('data-choix-tour'), `${format} : la version du salon dans l’éditeur des cartes — consignes, stats, ordre de tour`);
+    ok(!!crayon(ouvert, f.terminer(f.leur))?.presse && ouvert.split('data-version-retenue').length === 2, `${format} : l’édition se termine du même bouton, la version retenue est marquée`);
+  }
+  const bascule = rendre(<CorpsFusion fusion={fusion} choix={{ decks: { [cle]: 'mien' } }} onChoix={() => {}} monsters={MONSTRES} monsterByCom2us={parCom2us} editionDepart={{ cle, cote: 'leur' }} />);
+  ok(!bascule.includes('data-edition-fusion'), 'l’autre version choisie : l’éditeur ne reste pas sur celle qu’on écarte');
 }

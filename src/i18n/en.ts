@@ -2695,6 +2695,10 @@ export const en: Dictionnaire = {
     favoris: 'Favorites',
     favorisVide: 'No favorite channel: click a channel’s star to find its recommendation here.',
     etats: { 'a-jour': 'Up to date', modifiee: 'Modified', conflit: 'Conflict', 'lecture-seule': 'Read only' },
+    conflits: {
+      titre: (n: number) => (n > 1 ? `${n} recommendations in conflict with their channel:` : 'One recommendation in conflict with its channel:'),
+      resoudre: (n: number) => (n > 1 ? 'Resolve conflicts' : 'Resolve conflict'),
+    },
     etatsPhrase: {
       'a-jour': 'same as the channel’s',
       modifiee: 'your changes are not published',
@@ -2810,6 +2814,8 @@ export const en: Dictionnaire = {
       retireParToi: 'removed by you',
       absent: 'Missing',
       vide: '(empty)',
+      editer: (version: string) => `Choose and edit “${version}”`,
+      terminer: (version: string) => `Finish editing “${version}”`,
       appliquer: 'Apply the merge',
       plusTard: 'Later',
       manque: 'Pick a version for each item.',
@@ -2839,6 +2845,7 @@ export const en: Dictionnaire = {
       detachee: (nom: string) => `“${nom}” detached: it is now on this device.`,
       deconnecte: 'Signed out of Discord.',
       fusionnee: 'Merge applied: review the recommendation, then publish it.',
+      fusionneeSeule: (salon: string) => `#${salon} had changed: everything merged on its own. Review the recommendation, then publish it.`,
     },
   },
 

@@ -360,7 +360,7 @@ exemptés.
 | --- | --- |
 | `useMonsters` / `useCustomMonsters` | données SWARFARM / monstres créés à la main |
 | `useRtaState`, `useRtaCategories`, `useRtaBackup` | état de la prépa RTA |
-| `useSiegeState`, `useSiegeRecos` | défense/offense, recommandations |
+| `useSiegeState`, `useSiegeRecos`, `useGestesDeck` | défense/offense, recommandations, édition d'un deck recommandé |
 | `useOptimizerState`, `useBuildOptimSearch` | réglages et recherche de l'Optimizer |
 | `useOptimizerLists` | listes de travail + runes validées — SEUL état de l'Optimizer qui persiste sur disque, contrairement à `useOptimizerState` |
 | `usePersistence` | **un seul interrupteur** pour toute conservation ; ⚠️ aucun hook n'appelle `localStorage.setItem` directement ; clés préfixées `swblacksmith-`, migrées depuis l'ancien nom par `src/lib/migrationStockage.ts` (premier import de `src/main.tsx`) |
