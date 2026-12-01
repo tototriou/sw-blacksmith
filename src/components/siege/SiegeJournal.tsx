@@ -1,10 +1,10 @@
 // Le JOURNAL d'un siège, à côté de sa carte : ses combats et ses prises de tours, du
 // plus récent au plus ancien, jusqu'à l'heure montrée. Toucher une ligne mène la
-// frise à cette heure.
+// frise à cette heure et montre sa tour sur la carte ; la retoucher ne la montre plus.
 
 import { memo, useCallback, useMemo, useState } from 'react';
 import { useTraduction } from '../../hooks/useLangue';
-import { evenementsDuSiege, filtrerEvenements, type EvenementDuSiege, type FiltreEvenements } from '../../lib/siegeEnDirect';
+import { cleDeLEvenement, evenementsDuSiege, filtrerEvenements, type EvenementDuSiege, type FiltreEvenements } from '../../lib/siegeEnDirect';
 import { carteDuSiege, couleurDePosition, guildeDe, maPosition, nomDuJoueur, tourDeBase, type InfoGuilde, type SiegeReleve } from '../../lib/siegeStatistiques';
 import { Bouton, Segmented, ZoneCliquable } from '../../ui';
 import { tempsEcoule } from './SiegeFrise';
@@ -35,13 +35,17 @@ const SiegeJournal = memo(function SiegeJournal({
   siege,
   debut,
   jusqua,
-  onTemps,
+  choisi,
+  onEvenement,
 }: {
   siege: SiegeReleve;
   debut: number;
   // L'heure montrée ; `null` : tout.
   jusqua: number | null;
-  onTemps: (t: number) => void;
+  // La clé de celui que la carte montre.
+  choisi: string | null;
+  // Stable : les lignes sont mémorisées.
+  onEvenement: (e: EvenementDuSiege) => void;
 }) {
   const s = useTraduction().siegeStats;
   const d = s.direct;
@@ -68,7 +72,7 @@ const SiegeJournal = memo(function SiegeJournal({
       ) : (
         <ol className="min-h-0 flex-1 divide-y divide-border-soft overflow-y-auto">
           {visibles.map((e) => (
-            <Ligne key={rangs.get(e)} e={e} siege={siege} debut={debut} nomDeTour={nomDeTour} onTemps={onTemps} />
+            <Ligne key={rangs.get(e)} e={e} siege={siege} debut={debut} nomDeTour={nomDeTour} choisie={choisi !== null && cleDeLEvenement(e) === choisi} onEvenement={onEvenement} />
           ))}
           {liste.length > visibles.length && (
             <li className="flex justify-center p-2">
@@ -83,7 +87,7 @@ const SiegeJournal = memo(function SiegeJournal({
 export default SiegeJournal;
 
 // ⚠️ Mémorisée : pendant la lecture, seules les nouvelles lignes se dessinent.
-const Ligne = memo(function Ligne({ e, siege, debut, nomDeTour, onTemps }: { e: EvenementDuSiege; siege: SiegeReleve; debut: number; nomDeTour: (base: number) => string; onTemps: (t: number) => void }) {
+const Ligne = memo(function Ligne({ e, siege, debut, nomDeTour, choisie, onEvenement }: { e: EvenementDuSiege; siege: SiegeReleve; debut: number; nomDeTour: (base: number) => string; choisie: boolean; onEvenement: (e: EvenementDuSiege) => void }) {
   const s = useTraduction().siegeStats;
   const d = s.direct;
   const nom = (id: number) => nomDuJoueur(siege, id) || s.joueurInconnu;
@@ -102,7 +106,11 @@ const Ligne = memo(function Ligne({ e, siege, debut, nomDeTour, onTemps }: { e: 
   }
   return (
     <li>
-      <ZoneCliquable onClick={() => onTemps(e.t)} className="flex w-full min-w-0 items-baseline gap-2 px-3 py-1.5 text-left text-sm hoverable:bg-panel2">
+      <ZoneCliquable
+        onClick={() => onEvenement(e)}
+        aria-pressed={choisie}
+        className={`flex w-full min-w-0 items-baseline gap-2 px-3 py-1.5 text-left text-sm ${choisie ? 'bg-accent-soft' : 'hoverable:bg-panel2'}`}
+      >
         <span className="w-14 flex-none text-right font-mono text-xs tabular-nums text-ink-dim">{tempsEcoule(e.t - debut)}</span>
         <span className={`h-2 w-2 flex-none rounded-full ${guilde ? FOND_GUILDE[guilde.couleur] : 'bg-border'}`} title={guilde?.nom} />
         <span className={`min-w-0 break-words ${ton}`}>{texte}</span>

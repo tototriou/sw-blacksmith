@@ -7,13 +7,13 @@ import SiegeStatistiques, { Releves } from '../../src/components/siege/SiegeStat
 import { COMBATS_PAR_PAGE, JOURS_GLISSANTS, TOUS_LES_SIEGES, type RelevesSiege, type SiegeReleve } from '../../src/lib/siegeStatistiques';
 import { Tendance } from '../../src/components/siege/SiegeStatsElements';
 import SiegeEnDirect, { DefensesDeLaTour } from '../../src/components/siege/SiegeEnDirect';
-import { territoiresEnDirect, type SiegeAvecCarte } from '../../src/lib/siegeEnDirect';
+import { evenementsDuSiege, type EvenementDuSiege, territoiresEnDirect, type SiegeAvecCarte } from '../../src/lib/siegeEnDirect';
 import type { RecosPourAjout } from '../../src/components/siege/AjoutOffenseReco';
 import { fr } from '../../src/i18n/fr';
 import Tableau from '../../src/ui/Tableau';
 import { Legende } from '../../src/components/siege/SiegeGraphes';
 import type { Monster } from '../../src/types';
-import { ok, titre } from '../outils';
+import { egal, ok, titre } from '../outils';
 import { auTelephone, boutons, rendre, texteVisible, valeurs } from './outils-rendu';
 
 const s = fr.siegeStats;
@@ -159,6 +159,18 @@ export function testRenduSiegeEnDirect() {
   ok(defenses.includes(d.estDebout) && defenses.includes('Adversaire') && defenses.includes('Les Forgerons'), 'toutes les défenses, par guilde');
   const recap = texteVisible(passe('recap'));
   ok(recap.includes(d.colonnes.defVictoires) && recap.includes('Moi-même') && recap.includes('Adversaire') && recap.includes(d.toutesLesGuildes), 'le récapitulatif : chaque joueur, toutes guildes');
+
+  // Un évènement choisi : sa tour est en avant, sa ligne marquée.
+  const evenement = evenementsDuSiege(x as SiegeAvecCarte).find((e) => e.genre === 'prise')!;
+  const choisi = (e: EvenementDuSiege, vu = (f: () => string) => f()) =>
+    vu(() => rendre(<SiegeEnDirect siege={{ ...(x as SiegeAvecCarte), reconstitution: null }} maGuilde={10} parCom2us={new Map()} maintenant={PENDANT} onJoueur={() => {}} tempsDepart={e.t} evenementDepart={e} />));
+  for (const html of [choisi(evenement), choisi(evenement, auTelephone)]) {
+    ok(html.includes('data-tour-visee'), 'un évènement touché : sa tour est mise en avant sur la carte');
+    egal(boutons(html).filter((b) => b.presse && b.texte.includes('Les Autres prend')).length, 1, 'et sa ligne reste marquée dans le journal');
+  }
+  ok(!avant.includes('data-tour-visee'), 'sans évènement choisi, aucune tour en avant');
+  const sansBase = evenementsDuSiege(x as SiegeAvecCarte).find((e) => e.genre === 'combat' && e.combat.base === null)!;
+  ok(!choisi(sansBase).includes('data-tour-visee'), 'un combat sans tour connue n’en montre aucune');
 
   const bouton = (html: string) => boutons(html).find((b) => b.texte.trim() === s.vues.direct && b.presse !== null);
   ok(bouton(page(enDirect(), 'ensemble'))?.desactive === false, 'un siège à la carte connue : l’onglet s’ouvre');

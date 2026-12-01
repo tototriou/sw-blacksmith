@@ -17,7 +17,9 @@ import { formatDateHeure, formatNombre } from '../../i18n/format';
 import {
   attaquesRestantes,
   avancerLecture,
+  baseDeLEvenement,
   bilansDesGuildes,
+  cleDeLEvenement,
   combatsEnCours,
   defensesMarquees,
   dernierChangement,
@@ -28,6 +30,7 @@ import {
   territoiresEnDirect,
   type BilanGuilde,
   type DefenseDirecte,
+  type EvenementDuSiege,
   type LigneRecap,
   type TerritoireEnDirect,
   type TourEnDirect,
@@ -59,9 +62,10 @@ interface Props {
   // Les tests de rendu ouvrent chaque onglet.
   ongletDepart?: OngletCarte;
   tempsDepart?: number | null;
+  evenementDepart?: EvenementDuSiege | null;
 }
 
-export default function SiegeEnDirect({ siege, maGuilde, parCom2us, maintenant: depart, onJoueur, ongletDepart = 'carte', tempsDepart = null }: Props) {
+export default function SiegeEnDirect({ siege, maGuilde, parCom2us, maintenant: depart, onJoueur, ongletDepart = 'carte', tempsDepart = null, evenementDepart = null }: Props) {
   const textes = useTraduction();
   const langue = useLangue();
   const s = textes.siegeStats;
@@ -119,7 +123,20 @@ export default function SiegeEnDirect({ siege, maGuilde, parCom2us, maintenant: 
     if (choisi !== null && choisi >= bout) setChoisi(null);
     if (choisi === null) setLecture(false);
   }, [choisi, bout]);
+  // L'évènement du journal dont la carte montre la tour, jusqu'à ce qu'on bouge la frise,
+  // qu'on rejoue ou qu'on le retouche.
+  const [montre, setMontre] = useState<EvenementDuSiege | null>(evenementDepart);
+  const cleMontre = montre && cleDeLEvenement(montre);
+  const choisirEvenement = useCallback((e: EvenementDuSiege) => {
+    setChoisi(e.t);
+    setMontre((avant) => (avant && cleDeLEvenement(avant) === cleDeLEvenement(e) ? null : e));
+  }, []);
+  const deplacer = (t: number | null) => {
+    setMontre(null);
+    setChoisi(t);
+  };
   const basculerLecture = () => {
+    if (!lecture) setMontre(null);
     if (!lecture && choisi === null) setChoisi(debut);
     setLecture(!lecture);
   };
@@ -191,7 +208,7 @@ export default function SiegeEnDirect({ siege, maGuilde, parCom2us, maintenant: 
           vitesse={vitesse}
           onLecture={basculerLecture}
           onVitesse={setVitesse}
-          onTemps={setChoisi}
+          onTemps={deplacer}
         />
       )}
 
@@ -215,6 +232,7 @@ export default function SiegeEnDirect({ siege, maGuilde, parCom2us, maintenant: 
                   maintenant={temps}
                   minuterie={minuterie}
                   libelle={(tour) => `${nomDeTour(tour)}\n${etatDeTour(tour, temps, duree)}`}
+                  visee={montre && baseDeLEvenement(montre)}
                   onOuvrir={setOuverte}
                 />
               )}
@@ -233,7 +251,7 @@ export default function SiegeEnDirect({ siege, maGuilde, parCom2us, maintenant: 
                   />
                 </div>
                 {panneau === 'journal' ? (
-                  <SiegeJournal siege={siege} debut={debut} jusqua={cle} onTemps={setChoisi} />
+                  <SiegeJournal siege={siege} debut={debut} jusqua={cle} choisi={cleMontre} onEvenement={choisirEvenement} />
                 ) : (
                   <div className="min-h-0 flex-1 overflow-y-auto">
                     <DefensesParTour siege={siege} territoires={territoires} parCom2us={parCom2us} nom={nom} heure={heure} duree={duree} temps={tempsDefenses} compact />

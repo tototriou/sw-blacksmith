@@ -45,7 +45,9 @@ récent. Sinon l'onglet reste affiché, désactivé ; l'angle « Membre » ramè
 - **Le journal** ([SiegeJournal.tsx](../../../src/components/siege/SiegeJournal.tsx)), à côté de la
   carte (sous elle, fenêtre étroite) : les combats et les prises de tours jusqu'à l'heure montrée, du
   plus récent au plus ancien, filtrables (gagnés, perdus, prises), cent à la fois. Toucher une ligne
-  mène la frise à son heure. À sa place, les **défenses** tour par tour.
+  mène la frise à son heure et **met sa tour en avant** sur la carte (un anneau, le terrain assombri
+  autour), jusqu'à ce qu'on la retouche, qu'on bouge la frise ou qu'on rejoue. La carte défile chez elle
+  jusqu'à la tour ; la page ne bouge pas. Un combat sans tour connue n'en montre aucune. À sa place, les **défenses** tour par tour.
 - **Sous la carte**, à l'heure montrée : nos combats en cours (la carte ne montre que ceux de notre guilde),
   les défenses marquées par un membre et encore debout (`defense_deck_mark_info` ; ⚠️ le mot du jeu
   n'est pas relevé), les attaques restantes par membre (`manquees`).

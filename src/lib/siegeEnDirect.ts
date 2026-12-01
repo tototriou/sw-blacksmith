@@ -179,6 +179,11 @@ export function evenementsDuSiege(s: SiegeReleve): EvenementDuSiege[] {
     ...(s.historique?.prises ?? []).map((p): EvenementDuSiege => ({ genre: 'prise', ...p })),
   ].sort((a, b) => a.t - b.t || Number(a.genre === 'prise') - Number(b.genre === 'prise'));
 }
+// Où il s'est passé (`null` : tour inconnue), et ce qui le distingue des autres — la
+// même clé d'une relecture à l'autre.
+export const baseDeLEvenement = (e: EvenementDuSiege) => (e.genre === 'prise' ? e.base : e.combat.base);
+export const cleDeLEvenement = (e: EvenementDuSiege) =>
+  e.genre === 'prise' ? `prise/${e.t}/${e.base}/${e.guilde}` : `combat/${e.t}/${e.combat.attaquant}/${e.combat.defenseur}`;
 export type FiltreEvenements = 'tous' | 'gagnes' | 'perdus' | 'prises';
 export const filtrerEvenements = (liste: readonly EvenementDuSiege[], f: FiltreEvenements) =>
   liste.filter((e) => f === 'tous' || (f === 'prises' ? e.genre === 'prise' : e.genre === 'combat' && e.combat.victoire === (f === 'gagnes')));

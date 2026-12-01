@@ -7,12 +7,12 @@
 // ⚠️ **Tout suit la largeur de la carte** (`cqw`) : elle se lit en grand comme à côté
 // du journal. Dans une fenêtre plus étroite que son minimum, elle défile.
 
-import { memo, type CSSProperties, type ReactNode } from 'react';
+import { memo, useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { MessageSquare, Swords, X } from 'lucide-react';
 import { useTraduction } from '../../hooks/useLangue';
 import { cheminsDeLaCarte, HAUTEUR_CARTE, LARGEUR_CARTE, pointDeTour, type PointCarte } from '../../lib/siegeCarte';
 import type { TerritoireEnDirect, TourEnDirect } from '../../lib/siegeEnDirect';
-import { couleurDePosition, guildeDe, maPosition, type CarteSiege, type CouleurGuilde, type InfoGuilde, type SiegeReleve } from '../../lib/siegeStatistiques';
+import { couleurDePosition, guildeDe, maPosition, tourDeBase, type CarteSiege, type CouleurGuilde, type InfoGuilde, type SiegeReleve } from '../../lib/siegeStatistiques';
 import { ZoneCliquable } from '../../ui';
 import { EcussonTour } from './SiegeStatsElements';
 
@@ -37,6 +37,7 @@ export default function SiegeCarte({
   maintenant,
   minuterie,
   libelle,
+  visee = null,
   onOuvrir,
 }: {
   siege: SiegeReleve;
@@ -47,12 +48,24 @@ export default function SiegeCarte({
   // Le temps avant l'ouverture d'une tour.
   minuterie: (secondes: number) => string;
   libelle: (tour: TourEnDirect) => string;
+  // La tour d'un évènement du journal, mise en avant.
+  visee?: number | null;
   // Stable : les tours sont mémorisées.
   onOuvrir: (base: number) => void;
 }) {
   const d = useTraduction().siegeStats.direct;
+  const lue = visee === null ? null : tourDeBase(visee, carte);
+  const couleurVisee = lue && couleurDePosition(lue.position, maPosition(siege), carte);
+  const cible = lue && couleurVisee ? pointDeTour(carte, couleurVisee, lue.numero) : null;
+  // La carte défile chez elle jusqu'à la tour ; la page, jamais.
+  const cadre = useRef<HTMLDivElement>(null);
+  const x = cible?.x ?? null;
+  useEffect(() => {
+    const el = cadre.current;
+    if (el && x !== null) el.scrollLeft = (x / LARGEUR_CARTE) * el.scrollWidth - el.clientWidth / 2;
+  }, [x, visee]);
   return (
-    <div className="overflow-x-auto" style={{ background: fixe('carte-sol') }}>
+    <div ref={cadre} className="overflow-x-auto" style={{ background: fixe('carte-sol') }}>
       <div
         className="relative w-full min-w-[44rem]"
         style={{ aspectRatio: `${LARGEUR_CARTE} / ${HAUTEUR_CARTE}`, containerType: 'inline-size' }}
@@ -60,6 +73,7 @@ export default function SiegeCarte({
         aria-label={d.carte}
       >
         <Decor carte={carte} />
+        {cible && <Projecteur {...cible} />}
         {territoires.flatMap((t) => {
           const couleur = couleurDePosition(t.position, maPosition(siege), carte);
           if (!couleur) return [];
@@ -225,6 +239,24 @@ function Batiment({ couleur, qg, fermee, attaquable }: { couleur: CouleurGuilde;
         </g>
       )}
       {fermee && !qg && <path d="M5 37V9M33 37V9M3 17h32M3 27h32" stroke={fixe('ink-dimmer')} strokeWidth={1.4} fill="none" />}
+    </svg>
+  );
+}
+
+// La tour d'un évènement : le terrain s'assombrit autour d'elle, un anneau la cerne.
+// Sous les tours : aucune n'est cachée ni assombrie.
+function Projecteur({ x, y }: PointCarte) {
+  return (
+    <svg viewBox={`0 0 ${LARGEUR_CARTE} ${HAUTEUR_CARTE}`} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true" data-tour-visee>
+      <defs>
+        <radialGradient id="carte-siege-projecteur" gradientUnits="userSpaceOnUse" cx={x} cy={y} r={130}>
+          <stop offset="0.4" stopColor={fixe('bg')} stopOpacity={0} />
+          <stop offset="1" stopColor={fixe('bg')} stopOpacity={0.6} />
+        </radialGradient>
+      </defs>
+      <rect width={LARGEUR_CARTE} height={HAUTEUR_CARTE} fill="url(#carte-siege-projecteur)" />
+      <circle cx={x} cy={y} r={52} fill={fixe('ink', 0.3)} stroke={fixe('bg')} strokeWidth={8} />
+      <circle cx={x} cy={y} r={52} fill="none" stroke={fixe('ink')} strokeWidth={4} />
     </svg>
   );
 }
