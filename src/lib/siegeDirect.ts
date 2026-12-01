@@ -457,7 +457,10 @@ export function noterEtat(d: DirectSiege, etat: EtatDirect) {
     d.tours.set(base, tour);
     const dernier = tour.etats[tour.etats.length - 1];
     const memesDecks = dernier && dernier.decks.length === decks.length && decks.every((x) => dernier.decks.includes(x));
-    if (!memesDecks || dernier.guilde !== guilde || dernier.ouvre !== ouvre) tour.etats.push({ t: etat.t, guilde, ouvre, decks });
+    if (memesDecks && dernier.guilde === guilde && dernier.ouvre === ouvre) continue;
+    // Une tour prise l'est à l'heure de sa prise, que la carte dit, pas à celle de la carte.
+    const prise = dernier && dernier.guilde !== guilde ? d.prises.find((p) => p.base === base && p.guilde === guilde && p.t === etat.t) : undefined;
+    tour.etats.push({ t: prise?.heure ?? etat.t, guilde, ouvre, decks });
   }
   const vue: VueTours = {
     t: etat.t,

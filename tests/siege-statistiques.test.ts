@@ -411,6 +411,7 @@ export function testSiegeStatistiquesEnDirect() {
   egal([etatA(film, 4_000).tours.length, tour(4_000).guilde], [2, EUX], 'avant la première carte : celle-ci');
   egal(Math.round(bilansDesGuildes(film, etatA(film, 5_018), 5_018)[0].score), 103, 'le score à une heure passée : le dernier lu avant, et ses points par minute');
   egal(film.historique.prises.map((p) => [p.t, p.base, p.guilde, p.de]), [[5_050, 18, NOUS, EUX]], 'la prise, à son heure exacte');
+  egal([tour(5_049).guilde, tour(5_050).guilde], [EUX, NOUS], 'et la tour change de mains à cette heure, pas à la carte suivante');
   ok(JSON.stringify(film.historique.tours.find((x) => x.base === 1)).split('"t"').length === 2, 'une tour qui ne change pas ne s’écrit qu’une fois');
 
   // Le REJEU : ce que ma guilde voyait et posait, carte après carte.
