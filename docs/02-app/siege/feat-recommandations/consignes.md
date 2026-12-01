@@ -180,6 +180,20 @@ retire la stat.
 - **Changer le monstre d'un slot remet ses stats ET ses sets à zéro** (ils ne
   valent que pour le monstre visé).
 
+#### L'ordre de tour
+
+Un deck peut dire **qui joue premier, deuxième, troisième**, sans VIT à atteindre : une équipe de
+cleave se joue dans un ordre, quelle que soit sa vitesse. Calcul pur dans
+[recoOrdre.ts](../../../../src/lib/recoOrdre.ts), testé par `reco-ordre`.
+
+- **En édition**, chaque monstre a son choix : « — », 1, 2 ou 3. Un rang déjà pris **s'échange** :
+  jamais deux monstres au même. Un ordre **partiel** se dit (« lui d'abord », sans plus).
+- **En lecture**, le rang est en pastille sur le portrait, sur la ligne du deck (dans les deux vues) ;
+  le deck ouvert donne l'ordre, du premier au dernier. Sans ordre, rien ne s'affiche.
+- ⚠️ **Jamais confronté au compte** : un bonus de barre d'attaque fait jouer un monstre plus lent avant
+  un plus rapide ; la VIT de fiche ne dit pas l'ordre, et un verdict serait faux.
+- Changer le monstre d'un emplacement lui retire son rang, comme ses stats et ses sets.
+
 #### Raccourci « Tick rapide / Tick lent » sur la VIT
 
 En saisie, sous la ligne VIT de chaque monstre, deux boutons **« Tick
@@ -201,7 +215,7 @@ son élément par `siegeLeadFor`).
   la VIT l'est : ni le modèle ni le format d'export ne portent de tick. Pour régler
   l'**ordre de jeu** entre monstres au même tick, on ajoute soi-même +1, +2…
   dans le champ bonus ; rien d'autre n'est affiché (ni vitesse de combat, ni
-  ordre calculé).
+  ordre calculé). Un ordre voulu sans VIT se dit à part (« L'ordre de tour »).
 - Le bouton est **allumé** tant que la VIT tombe dans le tick : de pile à
   +15 au-dessus (`TICK_ABOVE_MARGIN`, la marge de `tickDanger`). Un +3 pour
   passer devant le garde allumé. Un clic, allumé ou non, remet la VIT pile au

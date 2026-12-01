@@ -435,6 +435,9 @@ export interface RecoSlot {
   // sur des effets qui ne s'appliquent qu'en situation donnerait une fausse
   // précision, alors que ce qui se joue en pratique est « as-tu la bonne ligne ».
   artifacts: Record<ArtifactKind, number[]>;
+  // Son rang dans l'ordre de tour du deck : 1, 2 ou 3, unique dans le deck ; absent = non
+  // dit. Sans lien avec la VIT, jamais confronté au compte (lib/recoOrdre.ts).
+  tour?: number;
 }
 
 // 4 emplacements de propriété secondaire par artéfact, comme dans le jeu.

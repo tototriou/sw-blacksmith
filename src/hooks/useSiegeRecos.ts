@@ -27,6 +27,7 @@ import {
 } from '../lib/recoDiscord';
 import type { VersionSalon } from '../types';
 import { reinsererA } from '../lib/reinsererA';
+import { poserTour, tourValide, toursUniques } from '../lib/recoOrdre';
 import { lireTravail, saveLocal, usePersistence } from './usePersistence';
 
 // Un deck VIDE : celui que `removeDeck` pose quand on retire le dernier — trois
@@ -87,6 +88,7 @@ function loadSlot(raw: unknown): RecoSlot {
     // Recommandations enregistrées avant les artéfacts : la clé est absente,
     // le normaliseur rend deux listes vides — rien n'est exigé, rien ne casse.
     artifacts: cleanArtifacts(brut.artifacts, rien, '', fr),
+    ...(tourValide(s.tour) !== undefined ? { tour: s.tour } : {}),
   };
 }
 
@@ -95,7 +97,7 @@ function loadDeck(raw: unknown): RecoDeck {
   return {
     name: typeof d.name === 'string' ? d.name : '',
     note: typeof d.note === 'string' ? d.note : '',
-    slots: [0, 1, 2].map((i) => loadSlot(d?.slots?.[i])), // toujours 3 slots
+    slots: toursUniques([0, 1, 2].map((i) => loadSlot(d?.slots?.[i]))), // toujours 3 slots
     // ⚠️ Absent des enregistrements antérieurs à la fonctionnalité : un deck
     // sans défense visée n'en exige aucune, il ne casse rien.
     counters: Array.isArray(d.counters) ? d.counters.map(loadCounter) : [],
@@ -205,6 +207,8 @@ export interface UseRecoState {
   setCounterFiabilite: (id: string, deck: number, ci: number, fiabilite: number | null) => void;
   setSlotMonster: (id: string, deck: number, idx: number, com2usId: number | null, name: string) => void;
   setSlotStat: (id: string, deck: number, idx: number, stat: RecoStatKey, value: number | null) => void;
+  // `null` : plus de rang dans l'ordre de tour.
+  setSlotTour: (id: string, deck: number, idx: number, tour: number | null) => void;
   addSlotArtifact: (id: string, deck: number, idx: number, kind: ArtifactKind, code: number) => void;
   removeSlotArtifact: (id: string, deck: number, idx: number, kind: ArtifactKind, code: number) => void;
   addSlotSet: (id: string, deck: number, idx: number, option: number, setKey: string) => void;
@@ -395,6 +399,12 @@ export function useSiegeRecos(): UseRecoState {
     [updateSlot]
   );
 
+  const setSlotTour = useCallback(
+    (id: string, deck: number, idx: number, tour: number | null) =>
+      updateDeck(id, deck, (d) => ({ ...d, slots: poserTour(d.slots, idx, tour) })),
+    [updateDeck]
+  );
+
   // Ajoute une propriété exigée sur un artéfact. Refusée si la propriété
   // n'existe pas sur cette sorte d'artéfact, si elle y figure déjà, ou si les 4
   // emplacements sont pris — la liste déroulante ne devrait pas le permettre,
@@ -578,6 +588,7 @@ export function useSiegeRecos(): UseRecoState {
     setCounterFiabilite,
     setSlotMonster,
     setSlotStat,
+    setSlotTour,
     addSlotArtifact,
     removeSlotArtifact,
     addSlotSet,
