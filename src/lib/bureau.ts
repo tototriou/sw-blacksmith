@@ -37,6 +37,8 @@ interface PontBureau {
     lu: (modifie: number) => void;
     surDimension: (rappel: (dim: DimensionSwex) => void) => () => void;
     dimensionLue: (cle: number) => void;
+    surEquipes: (rappel: (equipes: EquipesSwex) => void) => () => void;
+    equipesLues: (cle: string) => void;
     etatDirect: () => Promise<EtatDirectSwex | null>;
     activerDirect: (oui: boolean) => Promise<EtatDirectSwex | null>;
     surEtatDirect: (rappel: (etat: EtatDirectSwex) => void) => () => void;
@@ -229,6 +231,13 @@ export interface DimensionSwex {
   recents: unknown[];
   cle: number;
   nouvelle: boolean;
+}
+
+// Les équipes du jeu, changées pendant la partie : le compte du fichier live
+// sous la forme d'un export, et la clé à renvoyer une fois appliqué.
+export interface EquipesSwex {
+  texte: string;
+  cle: string;
 }
 
 // Le direct (voir bureau/swex.ts) : l'interrupteur, s'il y a un fichier live

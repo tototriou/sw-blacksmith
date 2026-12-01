@@ -87,6 +87,7 @@ lecteur côté page (`estBureau()` = l'objet présent, avec `bureau: true`).
 | `swex.etat()`, `choisirDossier()`, `choisirInvocateur(fichier)`, `aucunInvocateur()`, `oublier()` | `bureau:swex-etat`, `bureau:swex-choisir-dossier`, `bureau:swex-choisir-invocateur`, `bureau:swex-aucun-invocateur`, `bureau:swex-oublier` (`invoke`) | rendent l'état du réglage |
 | `swex.surEtat(rappel)`, `swex.surExport(rappel)` | `bureau:swex-etat`, `bureau:swex-export` | bureau → page |
 | `swex.pret(pageIncomplete, pageSansDimension)`, `swex.lu(modifie)` | `bureau:swex-pret`, `bureau:swex-lu` | page → bureau |
+| `swex.surEquipes(rappel)`, `swex.equipesLues(cle)` | `bureau:swex-equipes`, `bureau:swex-equipes-lues` | bureau → page : les équipes du jeu changées pendant la partie ; page → bureau : appliquées |
 | `swex.etatDirect()`, `swex.activerDirect(oui)`, `swex.mettreAJour()` | `bureau:swex-direct-etat`, `bureau:swex-direct-activer`, `bureau:swex-mettre-a-jour` (`invoke`) | le direct du plugin SWEX : son état, l'interrupteur, le compte du fichier live sous forme d'export ([feat-swex-direct.md](feat-swex-direct.md)) |
 | `swex.surEtatDirect(rappel)`, `swex.surLignesDirect(rappel)` | `bureau:swex-direct-etat`, `bureau:swex-direct-lignes` | bureau → page |
 | `swex.historique()`, `swex.etatHistorique(cle)` | `bureau:swex-historique`, `bureau:swex-historique-etat` (`invoke`) | l'archive du compte du plugin SWEX, de l'invocateur suivi : la liste des états (sans rien décompresser), puis les runes brutes d'un état ([comparaison.md](../compte/feat-runes/comparaison.md), « Historique ») |
@@ -324,6 +325,8 @@ Le compte tenu à jour **pendant la partie** par le plugin SWEX du dépôt :
   fichier live de l'invocateur suivi pour « Mon compte » (interrupteur
   « Direct », coupé par défaut, retenu dans `swex.json`), et « Mettre à jour
   mon compte » (page SW Exporter) applique son compte comme un nouvel export.
+  Les **équipes du jeu** qu'il tient (`bureau/swexEquipes.ts`) actualisent la
+  prépa RTA, le siège et l'arène, interrupteur coupé ou non.
   Détail : [feat-swex-direct.md](feat-swex-direct.md) § « Dans l'application
   de bureau ».
 

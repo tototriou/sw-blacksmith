@@ -5,7 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import App from '../../src/App';
 import { setPersistence, viderMiroir } from '../../src/hooks/usePersistence';
-import type { ExportSwex } from '../../src/lib/bureau';
+import type { EquipesSwex, ExportSwex } from '../../src/lib/bureau';
 import type { RtaState, SiegeState } from '../../src/types';
 import compte from '../fixtures/compte-miniature.json';
 
@@ -25,6 +25,8 @@ const offense = () => lire<SiegeState>('swblacksmith-siege-offense-v1');
 
 // Un pont où tout répond « rien », sauf les exports du dossier SW Exporter.
 let donner: ((e: ExportSwex) => void) | null = null;
+let donnerEquipes: ((e: EquipesSwex) => void) | null = null;
+const equipesLues: string[] = [];
 const lus: number[] = [];
 const prets: boolean[] = [];
 function posePont() {
@@ -32,6 +34,8 @@ function posePont() {
     new Proxy(surcharge, { get: (o, nom: string) => o[nom] ?? (nom.startsWith('sur') ? () => () => {} : async () => null) });
   const swex = section({
     surExport: (rappel: (e: ExportSwex) => void) => ((donner = rappel), () => {}),
+    surEquipes: (rappel: (e: EquipesSwex) => void) => ((donnerEquipes = rappel), () => {}),
+    equipesLues: (cle: string) => equipesLues.push(cle),
     pret: (incomplete: boolean) => prets.push(incomplete), lu: (m: number) => lus.push(m), dimensionLue: () => {},
   });
   const valeurs: Record<string, unknown> = { bureau: true, plateforme: 'linux', couleurs: () => {}, langue: () => {}, coeursPhysiques: async () => null, swex };
@@ -97,6 +101,24 @@ export async function scenario(): Promise<[boolean, string][]> {
   decks.guildsiege_defense_deck_unit_list = [neuf.guildsiege_defense_deck_unit_list[0], { deck_id: 3, unit_id_list: [101, 0, 0] }];
   await recevoir(decks);
   verifier(defense().teams.length === 3 && defense().teams[1].id === d0.teams[1].id && defense().teams[1].slots[0].monsterId === defense().teams[0].slots[0].monsterId, 'un deck changé en jeu prend la place de l’ancien');
+
+  // Le même deck changé pendant la partie (le plugin) : les pages suivent, « Mon compte » non.
+  const compteAvant = lire<unknown>('swblacksmith-account-v1');
+  const enPartie = structuredClone(decks);
+  enPartie.guildsiege_defense_deck_unit_list = neuf.guildsiege_defense_deck_unit_list;
+  enPartie.unit_list = enPartie.unit_list.map((u: Export) => ({ ...u, runes: (u.runes ?? []).map((r: Export) => (r.rune_id === 1001 ? { ...r, pri_eff: [8, 32] } : r)) }));
+  const vitesseDeck = spd(defense(), 0, 0);
+  const nLus = lus.length;
+  flushSync(() => donnerEquipes!({ texte: JSON.stringify(enPartie), cle: '1000:1' }));
+  await pause();
+  verifier(spd(defense(), 0, 0) === vitesseDeck - 10 && defense().teams[1].slots[0].monsterId !== defense().teams[0].slots[0].monsterId, 'un deck changé pendant la partie : la page suit');
+  verifier(defense().teams[0].id === d0.teams[0].id && defense().teams[0].lead === 24 && defense().teams.some((x) => x.id === 'main') && rta().entries[cleRta].section === 'energy', 'et le travail reste');
+  verifier(equipesLues.join() === '1000:1' && lus.length === nLus, 'les équipes sont marquées lues, pas l’export');
+  verifier(JSON.stringify(lire<unknown>('swblacksmith-account-v1')) === JSON.stringify(compteAvant), '« Mon compte » ne bouge pas');
+  flushSync(() => donnerEquipes!({ texte: '{"unit_li', cle: '1000:2' }));
+  await pause();
+  verifier(equipesLues.length === 1, 'un compte illisible n’est pas marqué lu');
+  await recevoir(decks);
 
   // Redonné sans être nouveau : rien ne bouge.
   const fige = localStorage.getItem('swblacksmith-siege-defense-v1');

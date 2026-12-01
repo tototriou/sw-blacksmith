@@ -735,7 +735,12 @@ export const fr = {
       {
         titre: 'Le direct ne change que « Mon compte »',
         texte:
-          "L'Optimizer, le speed tuning, la RTA et le siège gardent le compte chargé dans l'application. Couper « Direct » ramène « Mon compte » à ce compte-là.",
+          "L'Optimizer et le speed tuning gardent le compte chargé dans l'application. Couper « Direct » ramène « Mon compte » à ce compte-là.",
+      },
+      {
+        titre: 'Tes équipes suivent toutes seules',
+        texte:
+          "« Direct » activé ou non : change en jeu une attaque de siège ou d'arène, ou un build RTA, et sa page se met à jour en quelques instants. Ton classement, tes leads et tes ticks restent.",
       },
       {
         titre: 'Mets ton compte à jour sans te reconnecter',
@@ -785,7 +790,7 @@ export const fr = {
     ],
     limitesTitre: "Ce qui attend la connexion suivante",
     limites:
-      "Les favoris et préréglages de la RTA, les decks, la défense de siège, les verrous de runes et l'expérience gagnée hors combat : le plugin ne les suit pas encore, ils arrivent à la prochaine connexion au jeu.",
+      "Les défenses de siège et d'arène, les artéfacts des builds RTA et l'expérience gagnée hors combat : le plugin ne les suit pas encore, ils arrivent à la prochaine connexion au jeu.",
     miseAJourTitre: 'Mettre à jour le plugin',
     miseAJour:
       "Quand le plugin change, l'application de bureau te prévient par une notification : retélécharge-le, remplace l'ancien fichier, puis redémarre SW Exporter et reconnecte-toi au jeu. SW Exporter ne charge ses plugins qu'à son démarrage : sans redémarrage, l'ancien continue de tourner. Une nouvelle version de l'application ne change pas toujours le plugin.",

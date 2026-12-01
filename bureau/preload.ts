@@ -75,6 +75,15 @@ contextBridge.exposeInMainWorld(
         };
       },
       dimensionLue: (cle: number) => ipcRenderer.send('bureau:swex-dimension-lue', cle),
+      // Les équipes du jeu changées pendant la partie (fichier live du plugin).
+      surEquipes: (rappel: (equipes: unknown) => void) => {
+        const ecouteur = (_e: unknown, equipes: unknown) => rappel(equipes);
+        ipcRenderer.on('bureau:swex-equipes', ecouteur);
+        return () => {
+          ipcRenderer.removeListener('bureau:swex-equipes', ecouteur);
+        };
+      },
+      equipesLues: (cle: string) => ipcRenderer.send('bureau:swex-equipes-lues', cle),
       // Le direct : le fichier live du plugin, ligne à ligne, l'interrupteur,
       // et « Mettre à jour ».
       etatDirect: () => ipcRenderer.invoke('bureau:swex-direct-etat'),

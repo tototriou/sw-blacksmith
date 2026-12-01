@@ -22,6 +22,7 @@
 
 import {
   REGISTRES,
+  REGISTRES_EQUIPES,
   depuisLignesLive,
   poserChangement,
   versExport,
@@ -58,7 +59,8 @@ export interface CompteDirect {
 }
 
 // Ce qu'une ligne a touché : les registres, et s'il faut recalculer les runes
-// utilisées (une rune a changé de porteur, un monstre est arrivé ou parti).
+// utilisées (une rune a changé de porteur, un monstre est arrivé ou parti, une
+// équipe du jeu a changé).
 interface Touche {
   registres: Set<NomRegistre>;
   occupation: boolean;
@@ -73,6 +75,7 @@ export function creerSuiviDirect() {
   let etat: EtatDirect | null = null;
   let vue: CompteDirect | null = null;
   let marqueurs: ReadonlyMap<number, number> = new Map();
+  const lireMarqueurs = (e: EtatDirect) => indexRuneMarkers({ rune_lock_list: [...e.marqueurs.values()] });
   const runes = new WeakMap<Json, RuneDetail>();
   const artefacts = new WeakMap<Json, ArtifactDetail>();
   const crafts = new WeakMap<Json, CraftLine | null>();
@@ -188,7 +191,21 @@ export function creerSuiviDirect() {
     if (c.retires?.runes?.length || c.retires?.unites?.length) touche.occupation = true;
     for (const u of c.maj?.unites ?? []) if (!e.unites.has(Number(u.unit_id))) touche.occupation = true;
     for (const r of c.maj?.runes ?? []) if (porteur(e.runes.get(Number(r.rune_id))) !== porteur(r)) touche.occupation = true;
+    if (REGISTRES_EQUIPES.some((nom) => touche.registres.has(nom))) touche.occupation = true;
     poserChangement(e, c);
+    // ⚠️ Le marqueur n'est pas dans la rune brute : celles dont il change, et
+    // le monstre qui les porte, se reconvertissent.
+    const marquees = [...(c.maj?.marqueurs ?? []).map((m) => m.rune_id), ...(c.retires?.marqueurs ?? [])];
+    if (!marquees.length) return;
+    marqueurs = lireMarqueurs(e);
+    for (const id of marquees) {
+      const r = e.runes.get(Number(id));
+      if (!r) continue;
+      touche.registres.add('runes');
+      runes.delete(r);
+      const u = e.unites.get(porteur(r));
+      if (u) monstres.delete(u);
+    }
   }
 
   return {
@@ -199,7 +216,7 @@ export function creerSuiviDirect() {
         etat = debut ? depuisLignesLive(lignes) : null;
         vue = null;
         if (!etat) return null;
-        marqueurs = indexRuneMarkers(etat.connexion);
+        marqueurs = lireMarqueurs(etat);
         return calculer(etat, null);
       }
       const touche: Touche = { registres: new Set(), occupation: false };

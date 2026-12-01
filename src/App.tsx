@@ -1220,6 +1220,18 @@ function Application() {
     return { ok: true, nom: compte.nomJoueur };
   }
 
+  // Les équipes du jeu, changées pendant la partie (le plugin SWEX) : les pages s'actualisent
+  // du compte du fichier live, comme d'un nouvel export. ⚠️ « Mon compte » ne bouge pas : chaque
+  // deck changé en jeu remettrait l'Optimizer à zéro.
+  function appliquerEquipes(text: string): boolean {
+    const data = parseAccountSource(text);
+    if (!data) return false;
+    const plan = planExportSuivi({ complet: false, nouveau: true, aCompte: box.length > 0, aDesEquipes: aDesEquipes(), contenus: contenusPages(), jamaisSuivies: [] });
+    if (plan.tout) return rafraichirCompte(text, false, true).ok;
+    suivrePages(data, plan.pages, plan.actualiser);
+    return true;
+  }
+
   // Ce que porte chaque page que l'export du compte suivi sait remplir.
   function contenusPages(): Record<PageRattrapable, number> {
     return {
@@ -2502,6 +2514,7 @@ function Application() {
     <SuiviSwex
       appliquer={rafraichirCompte}
       appliquerDimension={appliquerDimension}
+      appliquerEquipes={appliquerEquipes}
       pret={!accountHydrating && allMonsters.length > 0}
       incomplete={pageIncomplete(box.length > 0, contenusPages(), pagesJamaisSuivies())}
       sansDimension={runesDimension.runes.length === 0}

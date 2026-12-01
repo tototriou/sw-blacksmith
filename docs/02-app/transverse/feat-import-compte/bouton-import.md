@@ -124,8 +124,9 @@ latérale, qui devient alors un menu.
   - Un export déjà lu, redonné au lancement, n'actualise que les pages pleines **jamais suivies**
     (sans `importes` : il a été lu par une version qui ne les actualisait pas) — une fois.
   - ⚠️ **Un deck reruné n'est dans l'export qu'à la connexion suivante** : SW Exporter n'écrit qu'en
-    se connectant, et le plugin ne suit pas encore les decks
-    ([feat-swex-direct.md](../../bureau/feat-swex-direct.md#limites-connues)).
+    se connectant. Avec le plugin, les pages s'actualisent de la même façon pendant la partie, « Mon
+    compte » excepté ; les défenses attendent la connexion
+    ([feat-swex-direct.md](../../bureau/feat-swex-direct.md#les-équipes-du-jeu--bureauswexequipests)).
 - ⚠️ **Après le choix, jamais d'import complet sur une page pleine.** Il REMPLACE
   la prépa RTA et le siège (classement RTA, leads et ticks remis à zéro) :
   le faire à chaque connexion au jeu effacerait le travail de

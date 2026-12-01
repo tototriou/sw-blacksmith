@@ -381,6 +381,7 @@ import { testSiegeStatistiquesCarte, testSiegeStatistiquesCodes, testSiegeStatis
 import { testCompteDirect } from './compte-direct.test';
 import {
   testPluginSwexArchive,
+  testPluginSwexEquipes,
   testPluginSwexEtat,
   testPluginSwexGuilde,
   testPluginSwexLive,
@@ -1329,6 +1330,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testRenduTelephoneSiegeStatistiques', testRenduTelephoneSiegeStatistiques],
   ['testRenduAjoutOffenseReco', testRenduAjoutOffenseReco],
   ['testPluginSwexEtat', testPluginSwexEtat],
+  ['testPluginSwexEquipes', testPluginSwexEquipes],
   ['testPluginSwexLive', testPluginSwexLive],
   ['testPluginSwexArchive', testPluginSwexArchive],
   ['testPluginSwexGuilde', testPluginSwexGuilde],

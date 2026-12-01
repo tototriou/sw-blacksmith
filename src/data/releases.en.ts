@@ -15,6 +15,8 @@ export const RELEASES_EN: Release[] = [
     changes: [
       { kind: 'fix', scope: 'Siege', text: 'Statistics: in three-guild sieges, every tower has its number from the in-game map.' },
       { kind: 'fix', scope: 'Siege', text: 'Statistics: a tower takes the color of the guild holding it, and guilds their in-game color.' },
+      { kind: 'feat', scope: 'SW Exporter', text: 'Change a siege or arena offense, an RTA build or an RTA favorite in the game: its page follows at once. Download the plugin again.' },
+      { kind: 'fix', scope: 'SW Exporter', text: 'A new export of the followed account updates RTA prep, Siege and Arena; your ranking, leads and ticks stay.' },
     ],
   },
   {
