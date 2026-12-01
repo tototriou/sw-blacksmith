@@ -1,14 +1,17 @@
 // Le JOURNAL d'un siège, à côté de sa carte : ses combats et ses prises de tours, du
 // plus récent au plus ancien, jusqu'à l'heure montrée. Toucher une ligne mène la
 // frise à cette heure et montre sa tour sur la carte ; la retoucher ne la montre plus.
+// ⚠️ Sous la liste, une place réservée montre les équipes du combat touché : rien ne bouge.
 
 import { memo, useCallback, useMemo, useState } from 'react';
 import { useTraduction } from '../../hooks/useLangue';
-import { cleDeLEvenement, evenementsDuSiege, filtrerEvenements, type EvenementDuSiege, type FiltreEvenements } from '../../lib/siegeEnDirect';
+import { cleDeLEvenement, combatDeLEvenement, evenementsDuSiege, filtrerEvenements, type EvenementDuSiege, type FiltreEvenements } from '../../lib/siegeEnDirect';
 import { carteDuSiege, couleurDePosition, guildeDe, maPosition, nomDuJoueur, tourDeBase, type InfoGuilde, type SiegeReleve } from '../../lib/siegeStatistiques';
 import { Bouton, Segmented, ZoneCliquable } from '../../ui';
+import { CarteCombat } from './SiegeCombat';
 import { tempsEcoule } from './SiegeFrise';
 import { FOND_GUILDE } from './SiegeGraphes';
+import type { ParCom2us } from './SiegeStatsElements';
 
 // Ce que la liste montre d'abord, et ce que « voir plus » ajoute.
 export const EVENEMENTS_PAR_PAGE = 100;
@@ -36,14 +39,16 @@ const SiegeJournal = memo(function SiegeJournal({
   debut,
   jusqua,
   choisi,
+  parCom2us,
   onEvenement,
 }: {
   siege: SiegeReleve;
   debut: number;
   // L'heure montrée ; `null` : tout.
   jusqua: number | null;
-  // La clé de celui que la carte montre.
-  choisi: string | null;
+  // Celui que la carte montre.
+  choisi: EvenementDuSiege | null;
+  parCom2us: ParCom2us;
   // Stable : les lignes sont mémorisées.
   onEvenement: (e: EvenementDuSiege) => void;
 }) {
@@ -58,6 +63,8 @@ const SiegeJournal = memo(function SiegeJournal({
   const liste = useMemo(() => (jusqua === null ? filtres : filtres.filter((e) => e.t <= jusqua)), [filtres, jusqua]);
   const visibles = liste.slice(0, pages * EVENEMENTS_PAR_PAGE);
   const nomDeTour = useNomCourtDeTour(siege);
+  const cleChoisie = choisi && cleDeLEvenement(choisi);
+  const combat = choisi && combatDeLEvenement(siege, choisi);
   const choisir = (f: FiltreEvenements) => {
     setFiltre(f);
     setPages(1);
@@ -72,7 +79,7 @@ const SiegeJournal = memo(function SiegeJournal({
       ) : (
         <ol className="min-h-0 flex-1 divide-y divide-border-soft overflow-y-auto">
           {visibles.map((e) => (
-            <Ligne key={rangs.get(e)} e={e} siege={siege} debut={debut} nomDeTour={nomDeTour} choisie={choisi !== null && cleDeLEvenement(e) === choisi} onEvenement={onEvenement} />
+            <Ligne key={rangs.get(e)} e={e} siege={siege} debut={debut} nomDeTour={nomDeTour} choisie={cleDeLEvenement(e) === cleChoisie} onEvenement={onEvenement} />
           ))}
           {liste.length > visibles.length && (
             <li className="flex justify-center p-2">
@@ -81,6 +88,14 @@ const SiegeJournal = memo(function SiegeJournal({
           )}
         </ol>
       )}
+      <div className="flex h-44 flex-none flex-col justify-center gap-1 overflow-y-auto border-t border-border px-2 py-2" data-combat-choisi>
+        {choisi?.genre === 'prise' && combat && <p className="px-1 text-xs text-ink-dim">{d.combatDeLaPrise}</p>}
+        {combat ? (
+          <CarteCombat combat={combat} siege={siege} guildes={SANS_REPLI} parCom2us={parCom2us} avecAttaquant />
+        ) : (
+          <p className="px-2 text-center text-sm text-ink-dim">{choisi ? d.priseSansCombat : d.combatAChoisir}</p>
+        )}
+      </div>
     </div>
   );
 });

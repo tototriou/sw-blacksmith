@@ -1,6 +1,6 @@
 // Une tour de la carte du siège et un joueur nommé avec sa guilde : les deux
-// éléments que partagent le détail (SiegeStatistiques.tsx) et l'onglet « Carte »
-// (SiegeEnDirect.tsx).
+// éléments que partagent le détail (SiegeStatistiques.tsx, SiegeCombat.tsx) et l'onglet
+// « Carte » (SiegeEnDirect.tsx).
 
 import { useTraduction } from '../../hooks/useLangue';
 import { couleurDePosition, tourDeBase, type CarteSiege, type InfoGuilde } from '../../lib/siegeStatistiques';

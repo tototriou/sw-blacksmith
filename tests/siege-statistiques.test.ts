@@ -63,7 +63,7 @@ import {
   type SiegeReleve,
 } from '../src/lib/siegeStatistiques';
 import { cheminsDeLaCarte, HAUTEUR_CARTE, LARGEUR_CARTE, pointDeTour } from '../src/lib/siegeCarte';
-import { attaquesRestantes, heuresDesChangements, dernierChangement, avancerLecture, aUneCarte, bilansDesGuildes, combatsEnCours, defensesMarquees, enPause, etatA, evenementsDuSiege, filtrerEvenements, recapDesJoueurs, reculer, scoreALHeure, secondesHorsPause, territoiresEnDirect } from '../src/lib/siegeEnDirect';
+import { attaquesRestantes, heuresDesChangements, dernierChangement, avancerLecture, aUneCarte, bilansDesGuildes, combatDeLEvenement, combatsEnCours, defensesMarquees, enPause, etatA, evenementsDuSiege, filtrerEvenements, recapDesJoueurs, reculer, scoreALHeure, secondesHorsPause, territoiresEnDirect } from '../src/lib/siegeEnDirect';
 import { dernierMontrable, pointsParMinute, siegeMontrable, VICTOIRES_POUR_PRENDRE } from '../src/lib/siegeReconstitue';
 import { egal, ok, titre } from './outils';
 
@@ -507,6 +507,10 @@ export function testSiegeStatistiquesReconstitue() {
   const avantPrise = territoiresEnDirect(s, etatA(s, reculer(s.historique.prises[0].t, DEBUT))).flatMap((x) => x.tours).find((x) => x.base === 25)!;
   egal([avantPrise.guilde, avantPrise.defenses.length, avantPrise.debout], [EUX, 6, 2], 'reculer de 10 s depuis une prise : la tour d’avant, ses défenses, ce qui restait debout');
   egal(reculer(DEBUT + 4, DEBUT), DEBUT, 'jamais avant le début du siège');
+
+  const prise = { genre: 'prise', ...s.historique.prises[0] } as const;
+  egal(combatDeLEvenement(s, prise), cinq[4], 'le combat d’une prise : sa dernière victoire');
+  egal([combatDeLEvenement(s, { ...prise, t: prise.t + 2 }), combatDeLEvenement(s, { ...prise, t: prise.t + 3 }), combatDeLEvenement(s, { ...prise, guilde: EUX })], [cinq[4], null, null], 'à deux secondes près, de la guilde qui prend ; sinon aucun');
 
   // Deux guildes attaquent : chacune compte ses propres victoires.
   const partage = siegeMontrable(siege([...[1, 2, 3, 4].map((t) => attaque(t, 25, true)), ...[5, 6].map((t) => attaque(t, 25, true, { guildeAttaquante: 999 }))]))!;

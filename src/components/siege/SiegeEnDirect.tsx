@@ -127,7 +127,6 @@ export default function SiegeEnDirect({ siege, maGuilde, parCom2us, maintenant: 
   // L'évènement du journal dont la carte montre la tour, jusqu'à ce qu'on bouge la frise,
   // qu'on rejoue ou qu'on le retouche.
   const [montre, setMontre] = useState<EvenementDuSiege | null>(evenementDepart);
-  const cleMontre = montre && cleDeLEvenement(montre);
   const choisirEvenement = useCallback((e: EvenementDuSiege) => {
     setChoisi(e.t);
     setMontre((avant) => (avant && cleDeLEvenement(avant) === cleDeLEvenement(e) ? null : e));
@@ -258,7 +257,7 @@ export default function SiegeEnDirect({ siege, maGuilde, parCom2us, maintenant: 
                   />
                 </div>
                 {panneau === 'journal' ? (
-                  <SiegeJournal siege={siege} debut={debut} jusqua={cle} choisi={cleMontre} onEvenement={choisirEvenement} />
+                  <SiegeJournal siege={siege} debut={debut} jusqua={cle} choisi={montre} parCom2us={parCom2us} onEvenement={choisirEvenement} />
                 ) : (
                   <div className="min-h-0 flex-1 overflow-y-auto">
                     <DefensesParTour siege={siege} territoires={territoires} parCom2us={parCom2us} nom={nom} heure={heure} duree={duree} temps={tempsDefenses} compact />

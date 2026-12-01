@@ -49,7 +49,12 @@ récent. Sinon l'onglet reste affiché, désactivé ; l'angle « Membre » ramè
   plus récent au plus ancien, filtrables (gagnés, perdus, prises), cent à la fois. Toucher une ligne
   mène la frise à son heure et **met sa tour en avant** sur la carte (un anneau, le terrain assombri
   autour), jusqu'à ce qu'on la retouche, qu'on bouge la frise ou qu'on rejoue. La carte défile chez elle
-  jusqu'à la tour ; la page ne bouge pas. Un combat sans tour connue n'en montre aucune. À sa place, les **défenses** tour par tour.
+  jusqu'à la tour ; la page ne bouge pas. Un combat sans tour connue n'en montre aucune. À la place du
+  journal, les **défenses** tour par tour.
+- **Le combat touché** ([SiegeCombat.tsx](../../../src/components/siege/SiegeCombat.tsx)), sous le journal,
+  à une place réservée : les deux équipes, qui contre qui, le résultat ; pour une prise, la victoire qui
+  l'a faite (`combatDeLEvenement`). Il reste montré quand on recule. ⚠️ L'offense d'une autre guilde
+  n'est pas donnée par le jeu : « ? ».
 - **Sous la carte**, à l'heure montrée : nos combats en cours (la carte ne montre que ceux de notre guilde),
   les défenses marquées par un membre et encore debout (`defense_deck_mark_info` ; ⚠️ le mot du jeu
   n'est pas relevé), les attaques restantes par membre (`manquees`).

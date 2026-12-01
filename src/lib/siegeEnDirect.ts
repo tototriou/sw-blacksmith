@@ -188,6 +188,15 @@ export function evenementsDuSiege(s: SiegeReleve): EvenementDuSiege[] {
 export const baseDeLEvenement = (e: EvenementDuSiege) => (e.genre === 'prise' ? e.base : e.combat.base);
 export const cleDeLEvenement = (e: EvenementDuSiege) =>
   e.genre === 'prise' ? `prise/${e.t}/${e.base}/${e.guilde}` : `combat/${e.t}/${e.combat.attaquant}/${e.combat.defenseur}`;
+// Le combat d'un évènement : lui-même, ou la victoire qui a pris la tour (`null` : prise
+// sans combat, ou combat non relevé). ⚠️ À deux secondes près : l'heure d'une prise vient
+// de la carte, celle d'un combat du journal.
+export function combatDeLEvenement(s: SiegeReleve, e: EvenementDuSiege): AttaqueSiege | null {
+  if (e.genre === 'combat') return e.combat;
+  const ecart = (x: AttaqueSiege) => Math.abs(x.t - e.t);
+  const gagnes = s.attaques.filter((x) => x.victoire === true && x.base === e.base && x.guildeAttaquante === e.guilde && ecart(x) <= 2);
+  return gagnes.sort((a, b) => ecart(a) - ecart(b))[0] ?? null;
+}
 export type FiltreEvenements = 'tous' | 'gagnes' | 'perdus' | 'prises';
 export const filtrerEvenements = (liste: readonly EvenementDuSiege[], f: FiltreEvenements) =>
   liste.filter((e) => f === 'tous' || (f === 'prises' ? e.genre === 'prise' : e.genre === 'combat' && e.combat.victoire === (f === 'gagnes')));

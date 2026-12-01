@@ -162,12 +162,22 @@ export function testRenduSiegeEnDirect() {
 
   // Un évènement choisi : sa tour est en avant, sa ligne marquée.
   const evenement = evenementsDuSiege(x as SiegeAvecCarte).find((e) => e.genre === 'prise')!;
+  const nommes = new Map([101, 102, 103, 201, 202, 203].map((id) => [id, { ...MONSTRES[0], name: `Monstre ${id}` }]));
   const choisi = (e: EvenementDuSiege, vu = (f: () => string) => f()) =>
-    vu(() => rendre(<SiegeEnDirect siege={{ ...(x as SiegeAvecCarte), reconstitution: null }} maGuilde={10} parCom2us={new Map()} maintenant={PENDANT} onJoueur={() => {}} tempsDepart={e.t} evenementDepart={e} />));
+    vu(() => rendre(<SiegeEnDirect siege={{ ...(x as SiegeAvecCarte), reconstitution: null }} maGuilde={10} parCom2us={nommes} maintenant={PENDANT} onJoueur={() => {}} tempsDepart={e.t} evenementDepart={e} />));
   for (const html of [choisi(evenement), choisi(evenement, auTelephone)]) {
     ok(html.includes('data-tour-visee'), 'un évènement touché : sa tour est mise en avant sur la carte');
     egal(boutons(html).filter((b) => b.presse && b.texte.includes('Les Autres prend')).length, 1, 'et sa ligne reste marquée dans le journal');
   }
+  const combats = evenementsDuSiege(x as SiegeAvecCarte).filter((e) => e.genre === 'combat');
+  for (const html of [choisi(combats[0]), choisi(combats[0], auTelephone)]) {
+    const combat = html.split('data-combat-choisi')[1];
+    ok(['101', '102', '103', '201', '202', '203'].every((m) => combat.includes(`Monstre ${m}`)) && combat.includes('Moi-même') && combat.includes(s.victoire), 'un combat touché : ses deux équipes, qui contre qui, son résultat');
+    ok(!combat.includes('data-ajout-reco'), 'sans le bouton des recommandations');
+  }
+  ok(choisi(combats[1]).split('data-combat-choisi')[1].includes(s.monstresNonVus), 'des monstres non vus : c’est dit');
+  ok(choisi(evenement).split('data-combat-choisi')[1].includes(d.priseSansCombat), 'une prise sans combat relevé : c’est dit');
+  ok(avant.split('data-combat-choisi')[1].includes(d.combatAChoisir), 'rien de touché : la place est déjà là');
   ok(boutons(avant).some((b) => b.title === d.reculerAide(10) && !b.desactive), 'reculer de 10 s, à côté de la lecture');
   ok(!avant.includes('data-tour-visee'), 'sans évènement choisi, aucune tour en avant');
   const sansBase = evenementsDuSiege(x as SiegeAvecCarte).find((e) => e.genre === 'combat' && e.combat.base === null)!;
