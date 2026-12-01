@@ -23,6 +23,8 @@ récent. Sinon l'onglet reste affiché, désactivé ; l'angle « Membre » ramè
   lecture ; arrivée au bout, elle s'arrête. La **pause** du siège se saute (`avancerLecture`).
   ⚠️ La carte n'est refaite qu'aux changements (`heuresDesChangements`, 0,3 ms l'un) : entre deux,
   seuls les scores et les minuteries avancent, et les lignes du journal sont mémorisées.
+- **Reculer de 10 s** (`reculer`) : pour revoir ce qu'une tour contenait juste avant sa prise — toucher
+  la prise au journal, reculer, toucher la tour. La lecture s'arrête, la tour mise en avant le reste.
 - **La carte** ([SiegeCarte.tsx](../../../src/components/siege/SiegeCarte.tsx)) : les tours et les
   chemins à leur place ([siegeCarte.ts](../../../src/lib/siegeCarte.ts)), pour la saison et le tournoi.
   Chaque tour : son bâtiment à la couleur de qui la tient, son écusson, une case par défense (pleine

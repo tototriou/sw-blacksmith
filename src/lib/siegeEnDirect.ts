@@ -132,6 +132,10 @@ export function avancerLecture(t: number, secondes: number, vitesse: number, pau
   return t >= pause.debut ? pause.fin : pause.fin + (apres - pause.debut);
 }
 
+// Un pas en arrière : de quoi revoir une tour juste avant sa prise.
+export const RECUL = 10;
+export const reculer = (t: number, debut: number) => Math.max(debut, t - RECUL);
+
 // Ce qu'une guilde a fait jusqu'à une heure.
 export interface BilanGuilde {
   guilde: number;

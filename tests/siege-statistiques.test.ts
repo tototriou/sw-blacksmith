@@ -63,7 +63,7 @@ import {
   type SiegeReleve,
 } from '../src/lib/siegeStatistiques';
 import { cheminsDeLaCarte, HAUTEUR_CARTE, LARGEUR_CARTE, pointDeTour } from '../src/lib/siegeCarte';
-import { attaquesRestantes, heuresDesChangements, dernierChangement, avancerLecture, aUneCarte, bilansDesGuildes, combatsEnCours, defensesMarquees, enPause, etatA, evenementsDuSiege, filtrerEvenements, recapDesJoueurs, scoreALHeure, secondesHorsPause, territoiresEnDirect } from '../src/lib/siegeEnDirect';
+import { attaquesRestantes, heuresDesChangements, dernierChangement, avancerLecture, aUneCarte, bilansDesGuildes, combatsEnCours, defensesMarquees, enPause, etatA, evenementsDuSiege, filtrerEvenements, recapDesJoueurs, reculer, scoreALHeure, secondesHorsPause, territoiresEnDirect } from '../src/lib/siegeEnDirect';
 import { dernierMontrable, pointsParMinute, siegeMontrable, VICTOIRES_POUR_PRENDRE } from '../src/lib/siegeReconstitue';
 import { egal, ok, titre } from './outils';
 
@@ -503,6 +503,10 @@ export function testSiegeStatistiquesReconstitue() {
   egal(etatA(s, DEBUT + 360).guildes.find((g) => g.guilde === EUX)?.parMinute, 22, 'une tour de moins : deux points par minute de moins');
   egal(s.reconstitution, { entiere: true, sansCarte: false, sansTour: 0 }, 'tout le siège est reconstitué');
   egal([s.direct.combats.filter((x) => x.enCours), s.historique.marques, s.historique.enCours], [[], [], []], 'ni combats en cours ni marques inventés');
+
+  const avantPrise = territoiresEnDirect(s, etatA(s, reculer(s.historique.prises[0].t, DEBUT))).flatMap((x) => x.tours).find((x) => x.base === 25)!;
+  egal([avantPrise.guilde, avantPrise.defenses.length, avantPrise.debout], [EUX, 6, 2], 'reculer de 10 s depuis une prise : la tour d’avant, ses défenses, ce qui restait debout');
+  egal(reculer(DEBUT + 4, DEBUT), DEBUT, 'jamais avant le début du siège');
 
   // Deux guildes attaquent : chacune compte ses propres victoires.
   const partage = siegeMontrable(siege([...[1, 2, 3, 4].map((t) => attaque(t, 25, true)), ...[5, 6].map((t) => attaque(t, 25, true, { guildeAttaquante: 999 }))]))!;

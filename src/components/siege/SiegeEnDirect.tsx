@@ -27,6 +27,7 @@ import {
   etatA,
   heuresDesChangements,
   recapDesJoueurs,
+  reculer,
   territoiresEnDirect,
   type BilanGuilde,
   type DefenseDirecte,
@@ -135,6 +136,11 @@ export default function SiegeEnDirect({ siege, maGuilde, parCom2us, maintenant: 
     setMontre(null);
     setChoisi(t);
   };
+  // On recule pour REGARDER : la lecture s'arrête, et la tour en avant le reste.
+  const reculerUnPeu = () => {
+    setLecture(false);
+    setChoisi(reculer(temps, debut));
+  };
   const basculerLecture = () => {
     if (!lecture) setMontre(null);
     if (!lecture && choisi === null) setChoisi(debut);
@@ -207,6 +213,7 @@ export default function SiegeEnDirect({ siege, maGuilde, parCom2us, maintenant: 
           lecture={lecture}
           vitesse={vitesse}
           onLecture={basculerLecture}
+          onReculer={reculerUnPeu}
           onVitesse={setVitesse}
           onTemps={deplacer}
         />

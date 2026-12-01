@@ -894,6 +894,8 @@ export const fr = {
       revenirAuDirect: 'Revenir au direct',
       rejouer: 'Rejouer le siège',
       suspendre: 'Mettre en pause',
+      reculer: (n: number) => `${n} s`,
+      reculerAide: (n: number) => `Reculer de ${n} secondes`,
       vitesse: (n: number) => `×${n}`,
       vitesseAide: (n: number) => (n === 1 ? 'Temps réel' : `${n} fois plus vite`),
       revenirALaFin: 'Aller à la fin',

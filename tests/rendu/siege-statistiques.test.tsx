@@ -168,6 +168,7 @@ export function testRenduSiegeEnDirect() {
     ok(html.includes('data-tour-visee'), 'un évènement touché : sa tour est mise en avant sur la carte');
     egal(boutons(html).filter((b) => b.presse && b.texte.includes('Les Autres prend')).length, 1, 'et sa ligne reste marquée dans le journal');
   }
+  ok(boutons(avant).some((b) => b.title === d.reculerAide(10) && !b.desactive), 'reculer de 10 s, à côté de la lecture');
   ok(!avant.includes('data-tour-visee'), 'sans évènement choisi, aucune tour en avant');
   const sansBase = evenementsDuSiege(x as SiegeAvecCarte).find((e) => e.genre === 'combat' && e.combat.base === null)!;
   ok(!choisi(sansBase).includes('data-tour-visee'), 'un combat sans tour connue n’en montre aucune');

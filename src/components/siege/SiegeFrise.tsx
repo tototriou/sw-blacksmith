@@ -7,10 +7,10 @@
 // lecteur d'écran s'en servent sans rien de plus.
 
 import { memo } from 'react';
-import { Pause, Play } from 'lucide-react';
+import { Pause, Play, RotateCcw } from 'lucide-react';
 import { useTraduction } from '../../hooks/useLangue';
 import type { HistoriqueSiege } from '../../lib/siegeDirect';
-import { VITESSES, type Vitesse } from '../../lib/siegeEnDirect';
+import { RECUL, VITESSES, type Vitesse } from '../../lib/siegeEnDirect';
 import type { InfoGuilde } from '../../lib/siegeStatistiques';
 import { Bouton, BoutonIcone, Segmented } from '../../ui';
 import { FOND_GUILDE } from './SiegeGraphes';
@@ -34,6 +34,7 @@ export default function SiegeFrise({
   lecture,
   vitesse,
   onLecture,
+  onReculer,
   onVitesse,
   onTemps,
 }: {
@@ -49,6 +50,7 @@ export default function SiegeFrise({
   lecture: boolean;
   vitesse: Vitesse;
   onLecture: () => void;
+  onReculer: () => void;
   onVitesse: (v: Vitesse) => void;
   // `null` : le bout de la frise, qui suit le siège.
   onTemps: (t: number | null) => void;
@@ -62,6 +64,7 @@ export default function SiegeFrise({
     <section className="rounded-xl border border-border bg-panel px-4 pb-2 pt-3">
       <div className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1">
         <BoutonIcone icone={lecture ? <Pause size={18} /> : <Play size={18} />} libelle={lecture ? d.suspendre : d.rejouer} onClick={onLecture} cadre />
+        <Bouton taille="sm" fond="vide" icone={<RotateCcw size={16} />} libelle={d.reculer(RECUL)} title={d.reculerAide(RECUL)} disabled={temps <= debut} onClick={onReculer} />
         <Segmented<string>
           size="sm"
           value={String(vitesse)}

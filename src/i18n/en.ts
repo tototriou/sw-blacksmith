@@ -854,6 +854,8 @@ export const en: Dictionnaire = {
       revenirAuDirect: 'Back to live',
       rejouer: 'Replay the siege',
       suspendre: 'Pause',
+      reculer: (n: number) => `${n}s`,
+      reculerAide: (n: number) => `Go back ${n} seconds`,
       vitesse: (n: number) => `×${n}`,
       vitesseAide: (n: number) => (n === 1 ? 'Real time' : `${n} times faster`),
       revenirALaFin: 'Go to the end',
