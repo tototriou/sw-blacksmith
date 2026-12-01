@@ -9,8 +9,6 @@ import { carteDuSiege, tableauAttaques, tourDeBase, type AttaqueSiege, type Joue
 export type SiegeAvecCarte = SiegeReleve & { direct: EtatDirect; historique: HistoriqueSiege };
 export const aUneCarte = (s: SiegeReleve | null | undefined): s is SiegeAvecCarte =>
   !!s?.direct && !!s.historique && s.historique.tours.some((x) => x.etats.length > 0 && (s.fin === null || x.etats[0].t < s.fin));
-// Le plus récent qu'on peut montrer.
-export const dernierAvecCarte = (sieges: readonly SiegeReleve[]): SiegeAvecCarte | null => sieges.find(aUneCarte) ?? null;
 
 // Les secondes de `de` à `a`, sans la pause du siège.
 export function secondesHorsPause(de: number, a: number, pause: EtatDirect['pause']): number {
@@ -137,28 +135,34 @@ export function avancerLecture(t: number, secondes: number, vitesse: number, pau
 // Ce qu'une guilde a fait jusqu'à une heure.
 export interface BilanGuilde {
   guilde: number;
-  score: number;
-  parMinute: number;
-  // Les tours tenues, sans le QG ; et celles qui sont 4★.
-  tours: number;
-  tours4: number;
+  // Son score et ses tours ; `null` sans carte.
+  carte: BilanCarte | null;
   faites: number;
   attendues: number | null;
   victoires: number;
   defaites: number;
 }
+export interface BilanCarte {
+  score: number;
+  parMinute: number;
+  // Les tours tenues, sans le QG ; et celles qui sont 4★.
+  tours: number;
+  tours4: number;
+}
 export function bilansDesGuildes(s: SiegeReleve, etat: EtatDirect, t: number): BilanGuilde[] {
   const guildeDuJoueur = new Map(s.joueurs.map((j) => [j.id, j.guilde]));
-  return etat.guildes.map((g) => {
-    const siennes = s.attaques.filter((x) => x.guildeAttaquante === g.guilde && x.t <= t);
-    const attendues = s.attendues.filter((x) => guildeDuJoueur.get(x.joueur) === g.guilde);
-    const tenues = etat.tours.filter((x) => x.guilde === g.guilde && x.type !== 1);
+  const parGuilde = new Map(etat.guildes.map((g) => [g.guilde, g]));
+  const guildes = etat.guildes.length ? etat.guildes.map((g) => g.guilde) : s.guildes.map((g) => g.id);
+  return guildes.map((guilde) => {
+    const g = parGuilde.get(guilde);
+    const siennes = s.attaques.filter((x) => x.guildeAttaquante === guilde && x.t <= t);
+    const attendues = s.attendues.filter((x) => guildeDuJoueur.get(x.joueur) === guilde);
+    const tenues = etat.tours.filter((x) => x.guilde === guilde && x.type !== 1);
     return {
-      guilde: g.guilde,
-      score: scoreALHeure(g, etat, t),
-      parMinute: g.parMinute,
-      tours: tenues.length,
-      tours4: tenues.filter((x) => x.type === 3).length,
+      guilde,
+      carte: g
+        ? { score: scoreALHeure(g, etat, t), parMinute: g.parMinute, tours: tenues.length, tours4: tenues.filter((x) => x.type === 3).length }
+        : null,
       faites: siennes.length,
       attendues: attendues.length ? attendues.reduce((n, x) => n + x.n, 0) : null,
       victoires: siennes.filter((x) => x.victoire === true).length,

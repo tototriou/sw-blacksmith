@@ -378,7 +378,7 @@ import { testUiTableauTri } from './ui-tableau.test';
 import { testRenduMarqueurDev } from './rendu/marqueur-dev.test';
 import { testRenduSiegeEnDirect, testRenduSiegeStatistiques, testRenduSiegeStatistiquesSite, testRenduTelephoneSiegeStatistiques } from './rendu/siege-statistiques.test';
 import { testRenduAjoutOffenseReco } from './rendu/ajout-offense-reco.test';
-import { testSiegeStatistiquesCarte, testSiegeStatistiquesCodes, testSiegeStatistiquesDebuts, testSiegeStatistiquesDirect, testSiegeStatistiquesEnDirect, testSiegeStatistiquesParticipation, testSiegeStatistiquesFiltres, testSiegeStatistiquesEnsemble, testSiegeStatistiquesCumul, testSiegeStatistiquesDefensesCombats, testSiegeStatistiquesTableaux, testSiegeStatistiquesJournaux, testSiegeStatistiquesPlusieurs, testSiegeStatistiquesTroisGuildes, testSiegeStatistiquesMembre, testSiegeStatistiquesAnciensMembres, testSiegeStatistiquesWrGlissant } from './siege-statistiques.test';
+import { testSiegeStatistiquesCarte, testSiegeStatistiquesCodes, testSiegeStatistiquesDebuts, testSiegeStatistiquesDirect, testSiegeStatistiquesEnDirect, testSiegeStatistiquesReconstitue, testSiegeStatistiquesParticipation, testSiegeStatistiquesFiltres, testSiegeStatistiquesEnsemble, testSiegeStatistiquesCumul, testSiegeStatistiquesDefensesCombats, testSiegeStatistiquesTableaux, testSiegeStatistiquesJournaux, testSiegeStatistiquesPlusieurs, testSiegeStatistiquesTroisGuildes, testSiegeStatistiquesMembre, testSiegeStatistiquesAnciensMembres, testSiegeStatistiquesWrGlissant } from './siege-statistiques.test';
 import { testCompteDirect } from './compte-direct.test';
 import {
   testPluginSwexArchive,
@@ -1307,6 +1307,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testSiegeStatistiquesDebuts', testSiegeStatistiquesDebuts],
   ['testSiegeStatistiquesDirect', testSiegeStatistiquesDirect],
   ['testSiegeStatistiquesEnDirect', testSiegeStatistiquesEnDirect],
+  ['testSiegeStatistiquesReconstitue', testSiegeStatistiquesReconstitue],
   ['testSiegeStatistiquesParticipation', testSiegeStatistiquesParticipation],
   ['testSiegeStatistiquesFiltres', testSiegeStatistiquesFiltres],
   ['testSiegeStatistiquesEnsemble', testSiegeStatistiquesEnsemble],

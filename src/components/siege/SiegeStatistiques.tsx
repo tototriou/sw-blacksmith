@@ -56,7 +56,7 @@ import {
   type RelevesSiege,
   type SiegeReleve,
 } from '../../lib/siegeStatistiques';
-import { aUneCarte, dernierAvecCarte } from '../../lib/siegeEnDirect';
+import { dernierMontrable, siegeMontrable } from '../../lib/siegeReconstitue';
 import type { Monster } from '../../types';
 import ComingSoon from '../../pages/ComingSoon';
 import MonsterAvatar from '../MonsterAvatar';
@@ -149,11 +149,11 @@ export function Releves({
   // Un siège qui n'est plus relevé (dossier changé) : le plus récent.
   const siegeDe = (id: number) => (id === TOUS_LES_SIEGES ? cumul : null) ?? releves.sieges.find((x) => x.matchId === id) ?? releves.sieges[0];
   const siegeChoisi = siegeDe(matchId);
-  // « Carte » : un siège dont la carte a été vue pendant qu'il se jouait, sous l'angle
-  // de la guilde. Depuis « Tous les sièges », elle ouvre le plus récent ; un siège sans
-  // carte, ou l'angle « Membre », ramène à la vue d'ensemble.
-  const avecCarte = aUneCarte(siegeChoisi) ? siegeChoisi : null;
-  const aOuvrir = avecCarte ?? (siegeChoisi.matchId === TOUS_LES_SIEGES ? dernierAvecCarte(releves.sieges) : null);
+  // « Carte » : tout siège, suivi sur sa carte ou reconstitué d'après ses combats, sous
+  // l'angle de la guilde. Depuis « Tous les sièges », elle ouvre le plus récent ; un
+  // siège dont rien n'est relevé, ou l'angle « Membre », ramène à la vue d'ensemble.
+  const avecCarte = siegeMontrable(siegeChoisi);
+  const aOuvrir = avecCarte ?? (siegeChoisi.matchId === TOUS_LES_SIEGES ? dernierMontrable(releves.sieges) : null);
   const vue: VueStats = vueChoisie === 'direct' && (!avecCarte || angle !== 'guilde') ? 'ensemble' : vueChoisie;
   const choisirVue = (v: VueStats) => {
     if (v === 'direct' && aOuvrir) {
@@ -175,6 +175,7 @@ export function Releves({
   const enRetard = affiche !== choix;
   const siege = siegeDe(affiche.matchId);
   const tous = siege.matchId === TOUS_LES_SIEGES;
+  const montre = affiche.vue === 'direct' ? siegeMontrable(siege) : null;
 
   const parCom2us: ParCom2us = useMemo(() => {
     const m: ParCom2us = new Map();
@@ -315,7 +316,7 @@ export function Releves({
 
       <div className={`flex flex-col gap-5 ${PALIT(enRetard)}`}>
       {affiche.vue === 'direct' ? (
-        aUneCarte(siege) && maGuilde !== null && <SiegeEnDirect key={siege.matchId} siege={siege} maGuilde={maGuilde} parCom2us={parCom2us} maintenant={maintenant} onJoueur={voirJoueur} />
+        montre && maGuilde !== null && <SiegeEnDirect key={siege.matchId} siege={montre} maGuilde={maGuilde} parCom2us={parCom2us} maintenant={maintenant} onJoueur={voirJoueur} />
       ) : affiche.vue === 'ensemble' ? (
         affiche.angle === 'guilde' ? (
           <SiegeVueEnsemble siege={siege} releves={releves} parCom2us={parCom2us} anciens={anciens} fini={fini} onJoueur={voirJoueur} onSiege={setMatchId} />

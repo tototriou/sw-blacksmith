@@ -84,5 +84,14 @@ const CHEMINS_SAISON: [Bout, Bout][] = [
 const TERRITOIRE: Record<string, CouleurGuilde> = { B: 'bleue', R: 'rouge', J: 'jaune' };
 const pointDeBout = (carte: CarteSiege, b: Bout): PointCarte => pointDeTour(carte, TERRITOIRE[b[0]], b.slice(1) === 'QG' ? 'QG' : Number(b.slice(1)))!;
 
+// Les mêmes, de tour à tour.
+export interface BoutDeChemin {
+  couleur: CouleurGuilde;
+  numero: NumeroTour;
+}
+const tourDeBout = (b: Bout): BoutDeChemin => ({ couleur: TERRITOIRE[b[0]], numero: b.slice(1) === 'QG' ? 'QG' : Number(b.slice(1)) });
+export const cheminsDesTours = (carte: CarteSiege): [BoutDeChemin, BoutDeChemin][] =>
+  (carte === 'saison' ? CHEMINS_SAISON : CHEMINS_TOURNOI).map(([a, b]) => [tourDeBout(a), tourDeBout(b)]);
+
 export const cheminsDeLaCarte = (carte: CarteSiege): [PointCarte, PointCarte][] =>
   (carte === 'saison' ? CHEMINS_SAISON : CHEMINS_TOURNOI).map(([a, b]) => [pointDeBout(carte, a), pointDeBout(carte, b)]);

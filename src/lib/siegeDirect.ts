@@ -28,7 +28,7 @@
 // attribution sur deux est fausse). Il reste inconnu jusqu'au prochain journal,
 // sauf si le début de ce combat a été vu.
 
-import type { AttaqueSiege } from './siegeStatistiques';
+import type { AttaqueSiege, CarteSiege } from './siegeStatistiques';
 
 type Json = Record<string, unknown>;
 const tab = (v: unknown): Json[] => (Array.isArray(v) ? (v.filter((x) => x && typeof x === 'object') as Json[]) : []);
@@ -96,6 +96,8 @@ export interface DirectSiege {
   vues: VueTours[];
   combats: Map<string, CombatSuivi>;
   marques: Map<string, MarqueSuivie[]>;
+  // Quand les cartes se sont suivies.
+  lues: [number, number][];
   // L'heure de la dernière carte notée.
   noteA: number;
 }
@@ -148,7 +150,14 @@ export interface HistoriqueSiege {
   vues: VueTours[];
   enCours: CombatSuivi[];
   marques: MarqueSuivie[];
+  // Quand la carte a été suivie, de sa première à sa dernière carte : hors de là, ce qui
+  // s'est passé se déduit des combats (siegeReconstitue.ts).
+  lues: [number, number][];
 }
+export const historiqueVide = (): HistoriqueSiege => ({ scores: [], tours: [], abattues: [], prises: [], vues: [], enCours: [], marques: [], lues: [] });
+// Au-delà de cet écart entre deux cartes, l'écran de siège était fermé (le jeu en
+// redemande une toutes les 30 s).
+const ECART_SUIVI = 300;
 
 export const directVide = (): DirectSiege => ({
   t: 0,
@@ -165,11 +174,13 @@ export const directVide = (): DirectSiege => ({
   vues: [],
   combats: new Map(),
   marques: new Map(),
+  lues: [],
   noteA: -Infinity,
 });
 
 // La protection d'une tour prise, en secondes, par `match_type` (saison, tournoi).
 const PROTECTION: Record<number, number> = { 1: 3600, 4: 1800 };
+export const PROTECTION_DE_LA_CARTE: Record<CarteSiege, number> = { saison: PROTECTION[1], tournoi: PROTECTION[4] };
 
 // Pose une carte du siège, dans l'ordre du temps. Une carte plus ancienne que
 // la dernière lue ne dit rien de plus.
@@ -494,6 +505,9 @@ export function noterEtat(d: DirectSiege, etat: EtatDirect) {
     const posee = suite[suite.length - 1];
     if (posee.a === null && !marquees.has(cle)) posee.a = etat.t;
   }
+  const suite = d.lues[d.lues.length - 1];
+  if (suite && etat.t - suite[1] <= ECART_SUIVI) suite[1] = etat.t;
+  else d.lues.push([etat.t, etat.t]);
   d.noteA = etat.t;
 }
 
@@ -505,4 +519,5 @@ export const historiqueDe = (d: DirectSiege): HistoriqueSiege => ({
   vues: d.vues,
   enCours: [...d.combats.values()],
   marques: [...d.marques.values()].flat(),
+  lues: d.lues,
 });

@@ -116,6 +116,7 @@ const enDirect = (): SiegeReleve => ({
       { deck: 73, joueur: 2, de: DEBUT, a: PENDANT - 900 },
       { deck: 72, joueur: 2, de: PENDANT - 60, a: null },
     ],
+    lues: [[DEBUT, PENDANT - 60]],
   },
 });
 
@@ -143,7 +144,7 @@ export function testRenduSiegeEnDirect() {
   // La frise menée avant la prise : la page montre ce qu'elle montrait alors.
   const x = enDirect();
   const passe = (ongletDepart: 'carte' | 'defenses' | 'recap' = 'carte') =>
-    rendre(<SiegeEnDirect siege={x as SiegeAvecCarte} maGuilde={10} parCom2us={new Map()} maintenant={PENDANT} onJoueur={() => {}} ongletDepart={ongletDepart} tempsDepart={PENDANT - 1200} />);
+    rendre(<SiegeEnDirect siege={{ ...(x as SiegeAvecCarte), reconstitution: null }} maGuilde={10} parCom2us={new Map()} maintenant={PENDANT} onJoueur={() => {}} ongletDepart={ongletDepart} tempsDepart={PENDANT - 1200} />);
   const avant = passe();
   ok(texteVisible(avant).includes('2:40:00') && avant.includes(d.tag(2)) && !avant.includes(d.tag(3)), 'une heure passée : les tags d’alors');
   ok(
@@ -161,8 +162,17 @@ export function testRenduSiegeEnDirect() {
 
   const bouton = (html: string) => boutons(html).find((b) => b.texte.trim() === s.vues.direct && b.presse !== null);
   ok(bouton(page(enDirect(), 'ensemble'))?.desactive === false, 'un siège à la carte connue : l’onglet s’ouvre');
-  const sans = page(siege(true), 'direct');
-  ok(bouton(sans)?.desactive === true && bouton(sans)?.title === d.aucun, 'un siège sans carte : l’onglet reste affiché, désactivé, et dit pourquoi');
+  const sans = page({ ...siege(true), attaques: [] }, 'direct');
+  ok(bouton(sans)?.desactive === true && bouton(sans)?.title === d.aucun, 'un siège sans aucun combat relevé : l’onglet reste affiché, désactivé, et dit pourquoi');
+  for (const [format, rendu] of [['ordinateur', (x: SiegeReleve) => page(x, 'direct')], ['téléphone', (x: SiegeReleve) => auTelephone(() => page(x, 'direct'))]] as const) {
+    const reconstitue = rendu(siege(true));
+    const texte = texteVisible(reconstitue);
+    ok(bouton(reconstitue)?.desactive === false && (reconstitue.match(/data-tour=/g) ?? []).length === 26, `${format} : la carte jamais vue en jeu, l’onglet s’ouvre quand même, avec ses 26 tours`);
+    ok(texte.includes(d.reconstitue) && texte.includes(d.sansTour(439)) && !texte.includes('Dernier changement'), `${format} : la page dit que la carte est reconstituée, et ce qui manque`);
+    ok(texte.includes(d.journal) && boutons(reconstitue).some((b) => b.ariaLabel === d.rejouer && !b.desactive), `${format} : il se rejoue`);
+    const journalSeul = rendu({ ...siege(true), attaques: siege(true).attaques.map((x) => ({ ...x, base: null })) });
+    ok(texteVisible(journalSeul).includes(d.sansCarte) && texteVisible(journalSeul).includes(d.journal) && !journalSeul.includes('data-tour='), `${format} : sans aucune tour connue, le journal se rejoue et la page dit quoi ouvrir en jeu`);
+  }
   ok(!texteVisible(sans).includes(d.journal), 'et la page montre la vue d’ensemble');
   ok(!texteVisible(page(enDirect(), 'direct', 'membre')).includes(d.journal), 'sous l’angle « Membre », pas de carte');
   const fini = rendre(<Releves recos={RECOS} releves={{ ...releves(), sieges: [enDirect()] }} monsters={MONSTRES} maintenant={APRES} vueDepart="direct" siegeDepart={enDirect().matchId} />);

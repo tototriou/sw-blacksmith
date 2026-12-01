@@ -29,12 +29,12 @@ import {
   type BilanGuilde,
   type DefenseDirecte,
   type LigneRecap,
-  type SiegeAvecCarte,
   type TerritoireEnDirect,
   type TourEnDirect,
   type Vitesse,
 } from '../../lib/siegeEnDirect';
 import type { EtatDirect } from '../../lib/siegeDirect';
+import type { SiegeMontrable } from '../../lib/siegeReconstitue';
 import { carteDuSiege, guildeDe, maPosition, nomDuJoueur, siegeFini, type InfoGuilde, type SiegeReleve } from '../../lib/siegeStatistiques';
 import { Segmented, Tableau, ZoneCliquable, type ColonneTableau } from '../../ui';
 import { Modale } from '../../ui/Dialogs';
@@ -50,7 +50,7 @@ const SANS_REPLI: Map<number, InfoGuilde> = new Map();
 export type OngletCarte = 'carte' | 'defenses' | 'recap';
 
 interface Props {
-  siege: SiegeAvecCarte;
+  siege: SiegeMontrable;
   maGuilde: number;
   parCom2us: ParCom2us;
   // Seulement le point de départ : l'horloge avance ensuite toute seule.
@@ -124,7 +124,7 @@ export default function SiegeEnDirect({ siege, maGuilde, parCom2us, maintenant: 
     setLecture(!lecture);
   };
 
-  const bilans = useMemo(() => bilansDesGuildes(siege, etat, temps).sort((a, b) => b.score - a.score), [siege, etat, temps]);
+  const bilans = useMemo(() => bilansDesGuildes(siege, etat, temps).sort((a, b) => (b.carte?.score ?? 0) - (a.carte?.score ?? 0)), [siege, etat, temps]);
   const carte = carteDuSiege(siege);
 
   const [ouverte, setOuverte] = useState<number | null>(null);
@@ -148,8 +148,11 @@ export default function SiegeEnDirect({ siege, maGuilde, parCom2us, maintenant: 
   const etatDeTour = useEtatDeTour(siege);
 
   const pause = etat.pause;
+  const { reconstitution } = siege;
   const avis = [
-    fini ? null : d.derniereCarte(heure(siege.direct.t)),
+    reconstitution === null || reconstitution.sansCarte ? null : reconstitution.entiere ? d.reconstitue : d.reconstitueEnPartie,
+    reconstitution && !reconstitution.sansCarte && reconstitution.sansTour > 0 ? d.sansTour(reconstitution.sansTour) : null,
+    fini || reconstitution?.entiere ? null : d.derniereCarte(heure(siege.direct.t)),
     fini || siege.fin === null ? null : d.finPrevue(heure(siege.fin), duree(siege.fin - horloge)),
     fini || !pause ? null : enPause(siege.direct, horloge) ? d.enPause(heure(pause.fin)) : pause.debut > horloge ? d.pause(heure(pause.debut), heure(pause.fin)) : null,
   ]
@@ -202,8 +205,8 @@ export default function SiegeEnDirect({ siege, maGuilde, parCom2us, maintenant: 
                   <Resume key={b.guilde} bilan={b} info={guilde(b.guilde)} />
                 ))}
               </div>
-              {carte === null ? (
-                <p className="px-4 py-3 text-sm text-ink-dim">{d.carteInconnue}</p>
+              {carte === null || reconstitution?.sansCarte ? (
+                <p className="px-4 py-3 text-sm text-ink-dim">{carte === null ? d.carteInconnue : d.sansCarte}</p>
               ) : (
                 <SiegeCarte
                   siege={siege}
@@ -289,20 +292,22 @@ function Scores({ bilans, guilde, scoreMax }: { bilans: BilanGuilde[]; guilde: (
             <li key={b.guilde} className="flex min-w-0 flex-col items-center gap-2 px-5 py-4">
               <span className="max-w-full text-center">
                 <span className={`block truncate text-base font-semibold ${texte}`}>{info?.nom ?? s.guildeInconnue}</span>
-                <span className="block font-display text-3xl tabular-nums text-ink">{nombre(b.score)}</span>
+                {b.carte && <span className="block font-display text-3xl tabular-nums text-ink">{nombre(b.carte.score)}</span>}
                 {info?.mienne && <span className="sr-only">{s.maGuilde}</span>}
               </span>
-              {scoreMax !== null && (
-                <span className="block h-1.5 w-full max-w-64 rounded-full bg-border-soft" title={`${nombre(b.score)} / ${nombre(scoreMax)}`}>
-                  <span className={`block h-full rounded-full ${fond}`} style={{ width: `${Math.min(100, (100 * b.score) / scoreMax)}%` }} />
+              {b.carte && scoreMax !== null && (
+                <span className="block h-1.5 w-full max-w-64 rounded-full bg-border-soft" title={`${nombre(b.carte.score)} / ${nombre(scoreMax)}`}>
+                  <span className={`block h-full rounded-full ${fond}`} style={{ width: `${Math.min(100, (100 * b.carte.score) / scoreMax)}%` }} />
                 </span>
               )}
-              <span className="flex flex-wrap items-baseline justify-center gap-x-2 text-sm text-ink-dim">
-                <Castle size={15} aria-hidden="true" className={`self-center ${texte}`} />
-                <span className="tabular-nums text-ink">{d.tours(b.tours)}</span>
-                <span className={`font-semibold tabular-nums ${texte}`}>{d.parMinute(nombre(b.parMinute))}</span>
-                <span className="tabular-nums">{d.tours4(b.tours4)}</span>
-              </span>
+              {b.carte && (
+                <span className="flex flex-wrap items-baseline justify-center gap-x-2 text-sm text-ink-dim">
+                  <Castle size={15} aria-hidden="true" className={`self-center ${texte}`} />
+                  <span className="tabular-nums text-ink">{d.tours(b.carte.tours)}</span>
+                  <span className={`font-semibold tabular-nums ${texte}`}>{d.parMinute(nombre(b.carte.parMinute))}</span>
+                  <span className="tabular-nums">{d.tours4(b.carte.tours4)}</span>
+                </span>
+              )}
               <span className="w-full max-w-64">
                 <span className="flex items-baseline justify-between text-sm tabular-nums">
                   <span className="text-ink-dim">{d.attaques}</span>
@@ -339,8 +344,14 @@ function Resume({ bilan, info }: { bilan: BilanGuilde; info: InfoGuilde | null }
   return (
     <span className="inline-flex min-w-0 items-center gap-1.5" title={info?.nom}>
       <span className={`h-2.5 w-2.5 flex-none rounded-full ${info ? FOND_GUILDE[info.couleur] : 'bg-border'}`} aria-hidden="true" />
-      <span className="font-semibold text-ink">{nombre(bilan.score)}</span>
-      <span className="text-xs text-ink-dim">{`${d.tours(bilan.tours)} · ${d.parMinute(nombre(bilan.parMinute))}`}</span>
+      {bilan.carte ? (
+        <>
+          <span className="font-semibold text-ink">{nombre(bilan.carte.score)}</span>
+          <span className="text-xs text-ink-dim">{`${d.tours(bilan.carte.tours)} · ${d.parMinute(nombre(bilan.carte.parMinute))}`}</span>
+        </>
+      ) : (
+        <span className="text-ink">{info?.nom}</span>
+      )}
     </span>
   );
 }
@@ -541,7 +552,7 @@ const Maintenant = memo(function Maintenant({
   duree,
   onJoueur,
 }: {
-  siege: SiegeAvecCarte;
+  siege: SiegeMontrable;
   etat: EtatDirect;
   // L'heure passée qu'on montre ; `null` : le bout.
   passe: number | null;

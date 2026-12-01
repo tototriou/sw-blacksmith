@@ -86,7 +86,10 @@ Ce que les relevés permettent, et qu'aucun écran ne montre :
 
 ### Limites à connaître
 
-- Un siège dont la carte n'a pas été vue **pendant qu'il se jouait** ne se rejoue pas.
+- Un siège dont les journaux de combat n'ont pas été ouverts en jeu se rejoue sans sa carte : la tour de
+  ses combats n'est pas connue.
+- Le bonus de score du tournoi (`special_base_rule_info`) n'est pas modélisé : le score reconstitué de la
+  guilde qui l'a est trop bas.
 - Les attaques restantes du tableau des scores comptent les attaques finies ; le bloc « Attaques
   restantes » compte aussi les attaques entamées. Les deux peuvent différer.
 - Le score affiché ignore les combats gagnés depuis la dernière carte.
