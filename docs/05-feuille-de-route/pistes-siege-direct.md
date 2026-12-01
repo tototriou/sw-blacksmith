@@ -2,8 +2,8 @@
 
 L'onglet « Carte » de Siège › Statistiques et ce qui le suit. Le code, ses tests et sa fiche
 ([statistiques-carte.md](../02-app/siege/statistiques-carte.md)) sont sur la branche
-`feat/siege-direct`, partie de `release/v2.7.0` et destinée à elle. Aucune pull request n'est
-ouverte : l'onglet attend la validation de Thomas.
+`feat/siege-direct`, partie de `release/v2.7.0` et destinée à elle. La pull request est ouverte ;
+l'onglet attend la validation de Thomas.
 
 | Sujet | Bloqué par |
 | --- | --- |
@@ -47,7 +47,7 @@ ouverte : l'onglet attend la validation de Thomas.
 - Glisser la frise, toucher une ligne du journal, « Aller à la fin », toucher une tour.
 - « Toutes les défenses » et « Récapitulatif », les thèmes clairs, une fenêtre étroite, un téléphone.
 
-Validé : ouvrir la pull request vers `release/v2.7.0`, en commit de fusion. Aucun numéro n'est écrit
+Validé : fusionner la pull request dans `release/v2.7.0`, en commit de fusion. Aucun numéro n'est écrit
 dans `package.json` avant la fermeture de la version.
 
 ### Revoir le direct
