@@ -24,8 +24,8 @@ tant qu'elle est ouverte. Pas de panneau « Options » : aucune action de page (
   taux de victoire, et le meilleur classement.
 - **Le siège** se choisit dans une liste, du plus récent au plus ancien : sa date et ses
   adversaires (« contre … »), « en cours » tant qu'il n'est pas fini — c'est ainsi qu'on le
-  reconnaît, pas à ses points. **« Tous les sièges »**, en tête de la liste et choisi à
-  l'ouverture, les cumule tous
+  reconnaît, pas à ses points. La page s'ouvre sur **le plus récent**. **« Tous les sièges »**, en
+  tête de la liste, les cumule tous
   (`siegesCumules`) : chaque vue les lit comme un seul siège — combats et monstres utilisés
   additionnés, chaque joueur et chaque deck dans sa dernière version ; ni guildes, ni résultat, ni
   courbe heure par heure ; la vue d'ensemble y montre le nombre de sièges à la place du rang et du

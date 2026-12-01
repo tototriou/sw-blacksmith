@@ -108,7 +108,7 @@ export function Releves({
   maintenant = Date.now() / 1000,
   angleDepart = 'guilde',
   vueDepart = 'ensemble',
-  siegeDepart = TOUS_LES_SIEGES,
+  siegeDepart,
 }: {
   releves: RelevesSiege;
   monsters: Monster[];
@@ -118,14 +118,14 @@ export function Releves({
   // L'angle et la vue à l'ouverture (les tests de rendu ouvrent les quatre).
   angleDepart?: AngleStats;
   vueDepart?: VueStats;
-  // Le siège à l'ouverture : tous les sièges, cumulés (choix de
-  // l'utilisateur) ; les tests de rendu ouvrent aussi un siège seul.
+  // Le siège à l'ouverture : le plus récent (choix de l'utilisateur) ; les tests de
+  // rendu en ouvrent d'autres.
   siegeDepart?: number;
 }) {
   const textes = useTraduction();
   const langue = useLangue();
   const s = textes.siegeStats;
-  const [matchId, setMatchId] = useState(siegeDepart);
+  const [matchId, setMatchId] = useState(siegeDepart ?? releves.sieges[0].matchId);
   // La vue d'ensemble de la guilde d'abord : c'est la première page de la
   // sous-section.
   const [angle, setAngle] = useState<AngleStats>(angleDepart);

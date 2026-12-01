@@ -374,13 +374,18 @@ const UN = siege(true).matchId;
 
 export function testRenduSiegeStatistiques() {
   titre('rendu · Siège › Statistiques — les sièges relevés, à l’ordinateur');
-  const parDefaut = rendre(<Releves recos={RECOS} releves={releves()} monsters={MONSTRES} maintenant={APRES} />);
+  const ouverture = rendre(<Releves recos={RECOS} releves={{ ...releves(), sieges: [siege(true), { ...siege(true), matchId: 1 }] }} monsters={MONSTRES} maintenant={APRES} />);
   ok(
-    parDefaut.includes(`<option value="${TOUS_LES_SIEGES}" selected="">`) && !texteVisible(parDefaut).includes(s.ensemble.courbeTitre) && texteVisible(parDefaut).includes(s.ensemble.sieges),
-    'la page s’ouvre sur « Tous les sièges » : le nombre de sièges, pas de courbe heure par heure'
+    ouverture.includes(`<option value="${siege(true).matchId}" selected="">`) && texteVisible(ouverture).includes(s.ensemble.courbeTitre),
+    'la page s’ouvre sur le siège le plus récent, sa vue d’ensemble'
+  );
+  const cumules = rendre(<Releves recos={RECOS} releves={releves()} monsters={MONSTRES} maintenant={APRES} siegeDepart={TOUS_LES_SIEGES} />);
+  ok(
+    cumules.includes(`<option value="${TOUS_LES_SIEGES}" selected="">`) && !texteVisible(cumules).includes(s.ensemble.courbeTitre) && texteVisible(cumules).includes(s.ensemble.sieges),
+    '« Tous les sièges » : le nombre de sièges, pas de courbe heure par heure'
   );
   ok(
-    texteVisible(parDefaut).includes(s.ensemble.evolutionTitre) && texteVisible(parDefaut).includes(s.membre.unSeulSiege) && parDefaut.includes('touch-pan-y select-none cursor-pointer'),
+    texteVisible(cumules).includes(s.ensemble.evolutionTitre) && texteVisible(cumules).includes(s.membre.unSeulSiege) && cumules.includes('touch-pan-y select-none cursor-pointer'),
     '« Tous les sièges » : le WR de la guilde siège par siège, qui ouvre un siège au clic — un seul siège relevé, la page le dit'
   );
   ok(
@@ -409,16 +414,16 @@ export function testRenduSiegeStatistiques() {
   const signe = (n: number) => `${n.toLocaleString('fr-FR', { maximumFractionDigits: 1, signDisplay: 'exceptZero' })} %`;
   const enHausse = (html: string, texte: string) => new RegExp(`text-good"><svg[^]*?</svg>${texte.replace('+', '\\+')}`).test(html);
   const enBaisse = (html: string, texte: string) => new RegExp(`text-bad"><svg[^]*?</svg>${texte}`).test(html);
-  const guilde = rendre(<Releves recos={RECOS} releves={deuxMois} monsters={MONSTRES} maintenant={APRES} />);
+  const guilde = rendre(<Releves recos={RECOS} releves={deuxMois} monsters={MONSTRES} maintenant={APRES} siegeDepart={TOUS_LES_SIEGES} />);
   const chiffres = guilde.slice(guilde.indexOf(s.ensemble.tauxAttaque), guilde.indexOf(s.ensemble.evolutionTitre));
   ok(
     enBaisse(chiffres, signe(-50)) && enHausse(chiffres, signe(100)) && chiffres.indexOf(signe(-50)) < chiffres.indexOf(s.ensemble.tenue),
     '« Tous les sièges » : sous le WR en attaque, « -50 % » en rouge ; sous celui en défense, « +100 % » en vert — chacun avec sa flèche, jamais la couleur seule'
   );
   ok(!texteVisible(chiffres).includes(`${s.ensemble.tauxAttaque} ·`) && texteVisible(chiffres).includes(ecart), 'pas de chiffre de plus : la flèche s’ajoute aux WR déjà affichés');
-  const membre = rendre(<Releves recos={RECOS} releves={deuxMois} monsters={MONSTRES} maintenant={APRES} angleDepart="membre" />);
+  const membre = rendre(<Releves recos={RECOS} releves={deuxMois} monsters={MONSTRES} maintenant={APRES} angleDepart="membre" siegeDepart={TOUS_LES_SIEGES} />);
   ok(enBaisse(membre, signe(-50)), '« Tous les sièges » : la tendance d’un membre aussi — mon WR en attaque baisse');
-  ok(!texteVisible(parDefaut).includes(ecart), 'un seul siège relevé : rien le mois d’avant, pas de flèche');
+  ok(!texteVisible(cumules).includes(ecart), 'un seul siège relevé : rien le mois d’avant, pas de flèche');
   ok(
     ![rendre(<Releves recos={RECOS} releves={deuxMois} monsters={MONSTRES} maintenant={APRES} siegeDepart={UN} />), rendre(<Releves recos={RECOS} releves={deuxMois} monsters={MONSTRES} maintenant={APRES} angleDepart="membre" siegeDepart={UN} />)].some((h) =>
       texteVisible(h).includes(ecart)
@@ -475,8 +480,8 @@ export function testRenduSiegeStatistiques() {
     ecusson.includes('<path d="M10 1.5') && ecusson.includes('stroke="rgb(var(--forge-guilde-rouge))"') && !ecusson.includes('guilde-bleue'),
     'une tour prise : la forme de son territoire (bouclier), la couleur de la guilde qui la tient (rouge)'
   );
-  verifierMembre(rendre(<Releves recos={RECOS} releves={releves()} monsters={MONSTRES} maintenant={APRES} angleDepart="membre" />), 'ordinateur');
-  const detailMembreHtml = rendre(<Releves recos={RECOS} releves={releves()} monsters={MONSTRES} maintenant={APRES} angleDepart="membre" vueDepart="detail" />);
+  verifierMembre(rendre(<Releves recos={RECOS} releves={releves()} monsters={MONSTRES} maintenant={APRES} angleDepart="membre" siegeDepart={TOUS_LES_SIEGES} />), 'ordinateur');
+  const detailMembreHtml = rendre(<Releves recos={RECOS} releves={releves()} monsters={MONSTRES} maintenant={APRES} angleDepart="membre" vueDepart="detail" siegeDepart={TOUS_LES_SIEGES} />);
   const detailMembre = texteVisible(detailMembreHtml);
   ok(
     detailMembre.includes(s.attaquesTitre) && detailMembre.includes(s.filtres.resultat.victoires) && !detailMembre.includes(s.membre.evolutionTitre),
@@ -512,7 +517,7 @@ export function testRenduSiegeStatistiques() {
   ok(sansResume.includes(s.monstresInconnus), 'et les monstres utilisés restent inconnus, pas zéro');
   const r = releves();
   const sansDefenses = texteVisible(
-    rendre(<Releves recos={RECOS} releves={{ ...r, sieges: [{ ...r.sieges[0], defenses: [], sources: { ...r.sieges[0].sources, defenses: false } }] }} monsters={MONSTRES} maintenant={APRES} vueDepart="detail" />)
+    rendre(<Releves recos={RECOS} releves={{ ...r, sieges: [{ ...r.sieges[0], defenses: [], sources: { ...r.sieges[0].sources, defenses: false } }] }} monsters={MONSTRES} maintenant={APRES} vueDepart="detail" siegeDepart={TOUS_LES_SIEGES} />)
   );
   ok(!sansDefenses.includes(s.abr.decks(0)), 'decks inconnus : aucun membre n’affiche « 0 déf. »');
   ok(sansDefenses.includes(s.defensesAdversesTitre) && sansDefenses.includes(s.abr.tenues(0, 1)), 'sans les decks de la carte, les défenses se reconstituent quand même d’après les combats');
@@ -532,7 +537,7 @@ export function testRenduSiegeStatistiques() {
       return { ...x, matchId: x.matchId - k, debut: x.debut! - k * 3.5 * 86400, fin: x.fin! - k * 3.5 * 86400, attaques: [...dix, ...x.attaques.slice(1)] };
     }),
   };
-  const detailTous = rendre(<Releves recos={RECOS} releves={quatre} monsters={MONSTRES} maintenant={APRES} vueDepart="detail" />);
+  const detailTous = rendre(<Releves recos={RECOS} releves={quatre} monsters={MONSTRES} maintenant={APRES} vueDepart="detail" siegeDepart={TOUS_LES_SIEGES} />);
   ok(
     detailTous.split('<h3').length - 1 === 3 && detailTous.split(`>${s.fleche}<`).length - 1 === COMBATS_PAR_PAGE,
     `« Tous les sièges », détail : les combats siège par siège, ${COMBATS_PAR_PAGE} combats par page (ici trois sièges)`
@@ -543,14 +548,14 @@ export function testRenduSiegeStatistiques() {
     'le bilan de tous les combats en tête, celui de chaque siège sous sa date'
   );
   // Ses attaques : onze par siège (dix, plus une sans monstres) — le troisième siège est coupé.
-  const membreTous = rendre(<Releves recos={RECOS} releves={quatre} monsters={MONSTRES} maintenant={APRES} vueDepart="detail" angleDepart="membre" />);
+  const membreTous = rendre(<Releves recos={RECOS} releves={quatre} monsters={MONSTRES} maintenant={APRES} vueDepart="detail" angleDepart="membre" siegeDepart={TOUS_LES_SIEGES} />);
   ok(membreTous.split('<h3').length - 1 === 3 && !membreTous.includes(`(${s.suite})`), 'le détail d’un membre : ses attaques siège par siège aussi, la suite d’un siège coupé sur la page suivante');
   const detailUn = rendre(<Releves recos={RECOS} releves={quatre} monsters={MONSTRES} maintenant={APRES} vueDepart="detail" siegeDepart={quatre.sieges[0].matchId} />);
   ok(!detailUn.includes('<h3') && !detailUn.includes(`aria-label="${fr.pagination.allerA}"`), 'un siège seul de dix combats : sans en-tête de siège, une seule page');
 
   // L'allié a quitté la guilde : absent de la liste des membres, relevée après le siège.
   const parti: RelevesSiege = { ...releves(), membres: { t: APRES, ids: [MOI] } };
-  const tous = rendre(<Releves recos={RECOS} releves={parti} monsters={MONSTRES} maintenant={APRES} />);
+  const tous = rendre(<Releves recos={RECOS} releves={parti} monsters={MONSTRES} maintenant={APRES} siegeDepart={TOUS_LES_SIEGES} />);
   ok(
     tous.split(`title="${s.ancienMembre}"`).length - 1 === 2 && tous.includes(`aria-label="${s.voirJoueur('Allié')} (${s.ancienMembre})"`),
     '« Tous les sièges » : l’ancien membre reste dans les deux tableaux, marqué comme tel'
@@ -587,13 +592,13 @@ export function testRenduSiegeStatistiques() {
   );
   ok(!rendre(<Tableau lignes={[{ nom: 'Actuel' }]} colonnes={[{ cle: 'nom', libelle: 'Nom', fixe: true, valeur: (l) => l.nom }]} cleLigne={(l) => l.nom} libelleTri={(c) => c} aPart={{ ligne: () => false, titre: 'À part' }} />).includes('À part'), 'Tableau : aucune ligne à part, aucun intertitre');
   ok(!rendre(<Releves recos={RECOS} releves={parti} monsters={MONSTRES} maintenant={APRES} siegeDepart={UN} />).includes(s.ancienMembre), 'dans un siège seul, il était membre : aucune marque');
-  ok(!rendre(<Releves recos={RECOS} releves={releves()} monsters={MONSTRES} maintenant={APRES} />).includes(s.ancienMembre), 'sans liste des membres relevée : aucun ancien membre supposé');
-  const selecteur = rendre(<Releves recos={RECOS} releves={parti} monsters={MONSTRES} maintenant={APRES} angleDepart="membre" />);
+  ok(!rendre(<Releves recos={RECOS} releves={releves()} monsters={MONSTRES} maintenant={APRES} siegeDepart={TOUS_LES_SIEGES} />).includes(s.ancienMembre), 'sans liste des membres relevée : aucun ancien membre supposé');
+  const selecteur = rendre(<Releves recos={RECOS} releves={parti} monsters={MONSTRES} maintenant={APRES} angleDepart="membre" siegeDepart={TOUS_LES_SIEGES} />);
   ok(
     selecteur.indexOf(`<optgroup label="${s.anciensMembres}">`) > selecteur.indexOf('>Moi-même</option>') && selecteur.indexOf('>Allié</option>') > selecteur.indexOf(`<optgroup label="${s.anciensMembres}">`),
     'le sélecteur « Membre » : les membres actuels, puis les anciens à part'
   );
-  const cartes = rendre(<Releves recos={RECOS} releves={parti} monsters={MONSTRES} maintenant={APRES} vueDepart="detail" />);
+  const cartes = rendre(<Releves recos={RECOS} releves={parti} monsters={MONSTRES} maintenant={APRES} vueDepart="detail" siegeDepart={TOUS_LES_SIEGES} />);
   const grilleMembres = cartes.indexOf(`>${s.membresTitre}</h2>`);
   const grilleAnciens = cartes.indexOf(`>${s.anciensMembres}</h2>`);
   ok(
@@ -610,5 +615,5 @@ export function testRenduTelephoneSiegeStatistiques() {
   titre('rendu · Siège › Statistiques — les sièges relevés, au téléphone');
   verifierEnsemble(auTelephone(() => rendre(<Releves recos={RECOS} releves={releves()} monsters={MONSTRES} maintenant={APRES} siegeDepart={UN} />)), 'téléphone');
   verifier(auTelephone(() => rendre(<Releves recos={RECOS} releves={releves()} monsters={MONSTRES} maintenant={APRES} vueDepart="detail" siegeDepart={UN} />)), 'téléphone');
-  verifierMembre(auTelephone(() => rendre(<Releves recos={RECOS} releves={releves()} monsters={MONSTRES} maintenant={APRES} angleDepart="membre" />)), 'téléphone');
+  verifierMembre(auTelephone(() => rendre(<Releves recos={RECOS} releves={releves()} monsters={MONSTRES} maintenant={APRES} angleDepart="membre" siegeDepart={TOUS_LES_SIEGES} />)), 'téléphone');
 }
