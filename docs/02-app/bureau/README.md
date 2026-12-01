@@ -286,10 +286,12 @@ Le compte tenu à jour **pendant la partie** par le plugin SWEX du dépôt :
   désigne un d'office —, après la proposition de sauvegarder la session si
   le travail a changé ; puis **« Mon compte »** pour chaque export suivant,
   et **chaque page vide** (prépa RTA, défenses et attaques de siège, chaque
-  côté de l'arène classique) remplie de l'export — jamais une page pleine
-  (voir [transverse/feat-import-compte/bouton-import.md](../transverse/feat-import-compte/bouton-import.md), § « Le dossier SW
+  côté de l'arène classique) remplie de l'export, chaque page pleine **actualisée**
+  sans toucher au travail de l'utilisateur (voir [transverse/feat-import-compte/bouton-import.md](../transverse/feat-import-compte/bouton-import.md), § « Le dossier SW
   Exporter »). Le processus principal marque `complet` l'export qui suit un
   choix (`bureau:swex-export`), jusqu'au `bureau:swex-lu` de la page.
+- **Un pseudo changé en jeu** : SW Exporter écrit un autre fichier (`<nouveau>-<id>.json`) ; l'app suit
+  l'export le plus récent du même identifiant (`exportASuivre`).
 - ⚠️ **Un import manuel lâche l'invocateur suivi** (`aucunInvocateur`,
   après un import réussi ; le dossier reste) : plus aucun n'est coché, ni
   dans le menu de la carte du compte, ni dans les Réglages, et ses exports

@@ -8,7 +8,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { aDonner, dimensionADonner, exportsDuDossier, lireNomExport, lireReglage } from '../bureau/swexPur';
+import { aDonner, dimensionADonner, exportASuivre, exportsDuDossier, lireNomExport, lireReglage } from '../bureau/swexPur';
 import { lireDimension } from '../bureau/swexDimension';
 import { appliquerDimension } from '../plugin-swex/source/dimension';
 import { COMPTE_LIVE, DIMENSION, DOSSIER_PLUGIN } from '../plugin-swex/source/fichiers';
@@ -71,6 +71,9 @@ export default function testBureauSwex() {
   egal(presentationSwex({ ...etat, exports: [] }, fr).invocateur, 'Aucun export de compte à la racine de ce dossier.', 'dossier sans export');
   ok(presentationSwex({ ...etat, introuvable: true }, fr).invocateur.startsWith('Dossier introuvable'), 'dossier disparu : dit');
 
+  const ecrits = (xs: [string, number][]) => xs.map(([fichier, modifie]) => ({ ...lireNomExport(fichier)!, modifie }));
+  egal(exportASuivre(ecrits([['Ancien-1.json', 10], ['Nouveau-1.json', 20], ['Autre-2.json', 30]]), 'Ancien-1.json'), 'Nouveau-1.json', 'pseudo changé en jeu : l’export le plus récent du même identifiant');
+  egal([exportASuivre(ecrits([['Ancien-1.json', 10]]), 'Ancien-1.json'), exportASuivre([], 'Ancien-1.json')], ['Ancien-1.json', 'Ancien-1.json'], 'seul, ou introuvable : le même');
   titre('bureau · SW Exporter — l’annonce d’un export appliqué');
   egal(messageExportSwex('Sam', true, fr), 'Compte de Sam chargé depuis SW Exporter', 'après un choix : chargé');
   egal(messageExportSwex('Sam', false, fr), 'Compte de Sam mis à jour depuis SW Exporter', 'export suivant : mis à jour');

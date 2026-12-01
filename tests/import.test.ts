@@ -338,18 +338,20 @@ export default function testImport() {
   // L'export du compte suivi (dossier SW Exporter) : ce qu'en fait la page.
   const sansAttaques = { ...pleines, siegeOffense: 0 };
   const plan = (e: Partial<Parameters<typeof planExportSuivi>[0]>) =>
-    planExportSuivi({ complet: false, nouveau: true, aCompte: true, aDesEquipes: true, contenus: pleines, ...e });
-  egal(plan({ complet: true, contenus: sansAttaques }), { tout: true, compte: true, pages: [] }, 'après le choix d’un invocateur : tout');
-  egal(plan({ aCompte: false, aDesEquipes: false }), { tout: true, compte: true, pages: [] }, 'page sans compte ni équipes : tout');
-  egal(plan({}), { tout: false, compte: true, pages: [] }, 'export nouveau, pages pleines : « Mon compte » seulement, le travail gardé');
-  egal(plan({ contenus: sansAttaques }), { tout: false, compte: true, pages: ['siegeOffense'] },
-    'export nouveau, attaques de siège vides : « Mon compte », et les attaques remplies');
-  egal(plan({ nouveau: false, contenus: sansAttaques }), { tout: false, compte: false, pages: ['siegeOffense'] },
+    planExportSuivi({ complet: false, nouveau: true, aCompte: true, aDesEquipes: true, contenus: pleines, jamaisSuivies: [], ...e });
+  egal(plan({ complet: true, contenus: sansAttaques }), { tout: true, compte: true, pages: [], actualiser: [] }, 'après le choix d’un invocateur : tout');
+  egal(plan({ aCompte: false, aDesEquipes: false }), { tout: true, compte: true, pages: [], actualiser: [] }, 'page sans compte ni équipes : tout');
+  egal(plan({}), { tout: false, compte: true, pages: [], actualiser: Object.keys(pleines) }, 'export nouveau, pages pleines : « Mon compte », et chacune actualisée');
+  egal(plan({ contenus: sansAttaques }), { tout: false, compte: true, pages: ['siegeOffense'], actualiser: Object.keys(pleines).filter((x) => x !== 'siegeOffense') },
+    'export nouveau, attaques de siège vides : elles se remplissent, les autres s’actualisent');
+  egal(plan({ nouveau: false, contenus: sansAttaques }), { tout: false, compte: false, pages: ['siegeOffense'], actualiser: [] },
     'export déjà lu, redonné au lancement : la page vide seulement, « Mon compte » pas réappliqué');
-  egal(plan({ nouveau: false, aCompte: false, contenus: sansAttaques }), { tout: false, compte: true, pages: ['siegeOffense'] },
+  egal(plan({ nouveau: false, aCompte: false, contenus: sansAttaques }), { tout: false, compte: true, pages: ['siegeOffense'], actualiser: [] },
     'déjà lu, sans compte mais avec des équipes : « Mon compte » et les pages vides');
-  ok(pageIncomplete(true, sansAttaques) && pageIncomplete(false, pleines) && !pageIncomplete(true, pleines),
-    'page incomplète au lancement : une page vide, ou sans compte');
+  egal(plan({ nouveau: false, jamaisSuivies: ['siegeOffense', 'rta'] }), { tout: false, compte: false, pages: [], actualiser: ['rta', 'siegeOffense'] },
+    'déjà lu par une version qui n’actualisait pas : les pages jamais suivies s’actualisent, une fois');
+  ok(pageIncomplete(true, sansAttaques, []) && pageIncomplete(false, pleines, []) && pageIncomplete(true, pleines, ['rta']) && !pageIncomplete(true, pleines, []),
+    'page incomplète au lancement : une page vide, jamais suivie, ou sans compte');
 
   /* --- Runes utilisées (decks tous contenus + RTA) --------------------- */
 

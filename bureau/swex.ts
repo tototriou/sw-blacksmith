@@ -55,7 +55,7 @@ import {
   dimensionADonner,
   DOSSIER_PLUGIN,
   ExportCompte,
-  exportsDuDossier,
+  exportASuivre, exportsDuDossier,
   liveAJour,
   lireNomExport,
   lireReglage,
@@ -173,8 +173,19 @@ export function brancherSwex(fenetre: BrowserWindow, racine: string, preuve?: Pr
     }
   }
 
+  // Le pseudo a changé en jeu : l'export s'écrit sous un autre nom (`exportASuivre`).
+  function suivreRenommage() {
+    if (!reglage.fichier) return;
+    const fichier = exportASuivre(etat().exports, reglage.fichier);
+    if (fichier === reglage.fichier) return;
+    reglage = { ...reglage, fichier };
+    ecrire();
+    envoyer('bureau:swex-etat', etat());
+  }
+
   // Donne l'export suivi à la page, s'il y a lieu (`aDonner`).
   async function donner(pageIncomplete: boolean) {
+    suivreRenommage();
     const { dossier, fichier } = reglage;
     if (!pagePrete || !dossier || !fichier) return;
     const chemin = join(dossier, fichier);

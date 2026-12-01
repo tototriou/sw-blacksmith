@@ -10,8 +10,8 @@ import { useNotifier } from '../ui/Notification';
 //
 // ⚠️ **`complet` après le choix d'un invocateur seulement** : tout s'importe
 // (prépa RTA, siège, « Mon compte »). Les exports suivants du même
-// invocateur ne mettent à jour que « Mon compte », et remplissent les pages
-// restées vides (prépa RTA, siège, arène).
+// invocateur mettent à jour « Mon compte », remplissent les pages vides et
+// actualisent les pleines (prépa RTA, siège, arène), travail gardé.
 //
 // ⚠️ **`pret` seulement une fois les monstres chargés ET le compte conservé
 // relu** (App.tsx) : appliqué plus tôt, l'export donnerait une box vide

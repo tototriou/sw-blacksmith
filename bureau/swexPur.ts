@@ -27,6 +27,15 @@ export function exportsDuDossier(fichiers: string[]): ExportCompte[] {
     .sort((a, b) => a.nom.localeCompare(b.nom, 'fr') || a.id.localeCompare(b.id));
 }
 
+// L'export à suivre : celui du même IDENTIFIANT, le plus récent. Un pseudo changé en jeu fait
+// écrire à SW Exporter un autre fichier (`<nouveau>-<id>.json`) : l'ancien, qui ne bouge plus,
+// resterait suivi pour toujours.
+export function exportASuivre(exports: readonly (ExportCompte & { modifie: number })[], fichier: string): string {
+  const suivi = lireNomExport(fichier);
+  if (!suivi) return fichier;
+  return exports.filter((e) => e.id === suivi.id).reduce<{ fichier: string; modifie: number } | null>((m, e) => (!m || e.modifie > m.modifie ? e : m), null)?.fichier ?? fichier;
+}
+
 // Le réglage retenu (`swex.json`, dossier des données de l'app), relu avec
 // méfiance : un fichier abîmé ne doit ni planter l'app ni inventer un chemin.
 export interface ReglageSwex {

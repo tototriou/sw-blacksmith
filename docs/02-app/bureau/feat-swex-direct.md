@@ -318,8 +318,8 @@ interrupteur coupé.
 
 - Le processus principal relit le fichier live en entier et rend son compte
   **sous la forme d'un export** (`versExport`) ; la page l'applique comme un
-  nouvel export du dossier SWEX (`rafraichirCompte`, « Mon compte » seulement :
-  la prépa RTA et les équipes ne bougent pas) — l'Optimizer revérifie ses
+  nouvel export du dossier SWEX (`rafraichirCompte` : « Mon compte », et la prépa RTA et
+  les équipes actualisées, leur travail gardé) — l'Optimizer revérifie ses
   listes comme après un import, et le compte s'enregistre si « Garder mes
   données » est activé.
 - L'export du disque, plus ancien, est **marqué lu** : il ne revient pas

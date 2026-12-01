@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { RtaState, RtaEntry, GearSet, RTA_UNASSIGNED, RTA_OTHER, RTA_DEFAULT_SECTIONS, RUNE_SETS } from '../types';
+import { RtaState, RtaEntry, GearSet, RTA_UNASSIGNED, RTA_OTHER, RTA_DEFAULT_SECTIONS } from '../types';
+import { actualiserRta, avecSection, listeDeTextes, type MonstreRtaImporte } from '../lib/suiviExport';
 import { lireTravail, saveLocal, usePersistence } from './usePersistence';
-
-const RUNE_SET_KEYS = new Set(RUNE_SETS.map((s) => s.key));
 
 const STORAGE_KEY = 'swblacksmith-rta-v1';
 
@@ -33,7 +32,7 @@ function load(): RtaState {
         };
       }
     }
-    return { sections, entries };
+    return { sections, entries, ...(listeDeTextes(parsed.importes) ? { importes: parsed.importes } : {}) };
   } catch {
     return defaultState();
   }
@@ -52,6 +51,8 @@ export interface UseRtaState {
   importEntries: (
     items: { monsterId: string; runeSpeed: number | null; section?: string; sets?: string[]; gear?: GearSet }[]
   ) => void;
+  // Un nouvel export du compte suivi : les runes, le classement gardé (lib/suiviExport.ts).
+  actualiserEntries: (items: readonly MonstreRtaImporte[]) => void;
   /** Remplace TOUTE la prépa (restauration d'un point, import d'un fichier). */
   replaceAll: (next: RtaState) => void;
   clearAll: () => void;
@@ -144,7 +145,7 @@ export function useRtaState(): UseRtaState {
       for (const [id, e] of Object.entries(entries)) {
         if (e.section === key) entries[id] = { ...e, section: RTA_UNASSIGNED };
       }
-      return { sections: s.sections.filter((k) => k !== key), entries };
+      return { ...s, sections: s.sections.filter((k) => k !== key), entries };
     });
   }, []);
 
@@ -155,15 +156,8 @@ export function useRtaState(): UseRtaState {
   const importEntries = useCallback(
     (items: { monsterId: string; runeSpeed: number | null; section?: string; sets?: string[]; gear?: GearSet; unitId?: number }[]) => {
       setState((s) => {
-        const sections = [...s.sections];
+        let sections = [...s.sections];
         const entries = { ...s.entries };
-
-        const ensureSection = (key: string) => {
-          if (!RUNE_SET_KEYS.has(key) || sections.includes(key)) return;
-          const idx = sections.indexOf(RTA_OTHER); // toujours avant « Autre »
-          if (idx === -1) sections.push(key);
-          else sections.splice(idx, 0, key);
-        };
 
         for (const it of items) {
           const section = it.section ?? RTA_UNASSIGNED;
@@ -177,7 +171,7 @@ export function useRtaState(): UseRtaState {
               ...(it.unitId !== undefined ? { unitId: it.unitId } : {}),
             };
           } else {
-            ensureSection(section);
+            sections = avecSection(sections, section);
             entries[it.monsterId] = {
               monsterId: it.monsterId,
               section,
@@ -188,12 +182,16 @@ export function useRtaState(): UseRtaState {
             };
           }
         }
-        return { ...s, sections, entries };
+        return { ...s, sections, entries, importes: items.map((x) => x.monsterId) };
       });
       setImportCount((n) => n + 1);
     },
     []
   );
+
+  // ⚠️ Sans compter comme un import : le point de retour « Réinitialiser » reste la prépa
+  // telle qu'un import l'a produite, pas le classement de l'utilisateur.
+  const actualiserEntries = useCallback((items: readonly MonstreRtaImporte[]) => setState((s) => actualiserRta(s, items)), []);
 
   // Remplacement en bloc — restauration d'un point de sauvegarde, ou import
   // d'une prépa reçue. Contrairement à `importEntries` (qui fusionne pour
@@ -205,7 +203,7 @@ export function useRtaState(): UseRtaState {
   const replaceAll = useCallback((next: RtaState) => {
     const sections = [...next.sections];
     if (!sections.includes(RTA_OTHER)) sections.push(RTA_OTHER);
-    setState({ sections, entries: { ...next.entries } });
+    setState((s) => ({ sections, entries: { ...next.entries }, ...(s.importes ? { importes: s.importes } : {}) }));
   }, []);
 
   const clearAll = useCallback(() => setState(defaultState()), []);
@@ -220,6 +218,7 @@ export function useRtaState(): UseRtaState {
     addSection,
     removeSection,
     importEntries,
+    actualiserEntries,
     replaceAll,
     clearAll,
     importCount,

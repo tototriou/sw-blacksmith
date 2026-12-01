@@ -1,0 +1,124 @@
+// Banc navigateur : l'app entière reçoit les exports du compte suivi (SuiviSwex, App.tsx),
+// par un faux pont de l'application de bureau. Monté par `navigateurOptimizer` ; les contrôles
+// sont dans export-suivi.test.ts.
+import { createRoot } from 'react-dom/client';
+import { flushSync } from 'react-dom';
+import App from '../../src/App';
+import { setPersistence, viderMiroir } from '../../src/hooks/usePersistence';
+import type { ExportSwex } from '../../src/lib/bureau';
+import type { RtaState, SiegeState } from '../../src/types';
+import compte from '../fixtures/compte-miniature.json';
+
+type Export = Record<string, any>;
+const pause = (ms = 120) => new Promise((r) => setTimeout(r, ms));
+async function attendre(lire: () => boolean, quoi: string) {
+  for (let i = 0; i < 80; i++) {
+    if (lire()) return;
+    await pause(60);
+  }
+  throw new Error(`Attendu absent : ${quoi} — ${(document.body.textContent ?? '').slice(0, 300)}`);
+}
+const lire = <T,>(cle: string) => JSON.parse(localStorage.getItem(cle) ?? 'null') as T;
+const rta = () => lire<RtaState>('swblacksmith-rta-v1');
+const defense = () => lire<SiegeState>('swblacksmith-siege-defense-v1');
+const offense = () => lire<SiegeState>('swblacksmith-siege-offense-v1');
+
+// Un pont où tout répond « rien », sauf les exports du dossier SW Exporter.
+let donner: ((e: ExportSwex) => void) | null = null;
+const lus: number[] = [];
+const prets: boolean[] = [];
+function posePont() {
+  const section = (surcharge: Record<string, unknown> = {}) =>
+    new Proxy(surcharge, { get: (o, nom: string) => o[nom] ?? (nom.startsWith('sur') ? () => () => {} : async () => null) });
+  const swex = section({
+    surExport: (rappel: (e: ExportSwex) => void) => ((donner = rappel), () => {}),
+    pret: (incomplete: boolean) => prets.push(incomplete), lu: (m: number) => lus.push(m), dimensionLue: () => {},
+  });
+  const valeurs: Record<string, unknown> = { bureau: true, plateforme: 'linux', couleurs: () => {}, langue: () => {}, coeursPhysiques: async () => null, swex };
+  (globalThis as { swblacksmithBureau?: unknown }).swblacksmithBureau = new Proxy(valeurs, { get: (o, nom: string) => o[nom] ?? section() });
+}
+
+export async function scenario(): Promise<[boolean, string][]> {
+  const preuves: [boolean, string][] = [];
+  const verifier = (v: boolean, m: string) => preuves.push([v, m]);
+  localStorage.clear();
+  viderMiroir();
+  setPersistence(true);
+  posePont();
+  const ids = [...new Set((compte as Export).unit_list.map((u: Export) => u.unit_master_id as number))] as number[];
+  const monstres = [...ids, 999].map((com2usId, i) => ({
+    id: i + 1, com2usId, name: `Monstre ${i + 1}`, element: 'fire', archetype: 'attack', stars: 6, naturalStars: 5, secondAwaken: false, image: null,
+    stats: { hp: 10000, attack: 800, defense: 700, speed: 101, critRate: 15, critDamage: 50, resistance: 15, accuracy: 0 }, leaderSkill: null,
+  }));
+  globalThis.fetch = async (url) => (String(url).endsWith('data/monsters.json')
+    ? new Response(JSON.stringify({ monsters: monstres, meta: { source: 'live' } }))
+    : new Response('{}', { status: 404 }));
+  location.hash = '#/siege/defense';
+  const racine = createRoot(document.getElementById('racine')!);
+  flushSync(() => racine.render(<App />));
+  await attendre(() => donner !== null, 'l’abonnement aux exports');
+  let t = 1;
+  const recevoir = async (e: Export, complet = false, nouveau = true) => {
+    flushSync(() => donner!({ texte: JSON.stringify(e), modifie: ++t, nouveau, fichier: 'Testeur-1.json', complet } as ExportSwex));
+    await pause();
+  };
+
+  // Le choix de l'invocateur : tout.
+  await recevoir(compte as Export, true);
+  const spd = (s: SiegeState, i: number, j: number) => s.teams[i].slots[j].runeSpeed!;
+  verifier(defense().teams.length === 2 && offense().teams.length > 0 && Object.keys(rta().entries).length > 0, 'le choix de l’invocateur remplit les pages');
+  const [d0, r0, o0] = [defense(), rta(), offense()];
+
+  // Le travail : un lead, un tick, une section, une équipe composée.
+  const cleRta = Object.keys(r0.entries)[0];
+  racine.unmount();
+  localStorage.setItem('swblacksmith-siege-defense-v1', JSON.stringify({ ...d0, teams: [...d0.teams.map((x, i) => (i === 0 ? { ...x, lead: 24, slots: x.slots.map((y, j) => (j === 0 ? { ...y, tick: 286 } : y)) } : x)), { id: 'main', slots: [0, 1, 2].map(() => ({ monsterId: null, runeSpeed: null, tick: 0, sets: [] })), lead: 0, tickAlertDismissed: false }] }));
+  localStorage.setItem('swblacksmith-rta-v1', JSON.stringify({ ...r0, sections: ['energy', ...r0.sections], entries: { ...r0.entries, [cleRta]: { ...r0.entries[cleRta], section: 'energy' } } }));
+  viderMiroir();
+  donner = null;
+  const racine2 = createRoot(document.getElementById('racine')!);
+  flushSync(() => racine2.render(<App />));
+  await attendre(() => donner !== null, 'le réabonnement');
+
+  // Un nouvel export : une rune partagée par la RTA et le siège a pris 20 de VIT.
+  const neuf = structuredClone(compte) as Export;
+  for (const u of neuf.unit_list) for (const r of u.runes ?? []) if (r.rune_id === 1001) r.pri_eff = [8, 42];
+  await recevoir(neuf);
+  verifier(spd(defense(), 0, 0) === spd(d0, 0, 0) + 20, `siège, défense : la nouvelle vitesse (${spd(d0, 0, 0)} → ${spd(defense(), 0, 0)})`);
+  // Le leader de l'attaque ne porte pas cette rune ; son second, si.
+  verifier(spd(offense(), 0, 0) === spd(o0, 0, 0) && spd(offense(), 0, 1) === spd(o0, 0, 1) + 20, `siège, attaque : la nouvelle vitesse de qui porte la rune (${spd(o0, 0, 1)} → ${spd(offense(), 0, 1)})`);
+  verifier(rta().entries[cleRta].runeSpeed === r0.entries[cleRta].runeSpeed! + 20, 'prépa RTA : la nouvelle vitesse');
+  verifier(defense().teams[0].id === d0.teams[0].id && defense().teams[0].lead === 24 && defense().teams[0].slots[0].tick === 286 && defense().teams.some((x) => x.id === 'main'), 'lead, tick, identité et équipe composée gardés');
+  verifier(rta().entries[cleRta].section === 'energy' && rta().sections.includes('energy'), 'le classement RTA gardé');
+  verifier(lus.includes(t), 'l’export est marqué lu');
+
+  // Un deck ajouté en jeu, un autre vidé.
+  const decks = structuredClone(neuf);
+  decks.guildsiege_defense_deck_unit_list = [neuf.guildsiege_defense_deck_unit_list[0], { deck_id: 3, unit_id_list: [101, 0, 0] }];
+  await recevoir(decks);
+  verifier(defense().teams.length === 3 && defense().teams[1].id === d0.teams[1].id && defense().teams[1].slots[0].monsterId === defense().teams[0].slots[0].monsterId, 'un deck changé en jeu prend la place de l’ancien');
+
+  // Redonné sans être nouveau : rien ne bouge.
+  const fige = localStorage.getItem('swblacksmith-siege-defense-v1');
+  await recevoir(compte as Export, false, false);
+  verifier(localStorage.getItem('swblacksmith-siege-defense-v1') === fige, 'un export déjà lu, redonné : les pages pleines ne bougent pas');
+  racine2.unmount();
+
+  // Une page d'avant ce suivi (sans `importes`), l'export déjà lu : il la rattrape, une fois.
+  const d = defense();
+  localStorage.setItem('swblacksmith-siege-defense-v1', JSON.stringify({ teams: d.teams }));
+  viderMiroir();
+  donner = null;
+  prets.length = 0;
+  const racine3 = createRoot(document.getElementById('racine')!);
+  flushSync(() => racine3.render(<App />));
+  await attendre(() => donner !== null, 'le réabonnement');
+  verifier(prets[0] === true, 'une page jamais suivie : l’app redemande l’export au lancement');
+  const vitesse = spd(defense(), 0, 0);
+  const reparti = structuredClone(decks);
+  for (const u of reparti.unit_list) for (const r of u.runes ?? []) if (r.rune_id === 1001) r.pri_eff = [8, 32];
+  await recevoir(reparti, false, false);
+  verifier(spd(defense(), 0, 0) === vitesse - 10, 'et l’export déjà lu l’actualise');
+  racine3.unmount();
+  return preuves;
+}
