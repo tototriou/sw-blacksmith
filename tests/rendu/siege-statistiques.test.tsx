@@ -379,6 +379,13 @@ export function testRenduSiegeStatistiques() {
     ouverture.includes(`<option value="${siege(true).matchId}" selected="">`) && texteVisible(ouverture).includes(s.ensemble.courbeTitre),
     'la page s’ouvre sur le siège le plus récent, sa vue d’ensemble'
   );
+  // Vu à mi-chemin (11 h → 18 h) : les lignes s'arrêtent là, l'axe va jusqu'à la fin.
+  // Le graphe fait 640 px au rendu : 34 px de marge à gauche, 44 à droite.
+  const lignes = (vu: number) =>
+    [...rendre(<Releves recos={RECOS} releves={{ ...releves(), sieges: [{ ...siege(true), resultat: null, vu }] }} monsters={MONSTRES} maintenant={vu} />).matchAll(/ d="M34,[^"]*H([\d.]+)" stroke-width/g)].map((m) => Number(m[1]));
+  const { debut, fin } = siege(true);
+  egal([...new Set(lignes((debut! + fin!) / 2))], [34 + 562 / 2], 'un siège en cours : ses courbes s’arrêtent au dernier écran vu');
+  egal([...new Set(lignes(fin!))], [34 + 562], 'un siège fini : jusqu’à sa fin');
   const cumules = rendre(<Releves recos={RECOS} releves={releves()} monsters={MONSTRES} maintenant={APRES} siegeDepart={TOUS_LES_SIEGES} />);
   ok(
     cumules.includes(`<option value="${TOUS_LES_SIEGES}" selected="">`) && !texteVisible(cumules).includes(s.ensemble.courbeTitre) && texteVisible(cumules).includes(s.ensemble.sieges),

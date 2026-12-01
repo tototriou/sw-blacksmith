@@ -1111,6 +1111,13 @@ export function courbesDuSiege(s: SiegeReleve): { guilde: number; points: PointC
   });
 }
 
+// Jusqu'où les courbes d'un siège sont connues : sa fin, ou le dernier écran vu en jeu.
+// ⚠️ Au-delà, un trait plat dirait qu'aucune attaque n'a eu lieu.
+export function finDesCourbes(s: SiegeReleve): number {
+  const connu = Math.min(s.fin ?? Infinity, s.vu ?? -Infinity);
+  return Math.max(s.debut ?? -Infinity, connu, ...s.attaques.map((x) => x.t));
+}
+
 // Le point d'une courbe à l'heure `t` : le dernier atteint.
 export function pointA(points: PointCourbe[], t: number): PointCourbe {
   let p = points[0];

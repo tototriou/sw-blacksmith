@@ -104,7 +104,8 @@ tant qu'elle est ouverte. Pas de panneau « Options » : aucune action de page (
       **Deux bandes, jamais deux échelles sur un même tracé** : un WR posé sur l'axe des attaques
       inventerait des croisements qui n'existent pas. Au survol, un trait vertical sur les deux
       bandes et l'infobulle de l'heure (attaques, gagnées, WR de chaque guilde) ; en bout de ligne,
-      les attaques gagnées et le WR final ;
+      les attaques gagnées et le WR final. ⚠️ **Siège en cours** : l'axe va jusqu'à sa fin prévue, les
+      lignes s'arrêtent au dernier écran vu en jeu (`finDesCourbes`) et s'allongent avec le siège ;
     - **le tableau des attaques par membre** (`tableauAttaques`) : V, D,
       attaques manquées, **WR** (win rate : victoires sur les attaques jouées), **5★** et **4★** (par
       tour : « gagnées/toutes », le WR en infobulle) ; et **le tableau des défenses par

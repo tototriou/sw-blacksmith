@@ -32,6 +32,7 @@ import {
   pageDe,
   pagesDeCombats,
   courbesDuSiege,
+  finDesCourbes,
   pointA,
   bornesWr,
   bornesDesValeurs,
@@ -820,6 +821,13 @@ export function testSiegeStatistiquesEnsemble() {
   );
   const pts = courbesDuSiege(s)[0].points;
   egal([pointA(pts, 10_000).attaques, pointA(pts, 10_060).attaques, pointA(pts, 99_999).wr], [0, 1, 50], 'le point à une heure : le dernier atteint');
+  const bornes = { ...s, debut: 10_000, attaques: [] };
+  egal(
+    [finDesCourbes({ ...bornes, fin: 50_000, vu: 20_000 }), finDesCourbes({ ...bornes, fin: 50_000, vu: 60_000 }), finDesCourbes({ ...bornes, fin: 50_000, vu: null }), finDesCourbes({ ...bornes, fin: null, vu: 20_000 })],
+    [20_000, 50_000, 10_000, 20_000],
+    'les courbes s’arrêtent au dernier écran vu, ou à la fin du siège'
+  );
+  egal(finDesCourbes({ ...s, debut: 1, fin: 2, vu: 2 }), Math.max(...s.attaques.map((x) => x.t)), 'jamais avant la dernière attaque');
   const avecWr = (...wr: (number | null)[]) => [{ points: wr.map((w, i) => ({ t: i, attaques: i, victoires: 0, defaites: 0, wr: w })) }];
   egal(bornesWr(courbesDuSiege(s)), { bas: 50, haut: 100 }, 'l’échelle du WR, centrée sur ses valeurs : de la dizaine sous le plus bas à celle au-dessus du plus haut');
   egal(bornesWr(avecWr(null, 66.7, 86.1)), { bas: 60, haut: 90 }, 'arrondie aux dizaines');
