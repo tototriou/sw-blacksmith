@@ -7,7 +7,7 @@
 // ⚠️ **Tout suit la largeur de la carte** (`cqw`) : elle se lit en grand comme à côté
 // du journal. Dans une fenêtre plus étroite que son minimum, elle défile.
 
-import { memo, type ReactNode } from 'react';
+import { memo, type CSSProperties, type ReactNode } from 'react';
 import { MessageSquare, Swords, X } from 'lucide-react';
 import { useTraduction } from '../../hooks/useLangue';
 import { cheminsDeLaCarte, HAUTEUR_CARTE, LARGEUR_CARTE, pointDeTour, type PointCarte } from '../../lib/siegeCarte';
@@ -22,6 +22,13 @@ const teinte = (c: CouleurGuilde) => `rgb(var(--forge-guilde-${c}))`;
 const fixe = (nom: string, alpha = 1) => `rgb(var(--forge-${nom}) / ${alpha})`;
 // Une taille à l'échelle de la carte, entre deux bornes lisibles.
 const echelle = (min: number, cqw: number, max: number) => `clamp(${min}px, ${cqw}cqw, ${max}px)`;
+
+// ⚠️ **Sur ordinateur, la carte tient dans la fenêtre** : sa largeur vient de la hauteur
+// restante. 12 rem : la barre du haut, le bilan des guildes, et une marge. 44 rem : le
+// minimum de la carte, ci-dessous.
+export const LARGEUR_DE_LA_CARTE = {
+  '--largeur-carte': `max(44rem, calc((100svh - 12rem) * ${LARGEUR_CARTE} / ${HAUTEUR_CARTE}))`,
+} as CSSProperties;
 
 export default function SiegeCarte({
   siege,

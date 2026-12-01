@@ -38,7 +38,7 @@ import type { EtatDirect } from '../../lib/siegeDirect';
 import { carteDuSiege, guildeDe, maPosition, nomDuJoueur, siegeFini, type InfoGuilde, type SiegeReleve } from '../../lib/siegeStatistiques';
 import { Segmented, Tableau, ZoneCliquable, type ColonneTableau } from '../../ui';
 import { Modale } from '../../ui/Dialogs';
-import SiegeCarte from './SiegeCarte';
+import SiegeCarte, { LARGEUR_DE_LA_CARTE } from './SiegeCarte';
 import SiegeFrise from './SiegeFrise';
 import { FOND_GUILDE, TEXTE_GUILDE } from './SiegeGraphes';
 import SiegeJournal from './SiegeJournal';
@@ -194,8 +194,8 @@ export default function SiegeEnDirect({ siege, maGuilde, parCom2us, maintenant: 
 
       {onglet === 'carte' && (
         <>
-          <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
-            <section className="min-w-0 overflow-hidden rounded-xl border border-border bg-panel">
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,var(--largeur-carte))_minmax(22rem,1fr)]" style={LARGEUR_DE_LA_CARTE}>
+            <section className="mx-auto w-full min-w-0 overflow-hidden lg:max-w-[var(--largeur-carte)] rounded-xl border border-border bg-panel">
               <h2 className="sr-only">{d.carte}</h2>
               <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1 border-b border-border px-3 py-2 text-sm tabular-nums">
                 {bilans.map((b) => (

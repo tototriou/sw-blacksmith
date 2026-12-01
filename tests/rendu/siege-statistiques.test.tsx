@@ -132,6 +132,7 @@ export function testRenduSiegeEnDirect() {
     ok(texte.includes(d.duree(4, 0)), `${format} : le temps avant la fin prévue`);
     ok(html.includes(d.frise) && html.includes('type="range"') && texte.includes('3:00:00'), `${format} : la frise, et le temps écoulé`);
     ok((html.match(/data-tour=/g) ?? []).length === 3, `${format} : les tours sur la carte`);
+    ok(html.includes('--largeur-carte:max(44rem') && html.includes('lg:max-w-[var(--largeur-carte)]'), `${format} : sur ordinateur seulement, la carte se borne à la hauteur de la fenêtre`);
     const tour = boutons(html).find((b) => b.ariaLabel?.includes(d.tag(3)));
     ok(!!tour?.ariaLabel?.includes(d.debout(2, 2)) && !!tour.ariaLabel.includes(d.message('à finir', 'Allié')) && tour.ariaLabel.includes(d.attaquable), `${format} : une tour se touche, et dit ses défenses, son tag, son message`);
     ok(html.includes(`· ${d.croix}`) && texte.includes('10:00'), `${format} : une croix, et la minuterie d’une tour pas encore ouverte`);

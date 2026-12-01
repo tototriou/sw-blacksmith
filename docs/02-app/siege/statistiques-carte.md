@@ -37,6 +37,8 @@ l'onglet reste affiché, désactivé ; l'angle « Membre » ramène à la vue d'
   - ⚠️ **Le décor est le nôtre**, jamais l'image du jeu ; ses couleurs sont fixes (`forge-carte-*`,
     `forge-guilde-*`) dans tous les thèmes. Ses tailles suivent la largeur de la carte ; plus étroite
     que 44 rem, elle défile.
+  - **Sur ordinateur, la carte tient dans la fenêtre**, avec une marge (`LARGEUR_DE_LA_CARTE`) ; le
+    journal prend la largeur qu'elle laisse. Au téléphone, elle garde toute la largeur.
   - ⚠️ **Places, numéros et chemins sont vérifiés** : les tours que le jeu dit atteignables sont
     exactement celles qu'un chemin relie à une tour que nous tenons ou avons tenue — 5 815 sur 5 815
     en saison, 2 643 sur 2 643 en tournoi, aucune de trop.
