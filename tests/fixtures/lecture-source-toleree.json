@@ -1074,6 +1074,13 @@
       "statut": "stock"
     },
     {
+      "fichier": "tests/rendu/marqueur-dev.test.tsx",
+      "cible": "src/main.tsx",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Garde du branchement du marqueur de développement au démarrage, sous import.meta.env.DEV : le point d'entrée ne s'importe pas sous Node ; le marqueur lui-même est rendu par le test."
+    },
+    {
       "fichier": "tests/rendu/optimizer-bandes.test.ts",
       "cible": "src/components/outils/OptimizerLeadInactif.tsx",
       "occurrences": 1,

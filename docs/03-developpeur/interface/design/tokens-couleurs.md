@@ -126,7 +126,8 @@ attaque, en défense) garde les séries. Validées toutes paires confondues cont
 vision normale ≥ 21, contraste ≥ 3:1 (le jaune, au plus bas : 3,01 en Cendre comme en Atelier). ⚠️ Pour un deutéranope, le rouge et le jaune ne se
 séparent que par leur **clarté** : un jaune plus sombre ou un rouge plus clair les confond (essai
 `#b98c12` / `#e5484d` : ΔE 5,4). L'écusson d'une tour, rendu du jeu, prend les valeurs Forge
-(`forge-guilde-*`) dans les deux thèmes, sur fond sombre.
+(`forge-guilde-*`) dans les deux thèmes, sur fond sombre. La **carte du siège en direct** (`SiegeCarte`) a aussi ses
+couleurs fixes : `forge-carte-sol`, `-chemin`, `-relief`, `-bois`, `-eau`.
 
 ### Niveaux d'un objectif du compte
 

@@ -27,7 +27,10 @@ Electron `44.11.4`, electron-builder `26.15.3`, electron-updater `6.8.9`
   celles du dernier thème, mémorisées à la fermeture.
 - `npm run bureau` : le serveur de dev Vite (par son API), la compilation,
   puis Electron sur l'adresse du serveur (`SWBLACKSMITH_DEV_URL`),
-  rechargement à chaud ; fermer la fenêtre arrête tout.
+  rechargement à chaud ; fermer la fenêtre arrête tout. Un cadre bleu et un
+  onglet « DEV » (`src/components/MarqueurDev.tsx`), et « [DEV] » dans le titre de la
+  fenêtre, la distinguent de l'app installée ; de même sous `npm run dev`. Le build
+  les retire (`import.meta.env.DEV`).
 - `npm run bureau:construire` : la compilation seule. `npm run bureau:local` :
   `vite build`, la compilation, puis l'app sur le build.
   `npm run bureau:paquet` : la même chose, puis electron-builder (voir

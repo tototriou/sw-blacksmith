@@ -15,11 +15,11 @@
 // page dit pourquoi (`manquesDuSiege`, « monstres non vus en jeu »).
 
 import { ReactNode, memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { ListPlus, UserMinus } from 'lucide-react';
+import { UserMinus } from 'lucide-react';
 import { useLangue, useTraduction } from '../../hooks/useLangue';
 import { useSiegesSwex } from '../../hooks/useSiegesSwex';
 import { useDiscord } from '../../hooks/useDiscord';
-import { formatDate, formatDateHeure, formatNombre } from '../../i18n/format';
+import { formatDate, formatNombre } from '../../i18n/format';
 import {
   anciensMembres,
   attaquesDuJoueur,
@@ -27,13 +27,9 @@ import {
   bilanParJoueur,
   combatsDeLaGuilde,
   combatsParSiege,
-  carteDuSiege,
-  couleurDePosition,
-  maPosition,
+  combatsSansAttaquant,
   guildeDe,
   guildesDesSieges,
-  tourDeBase,
-  type CarteSiege,
   type InfoGuilde,
   DEFENSES_PAR_PAGE,
   pageDe,
@@ -51,30 +47,32 @@ import {
   siegeFini,
   siegesCumules,
   TOUS_LES_SIEGES,
-  type AttaqueSiege,
   type BilanSaison,
   type DefenseCombats,
   type FiltreSiege,
   type RelevesSiege,
   type SiegeReleve,
 } from '../../lib/siegeStatistiques';
+import { dernierMontrable, siegeMontrable } from '../../lib/siegeReconstitue';
 import type { Monster } from '../../types';
 import ComingSoon from '../../pages/ComingSoon';
 import MonsterAvatar from '../MonsterAvatar';
 import MonsterPicker from '../MonsterPicker';
 import { IconeStatistiques } from '../IconesAtelier';
-import { Bloc, EcussonTour, Equipe, Tuile, type ParCom2us } from './SiegeStatsElements';
+import { Bloc, Equipe, Tuile, type ParCom2us } from './SiegeStatsElements';
+import { CARTE, CarteCombat } from './SiegeCombat';
+import SiegeEnDirect from './SiegeEnDirect';
+import { NomJoueur } from './SiegeTour';
 import SiegeVueEnsemble from './SiegeVueEnsemble';
 import SiegeVueMembre from './SiegeVueMembre';
 import Pager from '../account/Pager';
-import { FOND_GUILDE, TEXTE_GUILDE } from './SiegeGraphes';
 import SiegeComparatif from './SiegeComparatif';
-import { Bouton, BoutonIcone, Jeton, Segmented, Selecteur, ZoneCliquable } from '../../ui';
-import { raisonNonAjoutable, trioDe, type OffenseAAjouter } from '../../lib/ajoutOffenseReco';
+import { Bouton, Jeton, Segmented, Selecteur, ZoneCliquable } from '../../ui';
+import type { OffenseAAjouter } from '../../lib/ajoutOffenseReco';
 import AjoutOffenseReco, { type RecosPourAjout } from './AjoutOffenseReco';
 
 export type AngleStats = 'guilde' | 'membre';
-export type VueStats = 'ensemble' | 'detail';
+export type VueStats = 'direct' | 'ensemble' | 'detail';
 
 export default function SiegeStatistiques({ monsters, recos }: { monsters: Monster[]; recos: RecosPourAjout }) {
   const textes = useTraduction();
@@ -110,7 +108,7 @@ export function Releves({
   maintenant = Date.now() / 1000,
   angleDepart = 'guilde',
   vueDepart = 'ensemble',
-  siegeDepart = TOUS_LES_SIEGES,
+  siegeDepart,
 }: {
   releves: RelevesSiege;
   monsters: Monster[];
@@ -120,18 +118,18 @@ export function Releves({
   // L'angle et la vue à l'ouverture (les tests de rendu ouvrent les quatre).
   angleDepart?: AngleStats;
   vueDepart?: VueStats;
-  // Le siège à l'ouverture : tous les sièges, cumulés (choix de
-  // l'utilisateur) ; les tests de rendu ouvrent aussi un siège seul.
+  // Le siège à l'ouverture : le plus récent (choix de l'utilisateur) ; les tests de
+  // rendu en ouvrent d'autres.
   siegeDepart?: number;
 }) {
   const textes = useTraduction();
   const langue = useLangue();
   const s = textes.siegeStats;
-  const [matchId, setMatchId] = useState(siegeDepart);
+  const [matchId, setMatchId] = useState(siegeDepart ?? releves.sieges[0].matchId);
   // La vue d'ensemble de la guilde d'abord : c'est la première page de la
   // sous-section.
   const [angle, setAngle] = useState<AngleStats>(angleDepart);
-  const [vue, setVue] = useState<VueStats>(vueDepart);
+  const [vueChoisie, setVue] = useState<VueStats>(vueDepart);
   const [joueur, setJoueur] = useState(releves.moi);
   // Les filtres des combats et des défenses ; ils restent d'un siège à l'autre.
   const [filtre, setFiltre] = useState<FiltreSiege>(FILTRE_VIDE);
@@ -149,6 +147,19 @@ export function Releves({
   // Un siège qui n'est plus relevé (dossier changé) : le plus récent.
   const siegeDe = (id: number) => (id === TOUS_LES_SIEGES ? cumul : null) ?? releves.sieges.find((x) => x.matchId === id) ?? releves.sieges[0];
   const siegeChoisi = siegeDe(matchId);
+  // « Carte » : tout siège, suivi sur sa carte ou reconstitué d'après ses combats, sous
+  // l'angle de la guilde. Depuis « Tous les sièges », elle ouvre le plus récent ; un
+  // siège dont rien n'est relevé, ou l'angle « Membre », ramène à la vue d'ensemble.
+  const avecCarte = siegeMontrable(siegeChoisi);
+  const aOuvrir = avecCarte ?? (siegeChoisi.matchId === TOUS_LES_SIEGES ? dernierMontrable(releves.sieges) : null);
+  const vue: VueStats = vueChoisie === 'direct' && (!avecCarte || angle !== 'guilde') ? 'ensemble' : vueChoisie;
+  const choisirVue = (v: VueStats) => {
+    if (v === 'direct' && aOuvrir) {
+      setMatchId(aOuvrir.matchId);
+      setAngle('guilde');
+    }
+    setVue(v);
+  };
   useEffect(() => {
     if (siegeChoisi.matchId !== matchId) setMatchId(siegeChoisi.matchId);
   }, [siegeChoisi.matchId, matchId]);
@@ -162,6 +173,7 @@ export function Releves({
   const enRetard = affiche !== choix;
   const siege = siegeDe(affiche.matchId);
   const tous = siege.matchId === TOUS_LES_SIEGES;
+  const montre = affiche.vue === 'direct' ? siegeMontrable(siege) : null;
 
   const parCom2us: ParCom2us = useMemo(() => {
     const m: ParCom2us = new Map();
@@ -243,8 +255,9 @@ export function Releves({
         />
         <Segmented<VueStats>
           value={vue}
-          onChange={setVue}
+          onChange={choisirVue}
           options={[
+            { key: 'direct', label: s.vues.direct, disabled: !aOuvrir, hint: aOuvrir ? undefined : s.direct.aucun },
             { key: 'ensemble', label: s.vues.ensemble },
             { key: 'detail', label: s.vues.detail },
           ]}
@@ -281,6 +294,10 @@ export function Releves({
         </p>
       ))}
 
+      {!tous && !fini && combatsSansAttaquant(siege) > 0 && (
+        <p className={`-mt-3 text-xs text-ink-dim ${PALIT(enRetard)}`}>{s.sansAttaquant(combatsSansAttaquant(siege))}</p>
+      )}
+
       {/* Le score et le rang du siège sont ceux de la guilde : pas sous l'angle
           « Membre », où ils prendraient la place du membre. */}
       {/* Les guildes du siège, en tête du détail ; dans la vue d'ensemble,
@@ -296,7 +313,9 @@ export function Releves({
       {vue === 'detail' && <Filtres siege={siege} filtre={filtre} onFiltre={setFiltre} parCom2us={parCom2us} />}
 
       <div className={`flex flex-col gap-5 ${PALIT(enRetard)}`}>
-      {affiche.vue === 'ensemble' ? (
+      {affiche.vue === 'direct' ? (
+        montre && maGuilde !== null && <SiegeEnDirect key={siege.matchId} siege={montre} maGuilde={maGuilde} parCom2us={parCom2us} maintenant={maintenant} onJoueur={voirJoueur} />
+      ) : affiche.vue === 'ensemble' ? (
         affiche.angle === 'guilde' ? (
           <SiegeVueEnsemble siege={siege} releves={releves} parCom2us={parCom2us} anciens={anciens} fini={fini} onJoueur={voirJoueur} onSiege={setMatchId} />
         ) : (
@@ -577,142 +596,9 @@ function Combats({
   );
 }
 
-// Un combat : en tête l'heure, la base, le résultat et « Ajouter à une
-// recommandation » ; puis les deux équipes face à face ; puis qui contre qui.
-// Mémorisé : un changement de page ou de filtre ne redessine pas les cartes
-// qui restent.
-const CarteCombat = memo(function CarteCombat({
-  combat: x,
-  siege,
-  guildes,
-  parCom2us,
-  avecAttaquant,
-  onAjouterReco,
-}: {
-  combat: AttaqueSiege;
-  siege: SiegeReleve;
-  guildes: Map<number, InfoGuilde>;
-  parCom2us: ParCom2us;
-  avecAttaquant: boolean;
-  onAjouterReco: (ajout: OffenseAAjouter) => void;
-}) {
-  const s = useTraduction().siegeStats;
-  const langue = useLangue();
-  const nom = (id: number) => nomDuJoueur(siege, id) || s.joueurInconnu;
-  // ⚠️ Toujours affiché, désactivé avec sa raison : seule une victoire aux six
-  // monstres connus dit qu'une offense bat une défense.
-  const raison = raisonNonAjoutable(x, (id) => parCom2us.has(id));
-  return (
-    <div className={CARTE}>
-      <div className="flex items-center gap-2 text-xs text-ink-dim">
-        <span className="font-mono">{formatDateHeure(x.t * 1000, langue, { hour: '2-digit', minute: '2-digit' })}</span>
-        {x.base !== null && <Tour base={x.base} mienne={maPosition(siege)} carte={carteDuSiege(siege)} tenue={guildeDe(siege, x.guildeDefense, guildes)} />}
-        <span className="ml-auto">
-          <Resultat victoire={x.victoire} />
-        </span>
-        <BoutonIcone
-          icone={<ListPlus size={15} />}
-          libelle={raison ? `${s.ajoutReco.bouton} — ${s.ajoutReco.raisons[raison]}` : s.ajoutReco.bouton}
-          disabled={raison !== null}
-          onClick={() => {
-            if (!x.monstres) return;
-            const nom = (id: number) => parCom2us.get(id)?.name ?? '';
-            onAjouterReco({ offense: trioDe(x.monstres.attaque, nom), defense: trioDe(x.monstres.defense, nom) });
-          }}
-          zoneEtendue
-          className="-my-1"
-          data-ajout-reco
-        />
-      </div>
-      {x.monstres ? (
-        <div className="mt-2 flex items-center gap-2">
-          {/* Une équipe que le journal ne donne pas (l'attaque, dans les
-              journaux des défenses de la guilde) : « ? ». */}
-          {x.monstres.attaque.length ? (
-            <Equipe ids={x.monstres.attaque} parCom2us={parCom2us} />
-          ) : (
-            <span className="w-[7.5rem] text-center text-xs italic text-ink-dimmer" title={s.monstresNonVus}>?</span>
-          )}
-          <span className="text-xs text-ink-dimmer">{s.versus}</span>
-          {x.monstres.defense.length ? (
-            <Equipe ids={x.monstres.defense} parCom2us={parCom2us} />
-          ) : (
-            <span className="w-[7.5rem] text-center text-xs italic text-ink-dimmer" title={s.monstresNonVus}>?</span>
-          )}
-        </div>
-      ) : (
-        <div className="mt-2 text-xs italic text-ink-dimmer">{s.monstresNonVus}</div>
-      )}
-      {/* Qui contre qui, chacun suivi du nom de sa guilde à sa couleur. */}
-      <div className="mt-1.5 flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-sm text-ink">
-        {avecAttaquant ? (
-          <>
-            <NomJoueur nom={nom(x.attaquant)} guilde={guildeDe(siege, x.guildeAttaquante, guildes)} />
-            <span className="text-ink-dim">{s.fleche}</span>
-          </>
-        ) : (
-          <span className="text-ink-dim">{s.contreLibelle}</span>
-        )}
-        <NomJoueur nom={nom(x.defenseur)} guilde={guildeDe(siege, x.guildeDefense, guildes)} />
-      </div>
-    </div>
-  );
-});
-
-// Un joueur et, à côté, le nom de sa guilde à la couleur de sa place sur la
-// carte du jeu — seulement pour une AUTRE guilde : la mienne va de soi.
-function NomJoueur({ nom, guilde }: { nom: string; guilde: InfoGuilde | null }) {
-  return (
-    <span className="inline-flex min-w-0 max-w-full items-baseline gap-1">
-      <span className="truncate">{nom}</span>
-      {guilde && !guilde.mienne && <span className={`truncate text-xs font-semibold ${TEXTE_GUILDE[guilde.couleur]}`}>{guilde.nom}</span>}
-    </span>
-  );
-}
-
-// La base d'un combat comme la carte du jeu la montre (`tourDeBase`) :
-// l'écusson de la tour — la forme du territoire, la couleur de la guilde qui la
-// tient (`tenue`), numéro ou « QG » ; le détail et le numéro de base de la carte
-// en infobulle et pour un lecteur d'écran. ⚠️ Au moment d'un combat, une tour est
-// tenue par la guilde qui la DÉFEND. Un rang dont le numéro n'est pas relevé : la
-// couleur et « Base n ». Une base hors des territoires connus : « Base n ». Le
-// territoire se lit depuis ma place dans le siège (`mienne`) ; le numéro, de la
-// carte (`carte` : saison ou tournoi).
-function Tour({ base, mienne, carte, tenue }: { base: number; mienne: number | null; carte: CarteSiege | null; tenue: InfoGuilde | null }) {
-  const s = useTraduction().siegeStats;
-  const t = tourDeBase(base, carte);
-  const territoire = t && couleurDePosition(t.position, mienne, carte);
-  if (!t || !territoire) return <span>{s.base(base)}</span>;
-  const couleur = tenue?.couleur ?? territoire;
-  const prise = couleur === territoire ? undefined : tenue?.nom;
-  if (t.numero === null)
-    return (
-      <span className="inline-flex items-center gap-1" title={s.tourDetail(s.base(base), s.couleursGuilde[territoire], base, prise)}>
-        <span className={`h-2 w-2 flex-none rounded-sm ${FOND_GUILDE[couleur]}`} aria-hidden="true" />
-        {s.base(base)}
-      </span>
-    );
-  const nom = t.numero === 'QG' ? s.qg : s.tour(t.numero);
-  const detail = s.tourDetail(nom, s.couleursGuilde[territoire], base, prise);
-  return (
-    <span className="inline-flex items-center" title={detail} role="img" aria-label={detail}>
-      <EcussonTour couleur={couleur} territoire={territoire} numero={t.numero === 'QG' ? s.qg : t.numero} />
-    </span>
-  );
-}
-
 // Le contenu encore à l'ancien choix pâlit le temps que le nouveau arrive
 // (`useDeferredValue`) ; le délai évite un clignement quand il arrive vite.
 const PALIT = (enRetard: boolean) => (enRetard ? 'opacity-60 transition-opacity delay-150' : 'transition-opacity');
-
-function Resultat({ victoire }: { victoire: boolean | null }) {
-  const s = useTraduction().siegeStats;
-  const [classe, texte] =
-    victoire === true ? ['border-good/40 bg-good-soft text-good', s.victoire]
-      : victoire === false ? ['border-bad/40 bg-bad-soft text-bad', s.defaite]
-        : ['border-border text-ink-dim', s.resultatInconnu];
-  return <span className={`flex-none rounded-md border px-2 py-0.5 text-xs font-semibold ${classe}`}>{texte}</span>;
-}
 
 // Des défenses, une carte chacune, reconstituées d'après les COMBATS du siège
 // (`defensesDuJoueur`…, src/lib/siegeStatistiques.ts) : ses monstres, son
@@ -797,7 +683,6 @@ const CarteDefense = memo(function CarteDefense({
 });
 
 // La surface d'une carte de grille.
-const CARTE = 'block w-full min-w-0 rounded-lg border border-border bg-panel px-3 py-2 text-left';
 
 // Les largeurs minimales d'une colonne : autant de colonnes que la place en
 // permet — trois à six à la souris, une ou deux au doigt.

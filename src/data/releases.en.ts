@@ -13,6 +13,9 @@ export const RELEASES_EN: Release[] = [
     date: '2026-11-30',
     title: 'Siege towers as on the in-game map',
     changes: [
+      { kind: 'feat', scope: 'Siege', text: 'Statistics: the “Map” tab follows the siege live, or replays it: scores, towers, log, defenses.' },
+      { kind: 'feat', scope: 'Siege', text: 'Statistics: with the siege map open in game, battles come in live, without reopening the log.' },
+      { kind: 'feat', scope: 'Siege', text: 'Statistics: each member\'s remaining attacks update live.' },
       { kind: 'fix', scope: 'Siege', text: 'Statistics: in three-guild sieges, every tower has its number from the in-game map.' },
       { kind: 'fix', scope: 'Siege', text: 'Statistics: a tower takes the color of the guild holding it, and guilds their in-game color.' },
     ],

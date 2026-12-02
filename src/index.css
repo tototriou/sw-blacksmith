@@ -435,6 +435,13 @@
   --forge-guilde-bleue: 57 135 229;
   --forge-guilde-rouge: 200 48 59;
   --forge-guilde-jaune: 173 142 18;
+  /* La carte du siège : son sol, ses chemins, ses reliefs et ses bois, fixes dans
+     tous les thèmes comme les écussons. */
+  --forge-carte-sol: 128 104 106;
+  --forge-carte-chemin: 222 207 188;
+  --forge-carte-relief: 160 134 132;
+  --forge-carte-bois: 88 92 78;
+  --forge-carte-eau: 104 132 148;
   /* Encre SUR un aplat de `bad` (bouton danger plein) : sombre, comme sur la
      braise. Le blanc y faisait 2.66, sous le 3:1 d'une icône. */
   --forge-bad-ink: 27 26 25;

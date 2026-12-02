@@ -49,7 +49,7 @@ export function testRenduAjoutOffenseReco() {
   const html = corps();
   const texte = texteVisible(html);
   ok(html.includes('title="Gardien Un"') && html.includes('title="Défenseur Un"'), 'le combat : l’offense face à la défense battue');
-  ok(texte.includes(a.leader), 'la fenêtre dit que le premier monstre devient le leader, à vérifier');
+  ok(texte.includes(a.leader), 'la fenêtre dit que le premier monstre est le leader');
   const lignes = boutons(html);
   const ligne = (n: string) => lignes.find((b) => b.texte.includes(n));
   ok(ligne('Vide')?.texte.includes(a.nouveauDeck) === true && !ligne('Vide')!.desactive, 'offense absente : « Nouveau deck »');
@@ -86,7 +86,7 @@ export function testRenduAjoutOffenseReco() {
   const t2 = texteVisible(html2);
   ok(html2.includes('title="Gardien Un"') && !html2.includes('title="Défenseur Un"') && !t2.includes(` ${fr.siegeStats.versus} `),
     'une équipe : ses monstres seuls, aucune défense en face');
-  ok(t2.includes(a.leaderEquipe) && !t2.includes(a.leader), 'une équipe : la fenêtre dit qu’elle n’a pas de défense visée, pas de leader supposé');
+  ok(t2.includes(a.leaderEquipe) && !t2.includes(a.leader), 'une équipe : la fenêtre dit qu’elle n’a pas de défense visée, pas le leader du journal');
   const lignes2 = boutons(html2);
   const l2 = (n: string) => lignes2.find((b) => b.texte.includes(n));
   ok(l2('Vide')?.texte.includes(a.nouveauDeck) === true, 'une équipe absente : « Nouveau deck »');
