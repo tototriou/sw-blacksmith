@@ -8,7 +8,7 @@ import { runesUtiliseesVides } from '../../src/lib/importAccount';
 import { reinitialiserSticky } from '../../src/hooks/useStickyState';
 import { setPersistence, viderMiroir } from '../../src/hooks/usePersistence';
 import type { RecosPourAjout } from '../../src/components/siege/AjoutOffenseReco';
-import type { RelevesSiege, SiegeReleve } from '../../src/lib/siegeStatistiques';
+import { TOUS_LES_SIEGES, type RelevesSiege, type SiegeReleve } from '../../src/lib/siegeStatistiques';
 import type { EffectLine, RuneDetail } from '../../src/types';
 
 // Les graphes zoomables dans un vrai navigateur : la molette, le glisser et le
@@ -84,6 +84,8 @@ const siege = (jour: number, matchId: number): SiegeReleve => ({
   attendues: [],
   resultat: { rang: 2, nbGuildes: 2, score: 1461, variation: 0 },
   sources: { carte: true, resume: false, journaux: 1, defenses: true },
+  direct: null,
+  historique: null,
 });
 const SIEGES = [siege(10, 2026111001), siege(13, 2026111302), siege(17, 2026111703)];
 const releves: RelevesSiege = { moi: MOI, maGuilde: 10, sieges: SIEGES, saison: null, membres: null };
@@ -259,7 +261,7 @@ async function siegeSouris(verifier: (v: boolean, m: string) => void) {
 
     // L'évolution siège par siège, sur « Tous les sièges » : un clic ouvre un
     // siège, mais le clic qui termine un glisser n'ouvre rien.
-    await geste(() => racine.render(<StrictMode><Releves releves={releves} monsters={[]} recos={RECOS} maintenant={heure(20, 0)} /></StrictMode>));
+    await geste(() => racine.render(<StrictMode><Releves releves={releves} monsters={[]} recos={RECOS} maintenant={heure(20, 0)} siegeDepart={TOUS_LES_SIEGES} /></StrictMode>));
     const evolution = () => [...document.querySelectorAll<SVGSVGElement>('svg[role="img"]')].find((s) => !textes(s, () => true).includes('WR') && s.querySelector('circle'))!;
     await attendre(() => !!evolution(), 'la courbe d’évolution');
     const valeurs = () => etiquettesY(evolution(), 10, 150);

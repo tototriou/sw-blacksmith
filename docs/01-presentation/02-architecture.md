@@ -70,7 +70,8 @@ connexion (`plugin-swex/source/archive.ts`), garde le contenu des combats de gui
 (`plugin-swex/source/guilde.ts`) et tient la saison de l'arène dimensionnelle
 (`plugin-swex/source/dimension.ts`). L'app de bureau lit son fichier live (`bureau/swexLive.ts`) :
 « Mon compte » en direct (`src/lib/compteDirect.ts`, `src/hooks/useCompteDirect.ts`) et « Mettre à
-jour mon compte » (page SW Exporter). Elle lit aussi ses fichiers de guilde (`bureau/swexGuilde.ts`) :
+jour mon compte » (page SW Exporter) ; les équipes du jeu qui changent pendant la partie
+(`bureau/swexEquipes.ts`) actualisent la prépa RTA, le siège et l'arène. Elle lit aussi ses fichiers de guilde (`bureau/swexGuilde.ts`) :
 les sièges, relevés par `src/lib/siegeStatistiques.ts` ; l'archive du compte
 (`bureau/swexHistorique.ts`) : l'historique des runes de Comparaison › Historique (hook
 `useHistoriqueSwex`, `src/lib/historiqueRunes.ts`) ; et sa saison dimensionnelle
@@ -171,7 +172,9 @@ Hooks : `useRtaState`, `useRtaCategories`, `useRtaBackup`, `useRuneMetric`, `use
 **Siège** — dans `src/components/siege/` : `SiegeBoard.tsx` (défense et offense), `SiegeStatistiques.tsx`
 (les sièges joués, hook `useSiegesSwex` ; ses vues d'ensemble `SiegeVueEnsemble.tsx` pour la guilde
 et `SiegeVueMembre.tsx` pour un membre, leurs pièces de graphe `SiegeGraphes.tsx`, le comparatif des
-guildes d'un siège `SiegeComparatif.tsx`, l'ajout d'un combat gagné à une recommandation
+guildes d'un siège `SiegeComparatif.tsx`, l'onglet « Carte » `SiegeEnDirect.tsx` (la carte
+`SiegeCarte.tsx`, la frise `SiegeFrise.tsx`, le journal `SiegeJournal.tsx` ; une tour et un joueur :
+`SiegeTour.tsx` ; un combat, ici et dans le détail : `SiegeCombat.tsx`), l'ajout d'un combat gagné à une recommandation
 `AjoutOffenseReco.tsx`), `SiegeTeam.tsx`,
 `RecoBoard.tsx` (recommandations : la page et ses deux vues), `VoletDefenses.tsx` (la vue Défenses),
 `ListeRecos.tsx` (la liste de la vue Decks), `RecoCard.tsx` (le volet d'une recommandation, la ligne
@@ -397,10 +400,10 @@ Fonctions **pures**, testables sans rendu. C'est ici que va toute logique, jamai
 | Graphes | `zoomGraphe.ts` (la fenêtre visible d'un axe : zoom autour d'un point, déplacement, bornes ; graduations rondes), lu par `src/hooks/useZoomGraphe.ts` |
 | Artéfacts | `artifacts.ts` |
 | Dégâts réels | `damage.ts`, `saisieAdversaire.ts` (l'adversaire saisi en parties, qui écrit ses totaux) ([degats-reels/](../02-app/degats-reels/README.md)) |
-| Import de compte | `importAccount.ts` (parse SWEX, decks enregistrés compris), `journalSwex.ts` (journal complet de SWEX : la box de l'arène dimensionnelle), `compteDirect.ts` (« Mon compte » en direct : le fichier live du plugin SWEX converti objet par objet par les fonctions de l'import), `applyAccount.ts` (→ états), `accountStore.ts` (IndexedDB), `accountViews.ts` |
+| Import de compte | `importAccount.ts` (parse SWEX, decks enregistrés compris), `journalSwex.ts` (journal complet de SWEX : la box de l'arène dimensionnelle), `compteDirect.ts` (« Mon compte » en direct : le fichier live du plugin SWEX converti objet par objet par les fonctions de l'import), `applyAccount.ts` (→ états), `suiviExport.ts` (un nouvel export du compte suivi sur une page pleine), `accountStore.ts` (IndexedDB), `accountViews.ts` |
 | Mes équipes | `equipesEnregistrees.ts` (modèle, comparaison au compte, opérations), `equipesStore.ts` (IndexedDB `swblacksmith-equipes`), `equipesFichier.ts` (format `swblacksmith/equipes`), `sourcesEquipesEnregistrees.ts` (sources d'équipement et d'import), `importEquipesEnregistrees.ts` (export vers l'Optimizer et mise à jour au retour), `fenetreImport.ts` (filtres, sélection et produits de la fenêtre d'import commune) |
 | Monstres | `monsterForms.ts`, `monsterSkills.ts`, `monsterSort.ts`, `collabPairs.ts` |
-| Siège / statistiques | `siegeStatistiques.ts` (les sièges tirés des fichiers de guilde du plugin SWEX : combats, défenses, résultat, saison, bilan par joueur) |
+| Siège / statistiques | `siegeStatistiques.ts` (les sièges tirés des fichiers de guilde du plugin SWEX : combats, défenses, résultat, saison, bilan par joueur), `siegeDirect.ts` (les combats vus par la suite des cartes du siège, entre deux ouvertures du journal), `siegeEnDirect.ts` (un siège en direct ou à une heure passée : scores, tours, journal, récapitulatif), `siegeReconstitue.ts` (un siège reconstitué d'après ses combats quand sa carte n'a pas été vue), `siegeCarte.ts` (la place des tours et leurs chemins sur les cartes du siège) |
 | Siège / recos | `recoMatch.ts`, `recoSearch.ts`, `recoShare.ts`, `recoFromSiege.ts`, `ajoutOffenseReco.ts` (un combat gagné des statistiques ou une équipe de Mes équipes ajoutés à une recommandation), `recoModifies.ts` (« Modifiés » : les decks d'une recommandation de salon pas encore publiés), `recoDefenses.ts`, `recoOrdre.ts` (l'ordre de tour d'un deck), `recoFusion.ts` (import qui fusionne dans la recommandation qu'il complète), `pagesRecos.ts` (pagination des decks, des listes et de la vue Défenses), `src/lib/capture/` (lecture d'une capture de siège : `counterDepuisCapture.ts`, `lectureNavigateur.ts`, lue dans `src/workers/lectureCapture.worker.ts`), `ownedBuilds.ts`, `annulerEdition.ts` (« Annuler les modifications » d'une reco ou d'un deck en édition), `reinsererA.ts` (« Annuler » une suppression : l'élément revient à sa place, équipes et recos) |
 | Optimizer — listes et équipes | `optimizerMemberStorage.ts` (stockage indépendant des membres, de leurs identités et des équipes ; contenu de liste), `equipesOptimizer.ts` (équipes, lead effectif d'un membre selon le contenu), `criteresOptimizer.ts` (classement des champs en critères personnels du membre ou globaux), `optimizerCriteriaOwner.ts` (à quel membre appartiennent les critères affichés), `optimizerRattachement.ts` (re-rattachement des membres et revérification au réimport du compte), `optimizerBackup.ts` (point de sauvegarde des listes), `optimizerListNames.ts` (premier nom « Liste N » libre), `combatListeOptimizer.ts` + `competencesInvocateur.ts` (le contenu de la liste décide des compétences d'invocateur ; lecture commune de ce réglage) |
 | Optimizer — import d'équipes | `importEquipes.ts` (import commun : rapport, création de liste et d'équipes), `actionImportOptimizer.ts` (action d'import et navigation après acceptation), `importRecoOptimizer.ts` (deck recommandé → membres), `importSpeedTuneOptimizer.ts` (lignes du speed tuning → membres), `deckCompositionOptimizer.ts` (retrouve le deck de siège d'une recommandation ou d'un speed tuning) |
@@ -410,4 +413,4 @@ Fonctions **pures**, testables sans rendu. C'est ici que va toute logique, jamai
 | Fichiers exportés | `formatsExport.ts` (identifiant `swblacksmith/<nom>` écrit, l'ancien `sw-forge/<nom>` relu — lu par `rtaShare`, `recoShare`, `siegeShare`, `runeCurveShare`) |
 | Bureau | `bureau.ts` (`estBureau()`, couleurs du thème, mise à jour, `TELECHARGEMENTS`) |
 | Écran partagé | `volets.ts` (les transitions des deux volets : navigation, verrou, volet vide ; plancher, seuil et correspondance des seuils de largeur dans un volet) — [ecran-partage.md](../02-app/transverse/feat-navigation/ecran-partage.md) |
-| Divers | `effects.ts` (codes com2us → libellés), `crafts.ts`, `gearSync.ts`, `detecteurDebordement.ts` (dev seulement), `migrationStockage.ts` (clés de stockage de l'ancien nom), `formatBig.ts` (un grand nombre de l'Optimizer, lisible) |
+| Divers | `effects.ts` (codes com2us → libellés), `crafts.ts`, `gearSync.ts`, `detecteurDebordement.ts` (dev seulement ; `src/components/MarqueurDev.tsx`, le cadre « DEV », de même), `migrationStockage.ts` (clés de stockage de l'ancien nom), `formatBig.ts` (un grand nombre de l'Optimizer, lisible) |

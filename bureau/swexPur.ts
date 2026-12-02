@@ -27,6 +27,15 @@ export function exportsDuDossier(fichiers: string[]): ExportCompte[] {
     .sort((a, b) => a.nom.localeCompare(b.nom, 'fr') || a.id.localeCompare(b.id));
 }
 
+// L'export à suivre : celui du même IDENTIFIANT, le plus récent. Un pseudo changé en jeu fait
+// écrire à SW Exporter un autre fichier (`<nouveau>-<id>.json`) : l'ancien, qui ne bouge plus,
+// resterait suivi pour toujours.
+export function exportASuivre(exports: readonly (ExportCompte & { modifie: number })[], fichier: string): string {
+  const suivi = lireNomExport(fichier);
+  if (!suivi) return fichier;
+  return exports.filter((e) => e.id === suivi.id).reduce<{ fichier: string; modifie: number } | null>((m, e) => (!m || e.modifie > m.modifie ? e : m), null)?.fichier ?? fichier;
+}
+
 // Le réglage retenu (`swex.json`, dossier des données de l'app), relu avec
 // méfiance : un fichier abîmé ne doit ni planter l'app ni inventer un chemin.
 export interface ReglageSwex {
@@ -38,6 +47,9 @@ export interface ReglageSwex {
   // dimensionnelle APPLIQUÉ par la page (`dimension.json` du plugin,
   // bureau/swexDimension.ts).
   dimensionLue: number | null;
+  // Le dernier changement des équipes du jeu APPLIQUÉ par la page
+  // (`cleEquipes`, bureau/swexEquipes.ts).
+  equipesLues: string | null;
   // « Direct » : « Mon compte » suit le fichier live du plugin. Coupé par
   // défaut, retenu comme le dossier.
   direct: boolean;
@@ -54,6 +66,7 @@ export function lireReglage(brut: unknown): ReglageSwex {
     fichier: fichier && lireNomExport(fichier) && !/[\\/]/.test(fichier) ? fichier : null,
     dernierLu: nombre(o.dernierLu),
     dimensionLue: nombre(o.dimensionLue),
+    equipesLues: texte(o.equipesLues),
     direct: o.direct === true,
   };
 }
@@ -164,6 +177,14 @@ export function pluginAMontrer(installes: PluginLu[], servi: PluginLu): { instal
 export function dimensionADonner(tvalue: unknown, dimensionLue: number | null, pageSansDimension = false): boolean {
   if (typeof tvalue !== 'number' || !Number.isFinite(tvalue)) return false;
   return pageSansDimension || dimensionLue === null || tvalue > dimensionLue;
+}
+
+// Les équipes du jeu sont-elles à donner à la page ? Un changement qu'elle n'a
+// pas appliqué — ou, à une page INCOMPLÈTE, tout changement de la session :
+// l'export qui vient de la remplir est celui de la connexion, d'avant lui.
+// `null` : aucun changement depuis la connexion, l'export dit tout.
+export function equipesADonner(cle: string | null, equipesLues: string | null, pageIncomplete = false): boolean {
+  return cle !== null && (pageIncomplete || cle !== equipesLues);
 }
 
 // Faut-il donner le fichier à la page ? `nouveau` : un export plus récent que

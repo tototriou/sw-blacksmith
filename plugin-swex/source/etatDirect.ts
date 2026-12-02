@@ -44,6 +44,14 @@ export interface EtatDirect {
   // La liste du compte (`relics`) les contient TOUTES, portées ou non ; un
   // monstre en garde sa copie. Elle se tient donc à part, sans rangement.
   reliques: Map<number, Json>;
+  // Les ÉQUIPES du jeu et les marqueurs, sous les entrées de l'export : un deck
+  // enregistré (`deck_list`), une rune d'un build RTA
+  // (`world_arena_rune_equip_list`), une liste de favoris
+  // (`favorite_unit_list`), le marqueur d'une rune (`rune_lock_list`).
+  decks: Map<number, Json>;
+  runesRta: Map<number, Json>;
+  favoris: Map<number, Json>;
+  marqueurs: Map<number, Json>;
   // Heure serveur de la dernière réponse appliquée : la fraîcheur affichée.
   tvalue: number | null;
   // Ce que la commande en cours a touché, par registre : l'objet final, ou
@@ -52,8 +60,16 @@ export interface EtatDirect {
 }
 
 // Les registres, sous les noms du fichier écrit.
-export const REGISTRES = ['runes', 'artefacts', 'unites', 'crafts', 'reliques'] as const;
+export const REGISTRES = ['runes', 'artefacts', 'unites', 'crafts', 'reliques', 'decks', 'runesRta', 'favoris', 'marqueurs'] as const;
 export type NomRegistre = (typeof REGISTRES)[number];
+// Ceux qui décrivent les équipes : un changement de l'un d'eux tient les pages
+// de l'app à jour (bureau/swexEquipes.ts).
+export const REGISTRES_EQUIPES: readonly NomRegistre[] = ['decks', 'runesRta', 'favoris'];
+
+// La clé d'un deck : son type, et son rang dans ce type (101, 601… pour les
+// contenus à étages).
+const RANGS_PAR_TYPE = 1_000_000;
+const cleDeck = (d: Json) => Number(d.deck_type) * RANGS_PAR_TYPE + Number(d.deck_seq);
 
 // Ce qu'une commande a changé : l'état FINAL de chaque objet touché, et ce qui
 // a disparu. Une ligne du fichier live (`type: 'changement'`).
@@ -164,6 +180,10 @@ export function depuisConnexion(connexion: Json): EtatDirect {
     unites: new Map(),
     crafts: new Map(),
     reliques: new Map(),
+    decks: new Map(),
+    runesRta: new Map(),
+    favoris: new Map(),
+    marqueurs: new Map(),
     tvalue: typeof connexion.tvalue === 'number' ? connexion.tvalue : null,
     touches: null,
   };
@@ -172,6 +192,14 @@ export function depuisConnexion(connexion: Json): EtatDirect {
   for (const a of objets(connexion.artifacts)) etat.artefacts.set(a.rid, a);
   for (const c of objets(connexion.rune_craft_item_list)) etat.crafts.set(c.craft_item_id, c);
   for (const r of objets(connexion.relics)) etat.reliques.set(r.rid, r);
+  for (const [i, d] of objets(connexion.deck_list).entries()) {
+    // Un deck sans rang garde sa place, après les autres de son type.
+    const cle = cleDeck(d);
+    etat.decks.set(Number.isFinite(cle) ? cle : (Number(d.deck_type) || 0) * RANGS_PAR_TYPE + RANGS_PAR_TYPE / 2 + i, d);
+  }
+  for (const r of objets(connexion.world_arena_rune_equip_list)) etat.runesRta.set(Number(r.rune_id), r);
+  for (const f of objets(connexion.favorite_unit_list)) etat.favoris.set(Number(f.type), f);
+  for (const m of objets(connexion.rune_lock_list)) etat.marqueurs.set(Number(m.rune_id), m);
   return etat;
 }
 
@@ -281,6 +309,46 @@ const REGLES: Record<string, (etat: EtatDirect, req: Json, res: Json) => void> =
       else oter(e, 'crafts', Number(c.craft_item_id));
     }
   },
+  // Les decks enregistrés d'un contenu (attaques de siège et d'arène, donjons).
+  // ⚠️ La réponse donne TOUS ceux du type : un deck qui n'y est plus a été
+  // supprimé, et les suivants sont renumérotés.
+  setDeckList: (e, _req, res) => {
+    const info = res.deck_info;
+    const type = Number(info?.deck_type);
+    if (!Number.isFinite(type) || !info.deck_list || typeof info.deck_list !== 'object') return;
+    const recus = new Map<number, Json>();
+    for (const d of objets(info.deck_list))
+      if (Number(d.deck_type) === type && Number.isFinite(cleDeck(d))) recus.set(cleDeck(d), d);
+    for (const [cle, d] of [...e.decks]) if (Number(d.deck_type) === type && !recus.has(cle)) oter(e, 'decks', cle);
+    for (const [cle, d] of recus) if (JSON.stringify(e.decks.get(cle)) !== JSON.stringify(d)) mettre(e, 'decks', cle, d);
+  },
+  // Les runes d'un build RTA (`content_type` et `type` 1, les seuls relevés) :
+  // celles posées quittent le build qui les avait, celles retirées n'en ont
+  // plus. Ce que le monstre porte hors RTA ne bouge pas.
+  UpdateRuneEquip: (e, req, res) => {
+    if (Number(req.content_type) !== 1 || Number(req.type) !== 1) return;
+    const monstre = Number(req.occupied_id);
+    if (!(monstre > 0)) return;
+    for (const id of enListe(res.unequip_rune_id_list)) oter(e, 'runesRta', Number(id));
+    for (const id of enListe(res.equip_rune_id_list))
+      if (Number(id) > 0) mettre(e, 'runesRta', Number(id), { rune_id: Number(id), occupied_id: monstre });
+  },
+  // Les favoris (type 1 : RTA), en entier dans la requête.
+  updateFavoriteUnitIdList: (e, req) => {
+    const type = Number(req.type);
+    const liste = req.favorite_unit_id_list;
+    if (!Number.isFinite(type) || !liste || typeof liste !== 'object') return;
+    const avant = e.favoris.get(type);
+    if (JSON.stringify(avant?.unit_id_list) === JSON.stringify(liste)) return;
+    mettre(e, 'favoris', type, { ...(avant ?? { wizard_id: e.wizardId, type }), unit_id_list: liste });
+  },
+  // Le marqueur de runes ; 0 : retiré.
+  setRuneMarker: (e, _req, res) => {
+    for (const m of objets(res.rune_lock_list)) {
+      if (Number(m.lock_type) > 0) mettre(e, 'marqueurs', Number(m.rune_id), m);
+      else oter(e, 'marqueurs', Number(m.rune_id));
+    }
+  },
 };
 
 function poserCraft(etat: EtatDirect, c: Json) {
@@ -312,7 +380,7 @@ function retirerUnites(etat: EtatDirect, req: Json, res: Json) {
 export function appliquer(etat: EtatDirect, commande: string, req: Json, res: Json): Changement | null {
   if (!res || Number(res.ret_code) !== 0) return null;
   if (Number(req?.wizard_id ?? res.wizard_info?.wizard_id) !== etat.wizardId) return null;
-  etat.touches = { runes: new Map(), artefacts: new Map(), unites: new Map(), crafts: new Map(), reliques: new Map() };
+  etat.touches = Object.fromEntries(REGISTRES.map((nom) => [nom, new Map()])) as NonNullable<EtatDirect['touches']>;
 
   REGLES[commande]?.(etat, req ?? {}, res);
   if (!HORS_LECTURE.test(commande)) {
@@ -393,8 +461,35 @@ export function poserChangement(etat: EtatDirect, c: Changement) {
   if (typeof c.t === 'number') etat.tvalue = c.t;
 }
 
-const cleDe = (nom: NomRegistre, o: Json) =>
-  nom === 'runes' ? o.rune_id : nom === 'unites' ? o.unit_id : nom === 'crafts' ? o.craft_item_id : o.rid;
+const cleDe = (nom: NomRegistre, o: Json) => {
+  switch (nom) {
+    case 'runes':
+    case 'runesRta':
+    case 'marqueurs':
+      return o.rune_id;
+    case 'unites':
+      return o.unit_id;
+    case 'crafts':
+      return o.craft_item_id;
+    case 'decks':
+      return cleDeck(o);
+    case 'favoris':
+      return o.type;
+    default:
+      return o.rid;
+  }
+};
+
+// Une ligne du fichier live qui change les ÉQUIPES du jeu. Illisible : non.
+export function changeLesEquipes(ligne: string): boolean {
+  let c: Json;
+  try {
+    c = JSON.parse(ligne);
+  } catch {
+    return false;
+  }
+  return c?.type === 'changement' && REGISTRES_EQUIPES.some((nom) => c.maj?.[nom]?.length || c.retires?.[nom]?.length);
+}
 
 // L'état tenu, relu depuis les lignes d'un fichier live. `null` si la première
 // ligne n'est pas une connexion de ce format. Une ligne illisible (la
@@ -479,6 +574,16 @@ export function versExport(etat: EtatDirect): Json {
     rune_craft_item_list: [...etat.crafts.values()],
     relics: [...etat.reliques.values()],
   };
+  // ⚠️ Une liste absente de la connexion (vieil export) et restée vide ne
+  // s'écrit pas : l'import lirait « aucune » au lieu de l'ancienne forme.
+  const listes: [string, Json[]][] = [
+    // Dans l'ordre du serveur : par type, puis par rang.
+    ['deck_list', [...etat.decks].sort((a, b) => a[0] - b[0]).map(([, d]) => d)],
+    ['world_arena_rune_equip_list', [...etat.runesRta.values()]],
+    ['favorite_unit_list', [...etat.favoris.values()]],
+    ['rune_lock_list', [...etat.marqueurs.values()]],
+  ];
+  for (const [cle, liste] of listes) if (liste.length || etat.connexion[cle]) sortie[cle] = liste;
   if (etat.tvalue !== null) sortie.tvalue = etat.tvalue;
   for (const k of SECRETS) delete sortie[k];
   return sortie;

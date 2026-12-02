@@ -351,6 +351,8 @@ export interface RtaEntry {
 export interface RtaState {
   sections: string[]; // sections runes visibles (hors « Non classé »)
   entries: Record<string, RtaEntry>; // indexé par monsterId
+  // Les monstres du dernier import de compte (lib/suiviExport.ts).
+  importes?: string[];
 }
 
 /* --------------------------------------------------------------------------
@@ -381,6 +383,8 @@ export interface SiegeTeam {
 
 export interface SiegeState {
   teams: SiegeTeam[];
+  // Les decks du dernier import de compte, dans l'ordre (lib/suiviExport.ts).
+  importes?: string[];
 }
 
 /* --------------------------------------------------------------------------

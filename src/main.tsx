@@ -34,6 +34,14 @@ async function demarrer() {
   habillerBureau();
 
   const { default: App } = await import('./App');
+  // En développement seulement : le cadre « DEV », et le titre de la fenêtre (la
+  // barre des tâches) qui le dit aussi. Le build retire tout le bloc.
+  let marqueur: React.ReactNode = null;
+  if (import.meta.env.DEV) {
+    const { default: MarqueurDev } = await import('./components/MarqueurDev');
+    marqueur = <MarqueurDev />;
+    document.title = `[DEV] ${document.title}`;
+  }
   ReactDOM.createRoot(document.getElementById('root')!).render(
     <React.StrictMode>
       {/* ⚠️ `reducedMotion="user"` : Framer Motion ne respecte PAS
@@ -47,6 +55,7 @@ async function demarrer() {
       <MotionConfig reducedMotion="user">
         <App />
       </MotionConfig>
+      {marqueur}
     </React.StrictMode>
   );
 }

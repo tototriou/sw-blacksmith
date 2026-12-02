@@ -74,8 +74,13 @@ export const RELEASES: Release[] = [
     date: '2026-11-30',
     title: 'Les tours de siège comme sur la carte du jeu',
     changes: [
+      { kind: 'feat', scope: 'Siège', text: 'Statistiques : l’onglet « Carte » suit le siège en direct, ou le rejoue : scores, tours, journal, défenses.' },
+      { kind: 'feat', scope: 'Siège', text: 'Statistiques : la carte du siège ouverte en jeu, les combats arrivent en direct, sans rouvrir le journal.' },
+      { kind: 'feat', scope: 'Siège', text: 'Statistiques : les attaques restantes de chaque membre se mettent à jour en direct.' },
       { kind: 'fix', scope: 'Siège', text: 'Statistiques : en siège à trois guildes, chaque tour a le numéro de la carte du jeu.' },
       { kind: 'fix', scope: 'Siège', text: 'Statistiques : une tour prend la couleur de la guilde qui la tient, et les guildes leur couleur en jeu.' },
+      { kind: 'feat', scope: 'SW Exporter', text: 'Change en jeu une attaque de siège ou d’arène, un build ou un favori RTA : la page concernée suit aussitôt. Retélécharge le plugin.' },
+      { kind: 'fix', scope: 'SW Exporter', text: 'Un nouvel export du compte suivi met à jour la prépa RTA, le siège et l’arène ; ton classement, tes leads et tes ticks restent.' },
     ],
   },
   {

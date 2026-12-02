@@ -9,7 +9,7 @@
 import { appendFileSync, mkdirSync, mkdtempSync, renameSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { depuisConnexion, ligneConnexion } from '../plugin-swex/source/etatDirect';
+import { appliquer, depuisConnexion, ligneConnexion, versExport } from '../plugin-swex/source/etatDirect';
 import {
   COMPTE_LIVE as COMPTE_LIVE_PLUGIN,
   DOSSIER_PLUGIN as DOSSIER_PLUGIN_PLUGIN,
@@ -27,8 +27,9 @@ import {
   statutPlugin,
 } from '../bureau/swexPur';
 import { cheminLive, enteteDuLive, heureExport, lireLive, lirePluginDe, pluginsInstalles } from '../bureau/swexLive';
+import { cleEquipes, exportDuLive, suivreEquipes } from '../bureau/swexEquipes';
 import { CHEMIN_PLUGIN, texteDuPluginSwex } from '../scripts/lib/construirePluginSwex.mjs';
-import { connexion } from './plugin-swex.test';
+import { connexion, connexionEquipes, PARTIE, PARTIE_EQUIPES } from './plugin-swex.test';
 import { egal, ok, titre } from './outils';
 
 export async function testBureauSwexDirect() {
@@ -177,6 +178,40 @@ export async function testBureauSwexDirect() {
     writeFileSync(live, '');
     const r7 = await lireLive(live, r6.lecture);
     egal([r7.debut, r7.lignes], [true, []], 'fichier tronqué : relu en entier');
+
+    titre('bureau · équipes — ce que le fichier live change aux équipes du jeu');
+    const etat = depuisConnexion(connexionEquipes());
+    const ecrire = (n: number, lignes: string[]) => {
+      writeFileSync(tmp, lignes.map((l) => `${l}\n`).join(''));
+      renameSync(tmp, live);
+      return n;
+    };
+    ecrire(0, [JSON.stringify(ligneConnexion(etat, '9.9.9'))]);
+    let s = await suivreEquipes(live, null);
+    egal(cleEquipes(s), null, 'la connexion seule : rien à donner, l’export dit tout');
+    const ajouter = (partie: typeof PARTIE) => {
+      for (const [commande, rq, rs] of partie) {
+        const c = appliquer(etat, commande, rq, rs);
+        if (c) appendFileSync(live, `${JSON.stringify(c)}\n`);
+      }
+    };
+    ajouter(PARTIE.slice(0, 3));
+    s = await suivreEquipes(live, s);
+    egal(cleEquipes(s), null, 'meule, vente : toujours rien');
+    ajouter(PARTIE_EQUIPES.slice(0, 1));
+    s = await suivreEquipes(live, s);
+    egal(cleEquipes(s), '1000:1', 'un deck changé : une clé, la connexion et le rang du changement');
+    ajouter(PARTIE_EQUIPES.slice(1));
+    s = await suivreEquipes(live, s);
+    egal(cleEquipes(s), '1000:3', 'deux changements d’un coup : la clé avance ; les marqueurs ne comptent pas');
+    egal(cleEquipes(await suivreEquipes(live, null)), '1000:3', 'le fichier entier (app relancée) : la même clé');
+    const lu = await exportDuLive(live);
+    egal([JSON.parse(lu!.texte), lu!.t], [versExport(etat), 1440], 'le compte du fichier live, sous la forme d’un export');
+    ecrire(0, [JSON.stringify(ligneConnexion(depuisConnexion({ ...connexionEquipes(), tvalue: 2000 }), '9.9.9'))]);
+    s = await suivreEquipes(live, s);
+    egal([s.connexion, cleEquipes(s)], [2000, null], 'nouvelle connexion : le compte repart de zéro');
+    writeFileSync(live, 'x\n');
+    egal(await exportDuLive(live), null, 'un fichier qui n’est pas un live : rien');
   } finally {
     rmSync(swex, { recursive: true, force: true });
   }

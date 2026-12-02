@@ -10,8 +10,8 @@ import { useNotifier } from '../ui/Notification';
 //
 // ⚠️ **`complet` après le choix d'un invocateur seulement** : tout s'importe
 // (prépa RTA, siège, « Mon compte »). Les exports suivants du même
-// invocateur ne mettent à jour que « Mon compte », et remplissent les pages
-// restées vides (prépa RTA, siège, arène).
+// invocateur mettent à jour « Mon compte », remplissent les pages vides et
+// actualisent les pleines (prépa RTA, siège, arène), travail gardé.
 //
 // ⚠️ **`pret` seulement une fois les monstres chargés ET le compte conservé
 // relu** (App.tsx) : appliqué plus tôt, l'export donnerait une box vide
@@ -23,15 +23,21 @@ import { useNotifier } from '../ui/Notification';
 // (`appliquerDimension`, leur nombre), annoncées après une ouverture du mode
 // (`nouvelle`), et la saison marquée lue. Aucune équipe reconnue : rien n'est
 // marqué, la saison sera redonnée.
+//
+// Les équipes du jeu changées pendant la partie (decks, builds et favoris RTA ;
+// `surEquipes`) s'appliquent en silence (`appliquerEquipes`) : prépa RTA, siège
+// et arène suivent, « Mon compte » ne bouge pas.
 export default function SuiviSwex({
   appliquer,
   appliquerDimension,
+  appliquerEquipes,
   pret,
   incomplete,
   sansDimension,
 }: {
   appliquer: (texte: string, complet: boolean, nouveau: boolean) => { ok: boolean; nom: string | null };
   appliquerDimension: (saison: Record<string, any>, recents: unknown[]) => number;
+  appliquerEquipes: (texte: string) => boolean;
   pret: boolean;
   // La page n'a aucun compte (conservation refusée), ou une de ses pages que
   // l'export sait remplir est vide (prépa RTA, siège, arène) : l'export se
@@ -54,6 +60,8 @@ export default function SuiviSwex({
   appliquerRef.current = appliquer;
   const appliquerDimensionRef = useRef(appliquerDimension);
   appliquerDimensionRef.current = appliquerDimension;
+  const appliquerEquipesRef = useRef(appliquerEquipes);
+  appliquerEquipesRef.current = appliquerEquipes;
   const incompleteRef = useRef(incomplete);
   incompleteRef.current = incomplete;
   const sansDimensionRef = useRef(sansDimension);
@@ -77,10 +85,14 @@ export default function SuiviSwex({
       s.dimensionLue(dim.cle);
       if (dim.nouvelle) notifier({ message: textesVivants.current.application.dimensionMiseAJour(n) });
     });
+    const desabonnerEquipes = s.surEquipes(({ texte, cle }) => {
+      if (appliquerEquipesRef.current(texte)) s.equipesLues(cle);
+    });
     s.pret(incompleteRef.current, sansDimensionRef.current);
     return () => {
       desabonner();
       desabonnerDimension();
+      desabonnerEquipes();
     };
   }, [pret, notifier]);
 

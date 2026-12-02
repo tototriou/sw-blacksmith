@@ -170,8 +170,8 @@ export function ChoixRecoOffense({ ajout, recos, parCom2us, ajoutees, statutDisc
           </>
         )}
       </div>
-      {/* Un combat : le leader du journal est supposé. Une équipe : son
-          leader est connu, ses stats et sets sont repris. */}
+      {/* Un combat : le leader est le premier monstre du journal. Une équipe :
+          son leader est connu, ses stats et sets sont repris. */}
       <p className="text-xs text-ink-dim">{ajout.defense ? a.leader : a.leaderEquipe}</p>
       <EtatDiscord statut={statutDiscord} />
       <div className="flex flex-col gap-1">

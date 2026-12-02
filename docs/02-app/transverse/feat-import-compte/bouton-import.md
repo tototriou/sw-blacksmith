@@ -88,7 +88,8 @@ latérale, qui devient alors un menu.
   plus récent que le dernier lu, puis à chaque écriture tant que l'app est
   ouverte — met à jour **« Mon compte »** (box 6★, inventaire, reliques,
   runes utilisées, marqueurs), annoncé par « Compte de <invocateur> mis à
-  jour depuis SW Exporter ».
+  jour depuis SW Exporter », et **tient les autres pages à jour** : vides, il
+  les remplit ; pleines, il les actualise (ci-dessous).
 - ⚠️ **Une page vide se remplit toujours de l'export suivi** : prépa RTA,
   défenses de siège, attaques de siège, et chaque côté de l'arène classique
   (défense, attaques, interserveur), chacune à part (`pagesVides`,
@@ -98,12 +99,35 @@ latérale, qui devient alors un menu.
   page arrivée après le choix de l'invocateur. Une page que l'export ne sait
   pas remplir (rien de sauvegardé en jeu) reste vide.
   - **Au lancement aussi** : la page se déclare incomplète
-    (`pageIncomplete` : sans compte, ou une page vide), et le processus
+    (`pageIncomplete` : sans compte, ou une page vide, ou jamais suivie), et le processus
     principal lui redonne l'export même déjà lu, en silence. Cet export
     déjà lu ne remplit que les pages vides : « Mon compte » ne se
     réapplique pas (il remettrait l'Optimizer à zéro à chaque lancement),
     sauf sans compte.
-- ⚠️ **Après le choix, jamais une page pleine.** L'import complet REMPLACE
+- **Une page pleine s'ACTUALISE** d'un export nouveau
+  ([suiviExport.ts](../../../../src/lib/suiviExport.ts), pur, testé par `suivi-export`) : ce qui vient
+  du jeu suit, le travail de l'utilisateur reste.
+  - **Prépa RTA** : les runes, sets et vitesses des monstres présents ; un monstre nouveau en jeu
+    arrive classé par son set. Le classement, les sections et une vitesse **saisie à la main** (que
+    ses anciennes runes ne donnaient pas) restent. Aucun monstre n'est retiré, et un monstre que
+    l'utilisateur a retiré ne revient pas.
+  - **Siège et arène classique** : les runes des decks reconnus à leurs monstres ; un deck que le jeu
+    a changé prend la place de l'équipe du même rang, avec son identité (les listes de l'Optimizer la
+    désignent) ; un deck nouveau s'ajoute ; un deck retiré en jeu part. Restent : le lead, les ticks,
+    une vitesse saisie, l'ordre des monstres déplacés, une équipe composée, changée ou reçue. Une
+    équipe supprimée ne revient pas. Une vitesse qui change redonne son alerte de tick.
+  - ⚠️ **`importes`** (état RTA, état d'équipes) : ce que le dernier import a apporté. Il distingue un
+    deck nouveau en jeu d'un deck que l'utilisateur a supprimé. Absent (état d'avant ce champ) : ce
+    qui manque s'ajoute, une fois.
+  - Le point de retour « Réinitialiser » de la prépa RTA reste celui du dernier import complet.
+  - Les équipes du jeu suivent l'ordre du jeu ; celles de l'utilisateur gardent leur place.
+  - Un export déjà lu, redonné au lancement, n'actualise que les pages pleines **jamais suivies**
+    (sans `importes` : il a été lu par une version qui ne les actualisait pas) — une fois.
+  - ⚠️ **Un deck reruné n'est dans l'export qu'à la connexion suivante** : SW Exporter n'écrit qu'en
+    se connectant. Avec le plugin, les pages s'actualisent de la même façon pendant la partie, « Mon
+    compte » excepté ; les défenses attendent la connexion
+    ([feat-swex-direct.md](../../bureau/feat-swex-direct.md#les-équipes-du-jeu--bureauswexequipests)).
+- ⚠️ **Après le choix, jamais d'import complet sur une page pleine.** Il REMPLACE
   la prépa RTA et le siège (classement RTA, leads et ticks remis à zéro) :
   le faire à chaque connexion au jeu effacerait le travail de
   l'utilisateur. Le processus principal ([bureau/swex.ts](bureau/swex.ts))
@@ -130,8 +154,8 @@ latérale, qui devient alors un menu.
   coûter la prépa.
 - **Un seul chemin** : `appliquerTout` (App.tsx) est l'import complet,
   appelé par l'import manuel et par le choix d'un invocateur ;
-  `appliquerCompte` en est la moitié « Mon compte », appelée seule par les
-  exports suivants — même extraction, même enregistrement (selon « Garder
+  `appliquerCompte` en est la moitié « Mon compte », appelée par les exports
+  suivants, après `suivrePages` (les autres pages) — même extraction, même enregistrement (selon « Garder
   mes données »), même remise à zéro de l'exclusion de runes et du speed
   tuning quand l'invocateur CHANGE (`wizard_id`).
 - Pas de question de conservation : le dossier est un réglage, posé une fois.

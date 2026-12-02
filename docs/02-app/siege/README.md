@@ -3,7 +3,8 @@
 Composer des équipes de **3 monstres** de combat de guilde, avec lead de vitesse
 **automatique** et vérification des **speed tune** (ticks). La page est découpée en
 **quatre sous-onglets** : **Decks de défense**, **Decks d'offense**, **Recommandations** et
-**Statistiques** (les sièges joués, dans l'application de bureau : [statistiques.md](statistiques.md)).
+**Statistiques** (les sièges joués, dans l'application de bureau : [statistiques.md](statistiques.md) ;
+leur carte, suivie ou rejouée : [statistiques-carte.md](statistiques-carte.md)).
 
 - ⚠️ **« Decks de défense » et « Decks d'offense » sont au Siège seulement** :
   l'Arène et l'arène dimensionnelle gardent « Défense » et « Offense ». Le Siège a

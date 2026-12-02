@@ -13,4 +13,5 @@ registre quand le sujet est fait ; ce qu'il produit vit dans la documentation.
 | [pistes-optimizer-vitesse.md](pistes-optimizer-vitesse.md) | Les pistes pour accélérer la recherche des runes sans changer ce qu'elle cherche, et pour ses instruments de mesure et de vérification. |
 | [pistes-degats-reels.md](pistes-degats-reels.md) | Les pistes de coups, d'attaques et de réglages de la modale « Dégâts réels » que le calcul ne compte pas encore. |
 | [pistes-guilde.md](pistes-guilde.md) | Les écrans de guilde nourris par le plugin SWEX : les runes des attaques de siège du joueur. |
+| [pistes-siege-direct.md](pistes-siege-direct.md) | Le siège suivi et rejoué sur sa carte : ce qui attend une validation ou un relevé, la courbe des scores, préparer ses attaques, le bilan de la guilde. |
 | [pistes-degats-reels-stats.md](pistes-degats-reels-stats.md) | Les pistes sur ce que vaut un coup déjà calculé : VIT, DEF ignorée, critique, composantes, PV, stats des passifs. |

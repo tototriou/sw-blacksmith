@@ -21,6 +21,7 @@ import {
   tableauAttaques,
   tableauDefenses,
   courbesDuSiege,
+  finDesCourbes,
   pointA,
   bornesWr,
   type PointCourbe,
@@ -273,6 +274,8 @@ function CourbeVictoires({
   const gagnees = visible('gagnees');
   const t0 = Math.min(...toutes.flatMap((c) => c.points.map((p) => p.t)));
   const t1 = Math.max(siege.fin ?? 0, ...siege.attaques.map((x) => x.t));
+  // Un siège en cours : l'axe va jusqu'à sa fin, les lignes s'arrêtent à ce qu'on sait.
+  const bout = useMemo(() => finDesCourbes(siege), [siege]);
   const max = Math.max(1, ...toutes.map((c) => c.points[c.points.length - 1].attaques));
   const lx = largeur - MARGE.gauche - MARGE.droite;
   const hautWr = MARGE.haut + HAUTEUR + ECART;
@@ -315,7 +318,7 @@ function CourbeVictoires({
   const gradY = graduationsBords(fenA, true).valeurs;
   const gradW = graduationsBords(fenW);
   const gradX = Array.from({ length: 5 }, (_, i) => fenT.min + ((fenT.max - fenT.min) * i) / 4);
-  // Un escalier : la valeur tient jusqu'au point suivant, puis jusqu'à la fin.
+  // Un escalier : la valeur tient jusqu'au point suivant, puis jusqu'au bout connu.
   const chemin = (points: PointCourbe[], v: (p: PointCourbe) => number | null, yv: (n: number) => number) => {
     let d = '';
     let dernier: number | null = null;
@@ -325,19 +328,21 @@ function CourbeVictoires({
       d += d ? `H${x(p.t)}V${yv(n)}` : `M${x(p.t)},${yv(n)}`;
       dernier = n;
     }
-    return dernier === null ? '' : `${d}H${x(t1)}`;
+    return dernier === null ? '' : `${d}H${x(bout)}`;
   };
   // Un mouvement qui appartient à un glisser ne survole pas.
   const surDeplacement = (ev: React.PointerEvent<SVGSVGElement>) => {
     if (zoom.gestes.onPointerMove(ev) || !infobulles) return setSurvol(null);
     const r = reperer(ev.clientX, ev.clientY);
     if (!r || r.fx < 0 || r.fx > 1) return setSurvol(null);
-    setSurvol(fenT.min + r.fx * (fenT.max - fenT.min));
+    // Après le bout connu, rien à lire : le repère s'y arrête.
+    const t = Math.min(bout, fenT.min + r.fx * (fenT.max - fenT.min));
+    setSurvol(t < fenT.min ? null : t);
   };
   const hauteurTotale = hautWr + HAUTEUR_WR + MARGE.bas;
   const derniers = courbes.map((c) => ({ c, p: c.points[c.points.length - 1] }));
-  // La fin du siège est-elle à l'écran ? Sinon, pas de libellé en bout de ligne.
-  const finVisible = dans(fenT, t1);
+  // Le bout des lignes est-il à l'écran ? Sinon, pas de libellé en bout de ligne.
+  const finVisible = dans(fenT, bout);
   return (
     <div ref={ref} className="relative px-1 pb-2 pt-1">
       <svg
@@ -396,17 +401,17 @@ function CourbeVictoires({
           </g>
         ))}
         {/* Libellés directs en bout de ligne, à l'encre : les attaques gagnées,
-            et le WR final — tant que la fin du siège et la valeur sont à
+            et le WR final — tant que le bout des lignes et la valeur sont à
             l'écran. */}
         {gagnees && finVisible && derniers.map(({ c, p }) => (
           <g key={c.guilde} className="fill-ink text-micro font-semibold">
             {dans(fenA, p.victoires) && (
-              <text x={x(t1) + 6} y={y(p.victoires) + 4}>
+              <text x={x(bout) + 6} y={y(p.victoires) + 4}>
                 {p.victoires}
               </text>
             )}
             {p.wr !== null && dans(fenW, p.wr) && (
-              <text x={x(t1) + 6} y={yWr(p.wr) + 4}>
+              <text x={x(bout) + 6} y={yWr(p.wr) + 4}>
                 {formatNombre(p.wr, langue, { maximumFractionDigits: 0 })}
               </text>
             )}
