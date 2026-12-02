@@ -70,9 +70,10 @@ Fichiers : [SwExporterPage.tsx](src/pages/SwExporterPage.tsx) ·
      lui-même, pas `plugins` ;
   7. choisir l'invocateur juste en dessous ; une liste vide renvoie à
      l'étape 5.
-- **Utiliser le plugin**, trois étapes, sur le site comme dans l'app :
+- **Utiliser le plugin**, quatre étapes, sur le site comme dans l'app :
   activer « Direct » dans « Mon compte » (coupé par défaut, sans
-  notification) ; le direct ne change que « Mon compte » ; « Mettre à jour mon
+  notification) ; le direct ne change que « Mon compte » ; les équipes suivent
+  toutes seules (attaques de siège et d'arène, builds RTA) ; « Mettre à jour mon
   compte » reporte la session sans reconnexion, et rien n'est écrit dans le
   dossier de SWEX.
 - **Ça ne marche pas ?**, quatre cas, chacun titré par le message que
@@ -89,8 +90,8 @@ Fichiers : [SwExporterPage.tsx](src/pages/SwExporterPage.tsx) ·
   son démarrage, et se reconnecter au jeu ; une version de l'app ne change
   pas toujours le plugin —
   [feat-swex-direct.md](../bureau/feat-swex-direct.md)) et **Ce qui attend la connexion
-  suivante** (ce que le plugin ne suit pas encore : favoris et préréglages
-  RTA, decks, défense de siège, verrous de runes, expérience hors combat).
+  suivante** (ce que le plugin ne suit pas encore : défenses de siège et
+  d'arène, artéfacts des builds RTA, expérience hors combat).
 
 ## Règles
 

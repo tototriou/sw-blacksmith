@@ -70,7 +70,8 @@ connexion (`plugin-swex/source/archive.ts`), garde le contenu des combats de gui
 (`plugin-swex/source/guilde.ts`) et tient la saison de l'arène dimensionnelle
 (`plugin-swex/source/dimension.ts`). L'app de bureau lit son fichier live (`bureau/swexLive.ts`) :
 « Mon compte » en direct (`src/lib/compteDirect.ts`, `src/hooks/useCompteDirect.ts`) et « Mettre à
-jour mon compte » (page SW Exporter). Elle lit aussi ses fichiers de guilde (`bureau/swexGuilde.ts`) :
+jour mon compte » (page SW Exporter) ; les équipes du jeu qui changent pendant la partie
+(`bureau/swexEquipes.ts`) actualisent la prépa RTA, le siège et l'arène. Elle lit aussi ses fichiers de guilde (`bureau/swexGuilde.ts`) :
 les sièges, relevés par `src/lib/siegeStatistiques.ts` ; l'archive du compte
 (`bureau/swexHistorique.ts`) : l'historique des runes de Comparaison › Historique (hook
 `useHistoriqueSwex`, `src/lib/historiqueRunes.ts`) ; et sa saison dimensionnelle
@@ -399,7 +400,7 @@ Fonctions **pures**, testables sans rendu. C'est ici que va toute logique, jamai
 | Graphes | `zoomGraphe.ts` (la fenêtre visible d'un axe : zoom autour d'un point, déplacement, bornes ; graduations rondes), lu par `src/hooks/useZoomGraphe.ts` |
 | Artéfacts | `artifacts.ts` |
 | Dégâts réels | `damage.ts`, `saisieAdversaire.ts` (l'adversaire saisi en parties, qui écrit ses totaux) ([degats-reels/](../02-app/degats-reels/README.md)) |
-| Import de compte | `importAccount.ts` (parse SWEX, decks enregistrés compris), `journalSwex.ts` (journal complet de SWEX : la box de l'arène dimensionnelle), `compteDirect.ts` (« Mon compte » en direct : le fichier live du plugin SWEX converti objet par objet par les fonctions de l'import), `applyAccount.ts` (→ états), `accountStore.ts` (IndexedDB), `accountViews.ts` |
+| Import de compte | `importAccount.ts` (parse SWEX, decks enregistrés compris), `journalSwex.ts` (journal complet de SWEX : la box de l'arène dimensionnelle), `compteDirect.ts` (« Mon compte » en direct : le fichier live du plugin SWEX converti objet par objet par les fonctions de l'import), `applyAccount.ts` (→ états), `suiviExport.ts` (un nouvel export du compte suivi sur une page pleine), `accountStore.ts` (IndexedDB), `accountViews.ts` |
 | Mes équipes | `equipesEnregistrees.ts` (modèle, comparaison au compte, opérations), `equipesStore.ts` (IndexedDB `swblacksmith-equipes`), `equipesFichier.ts` (format `swblacksmith/equipes`), `sourcesEquipesEnregistrees.ts` (sources d'équipement et d'import), `importEquipesEnregistrees.ts` (export vers l'Optimizer et mise à jour au retour), `fenetreImport.ts` (filtres, sélection et produits de la fenêtre d'import commune) |
 | Monstres | `monsterForms.ts`, `monsterSkills.ts`, `monsterSort.ts`, `collabPairs.ts` |
 | Siège / statistiques | `siegeStatistiques.ts` (les sièges tirés des fichiers de guilde du plugin SWEX : combats, défenses, résultat, saison, bilan par joueur), `siegeDirect.ts` (les combats vus par la suite des cartes du siège, entre deux ouvertures du journal), `siegeEnDirect.ts` (un siège en direct ou à une heure passée : scores, tours, journal, récapitulatif), `siegeReconstitue.ts` (un siège reconstitué d'après ses combats quand sa carte n'a pas été vue), `siegeCarte.ts` (la place des tours et leurs chemins sur les cartes du siège) |

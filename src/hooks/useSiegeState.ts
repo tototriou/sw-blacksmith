@@ -1,6 +1,7 @@
 import { createContext, useCallback, useEffect, useState } from 'react';
 import { SiegeState, SiegeTeam, SiegeSlot, GearSet } from '../types';
 import { lireTravail, loadLocal, saveLocal, usePersistence } from './usePersistence';
+import { actualiserEquipes, cleDesPlaces, listeDeTextes, placesDuDeck, type EquipeImportee } from '../lib/suiviExport';
 import { reinsererA } from '../lib/reinsererA';
 
 // Défense et offense de siège = deux listes d'équipes indépendantes.
@@ -90,7 +91,7 @@ function load(cle: string, n: number, ancienne?: string): SiegeState {
         tickAlertDismissed: (t as { tickAlertDismissed?: boolean })?.tickAlertDismissed === true,
       };
     });
-    return { teams };
+    return { teams, ...(listeDeTextes(parsed.importes) ? { importes: parsed.importes } : {}) };
   } catch {
     return { teams: [] };
   }
@@ -114,6 +115,9 @@ export interface UseSiegeState {
   importTeams: (
     teams: { slots: { monsterId: string | null; runeSpeed: number | null; sets?: string[]; tick?: number; gear?: GearSet }[] }[]
   ) => void;
+  // Un nouvel export du compte suivi : les runes et les decks du jeu, le travail gardé
+  // (lib/suiviExport.ts). Sans aucun deck, rien ne change.
+  actualiserTeams: (teams: readonly EquipeImportee[]) => void;
   // AJOUTE des équipes à la fin, sans toucher aux existantes — l'import d'un
   // fichier d'équipes (voir lib/siegeShare).
   appendTeams: (
@@ -245,17 +249,7 @@ function useEquipes(cle: string, n: number, ancienne?: string): UseSiegeState {
     ) => {
       setState((s) => {
         const built: SiegeTeam[] = teams.map((t, i) => {
-          const slots: SiegeSlot[] = places(n).map((i) => {
-            const sl = t.slots[i];
-            return {
-              monsterId: sl && typeof sl.monsterId === 'string' ? sl.monsterId : null,
-              runeSpeed: sl && typeof sl.runeSpeed === 'number' ? sl.runeSpeed : null,
-              tick: sl && typeof sl.tick === 'number' ? sl.tick : 0,
-              sets: sl && Array.isArray(sl.sets) ? sl.sets : [],
-              gear: sl && sl.gear && typeof sl.gear === 'object' ? sl.gear : undefined,
-              ...(sl && typeof sl.unitId === 'number' ? { unitId: sl.unitId } : {}),
-            };
-          });
+          const slots: SiegeSlot[] = placesDuDeck(t, n);
           // ⚠️⚠️ **L'IDENTITÉ D'UNE ÉQUIPE SURVIT AU RÉIMPORT.** Elle était
           // régénérée à chaque fois (`newId()`), alors que les listes de travail
           // de l'Optimizer désignent un monstre par `{ teamId, slotIndex }` :
@@ -271,9 +265,14 @@ function useEquipes(cle: string, n: number, ancienne?: string): UseSiegeState {
           // `revalidateMembers` va voir, sur des sélecteurs qui résolvent encore.
           return { id: s.teams[i]?.id ?? newId(), slots, lead: 0, tickAlertDismissed: false };
         });
-        return { teams: built };
+        return { teams: built, importes: built.map(cleDesPlaces) };
       });
     },
+    [n]
+  );
+
+  const actualiserTeams = useCallback(
+    (teams: readonly EquipeImportee[]) => setState((s) => actualiserEquipes(s, teams, n, newId)),
     [n]
   );
 
@@ -331,6 +330,7 @@ function useEquipes(cle: string, n: number, ancienne?: string): UseSiegeState {
     dismissTickAlert,
     swapSlots,
     importTeams,
+    actualiserTeams,
     clearAll,
   };
 }

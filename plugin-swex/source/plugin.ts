@@ -29,7 +29,7 @@ export const VERSION = typeof __VERSION_PLUGIN__ === 'string' ? __VERSION_PLUGIN
 
 export const pluginName = 'SWBlacksmithLive';
 export const pluginDescription =
-  `SW Blacksmith ${VERSION} — keeps your account (runes, grindstones, gems, monsters), guild battles and Dimensional Arena ` +
+  `SW Blacksmith ${VERSION} — keeps your account (runes, grindstones, gems, monsters, decks), guild battles and Dimensional Arena ` +
   'up to date for the SW Blacksmith app while you play. / Tient ton compte, tes combats de guilde et ton arène dimensionnelle à jour pour SW Blacksmith pendant la partie.';
 export const defaultConfig = { enabled: true, guilde: true };
 export const defaultConfigDetails = {

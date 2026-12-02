@@ -1121,10 +1121,8 @@ function Application() {
     };
   }
 
-  // Applique « Mon compte » — et RIEN d'autre : ni prépa RTA, ni siège.
-  // ⚠️ C'est ce que fait le dossier SW Exporter à chaque nouvel export du
-  // MÊME invocateur : il suit les exports sans toucher au travail de
-  // l'utilisateur.
+  // Applique « Mon compte » — et RIEN d'autre : ni prépa RTA, ni siège (pour un
+  // nouvel export du compte suivi, `suivrePages` s'en charge).
   function appliquerCompte(data: Record<string, any>, compte: ReturnType<typeof preparerCompte>) {
     // La résolution doit précéder toutes les écritures du nouveau compte,
     // y compris lorsqu'il arrive du dossier SW Exporter, écran démonté.
@@ -1201,9 +1199,9 @@ function Application() {
   // Le dossier SW Exporter : un export du compte suivi, appliqué selon
   // `planExportSuivi` (lib/applyAccount.ts) — tout après le choix d'un
   // invocateur ou sur une page sans compte ni équipes ; sinon « Mon compte »
-  // (export nouveau) et ⚠️ **chaque page VIDE remplie de l'export** : un
-  // invocateur suivi ne laisse aucune page vide qu'il pourrait remplir, une
-  // page pleine garde le travail de l'utilisateur. Pas de question de
+  // (export nouveau), chaque page VIDE remplie de l'export, et chaque page
+  // PLEINE actualisée : ce qui vient du jeu suit, le travail de
+  // l'utilisateur reste (lib/suiviExport.ts). Pas de question de
   // conservation (c'est un réglage, posé une fois).
   // `ok: false` — fichier illisible (à moitié écrit ?) ou sans box : rien
   // n'est touché, et l'export n'est pas marqué lu (bureau/swex.ts le
@@ -1213,13 +1211,25 @@ function Application() {
     if (!data) return { ok: false, nom: null };
     const compte = preparerCompte(data);
     if (compte.boxItems.length === 0) return { ok: false, nom: null };
-    const plan = planExportSuivi({ complet, nouveau, aCompte: box.length > 0, aDesEquipes: aDesEquipes(), contenus: contenusPages() });
+    const plan = planExportSuivi({ complet, nouveau, aCompte: box.length > 0, aDesEquipes: aDesEquipes(), contenus: contenusPages(), jamaisSuivies: pagesJamaisSuivies() });
     if (plan.tout) appliquerTout(data, compte, false);
     else {
+      suivrePages(data, plan.pages, plan.actualiser);
       if (plan.compte) appliquerCompte(data, compte);
-      remplirPages(data, plan.pages);
     }
     return { ok: true, nom: compte.nomJoueur };
+  }
+
+  // Les équipes du jeu, changées pendant la partie (le plugin SWEX) : les pages s'actualisent
+  // du compte du fichier live, comme d'un nouvel export. ⚠️ « Mon compte » ne bouge pas : chaque
+  // deck changé en jeu remettrait l'Optimizer à zéro.
+  function appliquerEquipes(text: string): boolean {
+    const data = parseAccountSource(text);
+    if (!data) return false;
+    const plan = planExportSuivi({ complet: false, nouveau: true, aCompte: box.length > 0, aDesEquipes: aDesEquipes(), contenus: contenusPages(), jamaisSuivies: [] });
+    if (plan.tout) return rafraichirCompte(text, false, true).ok;
+    suivrePages(data, plan.pages, plan.actualiser);
+    return true;
   }
 
   // Ce que porte chaque page que l'export du compte suivi sait remplir.
@@ -1234,29 +1244,41 @@ function Application() {
     };
   }
 
-  // Remplit de l'export les pages vides `pages`, et elles seules ; une page
-  // que l'export ne sait pas remplir (rien de sauvegardé en jeu) reste vide.
-  function remplirPages(data: Record<string, any>, pages: PageRattrapable[]) {
-    const vides = new Set(pages);
-    if (vides.size === 0) return;
-    if (vides.has('rta')) {
+  // Les pages pleines qu'aucun import n'a encore marquées (lib/suiviExport.ts, `importes`).
+  function pagesJamaisSuivies(): PageRattrapable[] {
+    const etats: Record<PageRattrapable, { importes?: string[] }> = {
+      rta: rta.state, siegeDefense: siegeDef.state, siegeOffense: siegeOff.state,
+      areneDefense: areneDef.state, areneOffense: areneOff.state, areneInterserveur: areneInter.state,
+    };
+    const contenus = contenusPages();
+    return (Object.keys(etats) as PageRattrapable[]).filter((p) => contenus[p] > 0 && etats[p].importes === undefined);
+  }
+
+  // Les pages que l'export tient à jour : `remplir`, les vides ; `actualiser`, les pleines. Une
+  // page que l'export ne sait pas remplir (rien de sauvegardé en jeu) reste comme elle est.
+  function suivrePages(data: Record<string, any>, remplir: PageRattrapable[], actualiser: PageRattrapable[]) {
+    const vides = new Set(remplir);
+    const aSuivre = new Set([...remplir, ...actualiser]);
+    if (aSuivre.size === 0) return;
+    if (aSuivre.has('rta')) {
       const units = parseAccountJson(data, textes).units;
       // `importEntries` seul : la prépa vide garde ses sections.
-      if (units) rta.importEntries(mapRtaItems(units, monsterByCom2us));
+      if (!vides.has('rta')) rta.actualiserEntries(units ? mapRtaItems(units, monsterByCom2us) : []);
+      else if (units) rta.importEntries(mapRtaItems(units, monsterByCom2us));
     }
-    if (vides.has('siegeDefense')) {
-      const def = mapSiegeTeams(parseSiegeDefense(data, textes).decks ?? [], monsterByCom2us);
-      if (def.teams.length) siegeDef.importTeams(def.teams);
-    }
-    if (vides.has('siegeOffense')) {
-      const off = mapSiegeTeams(parseSiegeOffense(data, textes).decks ?? [], monsterByCom2us);
-      if (off.teams.length) siegeOff.importTeams(off.teams);
-    }
-    if (vides.has('areneDefense') || vides.has('areneOffense') || vides.has('areneInterserveur')) {
+    const equipes = (page: PageRattrapable, etat: typeof siegeDef, teams: () => ReturnType<typeof mapSiegeTeams>['teams']) => {
+      if (!aSuivre.has(page)) return;
+      const lues = teams();
+      if (!vides.has(page)) etat.actualiserTeams(lues);
+      else if (lues.length) etat.importTeams(lues);
+    };
+    equipes('siegeDefense', siegeDef, () => mapSiegeTeams(parseSiegeDefense(data, textes).decks ?? [], monsterByCom2us).teams);
+    equipes('siegeOffense', siegeOff, () => mapSiegeTeams(parseSiegeOffense(data, textes).decks ?? [], monsterByCom2us).teams);
+    if (aSuivre.has('areneDefense') || aSuivre.has('areneOffense') || aSuivre.has('areneInterserveur')) {
       const arene = equipesAreneClassique(data, monsterByCom2us, textes);
-      if (vides.has('areneDefense') && arene.defense.teams.length) areneDef.importTeams(arene.defense.teams);
-      if (vides.has('areneOffense') && arene.offense.teams.length) areneOff.importTeams(arene.offense.teams);
-      if (vides.has('areneInterserveur') && arene.interserveur.teams.length) areneInter.importTeams(arene.interserveur.teams);
+      equipes('areneDefense', areneDef, () => arene.defense.teams);
+      equipes('areneOffense', areneOff, () => arene.offense.teams);
+      equipes('areneInterserveur', areneInter, () => arene.interserveur.teams);
     }
   }
 
@@ -2492,8 +2514,9 @@ function Application() {
     <SuiviSwex
       appliquer={rafraichirCompte}
       appliquerDimension={appliquerDimension}
+      appliquerEquipes={appliquerEquipes}
       pret={!accountHydrating && allMonsters.length > 0}
-      incomplete={pageIncomplete(box.length > 0, contenusPages())}
+      incomplete={pageIncomplete(box.length > 0, contenusPages(), pagesJamaisSuivies())}
       sansDimension={runesDimension.runes.length === 0}
     />
     {/* ⚠️ `data-ctx` sur la RACINE : c'est lui qui décide de l'accent

@@ -135,5 +135,5 @@ export function testRenduCompteDirect() {
   const positions = etapes.map((x) => page.indexOf(x));
   ok(positions.every((p, i) => p >= 0 && (i === 0 || p > positions[i - 1])), 'le tuto d’utilisation, après l’installation, dans l’ordre');
   ok(page.includes("Rien n'est écrit dans le dossier de SW Exporter"), 'le dossier de SWEX n’est jamais modifié : c’est dit');
-  ok(page.includes('Les favoris et préréglages de la RTA'), 'ce que le plugin ne suit pas encore : dit');
+  ok(page.includes("Les défenses de siège et d'arène"), 'ce que le plugin ne suit pas encore : dit');
 }

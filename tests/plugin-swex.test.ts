@@ -7,6 +7,7 @@ import {
   FORMAT_COMPTE_ARCHIVE,
   FORMAT_COMPTE_LIVE,
   appliquer,
+  changeLesEquipes,
   depuisConnexion,
   depuisLignesLive,
   ligneConnexion,
@@ -306,6 +307,95 @@ export const PARTIE: [string, Json, Json][] = [
   ['ConvertUnitToStorage', req({ unit_id_list: [2] }), ok0({ remove_unit_id_list: [2], tvalue: 1300 })],
   ['AmplifyRune_v2', req(), ok0({ rune: rune(14, {}), rune_craft_item: craft(41, 0) })],
 ];
+
+const deck = (type: number, seq: number, unites: number[], runes: number[] = []): Json => ({
+  deck_type: type,
+  deck_seq: seq,
+  unit_id_list: [...unites, 0, 0],
+  leader_unit_id: unites[0],
+  equip: [{ unit_id: unites[0], rune_id_list: runes, artifact_id_list: [] }],
+});
+
+// Les équipes du jeu : une connexion qui en porte, et les commandes qui les
+// changent, dans la forme relevée sur un vrai journal.
+export function connexionEquipes(): Json {
+  return {
+    ...connexion(),
+    deck_list: [deck(1, 1, [1, 2], [11]), deck(22, 1, [1], [11]), deck(22, 2, [2], [12]), deck(22, 3, [1, 2])],
+    world_arena_rune_equip_list: [{ rune_id: 11, occupied_id: 1 }, { rune_id: 12, occupied_id: 2 }],
+    favorite_unit_list: [
+      { wizard_id: MOI, type: 1, unit_id_list: [[1], []], date_mod_ts: 900 },
+      { wizard_id: MOI, type: 2, unit_id_list: [[], [2]], date_mod_ts: 900 },
+    ],
+    rune_lock_list: [{ wizard_id: MOI, rune_id: 12, lock_type: 2 }],
+    markers: [{ type: 1, sub_type: 2, description: 'A garder' }],
+  };
+}
+export const PARTIE_EQUIPES: [string, Json, Json][] = [
+  // Le deck 1 reruné, le 2 supprimé (le 3 prend son rang), un nouveau.
+  ['setDeckList', req({ deck_type: 22 }), ok0({ deck_info: { wizard_id: MOI, deck_type: 22, deck_list: [deck(22, 1, [1], [13]), deck(22, 2, [1, 2]), deck(22, 3, [2], [12])] }, tvalue: 1400 })],
+  // Posée sur le monstre 1, la rune 12 quitte le build RTA du 2 ; une liste en objet indexé.
+  ['UpdateRuneEquip', req({ content_type: 1, type: 1, occupied_id: 1, rune_id_list: [12, 13] }), ok0({ type: 1, occupied_id: 1, equip_rune_id_list: { 2: 12, 3: 13 }, unequip_rune_id_list: [11], tvalue: 1410 })],
+  ['updateFavoriteUnitIdList', req({ type: 1, favorite_unit_id_list: [[1, 2], []] }), ok0({ tvalue: 1420 })],
+  ['setRuneMarker', req({ rune_id_list: [11], lock_type: 3 }), ok0({ rune_lock_list: [{ wizard_id: MOI, rune_id: 11, lock_type: 3 }], tvalue: 1430 })],
+  ['setRuneMarker', req({ rune_id_list: [12], lock_type: 0 }), ok0({ rune_lock_list: [{ wizard_id: MOI, rune_id: 12, lock_type: 0 }], tvalue: 1440 })],
+];
+
+export function testPluginSwexEquipes() {
+  titre('Plugin SWEX — les équipes du jeu et les marqueurs');
+  const depart = connexionEquipes();
+  const x0 = versExport(depuisConnexion(depart));
+  for (const cle of ['deck_list', 'world_arena_rune_equip_list', 'favorite_unit_list', 'rune_lock_list'])
+    egal(x0[cle], depart[cle], `sans commande, ${cle} est celle de la connexion`);
+  ok(!('deck_list' in versExport(depuisConnexion(connexion()))), 'une liste absente de la connexion ne s’écrit pas');
+
+  const e = depuisConnexion(depart);
+  const lignes = [JSON.stringify(ligneConnexion(e, '9.9.9'))];
+  const changements = PARTIE_EQUIPES.map(([commande, rq, rs]) => appliquer(e, commande, rq, rs));
+  ok(changements.every((c) => c !== null), 'chaque commande écrit une ligne');
+  lignes.push(...changements.map((c) => JSON.stringify(c)));
+  const x = versExport(e);
+  egal(
+    x.deck_list.map((d: Json) => [d.deck_type, d.deck_seq, d.unit_id_list[0], d.equip[0].rune_id_list]),
+    [[1, 1, 1, [11]], [22, 1, 1, [13]], [22, 2, 1, []], [22, 3, 2, [12]]],
+    'setDeckList : les decks de ce type sont ceux de la réponse, les autres types ne bougent pas'
+  );
+  egal(
+    x.world_arena_rune_equip_list.map((r: Json) => [r.rune_id, r.occupied_id]).sort(),
+    [[12, 1], [13, 1]],
+    'build RTA : la rune posée quitte l’autre build, la rune retirée n’est plus à personne'
+  );
+  egal([idsPortees(x, 1), idsInventaire(x)], [[11], [12, 13]], 'build RTA : les runes portées hors RTA ne bougent pas');
+  egal(x.favorite_unit_list.map((f: Json) => f.unit_id_list), [[[1, 2], []], [[], [2]]], 'favoris : la liste de ce type seulement');
+  egal(x.rune_lock_list.map((m: Json) => [m.rune_id, m.lock_type]), [[11, 3]], 'marqueurs : posé, puis retiré (0)');
+
+  // Une suppression renumérote : la dernière place disparaît.
+  const suppression = appliquer(e, 'setDeckList', req(), ok0({ deck_info: { deck_type: 22, deck_list: [deck(22, 1, [1], [13])] } }));
+  egal([suppression?.maj, suppression?.retires.decks?.length], [{}, 2], 'deck supprimé : retiré, et seul ce qui change est écrit');
+  lignes.push(JSON.stringify(suppression));
+  egal(versExport(depuisLignesLive(lignes)!), versExport(e), 'le fichier live relu : l’état du moteur');
+
+  // Ce qui ne change rien n'écrit rien.
+  const fige = JSON.stringify(versExport(e));
+  const rien = [
+    appliquer(e, 'setDeckList', req(), ok0({ deck_info: { deck_type: 22, deck_list: [deck(22, 1, [1], [13])] } })),
+    appliquer(e, 'setDeckList', req(), ok0({})),
+    appliquer(e, 'setDeckList', req(), { ret_code: 1, deck_info: { deck_type: 22, deck_list: [] } }),
+    appliquer(e, 'updateFavoriteUnitIdList', req({ type: 1, favorite_unit_id_list: [[1, 2], []] }), ok0()),
+    appliquer(e, 'updateFavoriteUnitIdList', req({ type: 1 }), ok0()),
+    appliquer(e, 'UpdateRuneEquip', req({ content_type: 2, type: 1, occupied_id: 1 }), ok0({ equip_rune_id_list: [11] })),
+  ];
+  egal(rien, rien.map(() => null), 'même deck, réponse vide, commande refusée, mêmes favoris, contenu inconnu : aucune ligne');
+  egal(JSON.stringify(versExport(e)), fige, 'et rien ne bouge');
+
+  egal(
+    lignes.map(changeLesEquipes),
+    [false, true, true, true, false, false, true],
+    'les lignes qui changent les équipes : decks, builds et favoris RTA — ni la connexion, ni un marqueur'
+  );
+  const meule = appliquer(e, 'AmplifyRune_v2', req(), ok0({ rune: rune(12, {}) }));
+  ok(!changeLesEquipes(JSON.stringify(meule)) && !changeLesEquipes('{"type":"chan'), 'ni une meule, ni une ligne abîmée');
+}
 
 // Le compte écrit, rangé pour comparer : l'ordre de l'inventaire n'a pas de sens.
 const range = (x: Json) => ({

@@ -701,7 +701,12 @@ export const en: Dictionnaire = {
       {
         titre: 'Live only changes “My account”',
         texte:
-          'The Optimizer, speed tuning, RTA and siege keep the account loaded in the app. Turning “Live” off brings “My account” back to that account.',
+          'The Optimizer and speed tuning keep the account loaded in the app. Turning “Live” off brings “My account” back to that account.',
+      },
+      {
+        titre: 'Your teams follow on their own',
+        texte:
+          'With “Live” on or off: change a siege or arena offense, or an RTA build, in the game, and its page updates within moments. Your ranking, leads and ticks stay.',
       },
       {
         titre: 'Update your account without logging in again',
@@ -749,7 +754,7 @@ export const en: Dictionnaire = {
     ],
     limitesTitre: 'What waits for the next login',
     limites:
-      'RTA favorites and presets, decks, siege defense, rune locks and experience gained outside battles: the plugin does not follow them yet, they arrive at your next login to the game.',
+      'Siege and arena defenses, artifacts of RTA builds and experience gained outside battles: the plugin does not follow them yet, they arrive at your next login to the game.',
     miseAJourTitre: 'Updating the plugin',
     miseAJour:
       'When the plugin changes, the desktop app lets you know with a notification: download it again, replace the old file, then restart SW Exporter and log in to the game again. SW Exporter only loads its plugins when it starts: without a restart, the old one keeps running. A new app version does not always change the plugin.',
