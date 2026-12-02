@@ -12,6 +12,7 @@ import type { ArtifactDetail, EffectLine, Monster, RuneDetail } from '../../src/
 import { egal, faussLocalStorage, monstersJson, ok, titre } from '../outils';
 import { runesUtiliseesVides } from '../../src/lib/importAccount';
 import { boutons, onglets, rendre, texteVisible, valeurs } from './outils-rendu';
+import { amorcerMemoire, reinitialiserSticky } from '../../src/hooks/useStickyState';
 
 const MONSTRES = monstersJson() as Monster[];
 const monstre = (nom: string, el: string) =>
@@ -73,6 +74,50 @@ export function rendreCompte(sub: 'monstres' | 'artefacts' | 'runes', vue: Accou
       onFermerMenu={() => {}}
     />,
   );
+}
+
+// La vue « Tri » : les trois verdicts, la profondeur, et la raison de chaque artéfact.
+export function testRenduCompteArtefactsTri() {
+  titre('rendu · Mon compte · Artéfacts — le tri');
+  const html = rendreCompte('artefacts', 'tri');
+  const t = texteVisible(html);
+  const b = boutons(html);
+  ok(['À garder', 'À voir', 'À vendre'].every((v) => t.includes(v)), 'les trois verdicts, comptés');
+  ok(b.some((x) => x.texte === 'Normale' && x.presse === true) && b.some((x) => x.texte === 'Serrée') && b.some((x) => x.texte === 'Large'), 'la profondeur, « Normale » par défaut');
+  ok(b.some((x) => x.texte.startsWith('À vendre ·') && x.presse === true), 'la liste s’ouvre sur ce qu’on peut vendre');
+  // Sur ce petit stock, chaque artéfact est le meilleur d'une de ses propriétés : tous gardés.
+  ok(t.includes('Aucun artéfact à vendre : chacun sert à quelque chose.'), 'rien à vendre : c’est dit');
+  amorcerMemoire({ 'artefacts.tri.verdict': 'garder' });
+  const gardes = rendreCompte('artefacts', 'tri');
+  reinitialiserSticky('artefacts.');
+  const raisons = [...gardes.matchAll(/data-raison="([a-zA-Z]+)"/g)].map((m) => m[1]);
+  ok(raisons.length === 8 && texteVisible(gardes).includes('cohérence'), `« À garder » : chaque artéfact, sa raison et sa cohérence (${raisons.join(', ')})`);
+  ok((gardes.match(/data-rang=/g) ?? []).length > 8, 'le rang de chaque ligne, sur la tuile');
+  ok(html.includes('data-tri-artefacts'), 'la vue est branchée');
+}
+
+// ⚠️ Une pièce portée par un monstre de la box, ou dans un preset RTA, n'est jamais à vendre : la
+// page passe la box et les presets au tri.
+export function testRenduCompteArtefactsTriPortes() {
+  titre('rendu · Mon compte · Artéfacts — le tri, une pièce utilisée');
+  // Sa réduction de la Lumière est loin des meilleures, rien d'autre ne sert : à vendre, sans monstre.
+  const faible = arte(100, { element: 'light', main: e(100, 1500), subs: [e(308, 8, 2), e(219, 3), e(400, 4), e(222, 4)] });
+  const mieux = (id: number, code: number) => arte(id, { element: 'light', main: e(100, 1500), subs: [e(code, 30, 3), e(210, 3), e(225, 2), e(216, 4)] });
+  const stock = [faible, ...[308, 219, 400, 222].flatMap((code, i) => [0, 1, 2].map((k) => mieux(200 + 10 * i + k, code))), ...Array.from({ length: 12 }, (_, i) => mieux(300 + i, 309))];
+  const page = (box: BoxItem[], artefactsRta?: number[]) => {
+    faussLocalStorage({});
+    amorcerMemoire({ 'artefacts.tri.verdict': 'voir' });
+    const html = rendre(
+      <AccountPage sub="artefacts" vue="tri" box={box} runes={[]} artifacts={stock} crafts={[]} usedRuneIds={runesUtiliseesVides()} runeMarkerLabels={{}} artefactsRta={artefactsRta} loadState="live" hydrating={false} allMonsters={MONSTRES} menuOuvert={false} onFermerMenu={() => {}} />,
+    );
+    reinitialiserSticky('artefacts.');
+    return html;
+  };
+  ok(!page(BOX).includes('data-raison="utilise"'), 'ni portée ni dans un preset : pas parmi les pièces utilisées');
+  const portee = page([{ ...BOX[0], gear: { base: { hp: 0, atk: 0, def: 0, spd: 0 } as never, runes: [], artifacts: [faible] } }, ...BOX.slice(1)]);
+  ok(portee.includes('data-raison="utilise"') && texteVisible(portee).includes('Porté par un monstre, à vendre sinon.'), 'portée par Lushen : à voir, avec sa raison de vente');
+  const rta = page(BOX, [faible.id]);
+  ok(rta.includes('data-raison="utilise"') && texteVisible(rta).includes('Dans un preset RTA, à vendre sinon.'), 'rangée mais dans un preset RTA : à voir');
 }
 
 export function testRenduCompteMonstres() {

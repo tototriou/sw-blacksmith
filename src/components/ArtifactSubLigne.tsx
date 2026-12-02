@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { RotateCw } from 'lucide-react';
 import { EffectLine } from '../types';
 import { splitArtifactSub } from '../lib/effects';
@@ -16,8 +17,11 @@ import { useTraduction } from '../hooks/useLangue';
 export default function ArtifactSubLigne({
   sub,
   vise = false,
+  suffixe,
 }: {
   sub: EffectLine;
+  // Posé au bout de la ligne, à droite (le rang de la ligne dans le Tri des artéfacts).
+  suffixe?: ReactNode;
   /**
    * Ligne RECHERCHÉE (écho d'un filtre) — un liseré d'accent et un fond à
    * 8 %, rien de plus. Propre à l'inventaire, où l'œil balaie 60 tuiles de 4
@@ -67,6 +71,7 @@ export default function ArtifactSubLigne({
           <RotateCw size={9} className="text-orange-400" />
         </span>
       )}
+      {suffixe}
     </div>
   );
 }

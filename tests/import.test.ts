@@ -22,6 +22,7 @@ import {
   parseDimensionOffense,
   parseDimensionRunes,
   parseRuneMarkerLabels,
+  parseArtefactsRta,
   parseUsedRuneIds,
   parseUsedRuneIdsParPerimetre,
   parseWizardId,
@@ -427,6 +428,15 @@ export default function testImport() {
     'libellés : type 1 seulement, espaces retirés, libellé vide absent'
   );
   egal(parseRuneMarkerLabels('{oops'), {}, 'libellés : fichier illisible → aucun');
+
+  /* --- Artéfacts des presets RTA (world_arena_artifact_equip_list) ------- */
+  egal(
+    parseArtefactsRta({ world_arena_artifact_equip_list: [{ artifact_id: 30, occupied_id: 1 }, { artifact_id: 12, occupied_id: 2 }, { artifact_id: 30, occupied_id: 3 }, { artifact_id: 0 }] }),
+    [12, 30],
+    'presets RTA : chaque artéfact une fois, trié, sans identifiant nul'
+  );
+  egal(parseArtefactsRta({}), [], 'presets RTA : absents → aucun');
+  egal(parseArtefactsRta('{oops'), [], 'presets RTA : fichier illisible → aucun');
   egal(parseUsedRuneIds('{oops'), [], 'fichier illisible → aucune rune utilisée');
 
   /* --- Texte et objet : strictement équivalents ------------------------ */

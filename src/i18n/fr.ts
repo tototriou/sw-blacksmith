@@ -106,6 +106,7 @@ export const fr = {
     reglage: 'Réglage',
     meules: 'Meules',
     gemmes: 'Gemmes',
+    tri: 'Tri',
   },
 
   // La mention du volet qui affiche une page, en écran partagé.
@@ -1730,6 +1731,55 @@ export const fr = {
   },
 
   // Les artéfacts du Compte : liste, résumé, top par propriété.
+  // Mon compte › Artéfacts › Tri (lib/triArtefacts.ts).
+  triArtefacts: {
+    titre: 'Tri',
+    verdicts: { garder: 'À garder', voir: 'À voir', vendre: 'À vendre' } as Record<'garder' | 'voir' | 'vendre', string>,
+    partDuStock: (pct: number) => `${pct} % du stock`,
+    profondeur: 'Profondeur',
+    profondeurs: { serree: 'Serrée', normale: 'Normale', large: 'Large' } as Record<'serree' | 'normale' | 'large', string>,
+    profondeursAide: {
+      serree: 'Garder moins de pièces par propriété : pour faire de la place',
+      normale: 'Le réglage par défaut',
+      large: 'Garder plus de pièces par propriété : pour une box très large ou beaucoup de PvE',
+    } as Record<'serree' | 'normale' | 'large', string>,
+    explication:
+      'Pour chaque attribut et chaque type, le tri garde les meilleurs artéfacts de chaque propriété : la valeur du dernier gardé est le seuil de ton compte. Les pièces à plusieurs lignes de dégâts proportionnels se gardent presque toutes. Les autres sont à vendre quand d’autres font mieux sur toutes leurs lignes, ou quand leurs lignes ne servent pas le même monstre.',
+    aucun: {
+      garder: 'Aucun artéfact à garder.',
+      voir: 'Aucun artéfact à regarder.',
+      vendre: 'Aucun artéfact à vendre : chacun sert à quelque chose.',
+    } as Record<'garder' | 'voir' | 'vendre', string>,
+    roles: { multi: 'multi-coups', nuker: 'nuker', bruiser: 'bruiser', tank: 'tank', soigneur: 'soigneur', debuffeur: 'débuffeur', buffeur: 'buffeur', bombeur: 'poseur de bombes' } as Record<'multi' | 'nuker' | 'bruiser' | 'tank' | 'soigneur' | 'debuffeur' | 'buffeur' | 'bombeur', string>,
+    contredite: (penalite: number) => `Sa principale ne va pas avec des dégâts proportionnels à une autre stat : ${penalite} points de cohérence en moins.`,
+    coherence: (pct: number, profil: string) => `cohérence ${pct} % · ${profil}`,
+    coherenceAide: 'Ses lignes qui servent le même monstre, chacune rapportée à son maximum. 100 % : excellent.',
+    rang: (rang: number, sur: number) => `${rang}${rang === 1 ? 're' : 'e'}/${sur}`,
+    rangAide: (rang: number, sur: number, procs: number) =>
+      `${procs} proc${procs > 1 ? 's' : ''} · ${rang - 1 === 0 ? 'aucun artéfact ne fait mieux' : `${rang - 1} artéfact${rang - 1 > 1 ? 's font' : ' fait'} mieux`}, sur ${sur} de même attribut ou type qui la portent`,
+    autresEchelles: (n: number) => `et ${n} autre${n > 1 ? 's' : ''} propriété${n > 1 ? 's' : ''} où il est parmi les meilleurs`,
+    raisons: {
+      intangible: 'Intangible : il se pose sur n’importe quel monstre.',
+      quad: (propriete: string) => `Quad en ${propriete} : quatre améliorations sur la même ligne.`,
+      exAequo: (nb: number, propriete: string, valeur: string) =>
+        `Ex æquo : ${nb} artéfacts ont ${propriete} ${valeur}, et celui-ci est moins cohérent que ceux qui sont gardés.`,
+      echelle: (rang: number, sur: number, propriete: string, cible: string, seuil: string) =>
+        `${rang}${rang === 1 ? 'er' : 'e'} sur ${sur} en ${propriete} (${cible}) · seuil du compte ${seuil}`,
+      meilleurDuCompte: (rang: number, propriete: string) => `${rang === 1 ? 'Le meilleur' : `${rang}e meilleur`} du compte en ${propriete}.`,
+      multi: (lignes: number, battuPar: number) =>
+        `${lignes} lignes de dégâts proportionnels : ${battuPar === 0 ? 'aucune pièce ne fait mieux' : `${battuPar} pièce${battuPar > 1 ? 's font' : ' fait'} mieux`} sur toutes`,
+      battu: (n: number) => `${n} pièces de même attribut ou type et même principale font mieux sur toutes ses lignes améliorées.`,
+      lignePrincipale: (propriete: string, valeur: string, procs: number, rang: number, sur: number, garder: number, seuil: string | null) =>
+        `Sa ligne la plus montée, ${propriete} ${valeur} (${procs} proc${procs > 1 ? 's' : ''}), est ${rang}${rang === 1 ? 're' : 'e'} sur ${sur}${seuil ? ` : le compte en garde ${garder}, à partir de ${seuil}` : ', mais sous la moitié de son maximum'} ; ses autres lignes ne servent pas le même monstre.`,
+      peuCoherent: (coherence: number, mediane: number) => `Lignes peu cohérentes : ${coherence} %, pour ${mediane} % au milieu de son groupe.`,
+      coherent: (lignes: number, profil: string) => `${lignes} lignes pour un même monstre (${profil}), sans être parmi les meilleures d’une propriété.`,
+      utilise: {
+        monstre: (raison: string) => `Porté par un monstre, à vendre sinon. ${raison}`,
+        rta: (raison: string) => `Dans un preset RTA, à vendre sinon. ${raison}`,
+      },
+    },
+  },
+
   artefactsCompte: {
     titre: 'Artéfacts',
     sortes: { element: 'Attribut', archetype: 'Type' },

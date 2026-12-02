@@ -15,6 +15,7 @@ import {
   parseAccountBox,
   parseAccountInventory,
   parseAccountWizardName,
+  parseArtefactsRta,
   parseRuneMarkerLabels,
   parseUsedRuneIdsParPerimetre,
 } from '../src/lib/importAccount';
@@ -33,6 +34,7 @@ function importe(data: Json) {
     crafts: inv.crafts,
     usedRuneIds: parseUsedRuneIdsParPerimetre(data),
     runeMarkerLabels: parseRuneMarkerLabels(data),
+    artefactsRta: parseArtefactsRta(data),
   };
 }
 
@@ -44,6 +46,7 @@ function partie() {
     deck_list: [{ deck_type: 3, unit_id_list: [1] }],
     rune_lock_list: [{ rune_id: 12, lock_type: 2 }],
     markers: [{ type: 1, sub_type: 2, description: 'A garder' }],
+    world_arena_artifact_equip_list: [{ artifact_id: 77, artifact_type: 1, occupied_id: 1, slot: 1 }],
   };
   const e = depuisConnexion(depart);
   const lignes = [JSON.stringify(ligneConnexion(e, '9.9.9'))];
@@ -67,6 +70,7 @@ export function testCompteDirect() {
   egal(reste0, importe(exports[0]), 'connexion : exactement le compte de l’import');
   egal([wizardId, t], [100, 1000], 'connexion : l’invocateur et l’heure serveur');
   ok(v0!.runes.some((r) => r.id === 12 && r.marker === 2), 'le marqueur de la connexion est porté');
+  egal(v0!.artefactsRta, [77], 'les artéfacts des presets RTA de la connexion');
 
   for (let i = 1; i < lignes.length; i++) {
     const v = s.recevoir([lignes[i]], false)!;

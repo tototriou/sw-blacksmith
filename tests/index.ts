@@ -410,6 +410,7 @@ import { testRenduRecosModifies } from './rendu/recos-modifies.test';
 import { testRecoFusionCorrespondance, testRecoFusionDecks, testRecoFusionChef, testRecoFusionImport, testRecoFusionSource } from './reco-fusion.test';
 import { testRenduRecoFusionChoix, testRenduRecoFusionStockage } from './rendu/reco-fusion.test';
 import { testApercuDeuxLignesRecherche, testApercuDeuxLignesBorne, testApercuDeuxLignesNonMonotone, testApercuDeuxLignesFinQuiGrandit, testApercuDeuxLignesRangees } from './apercu-deux-lignes.test';
+import { testTriArtefactsCoherence, testTriArtefactsDemande, testTriArtefactsVerdicts } from './tri-artefacts.test';
 import { testRenduRecosApercuCentainesDeDecks } from './rendu/apercu-recos.test';
 import { testPagesRecos, testPagesRecosDeckVise } from './pages-recos.test';
 import { testDiscordDroits, testDiscordSession, testDiscordRecoSalon, testDiscordContributeursFormat, testDiscordRouteurConnexion,
@@ -459,7 +460,7 @@ import { testRenduEffetsEntreCoupsEcran, testRenduEffetsEntreCoupsAnglais } from
 import { testRenduRecosPage, testRenduRecosEnTete, testRenduRecosLigneDeckReduite, testRenduRecosDefensesDeLaLigne, testRenduRecosDeploiement, testRenduRecosEdition, testRenduRecosVueDefense, testRenduRecosFiabilite, testRenduRecosGrosLot, testRenduRecosTicks, testRenduRecosAnnulerEdition, testRenduRecosStatsEnTotal } from './rendu/recos.test';
 import testAnnulerEdition from './annuler-edition.test';
 import { testRenduRunesResume, testRenduRunesListe, testRenduRunesCourbes, testRenduRunesComparaison, testRenduRunesOptimisation, testRenduRunesOptimisationPalierEtExclusion, testRenduRunesPlanGemmesMemeGain, testRenduRunesFenetreExclues, testRenduRunesAVenir, testRenduRunesFiltresLigne, testRenduRunesTriOnglets, testRenduRunesResumeSouris, testRenduRunesListeSouris, testRenduRunesVuesSouris } from './rendu/runes.test';
-import { testRenduCompteMonstres, testRenduCompteArtefactsResume, testRenduCompteArtefactsListe, testRenduCompteArtefactsTop, testRenduCompteSouris, testRenduCompteEffacerFiltres } from './rendu/compte.test';
+import { testRenduCompteMonstres, testRenduCompteArtefactsResume, testRenduCompteArtefactsListe, testRenduCompteArtefactsTop, testRenduCompteArtefactsTri, testRenduCompteArtefactsTriPortes, testRenduCompteSouris, testRenduCompteEffacerFiltres } from './rendu/compte.test';
 import { testRenduSpeedTuneVide, testRenduSpeedTuneRta, testRenduSpeedTuneCamps, testRenduSpeedTuneAnalyse, testRenduSpeedTuneAppliquer, testRenduSpeedTuneExportArene } from './rendu/speed-tune.test';
 import { testRenduOptimizerVide, testRenduOptimizerMonstre, testRenduOptimizerReglages, testRenduTelephoneOptimizer, testRenduOptimizerPrecisionParSort } from './rendu/optimizer.test';
 import { testRenduOptimizerGabaritsComposants, testRenduOptimizerGabaritsVue, testRenduOptimizerGabaritsAdresse } from './rendu/optimizer-gabarits.test';
@@ -670,6 +671,9 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testApercuDeuxLignesFinQuiGrandit', testApercuDeuxLignesFinQuiGrandit],
   ['testApercuDeuxLignesRangees', testApercuDeuxLignesRangees],
   ['testRenduRecosApercuCentainesDeDecks', testRenduRecosApercuCentainesDeDecks],
+  ['testTriArtefactsDemande', testTriArtefactsDemande],
+  ['testTriArtefactsCoherence', testTriArtefactsCoherence],
+  ['testTriArtefactsVerdicts', testTriArtefactsVerdicts],
   ['testPagesRecos', testPagesRecos],
   ['testPagesRecosDeckVise', testPagesRecosDeckVise],
   ['testSiegePartage', testSiegePartage],
@@ -711,6 +715,8 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testRenduCompteArtefactsResume', testRenduCompteArtefactsResume],
   ['testRenduCompteArtefactsListe', testRenduCompteArtefactsListe],
   ['testRenduCompteArtefactsTop', testRenduCompteArtefactsTop],
+  ['testRenduCompteArtefactsTri', testRenduCompteArtefactsTri],
+  ['testRenduCompteArtefactsTriPortes', testRenduCompteArtefactsTriPortes],
   ['testRenduCompteSouris', testRenduCompteSouris],
   ['testRenduCompteEffacerFiltres', testRenduCompteEffacerFiltres],
   ['testRenduSpeedTuneVide', testRenduSpeedTuneVide],

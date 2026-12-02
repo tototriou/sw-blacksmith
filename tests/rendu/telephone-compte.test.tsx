@@ -71,6 +71,8 @@ export function testRenduTelephoneArtefacts() {
   egal(dialogues(resume), 0, 'Résumé : pas de panneau');
   ok(texteVisible(resume).includes('Artéfacts 8 5 attribut · 3 type · 2 à monter'), 'Résumé : les chiffres clés');
   ok(texteVisible(resume).includes('Quad rolls · sur quelle propriété Aucun quad roll dans l\'inventaire.'), 'Résumé : jusqu\'au dernier panneau');
+  const tri = rendreCompte('artefacts', 'tri', true);
+  ok(tri.includes('data-tri-artefacts') && texteVisible(tri).includes('Profondeur') && texteVisible(tri).includes('À vendre'), 'Tri : les verdicts et la profondeur, au doigt');
 }
 
 export function testRenduTelephoneRunes() {

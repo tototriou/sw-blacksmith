@@ -932,6 +932,7 @@ export const ECRANS: Ecran[] = [
     '#/compte/artefacts',
   ]),
   ouverture('compte-artefacts-liste', 'Mon compte — Artéfacts, Liste', '#/compte/artefacts/liste', MOTIFS_COMPTE),
+  ouverture('compte-artefacts-tri', 'Mon compte — Artéfacts, Tri', '#/compte/artefacts/tri', MOTIFS_COMPTE),
   {
     id: 'compte-equipes',
     libelle: 'Mon compte — Mes équipes',

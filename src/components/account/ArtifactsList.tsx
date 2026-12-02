@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from 'react';
+import { memo, useMemo, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { ArtifactDetail, ElementKey, MAX_ARTIFACT_SUBS, sortesArtefact } from '../../types';
 import {
@@ -592,12 +592,14 @@ export default function ArtifactsList({ artifacts, menuOuvert, onFermerMenu }: P
 // une fois les 4 substats et leurs procs posés sur la tuile, il ne montrait plus
 // que la rareté et le type, que la bannière porte déjà. Un clic pour rien sur
 // 2 000 tuiles, et un état « ouvert » à gérer en plus.
-const ArtTile = memo(function ArtTile({
+export const ArtTile = memo(function ArtTile({
   art,
   score,
   eff,
   metric,
   cherches,
+  apres,
+  pied,
 }: {
   art: ArtifactDetail;
   // Passés en props plutôt que recalculés : ils le sont déjà une fois pour
@@ -607,6 +609,9 @@ const ArtTile = memo(function ArtTile({
   metric: RuneMetric;
   // Codes des propriétés RECHERCHÉES, mis en avant sur la ligne (voir plus bas).
   cherches: Set<number>;
+  // Le Tri : au bout de chaque ligne, son rang ; au pied de la tuile, le verdict.
+  apres?: ReactNode[];
+  pied?: ReactNode;
 }) {
   const jeu = useTraduction().jeu;
   const grade = art.rarity in RARITY_META ? art.rarity : 1;
@@ -661,9 +666,10 @@ const ArtTile = memo(function ArtTile({
               son propre formatage : deux rendus de la même donnée, dont un seul
               ressemblait au jeu. */}
           {art.subs.map((s, j) => (
-            <ArtifactSubLigne key={j} sub={s} vise={cherches.has(s.code)} />
+            <ArtifactSubLigne key={j} sub={s} vise={cherches.has(s.code)} suffixe={apres?.[j]} />
           ))}
         </div>
+        {pied}
       </div>
     </div>
   );

@@ -171,6 +171,7 @@ import {
   parseAccountInventory,
   parseUsedRuneIdsParPerimetre,
   parseRuneMarkerLabels,
+  parseArtefactsRta,
   parseWizardId,
   RunesUtilisees,
   runesUtiliseesVides,
@@ -276,6 +277,7 @@ export type AccountView =
   | 'optimisation'
   | 'meules'
   | 'gemmes'
+  | 'tri'
   // Les vues des Objectifs : le détail de chaque inventaire, les monstres, et
   // le réglage.
   | 'runes'
@@ -572,6 +574,8 @@ function Application() {
   // conservé avant ce champ) — distinct d'un compte qui n'en a aucun.
   const [arenaDecks, setArenaDecks] = useState<DeckArene[] | null>(null);
   const [decksEnregistres, setDecksEnregistres] = useState<DeckEnregistreImporte[] | null>(null);
+  // Les artéfacts des presets RTA (`parseArtefactsRta`) : le tri ne les vend pas. `null` : pas lus.
+  const [artefactsRta, setArtefactsRta] = useState<number[] | null>(null);
   // « Mes équipes » : ici, comme les listes de l'Optimizer, pour que la page
   // et l'Optimizer partagent les mêmes équipes et que la session les emporte.
   const equipesEnregistrees = useEquipesEnregistrees();
@@ -938,6 +942,7 @@ function Application() {
         setRuneMarkerLabels(rec.runeMarkerLabels);
         setArenaDecks(rec.arenaDecks ?? null);
         setDecksEnregistres(rec.decksEnregistres ?? null);
+        setArtefactsRta(rec.artefactsRta ?? null);
         setAccountExportedAt(rec.exportedAt);
         setAccountName(rec.wizardName ?? null);
       }
@@ -1118,6 +1123,7 @@ function Application() {
       markerLabels: parseRuneMarkerLabels(data),
       decksArene: parseArenaDecks(data),
       decksEnregistres: parseDecksEnregistres(data),
+      artefactsRta: parseArtefactsRta(data),
     };
   }
 
@@ -1134,7 +1140,7 @@ function Application() {
     // Regroupé avec la relecture du compte conservé, ce vrai import doit
     // être revérifié : sinon la photo resterait posée et bloquerait l'import d'équipe.
     hydrationJustAppliedRef.current = false;
-    const { exporte, nomJoueur, boxRes, invRes, boxItems, usedRunes, markerLabels, decksArene, decksEnregistres: decksDuCompte } = compte;
+    const { exporte, nomJoueur, boxRes, invRes, boxItems, usedRunes, markerLabels, decksArene, decksEnregistres: decksDuCompte, artefactsRta: artefactsRtaDuCompte } = compte;
     // Exclusion manuelle de runes de l'Optimizer (excludedSelectors) : à
     // effacer sur un compte VRAIMENT DIFFÉRENT (autre wizard_id — voir
     // parseWizardId), pas sur une simple nouvelle version RÉEXPORTÉE du même
@@ -1175,6 +1181,7 @@ function Application() {
     setRuneMarkerLabels(markerLabels);
     setArenaDecks(decksArene);
     setDecksEnregistres(decksDuCompte);
+    setArtefactsRta(artefactsRtaDuCompte);
 
     // Enregistrement **après** la mise à jour de l'affichage et sans attendre :
     // une écriture de 2 Mo ne doit pas retarder l'apparition du compte. Un échec
@@ -1194,6 +1201,7 @@ function Application() {
         wizardName: nomJoueur,
         arenaDecks: decksArene,
         decksEnregistres: decksDuCompte,
+        artefactsRta: artefactsRtaDuCompte,
       });
     }
   }
@@ -1340,6 +1348,7 @@ function Application() {
       wizardName: accountName,
       ...(arenaDecks ? { arenaDecks } : {}),
       ...(decksEnregistres ? { decksEnregistres } : {}),
+      ...(artefactsRta ? { artefactsRta } : {}),
     });
   }
 
@@ -1404,6 +1413,7 @@ function Application() {
           runeMarkerLabels,
           ...(arenaDecks ? { arenaDecks } : {}),
           ...(decksEnregistres ? { decksEnregistres } : {}),
+          ...(artefactsRta ? { artefactsRta } : {}),
         },
         maintenant
       ),
@@ -2336,6 +2346,7 @@ function Application() {
         crafts={enDirect?.crafts ?? crafts}
         usedRuneIds={enDirect?.usedRuneIds ?? usedRuneIds}
         runeMarkerLabels={enDirect?.runeMarkerLabels ?? runeMarkerLabels}
+        artefactsRta={enDirect?.artefactsRta ?? artefactsRta ?? undefined}
         loadState={data.loadState}
         hydrating={accountHydrating}
         // ⚠️ Le bestiaire COMPLET, pas seulement la box : la fiche d'un

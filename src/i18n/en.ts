@@ -95,6 +95,7 @@ export const en: Dictionnaire = {
     reglage: 'Setup',
     meules: 'Grindstones',
     gemmes: 'Gems',
+    tri: 'Sort',
   },
 
   volet: {
@@ -1644,6 +1645,54 @@ export const en: Dictionnaire = {
     optimise: 'Optimized',
     actuelle: 'current',
     pts: 'pts',
+  },
+
+  triArtefacts: {
+    titre: 'Sort',
+    verdicts: { garder: 'Keep', voir: 'Review', vendre: 'Sell' },
+    partDuStock: (pct: number) => `${pct}% of the stock`,
+    profondeur: 'Depth',
+    profondeurs: { serree: 'Tight', normale: 'Normal', large: 'Wide' },
+    profondeursAide: {
+      serree: 'Keep fewer pieces per property: to make room',
+      normale: 'The default setting',
+      large: 'Keep more pieces per property: for a very wide box or a lot of PvE',
+    },
+    explication:
+      'For each attribute and each type, the sort keeps the best artifacts of each property: the value of the last one kept is your account’s threshold. Pieces with several proportional damage lines are almost all kept. The others are to sell when other pieces do better on all their lines, or when their lines do not serve the same monster.',
+    aucun: {
+      garder: 'No artifact to keep.',
+      voir: 'No artifact to review.',
+      vendre: 'No artifact to sell: each one is useful.',
+    },
+    roles: { multi: 'multi-hit', nuker: 'nuker', bruiser: 'bruiser', tank: 'tank', soigneur: 'healer', debuffeur: 'debuffer', buffeur: 'buffer', bombeur: 'bomber' },
+    contredite: (penalite: number) => `Its main stat does not go with proportional damage to another stat: ${penalite} coherence points less.`,
+    coherence: (pct: number, profil: string) => `coherence ${pct}% · ${profil}`,
+    coherenceAide: 'Its lines that serve the same monster, each against its maximum. 100%: excellent.',
+    rang: (rang: number, sur: number) => `#${rang}/${sur}`,
+    rangAide: (rang: number, sur: number, procs: number) =>
+      `${procs} proc${procs > 1 ? 's' : ''} · ${rang - 1 === 0 ? 'no artifact does better' : `${rang - 1} artifact${rang - 1 > 1 ? 's do' : ' does'} better`}, of ${sur} of the same attribute or type that carry it`,
+    autresEchelles: (n: number) => `and ${n} other propert${n > 1 ? 'ies' : 'y'} where it is among the best`,
+    raisons: {
+      intangible: 'Intangible: it fits any monster.',
+      quad: (propriete: string) => `Quad in ${propriete}: four upgrades on the same line.`,
+      exAequo: (nb: number, propriete: string, valeur: string) =>
+        `Tie: ${nb} artifacts have ${propriete} ${valeur}, and this one is less coherent than the ones kept.`,
+      echelle: (rang: number, sur: number, propriete: string, cible: string, seuil: string) =>
+        `#${rang} of ${sur} in ${propriete} (${cible}) · account threshold ${seuil}`,
+      meilleurDuCompte: (rang: number, propriete: string) => `${rang === 1 ? 'The best' : `#${rang}`} of the account in ${propriete}.`,
+      multi: (lignes: number, battuPar: number) =>
+        `${lignes} proportional damage lines: ${battuPar === 0 ? 'no piece does better' : `${battuPar} piece${battuPar > 1 ? 's do' : ' does'} better`} on all of them`,
+      battu: (n: number) => `${n} pieces of the same attribute or type and main stat do better on all its upgraded lines.`,
+      lignePrincipale: (propriete: string, valeur: string, procs: number, rang: number, sur: number, garder: number, seuil: string | null) =>
+        `Its most upgraded line, ${propriete} ${valeur} (${procs} proc${procs > 1 ? 's' : ''}), is #${rang} of ${sur}${seuil ? `: the account keeps ${garder}, from ${seuil}` : ', but under half of its maximum'}; its other lines do not serve the same monster.`,
+      peuCoherent: (coherence: number, mediane: number) => `Lines that do not fit together: ${coherence}%, for ${mediane}% in the middle of its group.`,
+      coherent: (lignes: number, profil: string) => `${lignes} lines for one monster (${profil}), not among the best of a property.`,
+      utilise: {
+        monstre: (raison: string) => `Worn by a monster, to sell otherwise. ${raison}`,
+        rta: (raison: string) => `In an RTA preset, to sell otherwise. ${raison}`,
+      },
+    },
   },
 
   artefactsCompte: {

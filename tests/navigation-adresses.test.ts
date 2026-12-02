@@ -54,6 +54,7 @@ export const ADRESSES: Record<string, string> = {
   '#/compte/runes/gemmes': 'compte/runes/gemmes',
   '#/compte/artefacts/resume': 'compte/artefacts/resume',
   '#/compte/artefacts/liste': 'compte/artefacts/liste',
+  '#/compte/artefacts/tri': 'compte/artefacts/tri',
   '#/compte/objectifs/resume': 'compte/objectifs/resume',
   '#/compte/objectifs/runes': 'compte/objectifs/runes',
   '#/compte/objectifs/artefacts': 'compte/objectifs/artefacts',
@@ -176,6 +177,8 @@ export function testNavigationVuesCompte() {
   // `vueValide` garde une vue qui existe, remplace celle qui n'existe pas.
   egal(vueValide('runes', 'courbes'), 'courbes', 'Runes · Courbes existe : gardée');
   egal(vueValide('artefacts', 'courbes'), 'resume', 'Artéfacts · Courbes n’existe pas : Résumé');
+  egal(vueValide('artefacts', 'tri'), 'tri', 'Artéfacts · Tri existe : gardée');
+  egal(vueValide('runes', 'tri'), 'resume', 'Runes · Tri n’existe pas : Résumé');
   egal(vueValide('monstres', 'resume'), 'liste', 'Monstres · Résumé n’existe pas : la box');
 
   // Aller-retour : l'adresse écrite par `hashVue` (barre, onglets, liens

@@ -503,6 +503,20 @@ function rtaArtifactsByUnit(data: any, artById: ReadonlyMap<number, any>): Map<n
   return m;
 }
 
+// Les artéfacts des presets RTA (`world_arena_artifact_equip_list`), triés. ⚠️ Une pièce d'un preset
+// peut dormir dans l'inventaire : le tri des artéfacts ne la vend pas (lib/triArtefacts.ts).
+export function parseArtefactsRta(src: AccountSource): number[] {
+  const data = parseAccountSource(src);
+  const list = data?.world_arena_artifact_equip_list;
+  if (!Array.isArray(list)) return [];
+  const ids = new Set<number>();
+  for (const e of list) {
+    const id = Number(e?.artifact_id);
+    if (id > 0) ids.add(id);
+  }
+  return [...ids].sort((a, b) => a - b);
+}
+
 // Aplati récursivement une structure d'ids (gère les groupes imbriqués
 // [[...],[...]]) et renvoie les nombres valides.
 function flattenIds(value: any, out: Set<number>) {

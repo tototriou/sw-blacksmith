@@ -183,6 +183,8 @@ export default function testSession(avecCompteReel = true) {
   if (compte) {
     egal(compteValide({ ...compte, decksEnregistres: 'abîmé' })?.decksEnregistres, undefined, 'des decks enregistrés malformés sont oubliés, pas le compte');
     egal(compteValide({ ...compte, decksEnregistres: [] })?.decksEnregistres, [], 'une liste de decks enregistrés se relit');
+    egal(compteValide({ ...compte, artefactsRta: 'abîmé' })?.artefactsRta, undefined, 'des artéfacts de presets RTA malformés sont oubliés, pas le compte');
+    egal(compteValide({ ...compte, artefactsRta: [12, 30] })?.artefactsRta, [12, 30], 'les artéfacts des presets RTA se relisent');
   }
 
   titre('session · la photo de l’Optimizer');

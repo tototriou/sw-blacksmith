@@ -1,4 +1,4 @@
-import { Gauge, List, LineChart, GitCompare, Wand2, Hammer, Gem, SlidersHorizontal } from 'lucide-react';
+import { Gauge, List, LineChart, GitCompare, Wand2, Hammer, Gem, SlidersHorizontal, ListFilter } from 'lucide-react';
 import type { AccountSub, AccountView } from '../App';
 import type { Dictionnaire } from '../i18n';
 import { IconeArtefacts, IconeMonstres, IconeRunes, type IconeAtelier } from '../components/IconesAtelier';
@@ -46,12 +46,13 @@ const RUNES: VueInventaire[] = [
   { key: 'gemmes', texte: 'gemmes', icon: Gem },
 ];
 
-// ⚠️ Pas d'« Optimisation » côté artéfacts, et il n'y en aura pas : il n'existe
-// ni meule ni gemme pour eux. Une ligne tombée est définitive, le seul levier
-// est de monter la pièce au +15. Voir docs/02-app/compte/.
+// ⚠️ Pas d'« Optimisation » côté artéfacts : il n'existe ni meule ni gemme pour
+// eux, une ligne tombée est définitive. Le levier est le TRI : garder ce qui
+// sert, vendre le reste. Voir docs/02-app/compte/.
 const ARTEFACTS: VueInventaire[] = [
   { key: 'resume', texte: 'resume', icon: Gauge },
   { key: 'liste', texte: 'liste', icon: List },
+  { key: 'tri', texte: 'tri', icon: ListFilter },
 ];
 
 // Les objectifs du compte : runes ET artéfacts, d'où une section à part

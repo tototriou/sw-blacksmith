@@ -20,6 +20,7 @@ import Pager from '../components/account/Pager';
 import { ELEMENT_FILTER_STYLES } from '../components/elementStyles';
 import RunesSection from '../components/account/RunesSection';
 import ArtifactsSection from '../components/account/ArtifactsSection';
+import { artefactsPortes } from '../lib/triArtefacts';
 import InterrupteurDirect from '../components/account/InterrupteurDirect';
 import { useStickyState } from '../hooks/useStickyState';
 import { useTraduction } from '../hooks/useLangue';
@@ -57,6 +58,8 @@ interface Props {
   usedRuneIds: RunesUtilisees;
   // Libellés des marqueurs de runes (numéro → texte saisi en jeu).
   runeMarkerLabels: Record<number, string>;
+  // Les artéfacts des presets RTA : le tri ne les vend pas. Absent : pas lus (compte conservé avant).
+  artefactsRta?: readonly number[];
   loadState: LoadState;
   // Relecture du compte conservé en cours : on n'annonce pas « aucune donnée »
   // tant qu'on n'a pas fini de regarder.
@@ -463,6 +466,9 @@ function MonsterBoxSection({
   );
 }
 
+// Une référence stable : le tri des artéfacts ne se refait pas à chaque rendu.
+const AUCUN_MONSTRE: Monster[] = [];
+
 export default function AccountPage({
   sub,
   vue,
@@ -472,6 +478,7 @@ export default function AccountPage({
   crafts,
   usedRuneIds,
   runeMarkerLabels,
+  artefactsRta,
   loadState,
   hydrating,
   allMonsters,
@@ -479,6 +486,8 @@ export default function AccountPage({
   onFermerMenu,
 }: Props) {
   const textes = useTraduction();
+  // Le tri des artéfacts ne propose jamais à la vente une pièce portée ou d'un preset RTA.
+  const utilises = useMemo(() => ({ portes: artefactsPortes(box), rta: new Set(artefactsRta ?? []) }), [box, artefactsRta]);
   const empty = box.length === 0 && runes.length === 0 && artifacts.length === 0;
 
   if (empty && hydrating) {
@@ -542,6 +551,8 @@ export default function AccountPage({
       {sub === 'artefacts' && (
         <ArtifactsSection
           artifacts={artifacts}
+          monsters={allMonsters ?? AUCUN_MONSTRE}
+          utilises={utilises}
           vue={vue}
           menuOuvert={menuOuvert}
           onFermerMenu={onFermerMenu}

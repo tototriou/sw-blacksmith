@@ -297,6 +297,11 @@ la barre du haut dit « Résumé », pas ce qu'est ce bloc.
   elle, ne défile jamais horizontalement — et la fiche s'ouvre **sous le
   tableau** : ce défilement couperait une surface ancrée à une cellule.
 
+## Tri
+
+La vue « Tri » (`#/compte/artefacts/tri`) dit quels artéfacts garder, regarder ou vendre :
+[feat-tri-artefacts.md](feat-tri-artefacts.md).
+
 ## Données sous-jacentes
 
 Depuis `parseAccountInventory` (voir [../transverse/](../transverse/)) :

@@ -67,6 +67,7 @@ const TITRES: [string, string][] = [
   ['#/compte/runes/gemmes', 'Mon compte · Runes Gemmes'],
   ['#/compte/artefacts/resume', 'Mon compte · Artéfacts Résumé'],
   ['#/compte/artefacts/liste', 'Mon compte · Artéfacts Liste'],
+  ['#/compte/artefacts/tri', 'Mon compte · Artéfacts Tri'],
   ['#/compte/objectifs/resume', 'Mon compte · Objectifs Résumé'],
   ['#/compte/objectifs/runes', 'Mon compte · Objectifs Runes'],
   ['#/compte/objectifs/artefacts', 'Mon compte · Objectifs Artéfacts'],
