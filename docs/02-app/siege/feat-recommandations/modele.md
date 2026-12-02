@@ -13,6 +13,7 @@ interface RecoSlot {
   stats: Partial<Record<RecoStatKey, number>>;// minimums (absent = non exigé)
   setOptions: string[][];                     // POSSIBILITÉS de runage, une seule suffit
   artifacts: Record<'element'|'archetype', number[]>; // propriétés d'artéfact exigées, 4 max chacune
+  tour?: number;                              // rang dans l'ordre de tour : 1, 2 ou 3 (consignes.md)
 }
 interface RecoCounter {                        // une défense adverse que le deck bat
   monsters: { com2usId: number|null; name: string }[]; // toujours 3

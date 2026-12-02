@@ -10,7 +10,8 @@ modèle et ses raisons :
 Fichiers :
 - [recoDiscord.ts](src/lib/recoDiscord.ts) — état, synchronisation, publication, fusion à trois voies, favoris (calcul pur).
 - [useSiegeRecos.ts](src/hooks/useSiegeRecos.ts) — les gestes sur une recommandation liée, et la relecture du lien.
-- Tests : [tests/reco-discord.test.ts](tests/reco-discord.test.ts), [tests/rendu/reco-discord-stockage.test.tsx](tests/rendu/reco-discord-stockage.test.tsx).
+- [useGestesDeck.ts](src/hooks/useGestesDeck.ts) — les gestes d'édition d'un deck, communs aux cartes et à la fenêtre de fusion.
+- Tests : [tests/reco-discord.test.ts](tests/reco-discord.test.ts), [tests/rendu/recos-conflit.test.ts](tests/rendu/recos-conflit.test.ts), [tests/rendu/reco-discord-stockage.test.tsx](tests/rendu/reco-discord-stockage.test.tsx).
 
 ## Le lien
 
@@ -55,8 +56,9 @@ de chacun :
   n'en crée aucune.
 - **Version reçue** : même message que la base, ou illisible, rien ne change
   sauf le droit d'écrire et les noms ; copie non modifiée, la version la
-  remplace (la dernière fait foi) ; copie modifiée, **conflit** — rien n'est
-  écrasé. Un message effacé par un admin rend la version précédente courante :
+  remplace (la dernière fait foi), même si elle attendait une fusion ; copie
+  modifiée, **conflit** — rien n'est écrasé. La base redevenue courante lève le
+  conflit. Un message effacé par un admin rend la version précédente courante :
   elle arrive comme une autre.
 - **Accès perdu** (le salon n'est plus dans la liste) : la recommandation est
   retirée de l'appareil ; avec des modifications non publiées ou un conflit,
@@ -94,6 +96,41 @@ ne change dans le salon ni pour les autres membres.
   consignes, « le mien » ou « celui du salon ». Un deck retiré d'un côté et
   modifié de l'autre se choisit aussi.
 - **Ordre** : celui du salon, puis les decks ajoutés de ce côté-ci.
+
+### Un conflit se règle dès qu'il est détecté
+
+À la lecture des salons, à une publication refusée, ou à l'arrivée sur la page
+avec un conflit en attente (`reglerConflit`, effet de
+[RecoBoard.tsx](src/components/siege/RecoBoard.tsx)) :
+
+- **Rien à choisir** : la fusion s'applique seule, et une notification le dit.
+  La recommandation est « modifiée », à relire puis publier.
+- **Un choix à faire** : la fenêtre de fusion s'ouvre, une recommandation
+  après l'autre. « Plus tard » laisse le conflit : la fenêtre revient à la
+  version suivante ou au retour sur la page. Tant qu'il reste un conflit, un
+  bandeau **en tête de page**, quelles que soient la vue et la provenance, les
+  nomme et propose « Résoudre » (`BandeauConflits`) : ils s'enchaînent, ceux
+  remis à plus tard compris. « Fusionner » reste aussi dans le bandeau du salon.
+- **La version choisie se retouche dans la fenêtre** : ✎ la choisit et ouvre, sous
+  les deux versions, l'éditeur des cartes (consignes, monstres, sets, stats,
+  artéfacts, ordre de tour, « Fort contre ») ; un texte s'écrit à sa place. Avec
+  « Les deux », chacune se retouche, l'une après l'autre. Rien n'est écrit dans
+  la recommandation avant « Appliquer » ; ↶ remet la version telle qu'arrivée.
+  Les retouches se gardent par côté (`edites`, `textes` de `ChoixFusion`) :
+  changer de choix n'en perd aucune, et « Plus tard » les garde le temps de la
+  page, tant que ni le salon ni la copie n'ont changé.
+- La fenêtre attend la fin d'une lecture en cours : la version qu'elle rapporte
+  pourrait remplacer celle qu'on tranche.
+- ⚠️ **Une version plus ancienne que la base n'est jamais fusionnée seule** :
+  un message effacé, ou le cache de 15 s du service qui sert encore l'ancienne,
+  y passerait pour des retraits voulus. La fenêtre s'ouvre.
+- ⚠️ **La fenêtre suit l'état, pas un instantané** : une version reçue pendant
+  qu'elle est ouverte y prend place, et les choix repartent de zéro.
+- **Une version qui remplace les decks** (reçue, fusionnée, publiée) termine
+  l'édition en cours d'un deck : ce qu'« Annuler » avait mémorisé ne désigne
+  plus le même.
+- À l'ouverture de Siège › Statistiques, la lecture ne fait que le dire : la
+  fusion attend la page des recommandations.
 
 `appliquerFusion` rend la recommandation fusionnée, ou rien tant qu'un choix
 manque. La version du salon devient la base ; la recommandation est alors

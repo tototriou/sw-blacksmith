@@ -2947,6 +2947,10 @@ export const fr = {
     favoris: 'Favoris',
     favorisVide: 'Aucun salon en favori : clique l’étoile d’un salon pour retrouver ici sa recommandation.',
     etats: { 'a-jour': 'À jour', modifiee: 'Modifiée', conflit: 'Conflit', 'lecture-seule': 'Lecture seule' },
+    conflits: {
+      titre: (n: number) => (n > 1 ? `${n} recommandations en conflit avec leur salon :` : 'Une recommandation en conflit avec son salon :'),
+      resoudre: (n: number): string => (n > 1 ? 'Résoudre les conflits' : 'Résoudre le conflit'),
+    },
     etatsPhrase: {
       'a-jour': 'identique à celle du salon',
       modifiee: 'tes changements ne sont pas publiés',
@@ -3065,6 +3069,8 @@ export const fr = {
       retireParToi: 'retiré par toi',
       absent: 'Absent',
       vide: '(vide)',
+      editer: (version: string) => `Choisir et éditer « ${version} »`,
+      terminer: (version: string) => `Terminer l’édition de « ${version} »`,
       appliquer: 'Appliquer la fusion',
       plusTard: 'Plus tard',
       manque: 'Choisis une version pour chaque élément.',
@@ -3094,6 +3100,7 @@ export const fr = {
       detachee: (nom: string) => `« ${nom} » détachée : elle est maintenant sur cet appareil.`,
       deconnecte: 'Déconnecté de Discord.',
       fusionnee: 'Fusion appliquée : relis la recommandation, puis publie-la.',
+      fusionneeSeule: (salon: string) => `#${salon} avait changé : tout s’est fusionné seul. Relis la recommandation, puis publie-la.`,
     },
   },
 
@@ -3103,6 +3110,9 @@ export const fr = {
     supprimee: 'Recommandation supprimée',
     deckSupprime: 'Deck supprimé',
     terminePourReplier: "Termine l'édition pour replier",
+    ordreTour: 'Ordre de tour',
+    tour: (n: number): string => (n === 1 ? 'Joue en premier' : n === 2 ? 'Joue en deuxième' : 'Joue en troisième'),
+    sansTour: 'Pas d’ordre imposé',
     replier: 'Replier',
     voirDecks: (n: number) => `Voir les ${n} deck(s)`,
     exporter: 'Exporter en fichier',

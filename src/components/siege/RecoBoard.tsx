@@ -8,7 +8,7 @@ import { useStickyState } from '../../hooks/useStickyState';
 import { teamSummary, isTeamUsable, deckFromEquipeEnregistree, equipeProposable } from '../../lib/recoFromSiege';
 import { categorieDe, libelleRangement, type EquipeEnregistree } from '../../lib/equipesEnregistrees';
 import type { EquipeChoix } from './AjoutCounter';
-import { encodeRecosJson, validateRecosImport, ImportReport, slugify } from '../../lib/recoShare';
+import { empreinteContenu, encodeRecosJson, validateRecosImport, ImportReport, slugify } from '../../lib/recoShare';
 import { appliquerImport, BilanImport, messageFusion, trouverCorrespondances } from '../../lib/recoFusion';
 import ChoixFusionRecos from './ChoixFusionRecos';
 import { contexteConfrontationReco, matchReco, RecoMatch } from '../../lib/recoMatch';
@@ -33,17 +33,17 @@ import type { ActionImportOptimizer } from '../../lib/actionImportOptimizer';
 import type { ExclusionSourceData } from '../../lib/optimizerExclusion';
 import { importerRecoOptimizer } from '../../lib/importRecoOptimizer';
 import { useDiscord } from '../../hooks/useDiscord';
-import { basculerSalonFavori } from '../../hooks/useReglagesDiscord';
+import { basculerSalonFavori, useReglagesDiscord } from '../../hooks/useReglagesDiscord';
 import { useNotifier } from '../../ui/Notification';
 import { estBureau } from '../../lib/bureau';
-import { fusionEnAttente, type Fusion } from '../../lib/recoDiscord';
+import { fusionEnAttente, reglerConflit, type ChoixFusion } from '../../lib/recoDiscord';
 import {
   etatAffiche, groupesSalons, provenanceValide, recosDeProvenance, recosFavorites, salonsDePublication, TOUTES,
   type Provenance, type SalonDePublication,
 } from '../../lib/provenancesRecos';
 import type { VersionSalon } from '../../types';
 import { ColonneProvenances, ProvenancesTelephone, type PropsProvenances } from './discord/Provenances';
-import BandeauSalon from './discord/BandeauSalon';
+import BandeauSalon, { BandeauConflits } from './discord/BandeauSalon';
 import {
   DialogueCodeBureau, DialogueCodeSite, DialogueConnexion, DialogueFusion, DialogueInstallation, DialoguePublierDans,
 } from './discord/DialoguesDiscord';
@@ -394,6 +394,7 @@ export default function RecoBoard({
   const td = textes.recosDiscord;
   const notifier = useNotifier();
   const discord = useDiscord(recos);
+  const { actif: discordActif } = useReglagesDiscord();
   const connecte = discord.etat.utilisateur !== null && discord.etat.statut !== 'inactif';
   // Les favoris n'existent que dans l'application de bureau.
   const favorisActifs = estBureau();
@@ -412,27 +413,52 @@ export default function RecoBoard({
   const [aPublierDans, setAPublierDans] = useState<Reco | null>(null);
   const [aRemplacer, setARemplacer] = useState<{ reco: Reco; salon: SalonDePublication; version: VersionSalon | null } | null>(null);
   const [aDetacher, setADetacher] = useState<Reco | null>(null);
-  const [aFusionner, setAFusionner] = useState<{ reco: Reco; fusion: Fusion } | null>(null);
-
-  const ouvrirFusion = (reco: Reco) => {
-    const fusion = fusionEnAttente(reco, monsterByCom2us);
-    if (fusion) setAFusionner({ reco, fusion });
-  };
-  // Le salon a changé pendant qu'on modifiait : la fusion s'ouvre dès que la
-  // version reçue est dans l'état (un rendu après la réponse du service).
-  const [fusionDemandee, setFusionDemandee] = useState<string | null>(null);
+  const [idAFusionner, setIdAFusionner] = useState<string | null>(null);
+  // ⚠️ La fusion suit l'ÉTAT, jamais un instantané pris à l'ouverture : une version reçue
+  // pendant que la fenêtre est ouverte serait sinon écartée sans avoir été montrée.
+  const aFusionner = useMemo(() => {
+    const reco = idAFusionner === null ? undefined : all.find((x) => x.id === idAFusionner);
+    const fusion = reco && fusionEnAttente(reco, monsterByCom2us);
+    return reco?.lien?.enAttente && fusion ? { reco, fusion, version: reco.lien.enAttente.messageId } : null;
+  }, [idAFusionner, all, monsterByCom2us]);
+  // Un conflit se règle DÈS QU'IL EST DÉTECTÉ (lecture des salons, publication refusée,
+  // arrivée sur la page) : seul si rien n'est à choisir, sinon la fenêtre s'ouvre, une
+  // recommandation après l'autre. « Plus tard » vaut pour cette version, le temps de la page.
+  const autreFenetre = !!(aPublierDans || aRemplacer || aDetacher || fusionAProposer || connexionOuverte || installationOuverte);
+  const [remis, setRemis] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => {
-    if (!fusionDemandee) return;
-    const r = all.find((x) => x.id === fusionDemandee);
-    if (r?.lien?.enAttente) ouvrirFusion(r);
-    setFusionDemandee(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [all, fusionDemandee]);
+    // Une fenêtre à la fois : celle qui est ouverte se finit d'abord.
+    if (aFusionner || autreFenetre) return;
+    // Une lecture court ou va partir : la version qu'elle rapporte peut remplacer celle-ci, et
+    // emporterait les choix déjà faits.
+    if (discord.etat.statut === 'lecture' || (discordActif && discord.etat.statut === 'inactif')) return;
+    for (const r of all) {
+      if (!r.lien?.enAttente || remis.has(`${r.id}:${r.lien.enAttente.messageId}`)) continue;
+      const reglage = reglerConflit(r, monsterByCom2us);
+      if (reglage?.type === 'seule' && recos.fusionnerDiscord(r.id, reglage.fusion, { decks: {} })) notifier({ message: td.notif.fusionneeSeule(r.lien.nomSalon) });
+      else if (reglage?.type === 'choix') {
+        setIdAFusionner(r.id);
+        return;
+      }
+    }
+  }, [all, aFusionner, autreFenetre, discord.etat.statut, discordActif, remis, monsterByCom2us, recos, notifier, td]);
+  // Les choix et les retouches laissés par « Plus tard », tant que ni le salon ni la copie
+  // n'ont changé depuis.
+  const brouillons = useRef(new Map<string, ChoixFusion>());
+  const cleBrouillon = useMemo(() => (aFusionner ? `${aFusionner.reco.id}:${aFusionner.version}:${empreinteContenu(aFusionner.reco)}` : ''), [aFusionner]);
+  const remettreFusion = () => {
+    if (aFusionner) setRemis((s) => new Set(s).add(`${aFusionner.reco.id}:${aFusionner.version}`));
+    setIdAFusionner(null);
+  };
+  // Le premier s'ouvre tout de suite ; les autres, remis à plus tard compris, s'enchaînent.
+  const resoudreConflits = () => {
+    setRemis(new Set());
+    setIdAFusionner(all.find((x) => x.lien?.enAttente)?.id ?? null);
+  };
   async function publierLiee(reco: Reco) {
     setEnCours(true);
-    const type = await discord.publier(reco);
+    await discord.publier(reco);
     setEnCours(false);
-    if (type === 'conflit') setFusionDemandee(reco.id);
   }
   async function publierDansSalon(reco: Reco, salon: SalonDePublication, base: string | null) {
     setEnCours(true);
@@ -801,6 +827,8 @@ export default function RecoBoard({
         <ProvenancesTelephone {...propsProvenances} />
       </div>
 
+      <BandeauConflits recos={all} onResoudre={resoudreConflits} />
+
       {msg && (
         <p className={`mt-3 text-sm ${msg.error ? 'text-bad' : 'text-good'}`}>{msg.text}</p>
       )}
@@ -1100,7 +1128,7 @@ export default function RecoBoard({
                       connecte={connecte}
                       enCours={enCours}
                       onPublier={() => void publierLiee(recoChoisie)}
-                      onFusionner={() => ouvrirFusion(recoChoisie)}
+                      onFusionner={() => setIdAFusionner(recoChoisie.id)}
                     />
                   )}
                   <RecoCard
@@ -1197,13 +1225,18 @@ export default function RecoBoard({
       )}
       {aFusionner && (
         <DialogueFusion
+          // Une autre version : ses choix repartent de zéro.
+          key={`${aFusionner.reco.id}:${aFusionner.version}`}
           reco={aFusionner.reco}
           fusion={aFusionner.fusion}
+          monsters={monsters}
           monsterByCom2us={monsterByCom2us}
-          onFermer={() => setAFusionner(null)}
+          choixDepart={brouillons.current.get(cleBrouillon)}
+          onChoix={(c) => brouillons.current.set(cleBrouillon, c)}
+          onFermer={remettreFusion}
           onAppliquer={(choix) => {
             if (recos.fusionnerDiscord(aFusionner.reco.id, aFusionner.fusion, choix)) {
-              setAFusionner(null);
+              setIdAFusionner(null);
               notifier({ message: td.notif.fusionnee });
             }
           }}

@@ -6,7 +6,7 @@
 // Modèle : docs/04-decisions/adr/un-salon-une-reco.md.
 
 import {
-  aChoisir, apresConflit, apresPublication, appliquerFusion, basculerFavori, delier, estModifiee, etatLien, fusionEnAttente,
+  aChoisir, apresConflit, apresPublication, appliquerFusion, basculerFavori, reglerConflit, delier, estModifiee, etatLien, fusionEnAttente,
   lireLien, ordonnerSalons, recevoirVersion, recoLiee, synchroniser, type SalonAccessible, type VersionValide,
 } from '../src/lib/recoDiscord';
 import { trouverCorrespondances } from '../src/lib/recoFusion';
@@ -57,6 +57,10 @@ export function testRecoDiscordRecevoir() {
   egal([c.note, noms(c), c.lien?.base.messageId, c.lien?.enAttente?.messageId, etatLien(c)], ['ma consigne', ['1-2-3'], 'm1', 'm2', 'conflit'],
     'copie modifiée : rien n\'est écrasé, la version attend la fusion');
   egal(recevoirVersion(c, salon(), v2).lien?.enAttente?.messageId, 'm2', 'la même version reçue deux fois : un seul conflit');
+  const revenue = recevoirVersion(c, salon(), version('m1', payload([deck([1, 2, 3])])));
+  egal([revenue.note, revenue.lien?.enAttente, etatLien(revenue)], ['ma consigne', undefined, 'modifiee'], 'le message en conflit effacé du salon : plus de conflit, mes modifications restent');
+  const defaite = recevoirVersion({ ...c, note: '' }, salon(), v2);
+  egal([noms(defaite), defaite.lien?.enAttente, etatLien(defaite)], [['1-2-3', '4-5-6'], undefined, 'a-jour'], 'mes modifications défaites : la version en attente remplace la copie');
   const illisible: VersionSalon = { messageId: 'm3', date: 'd', reco: null };
   egal(noms(recevoirVersion(r, salon(), illisible)), ['1-2-3'], 'version illisible : rien ne change');
 }
@@ -133,6 +137,24 @@ export function testRecoDiscordFusion() {
   egal([garderLeMien.name, garderLeMien.decks.map((d) => d.note)], ['Mes défenses', ['note à moi', '']], 'choix « le mien » ; C, retiré au salon et inchangé chez moi, disparaît');
   const lesDeux = appliquerFusion(r2, f2, { nom: 'leur', decks: { [cleA]: 'les-deux' } })!;
   egal([lesDeux.name, lesDeux.decks.map((d) => d.note)], ['Défenses du salon', ['note à moi', 'note du salon', '']], 'choix « les deux » : les deux versions du deck');
+  // Une version retouchée dans la fenêtre de fusion.
+  const retouche = { [cleA]: { mien: { ...deck([1, 2, 3], 'retouché'), counters: [{ monsters: [{ com2usId: null, name: '' }], note: '' }] } } };
+  const textes = { nom: { mien: '  Mon nom retouché ' } };
+  const avecRetouche = appliquerFusion(r2, f2, { nom: 'mien', decks: { [cleA]: 'mien' }, edites: retouche, textes })!;
+  egal([avecRetouche.name, avecRetouche.decks[0].note, avecRetouche.decks[0].counters.length], ['Mon nom retouché', 'retouché', 0], 'la version choisie, telle que retouchée ; une défense laissée vide n\'est pas gardée');
+  const autreCote = appliquerFusion(r2, f2, { nom: 'leur', decks: { [cleA]: 'leur' }, edites: retouche, textes })!;
+  egal([autreCote.name, autreCote.decks[0].note], ['Défenses du salon', 'note du salon'], 'l\'autre version choisie : la retouche du premier côté ne compte pas');
+  egal(appliquerFusion(r2, f2, { nom: 'leur', decks: { [cleA]: 'les-deux' }, edites: retouche })!.decks.map((d) => d.note), ['retouché', 'note du salon', ''], '« les deux » : chacune avec ses retouches');
+  egal([r2.decks[0].note, f2.decks.find((d) => d.cle === cleA)?.mien?.note], ['note à moi', 'note à moi'], 'rien n\'est modifié en place');
+
+  // Ce qu'un conflit demande, dès qu'il est détecté.
+  const datee = (x: Reco, base: string, attente: string): Reco => ({ ...x, lien: { ...x.lien!, base: { ...x.lien!.base, date: base }, enAttente: { ...x.lien!.enAttente!, date: attente } } });
+  const [hier, jour] = ['2026-11-09T10:00:00Z', '2026-11-10T10:00:00Z'];
+  egal(
+    [reglerConflit(datee(r, hier, jour), connus), reglerConflit(datee(r2, hier, jour), connus), reglerConflit(datee(r, jour, hier), connus), reglerConflit(datee(r, jour, jour), connus), reglerConflit(r, connus), reglerConflit(r0, connus)].map((x) => x?.type),
+    ['seule', 'choix', 'choix', 'choix', 'choix', undefined],
+    'rien à choisir : se fusionne seule ; un choix, une version plus ancienne ou sans date lisible : le membre tranche ; pas de conflit : rien'
+  );
 
   // Un deck dont l'équipe change : un deck retiré et un autre ajouté.
   const mien3: Reco = { ...r0, decks: [deck([1, 2, 99]), B, C] };

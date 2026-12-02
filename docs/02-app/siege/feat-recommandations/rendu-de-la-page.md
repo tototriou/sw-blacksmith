@@ -104,6 +104,8 @@ recommandation liée sur l'appareil :
   puis « Publier » — « Fusionner » en conflit. « Publier » est toujours
   affiché, désactivé avec sa raison (à jour, lecture seule, hors connexion).
   Au téléphone, le bouton passe pleine largeur sous le texte.
+- **Le bandeau des conflits**, en tête de page dans toutes les vues et provenances : les
+  recommandations en conflit et « Résoudre le conflit » (ou « les conflits »). Absent sans conflit.
 - **Une recommandation liée ne se supprime pas** : dans son menu « ⋯ »,
   « Supprimer » devient « Détacher de ce salon » (icône de chaîne rompue),
   avec un dialogue ; elle passe dans « Sur cet appareil » et celle du salon
@@ -130,10 +132,12 @@ recommandation liée sur l'appareil :
   dans un nouvel onglet — dans le navigateur du système pour l'application de
   bureau —, « Le guide pas à pas, avec captures », qui mène à la page
   [Bot Discord](../../bot-discord/README.md), le lien vers le Discord de
-  l'app, « Fermer ») ; la fusion (ce qui a passé seul, puis chaque
-  élément à choisir, les deux versions côte à côte à l'ordinateur, l'une sous
-  l'autre au téléphone ; « Appliquer » désactivé tant qu'un choix manque).
-  Une publication refusée parce que le salon a changé ouvre la fusion.
+  l'app, « Fermer ») ; la fusion (chaque élément à choisir d'abord,
+  puis ce qui a passé seul ; les deux versions côte à côte à l'ordinateur, l'une sous
+  l'autre au téléphone ; ✎ choisit une version et l'édite sur place ; « Appliquer »
+  désactivé tant qu'un choix manque).
+  Elle s'ouvre d'elle-même dès qu'un conflit demande un choix
+  ([synchronisation-discord.md](synchronisation-discord.md#un-conflit-se-règle-dès-quil-est-détecté)).
 - **Notifications** : une par lecture des salons, qui regroupe ce qui a
   changé, et rien quand rien n'a changé ; une par publication, refus ou
   panne. Le retour de l'autorisation (`?discord=refus`, `?discord=erreur`,

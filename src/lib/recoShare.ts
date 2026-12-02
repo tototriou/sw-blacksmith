@@ -28,6 +28,7 @@ import { fr, type Dictionnaire } from '../i18n/fr';
 import { NOM_APP } from '../marque';
 import { formatExport, formatReconnu } from './formatsExport';
 import { fiabiliteValide } from './recoDefenses';
+import { tourValide, toursUniques } from './recoOrdre';
 
 const STAT_KEYS = new Set<string>(RECO_STATS.map((s) => s.key));
 const SET_KEYS = new Set<string>(RUNE_SETS.map((s) => s.key));
@@ -321,6 +322,8 @@ export const SOURCE_MAX = 200;
 // `fiabilite` d'une défense visée (`fort_contre`) : même règle, un champ en
 // plus. Une app qui ne le connaît pas lit la défense sans sa note.
 
+// `tour` d'un monstre (l'ordre de tour du deck) : même règle, un champ en plus.
+
 // `contributeurs` : les membres qui ont publié la recommandation dans son salon
 // Discord, écrits par le service. Même règle que `source` : un champ en plus,
 // ignoré par une app qui ne le connaît pas. Un nom vide ou en double est
@@ -388,6 +391,8 @@ function recoToJson(r: Reco) {
                 sets: cleanSetOptions(sl.setOptions, out, '', fr),
                 artefacts: artifactsToJson(sl.artifacts),
                 stats: cleanStats(sl.stats, out, '', fr),
+                // Un monstre sans rang dans l'ordre de tour n'écrit rien.
+                ...(tourValide(sl.tour) !== undefined ? { tour: sl.tour } : {}),
               }
         ),
       })),
@@ -450,6 +455,8 @@ function jsonToSlot(raw: unknown, ctx: Issues, where: string, t: Dictionnaire): 
     stats: cleanStats(o.stats, ctx, where, t),
     setOptions: cleanSetOptions(o.sets, ctx, where, t),
     artifacts: cleanArtifacts(o.artefacts ?? o.artifacts, ctx, where, t),
+    // Ni 1, ni 2, ni 3 : ignoré sans bruit.
+    ...(tourValide(o.tour) !== undefined ? { tour: tourValide(o.tour) } : {}),
   };
 }
 
@@ -476,7 +483,7 @@ function jsonToDeck(raw: unknown, ctx: Issues, where: string, t: Dictionnaire): 
   return {
     name,
     note: cleanText(note, DECK_NOTE_MAX, ctx, label, t),
-    slots: [0, 1, 2].map((i) => jsonToSlot(slots[i], ctx, t.partage.reco.monstre(label, i + 1), t)),
+    slots: toursUniques([0, 1, 2].map((i) => jsonToSlot(slots[i], ctx, t.partage.reco.monstre(label, i + 1), t))),
     counters,
   };
 }

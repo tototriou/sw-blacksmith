@@ -71,6 +71,11 @@ v4 (actuel : v5) […] réexporte-le pour le mettre à jour » — sinon un fich
 ancien circule indéfiniment dans la guilde et personne ne sait qu'un format plus
 riche existe.
 
+Un monstre peut porter `"tour": 1`, `2` ou `3`, son rang dans l'ordre de tour
+([consignes.md](consignes.md#lordre-de-tour)). **Un champ en plus, pas une version de plus** : une
+app qui ne le connaît pas l'ignore (et ne le rend pas si elle réexporte ou republie le deck) ; un
+rang invalide ou en double est ignoré sans bruit.
+
 **Import** : **fichier `.json` uniquement**. ⚠️ **Pas de zone de collage** : une
 recommandation se transmet comme une pièce jointe, et un champ de texte libre
 n'apporterait qu'une seconde voie à valider, à expliquer et à maintenir. Un contenu

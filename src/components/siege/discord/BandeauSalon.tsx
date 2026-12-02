@@ -1,4 +1,4 @@
-import { GitMerge, Send } from 'lucide-react';
+import { GitMerge, Send, TriangleAlert } from 'lucide-react';
 import { Bouton } from '../../../ui';
 import { useLangue, useTraduction } from '../../../hooks/useLangue';
 import { formatDateHeure } from '../../../i18n/format';
@@ -46,6 +46,26 @@ export default function BandeauSalon({ reco, connecte, enCours, onPublier, onFus
         <Bouton onClick={onPublier} disabled={!!raison || enCours} title={raison ? t.raisonsPublier[raison] : undefined}
           fond="plein" ton="accent" taille="sm" icone={<Send size={13} />} libelle={t.publier} className="max-lg:w-full max-lg:justify-center" />
       )}
+    </div>
+  );
+}
+
+// Les recommandations en conflit, EN TÊTE de la page, quelles que soient la vue et la
+// provenance : une fenêtre de fusion fermée se rouvre d'ici. Rien sans conflit.
+export function BandeauConflits({ recos, onResoudre }: { recos: Reco[]; onResoudre: () => void }) {
+  const t = useTraduction().recosDiscord;
+  const conflits = recos.filter((r) => r.lien?.enAttente);
+  if (!conflits.length) return null;
+  return (
+    <div className="mt-3 flex flex-col gap-2 rounded-xl border border-bad/40 bg-bad-soft px-3 py-2.5 text-sm lg:flex-row lg:items-center lg:gap-3" data-bandeau-conflits>
+      <div className="flex min-w-0 items-start gap-2 lg:flex-1">
+        <TriangleAlert size={16} className="mt-0.5 flex-none text-bad" aria-hidden />
+        <p className="min-w-0 text-ink">
+          <b>{t.conflits.titre(conflits.length)}</b>{' '}
+          <span className="text-ink-dim">{conflits.map((r) => `${r.name ? `${r.name} ` : ''}(#${r.lien!.nomSalon})`).join(', ')}</span>
+        </p>
+      </div>
+      <Bouton onClick={onResoudre} fond="plein" ton="accent" icone={<GitMerge size={14} />} libelle={t.conflits.resoudre(conflits.length)} className="max-lg:w-full max-lg:justify-center" />
     </div>
   );
 }

@@ -40,7 +40,7 @@ import { DeckMatch, FaultCause, RecoMatch, SlotMatch, deckFaults, fmtStat, slotF
 import { DeckHit, RecoHit } from '../../lib/recoSearch';
 import { fiabiliteValide, parFiabilite } from '../../lib/recoDefenses';
 import { decksModifies } from '../../lib/recoModifies';
-import { Bouton, BoutonIcone, Champ, Flottant, Menu, Selecteur, ZoneCliquable, useNotifier } from '../../ui';
+import { Bouton, BoutonIcone, Champ, Flottant, Menu, Segmented, Selecteur, ZoneCliquable, useNotifier } from '../../ui';
 import type { ElementMenu } from '../../ui';
 import { NOTE_MAX, DECK_NOTE_MAX, COUNTER_NOTE_MAX } from '../../lib/recoShare';
 import AjoutCounter, { type EquipeChoix } from './AjoutCounter';
@@ -63,6 +63,8 @@ import {
   INTANGIBLE_SET,
   MAX_SET_PIECES,
 } from '../../lib/effects';
+import { TOURS, ordreDeTour } from '../../lib/recoOrdre';
+import type { GestesDeck } from '../../hooks/useGestesDeck';
 import { UseRecoState } from '../../hooks/useSiegeRecos';
 import { useTraduction } from '../../hooks/useLangue';
 import type { EtatAffiche } from '../../lib/provenancesRecos';
@@ -279,6 +281,18 @@ export default function RecoCard({
     setAvantDeck(d && editingDeck != null ? { index: editingDeck, contenu: contenuDeck(d) } : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editingDeck]);
+
+  // ⚠️ Une version reçue, fusionnée ou publiée remplace les decks : ce qu'on avait mémorisé
+  // ne désigne plus les mêmes, « Annuler » y recopierait le contenu d'un autre.
+  const version = reco.lien?.base.messageId;
+  const versionAvant = useRef(version);
+  useEffect(() => {
+    if (versionAvant.current === version) return;
+    versionAvant.current = version;
+    setEditingDeck(null);
+    setAvantReco(editing ? metaReco(reco) : null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [version]);
 
   const deckEnCours = avantDeck ? reco.decks[avantDeck.index] : undefined;
   const deckModifie = !!avantDeck && !!deckEnCours && !memeContenu(contenuDeck(deckEnCours), avantDeck.contenu);
@@ -1530,7 +1544,10 @@ export function DeckBlock({
               const m = sl.com2usId != null ? monsterByCom2us.get(sl.com2usId) ?? null : null;
               return (
                 <span key={i} className="flex flex-none items-center pr-1" title={m?.name ?? sl.name ?? undefined}>
-                  <MiniMonster monster={m} fallback={sl.name} size={34} lead={i === 0 ? leaderLead : null} />
+                  <span className="relative flex">
+                    <MiniMonster monster={m} fallback={sl.name} size={34} lead={i === 0 ? leaderLead : null} />
+                    {sl.tour !== undefined && <PastilleTour tour={sl.tour} />}
+                  </span>
                 </span>
               );
             })}
@@ -1686,7 +1703,7 @@ export function DetailDeck({ reco, deck, deckIndex, monsters, monsterByCom2us, m
   match: DeckMatch | null;
   editing: boolean;
   hit: DeckHit | null;
-  recos: UseRecoState;
+  recos: GestesDeck;
 }) {
   const textes = useTraduction();
   const cr = textes.carteReco;
@@ -1724,6 +1741,8 @@ export function DetailDeck({ reco, deck, deckIndex, monsters, monsterByCom2us, m
       ) : (
         deck.note && <NoteBlock text={deck.note} label={cr.consignesDeck} compact />
       )}
+
+      {!editing && <OrdreDeTour deck={deck} monsterByCom2us={monsterByCom2us} />}
 
       <div className="grid grid-cols-1 gap-2.5 @2xl:grid-cols-3">
         {deck.slots.map((slot, idx) => {
@@ -1816,6 +1835,10 @@ export function DetailDeck({ reco, deck, deckIndex, monsters, monsterByCom2us, m
                     )}
                   </div>
 
+                  {editing && (
+                    <ChoixTour tour={slot.tour} onChange={(t) => recos.setSlotTour(reco.id, deckIndex, idx, t)} />
+                  )}
+
                   {/* Sets de runes recommandés. ⚠️ Chaque partie de la fiche
                       porte son titre (Runes, Stats, Artéfacts) : un filet seul
                       ne disait pas ce qu'on lisait. */}
@@ -1906,6 +1929,64 @@ export function DetailDeck({ reco, deck, deckIndex, monsters, monsterByCom2us, m
   );
 }
 
+// Le rang d'un monstre dans l'ordre de tour, sur son portrait. En BAS à droite : le lead et
+// l'élément tiennent les coins du haut.
+function PastilleTour({ tour }: { tour: number }) {
+  const cr = useTraduction().carteReco;
+  return (
+    <span
+      title={cr.tour(tour)}
+      className="absolute -bottom-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full border border-border bg-panel2 px-0.5 font-mono text-micro font-bold text-ink"
+      data-pastille="tour"
+    >
+      {tour}
+    </span>
+  );
+}
+
+// L'ordre de tour d'un deck ouvert, en lecture : du premier à jouer au dernier. Rien si
+// l'auteur ne l'a pas dit. Comme une consigne, il ne porte aucun verdict.
+function OrdreDeTour({ deck, monsterByCom2us }: { deck: RecoDeck; monsterByCom2us: Map<number, Monster> }) {
+  const cr = useTraduction().carteReco;
+  const ordre = ordreDeTour(deck.slots);
+  if (!ordre.length) return null;
+  return (
+    <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1" data-ordre-tour>
+      <span className="label">{cr.ordreTour}</span>
+      <ol className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        {ordre.map(({ idx, tour }) => {
+          const slot = deck.slots[idx];
+          const m = slot.com2usId != null ? monsterByCom2us.get(slot.com2usId) ?? null : null;
+          return (
+            <li key={idx} className="flex min-w-0 items-center gap-1.5 text-xs text-ink">
+              <span className="font-mono font-bold tabular-nums">{tour}</span>
+              <MiniMonster monster={m} fallback={slot.name} size={24} />
+              <span className="truncate">{m?.name ?? slot.name}</span>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
+// Le choix du rang d'un monstre. ⚠️ Un rang déjà pris s'échange (`poserTour`) : jamais deux
+// monstres au même. Exporté pour les tests de rendu.
+export function ChoixTour({ tour, onChange }: { tour: number | undefined; onChange: (tour: number | null) => void }) {
+  const cr = useTraduction().carteReco;
+  return (
+    <div className="mt-2 border-t border-border/50 pt-2" role="group" aria-label={cr.ordreTour} data-choix-tour>
+      <span className="label mb-1 block">{cr.ordreTour}</span>
+      <Segmented<string>
+        size="lg"
+        value={String(tour ?? 0)}
+        onChange={(v) => onChange(v === '0' ? null : Number(v))}
+        options={[{ key: '0', label: '—', hint: cr.sansTour }, ...TOURS.map((t) => ({ key: String(t), label: String(t), hint: cr.tour(t) }))]}
+      />
+    </div>
+  );
+}
+
 // « Fort contre » — les défenses adverses face auxquelles ce deck fonctionne.
 //
 // ⚠️ **Purement informatif : rien n'est confronté au compte.** L'app ne connaît
@@ -1929,7 +2010,7 @@ function CounterBlock({
   deckIndex: number;
   monsters: Monster[];
   monsterByCom2us: Map<number, Monster>;
-  recos: UseRecoState;
+  recos: GestesDeck;
   // Index des défenses qui contiennent le monstre cherché.
   hitCounters: number[];
 }) {
@@ -2133,7 +2214,7 @@ function CounterRow({
   counterIndex: number;
   monsters: Monster[];
   monsterByCom2us: Map<number, Monster>;
-  recos: UseRecoState;
+  recos: GestesDeck;
   editing: boolean;
   onToggleEdit: () => void; // ouvre/ferme l'édition de CETTE défense
   trouve: boolean; // contient le monstre cherché
@@ -2604,7 +2685,7 @@ export function StatEditor({
 
 // Saisie d'une consigne : multi-lignes, avec compteur de caractères (le texte
 // voyage dans le code partagé, d'où une longueur bornée).
-function NoteEditor({
+export function NoteEditor({
   value,
   onChange,
   label,
