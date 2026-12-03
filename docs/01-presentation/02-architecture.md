@@ -330,6 +330,7 @@ imposé + sort de chacun) dans le même moteur. Tout est testé dans `tests/spee
 | `Onglets.tsx` | de **vrais onglets** côte à côte au-dessus d'un contenu, un seul ouvert, fondu dans la ligne de base ; clavier ← → |
 | `ZoneCliquable.tsx` | une **surface** rendue cliquable (ligne dépliante, poignée) |
 | `Champ.tsx` / `NumberField.tsx` | saisie texte / numérique (⚠️ jamais `type="number"`) |
+| `ZoneTexte.tsx` | saisie sur **plusieurs lignes**, trimée à la sortie comme `Champ` |
 | `Selecteur.tsx` | liste déroulante |
 | `SelecteurMultiple.tsx` | liste à **choix multiples** : fermée, le résumé des choix ; ouverte, une `Case` par option dans un flottant |
 | `Case.tsx` / `Interrupteur.tsx` | à cocher / à glissière |

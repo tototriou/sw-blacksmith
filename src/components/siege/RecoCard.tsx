@@ -40,7 +40,7 @@ import { DeckMatch, FaultCause, RecoMatch, SlotMatch, deckFaults, fmtStat, slotF
 import { DeckHit, RecoHit } from '../../lib/recoSearch';
 import { fiabiliteValide, parFiabilite } from '../../lib/recoDefenses';
 import { decksModifies } from '../../lib/recoModifies';
-import { Bouton, BoutonIcone, Champ, Flottant, Menu, Segmented, Selecteur, ZoneCliquable, useNotifier } from '../../ui';
+import { Bouton, BoutonIcone, Champ, Flottant, Menu, Segmented, Selecteur, ZoneCliquable, ZoneTexte, useNotifier } from '../../ui';
 import type { ElementMenu } from '../../ui';
 import { NOTE_MAX, DECK_NOTE_MAX, COUNTER_NOTE_MAX } from '../../lib/recoShare';
 import AjoutCounter, { type EquipeChoix } from './AjoutCounter';
@@ -2712,23 +2712,8 @@ export function NoteEditor({
           </span>
         )}
       </div>
-      <textarea
-        value={value}
-        maxLength={max}
-        rows={rows}
-        onChange={(e) => onChange(e.target.value)}
-        // ⚠️ Trim à la SORTIE du champ, jamais à la frappe : trimer pendant
-        // qu'on tape empêcherait d'écrire une espace ou un retour à la ligne.
-        // Les retours à la ligne INTÉRIEURS sont conservés — ils font partie de
-        // la mise en forme voulue par l'auteur (voir NoteBlock).
-        onBlur={(e) => {
-          const t = e.target.value.trim();
-          if (t !== value) onChange(t);
-        }}
-        placeholder={placeholder}
-        className="w-full bg-panel border border-border rounded-lg px-2.5 py-1.5 text-xs text-ink
-                   outline-none focus:border-accent resize-y"
-      />
+      {/* Trimée à la sortie, retours à la ligne intérieurs conservés (voir NoteBlock). */}
+      <ZoneTexte value={value} maxLength={max} rows={rows} onChange={onChange} placeholder={placeholder} />
     </div>
   );
 }
