@@ -377,6 +377,7 @@ import { testCourbeChoix } from './courbe-choix.test';
 import { testUiTableauTri } from './ui-tableau.test';
 import { testRenduMarqueurDev } from './rendu/marqueur-dev.test';
 import { testRenduSiegeEnDirect, testRenduSiegeStatistiques, testRenduSiegeStatistiquesSite, testRenduTelephoneSiegeStatistiques } from './rendu/siege-statistiques.test';
+import { testDiscordCompteRenduMessages, testDiscordCompteRenduRoutes } from './discord-compte-rendu.test';
 import { testRenduAjoutOffenseReco } from './rendu/ajout-offense-reco.test';
 import { testSiegeStatistiquesCarte, testSiegeStatistiquesCodes, testSiegeStatistiquesDebuts, testSiegeStatistiquesDirect, testSiegeStatistiquesEnDirect, testSiegeStatistiquesReconstitue, testSiegeStatistiquesParticipation, testSiegeStatistiquesFiltres, testSiegeStatistiquesEnsemble, testSiegeStatistiquesCumul, testSiegeStatistiquesDefensesCombats, testSiegeStatistiquesTableaux, testSiegeStatistiquesJournaux, testSiegeStatistiquesPlusieurs, testSiegeStatistiquesTroisGuildes, testSiegeStatistiquesMembre, testSiegeStatistiquesAnciensMembres, testSiegeStatistiquesWrGlissant } from './siege-statistiques.test';
 import { testCompteDirect } from './compte-direct.test';
@@ -642,6 +643,8 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testDiscordRouteurBureau', testDiscordRouteurBureau],
   ['testDiscordRouteurSources', testDiscordRouteurSources],
   ['testDiscordRouteurSalonEtPublication', testDiscordRouteurSalonEtPublication],
+  ['testDiscordCompteRenduMessages', testDiscordCompteRenduMessages],
+  ['testDiscordCompteRenduRoutes', testDiscordCompteRenduRoutes],
   ['testDiscordRouteurToutEtLimites', testDiscordRouteurToutEtLimites],
   ['testCaptureImage', testCaptureImage],
   ['testCapturePortraits', testCapturePortraits],

@@ -38,6 +38,13 @@ Dans Discord : **Modifier le salon › Permissions › Permissions avancées**, 
 Aucun autre droit n'est nécessaire. Un droit manquant se voit dans l'app : sans les deux premiers,
 le salon n'apparaît pas ; sans les deux derniers, la publication échoue.
 
+### Un salon pour les comptes rendus de siège
+
+Un compte rendu de siège (Siège › Statistiques, [statistiques.md](../statistiques.md)) se
+publie dans **n'importe quel salon de texte** où le membre écrit, sans nom imposé. Le bot y a
+besoin des **mêmes quatre droits** : il y poste une image par attaque. La modération est celle de
+Discord : on ne publie que là où l'on peut écrire.
+
 ## 4. Réserver le salon aux recommandations
 
 Chaque publication de l'app est un nouveau message du bot, qui porte le fichier de la

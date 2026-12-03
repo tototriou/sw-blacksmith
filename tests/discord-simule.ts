@@ -27,9 +27,20 @@ export interface Poste {
   charge: { attachments: { id: number; filename: string; description?: string }[]; allowed_mentions?: { parse: string[] }; content?: string };
 }
 
+// Un message de composants (compte rendu de siège) reçu par le faux Discord : sa
+// charge, et ses images, par nom de fichier.
+export interface PosteComposants {
+  salon: string;
+  charge: { flags: number; components: { type: number; content?: string; items?: { media: { url: string } }[] }[]; attachments: { id: number; filename: string }[]; allowed_mentions?: { parse: string[] } };
+  images: Record<string, Uint8Array>;
+}
+
 export interface Monde {
   roles: Role[];
-  salons: { id: string; name: string; type: number; permission_overwrites?: Salon['permission_overwrites'] }[];
+  salons: { id: string; name: string; type: number; position?: number; permission_overwrites?: Salon['permission_overwrites'] }[];
+  // Les portraits SWARFARM servis, par adresse.
+  images?: Record<string, Uint8Array>;
+  composants?: PosteComposants[];
   membres: Record<string, { roles: string[]; nick?: string | null; user: { id: string; username: string; global_name?: string | null } }>;
   messages: Record<string, MessageDiscord[]>;
   pieces: Record<string, string>;
@@ -97,6 +108,7 @@ export function simulateur(w: Monde) {
     w.appels.push(`${methode} ${url.replace(API, '')}`);
     const r = (corps: unknown, statut = 200) => new Response(JSON.stringify(corps), { status: statut });
     if (url in w.pieces) return new Response(w.pieces[url]);
+    if (url.startsWith('https://swarfarm.com/')) return w.images?.[url] ? new Response(new Uint8Array(w.images[url])) : new Response('', { status: 404 });
     const chemin = url.replace(API, '');
     if (chemin === '/oauth2/token') {
       const p = init.body as URLSearchParams;
@@ -121,6 +133,18 @@ export function simulateur(w: Monde) {
     if (msgs && methode === 'GET') return r(w.messages[msgs[1]] ?? []);
     if (msgs && methode === 'POST') {
       const fd = init.body as FormData;
+      const composants = JSON.parse(String(fd.get('payload_json'))) as PosteComposants['charge'];
+      // Un message de composants : un compte rendu de siège, gardé à part.
+      if (composants.flags) {
+        const images: Record<string, Uint8Array> = {};
+        for (const a of composants.attachments) {
+          const f = fd.get(`files[${a.id}]`) as File;
+          images[f.name] = new Uint8Array(await f.arrayBuffer());
+        }
+        (w.composants ??= []).push({ salon: msgs[1], charge: composants, images });
+        const id = String(++n);
+        return r({ id, timestamp: `t${id}` });
+      }
       const texte = await (fd.get('files[0]') as Blob).text();
       const id = String(++n);
       const charge = JSON.parse(String(fd.get('payload_json'))) as Poste['charge'];

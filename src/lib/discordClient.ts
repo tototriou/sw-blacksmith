@@ -100,6 +100,47 @@ export async function publier(recuperer: Recuperer, salonId: string, base: strin
   return { type: 'indisponible' };
 }
 
+// Le compte rendu de siège d'un membre (docs/02-app/siege/statistiques.md) : les
+// salons où il peut partir, et sa publication par le bot.
+export interface SalonEcriture { id: string; nom: string }
+export interface ServeurEcriture { id: string; nom: string; icone: string | null; salons: SalonEcriture[] }
+
+export async function lireSalonsEcriture(recuperer: Recuperer): Promise<Reponse<ServeurEcriture[]>> {
+  const r = await appeler<{ serveurs: ServeurEcriture[] }>(recuperer, '/salons-ecriture');
+  return r.ok ? { ok: true, valeur: r.valeur.serveurs } : { ok: false, echec: r.echec };
+}
+
+// Ce que la page envoie : des noms de portraits SWARFARM et du texte, que le
+// service valide et met en forme lui-même.
+export interface CompteRenduEnvoye {
+  joueur: string;
+  siege: string;
+  synthese: string;
+  attaques: { attaque: (string | null)[]; defense: (string | null)[]; note: string }[];
+}
+
+export type ResultatCompteRendu =
+  | { type: 'publie'; lien: string; salon: string; messages: number }
+  | { type: 'refuse' }
+  | { type: 'bot-sans-droit' }
+  | { type: 'invalide' }
+  | { type: 'non-connecte' }
+  | { type: 'limite' }
+  | { type: 'indisponible' };
+
+export async function publierCompteRendu(recuperer: Recuperer, salonId: string, compteRendu: CompteRenduEnvoye): Promise<ResultatCompteRendu> {
+  const r = await appeler<{ lien: string; salon: string; messages: string[] }>(recuperer, '/compte-rendu', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ salon: salonId, compteRendu }),
+  });
+  if (r.ok) return { type: 'publie', lien: r.valeur.lien, salon: r.valeur.salon, messages: r.valeur.messages.length };
+  if (r.statut === 400 || r.statut === 413) return { type: 'invalide' };
+  if (r.statut === 503 && (r.corps as { erreur?: string } | null)?.erreur === 'bot-sans-droit') return { type: 'bot-sans-droit' };
+  if (r.echec === 'non-connecte' || r.echec === 'refuse' || r.echec === 'limite') return { type: r.echec };
+  return { type: 'indisponible' };
+}
+
 export async function deconnecter(recuperer: Recuperer): Promise<void> {
   await appeler(recuperer, '/deconnexion', { method: 'POST' });
 }
