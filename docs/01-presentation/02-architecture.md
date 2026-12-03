@@ -178,7 +178,8 @@ et `SiegeVueMembre.tsx` pour un membre, leurs pièces de graphe `SiegeGraphes.ts
 guildes d'un siège `SiegeComparatif.tsx`, l'onglet « Carte » `SiegeEnDirect.tsx` (la carte
 `SiegeCarte.tsx`, la frise `SiegeFrise.tsx`, le journal `SiegeJournal.tsx` ; une tour et un joueur :
 `SiegeTour.tsx` ; un combat, ici et dans le détail : `SiegeCombat.tsx`), l'ajout d'un combat gagné à une recommandation
-`AjoutOffenseReco.tsx`), `SiegeTeam.tsx`,
+`AjoutOffenseReco.tsx`, le compte rendu d'un membre `SiegeCompteRendu.tsx` — hook
+`useComptesRendusSiege`, lib `compteRenduSiege`), `SiegeTeam.tsx`,
 `RecoBoard.tsx` (recommandations : la page et ses deux vues), `VoletDefenses.tsx` (la vue Défenses),
 `ListeRecos.tsx` (la liste de la vue Decks), `RecoCard.tsx` (le volet d'une recommandation, la ligne
 d'un deck), `AjoutCounter.tsx` (« + Ajouter un counter » : capture, mes decks et équipes, deck

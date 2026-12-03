@@ -206,7 +206,8 @@ tant qu'elle est ouverte. Pas de panneau « Options » : aucune action de page (
       plus dures à battre pour lui** (`defensesQuiBattentLeMembre` : celles contre lesquelles il a
       perdu le plus d'attaques). Sur le siège relevé, le type de tour est connu
       pour toutes les attaques de la guilde.
-    - **Membre › Détail** : ses attaques, puis ses défenses.
+    - **Membre › Détail** : ses attaques, puis ses défenses. Au titre de ses attaques, le bouton
+      **« Compte rendu »** (« Le compte rendu d'un membre »).
   - **Les combats du détail, siège par siège** (`combatsParSiege`, des deux angles) : sur « Tous
     les sièges », un groupe par siège, du plus récent au plus ancien, sous sa date, ses
     adversaires et son bilan ; sur un siège seul, ses combats sans en-tête. Un siège sans combat
@@ -324,6 +325,58 @@ tant qu'elle est ouverte. Pas de panneau « Options » : aucune action de page (
   largeur laissait tout son milieu vide. Les chiffres des cartes sont abrégés (« 10 att. », « 9 V »,
   « 1 D ») ; le texte entier est dans l'infobulle. Un seul rendu pour les deux formats, vérifié aux
   deux ([tests/rendu/siege-statistiques.test.tsx](tests/rendu/siege-statistiques.test.tsx)).
+
+## Le compte rendu d'un membre
+
+Le bouton **« Compte rendu »**, au titre des attaques de **Membre › Détail**, ouvre une fenêtre
+([SiegeCompteRendu.tsx](src/components/siege/SiegeCompteRendu.tsx), calcul dans
+[compteRenduSiege.ts](src/lib/compteRenduSiege.ts)) : après un siège, écrire ce qu'on retient du
+siège d'un membre, pour le lui transmettre. Pas de vue de plus (choix de l'utilisateur) : le compte
+rendu part des attaques qu'on vient de relire.
+
+- ⚠️ **N'importe qui écrit** (décision de l'utilisateur) : un officier sur un membre, un membre
+  sur lui-même. Les notes restent sur l'appareil de celui qui les écrit.
+- **Une synthèse** en tête (1 500 caractères au plus, `SYNTHESE_MAX`), puis **chacune de ses
+  attaques**, dans l'ordre où il les a jouées (`attaquesDuCompteRendu`) : la carte du combat, et
+  une note dessous (1 000 caractères, `NOTE_MAX`). Les textes sont des `ZoneTexte`, trimés à la
+  sortie du champ.
+- **Un siège choisi** : sur « Tous les sièges », le bouton reste affiché, désactivé, et dit
+  pourquoi. La fenêtre, hors du flux, laisse le détail à sa page ; le siège en sous-titre, croix de
+  fermeture.
+- ⚠️ **Une fenêtre en deux temps** (décision de l'utilisateur), le bouton principal du pied à la
+  même place dans les deux :
+  1. **Écrire** (« Compte rendu · <joueur> ») : la synthèse et les notes. Pied : « Fermer »,
+     « Publier… » — désactivé, avec sa raison, s'il n'y a ni synthèse ni attaque.
+  2. **Publier** (« Publier · <joueur> ») : où publier, sur Discord — le **serveur** et le
+     **salon**, parmi les salons de texte où le membre et le bot écrivent (`salonsEcriture` de
+     `useDiscord`, route `salons-ecriture`), le dernier choisi retenu le temps de la session ;
+     puis l'**aperçu** de ce que le bot postera : l'en-tête, la synthèse, et pour chaque attaque
+     les deux équipes puis la note. Pied : « Retour », « Publier ».
+  - ⚠️ **Pas connecté à Discord : on se connecte DANS la fenêtre** (demande de l'utilisateur :
+    ne pas quitter le compte rendu en cours). Une zone à hauteur réservée le dit, avec ce que
+    Discord donnera à l'app ; « Se connecter à Discord » ouvre le navigateur du système
+    (`connecter` de `useDiscord`), puis la même zone reçoit le code affiché par le site (le corps
+    du dialogue de la page Recommandations, `CorpsCodeBureau`), « Se connecter » ou « Annuler ».
+    Connecté, les salons se lisent. Jamais un lien vers la page Recommandations. Une connexion
+    expirée pendant la publication ramène à ce bouton, les notes en place. Aucun salon où
+    écrire : c'est dit, avec les droits que le bot doit avoir.
+  - **L'issue** : « Publié dans #salon » (en combien de messages) et « Ouvrir dans Discord » ;
+    sinon la raison (pas le droit d'écrire, le bot sans droit de joindre des fichiers, Discord qui
+    limite ou injoignable, connexion expirée — Discord s'éteint alors, comme ailleurs).
+  - **La dernière publication est retenue** avec le compte rendu (date, salon, lien) et rappelée
+    à la fois suivante : publier à nouveau poste de nouveaux messages, sans toucher aux anciens.
+  - **Ce qui part** (`compteRenduAPublier`) : le nom du joueur et le siège tels que la page les
+    affiche, la synthèse, et pour chaque attaque les noms de fichier SWARFARM des six portraits
+    (`fichierPortrait` ; un monstre hors des données, ou un journal jamais ouvert : inconnu) et
+    la note. Le message, son image et son découpage se font sur le service
+    ([service-discord.md](feat-recommandations/service-discord.md) § « Compte rendu de siège »).
+- **Une note reste attachée à son combat** (`cleAttaque`) : son heure, l'attaquant et le
+  défenseur — ni la base ni les monstres, qu'un journal ouvert plus tard complète.
+- **Conservée comme le reste du travail** (`useComptesRendusSiege`, clé
+  `swblacksmith-siege-comptes-rendus-v1`, par `saveLocal`), seulement si le joueur garde ses
+  données, et dans une session de l'application de bureau. Relue avec méfiance
+  (`lireComptesRendus`) : une entrée qui n'a pas la forme attendue est écartée, un texte trop long
+  coupé. Un compte rendu vidé disparaît du stockage.
 
 ## Les données
 

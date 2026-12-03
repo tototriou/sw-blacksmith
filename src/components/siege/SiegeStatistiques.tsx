@@ -15,7 +15,7 @@
 // page dit pourquoi (`manquesDuSiege`, « monstres non vus en jeu »).
 
 import { ReactNode, memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { UserMinus } from 'lucide-react';
+import { NotebookPen, UserMinus } from 'lucide-react';
 import { useLangue, useTraduction } from '../../hooks/useLangue';
 import { useSiegesSwex } from '../../hooks/useSiegesSwex';
 import { useDiscord } from '../../hooks/useDiscord';
@@ -65,6 +65,7 @@ import SiegeEnDirect from './SiegeEnDirect';
 import { NomJoueur } from './SiegeTour';
 import SiegeVueEnsemble from './SiegeVueEnsemble';
 import SiegeVueMembre from './SiegeVueMembre';
+import FenetreCompteRendu from './SiegeCompteRendu';
 import Pager from '../account/Pager';
 import SiegeComparatif from './SiegeComparatif';
 import { Bouton, Jeton, Segmented, Selecteur, ZoneCliquable } from '../../ui';
@@ -160,6 +161,8 @@ export function Releves({
     }
     setVue(v);
   };
+  // Le compte rendu du membre, dans une fenêtre ouverte depuis ses attaques.
+  const [compteRenduOuvert, setCompteRenduOuvert] = useState(false);
   useEffect(() => {
     if (siegeChoisi.matchId !== matchId) setMatchId(siegeChoisi.matchId);
   }, [siegeChoisi.matchId, matchId]);
@@ -374,12 +377,37 @@ export function Releves({
         detail && (
           <>
             <Combats key={clePages} titre={s.attaquesTitre} groupes={detail.combats} plusieurs={tous} libelleSiege={libelleSiege}
-              guildes={guildesConnues} parCom2us={parCom2us} filtre={affiche.filtre} vide={s.aucuneAttaque} onAjouterReco={setCombatAjout} />
+              guildes={guildesConnues} parCom2us={parCom2us} filtre={affiche.filtre} vide={s.aucuneAttaque} onAjouterReco={setCombatAjout}
+              action={
+                // ⚠️ Toujours affiché : sur « Tous les sièges », désactivé avec sa raison —
+                // un compte rendu parle d'un siège.
+                <Bouton
+                  taille="sm"
+                  icone={<NotebookPen size={14} aria-hidden="true" />}
+                  libelle={s.compteRendu.bouton}
+                  title={tous ? s.compteRendu.unSiege : s.compteRendu.boutonAide}
+                  disabled={tous}
+                  onClick={() => setCompteRenduOuvert(true)}
+                />
+              }
+            />
             <Defenses key={`d-${clePages}`} titre={s.defensesTitre} siege={siege} defenses={detail.defenses} guildes={guildesConnues} parCom2us={parCom2us} filtre={affiche.filtre} />
           </>
         )
       )}
       </div>
+      {compteRenduOuvert && !tous && affiche.angle === 'membre' && (
+        <FenetreCompteRendu
+          siege={siege}
+          joueur={affiche.joueur}
+          maGuilde={maGuilde}
+          guildes={guildesConnues}
+          parCom2us={parCom2us}
+          libelleSiege={libelleSiege}
+          discord={discord}
+          onClose={() => setCompteRenduOuvert(false)}
+        />
+      )}
       {combatAjout && (
         <AjoutOffenseReco ajout={combatAjout} recos={recos} parCom2us={parCom2us} statutDiscord={discord.etat.statut} onClose={() => setCombatAjout(null)} />
       )}
@@ -537,9 +565,12 @@ function Combats({
   vide,
   onAjouterReco,
   avecAttaquant = false,
+  action,
 }: {
   titre: string;
   aide?: string;
+  // Un bouton au bout du titre (le compte rendu d'un membre).
+  action?: ReactNode;
   groupes: CombatsDuSiege[];
   // Plusieurs sièges : un en-tête par siège, et des pages.
   plusieurs: boolean;
@@ -563,6 +594,7 @@ function Combats({
     <section ref={haut} className="scroll-mt-24">
       <div className="mb-1 flex flex-wrap items-center gap-x-3 gap-y-1">
         <h2 className="label text-ink-dim">{titre}</h2>
+        {action}
         <div className="ml-auto">{pager(false)}</div>
       </div>
       {(aide || bilan) && <p className="mb-1.5 text-xs text-ink-dim">{bilan ? `${aide ? `${aide} ` : ''}${bilan}` : aide}</p>}

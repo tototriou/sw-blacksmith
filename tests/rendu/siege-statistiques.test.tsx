@@ -13,7 +13,10 @@ import { fr } from '../../src/i18n/fr';
 import Tableau from '../../src/ui/Tableau';
 import { Legende } from '../../src/components/siege/SiegeGraphes';
 import type { Monster } from '../../src/types';
-import { egal, ok, titre } from '../outils';
+import { cleAttaque } from '../../src/lib/compteRenduSiege';
+import { CorpsCompteRendu, CorpsPublication } from '../../src/components/siege/SiegeCompteRendu';
+import { CLE_COMPTES_RENDUS_SIEGE, useComptesRendusSiege } from '../../src/hooks/useComptesRendusSiege';
+import { egal, faussLocalStorage, ok, titre } from '../outils';
 import { auTelephone, boutons, rendre, texteVisible, valeurs } from './outils-rendu';
 
 const s = fr.siegeStats;
@@ -616,6 +619,70 @@ export function testRenduSiegeStatistiques() {
       cartes.indexOf('Allié', grilleAnciens) > grilleAnciens,
     'le détail de la guilde : la carte de l’ancien membre, dans sa propre grille après celle des membres'
   );
+}
+
+// « Compte rendu » : un bouton au titre des attaques d'un membre (Détail), qui ouvre
+// une fenêtre — la synthèse et une note sous chacune de ses attaques, relues de ce
+// qui est gardé.
+export function testRenduSiegeCompteRendu() {
+  titre('rendu · Siège › Statistiques — le compte rendu d’un membre');
+  const c = s.compteRendu;
+  const detail = (siegeDepart: number) => rendre(<Releves recos={RECOS} releves={releves()} monsters={MONSTRES} maintenant={APRES} angleDepart="membre" vueDepart="detail" siegeDepart={siegeDepart} />);
+  const bouton = (html: string) => boutons(html).find((b) => b.texte === c.bouton);
+  ok(bouton(detail(UN))?.desactive === false && bouton(detail(UN))?.title === c.boutonAide, 'le détail d’un membre, un siège choisi : le bouton « Compte rendu »');
+  ok(bouton(detail(TOUS_LES_SIEGES))?.desactive === true && bouton(detail(TOUS_LES_SIEGES))?.title === c.unSiege, '« Tous les sièges » : le bouton reste affiché, désactivé, et dit pourquoi');
+  ok(!bouton(rendre(<Releves recos={RECOS} releves={releves()} monsters={MONSTRES} maintenant={APRES} vueDepart="detail" siegeDepart={UN} />)), 'le détail de la guilde : pas de compte rendu, il parle d’un membre');
+
+  const premiere = siege(true).attaques[0];
+  faussLocalStorage({ [CLE_COMPTES_RENDUS_SIEGE]: JSON.stringify({ [UN]: { [MOI]: { synthese: 'Bon siège dans l’ensemble', notes: { [cleAttaque(premiere)]: 'Belle victoire en tour 5★' } } } }) });
+  const corps = (format: string, rendu: () => string) => {
+    const html = rendu();
+    const zones = (html.match(/<textarea/g) ?? []).length;
+    ok(html.includes('data-compte-rendu') && zones === 3, `${format} : la synthèse, puis une note sous chacune des deux attaques (${zones} zones)`);
+    ok(html.includes('Bon siège dans l’ensemble') && html.includes('Belle victoire en tour 5★'), `${format} : ce qui est gardé est relu`);
+    ok(html.indexOf(`data-attaque="${cleAttaque(premiere)}"`) < html.indexOf(`data-attaque="${cleAttaque(siege(true).attaques[1])}"`), `${format} : les attaques dans l’ordre où il les a jouées`);
+  };
+  const Ecrire = () => <CorpsCompteRendu siege={siege(true)} joueur={MOI} maGuilde={10} guildes={new Map()} parCom2us={new Map()} edition={useComptesRendusSiege()} />;
+  corps('ordinateur', () => rendre(<Ecrire />));
+  corps('téléphone', () => auTelephone(() => rendre(<Ecrire />)));
+
+  // Le second temps : où publier, l'aperçu, l'issue.
+  const p = c;
+  const cr = { synthese: 'Bon siège dans l’ensemble', notes: { [cleAttaque(premiere)]: 'Belle victoire en tour 5★' } };
+  const discord = (statut: 'inactif' | 'code' | 'connecte') => ({
+    etat: { statut, utilisateur: null, sources: null, salons: [], luA: null, conservable: true },
+    salonsEcriture: async () => ({ ok: true as const, valeur: [] }),
+    publierCompteRendu: async () => ({ type: 'indisponible' as const }),
+    connecter: () => {},
+    validerCode: async () => 'connecte' as const,
+    annulerCode: () => {},
+  });
+  const SERVEURS = [{ id: 'G1', nom: 'Ma guilde', icone: null, salons: [{ id: '1', nom: 'general' }, { id: '2', nom: 'comptes-rendus' }] }];
+  const publier = (props: Partial<Parameters<typeof CorpsPublication>[0]> = {}) =>
+    rendre(
+      <CorpsPublication siege={siege(true)} joueur={MOI} maGuilde={10} guildes={new Map()} parCom2us={new Map()} nom="Moi-même" siegeLibelle="lun. 17 nov."
+        discord={discord('connecte')} salon="2" onSalon={() => {}} envoi="repos" cr={cr} serveursDepart={SERVEURS} {...props} />
+    );
+  for (const [format, html] of [['ordinateur', publier()], ['téléphone', auTelephone(() => publier())]] as const) {
+    const t = texteVisible(html);
+    ok(html.includes('data-publication-compte-rendu') && t.includes(p.serveur) && t.includes(p.salon) && html.includes('#comptes-rendus'), `${format} : le serveur et le salon où publier`);
+    ok((html.match(/data-apercu-attaque/g) ?? []).length === 2 && t.includes(p.enTete('Moi-même')) && t.includes('Bon siège dans l’ensemble') && t.includes('Belle victoire en tour 5★'),
+      `${format} : l’aperçu — l’en-tête, la synthèse, puis chaque attaque et sa note`);
+    ok(t.includes(p.monstresInconnus), `${format} : une attaque aux monstres inconnus le dit`);
+  }
+  const horsConnexion = publier({ discord: discord('inactif'), serveursDepart: undefined });
+  const seConnecter = boutons(horsConnexion).find((b) => b.texte === fr.recosDiscord.connexion.bouton);
+  ok(texteVisible(horsConnexion).includes(p.horsConnexion) && seConnecter !== undefined && !horsConnexion.includes('href="#/siege/recommandations"'),
+    'pas connecté : « Se connecter à Discord », dans la fenêtre — jamais un lien vers la page Recommandations, qui ferait quitter le compte rendu');
+  const code = publier({ discord: discord('code'), serveursDepart: undefined });
+  ok(code.includes('data-code-discord') && boutons(code).some((b) => b.texte === fr.recosDiscord.codeBureau.valider) && texteVisible(code).includes(fr.recosDiscord.codeBureau.etapes[2]),
+    'la connexion en cours : le code se colle dans la fenêtre');
+  ok(texteVisible(publier({ serveursDepart: [] })).includes(p.aucunSalon), 'aucun salon où écrire : c’est dit');
+  const fait = publier({ envoi: { type: 'publie', lien: 'https://discord.com/channels/1/2/3', salon: 'comptes-rendus', messages: 2 } });
+  ok(texteVisible(fait).includes(p.publie('comptes-rendus', 2)) && fait.includes('href="https://discord.com/channels/1/2/3"'), 'publié : où, en combien de messages, et le lien');
+  ok(texteVisible(publier({ envoi: { type: 'bot-sans-droit' } })).includes(p.erreurs.botSansDroit), 'le bot sans droit : c’est dit');
+  ok(publier({ cr: { ...cr, publie: { date: Date.UTC(2026, 10, 18, 9), salon: 'general', lien: 'https://discord.com/channels/1/2/3' } } }).includes('data-deja-publie'), 'déjà publié : c’est rappelé');
+  faussLocalStorage({});
 }
 
 export function testRenduTelephoneSiegeStatistiques() {
