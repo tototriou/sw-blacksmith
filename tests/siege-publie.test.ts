@@ -64,6 +64,12 @@ const attaque = (connue: boolean): AttaqueSiege => ({
   monstres: connue ? { attaque: [1, 2, 3], defense: [4, 5, 6] } : null, points: null, tour: null,
 });
 const avec = (f: FichierSiege, o: Partial<SiegeReleve>, plus: Partial<FichierSiege> = {}): FichierSiege => ({ ...f, ...plus, siege: { ...f.siege, ...o } });
+// Le fichier d'un siège valide, de `combats` combats aux monstres connus : pour
+// les tests du service (tests/discord-sieges.test.ts).
+export function fichierDeTest(combats = 1, matchId = 70): FichierSiege {
+  const r = releves();
+  return avec(fichierDuSiege(r, r.sieges[0]), { matchId, attaques: [...Array(combats)].map(() => attaque(true)) });
+}
 
 export function testSiegePublie() {
   titre('siège — le fichier publié sur Discord');

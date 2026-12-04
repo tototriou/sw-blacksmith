@@ -39,7 +39,11 @@ code (`erreur`), que la page traduit.
 | `POST publier` | Corps `{ salon, base, contenu }` : `base` est la version sur laquelle le membre a travaillé (`null` s'il n'en connaissait aucune), `contenu` le fichier JSON d'une recommandation. Voir « Publier ». |
 | `GET salons-ecriture` | Pour le compte rendu de siège : les serveurs communs au membre et au bot, et dans chacun les salons de **texte** (texte, annonces), dans l'ordre du serveur, où le membre écrit et où le bot écrit et intègre des liens — sans préfixe de nom. Voir « Compte rendu de siège ». |
 | `POST compte-rendu` | Corps `{ salon, compteRendu }` : le bot poste le compte rendu de siège d'un membre. Voir « Compte rendu de siège ». |
+| `GET sieges` | Les salons `blacksmith-siege…` que le bot et le membre peuvent lire (avec `ecrire`), et dans chacun l'index de ses sièges : le plus complet de chaque match. Voir « Sièges ». |
+| `GET siege?salon=&message=` | Le fichier d'un siège, relu par le validateur ; 403 sans droit de lire, 404 si le message n'est pas un siège du bot. |
+| `POST publier-siege` | Corps `{ salon, fichier }` : le bot poste le siège s'il est plus complet que celui du salon, et supprime l'ancien. Voir « Sièges ». |
 | `GET brut?salon=&sig=` | Lecture interne d'un salon, signée, mise en cache par le CDN (voir « Cache »). |
+| `GET index-sieges?salon=&sig=`, `GET fichier-siege?salon=&message=&sig=` | Lectures internes de l'index et d'un fichier de siège, signées, mises en cache par le CDN (voir « Cache »). |
 | `GET salons-serveur?serveur=&sig=` | Lecture interne de la liste des salons d'un serveur, signée, mise en cache par le CDN (voir « Cache »). |
 
 Une erreur `429` de Discord au-delà de l'attente tolérée répond `503 { erreur: 'limite' }` :
@@ -160,6 +164,41 @@ Le compte rendu d'un membre, écrit dans Siège › Statistiques
   d'écrire, ou un salon qui n'est pas de texte ; 503 `bot-sans-droit` quand le bot ne peut pas
   intégrer de liens.
 
+## Sièges
+
+Les sièges relevés par le plugin SWEX, publiés pour les membres qui ne l'ont pas
+([statistiques.md](../statistiques.md) § « Les sièges sur Discord » ; le fichier :
+[siegePublie.ts](../../../../src/lib/siegePublie.ts) ; l'index :
+[siegeSalon.ts](../../../../api/_source/service/siegeSalon.ts)).
+
+- **Les salons `blacksmith-siege…`**, comme ceux des recommandations : mêmes droits pour lire (le
+  membre ET le bot) et pour publier (le membre écrit ; le bot envoie et joint des fichiers, sinon
+  503 `bot-sans-droit`).
+- ⚠️ **Un seul message du bot par siège** (décision de l'utilisateur) : les messages du bot d'un
+  salon sont tout l'historique de ses sièges. **Seuls les messages du bot comptent** : un fichier
+  déposé à la main n'est pas un siège.
+- ⚠️ **L'index est dans le NOM du fichier** (`siege-<match>-<début>-<combats>-<connus>-<suivi>.json`),
+  écrit par le service à partir du fichier validé : il se dresse sans rien télécharger, et aucun
+  texte d'un membre (pseudo, contenu) n'y entre. Les messages se lisent par pages de 100, **500 au
+  plus** (`PAGES_MAX`). Si deux messages portent le même siège (deux publications croisées), le plus
+  complet est retenu ; à égalité, le plus récent.
+- **Publier** (`publier-siege`) :
+  1. le fichier est relu par le validateur complet (`lireFichierSiege`), 400 sinon ; le corps fait
+     4,2 Mo au plus (413) ;
+  2. l'index est relu **en direct**, jamais par le cache. Le siège publié est-il plus complet que
+     celui du salon (`comparerCompletude` : combats, combats aux monstres connus, temps de carte
+     suivi) ? Sinon, 409 `{ erreur: 'moins-complet', publie }` et rien n'est posté ;
+  3. le bot poste le **fichier relu**, jamais le texte reçu (un champ inconnu ne part pas), avec
+     « Siège publié par @membre » — ou « complété par » quand il en remplace un — dans la langue du
+     serveur, sans notifier personne ; la description du fichier dit quel membre a publié ;
+  4. il **supprime ses anciens messages de ce siège** : ce sont les siens, aucun droit de plus. Un
+     échec n'annule pas la publication (la lecture retient de toute façon le plus complet).
+
+  Réponse 201 `{ siege, remplaces, lien, salon }`.
+- **Lire** : `sieges` donne l'index de chaque salon, `siege` chaque fichier, relu par le validateur
+  ; la page les télécharge un à un (120 à 360 Ko chacun : une saison dans une seule réponse
+  approcherait les 4,5 Mo de Vercel).
+
 ## Session
 
 Un cookie `HttpOnly`, `SameSite=Lax`, `Secure` hors du local, limité à
@@ -219,6 +258,10 @@ L'app n'a ni cookie ni origine web
   découverte des salons (`tout`, `sources`) la lit. L'accès à un salon précis
   (lecture, publication) lit le salon seul (`/channels/{id}`, limite large),
   jamais cette liste.
+- **Sièges** : l'index d'un salon passe par l'adresse interne signée `index-sieges`, gardée
+  **15 s** comme une recommandation ; le fichier d'un siège par `fichier-siege`, gardée **une
+  heure** — un fichier publié ne change jamais, son message est remplacé. Les droits du membre sont
+  vérifiés avant. La publication relit l'index en direct.
 - **Droits** : le serveur (rôles, propriétaire), le bot et chaque membre
   restent **30 s** en mémoire de l'instance. Un échec n'est pas gardé.
   L'identifiant du bot se tire de son jeton, sans appel.

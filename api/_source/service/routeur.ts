@@ -14,6 +14,8 @@ import type { Monster } from '../../../src/types';
 import type { Emojis } from '../speedtune/emojis';
 import { encadresCompteRendu, lireCompteRendu } from './compteRendu';
 import { candidats, descriptionPublication, lireVersion, messagePublication, nomDeFichier, nomDuMembre, preparerPublication, sourceDuSalon, TAILLE_MAX, type MessageDiscord } from './recoSalon';
+import { entreesSieges, lireNomFichierSiege, meilleursSieges, messageSiege, nomFichierSiege, PAGES_MAX, PREFIXE_SALON_SIEGES, type EntreeSiege } from './siegeSalon';
+import { comparerCompletude, completude, lireFichierSiege, TAILLE_MAX_SIEGE, type FichierSiege } from '../../../src/lib/siegePublie';
 import {
   COOKIE_ETAT, COOKIE_SESSION, cookie, cookieEfface, desceller, DUREE_CODE_S, DUREE_ETAT_S, DUREE_SESSION_S, empreinte, ENTETE_SESSION, estCodeBureau,
   estSession, FORME_DEFI, jetonPorteur, lireCookies, sceller, signer, verifierSignature, type Cle, type CodeBureau, type Session,
@@ -34,6 +36,9 @@ export const retourPage = (parametre: string, valeur: string) => `/?${parametre}
 const DUREE_CACHE_MS = 30_000; // droits, rôles et salons d'un serveur (décision du 2026-11-09)
 const CACHE_LECTURE_S = 15; // lecture d'un salon, partagée par le CDN entre membres
 const CACHE_SALONS_S = 60; // liste des salons d'un serveur : 10 lectures par minute chez Discord
+// Le fichier d'un siège publié ne change jamais : son message est remplacé, pas
+// modifié. Une heure de CDN, partagée par toute la guilde.
+const CACHE_FICHIER_SIEGE_S = 3600;
 const MARGE_RENOUVELLEMENT_MS = 60_000;
 // Un compte rendu : des noms de fichiers et du texte borné (compteRendu.ts),
 // quelques dizaines de Ko au plus.
@@ -171,12 +176,14 @@ export function creerRouteur(d: Dependances) {
   // membre et le bot écrivent (décision de l'utilisateur) : salon texte ou
   // d'annonces.
   const estSalonDeTexte = (s: SalonBrut) => s.type === 0 || s.type === 5;
+  const estSalonDeSieges = (s: SalonBrut) => s.type === 0 && s.name.startsWith(PREFIXE_SALON_SIEGES);
+  const SORTES = { recos: estSalonDeRecos, texte: estSalonDeTexte, sieges: estSalonDeSieges };
 
-  // `sorte` : un salon de recommandations, ou tout salon de texte.
-  async function acces(salonId: string, userId: string, sorte: 'recos' | 'texte' = 'recos'): Promise<Acces | null> {
+  // `sorte` : un salon de recommandations, de sièges, ou tout salon de texte.
+  async function acces(salonId: string, userId: string, sorte: keyof typeof SORTES = 'recos'): Promise<Acces | null> {
     const salon = await cacheSalon.obtenir(salonId, () => discord.bot<SalonBrut>(`/channels/${salonId}`)
       .catch((e) => { if (e instanceof ErreurDiscord && (e.statut === 403 || e.statut === 404)) return null; throw e; }));
-    if (!salon?.guild_id || !(sorte === 'recos' ? estSalonDeRecos(salon) : estSalonDeTexte(salon))) return null;
+    if (!salon?.guild_id || !SORTES[sorte](salon)) return null;
     const [s, m, botId] = await Promise.all([serveur(salon.guild_id), membre(salon.guild_id, userId), idBot()]);
     if (!m) return null;
     const complet: Salon = { ...salon, guild_id: salon.guild_id };
@@ -211,6 +218,62 @@ export function creerRouteur(d: Dependances) {
   }
 
   const versionLue = (v: Version | null): VersionLue | null => (v ? { messageId: v.messageId, date: v.date, reco: lireVersion(v.texte, d.t) } : null);
+
+  // ── Les sièges d'un salon (siegeSalon.ts) ──
+
+  // Tous les sièges publiés par le bot, du plus récent publié au plus ancien :
+  // les messages page par page (100 par appel), `PAGES_MAX` pages au plus.
+  async function indexDirect(salonId: string): Promise<EntreeSiege[]> {
+    const botId = await idBot();
+    const entrees: EntreeSiege[] = [];
+    let avant: string | null = null;
+    for (let page = 0; page < PAGES_MAX; page++) {
+      const messages: MessageDiscord[] = await discord.bot<MessageDiscord[]>(`/channels/${salonId}/messages?limit=100${avant ? `&before=${avant}` : ''}`);
+      entrees.push(...entreesSieges(messages, botId));
+      if (messages.length < 100) break;
+      avant = messages[messages.length - 1].id;
+    }
+    return entrees;
+  }
+  // Comme la lecture d'un salon de recommandations : une adresse interne signée,
+  // gardée 15 s par le CDN pour toute la guilde ; repli sur la lecture directe.
+  async function indexEnCache(origine: string, salonId: string): Promise<EntreeSiege[]> {
+    if (!d.lectureEnCache) return indexDirect(salonId);
+    const sig = await signer(`index-sieges:${salonId}`, d.env.cle);
+    try {
+      const r = await d.recuperer(`${origine}/api/discord/index-sieges?salon=${encodeURIComponent(salonId)}&sig=${encodeURIComponent(sig)}`, { headers: contournement() });
+      if (r.ok) return ((await r.json()) as { entrees: EntreeSiege[] }).entrees;
+    } catch { /* repli ci-dessous */ }
+    return indexDirect(salonId);
+  }
+
+  // Le fichier d'un siège : un message DU BOT qui porte un fichier de siège,
+  // relu par le validateur complet. `null` sinon (message supprimé, d'un membre,
+  // fichier illisible).
+  async function fichierDirect(salonId: string, messageId: string): Promise<FichierSiege | null> {
+    const [m, botId] = await Promise.all([
+      discord.bot<MessageDiscord>(`/channels/${salonId}/messages/${messageId}`).catch((e) => {
+        if (e instanceof ErreurDiscord && e.statut === 404) return null;
+        throw e;
+      }),
+      idBot(),
+    ]);
+    const pj = m && m.author.id === botId ? m.attachments.find((a) => lireNomFichierSiege(a.filename) && a.size <= TAILLE_MAX_SIEGE) : undefined;
+    if (!pj || !entreesSieges([m!], botId).length) return null;
+    return lireFichierSiege(await discord.telecharger(pj.url).catch(() => null));
+  }
+  async function fichierEnCache(origine: string, salonId: string, messageId: string): Promise<FichierSiege | null> {
+    if (!d.lectureEnCache) return fichierDirect(salonId, messageId);
+    const sig = await signer(`fichier-siege:${salonId}:${messageId}`, d.env.cle);
+    try {
+      const r = await d.recuperer(
+        `${origine}/api/discord/fichier-siege?salon=${encodeURIComponent(salonId)}&message=${encodeURIComponent(messageId)}&sig=${encodeURIComponent(sig)}`,
+        { headers: contournement() }
+      );
+      if (r.ok) return lireFichierSiege(((await r.json()) as { fichier: unknown }).fichier);
+    } catch { /* repli ci-dessous */ }
+    return fichierDirect(salonId, messageId);
+  }
 
   async function jetons(corps: Record<string, string>) {
     const r = await d.recuperer(`${API}/oauth2/token`, {
@@ -342,6 +405,21 @@ export function creerRouteur(d: Dependances) {
       return json(200, { salons: await salonsDirect(serveurId) }, { 'Vercel-CDN-Cache-Control': `max-age=${CACHE_SALONS_S}` });
     }
 
+    if (route === 'GET index-sieges') {
+      const salonId = url.searchParams.get('salon') ?? '';
+      if (!(await verifierSignature(`index-sieges:${salonId}`, url.searchParams.get('sig'), d.env.cle))) return json(403, { erreur: 'signature' });
+      return json(200, { entrees: await indexDirect(salonId) }, { 'Vercel-CDN-Cache-Control': `max-age=${CACHE_LECTURE_S}` });
+    }
+
+    if (route === 'GET fichier-siege') {
+      const salonId = url.searchParams.get('salon') ?? '';
+      const messageId = url.searchParams.get('message') ?? '';
+      if (!(await verifierSignature(`fichier-siege:${salonId}:${messageId}`, url.searchParams.get('sig'), d.env.cle))) return json(403, { erreur: 'signature' });
+      const fichier = await fichierDirect(salonId, messageId);
+      // Un fichier absent n'est pas gardé : le message peut n'être pas encore lisible.
+      return fichier ? json(200, { fichier }, { 'Vercel-CDN-Cache-Control': `max-age=${CACHE_FICHIER_SIEGE_S}` }) : json(404, { erreur: 'siege' });
+    }
+
     const lue = await lireSession(requete, jeton);
     // Une session renouvelée revient au site par son cookie, à l'application
     // de bureau par un en-tête.
@@ -373,8 +451,8 @@ export function creerRouteur(d: Dependances) {
     const { session } = lue;
 
     // Les serveurs communs au membre et au bot, et dans chacun les salons de
-    // recommandations que le bot et le membre peuvent lire.
-    async function decouvrir() {
+    // recommandations (ou de sièges) que le bot et le membre peuvent lire.
+    async function decouvrir(sorte: 'recos' | 'sieges' = 'recos') {
       const [siens, duBot, botId] = await Promise.all([
         discord.membre<ServeurMembre[]>(session.acces, '/users/@me/guilds'),
         cacheServeursBot.obtenir('serveurs', async () => new Set((await discord.bot<{ id: string }[]>('/users/@me/guilds')).map((g) => g.id))),
@@ -383,7 +461,7 @@ export function creerRouteur(d: Dependances) {
       const serveurs = await Promise.all(siens.filter((g) => duBot.has(g.id)).map(async (g) => {
         const [s, salonsBruts, m] = await Promise.all([serveur(g.id), salonsDuServeur(url.origin, g.id), membre(g.id, session.utilisateur.id)]);
         if (!m) return null;
-        const salons = salonsBruts.filter(estSalonDeRecos).flatMap((brut) => {
+        const salons = salonsBruts.filter(SORTES[sorte]).flatMap((brut) => {
           const salon: Salon = { ...brut, guild_id: g.id };
           const r = droits(s, salon, m, session.utilisateur.id, botId);
           return r.bot.lire && r.utilisateur.lire ? [{ id: salon.id, nom: salon.name, ecrire: r.utilisateur.ecrire && r.bot.joindre }] : [];
@@ -455,6 +533,74 @@ export function creerRouteur(d: Dependances) {
           ids.push(message.id);
         }
         return repondre(201, { messages: ids, lien: `https://discord.com/channels/${a.serveurId}/${corps.salon}/${ids[0]}`, salon: a.salon.name });
+      }
+
+      // Les salons de sièges lisibles, et dans chacun le siège retenu de chaque
+      // match (le plus complet) : la page télécharge ensuite chaque fichier.
+      if (route === 'GET sieges') {
+        const serveurs = await decouvrir('sieges');
+        const avecSieges = await Promise.all(serveurs.map(async (s) => ({
+          ...s,
+          salons: await Promise.all(s.salons.map(async (c) => ({ ...c, sieges: meilleursSieges(await indexEnCache(url.origin, c.id)) }))),
+        })));
+        return repondre(200, { utilisateur: session.utilisateur, serveurs: avecSieges });
+      }
+
+      if (route === 'GET siege') {
+        const salonId = url.searchParams.get('salon') ?? '';
+        const messageId = url.searchParams.get('message') ?? '';
+        if (!FORME_ID.test(salonId) || !FORME_ID.test(messageId)) return repondre(400, { erreur: 'salon' });
+        const a = await acces(salonId, session.utilisateur.id, 'sieges');
+        if (!a || !a.utilisateur.lire || !a.bot.lire) return repondre(403, { acces: false });
+        const fichier = await fichierEnCache(url.origin, salonId, messageId);
+        return fichier ? repondre(200, { fichier }) : repondre(404, { erreur: 'siege' });
+      }
+
+      // Publier un siège : posté seulement s'il est PLUS complet que celui du
+      // salon (décision de l'utilisateur), qui est alors supprimé — un seul
+      // message du bot par siège.
+      if (route === 'POST publier-siege') {
+        const texte = await requete.text();
+        // Le fichier, échappé dans le corps JSON : un peu plus lourd que lui.
+        if (texte.length > TAILLE_MAX_SIEGE * 1.2) return repondre(413, { erreur: 'trop-gros' });
+        let corps: { salon?: unknown; fichier?: unknown };
+        try { corps = JSON.parse(texte); } catch { return repondre(400, { erreur: 'corps' }); }
+        const fichier = lireFichierSiege(corps.fichier);
+        if (typeof corps.salon !== 'string' || !FORME_ID.test(corps.salon) || !fichier) return repondre(400, { erreur: 'corps' });
+        const a = await acces(corps.salon, session.utilisateur.id, 'sieges');
+        if (!a || !a.utilisateur.ecrire) return repondre(403, { acces: !!a?.utilisateur.lire });
+        if (!a.bot.joindre) return repondre(503, { erreur: 'bot-sans-droit' });
+        // ⚠️ Lecture DIRECTE, jamais par le cache : la comparaison doit voir le
+        // tout dernier état du salon.
+        const s = fichier.siege;
+        const c = completude(s);
+        const memeSiege = (await indexDirect(corps.salon)).filter((e) => e.matchId === s.matchId);
+        const meilleur = meilleursSieges(memeSiege)[0];
+        if (meilleur && comparerCompletude(c, meilleur.completude) <= 0) {
+          return repondre(409, { erreur: 'moins-complet', publie: meilleur });
+        }
+        // Le fichier relu, jamais le texte reçu : seuls les champs connus partent.
+        const nom = nomFichierSiege(s.matchId, s.debut, c);
+        const publieur = nomDuMembre(a.membre) || session.utilisateur.nom;
+        const langue = (await serveur(a.serveurId)).serveur.preferred_locale;
+        const fd = new FormData();
+        fd.append('payload_json', JSON.stringify({
+          content: messageSiege(session.utilisateur.id, memeSiege.length > 0, langue),
+          attachments: [{ id: 0, filename: nom, description: descriptionPublication(publieur, session.utilisateur.id) }],
+          allowed_mentions: { parse: [] },
+        }));
+        fd.append('files[0]', new Blob([JSON.stringify(fichier)], { type: 'application/json' }), nom);
+        const message = await discord.bot<{ id: string; timestamp: string }>(`/channels/${corps.salon}/messages`, { method: 'POST', body: fd });
+        // Les anciennes versions de ce siège : les messages du bot, qu'il peut
+        // supprimer sans autre droit. Un échec n'annule pas la publication (la
+        // lecture retient de toute façon le plus complet).
+        let remplaces = 0;
+        for (const e of memeSiege) {
+          const supprime = await discord.bot(`/channels/${corps.salon}/messages/${e.messageId}`, { method: 'DELETE' }).then(() => true, () => false);
+          if (supprime) remplaces++;
+        }
+        const entree: EntreeSiege = { matchId: s.matchId, debut: Math.max(0, Math.floor(s.debut ?? 0)), completude: c, messageId: message.id, date: message.timestamp };
+        return repondre(201, { siege: entree, remplaces, lien: `https://discord.com/channels/${a.serveurId}/${corps.salon}/${message.id}`, salon: a.salon.name });
       }
 
       if (route === 'GET sources') {
