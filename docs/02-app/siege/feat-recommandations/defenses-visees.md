@@ -192,3 +192,29 @@ une autre.
   vue Decks ne réordonne rien.
 - **Partage** : voyage dans l'export, champ facultatif `fiabilite`
   ([persistance-et-partage.md](persistance-et-partage.md#le-champ-fiabilite-dune-défense-visée)).
+
+## Un runage par défense
+
+Une même offense bat plusieurs défenses, mais pas avec les mêmes runes ni les mêmes artéfacts. Le
+deck garde son **runage de base** ; chaque défense visée **n'ajuste que ce qui change**
+(`RecoCounter.ajustements`, calcul dans [recoRunage.ts](../../../../src/lib/recoRunage.ts)) — décision
+de l'utilisateur : ni runages nommés, ni copie complète du runage par défense.
+
+- ⚠️ **Mon runage, pas celui de l'adversaire.** La défense reste une identité (« Une identité, pas un
+  build », plus haut) : ce qui s'ajuste, c'est la façon de jouer MON offense contre elle.
+- **Ce qui s'ajuste**, par monstre de l'offense : les **stats minimum** (une stat peut aussi n'être
+  plus exigée contre cette défense), les **sets** (ils remplacent ceux de la base), les
+  **propriétés d'artéfact** (par sorte, attribut ou type : une sorte ajustée remplace celle de la
+  base, l'autre reste héritée) et le **rang dans l'ordre de tour**.
+- **Le runage contre une défense** (`runageContre`) : la base, et par-dessus ce que la défense
+  ajuste. Une défense sans ajustement joue la base telle quelle.
+- ⚠️ **On édite le runage fusionné, on garde la différence** (`ajustementDepuis`, `avecRunage`) :
+  seul ce qui diffère de la base est retenu. Un ajustement revenu à la base disparaît de lui-même.
+- ⚠️ **Rattaché au monstre** (`com2usId`), pas à sa place dans le deck : deux monstres intervertis
+  gardent chacun leur ajustement ; un monstre retiré du deck emporte le sien
+  (`ajustementsUtiles`).
+- ⚠️ **Un rang ajusté l'emporte sur un rang hérité** : « Loren premier contre cette défense » retire
+  son rang à celui qui l'avait dans la base, jamais l'inverse — l'ordre fusionné reste sans doublon.
+- **Les runages d'un deck** (`runagesDuDeck`) : la base, puis celui de chaque défense qui ajuste.
+- **Partage** : voyage dans l'export, champ facultatif `ajustements` de chaque défense visée
+  ([persistance-et-partage.md](persistance-et-partage.md#le-champ-ajustements-dune-défense-visée)).

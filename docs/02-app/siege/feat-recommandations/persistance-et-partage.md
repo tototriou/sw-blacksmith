@@ -308,3 +308,25 @@ rien. Le rapport de validation reste affiché comme pour tout import.
   **sa** fiabilité : le fichier n'ajoute que les défenses que le deck n'avait
   pas, avec la leur. Dans la synchronisation Discord, la fiabilité fait partie
   du contenu du deck : la changer rend la recommandation « modifiée ».
+
+### Le champ `ajustements` d'une défense visée
+
+```json
+"fort_contre": [ { "monstres": [ … ],
+  "ajustements": [ { "com2usId": 14105, "stats": { "spd": 230, "acc": null },
+                     "sets": [ ["swift", "will"] ], "artefacts": { "type": [] }, "tour": 1 } ] } ]
+```
+
+- **Facultatif** : ce que le runage de l'offense change contre cette défense
+  ([defenses-visees.md](defenses-visees.md#un-runage-par-défense)), un ajustement par monstre de
+  l'offense, désigné par son `com2usId`. Seul ce qui diffère de la base s'écrit ; une défense
+  jouée avec la base n'écrit rien.
+- `stats` : une valeur, ou `null` (plus exigée) ; `sets` : remplacent ceux de la base ;
+  `artefacts` : par sorte, une sorte écrite remplace celle de la base — ⚠️ une sorte **vide**
+  s'écrit ici (plus rien d'exigé), là où le runage de base l'omet ; `tour` : un rang, ou `null`.
+- **Un champ en plus, pas une version de plus**, comme `fiabilite` : une app qui ne le connaît pas
+  lit la défense, et joue la base. ⚠️ Si une telle app republie la recommandation dans un salon,
+  les ajustements se perdent.
+- **À la lecture**, il se normalise sur le runage de base : l'ajustement d'un monstre absent du
+  deck, ou égal à la base, disparaît ; un ajustement illisible est écarté sans bloquer la lecture
+  (même tolérance que le runage d'un monstre). Lu aussi sous `adjustments`.

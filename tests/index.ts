@@ -407,6 +407,7 @@ import testSiegeSlotSuivant from './siege-slot-suivant.test';
 import testRecoDefenses from './reco-defenses.test';
 import testRecoFiabilite from './reco-fiabilite.test';
 import testRecoOrdre from './reco-ordre.test';
+import testRecoRunage from './reco-runage.test';
 import { testCaptureCounter } from './capture-counter.test';
 import { testRecoCounterEquipe, testRecoDefensesDesRecos } from './reco-counter.test';
 import { testAjoutOffenseRecoCombat, testAjoutOffenseRecoEquipe } from './ajout-offense-reco.test';
@@ -630,6 +631,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testRecoDefenses', testRecoDefenses],
   ['testRecoFiabilite', testRecoFiabilite],
   ['testRecoOrdre', testRecoOrdre],
+  ['testRecoRunage', testRecoRunage],
   ['testRenduRecosOrdre', testRenduRecosOrdre],
   ['testRecoCounterEquipe', testRecoCounterEquipe],
   ['testRecoDefensesDesRecos', testRecoDefensesDesRecos],
