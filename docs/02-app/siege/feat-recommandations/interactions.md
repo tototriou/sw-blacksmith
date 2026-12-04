@@ -19,7 +19,9 @@ défense. **Chaque deck a son propre repli.**
   ce qu'un titre redoublerait, le nom en infobulle.
 - **Déplier** montre, dessous, le détail : consignes du deck, les 3 monstres
   avec runage, stats et artéfacts (trois fiches côte à côte quand le volet a
-  la place — requête de conteneur), « Fort contre » avec ses précisions.
+  la place — requête de conteneur), coiffés des onglets « Runage » : « Base » et chaque défense
+  visée, avec sa précision et sa fiabilité sous son onglet
+  ([defenses-visees.md](defenses-visees.md)).
 - **Lead du leader** : affiché **sur le monstre** en slot 0, comme en siège et
   avec les mêmes composants ([LeadPill.tsx](../../../../src/components/siege/LeadPill.tsx)) —
   `LeadBadge` sur son portrait dans la ligne, `LeadPill` (icône + montant) sous

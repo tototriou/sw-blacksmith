@@ -21,7 +21,8 @@ import type { UseRecoState } from '../../hooks/useSiegeRecos';
 import type { RecoMatch } from '../../lib/recoMatch';
 import type { RecoHit, TriRecherche } from '../../lib/recoSearch';
 import { cleEquipe, cleOffense, defensesDesRecos, ordonnerOffenses, type OffenseDesRecos } from '../../lib/recoDefenses';
-import { decksModifies } from '../../lib/recoModifies';
+import { decksModifies, defensesModifiees } from '../../lib/recoModifies';
+import { runageContre } from '../../lib/recoRunage';
 import { DECKS_PAR_PAGE, DEFENSES_PAR_PAGE, pageBornee, pageDeLaPosition, tranche } from '../../lib/pagesRecos';
 import { contenuDeck, memeContenu, type ContenuDeck } from '../../lib/annulerEdition';
 import type { EtatAffiche } from '../../lib/provenancesRecos';
@@ -287,7 +288,9 @@ export default function VoletDefenses({
         <DeckBlock
           key={cle}
           raisonExportOptimizer={raisonExportDe(deck)}
-          onExporterOptimizer={() => onExporterDeckOptimizer(deck)}
+          // Depuis une défense : le runage contre elle (décision de l'utilisateur) ; sans
+          // défense visée, la base.
+          onExporterOptimizer={() => onExporterDeckOptimizer(o.counterIndex >= 0 ? { ...deck, slots: runageContre(deck, deck.counters[o.counterIndex]) } : deck)}
           reco={reco}
           deck={deck}
           deckIndex={o.deckIndex}
@@ -313,7 +316,9 @@ export default function VoletDefenses({
           hit={o.counterIndex >= 0 ? { deckIndex: o.deckIndex, slots: [], counters: [o.counterIndex] } : null}
           recos={recos}
           onSupprime={() => setEdition(null)}
-          modifie={decksModifies(reco).has(o.deckIndex)}
+          // ⚠️ Par paire offense × défense : seule la défense changée est « modifiée »,
+          // pas toutes celles du deck. « Sans défense visée » : le deck.
+          modifie={o.counterIndex >= 0 ? defensesModifiees(reco, o.deckIndex).has(o.counterIndex) : decksModifies(reco).has(o.deckIndex)}
         />
     );
   };

@@ -130,6 +130,16 @@ export interface DeckMatch {
   // visée dont c'est le runage) — le deck est `ok` dès qu'il y en a UN (décision de
   // l'utilisateur, docs/02-app/siege/feat-recommandations/confrontation.md).
   runagesOk: (RecoCounter | null)[];
+  // La confrontation de CHAQUE runage, pour l'écran qui en montre un (la base, ou
+  // contre une défense) ; vide quand les monstres ou l'équipe manquent — le runage
+  // n'y change rien.
+  parRunage: { contre: RecoCounter | null; status: DeckStatus; slots: SlotMatch[] }[];
+}
+
+// La confrontation du runage montré : celui de cette défense (par identité), sinon la
+// base — une défense sans ajustement joue la base.
+export function matchDuRunage(dm: DeckMatch, contre: RecoCounter | null): { status: DeckStatus; slots: SlotMatch[] } {
+  return dm.parRunage.find((r) => r.contre === contre) ?? dm.parRunage.find((r) => r.contre === null) ?? dm;
 }
 
 // Confrontation d'une recommandation ENTIÈRE (plusieurs decks).
@@ -339,20 +349,24 @@ export function deckCopies(
 // celui de la base si elle passe, sinon du premier runage qui passe, sinon de la base.
 export function matchDeck(deck: RecoDeck, ctx: MatchContext): DeckMatch {
   const base = matchRunage(deck, ctx);
-  if (base.status !== 'ok' && base.status !== 'ko') return { ...base, runagesOk: [] };
+  if (base.status !== 'ok' && base.status !== 'ko') return { ...base, runagesOk: [], parRunage: [] };
   const essais = runagesDuDeck(deck).map((r) => ({ contre: r.contre, m: r.contre ? matchRunage({ ...deck, slots: r.slots }, ctx) : base }));
   const passent = essais.filter((e) => e.m.status === 'ok');
-  return { ...(passent[0]?.m ?? base), runagesOk: passent.map((e) => e.contre) };
+  return {
+    ...(passent[0]?.m ?? base),
+    runagesOk: passent.map((e) => e.contre),
+    parRunage: essais.map((e) => ({ contre: e.contre, status: e.m.status, slots: e.m.slots })),
+  };
 }
 
 // La confrontation d'un runage précis (celui que l'écran montre : la base, ou contre
 // une défense) : les monstres du deck, ce runage.
 export function matchRunageContre(deck: RecoDeck, contre: RecoCounter | null, ctx: MatchContext): DeckMatch {
   const m = matchRunage({ ...deck, slots: runageContre(deck, contre) }, ctx);
-  return { ...m, runagesOk: m.status === 'ok' ? [contre] : [] };
+  return { ...m, runagesOk: m.status === 'ok' ? [contre] : [], parRunage: [{ contre, status: m.status, slots: m.slots }] };
 }
 
-function matchRunage(deck: RecoDeck, ctx: MatchContext): Omit<DeckMatch, 'runagesOk'> {
+function matchRunage(deck: RecoDeck, ctx: MatchContext): Omit<DeckMatch, 'runagesOk' | 'parRunage'> {
   const filledSlots = deck.slots.filter((s) => s.com2usId != null);
   if (filledSlots.length === 0) {
     return {

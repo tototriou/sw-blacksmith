@@ -23,100 +23,47 @@ liste de **défenses adverses qu'il bat** (`RecoDeck.counters`) :
 - Un monstre ne peut pas occuper deux emplacements de **la même** défense ; il
   peut revenir dans une autre.
 
-**Placement** : bloc dédié **sous les 3 monstres** du deck déplié, séparé par
-un filet. C'est une information sur le **deck entier**, pas sur un slot — et le
-deck garde sa structure habituelle au-dessus. La ligne repliée en montre un
-aperçu : jusqu'à trois défenses en petit, puis « … »
-([rendu-de-la-page.md](rendu-de-la-page.md#la-ligne-dun-deck)).
+**Placement : en onglets, au-dessus des 3 monstres** du deck déplié (`RangeeRunage` de
+[RecoCard.tsx](../../../../src/components/siege/RecoCard.tsx)) — « Base », puis chaque défense
+visée, reconnue à ses **3 portraits** (son nom en infobulle et pour le lecteur d'écran). ⚠️ **Un
+seul endroit** (décision de l'utilisateur) : l'onglet d'une défense choisit aussi le runage montré
+(« Un runage par défense », plus bas), et un bloc « Fort contre » sous les monstres les redisait —
+il a été retiré. La ligne repliée du deck en montre toujours un aperçu : jusqu'à trois défenses en
+petit, puis « … » ([rendu-de-la-page.md](rendu-de-la-page.md#la-ligne-dun-deck)).
 
-- **Lecture** : les défenses sont **côte à côte** (`flex-wrap`), chacune réduite
-  à ses **3 portraits**.
-  - ⚠️ **En rangée et non empilées** : une vignette fait 90 px de contenu, une
-    par ligne gaspillerait toute la largeur. Côte à côte, on en embrasse plusieurs
-    d'un coup — c'est le point, reconnaître la composition qu'on affronte.
-  - ⚠️ **La précision est repliée**, et s'ouvre **au clic sur la vignette** : une
-    note dépliée fait deux fois la hauteur d'une vignette et casserait
-    l'alignement de toute la rangée.
-  - Un **chevron** marque les vignettes qui en portent une : sans lui, rien ne
-    distingue une défense qui cache une précision d'une défense qui n'en a pas,
-    et on cliquerait au hasard. Une vignette sans note **n'est pas cliquable** —
-    un bouton qui ne fait rien se lit comme un défaut.
-
-#### La précision s'ouvre en POPOVER, ancré sous sa vignette
-
-La vignette cliquée prend la **bordure d'accent** — comme le monstre sélectionné
-d'une équipe de siège dont on consulte les runes (voir
-[SiegeTeam.tsx](src/components/siege/SiegeTeam.tsx)) — et la note apparaît en
-**flottant ancré** juste dessous.
-
-- ⚠️ **Un flottant, pas un panneau dans le flux.** Posé dans le flux, il
-  devrait s'aligner sous une vignette qui, en `flex-wrap`, peut être n'importe
-  où sur n'importe quelle ligne : le trait du cran et celui du panneau ne se
-  rejoindraient pas, et **le rattachement mentirait**. Un flottant naît de son
-  ancre, il n'a rien à aligner — et il ne pousse rien : la rangée reste immobile
-  pendant qu'on lit.
-- ⚠️ **`origin-top-left`** : un flottant ancré grandit **depuis son ancre**,
-  jamais depuis son centre (voir [../../03-developpeur/interface/](../../../03-developpeur/interface/)).
-- ⚠️ **Une seule précision ouverte à la fois.** L'état vit dans le **bloc**, pas
-  dans la vignette.
-- Se ferme au **clic extérieur** et à **Échap**, même motif que les autres
-  popovers de l'app ([SettingsMenu.tsx](src/components/SettingsMenu.tsx)).
-- `min-w-full` (au moins la largeur de sa vignette, pour se lire comme sa suite)
-  et **280 px au plus** : la note est une phrase courte.
-- ⚠️ **C'est le `Flottant` de la librairie** : même fond, même contour neutre,
-  même ombre, même rembourrage que toutes les bulles de l'app. Le contour
-  d'ACCENT est réservé à l'état enclenché, que porte déjà la vignette.
-- La vignette ouverte passe en **`z-20`** : les suivantes sont peintes après dans
-  le flux et passeraient sinon par-dessus le flottant.
-
-#### ⚠️ La recherche n'ouvre AUCUNE précision
-
-Une défense trouvée n'ouvre pas sa précision d'office : sur une recherche qui
-remonte plusieurs défenses, cela déplierait des notes qu'on n'a pas demandées.
-Le **surlignage** de la vignette suffit à dire laquelle répond ; on ouvre si
-on veut lire.
+- Ce sont les **`Onglets` de la librairie** : ils coiffent les monstres, rien ne bouge sous le clic,
+  et au doigt la rangée **défile de côté** plutôt que de passer à la ligne. Tous les libellés ont la
+  même hauteur (`HAUTEUR_ONGLET_RUNAGE`) : « Base » est du texte, les autres des portraits.
+- **La bande de la défense choisie**, sous les onglets (`data-bande-defense`) : sa **fiabilité**
+  (notée sur place), sa **précision en entier** — sous les onglets, elle a la place qu'une vignette
+  n'avait pas : ni bulle ni chevron — et le **crayon** « Modifier cette défense ». Sur « Base », pas
+  de bande.
+- **La recherche** : l'onglet d'une défense qui contient le monstre cherché prend le même fond
+  d'accent léger qu'un slot trouvé ; rien ne s'ouvre d'office.
 
 ### ⚠️ Un « + », pas un bouton « Éditer »
 
-Le bloc **n'a pas de mode édition**. Noter la défense qu'on vient d'affronter est
-un geste **de passage** : un crayon ajouterait une étape (ouvrir le mode, ajouter,
-refermer) là où le geste réel est simplement « + ».
+Les défenses **n'ont pas de mode édition d'ensemble**. Noter la défense qu'on vient d'affronter
+est un geste **de passage** : le geste réel est simplement « + ».
 
-- **« + Défense »** ajoute une entrée **et l'ouvre en édition** — sinon on aurait
-  posé une vignette vide sans moyen de la remplir.
-- Le **« + » vit DANS la rangée**, à la suite des défenses existantes : c'est là
-  qu'on ajoute, et il montre où la prochaine se posera. Il est **toujours
-  visible**, y compris sur un deck qui n'en porte aucune — c'est lui qui rend la
-  fonctionnalité découvrable.
-- ⚠️ **L'édition est PAR DÉFENSE, pas pour le bloc entier**, et **une seule à la
-  fois** : on note une composition, pas six. Les autres restent en **vignettes de
-  lecture à côté**, ce qui permet de voir ce qu'on a déjà noté pendant qu'on
-  ajoute.
-- Celle en édition prend **toute la largeur** (`w-full` dans la rangée
-  `flex-wrap`) : elle porte 3 sélecteurs et un champ de texte, que la mise en
-  vignette écraserait. Une **bordure d'accent** dit laquelle est ouverte.
-- ⚠️ **Chaque vignette porte son propre crayon**, sinon une défense posée
-  deviendrait non modifiable. Discret (il n'apparaît qu'au survol, pour ne pas
-  alourdir une rangée qu'on parcourt du regard) mais **toujours visible au
-  tactile** — voir la règle « un élément atteignable ne dépend jamais du survol »
-  de [../../03-developpeur/interface/](../../../03-developpeur/interface/).
-  Le crayon est posé sur le coin haut droit de la vignette, au-dessus du
-  chevron de la précision ; une vignette **sans précision** garde, au même
-  endroit, une place vide de la taille du chevron : sans elle, le crayon
-  tomberait sur l'icône d'élément du dernier portrait.
-  **Repère dans le DOM**, pour le banc d'affichage :
-  `data-bouton-coin="modifier-defense"` sur le `<button>` positionné du
-  crayon (exception « bouton en coin » de `tests/banc/mesure.ts` : son
-  dépassement sur la vignette est voulu).
-- ⚠️ **L'index en édition est remis à `null` si le nombre de défenses change** :
-  une défense supprimée laisserait l'édition pointer sur sa voisine, ou dans le
-  vide.
+- **« + Défense »** ajoute une entrée, **ouvre son onglet et l'ouvre en édition** — sinon on aurait
+  posé un onglet vide sans moyen de le remplir. Tant qu'elle n'a pas de monstre, son onglet dit
+  « Nouvelle défense ».
+- Le **« + » vit au bout de la rangée d'onglets**, hors de la partie qui défile au doigt : toujours
+  atteignable, à la même place. Il est **toujours visible**, y compris sur un deck qui n'en porte
+  aucune (« Base » seul) — c'est lui qui rend la fonctionnalité découvrable.
+- ⚠️ **L'édition est PAR DÉFENSE**, sous son onglet, et **une seule à la fois** : on note une
+  composition, pas six. Le formulaire (3 sélecteurs, la précision, la fiabilité, ✓ et la
+  corbeille) prend la place de la bande, avec une **bordure d'accent** ; le crayon de la bande
+  l'ouvre.
+- ⚠️ **L'index en édition est remis à `null` si le nombre de défenses change** : une défense
+  supprimée laisserait l'édition pointer sur sa voisine, ou dans le vide.
 
 #### ⚠️ Une défense sans AUCUN monstre n'est pas conservée
 
 L'entrée est bien **créée** au clic sur « + » — c'est le formulaire qu'on
 remplit —, mais si on la referme sans avoir rien choisi, elle est **retirée** :
-elle ne décrit aucune composition, ne se lit pas en vignette, et voyagerait telle
+elle ne décrit aucune composition, n'a rien à montrer dans son onglet, et voyagerait telle
 quelle dans l'export.
 
 Refermer sans rien poser vaut donc « j'abandonne », pas « j'enregistre du vide ».
@@ -125,8 +72,8 @@ Les **quatre** sorties sont couvertes :
 | Sortie | Ce qui se passe |
 |--------|-----------------|
 | **Terminer** (✓) | l'entrée vide est retirée |
-| **Ouvrir une autre défense** | la précédente, restée vide, est retirée (l'index visé est décalé si elle était avant lui) |
-| **Replier le deck** | le bloc est démonté → nettoyage au démontage, sinon l'entrée vide survivrait |
+| **Changer d'onglet** | la précédente, restée vide, est retirée (l'index visé est décalé si elle était avant lui) |
+| **Replier le deck** | la rangée est démontée → nettoyage au démontage, sinon l'entrée vide survivrait |
 | **Re-cliquer « + »** | aucune seconde entrée n'est créée tant que l'ouverte est vide — on réutilise celle qui est là |
 
 - ⚠️ **La note seule ne suffit pas à la retenir** : une précision sans les
@@ -138,7 +85,7 @@ Les **quatre** sorties sont couvertes :
 - ⚠️ Supprimer une défense la retire **pour de bon**, sans repli sur une entrée
   vide — contrairement aux decks, dont une recommandation garde toujours au
   moins un. **Zéro défense visée est l'état normal.**
-- Le bloc vit **dans la partie dépliée du deck** : son état d'édition se
+- La rangée vit **dans la partie dépliée du deck** : son état d'édition se
   réinitialise donc de lui-même au repli, sans rien à gérer.
 
 ## Fiabilité : quelle offense jouer d'abord
@@ -163,8 +110,8 @@ une autre.
   **jaune** de 2 à 3,5, **vert** à partir de 4 (tokens `bad`, `warn`,
   `good`). Les étoiles vides restent grises.
 - **Lecture** : cinq étoiles **au-dessus des portraits** de chaque défense sur
-  la ligne d'un deck (vue Decks), **sous les portraits** de la vignette dans
-  le deck ouvert, et sur la ligne de l'offense dans la vue Défenses (contre la
+  la ligne d'un deck (vue Decks), dans la **bande de la défense choisie** sous
+  son onglet dans le deck ouvert, et sur la ligne de l'offense dans la vue Défenses (contre la
   défense regardée). Infobulle et nom accessible : « Fiabilité 4,5 sur 5 ».
 - ⚠️ **Elle se note SUR PLACE, sans éditer le deck** (`FiabiliteRapide`) : les
   étoiles — ou « ☆ Noter », sans note — ouvrent le choix dans un flottant.
@@ -216,5 +163,30 @@ de l'utilisateur : ni runages nommés, ni copie complète du runage par défense
 - ⚠️ **Un rang ajusté l'emporte sur un rang hérité** : « Loren premier contre cette défense » retire
   son rang à celui qui l'avait dans la base, jamais l'inverse — l'ordre fusionné reste sans doublon.
 - **Les runages d'un deck** (`runagesDuDeck`) : la base, puis celui de chaque défense qui ajuste.
+
+### À l'écran
+
+- **Les onglets « Runage »** ([RecoCard.tsx](../../../../src/components/siege/RecoCard.tsx),
+  `DetailDeck`) : dans le volet d'un deck qui vise au moins une défense, au-dessus de ses trois
+  monstres — « Base », puis chaque défense visée, reconnue à ses trois portraits (son nom en
+  infobulle et pour le lecteur d'écran). Ce sont des `Onglets` de la librairie : ils coiffent les
+  monstres, rien ne bouge sous le clic, et au doigt la rangée défile de côté plutôt que de passer
+  à la ligne. Ces onglets sont aussi la liste des défenses visées (« Placement », plus haut) :
+  sans défense visée, « Base » seul et « + Défense ».
+- ⚠️ **Le runage montré — et édité — suit l'onglet** (décision de l'utilisateur). Sur une défense,
+  les monstres montrent son runage fusionné, et la confrontation au compte celle de ce runage
+  (`matchDuRunage`). Ce qui diffère de la base porte **« ajusté »** (`MarqueAjuste`, pastille
+  d'accent, distincte du « Modifié » qui parle de publication) : sur les sets, les stats (les
+  stats ajustées en infobulle), les artéfacts et le rang dans l'ordre de tour.
+- **L'édition sur une défense** (`useGestesRunage`) : les gestes de runage (stats, sets,
+  artéfacts, ordre de tour) s'appliquent au runage fusionné, et seule la différence avec la base
+  est gardée dans les ajustements de la défense ; une phrase, à hauteur réservée sous les
+  onglets, le dit. Changer un monstre, intervertir deux places, les défenses et les consignes
+  restent des gestes du deck.
+- **Vue Défenses** : l'offense s'ouvre sur l'onglet de la défense regardée. « Envoyer vers
+  l'Optimizer » y envoie le runage contre cette défense ; depuis la vue Decks, la base.
+- **Le verdict** dit contre quelle défense le deck est jouable quand seule la base ne passe pas
+  : « jouable · Offense 3 · contre Chloe - Odin - Adriana »
+  ([confrontation.md](confrontation.md#-un-deck-plusieurs-runages--un-seul-suffit)).
 - **Partage** : voyage dans l'export, champ facultatif `ajustements` de chaque défense visée
   ([persistance-et-partage.md](persistance-et-partage.md#le-champ-ajustements-dune-défense-visée)).
