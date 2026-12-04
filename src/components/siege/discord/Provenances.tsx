@@ -1,8 +1,11 @@
-import { Hash, HelpCircle, LayoutList, Link, LogOut, RefreshCw, Smartphone, Star, AlertTriangle } from 'lucide-react';
+import { useState } from 'react';
+import { ChevronDown, Eye, EyeOff, Hash, HelpCircle, LayoutList, Link, LogOut, RefreshCw, Smartphone, Star, AlertTriangle } from 'lucide-react';
+import type { ArbreMasquees } from '../../../lib/recosMasquees';
 import { Bouton, BoutonIcone, ZoneCliquable } from '../../../ui';
 import { useTraduction } from '../../../hooks/useLangue';
 import { memeProvenance, type EtatAffiche, type GroupeServeur, type Provenance } from '../../../lib/provenancesRecos';
 import type { EtatDiscord } from '../../../hooks/useDiscord';
+import type { Reco } from '../../../types';
 
 // Les provenances de la page Recommandations : « Toutes les recommandations »,
 // « Sur cet appareil », « Suivis » (dès qu'un salon est lié), « Favoris »
@@ -38,6 +41,16 @@ export interface PropsProvenances {
   compteAppareil: number;
   compteSuivis: number;
   compteFavoris: number;
+  // Les recommandations masquées (lib/recosMasquees.ts) : leur compte, les serveurs
+  // masqués en entier, et les gestes de masquer ou réafficher un serveur.
+  compteMasquees: number;
+  arbreMasquees: ArbreMasquees;
+  // Réafficher une recommandation de l'appareil, ou un salon (sa recommandation).
+  onAfficherReco: (reco: Reco) => void;
+  onMasquerServeur: (serveurId: string) => void;
+  // Masquer un salon : sa recommandation (un salon = une recommandation).
+  onMasquerSalon: (reco: Reco) => void;
+  onAfficherServeur: (serveurId: string) => void;
   provenance: Provenance;
   onChoisir: (p: Provenance) => void;
   discord: EtatDiscord;
@@ -52,15 +65,20 @@ export interface PropsProvenances {
   auDoigt?: boolean;
 }
 
-function Ligne({ choisie, onClick, icone, nom, fin, auDoigt, favori }: {
-  choisie: boolean; onClick: () => void; icone: React.ReactNode; nom: string; fin?: React.ReactNode; auDoigt?: boolean; favori?: React.ReactNode;
+// `action` : un bouton au bout de la ligne, HORS de la zone qui choisit la provenance
+// (un bouton dans un bouton serait invalide) — masquer un salon.
+function Ligne({ choisie, onClick, icone, nom, fin, auDoigt, favori, action, etendue }: {
+  choisie: boolean; onClick: () => void; icone: React.ReactNode; nom: string; fin?: React.ReactNode; auDoigt?: boolean; favori?: React.ReactNode; action?: React.ReactNode;
+  // Une ligne qui déplie une liste (« Masquées ») : dépliée ou non.
+  etendue?: boolean;
 }) {
   return (
-    <div className={`flex items-center gap-1 rounded-lg ${choisie ? 'bg-accent-soft' : 'hoverable:bg-panel2'}`}>
+    <div className={`flex items-center gap-1 rounded-lg ${choisie ? 'bg-accent-soft' : 'hoverable:bg-panel2'} ${action ? 'pr-1' : ''}`}>
       {favori}
       <ZoneCliquable
         onClick={onClick}
         aria-current={choisie || undefined}
+        aria-expanded={etendue}
         className={`flex min-w-0 flex-1 items-center gap-2 px-2 text-left text-sm ${auDoigt ? 'min-h-10' : 'min-h-8'} ${
           choisie ? 'font-semibold text-accent-lisible' : 'text-ink'
         }`}
@@ -70,6 +88,7 @@ function Ligne({ choisie, onClick, icone, nom, fin, auDoigt, favori }: {
         <span className="min-w-0 flex-1 truncate" title={nom}>{nom}</span>
         {fin}
       </ZoneCliquable>
+      {action}
     </div>
   );
 }
@@ -110,6 +129,16 @@ export function ListeProvenances(p: PropsProvenances) {
             {g.botAdmin && (
               <span title={t.botAdmin} aria-label={t.botAdmin} className="flex-none text-warn"><AlertTriangle size={12} /></span>
             )}
+            {/* Masquer le serveur entier : ses salons quittent la colonne et ses
+                recommandations passent dans « Masquées ». Au bout de l'en-tête. */}
+            <BoutonIcone
+              onClick={() => p.onMasquerServeur(g.serveurId)}
+              taille="serre"
+              icone={<EyeOff size={12} />}
+              libelle={t.masquerServeur(g.nom)}
+              className="ml-auto flex-none normal-case"
+              data-masquer-serveur={g.serveurId}
+            />
           </div>
           {g.salons.map((l) => {
             const salon: Provenance = { type: 'salon', salonId: l.salonId };
@@ -132,11 +161,92 @@ export function ListeProvenances(p: PropsProvenances) {
                     className="ml-1 flex-none"
                   />
                 ) : undefined}
+                // Masquer CE salon, au bout de sa ligne — comme le serveur entier depuis son en-tête.
+                action={(
+                  <BoutonIcone
+                    onClick={() => p.onMasquerSalon(l.reco)}
+                    taille="serre"
+                    icone={<EyeOff size={12} />}
+                    libelle={t.masquerSalon(l.nom)}
+                    className="flex-none"
+                    data-masquer-salon={l.salonId}
+                  />
+                )}
               />
             );
           })}
         </div>
       ))}
+      {p.compteMasquees > 0 && <ListeMasquees {...p} />}
+    </div>
+  );
+}
+
+// « Masquées » : EN BAS de la liste, seulement s'il y en a — paraître ou disparaître ne
+// déplace rien au-dessus. ⚠️ **Une liste déroulante, repliée par défaut** (décision de
+// l'utilisateur, comme les sections du menu de gauche) : un clic sur « Masquées » choisit
+// la provenance et la déplie — les recommandations de l'appareil masquées, puis chaque
+// serveur et ses salons masqués, chacun avec « Afficher ». ⚠️ « Afficher » sur un salon le
+// rend visible quelle que soit la façon dont il est masqué (lui-même, son serveur, les deux).
+// Exporté pour les tests de rendu, qui la rendent dépliée (`ouverteDepart`).
+export function ListeMasquees({ ouverteDepart = false, ...p }: PropsProvenances & { ouverteDepart?: boolean }) {
+  const t = useTraduction().recosDiscord;
+  const [ouverte, setOuverte] = useState(ouverteDepart);
+  const afficher = (libelle: string, onClick: () => void, cle: string) => (
+    <BoutonIcone onClick={onClick} taille="serre" icone={<Eye size={12} />} libelle={libelle} className="flex-none" data-afficher={cle} />
+  );
+  const { appareil, serveurs } = p.arbreMasquees;
+  return (
+    <div className="mt-2 flex flex-col gap-0.5 border-t border-border-soft pt-2" data-provenance-masquees>
+      <Ligne
+        auDoigt={p.auDoigt}
+        choisie={p.provenance.type === 'masquees'}
+        etendue={ouverte}
+        onClick={() => {
+          setOuverte((o) => !o);
+          p.onChoisir({ type: 'masquees' });
+        }}
+        icone={<EyeOff size={14} />}
+        nom={t.masquees}
+        fin={(
+          <>
+            <Compteur n={p.compteMasquees} />
+            <ChevronDown size={14} aria-hidden className={`flex-none text-ink-dim transition-transform ${ouverte ? '' : '-rotate-90'}`} />
+          </>
+        )}
+      />
+      {ouverte && (
+        <ul className="ml-3 flex flex-col gap-0.5 border-l border-border-soft pl-2" data-arbre-masquees>
+          {appareil.length > 0 && (
+            <li className="flex flex-col gap-0.5">
+              <span className="label px-1 pt-1">{t.appareil}</span>
+              {appareil.map((r) => (
+                <div key={r.id} className="flex items-center gap-1.5 pl-2 text-xs text-ink-dim" data-masquee-appareil={r.id}>
+                  <Smartphone size={12} className="flex-none" aria-hidden />
+                  <span className="min-w-0 flex-1 truncate" title={r.name}>{r.name}</span>
+                  {afficher(t.afficherReco(r.name), () => p.onAfficherReco(r), r.id)}
+                </div>
+              ))}
+            </li>
+          )}
+          {serveurs.map((s) => (
+            <li key={s.serveurId} className="flex flex-col gap-0.5" data-serveur-masque={s.serveurId}>
+              <span className="flex items-center gap-1.5 px-1 pt-1">
+                <span className="label min-w-0 flex-1 truncate" title={s.nom}>{s.nom}</span>
+                {/* Un serveur masqué en entier se réaffiche d'un geste. */}
+                {s.entier && afficher(t.afficherServeur(s.nom), () => p.onAfficherServeur(s.serveurId), s.serveurId)}
+              </span>
+              {s.salons.map((c) => (
+                <div key={c.salonId} className="flex items-center gap-1.5 pl-2 text-xs text-ink-dim" data-salon-masque={c.salonId}>
+                  <Hash size={12} className="flex-none" aria-hidden />
+                  <span className="min-w-0 flex-1 truncate" title={c.nom}>{c.nom}</span>
+                  {afficher(t.afficherSalon(c.nom), () => p.onAfficherReco(c.reco), c.salonId)}
+                </div>
+              ))}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

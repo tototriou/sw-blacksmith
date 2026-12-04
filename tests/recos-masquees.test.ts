@@ -4,7 +4,7 @@
 
 import { CLE_RECOS_MASQUEES, masquerRecommandation, masquerServeurDiscord, relireRecosMasquees } from '../src/hooks/useRecosMasquees';
 import {
-  AUCUNE_MASQUEE, estMasquee, lireMasquees, masquerReco, masquerServeur, raisonMasquee, recosMasquees, sansMasquees, serveursMasques, type Masquees,
+  afficherSalon, arbreMasquees, AUCUNE_MASQUEE, estMasquee, lireMasquees, masquerReco, masquerServeur, raisonMasquee, recosMasquees, sansMasquees, type Masquees,
 } from '../src/lib/recosMasquees';
 import type { LienDiscord, Reco } from '../src/types';
 import { egal, faussLocalStorage, ok, titre } from './outils';
@@ -34,10 +34,20 @@ export function testRecosMasquees() {
 
   m = masquerServeur(m, 'G1', true);
   egal([raisonMasquee(b, m), raisonMasquee(c, m), raisonMasquee(a, m), raisonMasquee(d, m)], ['serveur', 'serveur', 'reco', null], 'un serveur masqué masque tous ses salons ; le serveur l’emporte');
-  egal(serveursMasques(toutes, m), [{ serveurId: 'G1', nom: 'Serveur G1', n: 2 }], 'les serveurs masqués, leur nom et combien de recos');
-  const sansServeur = masquerReco(m, c, false);
+  const sansServeur = masquerReco(m, c, false, toutes);
   egal([sansServeur.serveurs, estMasquee(c, sansServeur), estMasquee(b, sansServeur)], [[], false, true],
-    'réafficher une reco masquée par son serveur réaffiche le serveur — son salon masqué à part le reste');
+    'réafficher un salon d’un serveur masqué : lui seul revient — les autres salons du serveur restent masqués');
+  // Le défaut constaté : un salon masqué, PUIS son serveur — « Afficher » le rend visible d'un coup.
+  const lesDeux = masquerServeur(masquerReco(AUCUNE_MASQUEE, b, true), 'G1', true);
+  egal([estMasquee(b, masquerReco(lesDeux, b, false, toutes)), estMasquee(c, masquerReco(lesDeux, b, false, toutes))], [false, true],
+    'un salon masqué par lui-même ET par son serveur : « Afficher » le montre en un geste, son voisin reste masqué');
+  const seulServeur = masquerServeur(AUCUNE_MASQUEE, 'G1', true);
+  egal(afficherSalon(seulServeur, 'S2', 'G1', ['S1', 'S2']), { recos: [], salons: ['S1'], serveurs: [] }, '`afficherSalon` : le serveur se réaffiche, ses autres salons se masquent un par un');
+
+  // La liste déroulante « Masquées » : l'appareil, puis chaque serveur et ses salons masqués.
+  const arbre = arbreMasquees(toutes, { recos: ['a'], salons: ['S3'], serveurs: ['G1'] });
+  egal([arbre.appareil.map((r) => r.id), arbre.serveurs.map((s) => [s.serveurId, s.entier, s.salons.map((x) => x.salonId)])],
+    [['a'], [['G1', true, ['S1', 'S2']], ['G2', false, ['S3']]]], 'l’arbre : les recos de l’appareil, un serveur masqué en entier avec ses salons, un salon masqué seul');
   egal(masquerReco(masquerReco(AUCUNE_MASQUEE, a, true), a, false), AUCUNE_MASQUEE, 'réafficher : la marque disparaît');
 
   // Le réglage relu avec méfiance.

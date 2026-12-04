@@ -13,6 +13,7 @@
 import RecoBoard from '../../src/components/siege/RecoBoard';
 import RecoCard, { ChoixTour, DeckBlock, StatEditor } from '../../src/components/siege/RecoCard';
 import { useSiegeRecos } from '../../src/hooks/useSiegeRecos';
+import { relireRecosMasquees } from '../../src/hooks/useRecosMasquees';
 import { chercheMonstre } from '../../src/lib/recoSearch';
 import { useSiegeState } from '../../src/hooks/useSiegeState';
 import type { Monster, RecoSlot } from '../../src/types';
@@ -104,8 +105,10 @@ function Page() {
 
 // La page, dans la vue demandée (`recos.vue`, mémorisée : Défenses à
 // l'arrivée) et avec d'autres réglages mémorisés (`sticky`).
-export function rendreRecos(etat: object = RECOS, vue: VueRecos = 'defense', sticky: Record<string, unknown> = {}): string {
-  faussLocalStorage({ 'swblacksmith-siege-recos-v1': JSON.stringify(etat) });
+// `stockage` : d'autres clés posées avant le rendu (le réglage des masquées…).
+export function rendreRecos(etat: object = RECOS, vue: VueRecos = 'defense', sticky: Record<string, unknown> = {}, stockage: Record<string, string> = {}): string {
+  faussLocalStorage({ 'swblacksmith-siege-recos-v1': JSON.stringify(etat), ...stockage });
+  relireRecosMasquees();
   amorcerMemoire({ 'recos.vue': vue, ...sticky });
   try {
     return rendre(<Page />);

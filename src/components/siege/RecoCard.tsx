@@ -15,6 +15,8 @@ import {
   ChevronDown,
   Undo2,
   MoreHorizontal,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { IconeOptimizer } from '../IconesAtelier';
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -173,6 +175,8 @@ interface Props {
   onDetacher?: () => void;
   publierDans?: { raison: string | null; onClick: () => void };
   sousBandeau?: boolean;
+  // « Masquer » / « Afficher » dans le ⋯ (lib/recosMasquees.ts).
+  masquage?: MasquageReco;
 }
 
 // Carte d'une recommandation — ⚠️ **NEUTRE, quel que soit le résultat de
@@ -210,6 +214,7 @@ export default function RecoCard({
   onDetacher,
   publierDans,
   sousBandeau = false,
+  masquage,
 }: Props) {
   const textes = useTraduction();
   const cr = textes.carteReco;
@@ -575,7 +580,7 @@ export default function RecoCard({
                 le pouce à côté du crayon. */}
             <MenuReco
               libelle={cr.plusActions}
-              elements={actionsMenuReco({ cr, td, onExport: () => onExport(reco), onDetacher, onSupprimer: supprimerReco })}
+              elements={actionsMenuReco({ cr, td, onExport: () => onExport(reco), onDetacher, onSupprimer: supprimerReco, masquage })}
             />
           </div>
         </div>
@@ -853,16 +858,23 @@ export function BilanMini({ match }: { match: RecoMatch }) {
 // Les gestes rares d'une recommandation, derrière son ⋯ : sur sa carte (vue
 // Decks) comme sur son bandeau dans le volet Défenses. `avant` : ce que le
 // volet y ajoute (Publier dans…, Éditer), en tête.
-export function actionsMenuReco({ cr, td, onExport, onDetacher, onSupprimer, avant = [] }: {
+export function actionsMenuReco({ cr, td, onExport, onDetacher, onSupprimer, masquage, avant = [] }: {
   cr: Dictionnaire['carteReco'];
   td: Dictionnaire['recosDiscord'];
   onExport: () => void;
   onDetacher?: () => void;
   onSupprimer: () => void;
+  // Masquer la recommandation, ou la réafficher depuis « Masquées » (lib/recosMasquees.ts).
+  masquage?: MasquageReco;
   avant?: ElementMenu[];
 }): ElementMenu[] {
   return [
     ...avant,
+    ...(masquage
+      ? [masquage.masquee
+          ? { cle: 'afficher', libelle: cr.afficherReco, title: cr.afficherRecoAide, icone: <Eye size={14} />, onClick: masquage.basculer }
+          : { cle: 'masquer', libelle: cr.masquerReco, title: cr.masquerRecoAide, icone: <EyeOff size={14} />, onClick: masquage.basculer }]
+      : []),
     { cle: 'exporter', libelle: cr.exporter, title: cr.exporterAide, icone: <Upload size={14} />, onClick: onExport },
     // Une recommandation LIÉE ne se supprime pas : elle se détache de son
     // salon, pour ce membre seul (un dialogue le dit) — rien n'est perdu, d'où
@@ -872,6 +884,9 @@ export function actionsMenuReco({ cr, td, onExport, onDetacher, onSupprimer, ava
       : { cle: 'supprimer', libelle: cr.supprimer, icone: <Trash2 size={14} />, danger: true, onClick: onSupprimer },
   ];
 }
+
+// Masquer une recommandation : est-elle masquée, et le geste qui bascule.
+export interface MasquageReco { masquee: boolean; basculer: () => void }
 
 // Le ⋯ : le bouton d'icône de la page (28 px à la souris), pas le « ⋯ » des
 // en-têtes d'écran, plus haut.

@@ -41,6 +41,8 @@ import {
   etatAffiche, groupesSalons, provenanceValide, recosDeProvenance, recosFavorites, salonsDePublication, TOUTES,
   type Provenance, type SalonDePublication,
 } from '../../lib/provenancesRecos';
+import { arbreMasquees, estMasquee, recosMasquees, sansMasquees } from '../../lib/recosMasquees';
+import { masquerRecommandation, masquerServeurDiscord, useRecosMasquees } from '../../hooks/useRecosMasquees';
 import type { VersionSalon } from '../../types';
 import { ColonneProvenances, ProvenancesTelephone, type PropsProvenances } from './discord/Provenances';
 import BandeauSalon, { BandeauConflits } from './discord/BandeauSalon';
@@ -398,15 +400,24 @@ export default function RecoBoard({
   const connecte = discord.etat.utilisateur !== null && discord.etat.statut !== 'inactif';
   // Les favoris n'existent que dans l'application de bureau.
   const favorisActifs = estBureau();
+  // ⚠️ **Les masquées sortent de tout** (décision de l'utilisateur : ne pas être pollué) :
+  // la colonne, « Toutes », « Suivis », « Favoris », les comptes, la vue Défenses, la
+  // recherche — seule la provenance « Masquées » les montre. Elles restent synchronisées.
+  const masquees = useRecosMasquees();
+  const visibles = useMemo(() => sansMasquees(all, masquees), [all, masquees]);
+  const nMasquees = all.length - visibles.length;
   const groupes = useMemo(
-    () => groupesSalons(all, discord.etat.sources?.serveurs ?? null, favorisActifs ? discord.favoris : []),
-    [all, discord.etat.sources, discord.favoris, favorisActifs]
+    () => groupesSalons(visibles, discord.etat.sources?.serveurs ?? null, favorisActifs ? discord.favoris : []),
+    [visibles, discord.etat.sources, discord.favoris, favorisActifs]
   );
   // À l'arrivée sur la page : « Toutes les recommandations » (décision du
   // 2026-11-09). Un salon qui disparaît y ramène.
   const [provenanceChoisie, setProvenance] = useState<Provenance>(TOUTES);
-  const provenance = provenanceValide(provenanceChoisie, groupes, favorisActifs);
-  const deLaProvenance = useMemo(() => recosDeProvenance(all, provenance, groupes), [all, provenance, groupes]);
+  const provenance = provenanceValide(provenanceChoisie, groupes, favorisActifs, nMasquees > 0);
+  const deLaProvenance = useMemo(
+    () => (provenance.type === 'masquees' ? recosMasquees(all, masquees) : recosDeProvenance(visibles, provenance, groupes)),
+    [all, masquees, visibles, provenance, groupes]
+  );
   const [enCours, setEnCours] = useState(false);
   const [connexionOuverte, setConnexionOuverte] = useState(false);
   const [installationOuverte, setInstallationOuverte] = useState(false);
@@ -432,7 +443,8 @@ export default function RecoBoard({
     // Une lecture court ou va partir : la version qu'elle rapporte peut remplacer celle-ci, et
     // emporterait les choix déjà faits.
     if (discord.etat.statut === 'lecture' || (discordActif && discord.etat.statut === 'inactif')) return;
-    for (const r of all) {
+    // ⚠️ Une recommandation masquée ne demande rien : son conflit attend qu'on la réaffiche.
+    for (const r of visibles) {
       if (!r.lien?.enAttente || remis.has(`${r.id}:${r.lien.enAttente.messageId}`)) continue;
       const reglage = reglerConflit(r, monsterByCom2us);
       if (reglage?.type === 'seule' && recos.fusionnerDiscord(r.id, reglage.fusion, { decks: {} })) notifier({ message: td.notif.fusionneeSeule(r.lien.nomSalon) });
@@ -441,7 +453,7 @@ export default function RecoBoard({
         return;
       }
     }
-  }, [all, aFusionner, autreFenetre, discord.etat.statut, discordActif, remis, monsterByCom2us, recos, notifier, td]);
+  }, [visibles, aFusionner, autreFenetre, discord.etat.statut, discordActif, remis, monsterByCom2us, recos, notifier, td]);
   // Les choix et les retouches laissés par « Plus tard », tant que ni le salon ni la copie
   // n'ont changé depuis.
   const brouillons = useRef(new Map<string, ChoixFusion>());
@@ -469,10 +481,21 @@ export default function RecoBoard({
     // Le salon porte déjà une recommandation : la remplacer se confirme.
     if (r.type === 'conflit') setARemplacer({ reco, salon, version: r.version });
   }
+  // « Masquer » / « Afficher » d'une recommandation, dans son ⋯.
+  const masquageDe = (reco: Reco) => {
+    const masquee = estMasquee(reco, masquees);
+    return { masquee, basculer: () => masquerRecommandation(reco, !masquee, all) };
+  };
   const propsProvenances: PropsProvenances = {
     groupes,
-    compteToutes: all.length,
-    compteAppareil: all.filter((x) => !x.lien).length,
+    compteToutes: visibles.length,
+    compteAppareil: visibles.filter((x) => !x.lien).length,
+    compteMasquees: nMasquees,
+    arbreMasquees: arbreMasquees(all, masquees),
+    onAfficherReco: (reco: Reco) => masquerRecommandation(reco, false, all),
+    onAfficherServeur: (serveurId: string) => masquerServeurDiscord(serveurId, false),
+    onMasquerServeur: (serveurId: string) => masquerServeurDiscord(serveurId, true),
+    onMasquerSalon: (reco: Reco) => masquerRecommandation(reco, true),
     compteSuivis: groupes.reduce((n, g) => n + g.salons.length, 0),
     compteFavoris: recosFavorites(groupes).length,
     provenance,
@@ -1097,6 +1120,7 @@ export default function RecoBoard({
               onSupprimer: () => supprimerReco(reco),
               onDetacher: reco.lien ? () => setADetacher(reco) : undefined,
               publierDans: publierDansDe(reco),
+              masquage: masquageDe(reco),
             })}
           />
         </div>
@@ -1139,6 +1163,7 @@ export default function RecoBoard({
                     provenance={provenanceDe(recoChoisie)}
                     onDetacher={recoChoisie.lien ? () => setADetacher(recoChoisie) : undefined}
                     publierDans={publierDansDe(recoChoisie)}
+                    masquage={masquageDe(recoChoisie)}
                     raisonExportDe={raisonExportDe}
                     onExporterDeckOptimizer={exporterDeckOptimizer}
                     reco={recoChoisie}

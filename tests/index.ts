@@ -417,6 +417,7 @@ import { testAjoutOffenseRecoCombat, testAjoutOffenseRecoEquipe } from './ajout-
 import { testRecoModifies } from './reco-modifies.test';
 import { testRenduRecosModifies } from './rendu/recos-modifies.test';
 import { testRenduRecosRunage } from './rendu/recos-runage.test';
+import { testRenduRecosMasquees } from './rendu/recos-masquees.test';
 import { testRecoFusionCorrespondance, testRecoFusionDecks, testRecoFusionChef, testRecoFusionImport, testRecoFusionSource } from './reco-fusion.test';
 import { testRenduRecoFusionChoix, testRenduRecoFusionStockage } from './rendu/reco-fusion.test';
 import { testApercuDeuxLignesRecherche, testApercuDeuxLignesBorne, testApercuDeuxLignesNonMonotone, testApercuDeuxLignesFinQuiGrandit, testApercuDeuxLignesRangees } from './apercu-deux-lignes.test';
@@ -705,6 +706,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testRenduRecosPage', testRenduRecosPage],
   ['testRenduRecosModifies', testRenduRecosModifies],
   ['testRenduRecosRunage', testRenduRecosRunage],
+  ['testRenduRecosMasquees', testRenduRecosMasquees],
   ['testRenduRecosEnTete', testRenduRecosEnTete],
   ['testRenduRecosLigneDeckReduite', testRenduRecosLigneDeckReduite],
   ['testRenduRecosDefensesDeLaLigne', testRenduRecosDefensesDeLaLigne],

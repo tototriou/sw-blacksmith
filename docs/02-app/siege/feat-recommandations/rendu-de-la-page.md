@@ -80,8 +80,7 @@ recommandation liée sur l'appareil :
   donc ; le dernier salon détaché (depuis sa carte) la retire et ramène à
   « Toutes » (`provenanceValide`).
 - **Favoris** : dans l'application de bureau seulement, une étoile devant
-  chaque salon ; les favoris passent en tête de leur serveur. Aucun salon ne
-  se masque.
+  chaque salon ; les favoris passent en tête de leur serveur.
   - **La provenance « Favoris »**, juste sous « Suivis », avec son
     compte : les recommandations des salons étoilés seulement, serveur par
     serveur dans l'ordre de la colonne (`recosFavorites`). Chaque carte y
@@ -92,6 +91,34 @@ recommandation liée sur l'appareil :
     la remplir (« clique l'étoile d'un salon… »).
   - Sur le site, pas de favoris, donc pas de « Favoris » : une provenance
     « Favoris » y retombe sur « Toutes » (`provenanceValide`).
+- **Masquées** ([recosMasquees.ts](../../../../src/lib/recosMasquees.ts),
+  [useRecosMasquees.ts](../../../../src/hooks/useRecosMasquees.ts)) : pour ne pas être pollué quand
+  on a accès à trop de recommandations (décision de l'utilisateur).
+  - **On masque une recommandation** (« Masquer », dans son ⋯ : sur sa carte, et sur son bandeau
+    dans la vue Défenses), **un salon** (l'œil barré au bout de sa ligne, dans la colonne) **ou un
+    serveur Discord entier** (l'œil barré au bout de l'en-tête du serveur). Les boutons de la
+    colonne sont hors de la zone qui choisit la provenance. Une recommandation de salon se masque par son **salon** (un salon =
+    une recommandation) : la marque survit à une relecture ; une recommandation de l'appareil, par
+    son identifiant.
+  - ⚠️ **Une masquée sort de tout** : de la colonne (son salon, ou le serveur entier), de « Toutes »,
+    « Suivis », « Favoris », des comptes, de la vue Défenses, de la recherche, de « Modifiés », et
+    de la fenêtre « Ajouter à une recommandation » des statistiques. La fenêtre de fusion d'un
+    conflit ne s'ouvre pas pour elle : le conflit attend qu'on la réaffiche.
+  - **Elle reste synchronisée** : lue avec les autres salons, elle se réaffiche à jour.
+  - **La provenance « Masquées (N) »**, en bas de la colonne, seulement s'il y en a — paraître ou
+    disparaître ne déplace rien au-dessus ; la dernière réaffichée ramène à « Toutes »
+    (`provenanceValide`). Elle les montre, et leur ⋯ dit « Afficher ».
+  - ⚠️ **Une liste déroulante, repliée par défaut** (`ListeMasquees`, décision de l'utilisateur,
+    comme les sections du menu de gauche) : un clic sur « Masquées » choisit la provenance et la
+    déplie (chevron, `aria-expanded`). Dépliée (`arbreMasquees`) : les recommandations de
+    l'appareil masquées, puis chaque serveur qui a quelque chose de masqué et ses salons masqués,
+    chacun avec « Afficher » ; un serveur masqué en entier a aussi le sien.
+  - ⚠️ **« Afficher » sur un salon le rend visible quelle que soit la façon dont il est masqué**
+    (`afficherSalon`) : par lui-même, par son serveur, ou les deux. Dans un serveur masqué en
+    entier, le serveur se réaffiche et ses autres salons restent masqués, un par un.
+  - **Un réglage de l'appareil**, sur le site comme dans l'application de bureau, écrit même sans
+    « Garder mes données » (`swblacksmith-recos-masquees-v1`, `CLES_DE_REGLAGE`,
+    [persistance.md](../../transverse/feat-import-compte/persistance.md)).
 - **Le compte Discord, en pied de la colonne et du bloc du téléphone** : connecté,
   le nom, « Installer le bot sur ton serveur » (icône d'aide), « Actualiser »
   (relit les salons) et « Se déconnecter », avec l'heure de la dernière

@@ -36,7 +36,9 @@ const changer = (m: Masquees) => {
   for (const a of abonnes) a();
 };
 
-export const masquerRecommandation = (r: Reco, oui: boolean) => changer(masquerReco(courant, r, oui));
+// `recos` : toutes les recommandations — réafficher un salon d'un serveur masqué en entier
+// garde ses autres salons masqués (`afficherSalon`).
+export const masquerRecommandation = (r: Reco, oui: boolean, recos: readonly Reco[] = []) => changer(masquerReco(courant, r, oui, recos));
 export const masquerServeurDiscord = (serveurId: string, oui: boolean) => changer(masquerServeur(courant, serveurId, oui));
 
 // Relit le disque : pour les tests, qui posent un faux stockage avant le rendu.

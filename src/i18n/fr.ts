@@ -3070,6 +3070,13 @@ export const fr = {
     ecritsParDiscord: 'Écrits par Discord à chaque publication',
     favori: 'Mettre en favori',
     retirerFavori: 'Retirer des favoris',
+    // Les recommandations masquées (provenance « Masquées »), et les serveurs masqués en entier.
+    masquees: 'Masquées',
+    masquerServeur: (serveur: string) => `Masquer le serveur ${serveur} : ses recommandations passent dans « Masquées »`,
+    masquerSalon: (salon: string) => `Masquer le salon #${salon} : sa recommandation passe dans « Masquées »`,
+    afficherServeur: (serveur: string) => `Réafficher le serveur ${serveur}`,
+    afficherSalon: (salon: string) => `Réafficher le salon #${salon}`,
+    afficherReco: (reco: string) => `Réafficher la recommandation ${reco}`,
     botAdmin: "Le bot est administrateur de ce serveur : retire-lui ce droit, il n'en a pas besoin.",
     salonDe: (serveur: string) => `Serveur ${serveur}`,
     connexion: {
@@ -3219,6 +3226,11 @@ export const fr = {
     annulerModifs: 'Annuler les modifications',
     editer: 'Éditer la recommandation',
     supprimer: 'Supprimer cette recommandation',
+    // Masquer une recommandation : elle ne paraît plus que dans « Masquées ».
+    masquerReco: 'Masquer',
+    masquerRecoAide: 'Masquer cette recommandation : elle ne paraît plus que dans « Masquées », et reste à jour',
+    afficherReco: 'Afficher',
+    afficherRecoAide: 'Réafficher cette recommandation avec les autres',
     importeeAide: "Recommandation reçue d'un autre joueur",
     importee: 'Importée',
     decksSur: (n: number, total: number) => `${n} sur ${total} deck${total > 1 ? 's' : ''}`,

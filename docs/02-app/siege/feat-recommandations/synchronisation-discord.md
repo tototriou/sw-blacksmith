@@ -180,11 +180,18 @@ L'écran : [rendu-de-la-page.md](rendu-de-la-page.md#provenances-et-discord).
 ## Favoris
 
 Les salons favoris s'affichent d'abord, puis les autres, chacun dans l'ordre
-reçu (`ordonnerSalons`, `basculerFavori`). Aucun salon ne se masque ; la
-provenance « Favoris » réunit leurs recommandations
+reçu (`ordonnerSalons`, `basculerFavori`). La provenance « Favoris » réunit leurs recommandations
 ([rendu-de-la-page.md](rendu-de-la-page.md#provenances-et-discord)). Ils
 n'existent que dans l'application de bureau, et se gardent comme un réglage,
 même sans « Garder mes données ».
+
+## Masquées
+
+Une recommandation de salon masquée, ou tout un serveur masqué
+([rendu-de-la-page.md](rendu-de-la-page.md#provenances-et-discord)), **reste synchronisée** : elle se
+lit avec les autres salons, et se réaffiche à jour. Masquer n'est que l'affichage, marqué par le
+salon (ou le serveur), pas par la recommandation : une relecture qui la recrée la garde masquée.
+⚠️ Un conflit sur une masquée n'ouvre pas la fenêtre de fusion : il attend qu'on la réaffiche.
 
 ## Stockage
 

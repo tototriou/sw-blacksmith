@@ -54,25 +54,48 @@ export const recosMasquees = (recos: readonly Reco[], m: Masquees): Reco[] => re
 
 const avec = (liste: string[], x: string, oui: boolean) => (oui ? (liste.includes(x) ? liste : [...liste, x]) : liste.filter((y) => y !== x));
 
-// Masquer (`oui`) ou réafficher une recommandation : par son salon si elle en a un. Réafficher
-// une recommandation masquée par son serveur réaffiche le serveur.
-export function masquerReco(m: Masquees, r: Reco, oui: boolean): Masquees {
-  if (!oui && r.lien && m.serveurs.includes(r.lien.serveurId)) return masquerServeur(m, r.lien.serveurId, false);
-  if (r.lien) return { ...m, salons: avec(m.salons, r.lien.salonId, oui) };
+// Masquer (`oui`) ou réafficher une recommandation : par son salon si elle en a un.
+// Réafficher une recommandation de salon la rend visible quelle que soit la façon dont
+// elle est masquée (`afficherSalon`, avec les salons de son serveur connus ici).
+export function masquerReco(m: Masquees, r: Reco, oui: boolean, recos: readonly Reco[] = []): Masquees {
+  if (r.lien) {
+    if (oui) return { ...m, salons: avec(m.salons, r.lien.salonId, true) };
+    const serveurId = r.lien.serveurId;
+    const salonsDuServeur = recos.flatMap((x) => (x.lien?.serveurId === serveurId ? [x.lien.salonId] : []));
+    return afficherSalon(m, r.lien.salonId, serveurId, salonsDuServeur);
+  }
   return { ...m, recos: avec(m.recos, r.id, oui) };
 }
 
 export const masquerServeur = (m: Masquees, serveurId: string, oui: boolean): Masquees => ({ ...m, serveurs: avec(m.serveurs, serveurId, oui) });
 
-// Les serveurs masqués qui ont encore des recommandations ici, avec leur nom (le nom
-// vient de la recommandation liée : un serveur masqué a quitté la colonne).
-export function serveursMasques(recos: readonly Reco[], m: Masquees): { serveurId: string; nom: string; n: number }[] {
-  const parServeur = new Map<string, { serveurId: string; nom: string; n: number }>();
+// Réafficher UN salon, quelle que soit la façon dont il est masqué : par lui-même, par
+// son serveur, ou les deux. ⚠️ Dans un serveur masqué en entier, le serveur se réaffiche
+// et ses AUTRES salons restent masqués, un par un (`salonsDuServeur` : ceux qu'on
+// connaît ici) — sinon « Afficher » sur un salon réafficherait tout le serveur, ou rien.
+export function afficherSalon(m: Masquees, salonId: string, serveurId: string, salonsDuServeur: readonly string[]): Masquees {
+  const salons = m.salons.filter((s) => s !== salonId);
+  if (!m.serveurs.includes(serveurId)) return { ...m, salons };
+  const autres = salonsDuServeur.filter((s) => s !== salonId && !salons.includes(s));
+  return { ...m, salons: [...salons, ...autres], serveurs: m.serveurs.filter((s) => s !== serveurId) };
+}
+
+// Ce que la liste déroulante « Masquées » montre : les recommandations de l'appareil
+// masquées, puis chaque serveur qui a quelque chose de masqué — masqué en entier, ou
+// seulement certains de ses salons —, et ses salons masqués.
+export interface ArbreMasquees {
+  appareil: Reco[];
+  serveurs: { serveurId: string; nom: string; entier: boolean; salons: { salonId: string; nom: string; reco: Reco }[] }[];
+}
+export function arbreMasquees(recos: readonly Reco[], m: Masquees): ArbreMasquees {
+  const appareil = recos.filter((r) => !r.lien && m.recos.includes(r.id));
+  const serveurs = new Map<string, ArbreMasquees['serveurs'][number]>();
   for (const r of recos) {
-    if (!r.lien || !m.serveurs.includes(r.lien.serveurId)) continue;
-    const s = parServeur.get(r.lien.serveurId) ?? { serveurId: r.lien.serveurId, nom: r.lien.nomServeur, n: 0 };
-    s.n++;
-    parServeur.set(r.lien.serveurId, s);
+    const l = r.lien;
+    if (!l || !estMasquee(r, m)) continue;
+    const s = serveurs.get(l.serveurId) ?? { serveurId: l.serveurId, nom: l.nomServeur, entier: m.serveurs.includes(l.serveurId), salons: [] };
+    if (!s.salons.some((x) => x.salonId === l.salonId)) s.salons.push({ salonId: l.salonId, nom: l.nomSalon, reco: r });
+    serveurs.set(l.serveurId, s);
   }
-  return [...parServeur.values()];
+  return { appareil, serveurs: [...serveurs.values()] };
 }

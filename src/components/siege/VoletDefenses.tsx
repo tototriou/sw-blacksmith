@@ -31,7 +31,7 @@ import { Bouton, BoutonIcone, Flottant, Segmented, ZoneCliquable } from '../../u
 import type { ElementMenu } from '../../ui';
 import { PastilleEtat } from './discord/Provenances';
 import { EtoilesFiabilite } from './EtoilesFiabilite';
-import { BarrePages, DeckBlock, MenuReco, MiniMonster, actionsMenuReco, defenseLabel, type OffenseChoice } from './RecoCard';
+import { BarrePages, DeckBlock, MenuReco, MiniMonster, actionsMenuReco, defenseLabel, type MasquageReco, type OffenseChoice } from './RecoCard';
 import AjoutCounter, { type EquipeChoix } from './AjoutCounter';
 
 // La provenance « sans défense visée » : les decks qui n'en visent aucune
@@ -45,6 +45,7 @@ export interface ActionsRecoVolet {
   onSupprimer: () => void;
   onDetacher?: () => void;
   publierDans?: { raison: string | null; onClick: () => void };
+  masquage?: MasquageReco;
 }
 
 interface Props {
@@ -358,7 +359,7 @@ export default function VoletDefenses({
         <MenuReco
           libelle={cr.plusActions}
           grand
-          elements={actionsMenuReco({ cr, td: textes.recosDiscord, onExport: a.onExporter, onDetacher: a.onDetacher, onSupprimer: a.onSupprimer, avant })}
+          elements={actionsMenuReco({ cr, td: textes.recosDiscord, onExport: a.onExporter, onDetacher: a.onDetacher, onSupprimer: a.onSupprimer, masquage: a.masquage, avant })}
         />
       </div>
     );

@@ -75,7 +75,8 @@ function props(recos: Reco[], extra: Partial<PropsProvenances> = {}): PropsProve
   return {
     groupes: groupesSalons(recos, null, ['b']), compteToutes: recos.length, compteAppareil: 0, compteSuivis: recos.length, compteFavoris: 1, provenance: { type: 'salon', salonId: 'b' },
     onChoisir: () => {}, discord: etatConnecte(), favoris: true, onFavori: () => {}, onConnecter: () => {}, onActualiser: () => {},
-    onDeconnecter: () => {}, onAideInstallation: () => {}, ...extra,
+    onDeconnecter: () => {}, onAideInstallation: () => {},
+    compteMasquees: 0, arbreMasquees: { appareil: [], serveurs: [] }, onAfficherReco: () => {}, onMasquerServeur: () => {}, onAfficherServeur: () => {}, onMasquerSalon: () => {}, ...extra,
   };
 }
 
