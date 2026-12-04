@@ -146,8 +146,10 @@ Le compte rendu d'un membre, écrit dans Siège › Statistiques
   les trois défenseurs **en petites icônes dans le texte**, la note dessous. Dans la langue du
   serveur (français, sinon anglais).
 - **Les icônes** sont les **émojis de l'application**, ceux de `/speedtune`
-  ([speedtune/emojis.ts](../../../../api/_source/speedtune/emojis.ts)) : créés à la demande depuis
-  le portrait SWARFARM, nommés `m<com2usId>`. Le bot les emploie hors de leur serveur d'origine :
+  ([speedtune/emojis.ts](../../../../api/_source/speedtune/emojis.ts)), nommés `m<com2usId>`,
+  téléversés d'avance par `scripts/televerser-emojis-monstres.mjs`
+  ([feat-discord-capture.md](../../speed-tuning/feat-discord-capture.md)) ; un manquant se crée à
+  la demande, un à un. Le bot les emploie hors de leur serveur d'origine :
   sans « Utiliser des émojis externes » dans le salon, les monstres s'écrivent par leur nom. Un
   monstre inconnu : « ? » ; hors des données : son numéro.
 - **Découpé en plusieurs messages** au-delà des limites d'un encadré (25 champs, 6 000 caractères ;
