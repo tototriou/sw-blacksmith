@@ -19,7 +19,22 @@ export type Emojis = (monstres: Monster[]) => Promise<Map<number, string>>;
 const NOM = (id: number) => `m${id}`;
 const TAILLE_MAX = 256 * 1024; // limite de Discord pour une image d'émoji
 
-export function creerEmojis(recuperer: Recuperer, applicationId: string, jetonBot: string): Emojis {
+// ⚠️ Discord LIMITE les créations d'émojis : un compte rendu de siège en demande des
+// dizaines d'un coup (relevé : créées toutes ensemble, une partie était refusée et
+// s'écrivait par son nom). Elles se font donc UNE À UNE, en attendant ce que Discord
+// demande, dans un temps borné (`dureeMaxMs`) ; ce qui reste se crée à la demande
+// suivante.
+export interface OptionsEmojis {
+  attendre?: (ms: number) => Promise<void>;
+  maintenant?: () => number;
+  dureeMaxMs?: number;
+}
+const ATTENTE_MAX_S = 5;
+
+export function creerEmojis(recuperer: Recuperer, applicationId: string, jetonBot: string, options: OptionsEmojis = {}): Emojis {
+  const attendre = options.attendre ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const maintenant = options.maintenant ?? (() => Date.now());
+  const dureeMax = options.dureeMaxMs ?? 8000;
   const entetes = { Authorization: `Bot ${jetonBot}`, 'Content-Type': 'application/json' };
   const url = `${API}/applications/${applicationId}/emojis`;
   let connus: Promise<Map<string, string>> | null = null;
@@ -31,20 +46,41 @@ export function creerEmojis(recuperer: Recuperer, applicationId: string, jetonBo
     return new Map(items.map((e) => [e.name, e.id]));
   };
 
-  async function creer(m: Monster, carte: Map<string, string>): Promise<void> {
-    if (!m.image || m.com2usId == null) return;
+  // Rend l'attente demandée par Discord (en secondes) quand il limite, sinon rien.
+  async function creer(m: Monster, carte: Map<string, string>): Promise<number | null> {
+    if (!m.image || m.com2usId == null) return null;
     const image = await recuperer(m.image);
-    if (!image.ok) return;
+    if (!image.ok) return null;
     const octets = Buffer.from(await image.arrayBuffer());
-    if (octets.length > TAILLE_MAX) return;
+    if (octets.length > TAILLE_MAX) return null;
     const r = await recuperer(url, {
       method: 'POST',
       headers: entetes,
       body: JSON.stringify({ name: NOM(m.com2usId), image: `data:image/png;base64,${octets.toString('base64')}` }),
     });
+    if (r.status === 429) {
+      const corps = (await r.json().catch(() => ({}))) as { retry_after?: number };
+      const delai = corps.retry_after ?? Number(r.headers.get('retry-after') ?? NaN);
+      return Number.isFinite(delai) ? delai : ATTENTE_MAX_S + 1;
+    }
     if (r.ok) {
       const { id } = (await r.json()) as { id: string };
       carte.set(NOM(m.com2usId), id);
+    }
+    return null;
+  }
+
+  async function creerTous(manquants: Monster[], carte: Map<string, string>) {
+    const fin = maintenant() + dureeMax;
+    for (const m of manquants) {
+      for (let essai = 0; essai < 3; essai++) {
+        if (maintenant() >= fin) return;
+        const attente = await creer(m, carte).catch((e) => (console.error(e), null));
+        if (attente === null) break;
+        // Une attente trop longue, ou qui dépasse le temps permis : le reste à la prochaine fois.
+        if (attente > ATTENTE_MAX_S || maintenant() + attente * 1000 >= fin) return;
+        await attendre(Math.ceil(attente * 1000));
+      }
     }
   }
 
@@ -57,7 +93,7 @@ export function creerEmojis(recuperer: Recuperer, applicationId: string, jetonBo
         throw e;
       });
       const manquants = monstres.filter((m, i) => m.com2usId != null && !carte.has(NOM(m.com2usId)) && monstres.indexOf(m) === i);
-      await Promise.all(manquants.map((m) => creer(m, carte).catch((e) => console.error(e))));
+      await creerTous(manquants, carte);
       for (const m of monstres) {
         const id = m.com2usId != null ? carte.get(NOM(m.com2usId)) : undefined;
         if (id) resultat.set(m.com2usId!, `<:${NOM(m.com2usId!)}:${id}>`);
