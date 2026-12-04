@@ -379,6 +379,29 @@ rendu part des attaques qu'on vient de relire.
   (`lireComptesRendus`) : une entrée qui n'a pas la forme attendue est écartée, un texte trop long
   coupé. Un compte rendu vidé disparaît du stockage.
 
+## Les sièges sur Discord
+
+Un membre qui a le plugin publie ses sièges dans un salon Discord ; un membre sans plugin ni
+application de bureau les relit pour avoir la même page.
+
+### Le fichier d'un siège — [siegePublie.ts](../../../src/lib/siegePublie.ts)
+
+- ⚠️ **Un fichier par siège** (`fichierDuSiege`, format `swblacksmith/siege`, version 1), carte
+  comprise : le siège tel que la page le reçoit (`SiegeReleve`), la guilde du publieur, la saison et
+  la liste des membres telles qu'il les avait vues. 120 à 360 Ko sur des sièges réels ; une saison
+  dans un seul fichier, ou dans une seule réponse du service, approcherait les 4,5 Mo d'une requête
+  Vercel. **Sans `moi`** : le lecteur n'est pas le publieur.
+- ⚠️ **Relu avec méfiance** (`lireFichierSiege`) : chaque champ, jusqu'au fond de l'historique de la
+  carte, a son type et ses bornes (3 guildes, des noms de 100 caractères, 3,5 Mo en tout). Un fichier
+  qui s'en écarte est **écarté en entier**, jamais réparé ; un champ inconnu n'est pas recopié.
+  Vérifié sur des sièges réels : chacun se relit identique.
+- **Le plus complet l'emporte** (décision de l'utilisateur), pas le dernier publié
+  (`completude`, `comparerCompletude`), dans l'ordre : le plus de combats, le plus de combats aux
+  monstres connus, le plus de temps de carte suivi ; à égalité, le plus récent publié.
+- **Les relevés d'un salon** (`assemblerReleves`) : un siège par match, le plus complet, du plus
+  récent au plus ancien comme ceux du plugin ; la saison et les membres les plus récemment vus ; ma
+  guilde, celle du siège le plus récent ; « moi », le lecteur.
+
 ## Les données
 
 ### Lire les fichiers — [bureau/swexGuilde.ts](bureau/swexGuilde.ts)
