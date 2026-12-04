@@ -3,7 +3,9 @@
 Partie de [Siège](README.md). Ce que les sièges ont remonté, ceux de la guilde et ceux du joueur,
 lu dans les fichiers de guilde du plugin SWEX « SW Blacksmith Live »
 ([feat-swex-direct.md](../bureau/feat-swex-direct.md) § « Le contenu des combats de guilde »).
-**Application de bureau seulement** : les données sont des fichiers sur le disque.
+Les relevés sont des fichiers sur le disque, lus par l'**application de bureau** ; un membre qui a le
+plugin les **publie sur Discord**, où les autres les lisent, sur le site comme dans l'app (« Les
+sièges sur Discord »).
 
 Piste encore ouverte (les runes de mes attaques) :
 [pistes-guilde.md](../../05-feuille-de-route/pistes-guilde.md).
@@ -15,11 +17,13 @@ Quatrième sous-section du Siège (`SiegeTab` `'stats'`, `SIEGE_SUBS` de [App.ts
 [useSiegesSwex.ts](src/hooks/useSiegesSwex.ts), relues à chaque changement d'un fichier de guilde
 tant qu'elle est ouverte. Pas de panneau « Options » : aucune action de page (`aPanneau`).
 
-- **Sur le site** : il faut l'application de bureau et le plugin — liens vers
-  [Télécharger](../telecharger/README.md) et la page [SW Exporter](../sw-exporter/README.md).
+- **Sur le site** : les sièges publiés sur Discord (« Les sièges sur Discord ») ; tant qu'aucun ne
+  s'affiche, la page dit d'où ils viennent — le plugin, dans l'application de bureau, avec des liens
+  vers [Télécharger](../telecharger/README.md) et la page [SW Exporter](../sw-exporter/README.md) —
+  et où en est Discord.
 - **Dans l'app, sans sièges à lire** : sans dossier SW Exporter, invocateur suivi ou dossier du
   plugin, la page dit de choisir le dossier et d'installer le plugin ; sans siège relevé, d'ouvrir
-  la carte du siège en jeu.
+  la carte du siège en jeu. Les sièges de Discord restent proposés, comme sur le site.
 - **La saison** en tête : classement (sur combien de guildes), score, victoires, nuls, défaites,
   taux de victoire, et le meilleur classement.
 - **Le siège** se choisit dans une liste, du plus récent au plus ancien : sa date et ses
@@ -188,7 +192,7 @@ tant qu'elle est ouverte. Pas de panneau « Options » : aucune action de page (
       - ⚠️ **Le clic qui termine un glisser n'ouvre pas de siège** (le WR de la guilde, où un
         clic ouvre le siège visé) ; un clic sans glisser l'ouvre.
       - La vue n'est pas retenue : un graphe rouvert montre tout. **Ni plein écran ni
-        pincement** : ces statistiques ne vivent que dans l'application de bureau, à la souris.
+        pincement.**
     - Pas de filtres sur les vues d'ensemble : ils servent le détail.
   - **Guilde › Détail** : chaque membre (`bilanParJoueur`) — attaques, victoires, défaites, decks en
     défense ; un membre s'ouvre sur sa vue d'ensemble. Puis **les combats de la
@@ -378,6 +382,78 @@ rendu part des attaques qu'on vient de relire.
   données, et dans une session de l'application de bureau. Relue avec méfiance
   (`lireComptesRendus`) : une entrée qui n'a pas la forme attendue est écartée, un texte trop long
   coupé. Un compte rendu vidé disparaît du stockage.
+
+## Les sièges sur Discord
+
+Un membre qui a le plugin publie ses sièges dans un salon Discord ; un membre sans plugin ni
+application de bureau les relit pour avoir la même page.
+
+### Le fichier d'un siège — [siegePublie.ts](../../../src/lib/siegePublie.ts)
+
+- ⚠️ **Un fichier par siège** (`fichierDuSiege`, format `swblacksmith/siege`, version 1), carte
+  comprise : le siège tel que la page le reçoit (`SiegeReleve`), la guilde du publieur, la saison et
+  la liste des membres telles qu'il les avait vues. 120 à 360 Ko sur des sièges réels ; une saison
+  dans un seul fichier, ou dans une seule réponse du service, approcherait les 4,5 Mo d'une requête
+  Vercel. **Sans `moi`** : le lecteur n'est pas le publieur.
+- ⚠️ **Relu avec méfiance** (`lireFichierSiege`) : chaque champ, jusqu'au fond de l'historique de la
+  carte, a son type et ses bornes (3 guildes, des noms de 100 caractères, 3,5 Mo en tout). Un fichier
+  qui s'en écarte est **écarté en entier**, jamais réparé ; un champ inconnu n'est pas recopié.
+  Vérifié sur des sièges réels : chacun se relit identique.
+- **Le plus complet l'emporte** (décision de l'utilisateur), pas le dernier publié
+  (`completude`, `comparerCompletude`), dans l'ordre : le plus de combats, le plus de combats aux
+  monstres connus, le plus de temps de carte suivi ; à égalité, le plus récent publié.
+- **Les relevés d'un salon** (`assemblerReleves`) : un siège par match, le plus complet, du plus
+  récent au plus ancien comme ceux du plugin ; la saison et les membres les plus récemment vus ; ma
+  guilde, celle du siège le plus récent.
+- **« Moi », c'est le lecteur** (`moiParNom`) : l'invocateur du compte importé, retrouvé par son nom
+  parmi les joueurs de la guilde (un nom d'invocateur est unique sur un serveur du jeu) ; sans
+  compte importé, ou absent de la guilde, personne — aucune ligne marquée. L'angle « Membre »
+  s'ouvre alors sur le premier membre par son nom (`membreDeDepart`).
+
+Le service qui les publie et les relit : [service-discord.md](feat-recommandations/service-discord.md)
+§ « Sièges » ; le salon à créer : [installer-le-bot.md](feat-recommandations/installer-le-bot.md).
+
+### Lire — [useSiegesDiscord.ts](../../../src/hooks/useSiegesDiscord.ts), [SiegeSourcesDiscord.tsx](../../../src/components/siege/SiegeSourcesDiscord.tsx)
+
+- ⚠️ **Rien ne se lit sans s'être connecté à Discord** : la page lit l'index des salons
+  `blacksmith-siege…` (`useIndexSieges`) une fois Discord connecté, comme les recommandations.
+- **Une source** : avec le plugin, **ses relevés d'abord** (décision de l'utilisateur) ; chaque salon
+  lisible s'ajoute au choix « Source », qui n'apparaît qu'à partir de deux sources (`ChoixSource`).
+  Sans le plugin, le premier salon qui a des sièges. Le choix est retenu le temps de la session.
+- **Les fichiers d'un salon, un à un** (`useSiegesDuSalon`), le plus récent d'abord : la page
+  s'affiche dès le premier, « Chargement des sièges… (n/N) » le temps des autres. Un fichier lu est
+  gardé le temps de la page ; un échec du réseau se relit au passage suivant.
+- **Tant qu'aucun siège ne s'affiche**, la zone « Les sièges sur Discord » (`ZoneDiscord`, hauteur
+  réservée) dit où en est Discord :
+  - **pas connecté** : « Se connecter à Discord » sur la page ; sur le site, la connexion **revient
+    aux statistiques** (`login?retour=statistiques`), pas aux recommandations ; dans l'application
+    de bureau, le code se colle dans la zone (`ConnexionParCode`) ;
+  - la lecture des salons ; Discord injoignable ou qui limite, avec « Réessayer » ;
+  - **aucun salon lisible** : c'est dit, avec « Le guide du bot » (`#/bot-discord`) ;
+  - un salon sans siège ; des sièges en chargement ; des sièges illisibles.
+- Lus sur Discord, les sièges ont **la même page** que ceux du plugin, sans « Publier sur Discord ».
+
+### Publier — [SiegePublication.tsx](../../../src/components/siege/SiegePublication.tsx)
+
+- **« Publier sur Discord »**, au bout de la rangée des choix (siège, angle, vue, membre), sur les
+  relevés du plugin seulement — un membre choisi plus tôt dans la rangée ne le déplace pas. Il
+  publie le siège choisi, ou **tous** sur « Tous les sièges » (`siegesAPublier`).
+- **La fenêtre** : la règle en une phrase (un message par siège, le plus complet l'emporte), l'état
+  de Discord et le salon (hauteur réservée), puis **chaque siège et ce que fera le clic**, dit
+  d'avance (`etatDePublication`) : « Pas encore sur Discord », « Plus complet que celui du salon :
+  il le remplacera », ou « Déjà sur Discord, au moins aussi complet » — celui-là ne part pas.
+  Pied : « Fermer », « Publier » — désactivé, avec sa raison, sans connexion, sans salon, ou quand
+  rien n'est à publier.
+- **Le salon** : parmi les salons `blacksmith-siege…` où le membre et le bot écrivent ; le dernier
+  choisi est retenu le temps de la session. Aucun : c'est dit, avec les droits du bot.
+- ⚠️ **Pas connecté : on se connecte DANS la fenêtre**, comme pour le compte rendu.
+- **L'issue, siège par siège** : « Publié » ou « Complété : l'ancien message est remplacé », et
+  « Ouvrir dans Discord » ; sinon la raison (déjà plus complet sur le salon, pas le droit d'écrire,
+  le bot sans droit de joindre des fichiers, connexion expirée — la suite s'arrête —, Discord qui
+  limite ou injoignable). Puis l'index se relit : les états suivent ce que le salon porte.
+- **Ce qui part** (`fichierDuSiege`) : le siège tel que la page le reçoit — les noms et identifiants
+  des joueurs des guildes du siège, ses combats, sa carte —, la saison et la liste des membres. Des
+  données du jeu, publiées d'un geste dans un salon de la guilde.
 
 ## Les données
 

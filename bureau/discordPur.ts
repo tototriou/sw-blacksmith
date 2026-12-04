@@ -51,15 +51,23 @@ export function codeColle(texte: unknown): string | null {
 // un relais vers n'importe où, la session du membre en tête.
 export function routeAutorisee(chemin: unknown, methode: unknown): string | null {
   if (typeof chemin !== 'string') return null;
-  if (methode === 'GET' && (chemin === 'session' || chemin === 'sources' || chemin === 'tout' || chemin === 'salons-ecriture' || /^salon\?id=\d{1,25}$/.test(chemin))) return chemin;
-  if (methode === 'POST' && (chemin === 'publier' || chemin === 'compte-rendu' || chemin === 'deconnexion')) return chemin;
+  if (
+    methode === 'GET' &&
+    (chemin === 'session' || chemin === 'sources' || chemin === 'tout' || chemin === 'salons-ecriture' || chemin === 'sieges' ||
+      /^salon\?id=\d{1,25}$/.test(chemin) || /^siege\?salon=\d{1,25}&message=\d{1,25}$/.test(chemin))
+  )
+    return chemin;
+  if (methode === 'POST' && (chemin === 'publier' || chemin === 'compte-rendu' || chemin === 'publier-siege' || chemin === 'deconnexion')) return chemin;
   return null;
 }
 
 // La borne du corps d'un compte rendu de siège : celle du service
 // (`TAILLE_MAX_COMPTE_RENDU` de api/_source/service/routeur.ts), recopiée.
 export const CORPS_COMPTE_RENDU_MAX = 128 * 1024;
-const BORNE_CORPS: Record<string, number> = { publier: 0, 'compte-rendu': CORPS_COMPTE_RENDU_MAX };
+// Celle d'un siège publié : `TAILLE_MAX_SIEGE * 1.2` du routeur
+// (src/lib/siegePublie.ts), recopiée — le fichier, porté dans le corps JSON.
+export const CORPS_SIEGE_MAX = 3.5 * 1024 * 1024 * 1.2;
+const BORNE_CORPS: Record<string, number> = { publier: 0, 'compte-rendu': CORPS_COMPTE_RENDU_MAX, 'publier-siege': CORPS_SIEGE_MAX };
 
 // La borne du corps d'une publication, en caractères : celle du service
 // (`TAILLE_MAX * 2` dans api/_source/service/routeur.ts, `TAILLE_MAX` de

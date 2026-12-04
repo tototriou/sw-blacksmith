@@ -1614,3 +1614,14 @@ export function bilanParJoueur(s: SiegeReleve, guilde: number): BilanJoueur[] {
     })
     .sort((x, y) => y.attaques - x.attaques || y.victoires - x.victoires || x.joueur.nom.localeCompare(y.joueur.nom));
 }
+
+// Le membre ouvert d'abord sous l'angle « Membre » : moi, si je suis de la guilde
+// au siège le plus récent ; sinon (sièges lus sur Discord par quelqu'un qui n'y
+// est pas, ou qui n'a pas de compte importé) le premier de la guilde par son nom.
+export function membreDeDepart(r: RelevesSiege): number {
+  const recent = r.sieges[0];
+  if (!recent || r.maGuilde === null) return r.moi;
+  const siens = recent.joueurs.filter((j) => j.guilde === r.maGuilde);
+  if (siens.some((j) => j.id === r.moi)) return r.moi;
+  return [...siens].sort((a, b) => a.nom.localeCompare(b.nom))[0]?.id ?? r.moi;
+}
