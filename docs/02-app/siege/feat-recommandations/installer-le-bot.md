@@ -41,9 +41,15 @@ le salon n'apparaît pas ; sans les deux derniers, la publication échoue.
 ### Un salon pour les comptes rendus de siège
 
 Un compte rendu de siège (Siège › Statistiques, [statistiques.md](../statistiques.md)) se
-publie dans **n'importe quel salon de texte** où le membre écrit, sans nom imposé. Le bot y a
-besoin des **mêmes quatre droits** : il y poste une image par attaque. La modération est celle de
-Discord : on ne publie que là où l'on peut écrire.
+publie dans **n'importe quel salon de texte** où le membre écrit, sans nom imposé. Le bot y poste
+un encadré, comme `/speedtune` ; il lui faut :
+
+- **Voir le salon**, **Voir les anciens messages**, **Envoyer des messages** ;
+- **Intégrer des liens** : sans lui, Discord n'affiche pas l'encadré (le salon n'est pas proposé) ;
+- **Utiliser des émojis externes**, pour les icônes des monstres : sans lui, ils s'écrivent par
+  leur nom.
+
+La modération est celle de Discord : on ne publie que là où l'on peut écrire.
 
 ## 4. Réserver le salon aux recommandations
 

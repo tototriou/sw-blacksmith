@@ -9,8 +9,10 @@
 export const ADMINISTRATEUR = 1n << 3n;
 export const VOIR_LE_SALON = 1n << 10n;
 export const ENVOYER = 1n << 11n;
+export const INTEGRER = 1n << 14n;
 export const JOINDRE = 1n << 15n;
 export const HISTORIQUE = 1n << 16n;
+export const EMOJIS_EXTERNES = 1n << 18n;
 const TOUT = (1n << 64n) - 1n;
 
 export interface Role { id: string; permissions: string }
@@ -62,6 +64,16 @@ export function resumeDroits(droits: bigint): DroitsSalon {
   const lire = a(VOIR_LE_SALON) && a(HISTORIQUE);
   const ecrire = lire && a(ENVOYER);
   return { lire, ecrire, joindre: ecrire && a(JOINDRE) };
+}
+
+// Ce qu'il faut de plus au bot pour un compte rendu de siège : intégrer des liens
+// (sans ce droit, Discord n'affiche pas l'encadré d'un message du bot), et utiliser
+// des émojis d'ailleurs (les icônes des monstres sont les émojis de l'application ;
+// sans ce droit, les monstres s'écrivent par leur nom).
+export interface DroitsMiseEnForme { integrer: boolean; emojis: boolean }
+export function droitsMiseEnForme(droits: bigint): DroitsMiseEnForme {
+  const a = (bit: bigint) => (droits & bit) === bit;
+  return { integrer: a(INTEGRER), emojis: a(EMOJIS_EXTERNES) };
 }
 
 export function estAdministrateur(droits: bigint): boolean {

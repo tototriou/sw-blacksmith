@@ -79,25 +79,13 @@ export function avecPublication(c: ComptesRendus, matchId: number, joueur: numbe
   return remplacer(c, matchId, joueur, { ...compteRenduDe(c, matchId, joueur), publie });
 }
 
-// Le nom de fichier d'un portrait SWARFARM, le seul que le service accepte :
-// il va chercher l'image lui-même. Un portrait d'ailleurs vaut un monstre inconnu.
-export function fichierPortrait(image: string | null | undefined): string | null {
-  const m = image?.match(/^https:\/\/swarfarm\.com\/static\/herders\/images\/monsters\/(unit_icon_\d{4}_\d+_\d+\.png)$/);
-  return m ? m[1] : null;
-}
-
 // Ce que la page envoie au service : le joueur, le siège, la synthèse, et pour
-// chaque attaque les portraits des deux équipes et la note. ⚠️ Rien d'autre :
-// le service met le message en forme lui-même (docs : service-discord.md).
-export function compteRenduAPublier(
-  s: SiegeReleve,
-  joueur: number,
-  guilde: number | null,
-  cr: CompteRenduJoueur,
-  portraitDe: (com2usId: number) => string | null,
-  noms: { joueur: string; siege: string }
-): CompteRenduEnvoye {
-  const equipe = (ids: number[] | undefined) => [0, 1, 2].map((i) => (ids?.[i] !== undefined ? fichierPortrait(portraitDe(ids[i])) : null));
+// chaque attaque les monstres des deux équipes (leur `com2usId` ; un journal jamais
+// ouvert : inconnus), son résultat et sa note. ⚠️ Rien d'autre : le service tire
+// noms et icônes de ses propres données, et met le message en forme lui-même
+// (docs : service-discord.md).
+export function compteRenduAPublier(s: SiegeReleve, joueur: number, guilde: number | null, cr: CompteRenduJoueur, noms: { joueur: string; siege: string }): CompteRenduEnvoye {
+  const equipe = (ids: number[] | undefined) => [0, 1, 2].map((i) => ids?.[i] ?? null);
   return {
     joueur: noms.joueur,
     siege: noms.siege,
@@ -105,6 +93,7 @@ export function compteRenduAPublier(
     attaques: attaquesDuCompteRendu(s, joueur, guilde).map((x) => ({
       attaque: equipe(x.monstres?.attaque),
       defense: equipe(x.monstres?.defense),
+      victoire: x.victoire,
       note: cr.notes[cleAttaque(x)] ?? '',
     })),
   };

@@ -37,7 +37,7 @@ code (`erreur`), que la page traduit.
 | `GET tout` | La lecture d'ouverture de la page, en une requête : les sources, puis `versions`, la version courante de chaque salon lisible. Le serveur, le bot et le membre n'y sont lus qu'une fois. |
 | `GET salon?id=` | La version courante du salon (`messageId`, `date`, `reco`, ou `null` si le salon n'a jamais été publié) et `ecrire`. 403 si le membre ou le bot ne le lit pas, ou si ce n'est pas un salon de recommandations. |
 | `POST publier` | Corps `{ salon, base, contenu }` : `base` est la version sur laquelle le membre a travaillé (`null` s'il n'en connaissait aucune), `contenu` le fichier JSON d'une recommandation. Voir « Publier ». |
-| `GET salons-ecriture` | Pour le compte rendu de siège : les serveurs communs au membre et au bot, et dans chacun les salons de **texte** (texte, annonces), dans l'ordre du serveur, où le membre écrit et où le bot écrit et joint des fichiers — sans préfixe de nom. Voir « Compte rendu de siège ». |
+| `GET salons-ecriture` | Pour le compte rendu de siège : les serveurs communs au membre et au bot, et dans chacun les salons de **texte** (texte, annonces), dans l'ordre du serveur, où le membre écrit et où le bot écrit et intègre des liens — sans préfixe de nom. Voir « Compte rendu de siège ». |
 | `POST compte-rendu` | Corps `{ salon, compteRendu }` : le bot poste le compte rendu de siège d'un membre. Voir « Compte rendu de siège ». |
 | `GET brut?salon=&sig=` | Lecture interne d'un salon, signée, mise en cache par le CDN (voir « Cache »). |
 | `GET salons-serveur?serveur=&sig=` | Lecture interne de la liste des salons d'un serveur, signée, mise en cache par le CDN (voir « Cache »). |
@@ -127,34 +127,36 @@ les 100 derniers messages, qu'il vienne du bot ou d'un membre
 
 Le compte rendu d'un membre, écrit dans Siège › Statistiques
 ([statistiques.md](../statistiques.md) § « Le compte rendu d'un membre »), publié par le bot
-([compteRendu.ts](../../../../api/_source/service/compteRendu.ts),
-[imageAttaque.ts](../../../../api/_source/service/imageAttaque.ts)).
+([compteRendu.ts](../../../../api/_source/service/compteRendu.ts)).
 
 - ⚠️ **N'importe quel salon de texte** (décision de l'utilisateur) : celui que le membre choisit,
-  où il écrit et où le bot écrit et joint des fichiers. La modération est celle de Discord.
+  où il écrit et où le bot écrit et **intègre des liens** (sans ce droit, Discord n'affiche pas
+  l'encadré d'un message du bot). La modération est celle de Discord.
 - **Ce que la page envoie** : le nom du joueur (40 caractères), le siège (120), la synthèse
-  (1 500) et, pour chaque attaque (20 au plus), les trois portraits de chaque équipe et la note
-  (1 000). ⚠️ **Un portrait est un nom de fichier SWARFARM** (`unit_icon_NNNN_N_N.png`) ou rien
-  (monstre inconnu) : le service va chercher l'image lui-même, la page ne poste aucune image de son
-  choix. Une forme inattendue refuse tout (400) ; un texte trop long est coupé ; 128 Ko au plus.
-- **L'image d'une attaque** : les trois attaquants à gauche, un trait, les trois défenseurs à
-  droite, 96 px chacun, fond transparent (`composerAttaque`, `pngjs`). Un monstre inconnu, ou un
-  portrait introuvable, prend une case grise. Les portraits restent en mémoire de l'instance.
-- ⚠️ **Le message** (décision de l'utilisateur) : pour chaque attaque, **l'image, puis la note
-  dessous**, et un blanc avant la suivante. Seuls les composants de Discord (**Components V2**,
-  drapeau `1 << 15`) posent une image au-dessus de son texte : dans un embed, la description passe
-  avant l'image. En tête, la ligne « **Compte rendu de <joueur>** · <siège> » et « Publié par
-  @membre » — une mention, sans notification (`allowed_mentions` vide), l'identifiant venu de la
-  session, jamais du contenu : le message est celui du bot. Puis la synthèse. Dans la langue du
+  (1 500) et, pour chaque attaque (20 au plus), les trois monstres de chaque équipe par leur
+  `com2usId` (`null` : inconnu), son résultat et la note (1 000). ⚠️ **Le nom et l'icône d'un
+  monstre viennent des données du service** (`public/data/monsters.json`, empaqueté), jamais de la
+  page. Une forme inattendue refuse tout (400) ; un texte trop long est coupé ; 128 Ko au plus.
+- ⚠️ **La mise en page de `/speedtune`** (décision de l'utilisateur, après un essai en grandes
+  images qui prenaient tout l'écran) : un **encadré** (embed) par message — titre « Compte rendu de
+  siège · <joueur> », liseré de couleur, icône de l'app en vignette. En description, le siège et
+  « Publié par @membre » — une mention, sans notification (`allowed_mentions` vide), l'identifiant
+  venu de la session, jamais du contenu : le message est celui du bot —, puis la synthèse. Puis
+  **un champ par attaque** : « Attaque n · ✅ Victoire » (ou ❌ Défaite), les trois attaquants ⚔️
+  les trois défenseurs **en petites icônes dans le texte**, la note dessous. Dans la langue du
   serveur (français, sinon anglais).
-- **Découpé en plusieurs messages** au-delà des limites d'un message (10 fichiers, 40
-  composants, 4 000 caractères de texte), chacun avec son en-tête (« (2/3) »). Dix attaques notées
-  et une synthèse tiennent en un message. Les messages partent l'un après l'autre.
+- **Les icônes** sont les **émojis de l'application**, ceux de `/speedtune`
+  ([speedtune/emojis.ts](../../../../api/_source/speedtune/emojis.ts)) : créés à la demande depuis
+  le portrait SWARFARM, nommés `m<com2usId>`. Le bot les emploie hors de leur serveur d'origine :
+  sans « Utiliser des émojis externes » dans le salon, les monstres s'écrivent par leur nom. Un
+  monstre inconnu : « ? » ; hors des données : son numéro.
+- **Découpé en plusieurs messages** au-delà des limites d'un encadré (25 champs, 6 000 caractères ;
+  une valeur de champ de 1 024 caractères, une note plus longue continuant dans le champ suivant),
+  chacun avec son en-tête (« (2/3) »). Dix attaques notées et une synthèse tiennent en un message.
+  Les messages partent l'un après l'autre.
 - **Réponses** : 201 `{ messages, lien, salon }` (le lien du premier message) ; 403 sans le droit
   d'écrire, ou un salon qui n'est pas de texte ; 503 `bot-sans-droit` quand le bot ne peut pas
-  joindre de fichiers.
-- ⚠️ **Rendu à vérifier dans Discord** (bot de test) avant la production : les composants ne
-  passent pas par le Discord simulé des tests, qui ne lit que leur charge.
+  intégrer de liens.
 
 ## Session
 

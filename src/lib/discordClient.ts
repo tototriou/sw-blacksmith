@@ -110,13 +110,13 @@ export async function lireSalonsEcriture(recuperer: Recuperer): Promise<Reponse<
   return r.ok ? { ok: true, valeur: r.valeur.serveurs } : { ok: false, echec: r.echec };
 }
 
-// Ce que la page envoie : des noms de portraits SWARFARM et du texte, que le
-// service valide et met en forme lui-même.
+// Ce que la page envoie : les monstres par leur `com2usId` (null : inconnu), le
+// résultat et du texte, que le service valide et met en forme lui-même.
 export interface CompteRenduEnvoye {
   joueur: string;
   siege: string;
   synthese: string;
-  attaques: { attaque: (string | null)[]; defense: (string | null)[]; note: string }[];
+  attaques: { attaque: (number | null)[]; defense: (number | null)[]; victoire: boolean | null; note: string }[];
 }
 
 export type ResultatCompteRendu =

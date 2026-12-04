@@ -350,8 +350,9 @@ rendu part des attaques qu'on vient de relire.
   2. **Publier** (« Publier · <joueur> ») : où publier, sur Discord — le **serveur** et le
      **salon**, parmi les salons de texte où le membre et le bot écrivent (`salonsEcriture` de
      `useDiscord`, route `salons-ecriture`), le dernier choisi retenu le temps de la session ;
-     puis l'**aperçu** de ce que le bot postera : l'en-tête, la synthèse, et pour chaque attaque
-     les deux équipes puis la note. Pied : « Retour », « Publier ».
+     puis l'**aperçu** de ce que le bot postera, à son image : l'en-tête, la synthèse, et pour
+     chaque attaque son résultat, les petites icônes des deux équipes sur une ligne, puis la
+     note. Pied : « Retour », « Publier ».
   - ⚠️ **Pas connecté à Discord : on se connecte DANS la fenêtre** (demande de l'utilisateur :
     ne pas quitter le compte rendu en cours). Une zone à hauteur réservée le dit, avec ce que
     Discord donnera à l'app ; « Se connecter à Discord » ouvre le navigateur du système
@@ -361,14 +362,14 @@ rendu part des attaques qu'on vient de relire.
     expirée pendant la publication ramène à ce bouton, les notes en place. Aucun salon où
     écrire : c'est dit, avec les droits que le bot doit avoir.
   - **L'issue** : « Publié dans #salon » (en combien de messages) et « Ouvrir dans Discord » ;
-    sinon la raison (pas le droit d'écrire, le bot sans droit de joindre des fichiers, Discord qui
+    sinon la raison (pas le droit d'écrire, le bot sans droit d'intégrer des liens, Discord qui
     limite ou injoignable, connexion expirée — Discord s'éteint alors, comme ailleurs).
   - **La dernière publication est retenue** avec le compte rendu (date, salon, lien) et rappelée
     à la fois suivante : publier à nouveau poste de nouveaux messages, sans toucher aux anciens.
   - **Ce qui part** (`compteRenduAPublier`) : le nom du joueur et le siège tels que la page les
-    affiche, la synthèse, et pour chaque attaque les noms de fichier SWARFARM des six portraits
-    (`fichierPortrait` ; un monstre hors des données, ou un journal jamais ouvert : inconnu) et
-    la note. Le message, son image et son découpage se font sur le service
+    affiche, la synthèse, et pour chaque attaque les six monstres par leur `com2usId` (un
+    journal jamais ouvert : inconnus), son résultat et la note. Le message (noms et icônes
+    tirés des données du service) et son découpage se font sur le service
     ([service-discord.md](feat-recommandations/service-discord.md) § « Compte rendu de siège »).
 - **Une note reste attachée à son combat** (`cleAttaque`) : son heure, l'attaquant et le
   défenseur — ni la base ni les monstres, qu'un journal ouvert plus tard complète.

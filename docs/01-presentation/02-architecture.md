@@ -91,9 +91,8 @@ flowchart LR
 
 Seule voie réseau de l'app, et seulement sur demande : se connecter à Discord, lire et publier les
 recommandations d'une guilde, publier le compte rendu de siège d'un membre (n'importe quel salon
-de texte ; `api/_source/service/compteRendu.ts` met le message en forme, `imageAttaque.ts`
-compose l'image de chaque attaque à partir des portraits SWARFARM). Le service ne garde rien ; la
-session vit dans un cookie chiffré.
+de texte ; `api/_source/service/compteRendu.ts` met le message en forme comme `/speedtune`, les
+monstres en émojis du bot). Le service ne garde rien ; la session vit dans un cookie chiffré.
 Détail : [service-discord.md](../02-app/siege/feat-recommandations/service-discord.md) ; décisions :
 [local-par-defaut.md](../04-decisions/adr/local-par-defaut.md).
 

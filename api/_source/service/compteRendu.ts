@@ -1,34 +1,28 @@
 // Le compte rendu de siège d'un membre, publié par le bot : ce que la page envoie,
-// et les messages qu'il en fait. Pur, testé (tests/discord-service.test.ts).
+// et les messages qu'il en fait. Pur, testé (tests/discord-compte-rendu.test.ts).
 // Docs : docs/02-app/siege/feat-recommandations/service-discord.md § « Compte rendu de siège ».
 //
-// ⚠️ Le message (décision de l'utilisateur) : pour chaque attaque, UNE IMAGE — les
-// portraits des attaquants et des défenseurs —, la note en dessous, et un blanc
-// avant la suivante. Seuls les composants de Discord (Components V2) posent une
-// image AU-DESSUS de son texte : dans un embed, la description passe avant l'image.
+// ⚠️ La mise en page de `/speedtune` (décision de l'utilisateur) : un ENCADRÉ (embed)
+// avec titre, liseré de couleur et icône de l'app ; les monstres en petites icônes
+// DANS le texte — les émojis de l'application (speedtune/emojis.ts) —, jamais en
+// grandes images. Une attaque par champ : son résultat, les trois attaquants contre
+// les trois défenseurs, puis la note dessous.
 
-// Le drapeau des Components V2 : le message n'est fait que de composants.
-export const COMPOSANTS_V2 = 1 << 15;
-// Les composants : texte, galerie d'images, séparateur.
-const TEXTE = 10;
-const GALERIE = 12;
-const SEPARATEUR = 14;
+export const URL_ICONE_APP = 'https://sw-blacksmith.vercel.app/favicon.png?v=2';
+const COULEUR = 0x5865f2;
 
 // Les bornes de ce qu'on accepte de la page (celles de la saisie).
 export const BORNES = { joueur: 40, siege: 120, synthese: 1500, note: 1000, attaques: 20 } as const;
-// Les limites d'un message de Discord : fichiers, composants, caractères de texte
-// au total. Dix attaques notées (trois composants chacune) tiennent en un message.
-export const LIMITES_MESSAGE = { fichiers: 10, composants: 40, texte: 4000 } as const;
-
-// Un portrait : le nom du fichier SWARFARM, seul accepté — le service va le
-// chercher lui-même, la page ne poste aucune image de son choix. `null` : un
-// monstre inconnu (journal de combat jamais ouvert).
-export const FORME_PORTRAIT = /^unit_icon_\d{4}_\d+_\d+\.png$/;
-export const URL_PORTRAITS = 'https://swarfarm.com/static/herders/images/monsters/';
+// Les limites de Discord : un encadré porte 25 champs, 6 000 caractères au total, une
+// valeur de champ 1 024 ; un message, 6 000 caractères pour tous ses encadrés. Un seul
+// encadré par message, une marge sous la limite.
+export const LIMITES = { champs: 25, encadre: 5800, valeur: 1024 } as const;
 
 export interface AttaqueRecue {
-  attaque: (string | null)[];
-  defense: (string | null)[];
+  // Les monstres (`com2usId`), dans l'ordre du combat ; `null` : inconnu (journal jamais ouvert).
+  attaque: (number | null)[];
+  defense: (number | null)[];
+  victoire: boolean | null;
   note: string;
 }
 export interface CompteRenduRecu {
@@ -39,8 +33,8 @@ export interface CompteRenduRecu {
 }
 
 const texte = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : null);
-const portraits = (v: unknown) =>
-  Array.isArray(v) && v.length === 3 && v.every((p) => p === null || (typeof p === 'string' && FORME_PORTRAIT.test(p))) ? (v as (string | null)[]) : null;
+const equipe = (v: unknown) =>
+  Array.isArray(v) && v.length === 3 && v.every((p) => p === null || (Number.isInteger(p) && p > 0 && p < 1e7)) ? (v as (number | null)[]) : null;
 
 // Relu avec méfiance : une forme inattendue refuse tout, un texte trop long est coupé.
 export function lireCompteRendu(brut: unknown): CompteRenduRecu | null {
@@ -54,75 +48,82 @@ export function lireCompteRendu(brut: unknown): CompteRenduRecu | null {
   for (const a of b.attaques) {
     if (!a || typeof a !== 'object') return null;
     const x = a as Record<string, unknown>;
-    const attaque = portraits(x.attaque);
-    const defense = portraits(x.defense);
+    const attaque = equipe(x.attaque);
+    const defense = equipe(x.defense);
     const note = texte(x.note, BORNES.note);
-    if (!attaque || !defense || note === null) return null;
-    attaques.push({ attaque, defense, note });
+    if (!attaque || !defense || note === null || !(x.victoire === null || typeof x.victoire === 'boolean')) return null;
+    attaques.push({ attaque, defense, victoire: x.victoire as boolean | null, note });
   }
   if (!synthese && attaques.length === 0) return null;
   return { joueur, siege, synthese, attaques };
 }
 
-// Un nom de joueur du jeu, dans une ligne en gras : sans mise en forme à lui.
+// Un texte du jeu (nom de joueur, de guilde), dans une ligne mise en forme : sans
+// mise en forme à lui.
 const sansMiseEnForme = (s: string) => s.replace(/([\\*_~`|>#[\]()-])/g, '\\$1');
 
-// La ligne d'en-tête : qui, quel siège, et qui a publié — par une mention, qui
-// s'affiche sous son nom du serveur sans le notifier (`allowed_mentions` vide).
-// ⚠️ Le message est celui du BOT : cette ligne dit quel membre l'a publié, pour
-// la modération ; l'identifiant vient de la session, jamais du contenu reçu.
-// Dans la langue du serveur : français, sinon anglais.
-export function enTete(cr: CompteRenduRecu, membreId: string, langueServeur: string | undefined, partie: number, parties: number): string {
-  const fr = (langueServeur ?? '').startsWith('fr');
-  const suite = parties > 1 ? ` (${partie}/${parties})` : '';
-  const qui = `<@${membreId}>`;
-  const siege = cr.siege ? ` · ${sansMiseEnForme(cr.siege)}` : '';
-  return fr
-    ? `**Compte rendu de ${sansMiseEnForme(cr.joueur)}**${siege}${suite}\nPublié par ${qui}`
-    : `**Siege report for ${sansMiseEnForme(cr.joueur)}**${siege}${suite}\nPosted by ${qui}`;
+export interface Encadre {
+  title: string;
+  description: string;
+  color: number;
+  fields: { name: string; value: string }[];
+  thumbnail: { url: string };
 }
 
-export const nomImage = (i: number) => `attaque-${i + 1}.png`;
+const TEXTES = {
+  fr: {
+    titre: (joueur: string) => `Compte rendu de siège · ${joueur}`,
+    publie: (qui: string) => `Publié par ${qui}`,
+    attaque: (n: number, victoire: boolean | null) => `Attaque ${n}${victoire === true ? ' · ✅ Victoire' : victoire === false ? ' · ❌ Défaite' : ''}`,
+  },
+  en: {
+    titre: (joueur: string) => `Siege report · ${joueur}`,
+    publie: (qui: string) => `Posted by ${qui}`,
+    attaque: (n: number, victoire: boolean | null) => `Attack ${n}${victoire === true ? ' · ✅ Win' : victoire === false ? ' · ❌ Loss' : ''}`,
+  },
+};
 
-type Composant = Record<string, unknown>;
-export interface MessageCompteRendu {
-  // Les attaques de ce message, par leur rang dans le compte rendu.
-  attaques: number[];
-  composants: Composant[];
-}
+// Les encadrés du compte rendu, un par message. `icone` : l'émoji d'un monstre, ou son
+// nom s'il n'en a pas (le bot sans le droit des émojis d'ailleurs), « ? » s'il est
+// inconnu.
+// ⚠️ Le message est celui du BOT : l'en-tête dit quel membre l'a publié (une mention,
+// sans notification : `allowed_mentions` vide), l'identifiant venu de la session,
+// jamais du contenu reçu. Dans la langue du serveur : français, sinon anglais.
+export function encadresCompteRendu(cr: CompteRenduRecu, membreId: string, langueServeur: string | undefined, icone: (id: number | null) => string): Encadre[] {
+  const t = TEXTES[(langueServeur ?? '').startsWith('fr') ? 'fr' : 'en'];
+  const tete = [cr.siege ? sansMiseEnForme(cr.siege) : null, t.publie(`<@${membreId}>`)].filter(Boolean).join('\n');
 
-// Les blocs du compte rendu, dans l'ordre : la synthèse, puis chaque attaque
-// (son image, sa note). Puis le découpage en messages, chacun sous les limites
-// de Discord, chacun avec son en-tête.
-export function messagesCompteRendu(cr: CompteRenduRecu, membreId: string, langueServeur: string | undefined): MessageCompteRendu[] {
-  const separateur: Composant = { type: SEPARATEUR, divider: false, spacing: 2 };
-  interface Bloc { attaque: number | null; composants: Composant[]; texte: number; fichiers: number; poids: number }
-  const blocs: Bloc[] = [];
-  if (cr.synthese) blocs.push({ attaque: null, composants: [{ type: TEXTE, content: cr.synthese }, separateur], texte: cr.synthese.length, fichiers: 0, poids: 2 });
-  cr.attaques.forEach((a, i) => {
-    const composants: Composant[] = [{ type: GALERIE, items: [{ media: { url: `attachment://${nomImage(i)}` } }] }];
-    if (a.note) composants.push({ type: TEXTE, content: a.note });
-    composants.push(separateur);
-    // Une image de galerie n'est pas un composant : la galerie compte pour un.
-    blocs.push({ attaque: i, composants, texte: a.note.length, fichiers: 1, poids: composants.length });
+  // Une attaque : les deux équipes sur une ligne, la note dessous ; une note trop
+  // longue pour un champ continue dans le suivant, sans titre.
+  const champs: Encadre['fields'][] = cr.attaques.map((a, i) => {
+    const icones = (ids: (number | null)[]) => {
+      const v = ids.map(icone);
+      return v.every((x) => x.startsWith('<:')) ? v.join(' ') : v.join(', ');
+    };
+    const ligne = `${icones(a.attaque)}  ⚔️  ${icones(a.defense)}`;
+    const valeur = a.note ? `${ligne}\n${a.note}` : ligne;
+    if (valeur.length <= LIMITES.valeur) return [{ name: t.attaque(i + 1, a.victoire), value: valeur }];
+    const out = [{ name: t.attaque(i + 1, a.victoire), value: ligne }];
+    for (let k = 0; k < a.note.length; k += LIMITES.valeur) out.push({ name: '​', value: a.note.slice(k, k + LIMITES.valeur) });
+    return out;
   });
 
-  // Une place réservée à l'en-tête : sa longueur la plus grande (« (12/12) »).
-  const reserveTexte = enTete(cr, membreId, langueServeur, 99, 99).length;
-  const paquets: Bloc[][] = [[]];
-  const tient = (p: Bloc[], b: Bloc) =>
-    p.reduce((n, x) => n + x.fichiers, 0) + b.fichiers <= LIMITES_MESSAGE.fichiers &&
-    1 + p.reduce((n, x) => n + x.poids, 0) + b.poids <= LIMITES_MESSAGE.composants &&
-    reserveTexte + p.reduce((n, x) => n + x.texte, 0) + b.texte <= LIMITES_MESSAGE.texte;
-  for (const b of blocs) {
+  const poids = (f: Encadre['fields']) => f.reduce((n, x) => n + x.name.length + x.value.length, 0);
+  const base = t.titre(cr.joueur).length + 12 + tete.length;
+  const paquets: Encadre['fields'][] = [[]];
+  let premier = cr.synthese.length + 2;
+  for (const c of champs) {
     const p = paquets[paquets.length - 1];
-    if (p.length && !tient(p, b)) paquets.push([b]);
-    else p.push(b);
+    if (p.length && (p.length + c.length > LIMITES.champs || base + premier + poids(p) + poids(c) > LIMITES.encadre)) {
+      paquets.push([...c]);
+      premier = 0;
+    } else p.push(...c);
   }
-  return paquets.map((p, k) => {
-    const composants = [{ type: TEXTE, content: enTete(cr, membreId, langueServeur, k + 1, paquets.length) }, ...p.flatMap((b) => b.composants)];
-    // Pas de séparateur en bout de message : le blanc sépare deux attaques, pas la fin.
-    if (composants[composants.length - 1]?.type === SEPARATEUR) composants.pop();
-    return { attaques: p.flatMap((b) => (b.attaque === null ? [] : [b.attaque])), composants };
-  });
+  return paquets.map((fields, k) => ({
+    title: t.titre(sansMiseEnForme(cr.joueur)) + (paquets.length > 1 ? ` (${k + 1}/${paquets.length})` : ''),
+    description: k === 0 && cr.synthese ? `${tete}\n\n${cr.synthese}` : tete,
+    color: COULEUR,
+    fields,
+    thumbnail: { url: URL_ICONE_APP },
+  }));
 }

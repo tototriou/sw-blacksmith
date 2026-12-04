@@ -6,7 +6,6 @@ import {
   avecNote,
   avecPublication,
   compteRenduAPublier,
-  fichierPortrait,
   avecSynthese,
   cleAttaque,
   compteRenduDe,
@@ -49,18 +48,13 @@ export function testSiegeCompteRendu() {
   );
   ok(Object.keys(lireComptesRendus(null)).length === 0, 'rien de gardé : vide');
 
-  // Ce que la page envoie au service : des noms de portraits SWARFARM, du texte.
-  egal(
-    [fichierPortrait('https://swarfarm.com/static/herders/images/monsters/unit_icon_0010_2_1.png'), fichierPortrait('https://ailleurs.example/unit_icon_0010_2_1.png'), fichierPortrait(null)],
-    ['unit_icon_0010_2_1.png', null, null],
-    'un portrait : son nom de fichier SWARFARM, sinon rien'
-  );
-  const connue = { ...attaque(100, 1), monstres: { attaque: [11, 12, 13], defense: [21, 22, 99] } };
-  const envoye = compteRenduAPublier(siege([connue, attaque(300, 1)]), 1, 10, compteRenduDe(c, 77, 1), (id) => (id === 99 ? null : `https://swarfarm.com/static/herders/images/monsters/unit_icon_00${id}_1_1.png`), { joueur: 'Moi', siege: 'lun.' });
-  egal(envoye.attaques.map((a) => [a.attaque, a.defense, a.note]), [
-    [['unit_icon_0011_1_1.png', 'unit_icon_0012_1_1.png', 'unit_icon_0013_1_1.png'], ['unit_icon_0021_1_1.png', 'unit_icon_0022_1_1.png', null], 'Tour 4★ ratée'],
-    [[null, null, null], [null, null, null], ''],
-  ], 'chaque attaque : les deux équipes (un monstre hors des données, ou un journal jamais ouvert : inconnu) et sa note');
+  // Ce que la page envoie au service : les monstres par leur numéro, le résultat, du texte.
+  const connue = { ...attaque(100, 1), monstres: { attaque: [11, 12, 13], defense: [21, 22, 23] } };
+  const envoye = compteRenduAPublier(siege([connue, { ...attaque(300, 1), victoire: null }]), 1, 10, compteRenduDe(c, 77, 1), { joueur: 'Moi', siege: 'lun.' });
+  egal(envoye.attaques.map((a) => [a.attaque, a.defense, a.victoire, a.note]), [
+    [[11, 12, 13], [21, 22, 23], true, 'Tour 4★ ratée'],
+    [[null, null, null], [null, null, null], null, ''],
+  ], 'chaque attaque : les deux équipes (un journal jamais ouvert : inconnues), son résultat et sa note');
   egal([envoye.joueur, envoye.siege, envoye.synthese], ['Moi', 'lun.', 'Bon siège'], 'le joueur, le siège, la synthèse');
 
   // La dernière publication, retenue et relue.

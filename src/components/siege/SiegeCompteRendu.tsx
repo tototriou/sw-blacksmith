@@ -5,7 +5,7 @@
 // api/_source/service/compteRendu.ts.
 
 import { useEffect, useId, useMemo, useState } from 'react';
-import { ExternalLink, Hash, Send } from 'lucide-react';
+import { ExternalLink, Hash, Send, Swords } from 'lucide-react';
 import { useLangue, useTraduction } from '../../hooks/useLangue';
 import { useComptesRendusSiege } from '../../hooks/useComptesRendusSiege';
 import { useStickyState } from '../../hooks/useStickyState';
@@ -65,7 +65,7 @@ export default function FenetreCompteRendu({
   const publier = async () => {
     if (!salon) return;
     setEnvoi('envoi');
-    const envoye = compteRenduAPublier(props.siege, props.joueur, props.maGuilde, cr, (c) => props.parCom2us.get(c)?.image ?? null, { joueur: nom, siege: siegeLibelle });
+    const envoye = compteRenduAPublier(props.siege, props.joueur, props.maGuilde, cr, { joueur: nom, siege: siegeLibelle });
     const r = await discord.publierCompteRendu(salon, envoye);
     if (r.type === 'publie') edition.noterPublication(props.siege.matchId, props.joueur, { date: Date.now(), salon: r.salon, lien: r.lien });
     setEnvoi(r);
@@ -324,15 +324,18 @@ export function CorpsPublication({
             <span className="block text-xs text-ink-dim">{t.publiePar}</span>
           </p>
           {cr.synthese && <p className="whitespace-pre-line text-sm text-ink">{cr.synthese}</p>}
-          {attaques.map((x) => {
+          {/* Comme le message du bot : une attaque par entrée — son résultat, les
+              petites icônes des deux équipes sur une ligne, la note dessous. */}
+          {attaques.map((x, i) => {
             const note = cr.notes[cleAttaque(x)];
             return (
-              <div key={cleAttaque(x)} className="flex flex-col gap-1.5" data-apercu-attaque>
+              <div key={cleAttaque(x)} className="flex flex-col gap-1" data-apercu-attaque>
+                <p className="text-xs font-semibold text-ink">{t.attaqueN(i + 1, x.victoire)}</p>
                 {x.monstres ? (
-                  <div className="flex flex-wrap items-center gap-3">
-                    <Equipe ids={x.monstres.attaque} parCom2us={parCom2us} taille={40} />
-                    <span aria-hidden="true" className="h-8 w-px bg-border" />
-                    <Equipe ids={x.monstres.defense} parCom2us={parCom2us} taille={40} />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Equipe ids={x.monstres.attaque} parCom2us={parCom2us} taille={24} />
+                    <Swords size={14} aria-hidden="true" className="text-ink-dim" />
+                    <Equipe ids={x.monstres.defense} parCom2us={parCom2us} taille={24} />
                   </div>
                 ) : (
                   <p className="text-xs text-ink-dim">{t.monstresInconnus}</p>
