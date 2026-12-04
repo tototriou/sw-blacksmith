@@ -7,6 +7,7 @@ import { ArtifactKind, MAX_ARTIFACT_SUBS, RecoDeck, RecoSlot, RecoStatKey, RUNE_
 import { artifactSubKinds, canAddSet, isArtifactSub } from '../lib/effects';
 import { fiabiliteValide } from '../lib/recoDefenses';
 import { poserTour } from '../lib/recoOrdre';
+import { avecRunage, runageContre } from '../lib/recoRunage';
 
 const SET_KEYS = new Set(RUNE_SETS.map((s) => s.key));
 
@@ -37,6 +38,9 @@ export interface GestesDeck {
   addSetOption: (id: string, deck: number, idx: number) => void;
   removeSetOption: (id: string, deck: number, idx: number, option: number) => void;
   swapSlots: (id: string, deck: number, from: number, to: number) => void;
+  // Le geste brut sur un deck : de quoi construire les mêmes gestes sur le runage
+  // d'une défense visée (DetailDeck, `useGestesRunage`).
+  modifierDeck: (id: string, deck: number, fn: (d: RecoDeck) => RecoDeck) => void;
 }
 
 // `updateDeck` : stable.
@@ -253,5 +257,38 @@ export function useGestesDeck(updateDeck: (id: string, deck: number, fn: (d: Rec
     addSetOption,
     removeSetOption,
     swapSlots,
+    modifierDeck: updateDeck,
+  };
+}
+
+// Les gestes du runage d'UNE défense visée (`ci`), ou de la base (`null`) : les gestes
+// de runage (stats, sets, artéfacts, ordre de tour) s'appliquent au runage FUSIONNÉ
+// contre cette défense, et seule la différence avec la base est gardée, dans ses
+// ajustements (lib/recoRunage.ts). Les autres gestes (monstres, défenses, consignes)
+// restent ceux du deck.
+export function useGestesRunage(gestes: GestesDeck, ci: number | null): GestesDeck {
+  const { modifierDeck } = gestes;
+  const updateContre = useCallback(
+    (id: string, deck: number, fn: (d: RecoDeck) => RecoDeck) =>
+      modifierDeck(id, deck, (d) => {
+        const c = ci === null ? undefined : d.counters[ci];
+        if (!c) return fn(d);
+        const apres = fn({ ...d, slots: runageContre(d, c) });
+        return { ...d, counters: d.counters.map((x, i) => (i === ci ? avecRunage(x, d.slots, apres.slots) : x)) };
+      }),
+    [modifierDeck, ci]
+  );
+  const duRunage = useGestesDeck(updateContre);
+  if (ci === null) return gestes;
+  return {
+    ...gestes,
+    setSlotStat: duRunage.setSlotStat,
+    setSlotTour: duRunage.setSlotTour,
+    addSlotArtifact: duRunage.addSlotArtifact,
+    removeSlotArtifact: duRunage.removeSlotArtifact,
+    addSlotSet: duRunage.addSlotSet,
+    removeSlotSet: duRunage.removeSlotSet,
+    addSetOption: duRunage.addSetOption,
+    removeSetOption: duRunage.removeSetOption,
   };
 }

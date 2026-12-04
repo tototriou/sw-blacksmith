@@ -14,7 +14,7 @@
 // Une recommandation de l'appareil (sans salon) n'a pas de version de
 // référence : rien n'y est « modifié ».
 
-import type { Reco } from '../types';
+import type { Reco, RecoCounter, RecoDeck } from '../types';
 import { empreinteDeck } from './recoShare';
 import type { DeckHit, RecoHit } from './recoSearch';
 
@@ -24,14 +24,28 @@ export const CLE_FILTRE_MODIFIES = 'recos.modifies';
 
 const VIDE: ReadonlySet<number> = new Set();
 
+// Ce qui est modifié dans une recommandation : ses decks, et dans chacun les
+// défenses visées modifiées — ⚠️ **par paire offense × défense** (décision de
+// l'utilisateur : ajouter une défense au « fort contre » allumait toutes les
+// défenses du deck).
+//  - Le NIVEAU DU DECK (ses monstres, son runage de base, ses consignes) a changé :
+//    toutes ses défenses sont modifiées — elles héritent de ce runage.
+//  - Sinon, seules les défenses qui n'existent pas à l'identique dans la version
+//    reçue (ajoutée, note, fiabilité ou ajustements changés). Une défense retirée
+//    laisse le deck modifié, sans défense à montrer.
+export interface Modifications {
+  decks: ReadonlySet<number>;
+  defenses: ReadonlyMap<number, ReadonlySet<number>>;
+}
+const AUCUNE: Modifications = { decks: VIDE, defenses: new Map() };
+
 // ⚠️ **Une fois par version de la recommandation** : la page, la vue Défenses
 // et chaque carte le demandent, et une empreinte encode tout le deck. Une
 // recommandation modifiée est un NOUVEL objet (useSiegeRecos.ts) : le cache par
 // identité ne sert jamais un résultat périmé.
-const cache = new WeakMap<Reco, ReadonlySet<number>>();
+const cache = new WeakMap<Reco, Modifications>();
 
-// Les index des decks modifiés d'une recommandation.
-export function decksModifies(reco: Reco): ReadonlySet<number> {
+export function modificationsDe(reco: Reco): Modifications {
   const deja = cache.get(reco);
   if (deja) return deja;
   const res = calculer(reco);
@@ -39,36 +53,64 @@ export function decksModifies(reco: Reco): ReadonlySet<number> {
   return res;
 }
 
-function calculer(reco: Reco): ReadonlySet<number> {
+// Les index des decks modifiés d'une recommandation.
+export const decksModifies = (reco: Reco): ReadonlySet<number> => modificationsDe(reco).decks;
+// Les défenses visées modifiées d'un deck.
+export const defensesModifiees = (reco: Reco, deckIndex: number): ReadonlySet<number> => modificationsDe(reco).defenses.get(deckIndex) ?? VIDE;
+
+const avecMonstre = (d: RecoDeck) => d.slots.some((s) => s.com2usId != null);
+// Le deck sans ses défenses : ses monstres, son runage de base, ses consignes.
+const niveauDeck = (d: RecoDeck) => empreinteDeck({ ...d, counters: [] });
+// Une défense dans son deck : seule, avec le runage de base dont elle hérite.
+const paire = (d: RecoDeck, c: RecoCounter) => empreinteDeck({ ...d, counters: [c] });
+
+// Un multi-ensemble : deux éléments identiques comptent deux fois.
+function compteur(cles: string[]) {
+  const n = new Map<string, number>();
+  for (const c of cles) n.set(c, (n.get(c) ?? 0) + 1);
+  return { prendre: (c: string) => { const k = n.get(c) ?? 0; if (k > 0) n.set(c, k - 1); return k > 0; } };
+}
+
+function calculer(reco: Reco): Modifications {
   const base = reco.lien?.base.reco;
-  if (!base) return VIDE;
-  const restants = new Map<string, number>();
-  for (const d of base.decks) {
-    if (!d.slots.some((s) => s.com2usId != null)) continue;
-    const e = empreinteDeck(d);
-    restants.set(e, (restants.get(e) ?? 0) + 1);
+  if (!base) return AUCUNE;
+  const publies = base.decks.filter(avecMonstre);
+  // D'abord les decks restés identiques : ils prennent leur pendant publié.
+  const entiers = compteur(publies.map(empreinteDeck));
+  const modifies = reco.decks.flatMap((d, i) => (avecMonstre(d) && !entiers.prendre(empreinteDeck(d)) ? [i] : []));
+  // Puis chaque deck modifié cherche, parmi les publiés restants, celui de même
+  // niveau de deck : s'il existe, seules ses défenses ont changé.
+  const restants = [...publies];
+  for (const i of reco.decks.keys()) {
+    if (modifies.includes(i)) continue;
+    const k = restants.findIndex((p) => empreinteDeck(p) === empreinteDeck(reco.decks[i]));
+    if (k >= 0) restants.splice(k, 1);
   }
-  const modifies = new Set<number>();
-  reco.decks.forEach((d, i) => {
-    if (!d.slots.some((s) => s.com2usId != null)) return;
-    const e = empreinteDeck(d);
-    const n = restants.get(e) ?? 0;
-    if (n > 0) restants.set(e, n - 1);
-    else modifies.add(i);
-  });
-  return modifies;
+  const defenses = new Map<number, ReadonlySet<number>>();
+  for (const i of modifies) {
+    const d = reco.decks[i];
+    const k = restants.findIndex((p) => niveauDeck(p) === niveauDeck(d));
+    if (k < 0) {
+      defenses.set(i, new Set(d.counters.keys()));
+      continue;
+    }
+    const [publie] = restants.splice(k, 1);
+    const publiees = compteur(publie.counters.map((c) => paire(publie, c)));
+    defenses.set(i, new Set(d.counters.flatMap((c, ci) => (publiees.prendre(paire(d, c)) ? [] : [ci]))));
+  }
+  return { decks: new Set(modifies), defenses };
 }
 
 // Les decks modifiés de ces recommandations, au format d'une recherche : la
-// page s'en sert comme d'un résultat. Toutes leurs défenses passent (vue
-// Défenses), aucune n'est surlignée.
+// page s'en sert comme d'un résultat. Dans la vue Défenses, seules leurs
+// défenses MODIFIÉES passent ; aucune n'est surlignée.
 export function hitsModifies(recos: readonly Reco[]): RecoHit[] {
   const hits: RecoHit[] = [];
   for (const reco of recos) {
     const decks: DeckHit[] = [...decksModifies(reco)].map((deckIndex) => ({
       deckIndex,
       slots: [],
-      counters: reco.decks[deckIndex].counters.map((_, ci) => ci),
+      counters: [...defensesModifiees(reco, deckIndex)],
       filtre: true as const,
     }));
     if (decks.length) hits.push({ reco, decks, enOffense: true, enDefense: decks.some((d) => d.counters.length > 0) });

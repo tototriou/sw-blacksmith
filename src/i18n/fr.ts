@@ -3235,7 +3235,6 @@ export const fr = {
     // La page affichée d'une liste paginée (decks, analyse, défenses).
     plage: (debut: number, fin: number, total: number) => `${debut}–${fin} sur ${total}`,
     colOffense: 'Offense',
-    colFortContre: 'Fort contre',
     colVerdict: 'Verdict',
     colActions: 'Actions',
     stats: 'Stats',
@@ -3266,6 +3265,21 @@ export const fr = {
     isoler: (verdict: string) => `N'afficher que « ${verdict} »`,
     jouable: 'jouable',
     jouableAvec: (equipe: string) => `jouable · ${equipe}`,
+    // Le deck n'est jouable qu'avec le runage d'une défense visée (la base ne passe pas).
+    jouableContre: (defense: string) => `contre ${defense}`,
+    // Le runage montré : la base, ou contre une défense visée (un runage par défense).
+    choixRunage: {
+      titre: 'Runage',
+      base: 'Base',
+      baseAide: 'Le runage de base : toutes les défenses visées en héritent',
+      contre: (defense: string) => `Contre ${defense}`,
+      contreAide: (defense: string) => `Le runage contre ${defense} : la base, et ce que cette défense ajuste`,
+      ajuste: 'ajusté',
+      ajusteAide: 'Ajusté contre cette défense : diffère du runage de base',
+      editionContre: 'Ce que tu changes ici ne vaut que contre cette défense ; le reste suit la base.',
+      // L'onglet d'une défense qu'on compose, encore sans monstre.
+      nouvelle: 'Nouvelle défense',
+    },
     deplierDeck: 'Déplier ce deck',
     replierDeck: 'Replier ce deck',
     terminerDeck: "Terminer l'édition de ce deck",
@@ -3281,8 +3295,6 @@ export const fr = {
     defense: 'Défense',
     ajouterDefense: 'Ajouter une défense que ce deck bat',
     modifierDefense: 'Modifier cette défense',
-    masquerPrecision: 'Masquer la précision',
-    voirPrecision: 'Voir la précision',
     monstreN: (n: number) => `Monstre ${n}…`,
     retirerMonstre: 'Retirer ce monstre',
     retirerDefense: 'Retirer cette défense',
