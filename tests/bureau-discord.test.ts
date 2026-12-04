@@ -10,8 +10,9 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import {
-  adresseConnexion, adresseInvitation, adresseService, chiffrementSur, codeColle, corpsAutorise, CORPS_COMPTE_RENDU_MAX, CORPS_PUBLICATION_MAX, corpsTropGros, lireFichierSession, nouveauSecret, routeAutorisee, SERVICE_PAR_DEFAUT,
+  adresseConnexion, adresseInvitation, adresseService, chiffrementSur, codeColle, corpsAutorise, CORPS_COMPTE_RENDU_MAX, CORPS_PUBLICATION_MAX, CORPS_SIEGE_MAX, corpsTropGros, lireFichierSession, nouveauSecret, routeAutorisee, SERVICE_PAR_DEFAUT,
 } from '../bureau/discordPur';
+import { TAILLE_MAX_SIEGE } from '../src/lib/siegePublie';
 import { ENTETE_SESSION, FORME_DEFI } from '../api/_source/service/session';
 import { TAILLE_MAX } from '../api/_source/service/recoSalon';
 import { TAILLE_MAX_COMPTE_RENDU } from '../api/_source/service/routeur';
@@ -41,13 +42,16 @@ export default async function testBureauDiscord() {
   egal([codeColle(`  ${code.slice(0, 30)}\n${code.slice(30)} `), codeColle('court'), codeColle('pas un code !'.repeat(10)), codeColle(42)],
     [code, null, null, null], 'code collé : les blancs d\'un copier-coller retirés ; trop court, autres caractères ou autre chose refusés');
 
-  egal(['session', 'sources', 'tout', 'salons-ecriture', 'salon?id=123', 'salon?id=../x', 'bureau-echange', 'https://ailleurs.example'].map((c) => routeAutorisee(c, 'GET')),
-    ['session', 'sources', 'tout', 'salons-ecriture', 'salon?id=123', null, null, null], 'GET : seules les lectures du service');
-  egal(['publier', 'compte-rendu', 'deconnexion', 'tout'].map((c) => routeAutorisee(c, 'POST')), ['publier', 'compte-rendu', 'deconnexion', null], 'POST : publier, un compte rendu de siège, se déconnecter seulement');
+  egal(['session', 'sources', 'tout', 'salons-ecriture', 'sieges', 'salon?id=123', 'siege?salon=7&message=9', 'salon?id=../x', 'siege?salon=7&message=../x', 'index-sieges?salon=7', 'bureau-echange', 'https://ailleurs.example'].map((c) => routeAutorisee(c, 'GET')),
+    ['session', 'sources', 'tout', 'salons-ecriture', 'sieges', 'salon?id=123', 'siege?salon=7&message=9', null, null, null, null, null], 'GET : seules les lectures du service — les sièges compris, jamais ses adresses internes');
+  egal(['publier', 'compte-rendu', 'publier-siege', 'deconnexion', 'tout'].map((c) => routeAutorisee(c, 'POST')), ['publier', 'compte-rendu', 'publier-siege', 'deconnexion', null], 'POST : publier, un compte rendu ou un siège, se déconnecter seulement');
   egal(routeAutorisee('tout', 'DELETE'), null, 'aucune autre méthode');
-  egal([corpsAutorise('publier', '{}'), corpsAutorise('compte-rendu', '{}'), corpsAutorise('publier', undefined), corpsAutorise('tout', undefined), corpsAutorise('tout', 'x')],
-    ['{}', '{}', null, undefined, null], 'un corps pour publier et pour un compte rendu seulement');
+  egal([corpsAutorise('publier', '{}'), corpsAutorise('compte-rendu', '{}'), corpsAutorise('publier-siege', '{}'), corpsAutorise('publier', undefined), corpsAutorise('tout', undefined), corpsAutorise('tout', 'x')],
+    ['{}', '{}', '{}', null, undefined, null], 'un corps pour publier, pour un compte rendu et pour un siège seulement');
   egal(CORPS_COMPTE_RENDU_MAX, TAILLE_MAX_COMPTE_RENDU, 'le corps d\'un compte rendu borné comme par le service');
+  egal(CORPS_SIEGE_MAX, TAILLE_MAX_SIEGE * 1.2, 'le corps d\'un siège borné comme par le service');
+  const siegeTropGros = 'x'.repeat(Math.ceil(CORPS_SIEGE_MAX) + 1);
+  egal([corpsAutorise('publier-siege', siegeTropGros), corpsTropGros('publier-siege', siegeTropGros)], [null, true], 'un siège trop lourd : refusé pour sa taille');
   const crTropGros = 'x'.repeat(CORPS_COMPTE_RENDU_MAX + 1);
   egal([corpsAutorise('compte-rendu', crTropGros), corpsTropGros('compte-rendu', crTropGros), corpsTropGros('compte-rendu', '{}')], [null, true, false], 'un compte rendu trop gros : refusé pour sa taille');
   // ⚠️ La borne est celle du service (routeur.ts : 413 au-delà de TAILLE_MAX * 2

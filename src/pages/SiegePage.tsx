@@ -19,6 +19,9 @@ interface Props {
   onImporterEquipe: ActionImportOptimizer;
   sourcesOptimizer: ExclusionSourceData;
   compteCharge: boolean;
+  // Le nom de l'invocateur du compte importé : « moi » dans les sièges lus sur Discord.
+  // Les bancs d'affichage des autres onglets ne le donnent pas : personne.
+  nomCompte?: string | null;
   tab: SiegeTab;
   siege: UseSiegeState;
   offense: UseSiegeState; // toujours l'offense, quel que soit l'onglet actif
@@ -56,6 +59,7 @@ export default function SiegePage({
   equipesEnregistrees,
   menuOuvert,
   onFermerMenu,
+  nomCompte,
   ...boardProps
 }: Props) {
   return (
@@ -68,7 +72,7 @@ export default function SiegePage({
           latérale. Le titre de la barre du haut dit la vue courante. */}
 
       {tab === 'stats' ? (
-        <SiegeStatistiques monsters={boardProps.monsters} recos={recos} />
+        <SiegeStatistiques monsters={boardProps.monsters} recos={recos} nomCompte={nomCompte} />
       ) : tab === 'recos' ? (
         <RecoBoard
           onImporterEquipe={boardProps.onImporterEquipe}

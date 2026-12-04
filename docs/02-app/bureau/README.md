@@ -221,8 +221,9 @@ côté du service : [service-discord.md § Application de bureau](../siege/feat-
   processus principal (`discord.appeler`), qui l'appelle avec la session en
   `Authorization: Bearer` et rend le statut et le corps. Seules les routes de
   la page passent (`session`, `sources`, `tout`, `salon?id=`, `publier`,
-  `deconnexion`, et pour le compte rendu de siège `salons-ecriture` et
-  `compte-rendu` ; `routeAutorisee`), avec leur méthode : jamais une adresse
+  `deconnexion`, pour le compte rendu de siège `salons-ecriture` et
+  `compte-rendu`, pour les sièges publiés `sieges`, `siege?salon=&message=` et
+  `publier-siege` ; `routeAutorisee`), avec leur méthode : jamais une adresse
   quelconque. Côté page, `recupererParLeBureau` (`src/lib/bureau.ts`) en
   fait le `fetch` du client : la synchronisation est celle du site.
 - **Le corps d'une publication** est borné comme par le service
@@ -233,7 +234,8 @@ côté du service : [service-discord.md § Application de bureau](../siege/feat-
   volumineuse. ⚠️ Une borne plus basse que celle du service refuserait ici
   ce que le site publie (une recommandation tirée de vidéos pèse plus d'un Mo).
   Celui d'un compte rendu de siège de même (`CORPS_COMPTE_RENDU_MAX`, égal à
-  `TAILLE_MAX_COMPTE_RENDU` du routeur, 128 Ko).
+  `TAILLE_MAX_COMPTE_RENDU` du routeur, 128 Ko), et celui d'un siège publié
+  (`CORPS_SIEGE_MAX`, `TAILLE_MAX_SIEGE` de `src/lib/siegePublie.ts` × 1,2).
 - **La session** : remplacée par celle que rend le service quand il la
   renouvelle (en-tête `x-session-discord`) ; oubliée à la déconnexion, à un
   401, et par « Tout supprimer ». Un appel attend la première réponse de la

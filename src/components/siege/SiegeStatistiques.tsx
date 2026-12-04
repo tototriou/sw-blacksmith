@@ -15,10 +15,16 @@
 // page dit pourquoi (`manquesDuSiege`, « monstres non vus en jeu »).
 
 import { ReactNode, memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { NotebookPen, UserMinus } from 'lucide-react';
+import { NotebookPen, Send, UserMinus } from 'lucide-react';
 import { useLangue, useTraduction } from '../../hooks/useLangue';
 import { useSiegesSwex } from '../../hooks/useSiegesSwex';
-import { useDiscord } from '../../hooks/useDiscord';
+import { useDiscord, type UseDiscord } from '../../hooks/useDiscord';
+import { salonsDeSieges, useIndexSieges, useSiegesDuSalon } from '../../hooks/useSiegesDiscord';
+import { useStickyState } from '../../hooks/useStickyState';
+import type { Dictionnaire } from '../../i18n/fr';
+import type { Langue } from '../../i18n/langue';
+import { ChoixSource, SOURCE_PLUGIN, ZoneDiscord } from './SiegeSourcesDiscord';
+import FenetrePublierSieges from './SiegePublication';
 import { formatDate, formatNombre } from '../../i18n/format';
 import {
   anciensMembres,
@@ -42,6 +48,7 @@ import {
   filtreActif,
   filtrerDefenses,
   manquesDuSiege,
+  membreDeDepart,
   monstresDuSiege,
   nomDuJoueur,
   siegeFini,
@@ -75,16 +82,75 @@ import AjoutOffenseReco, { type RecosPourAjout } from './AjoutOffenseReco';
 export type AngleStats = 'guilde' | 'membre';
 export type VueStats = 'direct' | 'ensemble' | 'detail';
 
-export default function SiegeStatistiques({ monsters, recos }: { monsters: Monster[]; recos: RecosPourAjout }) {
+// Les sièges viennent de deux sources (docs/02-app/siege/statistiques.md) : les
+// relevés du plugin, dans l'application de bureau, et les salons `blacksmith-siege…`
+// de Discord, où un membre au plugin les publie — sur le site, la seule.
+// ⚠️ **Avec le plugin, ses relevés d'abord** (décision de l'utilisateur) ; un salon
+// s'ajoute au choix de la source. Sans lui, le premier salon qui a des sièges.
+export default function SiegeStatistiques({ monsters, recos, nomCompte = null }: { monsters: Monster[]; recos: RecosPourAjout; nomCompte?: string | null }) {
   const textes = useTraduction();
+  const langue = useLangue();
   const s = textes.siegeStats;
   const etat = useSiegesSwex();
+  // ⚠️ Une seule synchronisation Discord pour la page : les relevés la reçoivent
+  // (ajout d'une offense, compte rendu), sans relire les salons une seconde fois.
+  const discord = useDiscord(recos);
+  const { index, relire } = useIndexSieges(discord);
+  const salons = useMemo(() => salonsDeSieges(index), [index]);
+  const plugin = etat.etat === 'pret' && etat.releves && etat.releves.sieges.length > 0 ? etat.releves : null;
+  const [sourceRetenue, setSource] = useStickyState<string>('siege.stats.source', SOURCE_PLUGIN);
+  const salon = salons.find((c) => c.id === sourceRetenue) ?? (plugin ? null : (salons.find((c) => c.sieges.length > 0) ?? salons[0] ?? null));
+  const duSalon = useSiegesDuSalon(discord, salon, nomCompte);
+  const [publication, setPublication] = useState<number | null>(null);
 
-  if (etat.etat === 'site') {
+  if (etat.etat === 'chargement') return <p className="mt-4 text-sm text-ink-dim">{s.chargement}</p>;
+  const choix = <ChoixSource pluginDisponible={plugin !== null} salons={salons} valeur={salon?.id ?? SOURCE_PLUGIN} onChange={setSource} />;
+  const zone = <ZoneDiscord discord={discord} index={index} salon={salon} duSalon={duSalon} onRelire={relire} />;
+
+  if (!salon && plugin) {
     return (
-      <>
+      <div className="flex flex-col">
+        {choix}
+        <Releves key={SOURCE_PLUGIN} releves={plugin} monsters={monsters} recos={recos} discord={discord} onPublier={setPublication} />
+        {publication !== null && (
+          <FenetrePublierSieges
+            releves={plugin}
+            matchId={publication}
+            discord={discord}
+            index={index}
+            onRelire={relire}
+            libelleSiege={(x) => libelleDeSiege(x, s, langue, Date.now() / 1000)}
+            onClose={() => setPublication(null)}
+          />
+        )}
+      </div>
+    );
+  }
+  if (salon && duSalon.releves) {
+    return (
+      <div className="flex flex-col">
+        {choix}
+        {/* Les sièges suivants arrivent pendant qu'on lit le premier. */}
+        {duSalon.lus < duSalon.total && <p className="mt-4 text-xs text-ink-dim">{s.surDiscord.chargement(duSalon.lus, duSalon.total)}</p>}
+        <Releves key={salon.id} releves={duSalon.releves} monsters={monsters} recos={recos} discord={discord} />
+      </div>
+    );
+  }
+
+  // Aucun siège à montrer encore : d'où ils viendraient, et où en est Discord.
+  return (
+    <div className="flex flex-col gap-4">
+      {/* Un salon choisi qui n'a encore rien à montrer, le plugin ayant ses relevés :
+          rien à dire du plugin — le choix de la source y ramène. */}
+      {etat.etat === 'site' ? (
         <ComingSoon title={textes.navigation.statistiquesSiege} icon={IconeStatistiques} description={s.site} />
-        <p className="mt-4 flex flex-wrap justify-center gap-4 text-sm">
+      ) : (
+        !plugin && <Note>{etat.releves ? s.aucunSiege : s.sansPlugin}</Note>
+      )}
+      {choix}
+      {zone}
+      {etat.etat === 'site' && (
+        <p className="flex flex-wrap justify-center gap-4 text-sm">
           <a href="#/telecharger" className="text-accent transition hoverable:text-ink">
             {s.telechargerApp}
           </a>
@@ -92,25 +158,20 @@ export default function SiegeStatistiques({ monsters, recos }: { monsters: Monst
             {s.pagePlugin}
           </a>
         </p>
-      </>
-    );
-  }
-  if (etat.etat === 'chargement') return <p className="mt-4 text-sm text-ink-dim">{s.chargement}</p>;
-  if (!etat.releves) return <Note>{s.sansPlugin}</Note>;
-  if (etat.releves.sieges.length === 0) return <Note>{s.aucunSiege}</Note>;
-  return <Releves releves={etat.releves} monsters={monsters} recos={recos} />;
+      )}
+    </div>
+  );
 }
 
-// Le contenu, une fois les sièges lus. Exporté pour les tests de rendu.
-export function Releves({
-  releves,
-  monsters,
-  recos,
-  maintenant = Date.now() / 1000,
-  angleDepart = 'guilde',
-  vueDepart = 'ensemble',
-  siegeDepart,
-}: {
+// Un siège dans une liste : sa date et ses adversaires (« en cours » s'il n'est pas
+// fini) — c'est ainsi qu'on le reconnaît, pas à ses points.
+function libelleDeSiege(x: SiegeReleve, s: Dictionnaire['siegeStats'], langue: Langue, maintenant: number) {
+  const date = x.debut !== null ? formatDate(x.debut * 1000, langue, { weekday: 'short', day: 'numeric', month: 'short' }) : String(x.siegeId);
+  const adversaires = x.guildes.filter((g) => !g.mienne && g.nom).map((g) => g.nom);
+  return [date, adversaires.length ? s.contreGuildes(adversaires) : null, siegeFini(x, maintenant) ? null : s.enCours].filter(Boolean).join(' · ');
+}
+
+type PropsReleves = {
   releves: RelevesSiege;
   monsters: Monster[];
   // Un combat gagné s'ajoute à une recommandation (AjoutOffenseReco.tsx).
@@ -122,7 +183,32 @@ export function Releves({
   // Le siège à l'ouverture : le plus récent (choix de l'utilisateur) ; les tests de
   // rendu en ouvrent d'autres.
   siegeDepart?: number;
-}) {
+  // « Publier sur Discord » : les relevés du plugin seulement — le siège choisi, ou
+  // tous (`TOUS_LES_SIEGES`).
+  onPublier?: (matchId: number) => void;
+};
+
+// Le contenu, une fois les sièges lus. Exporté pour les tests de rendu, qui le
+// rendent sans la synchronisation Discord de la page : il la crée alors lui-même.
+export function Releves(props: PropsReleves & { discord?: UseDiscord }) {
+  return props.discord ? <RelevesAvecDiscord {...props} discord={props.discord} /> : <RelevesSeuls {...props} />;
+}
+function RelevesSeuls(props: PropsReleves) {
+  const discord = useDiscord(props.recos);
+  return <RelevesAvecDiscord {...props} discord={discord} />;
+}
+
+function RelevesAvecDiscord({
+  releves,
+  monsters,
+  recos,
+  maintenant = Date.now() / 1000,
+  angleDepart = 'guilde',
+  vueDepart = 'ensemble',
+  siegeDepart,
+  onPublier,
+  discord,
+}: PropsReleves & { discord: UseDiscord }) {
   const textes = useTraduction();
   const langue = useLangue();
   const s = textes.siegeStats;
@@ -131,17 +217,16 @@ export function Releves({
   // sous-section.
   const [angle, setAngle] = useState<AngleStats>(angleDepart);
   const [vueChoisie, setVue] = useState<VueStats>(vueDepart);
-  const [joueur, setJoueur] = useState(releves.moi);
+  const [joueur, setJoueur] = useState(() => membreDeDepart(releves));
   // Les filtres des combats et des défenses ; ils restent d'un siège à l'autre.
   const [filtre, setFiltre] = useState<FiltreSiege>(FILTRE_VIDE);
   // Le combat dont on ajoute l'offense à une recommandation. Le setter est
   // stable : les cartes de combat, mémorisées, ne se redessinent pas pour lui.
   const [combatAjout, setCombatAjout] = useState<OffenseAAjouter | null>(null);
-  // ⚠️ **Discord en arrière-plan** : les recommandations partagées viennent
-  // des salons. Discord activé, la page les lit à son ouverture, comme la page
-  // Recommandations — la fenêtre d'ajout les propose déjà. Éteint, rien ne part
-  // (useDiscord.ts) : la fenêtre renvoie à la connexion.
-  const discord = useDiscord(recos);
+  // ⚠️ **Discord en arrière-plan** (`discord`, celui de la page) : les
+  // recommandations partagées viennent des salons. Discord activé, la page les lit
+  // à son ouverture, comme la page Recommandations — la fenêtre d'ajout les propose
+  // déjà. Éteint, rien ne part (useDiscord.ts) : la fenêtre renvoie à la connexion.
   // « Tous les sièges » : un siège cumulé (`siegesCumules`), que chaque vue lit
   // comme les autres.
   const cumul = useMemo(() => siegesCumules(releves), [releves]);
@@ -220,13 +305,7 @@ export function Releves({
   // Un autre siège, angle, membre ou filtre : retour à la première page.
   const clePages = `${siege.matchId}-${affiche.angle}-${affiche.joueur}-${JSON.stringify(affiche.filtre)}`;
 
-  // Un siège dans la liste : sa date et ses adversaires (« en cours » s'il
-  // n'est pas fini) — c'est ainsi qu'on le reconnaît, pas à ses points.
-  const libelleSiege = (x: SiegeReleve) => {
-    const date = x.debut !== null ? formatDate(x.debut * 1000, langue, { weekday: 'short', day: 'numeric', month: 'short' }) : String(x.siegeId);
-    const adversaires = x.guildes.filter((g) => !g.mienne && g.nom).map((g) => g.nom);
-    return [date, adversaires.length ? s.contreGuildes(adversaires) : null, siegeFini(x, maintenant) ? null : s.enCours].filter(Boolean).join(' · ');
-  };
+  const libelleSiege = (x: SiegeReleve) => libelleDeSiege(x, s, langue, maintenant);
 
   // Un nom cliqué ouvre la vue d'ensemble du membre.
   const voirJoueur = (id: number) => {
@@ -287,6 +366,18 @@ export function Releves({
               </optgroup>
             )}
           </Selecteur>
+        )}
+        {/* Au bout de la rangée : un membre choisi plus haut ne le déplace pas. */}
+        {onPublier && (
+          <Bouton
+            taille="sm"
+            className="ml-auto"
+            icone={<Send size={14} aria-hidden="true" />}
+            libelle={s.surDiscord.publier}
+            title={s.surDiscord.publierAide}
+            onClick={() => onPublier(siegeChoisi.matchId)}
+            data-publier-sieges
+          />
         )}
       </div>
 

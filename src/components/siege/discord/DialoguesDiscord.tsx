@@ -11,6 +11,7 @@ import type { SalonDePublication } from '../../../lib/provenancesRecos';
 import { aChoisir, deckDuCote, type ChoixDeck, type ChoixFusion, type Cote, type ElementDeck, type Fusion } from '../../../lib/recoDiscord';
 import { empreinteDeck, NOTE_MAX } from '../../../lib/recoShare';
 import { useGestesDeck } from '../../../hooks/useGestesDeck';
+import type { UseDiscord } from '../../../hooks/useDiscord';
 import { DetailDeck, NoteEditor, deckLabel } from '../RecoCard';
 import { LIEN_DISCORD } from '../../../marque';
 
@@ -93,6 +94,31 @@ export function CorpsCodeBureau({ code, erreur, onCode, onRelancer }: {
       {/* Hauteur réservée : l'erreur n'écarte pas les actions. */}
       <p role="alert" className="min-h-10 text-sm text-bad">{message}</p>
       <Bouton onClick={onRelancer} fond="vide" trait="aucun" taille="sm" icone={<ExternalLink size={13} />} libelle={t.relancer} className="self-start" />
+    </div>
+  );
+}
+
+// La connexion en cours, dans l'application de bureau, DANS une fenêtre ouverte (le
+// compte rendu d'un membre, la publication des sièges) : le code que le site affiche,
+// collé sans quitter la fenêtre.
+export function ConnexionParCode({ discord }: { discord: Pick<UseDiscord, 'validerCode' | 'annulerCode' | 'connecter'> }) {
+  const textes = useTraduction();
+  const [code, setCode] = useState('');
+  const [erreur, setErreur] = useState<IssueCodeDiscord | null>(null);
+  const [enCours, setEnCours] = useState(false);
+  const valider = async () => {
+    setEnCours(true);
+    const issue = await discord.validerCode(code.trim());
+    setEnCours(false);
+    if (issue !== 'connecte') setErreur(issue);
+  };
+  return (
+    <div className="flex w-full flex-col gap-2" data-code-discord>
+      <CorpsCodeBureau code={code} erreur={erreur} onCode={(v) => { setCode(v); setErreur(null); }} onRelancer={() => { setCode(''); setErreur(null); discord.connecter(); }} />
+      <div className="flex flex-wrap justify-end gap-2">
+        <Bouton taille="sm" fond="vide" trait="plein" libelle={textes.commun.annuler} onClick={discord.annulerCode} />
+        <Bouton taille="sm" ton="accent" fond="plein" libelle={textes.recosDiscord.codeBureau.valider} disabled={!code.trim() || enCours} onClick={() => void valider()} />
+      </div>
     </div>
   );
 }

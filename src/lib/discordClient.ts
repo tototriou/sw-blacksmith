@@ -4,8 +4,12 @@
 
 import type { VersionSalon } from '../types';
 import type { SalonAccessible, VersionValide } from './recoDiscord';
+import { lireFichierSiege, type Completude, type FichierSiege } from './siegePublie';
 
 export const URL_CONNEXION = '/api/discord/login';
+// Après la connexion, le service ramène à la page Recommandations ; depuis les
+// statistiques, à elles (`retour`, que le service ne lit que parmi ses pages).
+export const URL_CONNEXION_STATISTIQUES = `${URL_CONNEXION}?retour=statistiques`;
 // L'invitation du bot sur un serveur (sans aucun droit), sur le site.
 export const URL_INVITATION = '/api/discord/invitation';
 const BASE = '/api/discord';
@@ -135,6 +139,56 @@ export async function publierCompteRendu(recuperer: Recuperer, salonId: string, 
     body: JSON.stringify({ salon: salonId, compteRendu }),
   });
   if (r.ok) return { type: 'publie', lien: r.valeur.lien, salon: r.valeur.salon, messages: r.valeur.messages.length };
+  if (r.statut === 400 || r.statut === 413) return { type: 'invalide' };
+  if (r.statut === 503 && (r.corps as { erreur?: string } | null)?.erreur === 'bot-sans-droit') return { type: 'bot-sans-droit' };
+  if (r.echec === 'non-connecte' || r.echec === 'refuse' || r.echec === 'limite') return { type: r.echec };
+  return { type: 'indisponible' };
+}
+
+// Les sièges publiés dans les salons `blacksmith-siege…`
+// (docs/02-app/siege/statistiques.md § « Les sièges sur Discord ») : l'index de
+// chaque salon, le fichier d'un siège, sa publication.
+export interface SiegePublie {
+  matchId: number;
+  debut: number;
+  completude: Completude;
+  messageId: string;
+  date: string;
+}
+export interface SalonSieges { id: string; nom: string; ecrire: boolean; sieges: SiegePublie[] }
+export interface ServeurSieges { id: string; nom: string; icone: string | null; salons: SalonSieges[] }
+
+export async function lireSieges(recuperer: Recuperer): Promise<Reponse<ServeurSieges[]>> {
+  const r = await appeler<{ serveurs: ServeurSieges[] }>(recuperer, '/sieges');
+  return r.ok ? { ok: true, valeur: r.valeur.serveurs } : { ok: false, echec: r.echec };
+}
+
+// Le fichier d'un siège, relu ici aussi par le validateur : la page ne touche
+// qu'un fichier de la forme attendue. `null` : absent ou illisible.
+export async function lireSiege(recuperer: Recuperer, salonId: string, messageId: string): Promise<Reponse<FichierSiege | null>> {
+  const r = await appeler<{ fichier: unknown }>(recuperer, `/siege?salon=${encodeURIComponent(salonId)}&message=${encodeURIComponent(messageId)}`);
+  if (r.ok) return { ok: true, valeur: lireFichierSiege(r.valeur.fichier) };
+  return r.statut === 404 ? { ok: true, valeur: null } : { ok: false, echec: r.echec };
+}
+
+export type ResultatSiege =
+  | { type: 'publie'; siege: SiegePublie; remplaces: number; lien: string; salon: string }
+  | { type: 'moins-complet' }
+  | { type: 'refuse' }
+  | { type: 'bot-sans-droit' }
+  | { type: 'invalide' }
+  | { type: 'non-connecte' }
+  | { type: 'limite' }
+  | { type: 'indisponible' };
+
+export async function publierSiege(recuperer: Recuperer, salonId: string, fichier: FichierSiege): Promise<ResultatSiege> {
+  const r = await appeler<{ siege: SiegePublie; remplaces: number; lien: string; salon: string }>(recuperer, '/publier-siege', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ salon: salonId, fichier }),
+  });
+  if (r.ok) return { type: 'publie', ...r.valeur };
+  if (r.statut === 409) return { type: 'moins-complet' };
   if (r.statut === 400 || r.statut === 413) return { type: 'invalide' };
   if (r.statut === 503 && (r.corps as { erreur?: string } | null)?.erreur === 'bot-sans-droit') return { type: 'bot-sans-droit' };
   if (r.echec === 'non-connecte' || r.echec === 'refuse' || r.echec === 'limite') return { type: r.echec };
