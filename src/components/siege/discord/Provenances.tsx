@@ -66,7 +66,8 @@ function Ligne({ choisie, onClick, icone, nom, fin, auDoigt, favori }: {
         }`}
       >
         <span className="flex-none text-ink-dim" aria-hidden>{icone}</span>
-        <span className="min-w-0 flex-1 truncate">{nom}</span>
+        {/* Tronqué dans une colonne étroite (« blacksmith-reco-t… ») : le nom entier en infobulle. */}
+        <span className="min-w-0 flex-1 truncate" title={nom}>{nom}</span>
         {fin}
       </ZoneCliquable>
     </div>
@@ -105,7 +106,7 @@ export function ListeProvenances(p: PropsProvenances) {
       {p.groupes.map((g) => (
         <div key={g.serveurId} className="mt-2 flex flex-col gap-0.5" data-serveur={g.serveurId}>
           <div className="flex items-center gap-1.5 px-2 pb-0.5 label">
-            <span className="min-w-0 truncate">{g.nom}</span>
+            <span className="min-w-0 truncate" title={g.nom}>{g.nom}</span>
             {g.botAdmin && (
               <span title={t.botAdmin} aria-label={t.botAdmin} className="flex-none text-warn"><AlertTriangle size={12} /></span>
             )}
