@@ -213,6 +213,20 @@ Statut **par slot** : `absent` (rouge, « monstre indisponible ») · `ko` (roug
 libellé selon la cause) · `ok` (vert, « au niveau ») · `unknown` (neutre,
 « possédé » — rien à confronter faute d'équipe) · `empty` (slot vide).
 
+### ⚠️ Un deck, plusieurs runages : un seul suffit
+
+Un deck a son runage de base, et celui de chaque défense visée qui l'ajuste
+([defenses-visees.md](defenses-visees.md#un-runage-par-défense)). Les questions 1 et 2 n'en
+dépendent pas ; à la question 3, **le deck est `ok` dès qu'UN de ses runages est respecté**
+(décision de l'utilisateur) — l'équipe passe contre au moins une des défenses visées.
+
+- Le résultat dit **lesquels** passent (`DeckMatch.runagesOk` : `null` pour la base, sinon la
+  défense visée) : « OK : runage de base », « OK contre … ».
+- Les slots montrés sont ceux de la base si elle passe, sinon du premier runage qui passe ;
+  aucun : ceux de la base, avec leurs causes.
+- `matchRunageContre` confronte un runage précis : celui que l'écran montre (la base, ou contre
+  une défense).
+
 ### ⚠️ Un `ko` dit LAQUELLE des causes
 
 `slotFaults` / `deckFaults` ([recoMatch.ts](src/lib/recoMatch.ts)) séparent trois

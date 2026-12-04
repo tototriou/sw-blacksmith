@@ -6,7 +6,8 @@
 // contexte, et un build de siège ne se voit pas dans l'équipement porté.
 // Calcul pur — aucune dépendance React.
 
-import { ARTIFACT_KINDS, ArtifactKind, Reco, RecoDeck, RecoSlot, RecoStatKey, RECO_STATS } from '../types';
+import { ARTIFACT_KINDS, ArtifactKind, Reco, RecoCounter, RecoDeck, RecoSlot, RecoStatKey, RECO_STATS } from '../types';
+import { runageContre, runagesDuDeck } from './recoRunage';
 import { OwnedBuild, OwnedTeam, indexBuildsByCom2us } from './ownedBuilds';
 import { computeStats } from './stats';
 import { activeSets, artifactSubLabel } from './effects';
@@ -125,6 +126,10 @@ export interface DeckMatch {
   // Combien de fois le deck est montable EN PARALLÈLE avec les 6★ en réserve.
   // `null` = pas de compte importé, ou deck vide (voir `deckCopies`).
   copies: number | null;
+  // Les runages du deck que mon équipe respecte (`null` : la base ; sinon la défense
+  // visée dont c'est le runage) — le deck est `ok` dès qu'il y en a UN (décision de
+  // l'utilisateur, docs/02-app/siege/feat-recommandations/confrontation.md).
+  runagesOk: (RecoCounter | null)[];
 }
 
 // Confrontation d'une recommandation ENTIÈRE (plusieurs decks).
@@ -327,7 +332,27 @@ export function deckCopies(
 //  1. **Ai-je les monstres ?** Non → `missing`, le(s) fautif(s) en `absent`.
 //  2. **Ai-je une équipe qui les réunit ?** Non → `nodeck` (il reste à la composer).
 //  3. **Dans cette équipe, les stats suivent-elles ?** Non → `ko`.
+//
+// ⚠️ **Un deck a plusieurs runages** : la base, et celui de chaque défense visée qui
+// l'ajuste (recoRunage.ts). Les deux premières questions n'en dépendent pas ; à la
+// troisième, le deck est `ok` dès qu'UN runage est respecté. Le résultat montré est
+// celui de la base si elle passe, sinon du premier runage qui passe, sinon de la base.
 export function matchDeck(deck: RecoDeck, ctx: MatchContext): DeckMatch {
+  const base = matchRunage(deck, ctx);
+  if (base.status !== 'ok' && base.status !== 'ko') return { ...base, runagesOk: [] };
+  const essais = runagesDuDeck(deck).map((r) => ({ contre: r.contre, m: r.contre ? matchRunage({ ...deck, slots: r.slots }, ctx) : base }));
+  const passent = essais.filter((e) => e.m.status === 'ok');
+  return { ...(passent[0]?.m ?? base), runagesOk: passent.map((e) => e.contre) };
+}
+
+// La confrontation d'un runage précis (celui que l'écran montre : la base, ou contre
+// une défense) : les monstres du deck, ce runage.
+export function matchRunageContre(deck: RecoDeck, contre: RecoCounter | null, ctx: MatchContext): DeckMatch {
+  const m = matchRunage({ ...deck, slots: runageContre(deck, contre) }, ctx);
+  return { ...m, runagesOk: m.status === 'ok' ? [contre] : [] };
+}
+
+function matchRunage(deck: RecoDeck, ctx: MatchContext): Omit<DeckMatch, 'runagesOk'> {
   const filledSlots = deck.slots.filter((s) => s.com2usId != null);
   if (filledSlots.length === 0) {
     return {

@@ -140,6 +140,13 @@ sets avant de les publier.
   fois ; un deck vide n'est jamais publié, donc jamais modifié. **Publier**
   pose une nouvelle version de référence : le tag part de lui-même. Rien
   n'est ajouté au format exporté.
+- ⚠️ **Dans la vue Défenses, par paire offense × défense** (`defensesModifiees`, décision de
+  l'utilisateur : ajouter une défense au « fort contre » allumait toutes les défenses du deck).
+  Le **niveau du deck** (ses monstres, son runage de base, ses consignes) a changé : toutes ses
+  défenses sont modifiées, elles héritent de ce runage. Sinon, seules les défenses qui
+  n'existent pas à l'identique dans la version reçue : ajoutée, précision, fiabilité ou
+  ajustements changés. Une défense retirée, ou des défenses réordonnées, laissent le deck
+  modifié sans défense à montrer.
 - Une recommandation **de l'appareil** (sans salon) n'a pas de version de
   référence : rien n'y est « modifié ».
 - **L'interrupteur « Modifiés (N) »**, dans la page aux deux formats : au bout

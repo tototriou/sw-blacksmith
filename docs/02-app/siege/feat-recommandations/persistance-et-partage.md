@@ -234,6 +234,10 @@ correspondent à rien sont ajoutées à part dans les deux cas.
   seulement les **défenses visées** qu'il n'avait pas. Son ordre, ses builds,
   ses consignes, ses défenses et leurs précisions restent les siens. Une
   défense vide n'est jamais ajoutée.
+  - ⚠️ **Une défense reçue garde le runage de l'auteur contre elle** : ses ajustements sont
+    écrits par rapport à la base de l'auteur, qui peut différer de celle du deck existant. Ils
+    sont réexprimés par différence avec la base du deck existant (monstre par monstre) — sans
+    ajustement, la défense reçue en porte donc pour retrouver la base de l'auteur.
 - ⚠️ **Premier monstre au lead inconnu** (saisi à la main, ou absent des
   données chargées) : compté pour chef. C'est le choix sûr, qui ne fusionne
   jamais deux équipes qui pourraient différer en jeu : au pire, le même deck
