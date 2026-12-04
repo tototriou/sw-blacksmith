@@ -178,7 +178,9 @@ guildes d'un siège `SiegeComparatif.tsx`, l'onglet « Carte » `SiegeEnDirect.t
 `SiegeCarte.tsx`, la frise `SiegeFrise.tsx`, le journal `SiegeJournal.tsx` ; une tour et un joueur :
 `SiegeTour.tsx` ; un combat, ici et dans le détail : `SiegeCombat.tsx`), l'ajout d'un combat gagné à une recommandation
 `AjoutOffenseReco.tsx`, le compte rendu d'un membre `SiegeCompteRendu.tsx` — hook
-`useComptesRendusSiege`, lib `compteRenduSiege`), `SiegeTeam.tsx`,
+`useComptesRendusSiege`, lib `compteRenduSiege` ; les sièges sur Discord : la source et l'état de
+Discord `SiegeSourcesDiscord.tsx`, la publication `SiegePublication.tsx` — hook `useSiegesDiscord`,
+lib `siegePublie`), `SiegeTeam.tsx`,
 `RecoBoard.tsx` (recommandations : la page et ses deux vues), `VoletDefenses.tsx` (la vue Défenses),
 `ListeRecos.tsx` (la liste de la vue Decks), `RecoCard.tsx` (le volet d'une recommandation, la ligne
 d'un deck), `AjoutCounter.tsx` (« + Ajouter un counter » : capture, mes decks et équipes, deck

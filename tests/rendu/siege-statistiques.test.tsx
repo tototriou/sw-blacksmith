@@ -1,6 +1,6 @@
 // Tests de rendu — Siège › Statistiques (src/components/siege/SiegeStatistiques.tsx) :
-// le site renvoie vers l'application de bureau ; dans l'app, les sièges relevés,
-// aux deux formats. Données fabriquées : aucun nom réel. Principe dans
+// le site renvoie vers l'application de bureau et propose les sièges publiés sur
+// Discord ; dans l'app, les sièges relevés et leur publication, aux deux formats. Données fabriquées : aucun nom réel. Principe dans
 // tests/rendu/outils-rendu.tsx.
 
 import SiegeStatistiques, { Releves } from '../../src/components/siege/SiegeStatistiques';
@@ -15,6 +15,10 @@ import { Legende } from '../../src/components/siege/SiegeGraphes';
 import type { Monster } from '../../src/types';
 import { cleAttaque } from '../../src/lib/compteRenduSiege';
 import { CorpsCompteRendu, CorpsPublication } from '../../src/components/siege/SiegeCompteRendu';
+import { ChoixSource, SOURCE_PLUGIN, ZoneDiscord } from '../../src/components/siege/SiegeSourcesDiscord';
+import { CorpsPublicationSieges } from '../../src/components/siege/SiegePublication';
+import type { IndexSieges } from '../../src/hooks/useSiegesDiscord';
+import { rendreApp } from './app.test';
 import { CLE_COMPTES_RENDUS_SIEGE, useComptesRendusSiege } from '../../src/hooks/useComptesRendusSiege';
 import { egal, faussLocalStorage, ok, titre } from '../outils';
 import { auTelephone, boutons, rendre, texteVisible, valeurs } from './outils-rendu';
@@ -214,7 +218,7 @@ export function testRenduSiegeEnDirect() {
 export function testRenduSiegeStatistiquesSite() {
   titre('rendu · Siège › Statistiques — sur le site, et au chargement dans l’app');
   const html = rendre(<SiegeStatistiques monsters={[]} recos={RECOS} />);
-  ok(texteVisible(html).includes(s.site), 'sur le site : il faut l’application de bureau et le plugin');
+  ok(texteVisible(html).includes(s.site) && html.includes('data-sieges-discord'), 'sur le site : le plugin dans l’application de bureau, ou les sièges publiés sur Discord');
   const liens = valeurs(html, 'href');
   ok(liens.includes('#/telecharger') && liens.includes('#/sw-exporter'), 'et la page renvoie vers Télécharger et la page du plugin');
 
@@ -690,4 +694,75 @@ export function testRenduTelephoneSiegeStatistiques() {
   verifierEnsemble(auTelephone(() => rendre(<Releves recos={RECOS} releves={releves()} monsters={MONSTRES} maintenant={APRES} siegeDepart={UN} />)), 'téléphone');
   verifier(auTelephone(() => rendre(<Releves recos={RECOS} releves={releves()} monsters={MONSTRES} maintenant={APRES} vueDepart="detail" siegeDepart={UN} />)), 'téléphone');
   verifierMembre(auTelephone(() => rendre(<Releves recos={RECOS} releves={releves()} monsters={MONSTRES} maintenant={APRES} angleDepart="membre" siegeDepart={TOUS_LES_SIEGES} />)), 'téléphone');
+}
+
+// Les sièges sur Discord (docs/02-app/siege/statistiques.md § « Les sièges sur
+// Discord ») : lire sans le plugin, publier avec.
+export function testRenduSiegesDiscord() {
+  titre('rendu · Siège › Statistiques — les sièges sur Discord');
+  const d = s.surDiscord;
+  const discord = (statut: 'inactif' | 'code' | 'connecte') => ({
+    etat: { statut, utilisateur: null, sources: null, salons: [], luA: null, conservable: true },
+    connecter: () => {},
+    validerCode: async () => 'connecte' as const,
+    annulerCode: () => {},
+  });
+  const publie = { matchId: UN, debut: 0, completude: { combats: 2, connus: 1, suivi: 0 }, messageId: '9', date: 't9' };
+  const salon = { id: '7', nom: 'blacksmith-siege', ecrire: true, sieges: [publie], serveur: 'Ma guilde' };
+  const pret: IndexSieges = { etat: 'pret', serveurs: [{ id: 'G', nom: 'Ma guilde', icone: null, salons: [salon] }] };
+  const vide = { releves: null, lus: 0, total: 0 };
+  const zone = (statut: 'inactif' | 'code' | 'connecte', index: IndexSieges, choisi: typeof salon | null = null, duSalon = vide) =>
+    rendre(<ZoneDiscord discord={discord(statut)} index={index} salon={choisi} duSalon={duSalon} onRelire={() => {}} />);
+
+  for (const [format, rendu] of [['ordinateur', (f: () => string) => f()], ['téléphone', auTelephone]] as const) {
+    const hors = rendu(() => zone('inactif', { etat: 'hors-connexion' }));
+    ok(texteVisible(hors).includes(d.horsConnexion) && boutons(hors).some((b) => b.texte === fr.recosDiscord.connexion.bouton),
+      `${format} : pas connecté — ce que Discord donnerait, et « Se connecter à Discord » sur la page`);
+    ok(rendu(() => zone('code', { etat: 'hors-connexion' })).includes('data-code-discord'), `${format} : application de bureau, le code se colle ici`);
+    ok(texteVisible(rendu(() => zone('connecte', { etat: 'lecture' }))).includes(d.lecture), `${format} : la lecture des salons s’annonce`);
+    const limite = rendu(() => zone('connecte', { etat: 'echec', echec: 'limite' }));
+    ok(texteVisible(limite).includes(d.limite) && boutons(limite).some((b) => b.texte === d.reessayer), `${format} : Discord qui limite — c’est dit, et on réessaie`);
+    const sansSalon = rendu(() => zone('connecte', { etat: 'pret', serveurs: [] }));
+    ok(texteVisible(sansSalon).includes(d.aucunSalon) && valeurs(sansSalon, 'href').includes('#/bot-discord'), `${format} : aucun salon lisible — le guide du bot`);
+    ok(texteVisible(rendu(() => zone('connecte', pret, { ...salon, sieges: [] }))).includes(d.aucunSiege('blacksmith-siege')), `${format} : un salon sans siège`);
+    ok(texteVisible(rendu(() => zone('connecte', pret, salon, { releves: null, lus: 0, total: 1 }))).includes(d.chargement(0, 1)), `${format} : les sièges en chargement`);
+  }
+
+  // Le choix de la source : seulement s'il y en a plusieurs.
+  ok(rendre(<ChoixSource pluginDisponible salons={[]} valeur={SOURCE_PLUGIN} onChange={() => {}} />) === '', 'une seule source : pas de choix');
+  const deux = texteVisible(rendre(<ChoixSource pluginDisponible salons={[salon]} valeur={SOURCE_PLUGIN} onChange={() => {}} />));
+  ok(deux.includes(d.mesReleves) && deux.includes(d.salonSource('blacksmith-siege', 'Ma guilde')), 'le plugin et un salon : les deux au choix, le plugin d’abord');
+
+  // La fenêtre de publication : ce que fera le clic, siège par siège.
+  const autre = { ...siege(true), matchId: 5 };
+  const corps = (props: Partial<Parameters<typeof CorpsPublicationSieges>[0]> = {}) =>
+    rendre(
+      <CorpsPublicationSieges sieges={[siege(true), autre]} etats={new Map([[UN, 'plus-complet'], [5, 'nouveau']])} issues={new Map()} discord={discord('connecte')}
+        index={pret} salon="7" onSalon={() => {}} libelleSiege={(x) => `siège ${x.matchId}`} {...props} />
+    );
+  for (const [format, html] of [['ordinateur', corps()], ['téléphone', auTelephone(() => corps())]] as const) {
+    const t = texteVisible(html);
+    ok(t.includes(d.salon) && t.includes(d.salonSource('blacksmith-siege', 'Ma guilde')), `${format} : le salon où publier`);
+    ok(t.includes(d.etats['plus-complet']) && t.includes(d.etats.nouveau), `${format} : chaque siège dit d’avance ce que fera la publication`);
+    ok(t.includes(d.aidePublier), `${format} : un message par siège, le plus complet l’emporte — c’est dit`);
+  }
+  ok(texteVisible(corps({ etats: new Map([[UN, 'deja'], [5, 'deja']]) })).includes(d.etats.deja), 'déjà aussi complet sur Discord : dit, il ne partira pas');
+  const hors = corps({ discord: discord('inactif') });
+  ok(texteVisible(hors).includes(d.horsConnexionPublier) && boutons(hors).some((b) => b.texte === fr.recosDiscord.connexion.bouton), 'pas connecté : on se connecte dans la fenêtre');
+  ok(texteVisible(corps({ index: { etat: 'pret', serveurs: [{ id: 'G', nom: 'Ma guilde', icone: null, salons: [{ ...salon, ecrire: false }] }] } })).includes(d.aucunSalonEcriture),
+    'aucun salon où écrire : c’est dit, avec les droits du bot');
+  const fait = corps({ issues: new Map([[UN, { type: 'publie', siege: publie, remplaces: 1, lien: 'https://discord.com/channels/1/7/9', salon: 'blacksmith-siege' }], [5, { type: 'moins-complet' }]]) });
+  ok(texteVisible(fait).includes(d.issues.complete) && fait.includes('href="https://discord.com/channels/1/7/9"') && texteVisible(fait).includes(d.issues.moinsComplet),
+    'l’issue : complété (l’ancien message remplacé), le lien ; un autre déjà plus complet sur Discord');
+
+  // Le bouton : sur les relevés du plugin seulement.
+  ok(rendre(<Releves recos={RECOS} releves={releves()} monsters={MONSTRES} maintenant={APRES} siegeDepart={UN} onPublier={() => {}} />).includes('data-publier-sieges'),
+    'les relevés du plugin : « Publier sur Discord »');
+  ok(!rendre(<Releves recos={RECOS} releves={releves()} monsters={MONSTRES} maintenant={APRES} siegeDepart={UN} />).includes('data-publier-sieges'), 'des sièges lus sur Discord : rien à republier');
+
+  // Branché : sur le site, la page propose de lire les sièges de Discord.
+  for (const [format, html] of [['ordinateur', rendreApp('#/siege/statistiques')], ['téléphone', auTelephone(() => rendreApp('#/siege/statistiques'))]] as const) {
+    ok(html.includes('data-sieges-discord') && texteVisible(html).includes(d.horsConnexion) && texteVisible(html).includes(s.site),
+      `${format} : #/siege/statistiques sur le site — le plugin, et les sièges de Discord en se connectant`);
+  }
 }

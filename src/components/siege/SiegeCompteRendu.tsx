@@ -21,8 +21,7 @@ import {
   SYNTHESE_MAX,
 } from '../../lib/compteRenduSiege';
 import type { ResultatCompteRendu, ServeurEcriture } from '../../lib/discordClient';
-import type { IssueCodeDiscord } from '../../lib/bureau';
-import { CorpsCodeBureau } from './discord/DialoguesDiscord';
+import { ConnexionParCode } from './discord/DialoguesDiscord';
 import { nomDuJoueur, type InfoGuilde, type SiegeReleve } from '../../lib/siegeStatistiques';
 import { Bouton, Modale, Selecteur, ZoneTexte } from '../../ui';
 import { CarteCombat } from './SiegeCombat';
@@ -170,30 +169,6 @@ export function CorpsCompteRendu({ siege, joueur, maGuilde, guildes, parCom2us, 
   );
 }
 
-// La connexion en cours, dans l'application de bureau : le code que le site affiche,
-// collé ici — le corps du dialogue de la page Recommandations, sans quitter la fenêtre.
-function ConnexionParCode({ discord }: { discord: Discord }) {
-  const textes = useTraduction();
-  const [code, setCode] = useState('');
-  const [erreur, setErreur] = useState<IssueCodeDiscord | null>(null);
-  const [enCours, setEnCours] = useState(false);
-  const valider = async () => {
-    setEnCours(true);
-    const issue = await discord.validerCode(code.trim());
-    setEnCours(false);
-    if (issue !== 'connecte') setErreur(issue);
-  };
-  return (
-    <div className="flex w-full flex-col gap-2" data-code-discord>
-      <CorpsCodeBureau code={code} erreur={erreur} onCode={(v) => { setCode(v); setErreur(null); }} onRelancer={() => { setCode(''); setErreur(null); discord.connecter(); }} />
-      <div className="flex flex-wrap justify-end gap-2">
-        <Bouton taille="sm" fond="vide" trait="plein" libelle={textes.commun.annuler} onClick={discord.annulerCode} />
-        <Bouton taille="sm" ton="accent" fond="plein" libelle={textes.recosDiscord.codeBureau.valider} disabled={!code.trim() || enCours} onClick={() => void valider()} />
-      </div>
-    </div>
-  );
-}
-
 // Le second temps : où publier (serveur, salon), l'aperçu de ce que le bot postera, et
 // l'issue de la publication. Exporté pour les tests de rendu.
 export function CorpsPublication({
@@ -265,7 +240,7 @@ export function CorpsPublication({
             {/* ⚠️ La connexion se fait ICI, sans quitter la fenêtre (demande de
                 l'utilisateur) : dans l'application de bureau, le navigateur du système
                 s'ouvre, puis le code s'y colle. Les notes ne bougent pas. */}
-            <Bouton taille="sm" icone={<Hash size={13} />} libelle={textes.recosDiscord.connexion.bouton} onClick={discord.connecter} data-connexion-discord />
+            <Bouton taille="sm" icone={<Hash size={13} />} libelle={textes.recosDiscord.connexion.bouton} onClick={() => discord.connecter()} data-connexion-discord />
           </>
         ) : lecture === 'lecture' ? (
           <span>{t.lectureSalons}</span>

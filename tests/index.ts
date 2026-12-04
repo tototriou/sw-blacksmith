@@ -376,7 +376,7 @@ import { testHistoriqueRunes } from './historique-runes.test';
 import { testCourbeChoix } from './courbe-choix.test';
 import { testUiTableauTri } from './ui-tableau.test';
 import { testRenduMarqueurDev } from './rendu/marqueur-dev.test';
-import { testRenduSiegeCompteRendu, testRenduSiegeEnDirect, testRenduSiegeStatistiques, testRenduSiegeStatistiquesSite, testRenduTelephoneSiegeStatistiques } from './rendu/siege-statistiques.test';
+import { testRenduSiegeCompteRendu, testRenduSiegeEnDirect, testRenduSiegesDiscord, testRenduSiegeStatistiques, testRenduSiegeStatistiquesSite, testRenduTelephoneSiegeStatistiques } from './rendu/siege-statistiques.test';
 import { testSiegeCompteRendu } from './siege-compte-rendu.test';
 import { testSiegePublie } from './siege-publie.test';
 import { testDiscordSiegesIndex, testDiscordSiegesRoutes } from './discord-sieges.test';
@@ -1346,6 +1346,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testRenduSiegeStatistiques', testRenduSiegeStatistiques],
   ['testRenduTelephoneSiegeStatistiques', testRenduTelephoneSiegeStatistiques],
   ['testRenduSiegeCompteRendu', testRenduSiegeCompteRendu],
+  ['testRenduSiegesDiscord', testRenduSiegesDiscord],
   ['testSiegeCompteRendu', testSiegeCompteRendu],
   ['testSiegePublie', testSiegePublie],
   ['testDiscordSiegesIndex', testDiscordSiegesIndex],

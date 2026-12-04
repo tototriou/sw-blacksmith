@@ -2265,6 +2265,7 @@ function Application() {
         onImporterEquipe={importerEquipe}
         sourcesOptimizer={optimizerData}
         compteCharge={box.length > 0 || runes.length > 0}
+        nomCompte={accountName}
         siege={n.siegeTab === 'offense' ? siegeOff : siegeDef}
         offense={siegeOff}
         siegeDefenseTeams={siegeDef.state.teams}

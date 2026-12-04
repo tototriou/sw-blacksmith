@@ -30,9 +30,14 @@ export const PREFIXE_SALON = 'blacksmith-reco';
 export const FORME_ID = /^\d{1,20}$/;
 const ROUTE_RECOS = '#/siege/recommandations';
 export const PAGE_RECOS = `/${ROUTE_RECOS}`;
+// Les pages où la connexion du site peut revenir (`?retour=` de `login`) : une
+// liste fermée, jamais une adresse reçue — le retour ne mène pas ailleurs.
+const ROUTES_RETOUR: Record<string, string> = { statistiques: '#/siege/statistiques' };
+// ⚠️ Une clé PROPRE de la liste : `in` accepterait `toString` ou `constructor`.
+const estPageDeRetour = (page: string) => Object.prototype.hasOwnProperty.call(ROUTES_RETOUR, page);
 // ⚠️ Le paramètre AVANT la route : `/?discord=refus#/siege/…`. Collé après
 // `PAGE_RECOS`, il deviendrait `discord=refus/`, que la page ne reconnaît pas.
-export const retourPage = (parametre: string, valeur: string) => `/?${parametre}=${valeur}${ROUTE_RECOS}`;
+export const retourPage = (parametre: string, valeur: string, route = ROUTE_RECOS) => `/?${parametre}=${valeur}${route}`;
 const DUREE_CACHE_MS = 30_000; // droits, rôles et salons d'un serveur (décision du 2026-11-09)
 const CACHE_LECTURE_S = 15; // lecture d'un salon, partagée par le CDN entre membres
 const CACHE_SALONS_S = 60; // liste des salons d'un serveur : 10 lectures par minute chez Discord
@@ -328,6 +333,9 @@ export function creerRouteur(d: Dependances) {
     if (route === 'GET login') {
       const defi = url.searchParams.get('bureau');
       if (defi !== null && !FORME_DEFI.test(defi)) return json(400, { erreur: 'defi' });
+      // La page où revenir, gardée avec l'état : un nom de la liste, sinon rien.
+      const retour = url.searchParams.get('retour') ?? '';
+      const page = estPageDeRetour(retour) ? retour : '';
       const etat = Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString('base64url');
       // ⚠️ `prompt=none` (pas d'écran de Discord pour un membre qui a déjà
       // autorisé l'app) SEULEMENT sur le site : pour l'application de bureau,
@@ -337,7 +345,8 @@ export function creerRouteur(d: Dependances) {
         response_type: 'code', client_id: d.env.clientId, scope: 'identify guilds',
         redirect_uri: `${url.origin}/api/discord/callback`, state: etat, ...(defi ? {} : { prompt: 'none' }),
       });
-      return redirection(`https://discord.com/oauth2/authorize?${params}`, [cookie(COOKIE_ETAT, defi ? `${etat}.${defi}` : etat, DUREE_ETAT_S, securise)]);
+      const valeur = page ? `${etat}.${defi ?? ''}.${page}` : defi ? `${etat}.${defi}` : etat;
+      return redirection(`https://discord.com/oauth2/authorize?${params}`, [cookie(COOKIE_ETAT, valeur, DUREE_ETAT_S, securise)]);
     }
 
     // L'invitation du bot sur un serveur, SANS AUCUN DROIT : l'admin l'ajoute
@@ -354,10 +363,11 @@ export function creerRouteur(d: Dependances) {
 
     if (route === 'GET callback') {
       const efface = cookieEfface(COOKIE_ETAT, securise);
-      const [etat, defi] = (lireCookies(requete.headers.get('cookie')).get(COOKIE_ETAT) ?? '').split('.');
+      const [etat, defi, page] = (lireCookies(requete.headers.get('cookie')).get(COOKIE_ETAT) ?? '').split('.');
+      const route = (page && estPageDeRetour(page) && ROUTES_RETOUR[page]) || ROUTE_RECOS;
       // Pour l'application de bureau, l'échec est dit sur le site sans toucher
       // à la connexion du site.
-      const echec = (quoi: 'refus' | 'erreur') => redirection(retourPage('discord', defi ? `${quoi}-bureau` : quoi), [efface]);
+      const echec = (quoi: 'refus' | 'erreur') => redirection(retourPage('discord', defi ? `${quoi}-bureau` : quoi, route), [efface]);
       const code = url.searchParams.get('code');
       if (url.searchParams.get('error')) return echec('refus');
       if (!code || !etat || etat !== url.searchParams.get('state')) return echec('erreur');
@@ -374,7 +384,7 @@ export function creerRouteur(d: Dependances) {
           const pourBureau: CodeBureau = { session, defi, expire: d.maintenant() + DUREE_CODE_S * 1000 };
           return redirection(retourPage('discord-bureau', await sceller(pourBureau, d.env.cle)), [efface]);
         }
-        return redirection(PAGE_RECOS, [efface, cookie(COOKIE_SESSION, await sceller(session, d.env.cle), DUREE_SESSION_S, securise)]);
+        return redirection(`/${route}`, [efface, cookie(COOKIE_SESSION, await sceller(session, d.env.cle), DUREE_SESSION_S, securise)]);
       } catch {
         return echec('erreur');
       }

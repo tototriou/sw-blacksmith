@@ -4,8 +4,9 @@
 // les droits. Rejoué contre un Discord simulé ; données fabriquées.
 
 import type { MessageDiscord } from '../api/_source/service/recoSalon';
-import { creerRouteur } from '../api/_source/service/routeur';
-import { COOKIE_SESSION, sceller, type Cle, type Session } from '../api/_source/service/session';
+import { creerRouteur, PAGE_RECOS } from '../api/_source/service/routeur';
+import { COOKIE_ETAT, COOKIE_SESSION, sceller, type Cle, type Session } from '../api/_source/service/session';
+import { lireSiege, publierSiege } from '../src/lib/discordClient';
 import { entreesSieges, lireNomFichierSiege, meilleursSieges, messageSiege, nomFichierSiege, type EntreeSiege } from '../api/_source/service/siegeSalon';
 import { fr } from '../src/i18n/fr';
 import { completude, lireFichierSiege } from '../src/lib/siegePublie';
@@ -113,10 +114,37 @@ export async function testDiscordSiegesRoutes() {
   egal((await publier(complet, '1001')).status, 403, 'dans un salon de recommandations : refusé');
   egal((await publier(complet, '../1006')).status, 400, 'un salon qui n’est pas un identifiant : refusé');
 
+  // La connexion lancée depuis les statistiques y revient ; une page hors de la liste, non.
+  const login = async (retour: string) => {
+    const rep = await r.traiter(new Request(`${ORIGINE}/api/discord?chemin=login&retour=${encodeURIComponent(retour)}`));
+    const etat = new URL(rep.headers.get('location') ?? '').searchParams.get('state') ?? '';
+    const cookieEtat = (rep.headers.get('set-cookie') ?? '').split(';')[0];
+    ok(cookieEtat.startsWith(`${COOKIE_ETAT}=`), 'le cookie d’état est posé');
+    return (await r.traiter(new Request(`${ORIGINE}/api/discord?chemin=callback&code=c&state=${etat}`, { headers: { cookie: cookieEtat } }))).headers.get('location');
+  };
+  egal(await login('statistiques'), '/#/siege/statistiques', 'connecté depuis les statistiques : retour aux statistiques');
+  egal(await login('constructor'), PAGE_RECOS, 'une page hors de la liste : la page Recommandations, comme avant');
+  egal(await login('https://ailleurs.example'), PAGE_RECOS, 'jamais une adresse reçue');
+
   // L'index lit au-delà des 100 derniers messages.
   const plein = mondeSieges();
   deposer(plein, SALON, '1', '{}', 'B', 'siege-50-1-1-1-0.json');
   for (let i = 0; i < 150; i++) deposer(plein, SALON, String(1000 + i), 'texte', 'U', 'image.png');
   const loin = (await (await banc(plein).traiter(await requete('sieges'))).json()) as Sieges;
   egal(loin.serveurs[0].salons[0].sieges.map((e) => e.matchId), [50], 'un siège publié avant 150 autres messages : toujours trouvé');
+
+  // Le client de la page : chaque réponse du service, lue.
+  const repond = (statut: number, corps: unknown) => async () => new Response(JSON.stringify(corps), { status: statut });
+  egal(await lireSiege(repond(200, { fichier: { ...complet, version: 9 } }), SALON, '1'), { ok: true, valeur: null }, 'client : un fichier qui n’a pas la forme attendue n’atteint pas la page');
+  egal(await lireSiege(repond(404, { erreur: 'siege' }), SALON, '1'), { ok: true, valeur: null }, 'client : un siège parti — rien, sans erreur');
+  egal(
+    await Promise.all([
+      publierSiege(repond(409, { erreur: 'moins-complet' }), SALON, complet),
+      publierSiege(repond(503, { erreur: 'bot-sans-droit' }), SALON, complet),
+      publierSiege(repond(401, {}), SALON, complet),
+      publierSiege(repond(413, {}), SALON, complet),
+    ]).then((rs) => rs.map((x) => x.type)),
+    ['moins-complet', 'bot-sans-droit', 'non-connecte', 'invalide'],
+    'client : déjà plus complet, le bot sans droit, la session échue, trop lourd'
+  );
 }

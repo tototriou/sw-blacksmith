@@ -4,8 +4,10 @@
 
 import type { EvenementGuilde } from '../plugin-swex/source/guilde';
 import { formatExport } from '../src/lib/formatsExport';
-import { releverSieges, type AttaqueSiege, type RelevesSiege, type SiegeReleve } from '../src/lib/siegeStatistiques';
-import { assemblerReleves, comparerCompletude, completude, fichierDuSiege, lireFichierSiege, TAILLE_MAX_SIEGE, type FichierSiege } from '../src/lib/siegePublie';
+import { membreDeDepart, releverSieges, type AttaqueSiege, type RelevesSiege, type SiegeReleve } from '../src/lib/siegeStatistiques';
+import {
+  assemblerReleves, comparerCompletude, completude, etatDePublication, fichierDuSiege, lireFichierSiege, moiParNom, TAILLE_MAX_SIEGE, type FichierSiege,
+} from '../src/lib/siegePublie';
 import { egal, ok, titre } from './outils';
 
 const MOI = 1001;
@@ -122,4 +124,17 @@ export function testSiegePublie() {
   egal(a.moi, 42, '« moi » : le lecteur, choisi par l’appelant');
   egal([a.maGuilde, a.saison?.t, a.membres?.t], [NOUS, 9_999, r.membres?.t ?? 1], 'ma guilde du siège le plus récent ; la saison et les membres les plus récemment vus');
   egal(assemblerReleves([], 42), { moi: 42, maGuilde: null, sieges: [], saison: null, membres: null }, 'un salon vide : aucun siège');
+
+  titre('siège — publier : ce que fera le clic, et qui lit');
+  const deux = { ...s, attaques: [attaque(true), attaque(true)], historique: { ...s.historique!, lues: [] } };
+  egal(
+    [etatDePublication(deux, null), etatDePublication(deux, { completude: c(1, 1) }), etatDePublication(deux, { completude: c(2, 2) }), etatDePublication(deux, { completude: c(3, 0) })],
+    ['nouveau', 'plus-complet', 'deja', 'deja'],
+    'pas sur le salon : nouveau ; plus complet : il remplacera ; aussi complet ou moins : déjà'
+  );
+  egal([moiParNom([f], 'Moi'), moiParNom([f], ' Moi '), moiParNom([f], 'Ennemi'), moiParNom([f], null), moiParNom([f], 'Personne')], [MOI, MOI, 0, 0, 0],
+    '« moi » : l’invocateur du compte importé, retrouvé par son nom dans MA guilde ; sinon personne');
+  const avecAlbert: RelevesSiege = { ...r, sieges: [{ ...s, joueurs: [...s.joueurs, { id: 7, nom: 'Albert', guilde: NOUS }] }] };
+  egal(membreDeDepart(avecAlbert), MOI, 'le membre ouvert d’abord : moi, si je suis de la guilde…');
+  egal(membreDeDepart({ ...avecAlbert, moi: 0 }), 7, '… sinon le premier de la guilde par son nom');
 }

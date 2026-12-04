@@ -239,7 +239,29 @@ export function completude(s: SiegeReleve): Completude {
 // Positif si `a` est plus complet que `b`, négatif s'il l'est moins, 0 à égalité.
 export const comparerCompletude = (a: Completude, b: Completude): number => a.combats - b.combats || a.connus - b.connus || a.suivi - b.suivi;
 
+// Ce que fera la publication d'un siège, dit d'avance d'après ce que le salon
+// porte déjà de lui (`publie` : le siège retenu du salon pour ce match, ou rien) :
+// le poster, le compléter (il remplace un relevé moins complet), ou rien (le
+// salon en a un au moins aussi complet : le service le refuserait).
+export type EtatPublication = 'nouveau' | 'plus-complet' | 'deja';
+export function etatDePublication(s: SiegeReleve, publie: { completude: Completude } | null | undefined): EtatPublication {
+  if (!publie) return 'nouveau';
+  return comparerCompletude(completude(s), publie.completude) > 0 ? 'plus-complet' : 'deja';
+}
+
 // ── L'assemblage ────────────────────────────────────────────────────────
+
+// « Moi » pour qui lit les sièges d'un salon : l'invocateur de son compte
+// importé, retrouvé par son nom parmi les joueurs de la guilde (le nom
+// d'invocateur est unique sur un serveur du jeu). 0 : personne — aucune ligne
+// marquée.
+export function moiParNom(fichiers: FichierSiege[], nom: string | null): number {
+  const cherche = nom?.trim();
+  if (!cherche) return 0;
+  for (const f of fichiers)
+    for (const j of f.siege.joueurs) if (j.nom.trim() === cherche && (f.maGuilde === null || j.guilde === f.maGuilde)) return j.id;
+  return 0;
+}
 
 // Les relevés d'un salon, pour la page : un siège par match (le plus complet ;
 // à égalité, le premier donné — l'appelant met le plus récent publié en tête),
