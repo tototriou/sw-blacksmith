@@ -64,7 +64,7 @@ Fichiers :
 | [recherche-par-monstre.md](recherche-par-monstre.md) | La vue qui décide où l'on cherche, la vue Défenses (liste, volet, rangement par reco ou par fiabilité), la recherche par composition (cumul en ET, trois cases). |
 | [consignes.md](consignes.md) | Les consignes à deux niveaux et l'affichage des stats : lignes `flex-wrap`, stats de fiche seulement, raccourci « Tick rapide / Tick lent ». |
 | [sets-de-runes.md](sets-de-runes.md) | Les sets de runes recommandés : plusieurs runages au choix, choix par icônes, activation côté joueur. |
-| [defenses-visees.md](defenses-visees.md) | Les défenses visées (« Fort contre ») : précision en popover, recherche sans précision ouverte, bouton « + », défense vide non conservée, fiabilité en étoiles. |
+| [defenses-visees.md](defenses-visees.md) | Les défenses visées (« Fort contre ») : en onglets au-dessus des monstres, bouton « + », défense vide non conservée, fiabilité en étoiles, un runage par défense (base et ajustements). |
 | [proprietes-artefact.md](proprietes-artefact.md) | Les propriétés d'artéfact recommandées : présence seule exigée, quelle propriété sur quelle sorte d'artéfact, choix par liste déroulante, confrontation. |
 | [persistance-et-partage.md](persistance-et-partage.md) | La persistance (`localStorage`), le partage par fichier JSON (format et versions), la validation d'un fichier importé, et sa fusion dans la recommandation qu'il complète (champ `source`). |
 | [confrontation.md](confrontation.md) | « Confronter à mon compte » : un interrupteur pour la page, verdicts sur les lignes, bilan et filtres de verdict, « réalisable N fois », source des builds, causes d'un `ko`. |

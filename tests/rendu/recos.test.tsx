@@ -313,8 +313,12 @@ export function testRenduRecosDeploiement() {
   ok(boutons(html).some((b) => b.texte === 'Stat Base + bonus VIT 103 +97' && b.title === 'Voir les valeurs totales'),
     'la stat recommandée (VIT, base + bonus) sous l\'en-tête de son tableau, bascule vers les totaux');
   ok(t.includes('Aucun set recommandé') && t.includes('Aucune stat recommandée'), 'un monstre sans consigne le dit');
-  egal((t.match(/Fort contre/g) ?? []).length, 2, '« Fort contre » sur chaque deck');
-  ok(!!nomme(html, 'Modifier cette défense')[0], 'la défense visée se modifie');
+  // Les défenses visées, en onglets « Runage » au-dessus des monstres de chaque deck
+  // (plus de bloc « Fort contre » en bas) ; la défense se modifie depuis sa bande,
+  // sous son onglet (tests/rendu/recos-runage.test.tsx).
+  // (`Onglets` rend chaque libellé deux fois : une copie invisible réserve sa largeur en gras.)
+  egal([html.split('data-choix-runage').length - 1, (html.split('data-onglet-defense=').length - 1) / 2], [2, 1],
+    'les onglets « Runage » sur chaque deck ouvert ; la défense visée du premier en onglet');
   egal(nomme(html, 'Ajouter une défense que ce deck bat').length, 2, '« Ajouter une défense que ce deck bat » sur chaque deck');
   egal(nomme(html, 'Replier ce deck').length, 2, 'chaque deck ouvert se replie');
   egal(nomme(html, 'Éditer ce deck').length, 2, '« Éditer ce deck » sur chaque deck');
@@ -393,12 +397,14 @@ export function testRenduRecosFiabilite() {
   ok(/data-fiabilite="4.5"[\s\S]*?text-good/.test(parFiabilite) && /data-fiabilite="2"[\s\S]*?text-warn/.test(parFiabilite), 'couleur : vert à 4,5, jaune à 2');
   ok(valeurs(parFiabilite, 'aria-label').includes('Noter la fiabilité contre cette défense'), 'la fiabilité se note depuis la ligne de l\'offense');
 
-  // Vue Decks, decks ouverts : la fiabilité sur la ligne et sur la vignette de
-  // la défense (la fiabilité passe par la relecture du stockage).
+  // Vue Decks, decks ouverts : la fiabilité sur la ligne de chaque deck (la fiabilité
+  // passe par la relecture du stockage). Dans le deck ouvert, elle est dans la bande de
+  // la défense, sous son onglet — sur « Base », pas de bande
+  // (tests/rendu/recos-runage.test.tsx).
   const decks = rendreDecksOuverts(undefined, etat);
   egal(valeurs(decks, 'aria-label').filter((v) => v.startsWith('Fiabilité ')),
-    ['Fiabilité 2 sur 5', 'Fiabilité 2 sur 5', 'Fiabilité 4,5 sur 5', 'Fiabilité 4,5 sur 5'],
-    'vue Decks : chaque deck porte la fiabilité de sa défense, sur sa ligne et sur la vignette');
+    ['Fiabilité 2 sur 5', 'Fiabilité 4,5 sur 5'],
+    'vue Decks : chaque deck porte la fiabilité de sa défense sur sa ligne');
   ok(!rendreDecksOuverts().includes('data-fiabilite='), 'une défense non notée n\'affiche aucune étoile');
 
   // La saisie : cinq étoiles entières, « − », « + », « × ».

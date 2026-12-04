@@ -10,6 +10,7 @@ import {
   deckCopies,
   deckFaults,
   matchDeck,
+  matchRunageContre,
   slotFaults,
 } from '../src/lib/recoMatch';
 import { OwnedBuild } from '../src/lib/ownedBuilds';
@@ -21,6 +22,7 @@ import { estEveille, estObtenable, formesJouables } from '../src/lib/monsterForm
 import {
   MAX_ARTIFACT_SUBS,
   Monster,
+  RecoCounter,
   RecoDeck,
   emptyRecoCounter,
   emptyRecoDeck,
@@ -161,6 +163,19 @@ export default function testReco() {
     ['artifacts'],
     'et la cause annoncée est bien l’artéfact'
   );
+
+  // Un runage par défense : le deck est bon si UN de ses runages est respecté.
+  const contreFeu: RecoCounter = {
+    monsters: [{ com2usId: 900, name: 'D' }, { com2usId: null, name: '' }, { com2usId: null, name: '' }], note: '',
+    ajustements: [{ com2usId: 111, artifacts: { element: [300] } }],
+  };
+  const exigeant = { ...deckAvec({ element: [301], archetype: [] }), counters: [contreFeu] };
+  const m = matchDeck(exigeant, ctxAvec(porteFeu));
+  egal([m.status, m.runagesOk], ['ok', [contreFeu]], 'la base n’est pas respectée, le runage contre une défense l’est : deck jouable, et l’on sait lequel');
+  egal(matchDeck(deckAvec({ element: [300], archetype: [] }), ctxAvec(porteFeu)).runagesOk, [null], 'la base respectée : « runage de base »');
+  egal([matchDeck({ ...exigeant, counters: [] }, ctxAvec(porteFeu)).status, matchDeck({ ...exigeant, counters: [] }, ctxAvec(porteFeu)).runagesOk], ['ko', []], 'aucun runage respecté : rejeté');
+  egal([matchRunageContre(exigeant, null, ctxAvec(porteFeu)).status, matchRunageContre(exigeant, contreFeu, ctxAvec(porteFeu)).status], ['ko', 'ok'],
+    'un runage précis, celui que l’écran montre : la base, puis contre la défense');
 
   titre("Propriétés secondaires d'artéfacts");
 

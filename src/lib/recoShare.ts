@@ -11,6 +11,7 @@ import {
   ArtifactKind,
   MAX_ARTIFACT_SUBS,
   Reco,
+  RecoAjustement,
   RecoCounter,
   RecoDeck,
   RecoPayload,
@@ -29,6 +30,7 @@ import { NOM_APP } from '../marque';
 import { formatExport, formatReconnu } from './formatsExport';
 import { fiabiliteValide } from './recoDefenses';
 import { tourValide, toursUniques } from './recoOrdre';
+import { ajustementsUtiles, avecRunage, runageContre } from './recoRunage';
 
 const STAT_KEYS = new Set<string>(RECO_STATS.map((s) => s.key));
 const SET_KEYS = new Set<string>(RUNE_SETS.map((s) => s.key));
@@ -214,19 +216,77 @@ function artifactsToJson(
 // ⚠️ Une défense **sans aucun monstre n'est pas écrite** : elle ne dit rien, et
 // la relire créerait un bloc vide chez le destinataire. Même règle que les decks
 // entièrement vides, qui ne sont pas exportés non plus.
-function counterListToJson(counters: RecoCounter[] | undefined): { fort_contre?: unknown[] } {
+function counterListToJson(counters: RecoCounter[] | undefined, slots: readonly RecoSlot[]): { fort_contre?: unknown[] } {
   const utiles = (counters ?? [])
     .filter((c) => c.monsters.some((m) => m.com2usId != null))
-    .map((c) => ({
-      monstres: c.monsters.map((m) =>
-        m.com2usId == null ? null : { com2usId: m.com2usId, nom: texteSortant(m.name, 40) }
-      ),
-      // La note ne part que si elle existe, comme les consignes.
-      ...(c.note.trim() ? { note: texteSortant(c.note, COUNTER_NOTE_MAX) } : {}),
-      // La fiabilité aussi : une défense non notée n'écrit rien.
-      ...(fiabiliteValide(c.fiabilite) !== undefined ? { fiabilite: c.fiabilite } : {}),
-    }));
+    .map((c) => {
+      const ajustements = ajustementsUtiles(c, slots).map(ajustementToJson);
+      return {
+        monstres: c.monsters.map((m) =>
+          m.com2usId == null ? null : { com2usId: m.com2usId, nom: texteSortant(m.name, 40) }
+        ),
+        // La note ne part que si elle existe, comme les consignes.
+        ...(c.note.trim() ? { note: texteSortant(c.note, COUNTER_NOTE_MAX) } : {}),
+        // La fiabilité aussi : une défense non notée n'écrit rien.
+        ...(fiabiliteValide(c.fiabilite) !== undefined ? { fiabilite: c.fiabilite } : {}),
+        // Les ajustements aussi : une défense jouée avec la base n'écrit rien.
+        ...(ajustements.length ? { ajustements } : {}),
+      };
+    });
   return utiles.length ? { fort_contre: utiles } : {};
+}
+
+// Un ajustement : seulement ce qui diffère de la base. ⚠️ Une sorte d'artéfact vide
+// S'ÉCRIT ici (plus rien d'exigé contre cette défense), là où le runage de base
+// l'omet ; une stat à `null` aussi (plus exigée).
+function ajustementToJson(a: RecoAjustement) {
+  const out = noIssues();
+  const artefacts: Record<string, { code: number; propriete: string }[]> = {};
+  for (const { key } of ARTIFACT_KINDS) {
+    const codes = a.artifacts?.[key];
+    if (codes) artefacts[CLE_PAR_KIND[key]] = codes.filter(isArtifactSub).slice(0, MAX_ARTIFACT_SUBS).map((code) => ({ code, propriete: artifactSubLabel(code, fr.jeu) }));
+  }
+  return {
+    com2usId: a.com2usId,
+    ...(a.setOptions ? { sets: cleanSetOptions(a.setOptions, out, '', fr) } : {}),
+    ...(Object.keys(artefacts).length ? { artefacts } : {}),
+    ...(a.stats && Object.keys(a.stats).length ? { stats: a.stats } : {}),
+    ...(a.tour !== undefined ? { tour: a.tour } : {}),
+  };
+}
+
+// Lecture d'un ajustement : même tolérance que le runage d'un monstre. `null` sans
+// monstre lisible ; rien de lisible : un ajustement vide, que la normalisation écarte.
+function jsonToAjustement(raw: unknown, ctx: Issues, where: string, t: Dictionnaire): RecoAjustement | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const o = raw as Record<string, unknown>;
+  const id = Number(o.com2usId);
+  if (!Number.isFinite(id) || id <= 0) return null;
+  const a: RecoAjustement = { com2usId: Math.round(id) };
+  // Stats : une valeur > 0, ou `null` (plus exigée).
+  if (o.stats && typeof o.stats === 'object') {
+    const stats: Partial<Record<RecoStatKey, number | null>> = {};
+    const nulles = Object.entries(o.stats as Record<string, unknown>).filter(([k, v]) => v === null && STAT_KEYS.has(k));
+    for (const [k] of nulles) stats[k as RecoStatKey] = null;
+    const sansNull = Object.fromEntries(Object.entries(o.stats as Record<string, unknown>).filter(([, v]) => v !== null));
+    Object.assign(stats, cleanStats(sansNull, ctx, where, t));
+    if (Object.keys(stats).length) a.stats = stats;
+  }
+  if (o.sets != null) a.setOptions = cleanSetOptions(o.sets, ctx, where, t);
+  // Artéfacts : seulement les sortes écrites — une sorte absente garde la base.
+  const brutsArtefacts = o.artefacts ?? o.artifacts;
+  if (brutsArtefacts && typeof brutsArtefacts === 'object') {
+    const artifacts: Partial<Record<ArtifactKind, number[]>> = {};
+    for (const [cle, valeur] of Object.entries(brutsArtefacts as Record<string, unknown>)) {
+      const kind = KIND_PAR_CLE[cle] ?? (cle === 'element' || cle === 'archetype' ? (cle as ArtifactKind) : null);
+      if (kind) artifacts[kind] = cleanArtifacts({ [cle]: valeur }, ctx, where, t)[kind];
+      else warn(ctx, t.partage.reco.sorteInconnue(where, cle));
+    }
+    if (Object.keys(artifacts).length) a.artifacts = artifacts;
+  }
+  if (o.tour === null) a.tour = null;
+  else if (tourValide(o.tour) !== undefined) a.tour = tourValide(o.tour);
+  return a;
 }
 
 // Lecture d'une défense adverse. Tolérante comme le reste : clés françaises ou
@@ -258,10 +318,19 @@ function jsonToCounter(raw: unknown, ctx: Issues, where: string, t: Dictionnaire
   // Fiabilité : `fiabilite` ou `reliability`. Hors des demi-étoiles de 0 à 5,
   // ignorée sans bruit — la défense reste, non notée.
   const fiabilite = fiabiliteValide(o.fiabilite ?? o.reliability);
+  // Ajustements : un par monstre au plus (le premier lu). Ils se normalisent avec
+  // le deck (`jsonToDeck`), qui seul connaît le runage de base.
+  const ajustements: RecoAjustement[] = [];
+  const brutsAjustements = Array.isArray(o.ajustements) ? o.ajustements : Array.isArray(o.adjustments) ? o.adjustments : [];
+  for (const b of brutsAjustements as unknown[]) {
+    const a = jsonToAjustement(b, ctx, where, t);
+    if (a && !ajustements.some((x) => x.com2usId === a.com2usId)) ajustements.push(a);
+  }
   return {
     monsters,
     note: cleanText(o.note ?? o.consignes, COUNTER_NOTE_MAX, ctx, where, t),
     ...(fiabilite !== undefined ? { fiabilite } : {}),
+    ...(ajustements.length ? { ajustements } : {}),
   };
 }
 
@@ -381,7 +450,7 @@ function recoToJson(r: Reco) {
         // ⚠️ Omise quand il n'y en a pas — comme les sortes d'artéfact vides :
         // un deck sans défense visée ne traîne pas une liste vide dans le
         // fichier. La clé absente se relit comme « aucune ».
-        ...counterListToJson(d.counters),
+        ...counterListToJson(d.counters, d.slots),
         monstres: d.slots.map((sl) =>
           sl.com2usId == null
             ? null
@@ -480,11 +549,14 @@ function jsonToDeck(raw: unknown, ctx: Issues, where: string, t: Dictionnaire): 
     .map((c, i) => jsonToCounter(c, ctx, t.partage.reco.defenseVisee(label, i + 1), t))
     .filter((c): c is RecoCounter => c !== null);
 
+  const lus = toursUniques([0, 1, 2].map((i) => jsonToSlot(slots[i], ctx, t.partage.reco.monstre(label, i + 1), t)));
   return {
     name,
     note: cleanText(note, DECK_NOTE_MAX, ctx, label, t),
-    slots: toursUniques([0, 1, 2].map((i) => jsonToSlot(slots[i], ctx, t.partage.reco.monstre(label, i + 1), t))),
-    counters,
+    slots: lus,
+    // ⚠️ Normalisés sur le runage de base : un ajustement d'un monstre absent du deck,
+    // ou égal à la base, disparaît ; ne reste que ce qui diffère vraiment.
+    counters: counters.map((c) => (c.ajustements ? avecRunage(c, lus, runageContre({ slots: lus }, { ...c, ajustements: ajustementsUtiles(c, lus) })) : c)),
   };
 }
 

@@ -19,6 +19,14 @@ interface RecoCounter {                        // une défense adverse que le de
   monsters: { com2usId: number|null; name: string }[]; // toujours 3
   note: string;                                // « si le Chloe est en lead »
   fiabilite?: number;                          // 0 à 5, saisie par étoile entière, relue par demi-étoile ; absente = non notée (defenses-visees.md)
+  ajustements?: RecoAjustement[];              // le runage de l'offense contre CETTE défense, par différence avec la base (defenses-visees.md)
+}
+interface RecoAjustement {                     // un monstre de l'offense, par son com2usId ; seul ce qui diffère de la base
+  com2usId: number;
+  stats?: Partial<Record<RecoStatKey, number | null>>; // null = plus exigée
+  setOptions?: string[][];                     // remplacent ceux de la base
+  artifacts?: Partial<Record<'element'|'archetype', number[]>>; // par sorte, remplacent
+  tour?: number | null;                        // null = aucun rang
 }
 interface RecoDeck { name: string; note: string; slots: RecoSlot[]; counters: RecoCounter[] } // 3 slots, index 0 = leader
 interface Reco { id: string; origin: 'mine'|'imported'; name: string; author: string; note: string; decks: RecoDeck[];
