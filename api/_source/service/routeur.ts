@@ -9,7 +9,10 @@
 import type { Dictionnaire } from '../../../src/i18n/fr';
 import type { RecoPayload } from '../../../src/types';
 import { client, ErreurDiscord, API, type Recuperer } from './discordApi';
-import { droitsServeur, droitsSurSalon, estAdministrateur, resumeDroits, type DroitsSalon, type Exception, type Role, type Salon } from './droits';
+import { droitsMiseEnForme, droitsServeur, droitsSurSalon, estAdministrateur, resumeDroits, type DroitsMiseEnForme, type DroitsSalon, type Exception, type Role, type Salon } from './droits';
+import type { Monster } from '../../../src/types';
+import type { Emojis } from '../speedtune/emojis';
+import { encadresCompteRendu, lireCompteRendu } from './compteRendu';
 import { candidats, descriptionPublication, lireVersion, messagePublication, nomDeFichier, nomDuMembre, preparerPublication, sourceDuSalon, TAILLE_MAX, type MessageDiscord } from './recoSalon';
 import {
   COOKIE_ETAT, COOKIE_SESSION, cookie, cookieEfface, desceller, DUREE_CODE_S, DUREE_ETAT_S, DUREE_SESSION_S, empreinte, ENTETE_SESSION, estCodeBureau,
@@ -32,6 +35,9 @@ const DUREE_CACHE_MS = 30_000; // droits, rôles et salons d'un serveur (décisi
 const CACHE_LECTURE_S = 15; // lecture d'un salon, partagée par le CDN entre membres
 const CACHE_SALONS_S = 60; // liste des salons d'un serveur : 10 lectures par minute chez Discord
 const MARGE_RENOUVELLEMENT_MS = 60_000;
+// Un compte rendu : des noms de fichiers et du texte borné (compteRendu.ts),
+// quelques dizaines de Ko au plus.
+export const TAILLE_MAX_COMPTE_RENDU = 128 * 1024;
 
 export interface Environnement {
   clientId: string;
@@ -50,17 +56,22 @@ export interface Dependances {
   // Lecture d'un salon par l'adresse interne mise en cache. Désactivée dans les
   // tests, qui lisent directement.
   lectureEnCache: boolean;
+  // Le compte rendu de siège : un monstre des données par son `com2usId` (son nom,
+  // son portrait), et ses icônes en émojis de l'application (speedtune/emojis.ts).
+  // Sans eux, les monstres s'écrivent par leur numéro.
+  monstre?: (com2usId: number) => Monster | null;
+  emojis?: Emojis;
 }
 
 interface MembreDiscord { roles: string[]; nick?: string | null; user?: { id: string; username: string; global_name?: string | null } }
 interface ServeurDiscord { id: string; name: string; icon: string | null; owner_id: string; roles: Role[]; preferred_locale?: string }
 interface ServeurMembre { id: string; name: string; icon: string | null; owner?: boolean }
-interface SalonBrut { id: string; guild_id?: string; name: string; type: number; permission_overwrites?: Exception[] }
+interface SalonBrut { id: string; guild_id?: string; name: string; type: number; position?: number; permission_overwrites?: Exception[] }
 
 export interface Version { messageId: string; date: string; texte: string }
 export interface VersionLue { messageId: string; date: string; reco: RecoPayload | null }
 
-interface Acces { serveurId: string; salon: Salon; membre: MembreDiscord; utilisateur: DroitsSalon; bot: DroitsSalon }
+interface Acces { serveurId: string; salon: Salon; membre: MembreDiscord; utilisateur: DroitsSalon; bot: DroitsSalon; botForme: DroitsMiseEnForme }
 
 class Cache<T> {
   private valeurs = new Map<string, { expire: number; valeur: Promise<T> }>();
@@ -147,18 +158,25 @@ export function creerRouteur(d: Dependances) {
 
   function droits(s: { serveur: ServeurDiscord; bot: MembreDiscord }, salon: Salon, m: MembreDiscord, userId: string, botId: string) {
     const serveurId = s.serveur.id;
+    const duBot = droitsSurSalon(serveurId, s.serveur.owner_id, s.serveur.roles, salon, { roles: s.bot.roles, userId: botId });
     return {
       utilisateur: resumeDroits(droitsSurSalon(serveurId, s.serveur.owner_id, s.serveur.roles, salon, { roles: m.roles, userId })),
-      bot: resumeDroits(droitsSurSalon(serveurId, s.serveur.owner_id, s.serveur.roles, salon, { roles: s.bot.roles, userId: botId })),
+      bot: resumeDroits(duBot),
+      botForme: droitsMiseEnForme(duBot),
     };
   }
 
   const estSalonDeRecos = (s: SalonBrut) => s.type === 0 && s.name.startsWith(PREFIXE_SALON);
+  // Un compte rendu de siège se publie dans N'IMPORTE QUEL salon de texte où le
+  // membre et le bot écrivent (décision de l'utilisateur) : salon texte ou
+  // d'annonces.
+  const estSalonDeTexte = (s: SalonBrut) => s.type === 0 || s.type === 5;
 
-  async function acces(salonId: string, userId: string): Promise<Acces | null> {
+  // `sorte` : un salon de recommandations, ou tout salon de texte.
+  async function acces(salonId: string, userId: string, sorte: 'recos' | 'texte' = 'recos'): Promise<Acces | null> {
     const salon = await cacheSalon.obtenir(salonId, () => discord.bot<SalonBrut>(`/channels/${salonId}`)
       .catch((e) => { if (e instanceof ErreurDiscord && (e.statut === 403 || e.statut === 404)) return null; throw e; }));
-    if (!salon?.guild_id || !estSalonDeRecos(salon)) return null;
+    if (!salon?.guild_id || !(sorte === 'recos' ? estSalonDeRecos(salon) : estSalonDeTexte(salon))) return null;
     const [s, m, botId] = await Promise.all([serveur(salon.guild_id), membre(salon.guild_id, userId), idBot()]);
     if (!m) return null;
     const complet: Salon = { ...salon, guild_id: salon.guild_id };
@@ -376,7 +394,69 @@ export function creerRouteur(d: Dependances) {
       return serveurs.filter((s) => s !== null);
     }
 
+    // Les serveurs communs, et dans chacun les salons de texte où le membre ET le
+    // bot peuvent écrire, le bot en intégrant des liens (son encadré) : là où un
+    // compte rendu de siège peut partir. Dans l'ordre du serveur.
+    async function salonsEcriture() {
+      const [siens, duBot, botId] = await Promise.all([
+        discord.membre<ServeurMembre[]>(session.acces, '/users/@me/guilds'),
+        cacheServeursBot.obtenir('serveurs', async () => new Set((await discord.bot<{ id: string }[]>('/users/@me/guilds')).map((g) => g.id))),
+        idBot(),
+      ]);
+      const serveurs = await Promise.all(siens.filter((g) => duBot.has(g.id)).map(async (g) => {
+        const [s, salonsBruts, m] = await Promise.all([serveur(g.id), salonsDuServeur(url.origin, g.id), membre(g.id, session.utilisateur.id)]);
+        if (!m) return null;
+        const salons = salonsBruts
+          .filter(estSalonDeTexte)
+          .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
+          .flatMap((brut) => {
+            const r = droits(s, { ...brut, guild_id: g.id }, m, session.utilisateur.id, botId);
+            return r.utilisateur.ecrire && r.bot.ecrire && r.botForme.integrer ? [{ id: brut.id, nom: brut.name }] : [];
+          });
+        return salons.length ? { id: g.id, nom: g.name, icone: g.icon, salons } : null;
+      }));
+      return serveurs.filter((s) => s !== null);
+    }
+
     try {
+      if (route === 'GET salons-ecriture') {
+        return repondre(200, { utilisateur: session.utilisateur, serveurs: await salonsEcriture() });
+      }
+
+      // Le compte rendu de siège d'un membre : le bot le poste en un encadré par
+      // message, comme `/speedtune` — pour chaque attaque, les icônes des deux
+      // équipes, puis la note (compteRendu.ts).
+      if (route === 'POST compte-rendu') {
+        const texte = await requete.text();
+        if (texte.length > TAILLE_MAX_COMPTE_RENDU) return repondre(413, { erreur: 'trop-gros' });
+        let corps: { salon?: unknown; compteRendu?: unknown };
+        try { corps = JSON.parse(texte); } catch { return repondre(400, { erreur: 'corps' }); }
+        const cr = lireCompteRendu(corps.compteRendu);
+        if (typeof corps.salon !== 'string' || !FORME_ID.test(corps.salon) || !cr) return repondre(400, { erreur: 'corps' });
+        const a = await acces(corps.salon, session.utilisateur.id, 'texte');
+        if (!a || !a.utilisateur.ecrire) return repondre(403, { acces: !!a?.utilisateur.lire });
+        // Sans « Intégrer des liens », Discord n'affiche pas l'encadré du bot.
+        if (!a.bot.ecrire || !a.botForme.integrer) return repondre(503, { erreur: 'bot-sans-droit' });
+        const langue = (await serveur(a.serveurId)).serveur.preferred_locale;
+        // Les monstres viennent des DONNÉES du service, jamais de la page : leur nom,
+        // leur portrait. Les icônes, seulement si le bot peut utiliser ses émojis ici.
+        const ids3 = [...new Set(cr.attaques.flatMap((x) => [...x.attaque, ...x.defense]).filter((x): x is number => x !== null))];
+        const monstres = ids3.flatMap((id) => (d.monstre?.(id) ? [d.monstre(id)!] : []));
+        const icones = a.botForme.emojis && d.emojis ? await d.emojis(monstres) : new Map<number, string>();
+        const icone = (id: number | null) => (id === null ? '?' : icones.get(id) ?? d.monstre?.(id)?.name ?? `#${id}`);
+        const ids: string[] = [];
+        // Les messages l'un après l'autre : ils doivent arriver dans l'ordre.
+        for (const encadre of encadresCompteRendu(cr, session.utilisateur.id, langue, icone)) {
+          const message = await discord.bot<{ id: string }>(`/channels/${corps.salon}/messages`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ embeds: [encadre], allowed_mentions: { parse: [] } }),
+          });
+          ids.push(message.id);
+        }
+        return repondre(201, { messages: ids, lien: `https://discord.com/channels/${a.serveurId}/${corps.salon}/${ids[0]}`, salon: a.salon.name });
+      }
+
       if (route === 'GET sources') {
         return repondre(200, { utilisateur: session.utilisateur, serveurs: await decouvrir() });
       }

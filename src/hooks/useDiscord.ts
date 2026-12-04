@@ -9,8 +9,9 @@ import { encodeRecosJson } from '../lib/recoShare';
 import { bilanVide, type SalonDePublication } from '../lib/provenancesRecos';
 import type { SalonAccessible } from '../lib/recoDiscord';
 import {
-  codeBureau, deconnecter as deconnecterService, lireTout, publier as publierService, retourDeConnexion, URL_CONNEXION,
-  type Recuperer, type ResultatPublication, type Sources, type Utilisateur,
+  codeBureau, deconnecter as deconnecterService, lireSalonsEcriture, lireTout, publier as publierService, publierCompteRendu as publierCompteRenduService,
+  retourDeConnexion, URL_CONNEXION,
+  type CompteRenduEnvoye, type Recuperer, type Reponse, type ResultatCompteRendu, type ResultatPublication, type ServeurEcriture, type Sources, type Utilisateur,
 } from '../lib/discordClient';
 
 // La synchronisation des recommandations avec Discord, côté page
@@ -60,6 +61,10 @@ export interface UseDiscord {
   // « Publier dans… » d'une recommandation de cet appareil. Un conflit rend la
   // version que porte le salon : la page demande alors s'il faut la remplacer.
   publierDans: (reco: Reco, salon: SalonDePublication, base: string | null) => Promise<ResultatPublication>;
+  // Le compte rendu de siège d'un membre : les salons où il peut partir, et sa
+  // publication. Une session échue éteint Discord, comme ailleurs.
+  salonsEcriture: () => Promise<Reponse<ServeurEcriture[]>>;
+  publierCompteRendu: (salonId: string, compteRendu: CompteRenduEnvoye) => Promise<ResultatCompteRendu>;
 }
 
 const recupererDuSite: Recuperer = (url, init) => fetch(url, init);
@@ -201,8 +206,20 @@ export function useDiscord(recos: RecosSynchronisees, recupererInjecte?: Recuper
     return r;
   }, [recuperer, recos, notifier, issue, t]);
 
+  const salonsEcriture = useCallback(async () => {
+    const r = await lireSalonsEcriture(recuperer);
+    if (!r.ok && r.echec === 'non-connecte') finDeSession(t.notif.expiree);
+    return r;
+  }, [recuperer, finDeSession, t]);
+
+  const publierCompteRendu = useCallback(async (salonId: string, compteRendu: CompteRenduEnvoye) => {
+    const r = await publierCompteRenduService(recuperer, salonId, compteRendu);
+    if (r.type === 'non-connecte') finDeSession(t.notif.expiree);
+    return r;
+  }, [recuperer, finDeSession, t]);
+
   return {
     etat, favoris, connecter, deconnecter, actualiser, validerCode, annulerCode,
-    codeAffiche, fermerCode: () => setCodeAffiche(null), publier, publierDans,
+    codeAffiche, fermerCode: () => setCodeAffiche(null), publier, publierDans, salonsEcriture, publierCompteRendu,
   };
 }

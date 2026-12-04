@@ -3,8 +3,16 @@
 // Les secrets viennent des variables d'environnement de Vercel, jamais du dépôt.
 
 import { fr } from '../../src/i18n/fr';
+import type { Monster } from '../../src/types';
+import donneesMonstres from '../../public/data/monsters.json';
 import { creerRouteur } from './service/routeur';
 import { lireCle } from './service/session';
+import { creerEmojis } from './speedtune/emojis';
+
+// Les monstres par `com2usId`, pour le compte rendu de siège : leur nom et leur
+// portrait, d'où le bot tire ses émojis (comme `/speedtune`).
+const parCom2us = new Map<number, Monster>();
+for (const m of (donneesMonstres as unknown as { monsters: Monster[] }).monsters) if (m.com2usId != null && !parCom2us.has(m.com2usId)) parCom2us.set(m.com2usId, m);
 
 // Créé une fois par instance : les caches en mémoire (droits, rôles, salons,
 // 30 s) servent aux requêtes suivantes de la même instance.
@@ -27,6 +35,8 @@ function obtenirRouteur() {
       attendre: (ms) => new Promise((r) => setTimeout(r, ms)),
       t: fr,
       lectureEnCache: true,
+      monstre: (id) => parCom2us.get(id) ?? null,
+      emojis: creerEmojis((url, init) => fetch(url, init), env.DISCORD_CLIENT_ID.trim(), env.DISCORD_BOT_TOKEN.trim()),
     });
   }
   return routeur;

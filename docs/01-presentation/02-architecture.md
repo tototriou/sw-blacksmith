@@ -90,7 +90,9 @@ flowchart LR
 ```
 
 Seule voie réseau de l'app, et seulement sur demande : se connecter à Discord, lire et publier les
-recommandations d'une guilde. Le service ne garde rien ; la session vit dans un cookie chiffré.
+recommandations d'une guilde, publier le compte rendu de siège d'un membre (n'importe quel salon
+de texte ; `api/_source/service/compteRendu.ts` met le message en forme comme `/speedtune`, les
+monstres en émojis du bot). Le service ne garde rien ; la session vit dans un cookie chiffré.
 Détail : [service-discord.md](../02-app/siege/feat-recommandations/service-discord.md) ; décisions :
 [local-par-defaut.md](../04-decisions/adr/local-par-defaut.md).
 
@@ -175,7 +177,8 @@ et `SiegeVueMembre.tsx` pour un membre, leurs pièces de graphe `SiegeGraphes.ts
 guildes d'un siège `SiegeComparatif.tsx`, l'onglet « Carte » `SiegeEnDirect.tsx` (la carte
 `SiegeCarte.tsx`, la frise `SiegeFrise.tsx`, le journal `SiegeJournal.tsx` ; une tour et un joueur :
 `SiegeTour.tsx` ; un combat, ici et dans le détail : `SiegeCombat.tsx`), l'ajout d'un combat gagné à une recommandation
-`AjoutOffenseReco.tsx`), `SiegeTeam.tsx`,
+`AjoutOffenseReco.tsx`, le compte rendu d'un membre `SiegeCompteRendu.tsx` — hook
+`useComptesRendusSiege`, lib `compteRenduSiege`), `SiegeTeam.tsx`,
 `RecoBoard.tsx` (recommandations : la page et ses deux vues), `VoletDefenses.tsx` (la vue Défenses),
 `ListeRecos.tsx` (la liste de la vue Decks), `RecoCard.tsx` (le volet d'une recommandation, la ligne
 d'un deck), `AjoutCounter.tsx` (« + Ajouter un counter » : capture, mes decks et équipes, deck
@@ -330,6 +333,7 @@ imposé + sort de chacun) dans le même moteur. Tout est testé dans `tests/spee
 | `Onglets.tsx` | de **vrais onglets** côte à côte au-dessus d'un contenu, un seul ouvert, fondu dans la ligne de base ; clavier ← → |
 | `ZoneCliquable.tsx` | une **surface** rendue cliquable (ligne dépliante, poignée) |
 | `Champ.tsx` / `NumberField.tsx` | saisie texte / numérique (⚠️ jamais `type="number"`) |
+| `ZoneTexte.tsx` | saisie sur **plusieurs lignes**, trimée à la sortie comme `Champ` |
 | `Selecteur.tsx` | liste déroulante |
 | `SelecteurMultiple.tsx` | liste à **choix multiples** : fermée, le résumé des choix ; ouverte, une `Case` par option dans un flottant |
 | `Case.tsx` / `Interrupteur.tsx` | à cocher / à glissière |

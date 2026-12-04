@@ -51,10 +51,15 @@ export function codeColle(texte: unknown): string | null {
 // un relais vers n'importe où, la session du membre en tête.
 export function routeAutorisee(chemin: unknown, methode: unknown): string | null {
   if (typeof chemin !== 'string') return null;
-  if (methode === 'GET' && (chemin === 'session' || chemin === 'sources' || chemin === 'tout' || /^salon\?id=\d{1,25}$/.test(chemin))) return chemin;
-  if (methode === 'POST' && (chemin === 'publier' || chemin === 'deconnexion')) return chemin;
+  if (methode === 'GET' && (chemin === 'session' || chemin === 'sources' || chemin === 'tout' || chemin === 'salons-ecriture' || /^salon\?id=\d{1,25}$/.test(chemin))) return chemin;
+  if (methode === 'POST' && (chemin === 'publier' || chemin === 'compte-rendu' || chemin === 'deconnexion')) return chemin;
   return null;
 }
+
+// La borne du corps d'un compte rendu de siège : celle du service
+// (`TAILLE_MAX_COMPTE_RENDU` de api/_source/service/routeur.ts), recopiée.
+export const CORPS_COMPTE_RENDU_MAX = 128 * 1024;
+const BORNE_CORPS: Record<string, number> = { publier: 0, 'compte-rendu': CORPS_COMPTE_RENDU_MAX };
 
 // La borne du corps d'une publication, en caractères : celle du service
 // (`TAILLE_MAX * 2` dans api/_source/service/routeur.ts, `TAILLE_MAX` de
@@ -64,17 +69,19 @@ export function routeAutorisee(chemin: unknown, methode: unknown): string | null
 // une recommandation que le site publie.
 export const CORPS_PUBLICATION_MAX = 2 * 3.5 * 1024 * 1024;
 
-// Le corps d'une publication : du texte, borné comme par le service. Les
-// autres routes n'en ont pas.
+const borne = (chemin: string) => (chemin === 'publier' ? CORPS_PUBLICATION_MAX : BORNE_CORPS[chemin]);
+
+// Le corps d'une publication ou d'un compte rendu : du texte, borné comme par
+// le service. Les autres routes n'en ont pas.
 export function corpsAutorise(chemin: string, corps: unknown): string | undefined | null {
-  if (chemin !== 'publier') return corps === undefined || corps === null ? undefined : null;
-  return typeof corps === 'string' && corps.length <= CORPS_PUBLICATION_MAX ? corps : null;
+  if (!(chemin in BORNE_CORPS)) return corps === undefined || corps === null ? undefined : null;
+  return typeof corps === 'string' && corps.length <= borne(chemin) ? corps : null;
 }
 
-// Un corps de publication refusé pour sa seule taille : la page le dit comme
-// telle (413, comme le service), pas comme une recommandation sans deck (400).
+// Un corps refusé pour sa seule taille : la page le dit comme telle (413, comme
+// le service), pas comme une recommandation sans deck (400).
 export function corpsTropGros(chemin: string, corps: unknown): boolean {
-  return chemin === 'publier' && typeof corps === 'string' && corps.length > CORPS_PUBLICATION_MAX;
+  return chemin in BORNE_CORPS && typeof corps === 'string' && corps.length > borne(chemin);
 }
 
 // Le système sait-il chiffrer la session ? Sous Linux sans trousseau,

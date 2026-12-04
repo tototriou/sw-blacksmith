@@ -27,9 +27,16 @@ export interface Poste {
   charge: { attachments: { id: number; filename: string; description?: string }[]; allowed_mentions?: { parse: string[] }; content?: string };
 }
 
+// Un message en JSON (compte rendu de siège) reçu par le faux Discord : son encadré.
+export interface PosteEncadre {
+  salon: string;
+  charge: { embeds: { title: string; description: string; color: number; fields: { name: string; value: string }[]; thumbnail: { url: string } }[]; allowed_mentions?: { parse: string[] } };
+}
+
 export interface Monde {
   roles: Role[];
-  salons: { id: string; name: string; type: number; permission_overwrites?: Salon['permission_overwrites'] }[];
+  salons: { id: string; name: string; type: number; position?: number; permission_overwrites?: Salon['permission_overwrites'] }[];
+  encadres?: PosteEncadre[];
   membres: Record<string, { roles: string[]; nick?: string | null; user: { id: string; username: string; global_name?: string | null } }>;
   messages: Record<string, MessageDiscord[]>;
   pieces: Record<string, string>;
@@ -120,6 +127,12 @@ export function simulateur(w: Monde) {
     const msgs = chemin.match(/^\/channels\/(\w+)\/messages(\?limit=100)?$/);
     if (msgs && methode === 'GET') return r(w.messages[msgs[1]] ?? []);
     if (msgs && methode === 'POST') {
+      // Un message en JSON, sans fichier : un compte rendu de siège, gardé à part.
+      if (typeof init.body === 'string') {
+        (w.encadres ??= []).push({ salon: msgs[1], charge: JSON.parse(init.body) as PosteEncadre['charge'] });
+        const id = String(++n);
+        return r({ id, timestamp: `t${id}` });
+      }
       const fd = init.body as FormData;
       const texte = await (fd.get('files[0]') as Blob).text();
       const id = String(++n);
