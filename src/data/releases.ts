@@ -70,9 +70,14 @@ export function journal(langue: Langue): Release[] {
 // Si une ligne dépasse ~15 mots, c'est qu'elle raconte l'implémentation.
 export const RELEASES: Release[] = [
   {
-    version: null,
-    date: '2026-11-30',
-    title: 'Les tours de siège comme sur la carte du jeu',
+    version: '2.7.0',
+    date: '2026-12-05',
+    title: 'Le siège en direct et sur Discord, un runage par défense',
+    highlights: [
+      'Siège : l’onglet Carte suit le siège en direct ou le rejoue, et les sièges se partagent sur Discord.',
+      'Siège : le compte rendu d’un membre, une note sous chaque attaque, publié sur Discord.',
+      'Recommandations : un runage par défense visée, et ce qui encombre se masque.',
+    ],
     changes: [
       { kind: 'feat', scope: 'Siège', text: 'Statistiques : l’onglet « Carte » suit le siège en direct, ou le rejoue : scores, tours, journal, défenses.' },
       { kind: 'feat', scope: 'Siège', text: 'Statistiques : la carte du siège ouverte en jeu, les combats arrivent en direct, sans rouvrir le journal.' },
@@ -81,6 +86,13 @@ export const RELEASES: Release[] = [
       { kind: 'fix', scope: 'Siège', text: 'Statistiques : une tour prend la couleur de la guilde qui la tient, et les guildes leur couleur en jeu.' },
       { kind: 'feat', scope: 'SW Exporter', text: 'Change en jeu une attaque de siège ou d’arène, un build ou un favori RTA : la page concernée suit aussitôt. Retélécharge le plugin.' },
       { kind: 'fix', scope: 'SW Exporter', text: 'Un nouvel export du compte suivi met à jour la prépa RTA, le siège et l’arène ; ton classement, tes leads et tes ticks restent.' },
+      { kind: 'feat', scope: 'Recommandations', text: 'Une consigne donne l’ordre de tour d’un deck, sans vitesse à atteindre.' },
+      { kind: 'feat', scope: 'Recommandations', text: 'Un conflit avec un salon se règle dès qu’il est détecté ; sans choix à faire, il se fusionne seul.' },
+      { kind: 'feat', scope: 'Siège', text: 'Statistiques : écris le compte rendu d’un membre, une note sous chaque attaque, et publie-le sur Discord.' },
+      { kind: 'feat', scope: 'Siège', text: 'Statistiques : publie tes sièges dans un salon Discord depuis l’application de bureau ; sans plugin, retrouve-les sur le site.' },
+      { kind: 'feat', scope: 'Recommandations', text: 'Un runage par défense visée : chaque défense n’ajuste que ce qui diffère de la base.' },
+      { kind: 'feat', scope: 'Recommandations', text: '« Confronter à mon compte » : un deck est jouable si l’un de ses runages est respecté.' },
+      { kind: 'feat', scope: 'Recommandations', text: 'Masque une recommandation, un salon ou un serveur entier ; « Masquées » les réaffiche.' },
     ],
   },
   {
