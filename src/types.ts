@@ -351,6 +351,8 @@ export interface RtaEntry {
 export interface RtaState {
   sections: string[]; // sections runes visibles (hors « Non classé »)
   entries: Record<string, RtaEntry>; // indexé par monsterId
+  // Les monstres du dernier import de compte (lib/suiviExport.ts).
+  importes?: string[];
 }
 
 /* --------------------------------------------------------------------------
@@ -381,6 +383,8 @@ export interface SiegeTeam {
 
 export interface SiegeState {
   teams: SiegeTeam[];
+  // Les decks du dernier import de compte, dans l'ordre (lib/suiviExport.ts).
+  importes?: string[];
 }
 
 /* --------------------------------------------------------------------------
@@ -435,10 +439,29 @@ export interface RecoSlot {
   // sur des effets qui ne s'appliquent qu'en situation donnerait une fausse
   // précision, alors que ce qui se joue en pratique est « as-tu la bonne ligne ».
   artifacts: Record<ArtifactKind, number[]>;
+  // Son rang dans l'ordre de tour du deck : 1, 2 ou 3, unique dans le deck ; absent = non
+  // dit. Sans lien avec la VIT, jamais confronté au compte (lib/recoOrdre.ts).
+  tour?: number;
 }
 
 // 4 emplacements de propriété secondaire par artéfact, comme dans le jeu.
 export const MAX_ARTIFACT_SUBS = 4;
+
+// Ce qu'une défense visée change au runage de base d'UN monstre de l'offense
+// (lib/recoRunage.ts). ⚠️ Rattaché au MONSTRE (`com2usId`), pas à sa place : deux
+// monstres intervertis gardent chacun leur ajustement ; un monstre retiré du deck
+// emporte le sien. Seul ce qui diffère de la base est écrit :
+//  - `stats` : par stat, la valeur contre cette défense ; `null` : plus exigée ;
+//  - `setOptions` : remplacent celles de la base ;
+//  - `artifacts` : par sorte (attribut, type), remplacent celles de la base ;
+//  - `tour` : le rang contre cette défense ; `null` : aucun.
+export interface RecoAjustement {
+  com2usId: number;
+  stats?: Partial<Record<RecoStatKey, number | null>>;
+  setOptions?: string[][];
+  artifacts?: Partial<Record<ArtifactKind, number[]>>;
+  tour?: number | null;
+}
 
 // Une défense adverse que le deck bat : 3 monstres, et pourquoi.
 //
@@ -453,6 +476,11 @@ export const MAX_ARTIFACT_SUBS = 4;
 export interface RecoCounter {
   monsters: { com2usId: number | null; name: string }[]; // toujours 3
   note: string; // « si le Chloe est en lead » — facultatif
+  // Ce que le runage de MON offense change contre CETTE défense (lib/recoRunage.ts) :
+  // le deck garde son runage de base, chaque défense n'ajuste que ce qui change
+  // (décision de l'utilisateur, docs/02-app/siege/feat-recommandations/defenses-visees.md).
+  // Absent : le runage de base tel quel. ⚠️ Mon runage, pas celui de l'adversaire.
+  ajustements?: RecoAjustement[];
   // Fiabilité de CE deck contre CETTE défense, en étoiles : de 0 à 5, saisie
   // par étoile entière, relue par demi-étoile pour les anciennes notes
   // (recoDefenses.ts, `fiabiliteValide`) ; absente = non notée. Classe les offenses d'une même défense en vue

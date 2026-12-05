@@ -56,12 +56,20 @@ Voir aussi : README.md, feat-competences.md, feat-deux-camps.md,
    Les icônes dans le texte sont des **émojis d'application** du bot
    ([emojis.ts](../../../api/_source/speedtune/emojis.ts)) : nommés
    `m<com2usId>`, utilisables sur tous les serveurs où le bot est installé.
-   Ils sont créés à la demande : la première fois qu'un monstre paraît, son
-   icône SWARFARM (celle de l'app) est téléversée ; la liste se lit une fois
-   par instance. Une application en porte 2 000 au plus, plus que les
-   monstres reconnaissables (1 171). Il faut pour cela `DISCORD_BOT_TOKEN`
-   (celui du service des recos) ; sans lui, ou si Discord refuse, le monstre
-   s'écrit sans icône — la réponse ne dépend jamais des émojis.
+   Ils sont **téléversés d'avance**, une fois par application (test, puis
+   production), par `DISCORD_CLIENT_ID=… DISCORD_BOT_TOKEN=… node
+   scripts/televerser-emojis-monstres.mjs` ([le script](../../../scripts/televerser-emojis-monstres.mjs),
+   `--simulation` pour compter sans rien envoyer) : les 1 171 monstres éveillés
+   et obtenables des données, depuis leur icône SWARFARM (celle de l'app), au
+   rythme que Discord impose. Une application en porte 2 000 au plus : les
+   monstres non éveillés n'y tiendraient pas. Les émojis vivent chez Discord,
+   sur l'application (portail Discord › Emojis), jamais dans le dépôt. Un
+   monstre qui manque encore est créé à la demande, un à un et dans un temps
+   borné : Discord limite les créations, et le compte rendu de siège en
+   demandait des dizaines d'un coup. La liste se lit une fois par instance. Il
+   faut pour cela `DISCORD_BOT_TOKEN` (celui du service des recos) ; sans lui,
+   ou si Discord refuse, le monstre s'écrit sans icône — la réponse ne dépend
+   jamais des émojis.
 
 ### Une VIT mal lue : demandée — jamais un refus
 

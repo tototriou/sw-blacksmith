@@ -77,26 +77,5 @@
     <button class="croix" data-bouton-coin="retirer-rta" aria-label="Retirer" style="transform: translateX(3px)"></button>
   </div>
 </div>
-<!-- Copie de la vignette de défense (RecoCard) : `relative`, bordure de 1 px, le crayon « Modifier cette défense »
-     `absolute -right-1 -top-1` de 16 px (`data-bouton-coin="modifier-defense"`). -->
-<style>
-  .vignette { position: relative; width: 130px; height: 34px; box-sizing: border-box; border: 1px solid #999; border-radius: 8px; display: flex; justify-content: flex-end; align-items: flex-start; }
-  .crayon { position: absolute; top: -0.25rem; right: -0.25rem; width: 16px; height: 16px; padding: 0; border: 0; background: #36c; }
-</style>
-<!-- Non signalés : le crayon dépasse la vignette de 4 px, exactement son décalage, et couvre le portrait qu'elle porte
-     dans son coin. -->
-<div class="bloc" style="padding: 8px">
-  <div id="crayon-vignette" class="vignette" data-attendu="">
-    <span id="crayon-portrait" class="icone" data-attendu=""></span>
-    <button id="crayon" class="crayon" data-bouton-coin="modifier-defense" aria-label="Modifier cette défense" data-attendu=""></button>
-  </div>
-</div>
-<!-- Signalé (chevauchement) : la vignette suivante, collée, passe sous le crayon (3 × 13 px). -->
-<div class="bloc" style="display: flex; width: 280px; padding: 8px">
-  <div id="crayon-gauche" class="vignette" data-attendu="">
-    <button id="crayon-voisin" class="crayon" data-bouton-coin="modifier-defense" aria-label="Modifier cette défense" data-attendu="chevauchement" data-attendu-avec="crayon-droite" data-attendu-aire="39"></button>
-  </div>
-  <div id="crayon-droite" class="vignette" data-attendu=""></div>
-</div>
 </body>
 </html>

@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
-import { Copy, ExternalLink, Hash } from 'lucide-react';
-import { Bouton, Champ, Modale, Option, useNotifier } from '../../../ui';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Check, Copy, ExternalLink, Hash, Pencil, Undo2 } from 'lucide-react';
+import { Bouton, BoutonIcone, Champ, Modale, Option, useNotifier } from '../../../ui';
 import { discordBureau, type IssueCodeDiscord } from '../../../lib/bureau';
 import { URL_INVITATION } from '../../../lib/discordClient';
 import Segmented from '../../../ui/Segmented';
@@ -8,8 +8,11 @@ import { useLangue, useTraduction } from '../../../hooks/useLangue';
 import { formatDateHeure } from '../../../i18n/format';
 import { RECO_STATS, type Monster, type Reco, type RecoDeck } from '../../../types';
 import type { SalonDePublication } from '../../../lib/provenancesRecos';
-import { aChoisir, type ChoixDeck, type ChoixFusion, type ElementDeck, type Fusion } from '../../../lib/recoDiscord';
-import { deckLabel } from '../RecoCard';
+import { aChoisir, deckDuCote, type ChoixDeck, type ChoixFusion, type Cote, type ElementDeck, type Fusion } from '../../../lib/recoDiscord';
+import { empreinteDeck, NOTE_MAX } from '../../../lib/recoShare';
+import { useGestesDeck } from '../../../hooks/useGestesDeck';
+import type { UseDiscord } from '../../../hooks/useDiscord';
+import { DetailDeck, NoteEditor, deckLabel } from '../RecoCard';
 import { LIEN_DISCORD } from '../../../marque';
 
 // Les dialogues de la synchronisation Discord : se connecter, installer le bot,
@@ -91,6 +94,31 @@ export function CorpsCodeBureau({ code, erreur, onCode, onRelancer }: {
       {/* Hauteur réservée : l'erreur n'écarte pas les actions. */}
       <p role="alert" className="min-h-10 text-sm text-bad">{message}</p>
       <Bouton onClick={onRelancer} fond="vide" trait="aucun" taille="sm" icone={<ExternalLink size={13} />} libelle={t.relancer} className="self-start" />
+    </div>
+  );
+}
+
+// La connexion en cours, dans l'application de bureau, DANS une fenêtre ouverte (le
+// compte rendu d'un membre, la publication des sièges) : le code que le site affiche,
+// collé sans quitter la fenêtre.
+export function ConnexionParCode({ discord }: { discord: Pick<UseDiscord, 'validerCode' | 'annulerCode' | 'connecter'> }) {
+  const textes = useTraduction();
+  const [code, setCode] = useState('');
+  const [erreur, setErreur] = useState<IssueCodeDiscord | null>(null);
+  const [enCours, setEnCours] = useState(false);
+  const valider = async () => {
+    setEnCours(true);
+    const issue = await discord.validerCode(code.trim());
+    setEnCours(false);
+    if (issue !== 'connecte') setErreur(issue);
+  };
+  return (
+    <div className="flex w-full flex-col gap-2" data-code-discord>
+      <CorpsCodeBureau code={code} erreur={erreur} onCode={(v) => { setCode(v); setErreur(null); }} onRelancer={() => { setCode(''); setErreur(null); discord.connecter(); }} />
+      <div className="flex flex-wrap justify-end gap-2">
+        <Bouton taille="sm" fond="vide" trait="plein" libelle={textes.commun.annuler} onClick={discord.annulerCode} />
+        <Bouton taille="sm" ton="accent" fond="plein" libelle={textes.recosDiscord.codeBureau.valider} disabled={!code.trim() || enCours} onClick={() => void valider()} />
+      </div>
     </div>
   );
 }
@@ -232,10 +260,14 @@ function ligneAuto(d: ElementDeck, t: ReturnType<typeof useTraduction>['recosDis
   return d.resolu === d.leur ? t.versionSalon : t.taVersion;
 }
 
-export function DialogueFusion({ reco, fusion, monsterByCom2us, onAppliquer, onFermer }: {
+export function DialogueFusion({ reco, fusion, monsters, monsterByCom2us, choixDepart, onChoix, onAppliquer, onFermer }: {
   reco: Reco;
   fusion: Fusion;
+  monsters: Monster[];
   monsterByCom2us: Map<number, Monster>;
+  // Ce qu'on avait déjà choisi et retouché avant « Plus tard ».
+  choixDepart?: ChoixFusion;
+  onChoix?: (choix: ChoixFusion) => void;
   onAppliquer: (choix: ChoixFusion) => void;
   onFermer: () => void;
 }) {
@@ -243,34 +275,47 @@ export function DialogueFusion({ reco, fusion, monsterByCom2us, onAppliquer, onF
   const langue = useLangue();
   const f = t.fusion;
   const reste = useMemo(() => aChoisir(fusion), [fusion]);
-  const [choix, setChoix] = useState<ChoixFusion>({ decks: {} });
+  const [choix, setChoix] = useState<ChoixFusion>(choixDepart ?? { decks: {} });
+  useEffect(() => {
+    onChoix?.(choix);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [choix]);
   const complet = (!reste.nom || choix.nom) && (!reste.consignes || choix.consignes) && reste.decks.every((k) => choix.decks[k]);
   const attente = reco.lien?.enAttente;
   return (
-    <Modale onClose={onFermer} labelledBy="discord-fusion-titre" croix largeur="max-w-[760px]" titre={f.titre}
+    // ⚠️ Pleine hauteur dès qu'un choix se retouche : la fenêtre est centrée, l'éditeur qui
+    // s'ouvre la ferait grandir et déplacerait le bouton touché.
+    <Modale onClose={onFermer} labelledBy="discord-fusion-titre" croix largeur={reste.nom || reste.consignes || reste.decks.length ? 'max-w-[760px] h-[90dvh]' : 'max-w-[760px]'} titre={f.titre}
       sousTitre={attente ? f.sousTitre(formatDateHeure(new Date(attente.date), langue, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) : undefined}
       actions={<>
         <Bouton onClick={onFermer} libelle={f.plusTard} />
         <Bouton onClick={() => onAppliquer(choix)} disabled={!complet} title={complet ? undefined : f.manque} fond="plein" ton="accent" libelle={f.appliquer} />
       </>}
     >
-      <CorpsFusion fusion={fusion} choix={choix} onChoix={setChoix} monsterByCom2us={monsterByCom2us} />
+      <CorpsFusion fusion={fusion} choix={choix} onChoix={setChoix} monsters={monsters} monsterByCom2us={monsterByCom2us} />
     </Modale>
   );
 }
 
-// Le corps de la fusion : ce qui a passé seul, puis chaque élément à choisir,
+// Le corps de la fusion : chaque élément à choisir, puis ce qui a passé seul,
 // les deux versions côte à côte (l'une sous l'autre au téléphone). Rendu seul
 // dans les tests.
-export function CorpsFusion({ fusion, choix, onChoix, monsterByCom2us }: {
+// ⚠️ **Une version se retouche ICI** (✎, qui la choisit aussi) : un deck avec l'éditeur des
+// cartes, sous ses deux versions ; un texte à sa place. Un élément à la fois.
+export function CorpsFusion({ fusion, choix, onChoix, monsters, monsterByCom2us, editionDepart = null }: {
   fusion: Fusion;
   choix: ChoixFusion;
   onChoix: (c: (avant: ChoixFusion) => ChoixFusion) => void;
+  monsters: Monster[];
   monsterByCom2us: Map<number, Monster>;
+  // Les tests de rendu ouvrent une édition.
+  editionDepart?: { cle: string; cote: Cote } | null;
 }) {
   const f = useTraduction().recosDiscord.fusion;
   const reste = aChoisir(fusion);
   const setChoix = onChoix;
+  const [edition, setEdition] = useState(editionDepart);
+  const enEdition = (cle: string, cote: Cote) => edition?.cle === cle && edition.cote === cote;
   const auto = fusion.decks.flatMap((d) => {
     const quoi = ligneAuto(d, f);
     const deck = d.resolu ?? d.mien ?? d.leur;
@@ -279,60 +324,183 @@ export function CorpsFusion({ fusion, choix, onChoix, monsterByCom2us }: {
   const nbChoix = (reste.nom ? 1 : 0) + (reste.consignes ? 1 : 0) + reste.decks.length;
   const optionsTexte = [{ key: 'mien' as const, label: f.mien }, { key: 'leur' as const, label: f.leur }];
   const optionsDeck = [{ key: 'mien' as ChoixDeck, label: f.mien }, { key: 'leur' as ChoixDeck, label: f.leur }, { key: 'les-deux' as ChoixDeck, label: f.lesDeux }];
+  const titres: Record<Cote, string> = { mien: f.mien, leur: f.leur };
 
-  const texte = (titre: string, e: { mien: string; leur: string }, cle: 'nom' | 'consignes') => (
-    <div className="flex flex-col gap-2 rounded-lg border border-border-soft bg-panel2 p-2.5" data-choix-fusion={cle}>
-      <div className="flex flex-wrap items-center gap-2">
-        <b className="text-sm text-ink">{titre}</b>
-        <span className="flex-1" />
-        <Segmented value={choix[cle] ?? null} onChange={(v) => setChoix((c) => ({ ...c, [cle]: v as 'mien' | 'leur' }))} options={optionsTexte} />
+  const texte = (titre: string, e: { mien: string; leur: string }, cle: 'nom' | 'consignes') => {
+    const choisir = (v: Cote) => {
+      setChoix((c) => ({ ...c, [cle]: v }));
+      if (!enEdition(cle, v)) setEdition((x) => (x?.cle === cle ? null : x));
+    };
+    const ecrire = (cote: Cote, v: string) => setChoix((c) => ({ ...c, textes: { ...c.textes, [cle]: { ...c.textes?.[cle], [cote]: v } } }));
+    return (
+      <div className="flex flex-col gap-2 rounded-lg border border-border-soft bg-panel2 p-2.5" data-choix-fusion={cle}>
+        <div className="flex flex-wrap items-center gap-2">
+          <b className="text-sm text-ink">{titre}</b>
+          <span className="flex-1" />
+          <Segmented value={choix[cle] ?? null} onChange={(v) => choisir(v as Cote)} options={optionsTexte} />
+        </div>
+        <div className="grid gap-2 lg:grid-cols-2">
+          {COTES.map((cote) => {
+            const valeur = choix.textes?.[cle]?.[cote] ?? e[cote];
+            const ouvert = enEdition(cle, cote);
+            return (
+              <Version
+                key={cote}
+                titre={titres[cote]}
+                texte={valeur || f.vide}
+                retenue={choix[cle] === cote}
+                edition={{
+                  ouverte: ouvert,
+                  modifiee: choix.textes?.[cle]?.[cote] !== undefined && choix.textes[cle]![cote] !== e[cote],
+                  onBasculer: () => {
+                    if (!ouvert) setChoix((c) => ({ ...c, [cle]: cote }));
+                    setEdition(ouvert ? null : { cle, cote });
+                  },
+                  onAnnuler: () => ecrire(cote, e[cote]),
+                }}
+              >
+                {ouvert && (cle === 'nom' ? (
+                  <Champ value={valeur} maxLength={60} aria-label={titre} onChange={(ev) => ecrire(cote, ev.target.value)} onBlur={(ev) => ecrire(cote, ev.target.value.trim())} />
+                ) : (
+                  <NoteEditor value={valeur} max={NOTE_MAX} rows={4} label={titre} placeholder="" onChange={(v) => ecrire(cote, v)} />
+                ))}
+              </Version>
+            );
+          })}
+        </div>
       </div>
-      <div className="grid gap-2 lg:grid-cols-2">
-        <Version titre={f.mien} texte={e.mien || f.vide} />
-        <Version titre={f.leur} texte={e.leur || f.vide} />
-      </div>
-    </div>
-  );
+    );
+  };
 
   return (
       <div className="flex flex-col gap-3 text-sm" data-dialogue-fusion>
+        {nbChoix === 0 ? <p className="text-ink-dim">{f.rien}</p> : <b className="text-ink">{f.aChoisir(nbChoix)}</b>}
+        {reste.nom && texte(f.nom, fusion.nom, 'nom')}
+        {reste.consignes && texte(f.consignes, fusion.consignes, 'consignes')}
+        {fusion.decks.filter((d) => d.resolu === undefined).map((d) => {
+          const retenu = (cote: Cote) => choix.decks[d.cle] === cote || choix.decks[d.cle] === 'les-deux';
+          const choisir = (v: ChoixDeck) => {
+            setChoix((c) => ({ ...c, decks: { ...c.decks, [d.cle]: v } }));
+            setEdition((x) => (x?.cle === d.cle && v !== 'les-deux' && x.cote !== v ? null : x));
+          };
+          const coteEdite = COTES.find((cote) => enEdition(d.cle, cote) && retenu(cote));
+          const deckEdite = coteEdite && deckDuCote(d, coteEdite, choix);
+          return (
+            <div key={d.cle} className="flex flex-col gap-2 rounded-lg border border-border-soft bg-panel2 p-2.5" data-choix-fusion={d.cle}>
+              <div className="flex flex-wrap items-center gap-2">
+                <b className="text-sm text-ink">{deckLabel((d.mien ?? d.leur)!, monsterByCom2us, 0)}</b>
+                <span className="flex-1" />
+                <Segmented value={choix.decks[d.cle] ?? null} onChange={(v) => choisir(v as ChoixDeck)} options={optionsDeck} />
+              </div>
+              <div className="grid gap-2 lg:grid-cols-2">
+                {COTES.map((cote) => (
+                  <Version
+                    key={cote}
+                    titre={titres[cote]}
+                    deck={deckDuCote(d, cote, choix)}
+                    monsterByCom2us={monsterByCom2us}
+                    absent={f.absent}
+                    retenue={retenu(cote)}
+                    edition={d[cote] === null ? undefined : {
+                      ouverte: coteEdite === cote,
+                      modifiee: choix.edites?.[d.cle]?.[cote] !== undefined && empreinteDeck(choix.edites[d.cle][cote]!) !== empreinteDeck(d[cote]!),
+                      onBasculer: () => {
+                        const ouvrir = coteEdite !== cote;
+                        // « Les deux » les garde toutes les deux : on n'en retouche qu'une à la fois.
+                        if (ouvrir && !retenu(cote)) choisir(cote);
+                        setEdition(ouvrir ? { cle: d.cle, cote } : null);
+                      },
+                      onAnnuler: () => setChoix((c) => {
+                        const { [cote]: _retouche, ...reste } = c.edites?.[d.cle] ?? {};
+                        return { ...c, edites: { ...c.edites, [d.cle]: reste } };
+                      }),
+                    }}
+                  />
+                ))}
+              </div>
+              {coteEdite && deckEdite && (
+                <EditionDeck
+                  key={coteEdite}
+                  deck={deckEdite}
+                  monsters={monsters}
+                  monsterByCom2us={monsterByCom2us}
+                  onChange={(fn) => setChoix((c) => {
+                    const avant = deckDuCote(d, coteEdite, c);
+                    return avant ? { ...c, edites: { ...c.edites, [d.cle]: { ...c.edites?.[d.cle], [coteEdite]: fn(avant) } } } : c;
+                  })}
+                />
+              )}
+            </div>
+          );
+        })}
+        {/* Ce qui a passé seul, APRÈS ce qui attend un choix. */}
         {auto.length > 0 && (
           <div>
             <b className="text-ink">{f.auto(auto.length)}</b>
             <ul className="mt-1 list-disc pl-5 text-ink-dim">{auto.map((l, i) => <li key={i}>{l}</li>)}</ul>
           </div>
         )}
-        {nbChoix === 0 ? <p className="text-ink-dim">{f.rien}</p> : <b className="text-ink">{f.aChoisir(nbChoix)}</b>}
-        {reste.nom && texte(f.nom, fusion.nom, 'nom')}
-        {reste.consignes && texte(f.consignes, fusion.consignes, 'consignes')}
-        {fusion.decks.filter((d) => d.resolu === undefined).map((d) => (
-          <div key={d.cle} className="flex flex-col gap-2 rounded-lg border border-border-soft bg-panel2 p-2.5" data-choix-fusion={d.cle}>
-            <div className="flex flex-wrap items-center gap-2">
-              <b className="text-sm text-ink">{deckLabel((d.mien ?? d.leur)!, monsterByCom2us, 0)}</b>
-              <span className="flex-1" />
-              <Segmented value={choix.decks[d.cle] ?? null} onChange={(v) => setChoix((c) => ({ ...c, decks: { ...c.decks, [d.cle]: v as ChoixDeck } }))}
-                options={optionsDeck} />
-            </div>
-            <div className="grid gap-2 lg:grid-cols-2">
-              <Version titre={f.mien} deck={d.mien} monsterByCom2us={monsterByCom2us} absent={f.absent} />
-              <Version titre={f.leur} deck={d.leur} monsterByCom2us={monsterByCom2us} absent={f.absent} />
-            </div>
-          </div>
-        ))}
       </div>
   );
 }
 
-// Une version d'un élément : un texte, ou le résumé d'un deck (monstres,
-// stats visées, consignes).
-function Version({ titre, texte, deck, monsterByCom2us, absent }: {
-  titre: string; texte?: string; deck?: RecoDeck | null; monsterByCom2us?: Map<number, Monster>; absent?: string;
+const COTES: Cote[] = ['mien', 'leur'];
+
+// Le deck retenu, dans l'éditeur des cartes. Rien n'est écrit dans la recommandation avant
+// « Appliquer la fusion ».
+function EditionDeck({ deck, monsters, monsterByCom2us, onChange }: {
+  deck: RecoDeck;
+  monsters: Monster[];
+  monsterByCom2us: Map<number, Monster>;
+  onChange: (fn: (d: RecoDeck) => RecoDeck) => void;
 }) {
-  const jeu = useTraduction().jeu;
+  const dernier = useRef(onChange);
+  dernier.current = onChange;
+  const gestes = useGestesDeck(useCallback((_id: string, _deck: number, fn: (d: RecoDeck) => RecoDeck) => dernier.current(fn), []));
+  const reco = useMemo<Reco>(() => ({ id: 'fusion', origin: 'mine', name: '', author: '', note: '', decks: [deck] }), [deck]);
   return (
-    <div className="flex flex-col gap-1 rounded-lg border border-border-soft bg-panel px-2.5 py-2 text-xs text-ink">
-      <span className="label">{titre}</span>
-      {texte !== undefined ? <span className="whitespace-pre-wrap">{texte}</span>
+    <div className="rounded-lg border border-border-soft bg-panel p-2.5" data-edition-fusion>
+      <DetailDeck reco={reco} deck={deck} deckIndex={0} monsters={monsters} monsterByCom2us={monsterByCom2us} match={null} editing hit={null} recos={gestes} />
+    </div>
+  );
+}
+
+// Une version d'un élément : un texte, ou le résumé d'un deck (monstres,
+// stats visées, consignes). `children` : son champ, pendant qu'on le retouche.
+function Version({ titre, texte, deck, monsterByCom2us, absent, retenue, edition, children }: {
+  titre: string; texte?: string; deck?: RecoDeck | null; monsterByCom2us?: Map<number, Monster>; absent?: string;
+  retenue: boolean;
+  // Absent : rien à retoucher (un deck retiré).
+  edition?: { ouverte: boolean; modifiee: boolean; onBasculer: () => void; onAnnuler: () => void };
+  children?: ReactNode;
+}) {
+  const { jeu, carteReco: cr, recosDiscord: { fusion: f } } = useTraduction();
+  return (
+    <div className={`flex min-w-0 flex-col gap-1 rounded-lg border bg-panel px-2.5 py-2 text-xs text-ink ${retenue ? 'border-accent' : 'border-border-soft'}`} data-version-retenue={retenue || undefined}>
+      <div className="flex items-center gap-1">
+        <span className="label">{titre}</span>
+        <span className="flex-1" />
+        {edition && (
+          <>
+            {/* Place réservée : rien ne bouge quand « Annuler » apparaît. */}
+            <BoutonIcone
+              onClick={edition.onAnnuler}
+              icone={<Undo2 size={13} />}
+              libelle={cr.annulerModifs}
+              className={edition.modifiee ? '' : 'invisible'}
+              tabIndex={edition.modifiee ? undefined : -1}
+              aria-hidden={edition.modifiee ? undefined : true}
+            />
+            <BoutonIcone
+              onClick={edition.onBasculer}
+              aria-pressed={edition.ouverte}
+              icone={edition.ouverte ? <Check size={14} className="text-star" /> : <Pencil size={13} />}
+              libelle={edition.ouverte ? f.terminer(titre) : f.editer(titre)}
+            />
+          </>
+        )}
+      </div>
+      {children || (texte !== undefined ? <span className="whitespace-pre-wrap">{texte}</span>
         : !deck ? <span className="text-ink-dim">{absent}</span>
         : (
           <>
@@ -340,11 +508,11 @@ function Version({ titre, texte, deck, monsterByCom2us, absent }: {
               // Les stats sous leur nom du jeu, dans l'ordre de la carte.
               const stats = RECO_STATS.filter((st) => (s.stats[st.key] ?? 0) > 0)
                 .map((st) => `${jeu.stats[st.key]} ≥ ${s.stats[st.key]}${st.suffix}`).join(', ');
-              return <span key={i}>{monsterByCom2us?.get(s.com2usId!)?.name ?? s.name}{stats ? ` : ${stats}` : ''}</span>;
+              return <span key={i}>{monsterByCom2us?.get(s.com2usId!)?.name ?? s.name}{s.tour !== undefined ? ` (${cr.tour(s.tour)})` : ''}{stats ? ` : ${stats}` : ''}</span>;
             })}
             {deck.note && <span className="text-ink-dim">« {deck.note} »</span>}
           </>
-        )}
+        ))}
     </div>
   );
 }

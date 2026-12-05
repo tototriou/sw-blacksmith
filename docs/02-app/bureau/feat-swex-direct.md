@@ -6,7 +6,8 @@ SW Exporter (SWEX) n'écrit l'export du compte qu'à la **connexion** au jeu
 (plugin ProfileExport). Une session de meulage, des runes vendues ou
 équipées n'apparaissent donc dans « Mon compte » qu'à la connexion suivante.
 Le plugin **SW Blacksmith Live** tient le compte à jour **pendant la partie**,
-à partir de ce que le serveur renvoie à chaque commande. Il garde aussi les
+à partir de ce que le serveur renvoie à chaque commande : les objets du compte,
+et les **équipes du jeu** (decks, builds et favoris RTA). Il garde aussi les
 combats de guilde et l'**arène dimensionnelle**, que l'export ne décrit pas :
 aucun autre plugin de SWEX n'est nécessaire.
 
@@ -303,11 +304,38 @@ Activé, et le fichier à jour :
 - ⚠️ **Le résultat est celui de l'import**, dans le même ordre : à chaque ligne
   d'une partie, [tests/compte-direct.test.ts](tests/compte-direct.test.ts)
   compare le compte en direct à l'import de l'export que le plugin écrirait.
-- ⚠️ **« Mon compte » seulement.** L'Optimizer, le speed tuning, la RTA, le
-  siège et l'arène gardent le compte de l'app. **Aucune notification**, rien
+- ⚠️ **« Mon compte » seulement.** L'Optimizer et le speed tuning gardent le
+  compte de l'app ; la RTA, le siège et l'arène suivent les équipes du jeu à
+  part (« Les équipes du jeu »). **Aucune notification**, rien
   d'enregistré : le compte en direct vit en mémoire, et le fichier live se
   relit au lancement. Couper « Direct » ramène « Mon compte » au compte de
   l'app.
+
+### Les équipes du jeu — [bureau/swexEquipes.ts](bureau/swexEquipes.ts)
+
+Un deck changé en jeu n'est dans l'export qu'à la connexion suivante. Le plugin
+le tient : les pages **prépa RTA, siège et arène** suivent pendant la partie,
+**interrupteur « Direct » coupé ou non**, en silence.
+
+- **Quand** : une ligne ajoutée au fichier live touche un deck, un build RTA ou
+  un favori (`changeLesEquipes`). Le processus principal ne lit que les lignes
+  ajoutées ; le fichier entier ne se relit qu'alors (`exportDuLive`), et part à
+  la page sous la forme d'un export (`bureau:swex-equipes`).
+- **La page** (`appliquerEquipes`, [App.tsx](src/App.tsx)) l'applique comme un
+  nouvel export du compte suivi : une page vide se remplit, une page pleine
+  s'actualise, travail gardé
+  ([bouton-import.md](../transverse/feat-import-compte/bouton-import.md)).
+  ⚠️ **« Mon compte » ne bouge pas** : chaque deck changé en jeu remettrait
+  l'Optimizer à zéro.
+- ⚠️ **La clé d'un changement** (`cleEquipes`) est l'heure de la connexion et le
+  nombre de lignes d'équipes depuis elle, pas l'heure : deux changements tiennent
+  dans une seconde. La page la confirme une fois appliquée (`equipesLues`,
+  `swex.json`) : au lancement, ce qui a changé app fermée lui est donné.
+- ⚠️ **Toujours après l'export** : celui du disque est d'avant elles. Une page
+  incomplète, que l'export déjà lu vient de remplir, les reçoit même déjà
+  appliquées ; et tant que l'import complet qui suit un choix d'invocateur n'est
+  pas appliqué, rien ne part — la page porte encore l'autre compte.
+- Sans changement depuis la connexion, rien ne part : l'export dit tout.
 
 ### « Mettre à jour mon compte »
 
@@ -318,8 +346,8 @@ interrupteur coupé.
 
 - Le processus principal relit le fichier live en entier et rend son compte
   **sous la forme d'un export** (`versExport`) ; la page l'applique comme un
-  nouvel export du dossier SWEX (`rafraichirCompte`, « Mon compte » seulement :
-  la prépa RTA et les équipes ne bougent pas) — l'Optimizer revérifie ses
+  nouvel export du dossier SWEX (`rafraichirCompte` : « Mon compte », et la prépa RTA et
+  les équipes actualisées, leur travail gardé) — l'Optimizer revérifie ses
   listes comme après un import, et le compte s'enregistre si « Garder mes
   données » est activé.
 - L'export du disque, plus ancien, est **marqué lu** : il ne revient pas
@@ -340,8 +368,9 @@ Calcul pur, sans disque ni Electron, testé par
   réussie (`ret_code` 0) de l'invocateur suivi ; rend **ce qui a changé** (la
   ligne du fichier live), ou `null` si rien n'a bougé.
 - **`versExport(état)`** rend le compte : la connexion, dont les monstres, les
-  runes, les artéfacts, les pierres (`rune_craft_item_list`) et les reliques
-  sont remplacés par l'état tenu. ⚠️ **Sans `session_key`,
+  runes, les artéfacts, les pierres (`rune_craft_item_list`), les reliques, les
+  decks, les builds et favoris RTA et les marqueurs sont remplacés par l'état
+  tenu. ⚠️ **Sans `session_key`,
   `session_key_node` ni `reqid`** : ProfileExport les écrit, le plugin jamais.
 - **`ligneConnexion`**, **`depuisLignesLive`**, **`versEtatArchive`** : la
   première ligne du fichier live, sa relecture, l'état allégé archivé.
@@ -365,6 +394,10 @@ toute autre est dans l'inventaire ; de même pour un artéfact (`occupied_id`).
 - Un monstre reçu **rend à l'inventaire** ce qu'il portait et ne porte plus.
   Une rune passée à un autre monstre dans la même réponse est reprise par
   lui : son objet dit son nouveau porteur.
+- Les **équipes du jeu** et les marqueurs de runes sont des registres comme les
+  autres, sous les entrées de l'export : `deck_list` (clé : type et rang),
+  `world_arena_rune_equip_list`, `favorite_unit_list`, `rune_lock_list`. Une
+  liste absente de la connexion et restée vide ne s'écrit pas.
 - ⚠️ **Une relique n'est pas exclusive** : plusieurs monstres portent la même,
   et la liste du compte (`relics`) les contient toutes, portées ou non. Elle se
   tient à part, mise à jour à chaque relique vue.
@@ -405,6 +438,16 @@ retirés (mis en stock, sacrifiés, convertis) se lisent dans
 (`MoveStorageFromTo`), ils sont dans `result_to.remove_unit_id_list` — et
 dans `source_unit_list` (requête).
 
+Les équipes du jeu et les marqueurs ont aussi leur règle : leur réponse ne montre
+pas d'objet du compte.
+
+| Commande | Ce qui change |
+|---|---|
+| `setDeckList` | les decks enregistrés d'un contenu (attaques de siège 22, d'arène 1, donjons…). ⚠️ La réponse donne **tous** ceux du type : un deck absent est supprimé, les suivants renumérotés. Seuls ceux qui diffèrent s'écrivent. |
+| `UpdateRuneEquip` (`content_type` 1, `type` 1) | un build RTA : les runes posées quittent le build qui les avait, les retirées n'en ont plus. Ce que le monstre porte hors RTA ne bouge pas. |
+| `updateFavoriteUnitIdList` | une liste de favoris (type 1 : RTA), en entier dans la **requête** : la réponse ne la redit pas. |
+| `setRuneMarker` | le marqueur d'une rune ; `lock_type` 0, retiré. |
+
 ⚠️ **Le rachat** (`RepurchaseRune`) est hors lecture générale, comme tout ce
 qui touche aux listes de rachat (des runes vendues) ; sa règle pose la rune
 rachetée que donne sa réponse.
@@ -436,6 +479,12 @@ et 994 lignes de changement) :
   arrivée — le journal n'a pourtant ni trou de temps ni échange illisible.
   Le moteur n'a rien à lire pour les suivre ; la connexion suivante remet
   tout à plat.
+
+**Les équipes du jeu et les marqueurs**, sur un journal de 21 843 échanges et 21
+connexions (48 changements d'équipes) : decks, builds RTA, favoris et marqueurs du
+fichier live relu égalent ceux que le serveur renvoie à **19 connexions sur les 20**
+précédées d'une session suivie. La vingtième suit six jours joués sans SW Exporter :
+aucune commande n'en est au journal.
 
 Trois écarts relevés ainsi ont été corrigés : les monstres rangés dans le
 stockage, les runes gagnées en combat, le rachat (voir plus haut).
@@ -525,10 +574,10 @@ contenus ne sont pas lus : voir [pistes-guilde.md](../../05-feuille-de-route/pis
   d'un journal réel »). Rattrapé à la connexion suivante.
 - L'expérience gagnée **hors combat** (bâtiments) n'apparaît qu'à la
   connexion suivante.
-- **Pas encore suivis** : les favoris et les préréglages de la RTA, les decks,
-  la défense de siège, les verrous (marqueurs) de runes. Le journal réel
-  relevé ne contient aucune de ces actions : sans leurs commandes, pas de
-  règle. « Mettre à jour mon compte » les laisse tels qu'à la connexion ; une
-  mise à jour du plugin les ajoutera, sur un journal où ils se produisent.
+- **Pas encore suivis** : les défenses de siège, d'arène et d'arène de serveur,
+  les artéfacts des builds RTA. Le journal réel relevé ne contient aucune de ces
+  actions : sans leurs commandes, pas de règle. « Mettre à jour mon compte » les
+  laisse tels qu'à la connexion ; une mise à jour du plugin les ajoutera, sur un
+  journal où ils se produisent.
 - Une commande renommée par Com2uS n'est plus suivie jusqu'à la connexion
   suivante, qui remet tout à plat.

@@ -11,8 +11,9 @@
 // recommandations et, à côté, la première ouverte.
 
 import RecoBoard from '../../src/components/siege/RecoBoard';
-import RecoCard, { DeckBlock, StatEditor } from '../../src/components/siege/RecoCard';
+import RecoCard, { ChoixTour, DeckBlock, StatEditor } from '../../src/components/siege/RecoCard';
 import { useSiegeRecos } from '../../src/hooks/useSiegeRecos';
+import { relireRecosMasquees } from '../../src/hooks/useRecosMasquees';
 import { chercheMonstre } from '../../src/lib/recoSearch';
 import { useSiegeState } from '../../src/hooks/useSiegeState';
 import type { Monster, RecoSlot } from '../../src/types';
@@ -21,7 +22,8 @@ import type { RecoMatch } from '../../src/lib/recoMatch';
 import type { EtatAffiche } from '../../src/lib/provenancesRecos';
 import { ficheSpeedForTick } from '../../src/lib/speed';
 import { egal, faussLocalStorage, monstersJson, ok, titre } from '../outils';
-import { bouton, boutons, rendre, texteVisible, valeurs } from './outils-rendu';
+import { fr } from '../../src/i18n/fr';
+import { auTelephone, bouton, boutons, rendre, texteVisible, valeurs } from './outils-rendu';
 import { ChoixFiabilite } from '../../src/components/siege/EtoilesFiabilite';
 import { amorcerMemoire, reinitialiserSticky } from '../../src/hooks/useStickyState';
 
@@ -103,8 +105,10 @@ function Page() {
 
 // La page, dans la vue demandée (`recos.vue`, mémorisée : Défenses à
 // l'arrivée) et avec d'autres réglages mémorisés (`sticky`).
-export function rendreRecos(etat: object = RECOS, vue: VueRecos = 'defense', sticky: Record<string, unknown> = {}): string {
-  faussLocalStorage({ 'swblacksmith-siege-recos-v1': JSON.stringify(etat) });
+// `stockage` : d'autres clés posées avant le rendu (le réglage des masquées…).
+export function rendreRecos(etat: object = RECOS, vue: VueRecos = 'defense', sticky: Record<string, unknown> = {}, stockage: Record<string, string> = {}): string {
+  faussLocalStorage({ 'swblacksmith-siege-recos-v1': JSON.stringify(etat), ...stockage });
+  relireRecosMasquees();
   amorcerMemoire({ 'recos.vue': vue, ...sticky });
   try {
     return rendre(<Page />);
@@ -156,7 +160,7 @@ export function rendreCarte(edition = false, cherche?: string, etat: object = RE
 // Les decks de la recommandation, DÉPLIÉS. Le rendu serveur ne clique pas, et
 // rien ne déplie un deck d'office (pas même la recherche) : on rend donc
 // chaque deck ouvert, comme après un clic sur son chevron.
-function DecksOuverts({ cherche }: { cherche?: string }) {
+function DecksOuverts({ cherche, edition = false }: { cherche?: string; edition?: boolean }) {
   const recos = useSiegeRecos();
   const reco = recos.state.recos[0];
   const monsterByCom2us = new Map(MONSTRES.filter((m) => m.com2usId != null).map((m) => [m.com2usId!, m]));
@@ -175,7 +179,7 @@ function DecksOuverts({ cherche }: { cherche?: string }) {
           monsters={MONSTRES}
           monsterByCom2us={monsterByCom2us}
           match={null}
-          editing={false}
+          editing={edition}
           onToggleEdit={() => {}}
           onAnnulerEdition={() => {}}
           annulable={false}
@@ -190,9 +194,9 @@ function DecksOuverts({ cherche }: { cherche?: string }) {
   );
 }
 
-function rendreDecksOuverts(cherche?: string, etat: object = RECOS): string {
+function rendreDecksOuverts(cherche?: string, etat: object = RECOS, edition = false): string {
   faussLocalStorage({ 'swblacksmith-siege-recos-v1': JSON.stringify(etat) });
-  return rendre(<DecksOuverts cherche={cherche} />);
+  return rendre(<DecksOuverts cherche={cherche} edition={edition} />);
 }
 
 const nomme = (html: string, nom: string) =>
@@ -312,8 +316,12 @@ export function testRenduRecosDeploiement() {
   ok(boutons(html).some((b) => b.texte === 'Stat Base + bonus VIT 103 +97' && b.title === 'Voir les valeurs totales'),
     'la stat recommandée (VIT, base + bonus) sous l\'en-tête de son tableau, bascule vers les totaux');
   ok(t.includes('Aucun set recommandé') && t.includes('Aucune stat recommandée'), 'un monstre sans consigne le dit');
-  egal((t.match(/Fort contre/g) ?? []).length, 2, '« Fort contre » sur chaque deck');
-  ok(!!nomme(html, 'Modifier cette défense')[0], 'la défense visée se modifie');
+  // Les défenses visées, en onglets « Runage » au-dessus des monstres de chaque deck
+  // (plus de bloc « Fort contre » en bas) ; la défense se modifie depuis sa bande,
+  // sous son onglet (tests/rendu/recos-runage.test.tsx).
+  // (`Onglets` rend chaque libellé deux fois : une copie invisible réserve sa largeur en gras.)
+  egal([html.split('data-choix-runage').length - 1, (html.split('data-onglet-defense=').length - 1) / 2], [2, 1],
+    'les onglets « Runage » sur chaque deck ouvert ; la défense visée du premier en onglet');
   egal(nomme(html, 'Ajouter une défense que ce deck bat').length, 2, '« Ajouter une défense que ce deck bat » sur chaque deck');
   egal(nomme(html, 'Replier ce deck').length, 2, 'chaque deck ouvert se replie');
   egal(nomme(html, 'Éditer ce deck').length, 2, '« Éditer ce deck » sur chaque deck');
@@ -392,12 +400,14 @@ export function testRenduRecosFiabilite() {
   ok(/data-fiabilite="4.5"[\s\S]*?text-good/.test(parFiabilite) && /data-fiabilite="2"[\s\S]*?text-warn/.test(parFiabilite), 'couleur : vert à 4,5, jaune à 2');
   ok(valeurs(parFiabilite, 'aria-label').includes('Noter la fiabilité contre cette défense'), 'la fiabilité se note depuis la ligne de l\'offense');
 
-  // Vue Decks, decks ouverts : la fiabilité sur la ligne et sur la vignette de
-  // la défense (la fiabilité passe par la relecture du stockage).
+  // Vue Decks, decks ouverts : la fiabilité sur la ligne de chaque deck (la fiabilité
+  // passe par la relecture du stockage). Dans le deck ouvert, elle est dans la bande de
+  // la défense, sous son onglet — sur « Base », pas de bande
+  // (tests/rendu/recos-runage.test.tsx).
   const decks = rendreDecksOuverts(undefined, etat);
   egal(valeurs(decks, 'aria-label').filter((v) => v.startsWith('Fiabilité ')),
-    ['Fiabilité 2 sur 5', 'Fiabilité 2 sur 5', 'Fiabilité 4,5 sur 5', 'Fiabilité 4,5 sur 5'],
-    'vue Decks : chaque deck porte la fiabilité de sa défense, sur sa ligne et sur la vignette');
+    ['Fiabilité 2 sur 5', 'Fiabilité 4,5 sur 5'],
+    'vue Decks : chaque deck porte la fiabilité de sa défense sur sa ligne');
   ok(!rendreDecksOuverts().includes('data-fiabilite='), 'une défense non notée n\'affiche aucune étoile');
 
   // La saisie : cinq étoiles entières, « − », « + », « × ».
@@ -511,6 +521,32 @@ export function testRenduRecosStatsEnTotal() {
   egal(avecPlus, ['hp', 'atk', 'def', 'spd'], 'PV, ATQ, DEF et VIT : le « + » d’un bonus sur la base');
   egal(sansPlus, ['cr', 'cd', 'res', 'acc'], 'Taux Crit, Dmg Crit, RES et Précision : pas de « + », le champ vaut le total');
   ok(/value="60"/.test(ligne('cr')) && ligne('cr').includes('= 60'), 'Taux Crit 60 saisi : le champ et le total écrivent 60');
+}
+
+// L'ordre de tour : sur les portraits de la ligne, dans le deck ouvert, et son choix en
+// édition.
+export function testRenduRecosOrdre() {
+  titre('rendu · Siège · Recommandations — l’ordre de tour d’un deck');
+  const cr = fr.carteReco;
+  const etat = (tours: (number | undefined)[]) => ({
+    recos: [{ ...RECOS.recos[0], decks: [{ ...RECOS.recos[0].decks[0], slots: RECOS.recos[0].decks[0].slots.map((s, i) => ({ ...s, tour: tours[i] })) }] }],
+  });
+  for (const [format, vue] of [['ordinateur', (f: () => string) => f()], ['téléphone', auTelephone]] as const) {
+    const html = vue(() => rendreDecksOuverts(undefined, etat([3, 1, 2])));
+    egal([...html.matchAll(/data-pastille="tour">(\d)</g)].map((m) => m[1]), ['3', '1', '2'], `${format} : le rang de chaque monstre sur la ligne du deck`);
+    const ligne = html.split('data-ordre-tour')[1].split('</ol>')[0];
+    ok(ligne.includes(cr.ordreTour) && ligne.indexOf('Veromos') < ligne.indexOf('Chasun') && ligne.indexOf('Chasun') < ligne.indexOf('Lushen'), `${format} : le deck ouvert le donne du premier au dernier`);
+    ok(!html.includes('data-choix-tour'), `${format} : en lecture, aucun choix`);
+  }
+  const partiel = rendreDecksOuverts(undefined, etat([undefined, 1, 1]));
+  egal([...partiel.matchAll(/data-pastille="tour">(\d)</g)].map((m) => m[1]), ['1'], 'relu du stockage : un ordre partiel se montre, un rang en double est écarté');
+  const sans = rendreDecksOuverts();
+  ok(!sans.includes('data-ordre-tour') && !sans.includes('data-pastille="tour"'), 'sans ordre : rien de plus à l’écran');
+  const edition = rendreDecksOuverts(undefined, etat([3, 1, undefined]), true);
+  egal(edition.split('data-choix-tour').length - 1, 3, 'en édition : un choix par monstre');
+  ok(!edition.includes('data-ordre-tour'), 'en édition, les choix tiennent lieu de résumé');
+  const presse = (tour: number | undefined) => boutons(rendre(<ChoixTour tour={tour} onChange={() => {}} />)).filter((b) => b.presse).map((b) => b.texte);
+  egal([presse(2), presse(undefined)], [['2'], ['—']], 'le rang choisi est allumé ; sans rang, « — »');
 }
 
 // « Annuler les modifications » : en édition seulement, à côté du ✓, grisé

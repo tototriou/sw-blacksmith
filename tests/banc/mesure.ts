@@ -329,10 +329,9 @@
 //   son bord — et d'en sortir, jamais le reste. Décisions de l'utilisateur
 //   du 2026-10-13.
 //   · Qui en bénéficie : un élément qui porte le repère `data-bouton-coin`
-//     posé par `src/` (rta/RtaCard.tsx, siege/RecoCard.tsx, transmis par
-//     BoutonIcone et Bouton jusqu'au `<button>` positionné), avec une valeur
-//     de la liste explicite BOUTONS_EN_COIN : `retirer-rta`,
-//     `modifier-defense`, et rien d'autre. Un autre bouton en coin n'y est
+//     posé par `src/` (rta/RtaCard.tsx, transmis par BoutonIcone et Bouton
+//     jusqu'au `<button>` positionné), avec une valeur de la liste explicite
+//     BOUTONS_EN_COIN : `retirer-rta`, et rien d'autre. Un autre bouton en coin n'y est
 //     pas : il se mesure comme les autres. Un repère retiré de `src/`, ou un
 //     nom retiré de la liste, rend ses signalements.
 //   · Sa carte : son bloc contenant, quel qu'il soit (ni `html`, ni `body`
@@ -658,7 +657,7 @@ export function mesurer(options: { detail: boolean }): Mesure {
   // pas `couronne`, qui n'est pas posée sur le portrait.
   const PASTILLES_RECONNUES = new Set(['element', 'lead', 'exemplaires']);
   // Bouton en coin (tête) : la liste explicite de ses membres.
-  const BOUTONS_EN_COIN = new Set(['retirer-rta', 'modifier-defense']);
+  const BOUTONS_EN_COIN = new Set(['retirer-rta']);
   // Rend le bloc de la pastille ou du bouton en coin (son bloc contenant :
   // le portrait, la carte), si son décalage droit déclaré négatif se
   // soustrait, et la largeur à figer pendant la relecture (`left` `auto`) ;

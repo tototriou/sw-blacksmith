@@ -15,6 +15,7 @@ import {
   trouverCorrespondances,
 } from '../src/lib/recoFusion';
 import { encodeRecosJson, SOURCE_MAX, validateRecosImport } from '../src/lib/recoShare';
+import { runageContre } from '../src/lib/recoRunage';
 import type { Monster, Reco, RecoCounter, RecoDeck, RecoPayload, RecoSlot } from '../src/types';
 import { egal, ok, titre } from './outils';
 import { connusReels, monstreExemple } from './reco-defenses.test';
@@ -136,6 +137,16 @@ export function testRecoFusionDecks() {
   egal(fusionnerReco({ ...existante, source: 'outil:ancienne' }, entrante, fictifs).reco.source, 'outil:ancienne', 'une source existante n\'est jamais remplacée');
   const vide = fusionnerReco(reco({ decks: [deck([null, null, null])] }), payload({ decks: [deck([1, 2, 3])] }), fictifs).reco;
   egal(vide.decks.map((d) => d.slots[0].com2usId), [1], 'une recommandation réduite à son deck vide : les decks reçus le remplacent');
+
+  // Un runage par défense : la défense reçue garde le runage de l'AUTEUR contre elle,
+  // réexprimé sur la base de MON deck.
+  const mien = reco({ decks: [deck([1, 2, 3], [def([50, 51, 52])], '', { spd: 250 })] });
+  const ajustee = { ...def([60, 61, 62]), ajustements: [{ com2usId: 1, stats: { acc: 85 } }] };
+  const sienne = payload({ decks: [deck([1, 2, 3], [ajustee, def([63, 64, 65])], '', { spd: 200 })] });
+  const fusion = fusionnerReco(mien, sienne, fictifs).reco.decks[0];
+  egal(runageContre(fusion, fusion.counters[1])[0].stats, { spd: 200, acc: 85 }, 'sa défense ajustée : exactement le runage de l’auteur contre elle');
+  egal(runageContre(fusion, fusion.counters[2])[0].stats, { spd: 200 }, 'sa défense sans ajustement : la base de l’auteur, pas la mienne');
+  egal(runageContre(fusion, fusion.counters[0])[0].stats, { spd: 250 }, 'ma défense : ma base, inchangée');
 }
 
 // Les exemples de la règle, sur les vrais monstres de public/data/monsters.json.

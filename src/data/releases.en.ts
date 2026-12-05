@@ -9,6 +9,32 @@ import type { Release } from './releases';
 
 export const RELEASES_EN: Release[] = [
   {
+    version: '2.7.0',
+    date: '2026-12-05',
+    title: 'Siege live and on Discord, runes per defense',
+    highlights: [
+      'Siege: the Map tab follows the siege live or replays it, and sieges are shared on Discord.',
+      'Siege: a member’s report, a note under each attack, posted on Discord.',
+      'Recommendations: runes per targeted defense, and whatever clutters can be hidden.',
+    ],
+    changes: [
+      { kind: 'feat', scope: 'Siege', text: 'Statistics: the “Map” tab follows the siege live, or replays it: scores, towers, log, defenses.' },
+      { kind: 'feat', scope: 'Siege', text: 'Statistics: with the siege map open in game, battles come in live, without reopening the log.' },
+      { kind: 'feat', scope: 'Siege', text: 'Statistics: each member\'s remaining attacks update live.' },
+      { kind: 'fix', scope: 'Siege', text: 'Statistics: in three-guild sieges, every tower has its number from the in-game map.' },
+      { kind: 'fix', scope: 'Siege', text: 'Statistics: a tower takes the color of the guild holding it, and guilds their in-game color.' },
+      { kind: 'feat', scope: 'SW Exporter', text: 'Change a siege or arena offense, an RTA build or an RTA favorite in the game: its page follows at once. Download the plugin again.' },
+      { kind: 'fix', scope: 'SW Exporter', text: 'A new export of the followed account updates RTA prep, Siege and Arena; your ranking, leads and ticks stay.' },
+      { kind: 'feat', scope: 'Recommendations', text: 'An instruction gives a deck’s turn order, with no speed to reach.' },
+      { kind: 'feat', scope: 'Recommendations', text: 'A conflict with a channel is settled as soon as it is detected; with no choice to make, it merges on its own.' },
+      { kind: 'feat', scope: 'Siege', text: 'Statistics: write a member’s report, a note under each attack, and post it on Discord.' },
+      { kind: 'feat', scope: 'Siege', text: 'Statistics: post your sieges to a Discord channel from the desktop app; without the plugin, find them on the website.' },
+      { kind: 'feat', scope: 'Recommendations', text: 'Runes per targeted defense: each defense only adjusts what differs from the base.' },
+      { kind: 'feat', scope: 'Recommendations', text: '“Check against my account”: a deck is playable if one of its rune setups is met.' },
+      { kind: 'feat', scope: 'Recommendations', text: 'Hide a recommendation, a channel or a whole server; “Hidden” shows them again.' },
+    ],
+  },
+  {
     version: '2.6.0',
     date: '2026-11-29',
     title: 'Simpler recommendations, account goals and the Cendre theme',

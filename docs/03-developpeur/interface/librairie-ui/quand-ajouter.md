@@ -21,6 +21,8 @@ librairie —
 - **Sauf ce qui n'est pas un contrôle** : un `<input type="file">` masqué, qui
   n'est jamais dessiné — c'est un déclencheur technique, pas un bouton. C'est le
   dernier élément natif de la page RTA.
+- **La frise d'un siège** (`SiegeFrise`) : un `<input type="range">` sous un dessin qui porte les
+  prises de tours. Un seul usage.
 - **Les cases de la palette de couleurs** : un aplat sans contenu ni libellé, dont
   le marqueur est un anneau et non une teinte. Un seul usage.
 - **Les entrées de la barre latérale** : ce sont des liens de NAVIGATION, pas des

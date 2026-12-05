@@ -25,6 +25,13 @@
 // attaques jouées, et la page confirme l'avoir appliquée
 // (`bureau:swex-dimension-lue`).
 //
+// Les ÉQUIPES : un deck changé en jeu n'est dans l'export qu'à la connexion
+// suivante. Le plugin les tient (`compte.live.jsonl`) : à chaque changement, le
+// compte du fichier live part à la page sous la forme d'un export
+// (`bureau:swex-equipes`, bureau/swexEquipes.ts), interrupteur « Direct » coupé
+// ou non. Elle actualise ses pages (prépa RTA, siège, arène), « Mon compte »
+// excepté, et le confirme (`bureau:swex-equipes-lues`).
+//
 // Le DIRECT : le plugin SWEX « SW Blacksmith Live » écrit le compte pendant
 // la partie (`SWBlacksmith/<nom>-<id>/compte.live.jsonl`). « Direct » activé
 // (page « Mon compte »), ses lignes partent à la page à mesure qu'elles
@@ -48,14 +55,14 @@
 import { app, BrowserWindow, dialog, ipcMain } from 'electron';
 import { FSWatcher, promises, readdirSync, readFileSync, statSync, watch, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { depuisLignesLive, versExport } from '../plugin-swex/source/etatDirect';
 import {
   aDonner,
   CHEMIN_PLUGIN_SERVI,
   dimensionADonner,
   DOSSIER_PLUGIN,
+  equipesADonner,
   ExportCompte,
-  exportsDuDossier,
+  exportASuivre, exportsDuDossier,
   liveAJour,
   lireNomExport,
   lireReglage,
@@ -65,6 +72,7 @@ import {
   StatutPlugin,
 } from './swexPur';
 import { cheminLive, enteteDuLive, heureExport, lireLive, LectureLive, lirePluginDe, pluginsInstalles } from './swexLive';
+import { cleEquipes, exportDuLive, suivreEquipes, SuiviEquipes } from './swexEquipes';
 import { CacheGuilde, lireSieges } from './swexGuilde';
 import { lireEtatCompte, listerEtatsCompte } from './swexHistorique';
 import { lireDimension } from './swexDimension';
@@ -140,6 +148,8 @@ export function brancherSwex(fenetre: BrowserWindow, racine: string, preuve?: Pr
   let surveillanceDirect: FSWatcher | null = null;
   let minuterieDirect: ReturnType<typeof setTimeout> | null = null;
   let fileDirect: Promise<unknown> = Promise.resolve();
+  // Les équipes du jeu : ce que le fichier live a déjà donné (bureau/swexEquipes.ts).
+  let suiviEquipes: SuiviEquipes | null = null;
   // Les sièges : l'archive de guilde déjà lue (bureau/swexGuilde.ts), et la
   // file de leurs lectures (une à la fois : le cache passe de l'une à l'autre).
   let cacheGuilde: CacheGuilde | null = null;
@@ -173,8 +183,19 @@ export function brancherSwex(fenetre: BrowserWindow, racine: string, preuve?: Pr
     }
   }
 
+  // Le pseudo a changé en jeu : l'export s'écrit sous un autre nom (`exportASuivre`).
+  function suivreRenommage() {
+    if (!reglage.fichier) return;
+    const fichier = exportASuivre(etat().exports, reglage.fichier);
+    if (fichier === reglage.fichier) return;
+    reglage = { ...reglage, fichier };
+    ecrire();
+    envoyer('bureau:swex-etat', etat());
+  }
+
   // Donne l'export suivi à la page, s'il y a lieu (`aDonner`).
   async function donner(pageIncomplete: boolean) {
+    suivreRenommage();
     const { dossier, fichier } = reglage;
     if (!pagePrete || !dossier || !fichier) return;
     const chemin = join(dossier, fichier);
@@ -285,6 +306,32 @@ export function brancherSwex(fenetre: BrowserWindow, racine: string, preuve?: Pr
     return suite.catch(() => null);
   }
 
+  // Donne à la page les équipes du jeu, si elles ont changé depuis les
+  // dernières appliquées. Dans la file du direct : le même fichier, une lecture
+  // à la fois.
+  // ⚠️ **Jamais avant l'import complet qui suit un choix** (`complet`) : la
+  // page porte encore l'autre compte. Elle les reçoit une fois l'export
+  // appliqué (`bureau:swex-lu`).
+  function donnerEquipes(pageIncomplete = false) {
+    fileDirect = fileDirect
+      .then(async () => {
+        if (!pagePrete || complet) return;
+        const { chemin } = await calculerDirect();
+        if (!chemin) {
+          suiviEquipes = null;
+          return;
+        }
+        suiviEquipes = await suivreEquipes(chemin, suiviEquipes);
+        const cle = cleEquipes(suiviEquipes);
+        if (cle === null || !equipesADonner(cle, reglage.equipesLues, pageIncomplete)) return;
+        const compte = await exportDuLive(chemin);
+        if (compte) envoyer('bureau:swex-equipes', { texte: compte.texte, cle });
+      })
+      .catch(() => {
+        suiviEquipes = null; // réécrit à l'instant : le prochain changement relira tout
+      });
+  }
+
   // Les sièges de l'invocateur suivi (`null` sans dossier du plugin pour lui).
   // Lus à la demande de la page : la sous-section Statistiques les redemande
   // quand ils changent (`bureau:swex-sieges-changes`).
@@ -343,7 +390,10 @@ export function brancherSwex(fenetre: BrowserWindow, racine: string, preuve?: Pr
     try {
       surveillanceDirect = watch(join(reglage.dossier, DOSSIER_PLUGIN), { recursive: true }, (_type, nom) => {
         if (minuterieDirect) clearTimeout(minuterieDirect);
-        minuterieDirect = setTimeout(() => void suivreDirect(false), ATTENTE_DIRECT);
+        minuterieDirect = setTimeout(() => {
+          void suivreDirect(false);
+          donnerEquipes();
+        }, ATTENTE_DIRECT);
         // Un fichier de guilde (ou un nom inconnu) : les sièges ont pu changer ;
         // celui de l'arène dimensionnelle : sa saison ; l'archive du compte :
         // l'historique.
@@ -380,6 +430,7 @@ export function brancherSwex(fenetre: BrowserWindow, racine: string, preuve?: Pr
       void donner(false);
       void donnerDimension();
       void suivreDirect(true);
+      donnerEquipes();
     }, RELANCE);
   }
 
@@ -448,7 +499,7 @@ export function brancherSwex(fenetre: BrowserWindow, racine: string, preuve?: Pr
       if (r.canceled || !r.filePaths[0]) return etat();
       dossier = r.filePaths[0];
     }
-    reglage = { dossier, fichier: null, dernierLu: null, dimensionLue: null, direct: reglage.direct };
+    reglage = { dossier, fichier: null, dernierLu: null, dimensionLue: null, equipesLues: null, direct: reglage.direct };
     // Un seul invocateur dans le dossier : c'est lui.
     const seul = etat().exports;
     if (seul.length === 1) reglage.fichier = seul[0].fichier;
@@ -467,7 +518,7 @@ export function brancherSwex(fenetre: BrowserWindow, racine: string, preuve?: Pr
     if (!deLaPage(e)) return null;
     // Seulement un export de CE dossier : jamais un chemin venu de la page.
     if (typeof fichier !== 'string' || !etat().exports.some((x) => x.fichier === fichier)) return etat();
-    reglage = { ...reglage, fichier, dernierLu: null, dimensionLue: null };
+    reglage = { ...reglage, fichier, dernierLu: null, dimensionLue: null, equipesLues: null };
     complet = true;
     ecrire();
     void donner(false);
@@ -486,7 +537,7 @@ export function brancherSwex(fenetre: BrowserWindow, racine: string, preuve?: Pr
   ipcMain.handle('bureau:swex-aucun-invocateur', (e) => {
     if (!deLaPage(e)) return null;
     if (reglage.fichier === null) return etat();
-    reglage = { ...reglage, fichier: null, dernierLu: null, dimensionLue: null };
+    reglage = { ...reglage, fichier: null, dernierLu: null, dimensionLue: null, equipesLues: null };
     complet = false;
     ecrire();
     historiqueChange();
@@ -495,7 +546,7 @@ export function brancherSwex(fenetre: BrowserWindow, racine: string, preuve?: Pr
 
   ipcMain.handle('bureau:swex-oublier', (e) => {
     if (!deLaPage(e)) return null;
-    reglage = { dossier: null, fichier: null, dernierLu: null, dimensionLue: null, direct: reglage.direct };
+    reglage = { dossier: null, fichier: null, dernierLu: null, dimensionLue: null, equipesLues: null, direct: reglage.direct };
     complet = false;
     ecrire();
     surveiller();
@@ -524,14 +575,14 @@ export function brancherSwex(fenetre: BrowserWindow, racine: string, preuve?: Pr
     const { chemin } = await calculerDirect();
     if (!chemin || !reglage.dossier || !reglage.fichier) return null;
     try {
-      const compte = depuisLignesLive((await promises.readFile(chemin, 'utf8')).split('\n'));
+      const compte = await exportDuLive(chemin);
       if (!compte) return null;
       const exporte = await promises.stat(join(reglage.dossier, reglage.fichier)).then((s) => s.mtimeMs, () => null);
       if (exporte !== null && (reglage.dernierLu === null || exporte > reglage.dernierLu)) {
         reglage = { ...reglage, dernierLu: exporte };
         ecrire();
       }
-      return { texte: JSON.stringify(versExport(compte)), t: compte.tvalue };
+      return compte;
     } catch {
       return null;
     }
@@ -558,7 +609,8 @@ export function brancherSwex(fenetre: BrowserWindow, racine: string, preuve?: Pr
   ipcMain.on('bureau:swex-pret', (e, pageIncomplete: unknown, pageSansDimension: unknown) => {
     if (!deLaPage(e)) return;
     pagePrete = true;
-    void donner(pageIncomplete === true);
+    // Les équipes APRÈS l'export : il est d'avant elles.
+    void donner(pageIncomplete === true).then(() => donnerEquipes(pageIncomplete === true));
     void donnerDimension(pageSansDimension === true);
     void suivreDirect(true);
   });
@@ -571,12 +623,21 @@ export function brancherSwex(fenetre: BrowserWindow, racine: string, preuve?: Pr
     ecrire();
   });
 
+  // La page a APPLIQUÉ les équipes de cette clé.
+  ipcMain.on('bureau:swex-equipes-lues', (e, cle: unknown) => {
+    if (!deLaPage(e) || typeof cle !== 'string') return;
+    reglage = { ...reglage, equipesLues: cle };
+    ecrire();
+  });
+
   // La page a APPLIQUÉ l'export de cette date.
   ipcMain.on('bureau:swex-lu', (e, modifie: unknown) => {
     if (!deLaPage(e) || typeof modifie !== 'number' || !Number.isFinite(modifie)) return;
     reglage = { ...reglage, dernierLu: modifie };
     complet = false;
     ecrire();
+    // Ce que le jeu a changé depuis la connexion de cet export.
+    donnerEquipes();
     envoyer('bureau:swex-etat', etat());
   });
 

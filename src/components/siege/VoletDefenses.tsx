@@ -21,7 +21,8 @@ import type { UseRecoState } from '../../hooks/useSiegeRecos';
 import type { RecoMatch } from '../../lib/recoMatch';
 import type { RecoHit, TriRecherche } from '../../lib/recoSearch';
 import { cleEquipe, cleOffense, defensesDesRecos, ordonnerOffenses, type OffenseDesRecos } from '../../lib/recoDefenses';
-import { decksModifies } from '../../lib/recoModifies';
+import { decksModifies, defensesModifiees } from '../../lib/recoModifies';
+import { runageContre } from '../../lib/recoRunage';
 import { DECKS_PAR_PAGE, DEFENSES_PAR_PAGE, pageBornee, pageDeLaPosition, tranche } from '../../lib/pagesRecos';
 import { contenuDeck, memeContenu, type ContenuDeck } from '../../lib/annulerEdition';
 import type { EtatAffiche } from '../../lib/provenancesRecos';
@@ -30,7 +31,7 @@ import { Bouton, BoutonIcone, Flottant, Segmented, ZoneCliquable } from '../../u
 import type { ElementMenu } from '../../ui';
 import { PastilleEtat } from './discord/Provenances';
 import { EtoilesFiabilite } from './EtoilesFiabilite';
-import { BarrePages, DeckBlock, MenuReco, MiniMonster, actionsMenuReco, defenseLabel, type OffenseChoice } from './RecoCard';
+import { BarrePages, DeckBlock, MenuReco, MiniMonster, actionsMenuReco, defenseLabel, type MasquageReco, type OffenseChoice } from './RecoCard';
 import AjoutCounter, { type EquipeChoix } from './AjoutCounter';
 
 // La provenance « sans défense visée » : les decks qui n'en visent aucune
@@ -44,6 +45,7 @@ export interface ActionsRecoVolet {
   onSupprimer: () => void;
   onDetacher?: () => void;
   publierDans?: { raison: string | null; onClick: () => void };
+  masquage?: MasquageReco;
 }
 
 interface Props {
@@ -114,6 +116,15 @@ export default function VoletDefenses({
   // ── L'offense ouverte, l'offense en édition ─────────────────────────────
   const [ouverts, setOuverts] = useState<Set<string>>(new Set());
   const [edition, setEdition] = useState<{ cle: string; recoId: string; deckIndex: number; avant: ContenuDeck } | null>(null);
+  // ⚠️ Une version reçue, fusionnée ou publiée remplace les decks de la recommandation :
+  // l'édition mémorisée ne désigne plus le même.
+  const versionEditee = edition ? recoDe.get(edition.recoId)?.reco.lien?.base.messageId : undefined;
+  const versionAvant = useRef<{ cle: string | undefined; version: string | undefined }>({ cle: undefined, version: undefined });
+  useEffect(() => {
+    const meme = versionAvant.current.cle === edition?.cle;
+    if (meme && versionAvant.current.version !== versionEditee) setEdition(null);
+    versionAvant.current = { cle: edition?.cle, version: versionEditee };
+  }, [edition?.cle, versionEditee]);
   const basculer = (cle: string) => setOuverts((s) => {
     const n = new Set(s);
     if (!n.delete(cle)) n.add(cle);
@@ -278,7 +289,9 @@ export default function VoletDefenses({
         <DeckBlock
           key={cle}
           raisonExportOptimizer={raisonExportDe(deck)}
-          onExporterOptimizer={() => onExporterDeckOptimizer(deck)}
+          // Depuis une défense : le runage contre elle (décision de l'utilisateur) ; sans
+          // défense visée, la base.
+          onExporterOptimizer={() => onExporterDeckOptimizer(o.counterIndex >= 0 ? { ...deck, slots: runageContre(deck, deck.counters[o.counterIndex]) } : deck)}
           reco={reco}
           deck={deck}
           deckIndex={o.deckIndex}
@@ -304,7 +317,9 @@ export default function VoletDefenses({
           hit={o.counterIndex >= 0 ? { deckIndex: o.deckIndex, slots: [], counters: [o.counterIndex] } : null}
           recos={recos}
           onSupprime={() => setEdition(null)}
-          modifie={decksModifies(reco).has(o.deckIndex)}
+          // ⚠️ Par paire offense × défense : seule la défense changée est « modifiée »,
+          // pas toutes celles du deck. « Sans défense visée » : le deck.
+          modifie={o.counterIndex >= 0 ? defensesModifiees(reco, o.deckIndex).has(o.counterIndex) : decksModifies(reco).has(o.deckIndex)}
         />
     );
   };
@@ -344,7 +359,7 @@ export default function VoletDefenses({
         <MenuReco
           libelle={cr.plusActions}
           grand
-          elements={actionsMenuReco({ cr, td: textes.recosDiscord, onExport: a.onExporter, onDetacher: a.onDetacher, onSupprimer: a.onSupprimer, avant })}
+          elements={actionsMenuReco({ cr, td: textes.recosDiscord, onExport: a.onExporter, onDetacher: a.onDetacher, onSupprimer: a.onSupprimer, masquage: a.masquage, avant })}
         />
       </div>
     );

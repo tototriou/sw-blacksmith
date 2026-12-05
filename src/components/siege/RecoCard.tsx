@@ -15,10 +15,10 @@ import {
   ChevronDown,
   Undo2,
   MoreHorizontal,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
-// L'épée de la section Offense, à la place des deux épées de lucide :
-// « Fort contre ».
-import { IconeOffense, IconeOptimizer } from '../IconesAtelier';
+import { IconeOptimizer } from '../IconesAtelier';
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ARTIFACT_KINDS,
@@ -36,11 +36,13 @@ import {
   RUNE_SETS,
   SiegeTeam,
 } from '../../types';
-import { DeckMatch, FaultCause, RecoMatch, SlotMatch, deckFaults, fmtStat, slotFaults } from '../../lib/recoMatch';
+import { DeckMatch, FaultCause, RecoMatch, SlotMatch, deckFaults, fmtStat, matchDuRunage, slotFaults } from '../../lib/recoMatch';
+import { marquesAjustement, runageContre } from '../../lib/recoRunage';
+import { useGestesRunage } from '../../hooks/useGestesDeck';
 import { DeckHit, RecoHit } from '../../lib/recoSearch';
 import { fiabiliteValide, parFiabilite } from '../../lib/recoDefenses';
 import { decksModifies } from '../../lib/recoModifies';
-import { Bouton, BoutonIcone, Champ, Flottant, Menu, Selecteur, ZoneCliquable, useNotifier } from '../../ui';
+import { Bouton, BoutonIcone, Champ, Menu, Onglets, Segmented, Selecteur, ZoneCliquable, ZoneTexte, useNotifier } from '../../ui';
 import type { ElementMenu } from '../../ui';
 import { NOTE_MAX, DECK_NOTE_MAX, COUNTER_NOTE_MAX } from '../../lib/recoShare';
 import AjoutCounter, { type EquipeChoix } from './AjoutCounter';
@@ -63,6 +65,8 @@ import {
   INTANGIBLE_SET,
   MAX_SET_PIECES,
 } from '../../lib/effects';
+import { TOURS, ordreDeTour } from '../../lib/recoOrdre';
+import type { GestesDeck } from '../../hooks/useGestesDeck';
 import { UseRecoState } from '../../hooks/useSiegeRecos';
 import { useTraduction } from '../../hooks/useLangue';
 import type { EtatAffiche } from '../../lib/provenancesRecos';
@@ -171,6 +175,8 @@ interface Props {
   onDetacher?: () => void;
   publierDans?: { raison: string | null; onClick: () => void };
   sousBandeau?: boolean;
+  // « Masquer » / « Afficher » dans le ⋯ (lib/recosMasquees.ts).
+  masquage?: MasquageReco;
 }
 
 // Carte d'une recommandation — ⚠️ **NEUTRE, quel que soit le résultat de
@@ -208,6 +214,7 @@ export default function RecoCard({
   onDetacher,
   publierDans,
   sousBandeau = false,
+  masquage,
 }: Props) {
   const textes = useTraduction();
   const cr = textes.carteReco;
@@ -279,6 +286,18 @@ export default function RecoCard({
     setAvantDeck(d && editingDeck != null ? { index: editingDeck, contenu: contenuDeck(d) } : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editingDeck]);
+
+  // ⚠️ Une version reçue, fusionnée ou publiée remplace les decks : ce qu'on avait mémorisé
+  // ne désigne plus les mêmes, « Annuler » y recopierait le contenu d'un autre.
+  const version = reco.lien?.base.messageId;
+  const versionAvant = useRef(version);
+  useEffect(() => {
+    if (versionAvant.current === version) return;
+    versionAvant.current = version;
+    setEditingDeck(null);
+    setAvantReco(editing ? metaReco(reco) : null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [version]);
 
   const deckEnCours = avantDeck ? reco.decks[avantDeck.index] : undefined;
   const deckModifie = !!avantDeck && !!deckEnCours && !memeContenu(contenuDeck(deckEnCours), avantDeck.contenu);
@@ -561,7 +580,7 @@ export default function RecoCard({
                 le pouce à côté du crayon. */}
             <MenuReco
               libelle={cr.plusActions}
-              elements={actionsMenuReco({ cr, td, onExport: () => onExport(reco), onDetacher, onSupprimer: supprimerReco })}
+              elements={actionsMenuReco({ cr, td, onExport: () => onExport(reco), onDetacher, onSupprimer: supprimerReco, masquage })}
             />
           </div>
         </div>
@@ -839,16 +858,23 @@ export function BilanMini({ match }: { match: RecoMatch }) {
 // Les gestes rares d'une recommandation, derrière son ⋯ : sur sa carte (vue
 // Decks) comme sur son bandeau dans le volet Défenses. `avant` : ce que le
 // volet y ajoute (Publier dans…, Éditer), en tête.
-export function actionsMenuReco({ cr, td, onExport, onDetacher, onSupprimer, avant = [] }: {
+export function actionsMenuReco({ cr, td, onExport, onDetacher, onSupprimer, masquage, avant = [] }: {
   cr: Dictionnaire['carteReco'];
   td: Dictionnaire['recosDiscord'];
   onExport: () => void;
   onDetacher?: () => void;
   onSupprimer: () => void;
+  // Masquer la recommandation, ou la réafficher depuis « Masquées » (lib/recosMasquees.ts).
+  masquage?: MasquageReco;
   avant?: ElementMenu[];
 }): ElementMenu[] {
   return [
     ...avant,
+    ...(masquage
+      ? [masquage.masquee
+          ? { cle: 'afficher', libelle: cr.afficherReco, title: cr.afficherRecoAide, icone: <Eye size={14} />, onClick: masquage.basculer }
+          : { cle: 'masquer', libelle: cr.masquerReco, title: cr.masquerRecoAide, icone: <EyeOff size={14} />, onClick: masquage.basculer }]
+      : []),
     { cle: 'exporter', libelle: cr.exporter, title: cr.exporterAide, icone: <Upload size={14} />, onClick: onExport },
     // Une recommandation LIÉE ne se supprime pas : elle se détache de son
     // salon, pour ce membre seul (un dialogue le dit) — rien n'est perdu, d'où
@@ -858,6 +884,9 @@ export function actionsMenuReco({ cr, td, onExport, onDetacher, onSupprimer, ava
       : { cle: 'supprimer', libelle: cr.supprimer, icone: <Trash2 size={14} />, danger: true, onClick: onSupprimer },
   ];
 }
+
+// Masquer une recommandation : est-elle masquée, et le geste qui bascule.
+export interface MasquageReco { masquee: boolean; basculer: () => void }
 
 // Le ⋯ : le bouton d'icône de la page (28 px à la souris), pas le « ⋯ » des
 // en-têtes d'écran, plus haut.
@@ -1126,7 +1155,12 @@ const VERDICT_DE: Record<string, VerdictKey | null> = {
 // ouvert. Elle n'était lisible que dans la liste du bilan.
 function causeVerdict(dm: DeckMatch, t: Dictionnaire, byCom2us: Map<number, Monster>, deck: RecoDeck): string {
   const cr = t.carteReco;
-  if (dm.status === 'ok') return dm.team ? cr.jouableAvec(libelleSource(dm.team, cr.sources)) : cr.jouable;
+  if (dm.status === 'ok') {
+    const jouable = dm.team ? cr.jouableAvec(libelleSource(dm.team, cr.sources)) : cr.jouable;
+    // La base ne passe pas, le runage d'une défense visée si : on dit laquelle.
+    const contre = dm.runagesOk.includes(null) ? null : dm.runagesOk[0];
+    return contre ? `${jouable} · ${cr.jouableContre(defenseLabel(contre.monsters, byCom2us))}` : jouable;
+  }
   if (dm.status === 'nodeck') return cr.probleme.aComposerCourt;
   if (dm.status === 'missing') {
     const absents = deck.slots.flatMap((s, i) => (dm.slots[i]?.status === 'absent'
@@ -1530,7 +1564,10 @@ export function DeckBlock({
               const m = sl.com2usId != null ? monsterByCom2us.get(sl.com2usId) ?? null : null;
               return (
                 <span key={i} className="flex flex-none items-center pr-1" title={m?.name ?? sl.name ?? undefined}>
-                  <MiniMonster monster={m} fallback={sl.name} size={34} lead={i === 0 ? leaderLead : null} />
+                  <span className="relative flex">
+                    <MiniMonster monster={m} fallback={sl.name} size={34} lead={i === 0 ? leaderLead : null} />
+                    {sl.tour !== undefined && <PastilleTour tour={sl.tour} />}
+                  </span>
                 </span>
               );
             })}
@@ -1605,6 +1642,8 @@ export function DeckBlock({
             editing={editing}
             hit={hit}
             recos={recos}
+            // Vue Défenses : le runage contre la défense regardée, d'emblée.
+            runageDepart={contre?.vise ? contre.counterIndex : null}
           />
         </div>
       )}
@@ -1627,6 +1666,26 @@ export function TagModifie() {
     >
       <span className="h-1.5 w-1.5 flex-none rounded-full bg-warn" aria-hidden />
       {cr.modifie}
+    </span>
+  );
+}
+
+// La hauteur des libellés des onglets « Runage » : celle d'un portrait de 20 px et de ses
+// pastilles (élément, lead), pour le texte « Base » comme pour les portraits.
+const HAUTEUR_ONGLET_RUNAGE = 'h-6';
+
+// « ajusté » : cette partie du runage diffère de la base contre la défense montrée
+// (un runage par défense). Une pastille d'accent, distincte du « Modifié » (warn),
+// qui parle de publication. `detail` : ce qui est ajusté (les stats), en infobulle.
+export function MarqueAjuste({ detail }: { detail?: string }) {
+  const tr = useTraduction().carteReco.choixRunage;
+  return (
+    <span
+      title={detail ? `${tr.ajusteAide} · ${detail}` : tr.ajusteAide}
+      className="inline-flex flex-none items-center gap-1 whitespace-nowrap rounded-full bg-accent-soft px-1.5 text-micro font-semibold normal-case tracking-normal text-accent"
+      data-ajuste
+    >
+      {tr.ajuste}
     </span>
   );
 }
@@ -1677,7 +1736,7 @@ export function ActionsDeck({ editing, annulable, onAnnuler, onSupprimer, raison
 // (`@container`), pas de l'écran : le deck ouvert vit dans un volet dont la
 // largeur dépend de l'écran, de la barre latérale et de la colonne des
 // provenances. Trois fiches de 140 px y débordaient.
-export function DetailDeck({ reco, deck, deckIndex, monsters, monsterByCom2us, match, editing, hit, recos }: {
+export function DetailDeck({ reco, deck, deckIndex, monsters, monsterByCom2us, match, editing, hit, recos, runageDepart = null }: {
   reco: Reco;
   deck: RecoDeck;
   deckIndex: number;
@@ -1686,7 +1745,9 @@ export function DetailDeck({ reco, deck, deckIndex, monsters, monsterByCom2us, m
   match: DeckMatch | null;
   editing: boolean;
   hit: DeckHit | null;
-  recos: UseRecoState;
+  recos: GestesDeck;
+  // L'onglet de runage à l'ouverture : une défense visée (son index), ou la base.
+  runageDepart?: number | null;
 }) {
   const textes = useTraduction();
   const cr = textes.carteReco;
@@ -1707,6 +1768,18 @@ export function DetailDeck({ reco, deck, deckIndex, monsters, monsterByCom2us, m
   // Lead de VITESSE du deck (slot 0), pour le raccourci « Rapide / Lent » de la
   // saisie : la VIT de fiche qui tombe sur un tick dépend du lead.
   const leadVitesse = speedLeadOf(leaderId != null ? monsterByCom2us.get(leaderId) : null);
+
+  // ⚠️ **Le runage montré — et édité — suit l'onglet choisi** (décision de
+  // l'utilisateur) : « Base », ou une défense visée, dont on voit le runage fusionné
+  // (lib/recoRunage.ts). Les gestes de runage vont alors dans ses ajustements ; les
+  // monstres, les défenses et les consignes restent ceux du deck.
+  const tr = cr.choixRunage;
+  const [runage, setRunage] = useState<number | null>(runageDepart);
+  const choisie = runage !== null && runage < deck.counters.length ? runage : null;
+  const contre = choisie !== null ? deck.counters[choisie] : null;
+  const gestes = useGestesRunage(recos, choisie);
+  const slotsMontres = useMemo(() => runageContre(deck, contre), [deck, contre]);
+  const matchMontre = match ? matchDuRunage(match, contre) : null;
   return (
     <div className="@container">
       {/* Consignes propres à ce deck */}
@@ -1725,10 +1798,31 @@ export function DetailDeck({ reco, deck, deckIndex, monsters, monsterByCom2us, m
         deck.note && <NoteBlock text={deck.note} label={cr.consignesDeck} compact />
       )}
 
+      {/* Les défenses visées, EN ONGLETS au-dessus des monstres qu'ils coiffent (décision
+          de l'utilisateur : plus de bloc « Fort contre » en bas, qui les redisait). */}
+      <RangeeRunage
+        deck={deck}
+        reco={reco}
+        deckIndex={deckIndex}
+        monsters={monsters}
+        monsterByCom2us={monsterByCom2us}
+        recos={recos}
+        // Retenu par « Modifiés » : rien n'a été cherché, rien à surligner.
+        hitCounters={hit && !hit.filtre ? hit.counters : []}
+        choisie={choisie}
+        onChoisir={setRunage}
+      />
+      {/* Hauteur réservée : l'aide de l'édition contre une défense ne décale pas les monstres. */}
+      {editing && deck.counters.length > 0 && <p className="-mt-1 mb-2 min-h-[1.25rem] text-micro text-ink-dim">{contre ? tr.editionContre : tr.baseAide}</p>}
+
+      {!editing && <OrdreDeTour deck={{ ...deck, slots: slotsMontres }} monsterByCom2us={monsterByCom2us} />}
+
       <div className="grid grid-cols-1 gap-2.5 @2xl:grid-cols-3">
-        {deck.slots.map((slot, idx) => {
+        {slotsMontres.map((slot, idx) => {
           const monster = slot.com2usId != null ? monsterByCom2us.get(slot.com2usId) ?? null : null;
-          const sm = match?.slots[idx] ?? null;
+          const sm = matchMontre?.slots[idx] ?? null;
+          // Ce qui diffère de la base contre la défense choisie : marqué « ajusté ».
+          const marques = contre ? marquesAjustement(deck.slots[idx], contre) : null;
           return (
             <div
               key={idx}
@@ -1816,20 +1910,30 @@ export function DetailDeck({ reco, deck, deckIndex, monsters, monsterByCom2us, m
                     )}
                   </div>
 
+                  {editing && (
+                    <ChoixTour tour={slot.tour} onChange={(t) => gestes.setSlotTour(reco.id, deckIndex, idx, t)} />
+                  )}
+                  {!editing && marques?.tour && <MarqueAjuste />}
+
                   {/* Sets de runes recommandés. ⚠️ Chaque partie de la fiche
                       porte son titre (Runes, Stats, Artéfacts) : un filet seul
                       ne disait pas ce qu'on lisait. */}
                   <div className="mt-2 pt-2 border-t border-border/50">
-                    {!editing && <span className="label mb-1 block">{cr.runage}</span>}
+                    {(!editing || marques?.sets) && (
+                      <span className="label mb-1 flex items-center gap-1.5">
+                        {!editing && cr.runage}
+                        {marques?.sets && <MarqueAjuste />}
+                      </span>
+                    )}
                     {editing ? (
                       <SetEditor
                         options={slot.setOptions}
-                        onAdd={(opt, k) => recos.addSlotSet(reco.id, deckIndex, idx, opt, k)}
+                        onAdd={(opt, k) => gestes.addSlotSet(reco.id, deckIndex, idx, opt, k)}
                         onRemove={(opt, pos) =>
-                          recos.removeSlotSet(reco.id, deckIndex, idx, opt, pos)
+                          gestes.removeSlotSet(reco.id, deckIndex, idx, opt, pos)
                         }
-                        onAddOption={() => recos.addSetOption(reco.id, deckIndex, idx)}
-                        onRemoveOption={(opt) => recos.removeSetOption(reco.id, deckIndex, idx, opt)}
+                        onAddOption={() => gestes.addSetOption(reco.id, deckIndex, idx)}
+                        onRemoveOption={(opt) => gestes.removeSetOption(reco.id, deckIndex, idx, opt)}
                       />
                     ) : (
                       <SetList options={slot.setOptions} sm={sm} />
@@ -1838,14 +1942,19 @@ export function DetailDeck({ reco, deck, deckIndex, monsters, monsterByCom2us, m
 
                   {/* Stats recommandées */}
                   <div className="mt-2 pt-2 border-t border-border/50">
-                    <span className="label mb-1 block">{cr.stats}</span>
+                    <span className="label mb-1 flex items-center gap-1.5">
+                      {cr.stats}
+                      {marques && marques.stats.size > 0 && (
+                        <MarqueAjuste detail={[...marques.stats].map((k) => textes.jeu.stats[k] ?? k).join(', ')} />
+                      )}
+                    </span>
                     {editing ? (
                       <StatEditor
                         slot={slot}
                         monster={monster}
                         lead={monster ? siegeLeadFor(leadVitesse, monster.element) : 0}
                         onSet={(key, total) =>
-                          recos.setSlotStat(reco.id, deckIndex, idx, key, total)
+                          gestes.setSlotStat(reco.id, deckIndex, idx, key, total)
                         }
                       />
                     ) : (
@@ -1865,19 +1974,21 @@ export function DetailDeck({ reco, deck, deckIndex, monsters, monsterByCom2us, m
                       ajouter. */}
                   {editing ? (
                     <div className="mt-2 pt-2 border-t border-border/50">
+                      {marques && marques.artifacts.size > 0 && <MarqueAjuste />}
                       <ArtifactEditor
                         artifacts={slot.artifacts}
                         onAdd={(kind, code) =>
-                          recos.addSlotArtifact(reco.id, deckIndex, idx, kind, code)
+                          gestes.addSlotArtifact(reco.id, deckIndex, idx, kind, code)
                         }
                         onRemove={(kind, code) =>
-                          recos.removeSlotArtifact(reco.id, deckIndex, idx, kind, code)
+                          gestes.removeSlotArtifact(reco.id, deckIndex, idx, kind, code)
                         }
                       />
                     </div>
                   ) : (
-                    ARTIFACT_KINDS.some(({ key }) => (slot.artifacts?.[key] ?? []).length > 0) && (
+                    (ARTIFACT_KINDS.some(({ key }) => (slot.artifacts?.[key] ?? []).length > 0) || (marques?.artifacts.size ?? 0) > 0) && (
                       <div className="mt-2 pt-2 border-t border-border/50">
+                        {marques && marques.artifacts.size > 0 && <MarqueAjuste />}
                         <ArtifactList artifacts={slot.artifacts} sm={sm} />
                       </div>
                     )
@@ -1889,18 +2000,63 @@ export function DetailDeck({ reco, deck, deckIndex, monsters, monsterByCom2us, m
         })}
       </div>
 
-      {/* Défenses adverses que ce deck bat. Sous les 3 monstres : c'est une
-          information sur le DECK ENTIER, pas sur un slot — et le deck garde sa
-          structure habituelle au-dessus. */}
-      <CounterBlock
-        deck={deck}
-        reco={reco}
-        deckIndex={deckIndex}
-        monsters={monsters}
-        monsterByCom2us={monsterByCom2us}
-        recos={recos}
-        // Retenu par « Modifiés » : rien n'a été cherché, rien à surligner.
-        hitCounters={hit && !hit.filtre ? hit.counters : []}
+    </div>
+  );
+}
+
+// Le rang d'un monstre dans l'ordre de tour, sur son portrait. En BAS à droite : le lead et
+// l'élément tiennent les coins du haut.
+function PastilleTour({ tour }: { tour: number }) {
+  const cr = useTraduction().carteReco;
+  return (
+    <span
+      title={cr.tour(tour)}
+      className="absolute -bottom-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full border border-border bg-panel2 px-0.5 font-mono text-micro font-bold text-ink"
+      data-pastille="tour"
+    >
+      {tour}
+    </span>
+  );
+}
+
+// L'ordre de tour d'un deck ouvert, en lecture : du premier à jouer au dernier. Rien si
+// l'auteur ne l'a pas dit. Comme une consigne, il ne porte aucun verdict.
+function OrdreDeTour({ deck, monsterByCom2us }: { deck: RecoDeck; monsterByCom2us: Map<number, Monster> }) {
+  const cr = useTraduction().carteReco;
+  const ordre = ordreDeTour(deck.slots);
+  if (!ordre.length) return null;
+  return (
+    <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1" data-ordre-tour>
+      <span className="label">{cr.ordreTour}</span>
+      <ol className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        {ordre.map(({ idx, tour }) => {
+          const slot = deck.slots[idx];
+          const m = slot.com2usId != null ? monsterByCom2us.get(slot.com2usId) ?? null : null;
+          return (
+            <li key={idx} className="flex min-w-0 items-center gap-1.5 text-xs text-ink">
+              <span className="font-mono font-bold tabular-nums">{tour}</span>
+              <MiniMonster monster={m} fallback={slot.name} size={24} />
+              <span className="truncate">{m?.name ?? slot.name}</span>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
+// Le choix du rang d'un monstre. ⚠️ Un rang déjà pris s'échange (`poserTour`) : jamais deux
+// monstres au même. Exporté pour les tests de rendu.
+export function ChoixTour({ tour, onChange }: { tour: number | undefined; onChange: (tour: number | null) => void }) {
+  const cr = useTraduction().carteReco;
+  return (
+    <div className="mt-2 border-t border-border/50 pt-2" role="group" aria-label={cr.ordreTour} data-choix-tour>
+      <span className="label mb-1 block">{cr.ordreTour}</span>
+      <Segmented<string>
+        size="lg"
+        value={String(tour ?? 0)}
+        onChange={(v) => onChange(v === '0' ? null : Number(v))}
+        options={[{ key: '0', label: '—', hint: cr.sansTour }, ...TOURS.map((t) => ({ key: String(t), label: String(t), hint: cr.tour(t) }))]}
       />
     </div>
   );
@@ -1915,7 +2071,12 @@ export function DetailDeck({ reco, deck, deckIndex, monsters, monsterByCom2us, m
 //
 // ⚠️ **En lecture, le bloc disparaît s'il est vide** : la plupart des decks n'en
 // portent aucune, et un intitulé suivi de rien se lit comme une donnée manquante.
-function CounterBlock({
+// Les défenses visées d'un deck, EN ONGLETS au-dessus de ses monstres (décision de
+// l'utilisateur : un seul endroit, plus de bloc « Fort contre » en bas qui les redisait) :
+// « Base », puis chaque défense, et « + Défense » au bout de la rangée. L'onglet choisi
+// donne le runage montré (DetailDeck) ; sous la rangée, la bande de la défense choisie
+// — sa fiabilité, sa précision, son crayon — ou son édition.
+function RangeeRunage({
   deck,
   reco,
   deckIndex,
@@ -1923,67 +2084,33 @@ function CounterBlock({
   monsterByCom2us,
   recos,
   hitCounters,
+  choisie,
+  onChoisir,
 }: {
   deck: RecoDeck;
   reco: Reco;
   deckIndex: number;
   monsters: Monster[];
   monsterByCom2us: Map<number, Monster>;
-  recos: UseRecoState;
+  recos: GestesDeck;
   // Index des défenses qui contiennent le monstre cherché.
   hitCounters: number[];
+  // L'onglet choisi : une défense (son index), ou la base (`null`).
+  choisie: number | null;
+  onChoisir: (ci: number | null) => void;
 }) {
   const cr = useTraduction().carteReco;
-  // ⚠️ Édition PAR DÉFENSE, et non pour le bloc entier.
-  //
-  // Le bloc n'a plus de bouton « Éditer » : noter la défense qu'on vient
-  // d'affronter est un geste DE PASSAGE, et le crayon ajoutait une étape
-  // (ouvrir le mode, ajouter, refermer) là où le geste réel est « + ». Le « + »
-  // ajoute donc directement une défense, et c'est ELLE qui s'ouvre en édition —
-  // les autres restent en lecture, en vignettes, à côté.
-  //
-  // `null` = aucune en édition. On n'en édite qu'une à la fois : on note une
+  const tr = cr.choixRunage;
+  // ⚠️ Édition PAR DÉFENSE : le « + » ajoute directement une défense, et c'est ELLE qui
+  // s'ouvre en édition. `null` = aucune ; une seule à la fois : on note une
   // composition, pas six.
   const [enEdition, setEnEdition] = useState<number | null>(null);
 
-  // Précision affichée : `null` = aucune. Une seule à la fois.
-  //
-  // ⚠️ **La note s'affiche en POPOVER**, ancré sur sa vignette. Un panneau posé
-  // dans le flux devait s'aligner sous une vignette qui, en `flex-wrap`, peut
-  // être n'importe où sur n'importe quelle ligne : le trait du cran et celui du
-  // panneau ne se rejoignaient pas, et le rattachement mentait. Un flottant naît
-  // de son ancre, il n'a rien à aligner. Il ne pousse rien non plus — la rangée
-  // de vignettes ne bouge plus quand on lit une note.
-  //
-  // ⚠️ **Aucune ouverture automatique à la recherche.** Une défense trouvée
-  // s'ouvrait d'office : sur une recherche qui remonte plusieurs défenses, cela
-  // dépliait des notes qu'on n'avait pas demandées, et le surlignage de la
-  // vignette suffit à dire laquelle répond. On ouvre si on veut lire.
-  const [noteOuverte, setNoteOuverte] = useState<number | null>(null);
-
-  // Un flottant se referme au clic extérieur et à Échap — même motif que le menu
-  // de réglages et les autres popovers de l'app (voir SettingsMenu.tsx).
-  const rangeeRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (noteOuverte == null) return;
-    const onDown = (e: MouseEvent) => {
-      if (rangeeRef.current && !rangeeRef.current.contains(e.target as Node)) setNoteOuverte(null);
-    };
-    const onEsc = (e: KeyboardEvent) => e.key === 'Escape' && setNoteOuverte(null);
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onEsc);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onEsc);
-    };
-  }, [noteOuverte]);
-
   // ⚠️ Les index se décalent à la suppression : une défense retirée laisserait
-  // l'édition (ou la note ouverte) pointer sur sa voisine, ou dans le vide.
+  // l'édition pointer sur sa voisine, ou dans le vide.
   const nbCounters = deck.counters.length;
   useEffect(() => {
     setEnEdition((cur) => (cur != null && cur >= nbCounters ? null : cur));
-    setNoteOuverte((cur) => (cur != null && cur >= nbCounters ? null : cur));
   }, [nbCounters]);
 
   const estVide = (ci: number) =>
@@ -2009,11 +2136,14 @@ function CounterBlock({
     // ⚠️ Si une défense est déjà ouverte et restée vide, on ne l'empile pas :
     // cliquer « + » deux fois de suite ne doit pas laisser une entrée vide
     // derrière soi. On la réutilise plutôt que d'en créer une seconde.
-    if (enEdition != null && estVide(enEdition)) return;
+    if (enEdition != null && estVide(enEdition)) {
+      onChoisir(enEdition);
+      return;
+    }
     recos.addCounter(reco.id, deckIndex);
-    // La nouvelle est ajoutée en fin de liste : elle s'ouvre en édition, sinon
-    // on aurait ajouté une vignette vide sans moyen de la remplir.
+    // La nouvelle est ajoutée en fin de liste : son onglet s'ouvre, en édition.
     setEnEdition(nbCounters);
+    onChoisir(nbCounters);
   };
 
   // ⚠️ **Une défense sans AUCUN monstre n'est pas conservée.** L'entrée est bien
@@ -2027,93 +2157,121 @@ function CounterBlock({
   // portraits qu'elle qualifie (« si le Chloe est en lead ») ne veut rien dire.
   // Ce sont les 3 monstres qui font la défense.
   const fermerEdition = (ci: number) => {
-    if (estVide(ci)) recos.removeCounter(reco.id, deckIndex, ci);
+    if (estVide(ci)) {
+      recos.removeCounter(reco.id, deckIndex, ci);
+      onChoisir(null);
+    }
     setEnEdition(null);
   };
 
-  // Passer d'une défense à une autre referme la précédente — et l'abandonne si
-  // elle est restée vide, exactement comme le bouton « Terminer ».
-  const basculerEdition = (ci: number) => {
-    if (enEdition === ci) {
-      fermerEdition(ci);
-      return;
-    }
-    if (enEdition != null && estVide(enEdition)) {
+  // Changer d'onglet referme l'édition en cours — et abandonne la défense si elle est
+  // restée vide, exactement comme « Terminer ».
+  const choisir = (ci: number | null) => {
+    if (enEdition != null && enEdition !== ci && estVide(enEdition)) {
       recos.removeCounter(reco.id, deckIndex, enEdition);
+      setEnEdition(null);
       // ⚠️ Retirer une entrée AVANT celle qu'on vise décale son index d'un cran.
-      setEnEdition(enEdition < ci ? ci - 1 : ci);
+      onChoisir(ci !== null && ci > enEdition ? ci - 1 : ci);
       return;
     }
-    setEnEdition(ci);
+    if (enEdition !== ci) setEnEdition(null);
+    onChoisir(ci);
   };
 
+  // Les onglets : les défenses qui ont un monstre, et celle qu'on est en train de
+  // composer (encore vide).
+  const montrees = deck.counters.flatMap((c, i) => (c.monsters.some((m) => m.com2usId != null) || i === enEdition ? [{ c, i }] : []));
+  const c = choisie !== null ? deck.counters[choisie] ?? null : null;
   return (
-    <div className="mt-2.5 pt-2.5 border-t border-border/50">
-      <div className="mb-1.5 flex items-center gap-1.5">
-        <IconeOffense size={13} className="text-ink-dim" />
-        <span className="label">{cr.colFortContre}</span>
-        {deck.counters.length > 1 && (
-          <span className="font-mono text-micro text-ink-dim">{deck.counters.length}</span>
-        )}
-      </div>
-
-      {/* ⚠️ Les défenses côte à côte, en `flex-wrap` : ce sont des vignettes de
-          3 portraits, empilées elles gaspillaient une ligne entière chacune
-          pour 90 px de contenu. On en voit maintenant plusieurs d'un coup, ce
-          qui est le point : reconnaître la composition qu'on affronte.
-          Celle EN ÉDITION reprend toute la largeur — elle porte alors 3
-          sélecteurs et un champ de texte —, d'où le `w-full` qu'elle se donne
-          elle-même dans la rangée. */}
-      <div ref={rangeeRef} className="flex flex-wrap items-start gap-1.5">
-        {deck.counters.map((counter, ci) => (
-          <CounterRow
-            key={ci}
-            counter={counter}
-            reco={reco}
-            deckIndex={deckIndex}
-            counterIndex={ci}
-            monsters={monsters}
-            monsterByCom2us={monsterByCom2us}
-            recos={recos}
-            editing={enEdition === ci}
-            onToggleEdit={() => basculerEdition(ci)}
-            trouve={hitCounters.includes(ci)}
-            noteOuverte={noteOuverte === ci}
-            onToggleNote={() => setNoteOuverte((cur) => (cur === ci ? null : ci))}
+    <div className="mb-2" data-choix-runage>
+      {/* ⚠️ « + Défense » HORS de la rangée qui défile au doigt : toujours atteignable,
+          au bout, à la même place. Toujours là, même sans défense : c'est lui qui rend
+          la fonctionnalité découvrable. */}
+      <div className="flex items-end gap-2">
+        <div className="min-w-0 flex-1">
+          <Onglets<string>
+            aria-label={tr.titre}
+            valeur={c ? `c${choisie}` : 'base'}
+            onChange={(k) => choisir(k === 'base' ? null : Number(k.slice(1)))}
+            // ⚠️ Une hauteur commune à tous les libellés (`HAUTEUR_ONGLET_RUNAGE`) : « Base »
+            // est du texte, les autres des portraits — sans elle, les onglets n'avaient pas
+            // la même hauteur.
+            options={[
+              { cle: 'base', libelle: <span className={`inline-flex items-center ${HAUTEUR_ONGLET_RUNAGE}`}>{tr.base}</span>, title: tr.baseAide },
+              ...montrees.map(({ c: d, i }) => {
+                const nom = defenseLabel(d.monsters, monsterByCom2us);
+                return {
+                  cle: `c${i}`,
+                  title: nom ? tr.contreAide(nom) : tr.nouvelle,
+                  libelle: (
+                    <span
+                      // La défense qui contient le monstre cherché : le même écho de recherche
+                      // qu'ailleurs, un fond d'accent léger.
+                      className={`inline-flex items-center gap-0.5 rounded px-0.5 ${HAUTEUR_ONGLET_RUNAGE} ${hitCounters.includes(i) ? 'bg-accent/[0.15]' : ''}`}
+                      aria-label={nom ? tr.contre(nom) : tr.nouvelle}
+                      data-onglet-defense={i}
+                    >
+                      {d.monsters.some((m) => m.com2usId != null)
+                        ? d.monsters.map((m, j) =>
+                            m.com2usId == null ? null : (
+                              <MiniMonster key={j} monster={monsterByCom2us.get(m.com2usId) ?? null} fallback={m.name} size={20} />
+                            )
+                          )
+                        : tr.nouvelle}
+                    </span>
+                  ),
+                };
+              }),
+            ]}
           />
-        ))}
-
-        {/* ⚠️ UN SEUL bouton, toujours visible : le « + ». Il vit DANS la
-            rangée, à la suite des défenses — c'est là qu'on ajoute, et il montre
-            où la prochaine se posera. Le bloc restant visible même vide, c'est
-            aussi lui qui rend la fonctionnalité découvrable sur un deck qui n'en
-            porte encore aucune.
-            ⚠️ **À la souris, un bouton `sm` POINTILLÉ à fond**, au bout de la
-            rangée (`lg:ml-auto`) — le bord pointillé d'un ajout, le fond d'un
-            bouton. Il a été fantôme un temps, et ne ressortait
-            pas. Au doigt,
-            la tuile pointillée de 44 px d'avant, à la hauteur des vignettes :
-            `taille="sm"` + `max-lg:px-3.5 max-lg:text-sm` redonnent
-            exactement son dessin SOUS `lg` seulement. ⚠️ Pas `px-3.5 text-sm`
-            nus : `text-xs` (de `sm`) passe APRÈS `text-sm` dans la feuille
-            construite, il aurait gagné — vérifié dans le CSS. */}
+        </div>
         <Bouton
           onClick={ajouter}
           trait="pointille"
           taille="sm"
-          className="h-[44px] max-lg:px-3.5 max-lg:text-sm lg:ml-auto lg:h-7 lg:self-center"
+          className="mb-1 flex-none lg:h-7"
           icone={<Plus size={14} />}
           libelle={cr.defense}
           aria-label={cr.ajouterDefense}
           title={cr.ajouterDefense}
         />
       </div>
+
+      {/* La défense choisie : sa bande (fiabilité, précision, crayon), ou son édition. */}
+      {c && choisie !== null && (
+        enEdition === choisie ? (
+          <EditionDefense
+            counter={c}
+            reco={reco}
+            deckIndex={deckIndex}
+            counterIndex={choisie}
+            monsters={monsters}
+            monsterByCom2us={monsterByCom2us}
+            recos={recos}
+            onTerminer={() => fermerEdition(choisie)}
+            onRetirer={() => {
+              recos.removeCounter(reco.id, deckIndex, choisie);
+              setEnEdition(null);
+              onChoisir(null);
+            }}
+          />
+        ) : (
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-panel2/50 px-2 py-1.5" data-bande-defense>
+            <FiabiliteRapide note={c.fiabilite} onChange={(n) => recos.setCounterFiabilite(reco.id, deckIndex, choisie, n)} />
+            {/* La précision, en entier : sous les onglets, elle a la place qu'une
+                vignette n'avait pas. */}
+            {c.note.trim() && <p className="min-w-0 flex-1 basis-40 text-xs leading-snug text-ink-dim">{c.note}</p>}
+            <BoutonIcone onClick={() => setEnEdition(choisie)} icone={<Pencil size={12} />} libelle={cr.modifierDefense} className="ml-auto" />
+          </div>
+        )
+      )}
     </div>
   );
 }
 
-// Une défense adverse : ses 3 monstres, et la condition éventuelle.
-function CounterRow({
+// L'édition d'une défense visée, sous son onglet : ses 3 monstres, la condition
+// éventuelle, sa fiabilité.
+function EditionDefense({
   counter,
   reco,
   deckIndex,
@@ -2121,11 +2279,8 @@ function CounterRow({
   monsters,
   monsterByCom2us,
   recos,
-  editing,
-  onToggleEdit,
-  trouve,
-  noteOuverte,
-  onToggleNote,
+  onTerminer,
+  onRetirer,
 }: {
   counter: RecoCounter;
   reco: Reco;
@@ -2133,14 +2288,9 @@ function CounterRow({
   counterIndex: number;
   monsters: Monster[];
   monsterByCom2us: Map<number, Monster>;
-  recos: UseRecoState;
-  editing: boolean;
-  onToggleEdit: () => void; // ouvre/ferme l'édition de CETTE défense
-  trouve: boolean; // contient le monstre cherché
-  // ⚠️ L'état de la précision vit dans le BLOC, pas ici : une seule ouverte à la
-  // fois sur toute la rangée. Voir CounterBlock.
-  noteOuverte: boolean;
-  onToggleNote: () => void;
+  recos: GestesDeck;
+  onTerminer: () => void;
+  onRetirer: () => void;
 }) {
   const textes = useTraduction();
   const cr = textes.carteReco;
@@ -2157,146 +2307,9 @@ function CounterRow({
   // `slotVideSuivant`), comme dans les slots d'un deck.
   const [focus, setFocus] = useState<JetonSlot | null>(null);
 
-  if (!editing) {
-    // Une vignette sans note n'a rien à déplier : elle ne devient donc pas
-    // cliquable. Un bouton qui ne fait rien au clic se lit comme un défaut.
-    const aUneNote = counter.note.trim() !== '';
-
-    // La rangée finit toujours par le chevron ou, sans note, par une place
-    // vide de même taille : le crayon posé en coin tombe dessus, jamais sur
-    // l'icône d'élément du dernier portrait, qui reste dans la rangée.
-    const portraits = (
-      <div className="flex flex-none items-center gap-1">
-        {counter.monsters.map((m, i) =>
-          m.com2usId == null ? null : (
-            <MiniMonster
-              key={i}
-              monster={monsterByCom2us.get(m.com2usId) ?? null}
-              fallback={m.name}
-              size={30}
-            />
-          )
-        )}
-        {/* ⚠️ Le repère de note est TOUJOURS là quand il y en a une, ouverte ou
-            non : sans lui, rien ne distingue une vignette qui cache une
-            précision d'une vignette qui n'en a pas — on cliquerait au hasard. */}
-        {aUneNote ? (
-          <ChevronDown
-            size={12}
-            className={`ml-0.5 flex-none text-ink-dim transition-transform ${
-              noteOuverte ? 'rotate-180' : ''
-            }`}
-          />
-        ) : (
-          <span aria-hidden className="ml-0.5 h-3 w-3 flex-none" />
-        )}
-      </div>
-    );
-    // La fiabilité, sous les portraits : la vignette garde sa largeur (cinq
-    // étoiles de 12 px tiennent sous trois portraits de 30). ⚠️ HORS de la zone
-    // qui ouvre la précision : elle se note sur place (un bouton dans un
-    // bouton serait invalide).
-    const contenu = portraits;
-    const fiabilite = (
-      <div className="px-2 pb-1">
-        <FiabiliteRapide
-          note={counter.fiabilite}
-          onChange={(n) => recos.setCounterFiabilite(reco.id, deckIndex, counterIndex, n)}
-        />
-      </div>
-    );
-
-    // La vignette dont la précision est ouverte prend la bordure d'accent, comme
-    // le monstre sélectionné d'une équipe de siège dont on consulte les runes
-    // (voir SiegeTeam.tsx) : elle dit d'où sort le popover.
-    const cran = noteOuverte
-      ? 'border-accent bg-panel2'
-      : trouve
-        ? // Même écho de recherche que sur un slot : un fond d'accent, rien de plus.
-          'border-transparent bg-accent/[0.10]'
-        : 'border-transparent bg-panel2/50';
-
-    return (
-      // `group` : le crayon n'apparaît qu'au survol de SA vignette.
-      // `relative` : ancre du popover de précision. ⚠️ `z-20` quand il est
-      // ouvert : les vignettes suivantes sont peintes APRÈS dans le flux et
-      // passeraient sinon par-dessus le flottant.
-      <div className={`group relative min-w-0 rounded-lg border ${noteOuverte ? 'z-20' : ''} ${cran}`}>
-        {/* ⚠️ Une défense posée doit rester modifiable : sans le bouton
-            « Éditer » du bloc, c'est la vignette qui porte son propre crayon.
-            Discret (il ne se montre qu'au survol) pour ne pas alourdir une
-            rangée qu'on parcourt du regard, mais TOUJOURS visible au tactile,
-            où il n'y a pas de survol — voir la règle « un élément atteignable
-            ne dépend jamais du survol » de docs/03-developpeur/interface/. */}
-        {/* ⚠️ `taille="serre"` + `cadre` + `auSurvol` : posé SUR le coin de la
-            vignette, hors du flux — agrandi par la règle tactile, il la
-            déborde et recouvre le portrait, même cas que la croix de
-            suppression d'une carte RTA. `auSurvol` reproduit exactement le
-            même trio de classes qu'avant (masqué au repos, visible au survol,
-            au focus, et D'OFFICE sans survol possible — voir BoutonIcone.tsx). */}
-        <BoutonIcone
-          onClick={onToggleEdit}
-          taille="serre"
-          cadre
-          auSurvol
-          icone={<Pencil size={10} />}
-          libelle={cr.modifierDefense}
-          // Repère du banc d'affichage (tests/banc/mesure.ts, « bouton en
-          // coin ») : le dépassement de ce coin sur la vignette est voulu. Posé
-          // sur le `<button>` positionné lui-même ; le retirer rend ses
-          // signalements.
-          data-bouton-coin="modifier-defense"
-          className="absolute -right-1 -top-1 z-10"
-        />
-
-        {aUneNote ? (
-          <ZoneCliquable
-            onClick={onToggleNote}
-            aria-expanded={noteOuverte}
-            className="flex w-full items-center rounded-lg px-2 pb-0.5 pt-1.5 transition hoverable:brightness-110"
-            title={noteOuverte ? cr.masquerPrecision : cr.voirPrecision}
-          >
-            {contenu}
-          </ZoneCliquable>
-        ) : (
-          <div className="px-2 pb-0.5 pt-1.5">{contenu}</div>
-        )}
-        {fiabilite}
-
-        {/* La précision, en POPOVER ancré sous SA vignette.
-            ⚠️ Flottant et non posé dans le flux : il naît de son ancre, donc il
-            n'a rien à aligner — et il ne pousse pas la rangée, qui reste
-            immobile pendant qu'on lit.
-            ⚠️ `origin-top-left` : un flottant ancré grandit DEPUIS son ancre,
-            jamais depuis son centre (voir docs/03-developpeur/interface/).
-            `min-w-full` : au moins aussi large que la vignette, pour se lire
-            comme sa suite ; `w-max` + plafond au-delà, la note étant courte. */}
-        {/* ⚠️ **Le `Flottant` de la librairie**, comme partout dans l'app :
-            même fond, même contour neutre, même ombre et même
-            rembourrage que toutes les bulles de l'app. C'était une boîte
-            maison au contour d'ACCENT (réservé à l'état enclenché), à l'ombre
-            et aux marges à elle. */}
-        {noteOuverte && (
-          <Flottant
-            // ⚠️ Ancrée à gauche d'une vignette qui peut être la DERNIÈRE de sa
-            // rangée : le `max-w` borne sa largeur, et `Flottant` borne sa
-            // position à l'écran.
-            largeur="w-max min-w-full max-w-[280px]"
-            rembourrage="sm"
-          >
-            <p className="text-xs leading-snug text-ink-dim">{counter.note}</p>
-          </Flottant>
-        )}
-      </div>
-    );
-  }
-
   return (
-    // ⚠️ `w-full` : la rangée est en `flex-wrap` (les autres défenses restent en
-    // vignettes à côté), et celle qu'on édite porte 3 sélecteurs plus un champ
-    // de texte — elle prend donc toute la largeur pour elle seule.
-    // La bordure d'accent dit LAQUELLE est en cours d'édition.
-    <div className="w-full rounded-lg border border-accent bg-panel2/50 p-2">
+    // La bordure d'accent dit qu'elle est en cours d'édition.
+    <div className="mt-1.5 w-full rounded-lg border border-accent bg-panel2/50 p-2" data-edition-defense>
       <div className="flex items-start gap-1.5">
         <div className="grid min-w-0 flex-1 grid-cols-1 gap-1.5 sm:grid-cols-3">
           {counter.monsters.map((m, i) => {
@@ -2356,13 +2369,13 @@ function CounterRow({
             et de la même taille que la corbeille voisine. */}
         <div className="mt-1 flex flex-none items-center gap-1.5">
           <BoutonIcone
-            onClick={onToggleEdit}
+            onClick={onTerminer}
             aria-pressed
             icone={<Check size={14} className="text-star" />}
             libelle={textes.commun.terminer}
           />
           <BoutonIcone
-            onClick={() => recos.removeCounter(reco.id, deckIndex, counterIndex)}
+            onClick={onRetirer}
             ton="danger"
             libelle={cr.retirerDefense}
             icone={<Trash2 size={13} />}
@@ -2604,7 +2617,7 @@ export function StatEditor({
 
 // Saisie d'une consigne : multi-lignes, avec compteur de caractères (le texte
 // voyage dans le code partagé, d'où une longueur bornée).
-function NoteEditor({
+export function NoteEditor({
   value,
   onChange,
   label,
@@ -2631,23 +2644,8 @@ function NoteEditor({
           </span>
         )}
       </div>
-      <textarea
-        value={value}
-        maxLength={max}
-        rows={rows}
-        onChange={(e) => onChange(e.target.value)}
-        // ⚠️ Trim à la SORTIE du champ, jamais à la frappe : trimer pendant
-        // qu'on tape empêcherait d'écrire une espace ou un retour à la ligne.
-        // Les retours à la ligne INTÉRIEURS sont conservés — ils font partie de
-        // la mise en forme voulue par l'auteur (voir NoteBlock).
-        onBlur={(e) => {
-          const t = e.target.value.trim();
-          if (t !== value) onChange(t);
-        }}
-        placeholder={placeholder}
-        className="w-full bg-panel border border-border rounded-lg px-2.5 py-1.5 text-xs text-ink
-                   outline-none focus:border-accent resize-y"
-      />
+      {/* Trimée à la sortie, retours à la ligne intérieurs conservés (voir NoteBlock). */}
+      <ZoneTexte value={value} maxLength={max} rows={rows} onChange={onChange} placeholder={placeholder} />
     </div>
   );
 }

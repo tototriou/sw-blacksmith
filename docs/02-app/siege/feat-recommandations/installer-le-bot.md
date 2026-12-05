@@ -38,6 +38,32 @@ Dans Discord : **Modifier le salon › Permissions › Permissions avancées**, 
 Aucun autre droit n'est nécessaire. Un droit manquant se voit dans l'app : sans les deux premiers,
 le salon n'apparaît pas ; sans les deux derniers, la publication échoue.
 
+### Un salon pour les comptes rendus de siège
+
+Un compte rendu de siège (Siège › Statistiques, [statistiques.md](../statistiques.md)) se
+publie dans **n'importe quel salon de texte** où le membre écrit, sans nom imposé. Le bot y poste
+un encadré, comme `/speedtune` ; il lui faut :
+
+- **Voir le salon**, **Voir les anciens messages**, **Envoyer des messages** ;
+- **Intégrer des liens** : sans lui, Discord n'affiche pas l'encadré (le salon n'est pas proposé) ;
+- **Utiliser des émojis externes**, pour les icônes des monstres : sans lui, ils s'écrivent par
+  leur nom.
+
+La modération est celle de Discord : on ne publie que là où l'on peut écrire.
+
+### Un salon pour les sièges
+
+Les sièges relevés par le plugin SWEX se publient pour les membres qui ne l'ont pas
+([statistiques.md](../statistiques.md) § « Les sièges sur Discord ») dans un salon dont le nom
+commence par **`blacksmith-siege`** (`blacksmith-siege`, `blacksmith-siege-g2`…), avec les **quatre
+droits** ci-dessus. Lit les sièges qui peut lire le salon ; publie qui peut y écrire.
+
+- **Un seul message du bot par siège** : une version plus complète d'un siège remplace la
+  précédente, que le bot supprime (ses propres messages : aucun droit de plus). Une version moins
+  complète n'est pas postée.
+- **Seuls les messages du bot comptent** : un fichier déposé à la main n'est pas un siège.
+- L'app relit les **500 derniers messages** du salon : réservé aux sièges, il en garde des années.
+
 ## 4. Réserver le salon aux recommandations
 
 Chaque publication de l'app est un nouveau message du bot, qui porte le fichier de la

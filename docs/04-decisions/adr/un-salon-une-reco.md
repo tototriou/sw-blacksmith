@@ -28,8 +28,8 @@
   une version plus récente que celle sur laquelle le membre a travaillé y est arrivée, il passe par
   une fusion à trois voies avant de publier. La base est la dernière version reçue : ce qui n'a
   changé que d'un côté passe seul, et un deck changé des deux côtés se choisit en entier, le sien
-  ou celui du salon. Une version qui arrive sur une copie modifiée et non publiée ouvre la même
-  fusion. Le résultat est une copie modifiée, que le membre relit puis publie.
+  ou celui du salon, et peut se retoucher au même moment. Une version qui arrive sur une copie modifiée et non publiée ouvre la même
+  fusion aussitôt, ou l'applique seule si rien n'est à choisir. Le résultat est une copie modifiée, que le membre relit puis publie.
 - **Un membre ne supprime rien pour les autres.** Supprimer une recommandation liée rompt son lien
   pour lui seul : elle devient une recommandation locale, et celle du salon reparaît à la
   synchronisation suivante. Seuls les admins effacent, dans Discord ; le message courant effacé

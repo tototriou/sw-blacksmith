@@ -19,7 +19,7 @@ const HORS_TRADUCTION = ['src/i18n/**', 'src/components/outils/optimizer/gabarit
 
 export default tseslint.config(
   {
-    ignores: ['dist/**', 'dist-bureau/**', 'api/_paquet/**', 'paquets/**', 'public/**', 'node_modules/**', '.history/**', 'coverage/**'],
+    ignores: ['dist/**', 'dist-bureau/**', 'api/_paquet/**', 'paquets/**', 'public/**', 'node_modules/**', '.history/**', 'reprise/**', 'coverage/**'],
   },
   {
     // Les `eslint-disable` existants documentent des dépendances d'effet
@@ -101,6 +101,7 @@ export default tseslint.config(
       'src/hooks/useObjectifsCompte.ts',
       'src/hooks/useFormeResultats.ts',
       'src/hooks/useReglagesDiscord.ts',
+      'src/hooks/useRecosMasquees.ts',
     ],
     rules: { 'no-restricted-properties': 'off' },
   },

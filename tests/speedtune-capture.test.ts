@@ -550,6 +550,34 @@ export async function testSpeedtuneEmojis() {
   panne = true;
   const sansListe = creerEmojis(async () => new Response(null, { status: 500 }), 'APP', 'JETON');
   egal((await sansListe([chilling])).size, 0, 'Discord en panne : aucune icône, aucune erreur');
+
+  // ⚠️ Discord limite les créations : un compte rendu de siège en demande des dizaines.
+  // Une à une, en attendant ce qu'il demande ; au-delà du temps permis, la suite plus tard.
+  const monstres = [11, 12, 13].map((n) => ({ ...tarq, com2usId: 9000 + n, image: `https://swarfarm.com/m${n}.png` }));
+  let horloge = 0;
+  const attentes: number[] = [];
+  const postes: string[] = [];
+  let limite = 1;
+  const limitees = creerEmojis(async (url, init) => {
+    if (url.endsWith('/emojis') && !init?.method) return Response.json({ items: [] });
+    if (url.startsWith('https://swarfarm.com/')) return new Response(new Uint8Array([137, 80, 78, 71]));
+    const nom = JSON.parse(String(init?.body)).name as string;
+    if (limite-- > 0) return Response.json({ retry_after: 0.5 }, { status: 429 });
+    postes.push(nom);
+    return Response.json({ id: nom.slice(1), name: nom });
+  }, 'APP', 'JETON', { attendre: async (ms) => { attentes.push(ms); horloge += ms; }, maintenant: () => horloge, dureeMaxMs: 8000 });
+  const l = await limitees(monstres);
+  egal([l.size, attentes, postes], [3, [500], ['m9011', 'm9012', 'm9013']], 'limité une fois : il attend ce que Discord demande, puis crée tout, un par un');
+  horloge = 0;
+  limite = 0;
+  const lentes = creerEmojis(async (url, init) => {
+    if (url.endsWith('/emojis') && !init?.method) return Response.json({ items: [] });
+    if (url.startsWith('https://swarfarm.com/')) return new Response(new Uint8Array([137, 80, 78, 71]));
+    horloge += 5000; // chaque création prend 5 s
+    const nom = JSON.parse(String(init?.body)).name as string;
+    return Response.json({ id: nom.slice(1), name: nom });
+  }, 'APP', 'JETON', { maintenant: () => horloge, dureeMaxMs: 8000 });
+  egal((await lentes(monstres)).size, 2, 'le temps permis dépassé : la suite à la demande suivante, sans erreur');
 }
 
 export function testSpeedtuneEtat() {

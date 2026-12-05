@@ -9,9 +9,13 @@ import { encodeRecosJson } from '../lib/recoShare';
 import { bilanVide, type SalonDePublication } from '../lib/provenancesRecos';
 import type { SalonAccessible } from '../lib/recoDiscord';
 import {
-  codeBureau, deconnecter as deconnecterService, lireTout, publier as publierService, retourDeConnexion, URL_CONNEXION,
-  type Recuperer, type ResultatPublication, type Sources, type Utilisateur,
+  codeBureau, deconnecter as deconnecterService, lireSalonsEcriture, lireSiege as lireSiegeService, lireSieges as lireSiegesService, lireTout,
+  publier as publierService, publierCompteRendu as publierCompteRenduService, publierSiege as publierSiegeService,
+  retourDeConnexion, URL_CONNEXION, URL_CONNEXION_STATISTIQUES,
+  type CompteRenduEnvoye, type Recuperer, type Reponse, type ResultatCompteRendu, type ResultatPublication, type ResultatSiege, type ServeurEcriture,
+  type ServeurSieges, type Sources, type Utilisateur,
 } from '../lib/discordClient';
+import type { FichierSiege } from '../lib/siegePublie';
 
 // La synchronisation des recommandations avec Discord, côté page
 // (docs/02-app/siege/feat-recommandations/synchronisation-discord.md) :
@@ -44,7 +48,9 @@ export interface EtatDiscord {
 export interface UseDiscord {
   etat: EtatDiscord;
   favoris: string[];
-  connecter: () => void;
+  // `retour` : la page où le site revient après la connexion (les
+  // recommandations par défaut). Sans effet dans l'application de bureau.
+  connecter: (retour?: 'statistiques') => void;
   deconnecter: () => Promise<void>;
   actualiser: () => Promise<void>;
   // Application de bureau : le code collé, et l'abandon de la connexion (la
@@ -60,6 +66,15 @@ export interface UseDiscord {
   // « Publier dans… » d'une recommandation de cet appareil. Un conflit rend la
   // version que porte le salon : la page demande alors s'il faut la remplacer.
   publierDans: (reco: Reco, salon: SalonDePublication, base: string | null) => Promise<ResultatPublication>;
+  // Le compte rendu de siège d'un membre : les salons où il peut partir, et sa
+  // publication. Une session échue éteint Discord, comme ailleurs.
+  salonsEcriture: () => Promise<Reponse<ServeurEcriture[]>>;
+  publierCompteRendu: (salonId: string, compteRendu: CompteRenduEnvoye) => Promise<ResultatCompteRendu>;
+  // Les sièges des salons `blacksmith-siege…` : l'index de chaque salon, le
+  // fichier d'un siège, sa publication. Une session échue éteint Discord.
+  lireSieges: () => Promise<Reponse<ServeurSieges[]>>;
+  lireSiege: (salonId: string, messageId: string) => Promise<Reponse<FichierSiege | null>>;
+  publierSiege: (salonId: string, fichier: FichierSiege) => Promise<ResultatSiege>;
 }
 
 const recupererDuSite: Recuperer = (url, init) => fetch(url, init);
@@ -131,10 +146,10 @@ export function useDiscord(recos: RecosSynchronisees, recupererInjecte?: Recuper
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const connecter = useCallback(() => {
+  const connecter = useCallback((retour?: 'statistiques') => {
     if (!pont) {
       setDiscordActif(true);
-      window.location.assign(URL_CONNEXION);
+      window.location.assign(retour === 'statistiques' ? URL_CONNEXION_STATISTIQUES : URL_CONNEXION);
       return;
     }
     // Bureau : le navigateur du système s'ouvre ; « Discord activé » ne
@@ -201,8 +216,39 @@ export function useDiscord(recos: RecosSynchronisees, recupererInjecte?: Recuper
     return r;
   }, [recuperer, recos, notifier, issue, t]);
 
+  const salonsEcriture = useCallback(async () => {
+    const r = await lireSalonsEcriture(recuperer);
+    if (!r.ok && r.echec === 'non-connecte') finDeSession(t.notif.expiree);
+    return r;
+  }, [recuperer, finDeSession, t]);
+
+  const publierCompteRendu = useCallback(async (salonId: string, compteRendu: CompteRenduEnvoye) => {
+    const r = await publierCompteRenduService(recuperer, salonId, compteRendu);
+    if (r.type === 'non-connecte') finDeSession(t.notif.expiree);
+    return r;
+  }, [recuperer, finDeSession, t]);
+
+  const lireSieges = useCallback(async () => {
+    const r = await lireSiegesService(recuperer);
+    if (!r.ok && r.echec === 'non-connecte') finDeSession(t.notif.expiree);
+    return r;
+  }, [recuperer, finDeSession, t]);
+
+  const lireSiege = useCallback(async (salonId: string, messageId: string) => {
+    const r = await lireSiegeService(recuperer, salonId, messageId);
+    if (!r.ok && r.echec === 'non-connecte') finDeSession(t.notif.expiree);
+    return r;
+  }, [recuperer, finDeSession, t]);
+
+  const publierSiege = useCallback(async (salonId: string, fichier: FichierSiege) => {
+    const r = await publierSiegeService(recuperer, salonId, fichier);
+    if (r.type === 'non-connecte') finDeSession(t.notif.expiree);
+    return r;
+  }, [recuperer, finDeSession, t]);
+
   return {
     etat, favoris, connecter, deconnecter, actualiser, validerCode, annulerCode,
-    codeAffiche, fermerCode: () => setCodeAffiche(null), publier, publierDans,
+    codeAffiche, fermerCode: () => setCodeAffiche(null), publier, publierDans, salonsEcriture, publierCompteRendu,
+    lireSieges, lireSiege, publierSiege,
   };
 }

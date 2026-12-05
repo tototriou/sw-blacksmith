@@ -19,7 +19,7 @@ import {
   parseUsedRuneIdsParPerimetre,
 } from '../src/lib/importAccount';
 import { fr } from '../src/i18n/fr';
-import { connexion, PARTIE } from './plugin-swex.test';
+import { connexion, connexionEquipes, PARTIE, PARTIE_EQUIPES } from './plugin-swex.test';
 import { egal, ok, titre } from './outils';
 
 // Ce que l'import tire d'un export, pour « Mon compte ».
@@ -101,6 +101,19 @@ export function testCompteDirect() {
   ok(e.box.find((m) => m.unitId === 1)?.gear?.runes.some((r) => r.id === 12) === true, 'le monstre porte la rune');
   ok(s2.recevoir([], false) === e, 'aucune ligne : le même compte, pas de rendu');
   ok(s2.recevoir(['{"type":"changement","maj":'], false) === e, 'ligne abîmée : ignorée');
+
+  titre('Compte en direct — les équipes du jeu et les marqueurs');
+  const eq = depuisConnexion(connexionEquipes());
+  const s4 = creerSuiviDirect();
+  let avant = s4.recevoir([JSON.stringify(ligneConnexion(eq, '9.9.9'))], true)!;
+  for (const [commande, rq, rs] of PARTIE_EQUIPES) {
+    const v = s4.recevoir([JSON.stringify(appliquer(eq, commande, rq, rs))], false)!;
+    const { wizardId: _w, t: _t, ...resteV } = v;
+    egal(resteV, importe(versExport(eq)), `${commande} : le compte de l’import`);
+    if (commande !== 'setRuneMarker') ok(v.runes === avant.runes && v.box === avant.box, `${commande} : ni les runes ni la box ne se refont`);
+    avant = v;
+  }
+  ok(avant.box.find((m) => m.unitId === 1)?.gear?.runes.some((r) => r.id === 11 && r.marker === 3) === true, 'marqueur d’une rune portée : la fiche du monstre le montre');
 
   titre('Compte en direct — ce qui n’est pas un fichier live');
   egal(creerSuiviDirect().recevoir([], true), null, 'aucune ligne : rien (direct oublié)');

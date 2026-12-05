@@ -15,10 +15,12 @@ Fichiers :
 - [EtoilesFiabilite.tsx](src/components/siege/EtoilesFiabilite.tsx) — la fiabilité d'un deck contre une défense, en étoiles : affichage, saisie, notation sur place.
 - [counterDepuisCapture.ts](src/lib/capture/counterDepuisCapture.ts), [lectureNavigateur.ts](src/lib/capture/lectureNavigateur.ts) — un counter lu sur une capture, dans le navigateur (la lecture du bot : [feat-discord-capture.md](../../speed-tuning/feat-discord-capture.md)).
 - [useSiegeRecos.ts](src/hooks/useSiegeRecos.ts) — état + persistance.
+- [useGestesDeck.ts](src/hooks/useGestesDeck.ts) — les gestes d'édition d'un deck.
 - [recoShare.ts](src/lib/recoShare.ts) — export/import JSON + validation.
 - [recoFusion.ts](src/lib/recoFusion.ts) — import qui fusionne dans la recommandation qu'il complète (calcul pur).
 - [ChoixFusionRecos.tsx](src/components/siege/ChoixFusionRecos.tsx) — le choix « fusionner » ou « ajouter à part » à l'import.
 - [recoMatch.ts](src/lib/recoMatch.ts) — confrontation avec le compte (calcul pur).
+- [recoOrdre.ts](../../../../src/lib/recoOrdre.ts) — l'ordre de tour d'un deck (calcul pur).
 - [ownedBuilds.ts](src/lib/ownedBuilds.ts) — collecte de tous les builds du joueur.
 - [recoFromSiege.ts](src/lib/recoFromSiege.ts) — deck pré-rempli depuis un deck d'offense ou une équipe de Mes équipes.
 - [ajoutOffenseReco.ts](../../../../src/lib/ajoutOffenseReco.ts), [AjoutOffenseReco.tsx](../../../../src/components/siege/AjoutOffenseReco.tsx) — une offense venue d'ailleurs ajoutée à une recommandation en un geste, sans doublon : un combat gagné de Siège › Statistiques ([statistiques.md](../statistiques.md)), une équipe de Mes équipes ([feat-equipes.md](../../compte/feat-equipes.md)).
@@ -39,7 +41,7 @@ Fichiers :
 | le type d'une recommandation, l'origine, les vues Défenses / Decks, l'identité d'une défense (`cleEquipe`) | [modele.md](modele.md) |
 | `src/components/siege/VoletDefenses.tsx`, `src/lib/recoDefenses.ts` (`defensesDesRecos`, `ordonnerOffenses`), `src/lib/recoSearch.ts`, la vue Défenses, la recherche par monstre | [recherche-par-monstre.md](recherche-par-monstre.md) |
 | `src/components/siege/AjoutCounter.tsx`, `src/lib/capture/counterDepuisCapture.ts`, « + Ajouter un counter », un counter lu sur une capture | [interactions.md](interactions.md#ajouter-un-counter) |
-| les consignes, l'affichage ou la saisie des stats d'un monstre recommandé | [consignes.md](consignes.md) |
+| les consignes, l'ordre de tour (`src/lib/recoOrdre.ts`), l'affichage ou la saisie des stats d'un monstre recommandé | [consignes.md](consignes.md) |
 | les sets de runes recommandés | [sets-de-runes.md](sets-de-runes.md) |
 | les défenses visées (« Fort contre »), leur fiabilité, `src/components/siege/EtoilesFiabilite.tsx` | [defenses-visees.md](defenses-visees.md) |
 | les propriétés d'artéfact recommandées | [proprietes-artefact.md](proprietes-artefact.md) |
@@ -62,7 +64,7 @@ Fichiers :
 | [recherche-par-monstre.md](recherche-par-monstre.md) | La vue qui décide où l'on cherche, la vue Défenses (liste, volet, rangement par reco ou par fiabilité), la recherche par composition (cumul en ET, trois cases). |
 | [consignes.md](consignes.md) | Les consignes à deux niveaux et l'affichage des stats : lignes `flex-wrap`, stats de fiche seulement, raccourci « Tick rapide / Tick lent ». |
 | [sets-de-runes.md](sets-de-runes.md) | Les sets de runes recommandés : plusieurs runages au choix, choix par icônes, activation côté joueur. |
-| [defenses-visees.md](defenses-visees.md) | Les défenses visées (« Fort contre ») : précision en popover, recherche sans précision ouverte, bouton « + », défense vide non conservée, fiabilité en étoiles. |
+| [defenses-visees.md](defenses-visees.md) | Les défenses visées (« Fort contre ») : en onglets au-dessus des monstres, bouton « + », défense vide non conservée, fiabilité en étoiles, un runage par défense (base et ajustements). |
 | [proprietes-artefact.md](proprietes-artefact.md) | Les propriétés d'artéfact recommandées : présence seule exigée, quelle propriété sur quelle sorte d'artéfact, choix par liste déroulante, confrontation. |
 | [persistance-et-partage.md](persistance-et-partage.md) | La persistance (`localStorage`), le partage par fichier JSON (format et versions), la validation d'un fichier importé, et sa fusion dans la recommandation qu'il complète (champ `source`). |
 | [confrontation.md](confrontation.md) | « Confronter à mon compte » : un interrupteur pour la page, verdicts sur les lignes, bilan et filtres de verdict, « réalisable N fois », source des builds, causes d'un `ko`. |

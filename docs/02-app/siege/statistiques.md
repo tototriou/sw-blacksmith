@@ -3,7 +3,9 @@
 Partie de [Siège](README.md). Ce que les sièges ont remonté, ceux de la guilde et ceux du joueur,
 lu dans les fichiers de guilde du plugin SWEX « SW Blacksmith Live »
 ([feat-swex-direct.md](../bureau/feat-swex-direct.md) § « Le contenu des combats de guilde »).
-**Application de bureau seulement** : les données sont des fichiers sur le disque.
+Les relevés sont des fichiers sur le disque, lus par l'**application de bureau** ; un membre qui a le
+plugin les **publie sur Discord**, où les autres les lisent, sur le site comme dans l'app (« Les
+sièges sur Discord »).
 
 Piste encore ouverte (les runes de mes attaques) :
 [pistes-guilde.md](../../05-feuille-de-route/pistes-guilde.md).
@@ -15,17 +17,19 @@ Quatrième sous-section du Siège (`SiegeTab` `'stats'`, `SIEGE_SUBS` de [App.ts
 [useSiegesSwex.ts](src/hooks/useSiegesSwex.ts), relues à chaque changement d'un fichier de guilde
 tant qu'elle est ouverte. Pas de panneau « Options » : aucune action de page (`aPanneau`).
 
-- **Sur le site** : il faut l'application de bureau et le plugin — liens vers
-  [Télécharger](../telecharger/README.md) et la page [SW Exporter](../sw-exporter/README.md).
+- **Sur le site** : les sièges publiés sur Discord (« Les sièges sur Discord ») ; tant qu'aucun ne
+  s'affiche, la page dit d'où ils viennent — le plugin, dans l'application de bureau, avec des liens
+  vers [Télécharger](../telecharger/README.md) et la page [SW Exporter](../sw-exporter/README.md) —
+  et où en est Discord.
 - **Dans l'app, sans sièges à lire** : sans dossier SW Exporter, invocateur suivi ou dossier du
   plugin, la page dit de choisir le dossier et d'installer le plugin ; sans siège relevé, d'ouvrir
-  la carte du siège en jeu.
+  la carte du siège en jeu. Les sièges de Discord restent proposés, comme sur le site.
 - **La saison** en tête : classement (sur combien de guildes), score, victoires, nuls, défaites,
   taux de victoire, et le meilleur classement.
 - **Le siège** se choisit dans une liste, du plus récent au plus ancien : sa date et ses
   adversaires (« contre … »), « en cours » tant qu'il n'est pas fini — c'est ainsi qu'on le
-  reconnaît, pas à ses points. **« Tous les sièges »**, en tête de la liste et choisi à
-  l'ouverture, les cumule tous
+  reconnaît, pas à ses points. La page s'ouvre sur **le plus récent**. **« Tous les sièges »**, en
+  tête de la liste, les cumule tous
   (`siegesCumules`) : chaque vue les lit comme un seul siège — combats et monstres utilisés
   additionnés, chaque joueur et chaque deck dans sa dernière version ; ni guildes, ni résultat, ni
   courbe heure par heure ; la vue d'ensemble y montre le nombre de sièges à la place du rang et du
@@ -62,9 +66,9 @@ tant qu'elle est ouverte. Pas de panneau « Options » : aucune action de page (
     maximum) ;
   - **le face-à-face** avec chaque AUTRE guilde : **nos attaques sur elle** et **les siennes sur
     nous**, chacune en barre — gagnées pleines, perdues pâles — à la couleur de la guilde qui
-    attaque, les deux à la même échelle ; le compte et le taux à côté. ⚠️ Le journal ne montre
-    que les combats qui nous concernent : ceux entre les deux autres guildes ne s'y comptent pas
-    (la page le dit) ; score, attaques faites et monstres viennent de la carte, pour tout le
+    attaque, les deux à la même échelle ; le compte et le taux à côté. ⚠️ Il ne
+    compte que les combats entre NOUS et elle : ceux entre les deux autres guildes, que le résumé
+    donne aussi, n'y sont pas ; score, attaques faites et monstres viennent de la carte, pour tout le
     siège. Les deux cadres, côte à côte, sont **alignés et de même hauteur** (`Bloc aligne` :
     titres, aide et cadres sur les rangées de la grille) — l'aide du face-à-face ne décale pas
     son cadre.
@@ -73,7 +77,8 @@ tant qu'elle est ouverte. Pas de panneau « Options » : aucune action de page (
   défenses contre les attaques de toutes ; les équipes jouées et les défenses les plus dures à battre ne
   comptent que NOS attaques (testé sur un siège à trois guildes).
 - **Deux angles, chacun en deux vues** (deux `Segmented`) : **Guilde** ou **Membre** ; puis
-  **Vue d'ensemble** (chiffres et graphes) ou **Détail** (combats et défenses, filtrables). La
+  **Vue d'ensemble** (chiffres et graphes) ou **Détail** (combats et défenses, filtrables). Un siège
+  dont la carte a été vue en a une troisième, **Carte** (plus bas). La
   vue d'ensemble de la guilde s'ouvre par défaut ; un nom cliqué ouvre la vue d'ensemble du
   membre.
   - **Guilde › Vue d'ensemble** ([SiegeVueEnsemble.tsx](src/components/siege/SiegeVueEnsemble.tsx)) :
@@ -103,7 +108,8 @@ tant qu'elle est ouverte. Pas de panneau « Options » : aucune action de page (
       **Deux bandes, jamais deux échelles sur un même tracé** : un WR posé sur l'axe des attaques
       inventerait des croisements qui n'existent pas. Au survol, un trait vertical sur les deux
       bandes et l'infobulle de l'heure (attaques, gagnées, WR de chaque guilde) ; en bout de ligne,
-      les attaques gagnées et le WR final ;
+      les attaques gagnées et le WR final. ⚠️ **Siège en cours** : l'axe va jusqu'à sa fin prévue, les
+      lignes s'arrêtent au dernier écran vu en jeu (`finDesCourbes`) et s'allongent avec le siège ;
     - **le tableau des attaques par membre** (`tableauAttaques`) : V, D,
       attaques manquées, **WR** (win rate : victoires sur les attaques jouées), **5★** et **4★** (par
       tour : « gagnées/toutes », le WR en infobulle) ; et **le tableau des défenses par
@@ -127,8 +133,8 @@ tant qu'elle est ouverte. Pas de panneau « Options » : aucune action de page (
       guilde a perdu le plus d'attaques ; la barre, « nos attaques perdues contre elle ») — les
       trois portraits, la barre, combats et taux. ⚠️ **Toujours des équipes, jamais
       un monstre seul** : en siège, c'est l'équipe de trois qui se joue et se bat, un monstre isolé
-      ne dit rien. Une équipe = ses trois monstres, quel que soit leur ordre (le leader n'est pas
-      distingué : rien dans les données n'établit quelle place le porte), montrée dans l'ordre le
+      ne dit rien. Une équipe = ses trois monstres, quel que soit leur ordre (le leader ne
+      fait pas une autre équipe), montrée dans l'ordre le
       plus vu ;
     - **le score de la guilde par siège** (`historiqueDesSieges`), dès deux sièges relevés ;
       sans infobulle (date, score et rang sont écrits sur la ligne).
@@ -138,9 +144,10 @@ tant qu'elle est ouverte. Pas de panneau « Options » : aucune action de page (
       - **une guilde prend la couleur de sa place sur la carte du jeu** (`couleurDeGuilde`, tokens
         `guilde-bleue`, `guilde-rouge`, `guilde-jaune`) : **ma guilde toujours en bleu**, en bas
         à gauche — le jeu la montre toujours là (dit le joueur) ; les autres se lisent par leur
-        place (`pos_id`) à partir de la mienne (`maPosition`) : la suivante en rouge (en haut),
-        l'autre en jaune (à droite) — courbes, légende, cartes des guildes, territoire d'une tour.
-        Établi sur le siège relevé (ma guilde en position 1, l'autre en 2 et en rouge). ⚠️
+        place (`pos_id`) à partir de la mienne (`maPosition`) : en saison, la précédente en rouge
+        (en haut), l'autre en jaune (à droite) ; en tournoi, l'autre en rouge — courbes, légende,
+        cartes des guildes, territoire d'une tour. Établi en jeu : en saison, ma guilde en place 3,
+        la 2 en rouge et la 1 en jaune ; en tournoi, ma guilde en place 1, la 2 en rouge. ⚠️
         SUPPOSÉ : que la carte tourne ainsi quand ma guilde a une autre place ; un tel siège le
         dira ;
       - **ce qui n'est pas une guilde** (WR en attaque, en défense ; un graphe à une seule série) :
@@ -185,7 +192,7 @@ tant qu'elle est ouverte. Pas de panneau « Options » : aucune action de page (
       - ⚠️ **Le clic qui termine un glisser n'ouvre pas de siège** (le WR de la guilde, où un
         clic ouvre le siège visé) ; un clic sans glisser l'ouvre.
       - La vue n'est pas retenue : un graphe rouvert montre tout. **Ni plein écran ni
-        pincement** : ces statistiques ne vivent que dans l'application de bureau, à la souris.
+        pincement.**
     - Pas de filtres sur les vues d'ensemble : ils servent le détail.
   - **Guilde › Détail** : chaque membre (`bilanParJoueur`) — attaques, victoires, défaites, decks en
     défense ; un membre s'ouvre sur sa vue d'ensemble. Puis **les combats de la
@@ -203,7 +210,8 @@ tant qu'elle est ouverte. Pas de panneau « Options » : aucune action de page (
       plus dures à battre pour lui** (`defensesQuiBattentLeMembre` : celles contre lesquelles il a
       perdu le plus d'attaques). Sur le siège relevé, le type de tour est connu
       pour toutes les attaques de la guilde.
-    - **Membre › Détail** : ses attaques, puis ses défenses.
+    - **Membre › Détail** : ses attaques, puis ses défenses. Au titre de ses attaques, le bouton
+      **« Compte rendu »** (« Le compte rendu d'un membre »).
   - **Les combats du détail, siège par siège** (`combatsParSiege`, des deux angles) : sur « Tous
     les sièges », un groupe par siège, du plus récent au plus ancien, sous sa date, ses
     adversaires et son bilan ; sur un siège seul, ses combats sans en-tête. Un siège sans combat
@@ -223,14 +231,24 @@ tant qu'elle est ouverte. Pas de panneau « Options » : aucune action de page (
   pas si elle n'a pas changé. Les contrôles (siège, angle, vue, membre, filtres) suivent le geste
   tout de suite ; le contenu suit en différé (`useDeferredValue`) et pâlit le temps qu'il arrive.
 - **La base d'un combat se lit comme sur la carte du jeu** (`tourDeBase`, `EcussonTour`) :
-  l'écusson de la tour — bouclier bleu, rond rouge, carré jaune selon le territoire (la forme
-  double la couleur), son numéro ou « QG » au centre, fond sombre dans les deux thèmes comme en
-  jeu ; le détail et le numéro de base de la carte en infobulle. ⚠️ Les bases vont par **blocs
+  l'écusson de la tour — **la forme dit le territoire** (bouclier : le mien, rond : celui d'en
+  haut, carré : celui de droite), **la couleur la guilde qui tient la tour** au moment du combat,
+  donc celle qui la défend (relevé en jeu : une tour prise garde sa forme et change de couleur) ;
+  son numéro ou « QG » au centre, fond sombre dans les deux thèmes comme en jeu ; le détail, la
+  guilde qui a pris la tour s'il y en a une, et le numéro de base de la carte en infobulle.
+  ⚠️ Les bases vont par **blocs
   de 13**, un par position, QG en tête (établi) ; mais **le numéro d'une tour n'est pas le rang
-  de sa base** : le jeu suit sa propre table (`NUMERO_PAR_RANG`), relevée en jeu en comparant le
-  journal des combats aux bases relevées — rangs 4, 8, 9, 11, 12 → tours 4, 5, 9, 12, 10. Un rang
-  pas encore relevé (1, 2, 3, 5, 6, 7, 10) s'affiche « Base n », à la couleur de son territoire :
-  rien d'inventé. SUPPOSÉ : la même table pour les trois territoires.
+  de sa base** : le jeu suit sa propre table, **une par carte** (`NUMERO_PAR_RANG`,
+  `carteDuSiege` : trois guildes → saison, deux → tournoi) :
+  - **saison** : tous les rangs ont leur numéro (1 à 12 → 1, 9, 3, 4, 5, 6, 8, 7, 2, 10, 12, 11),
+    relevés en comparant la carte du jeu à l'état des bases au même instant. Le territoire de la
+    place 1 échange 1 et 3. Déduits : le rang 9 (dernier numéro restant), et par les mêmes chemins
+    ce qui n'est lu que dans un territoire. SUPPOSÉ : que l'échange suive ce territoire, pas le
+    côté droit de l'écran (un siège relevé, ma guilde en place 3) ;
+  - **tournoi** : rangs 1 à 12 → 1, 2, 3, 4, 6, 7, 8, 5, 9, 11, 12, 10. Cinq relevés sur le journal des
+    combats, les autres sur l'ordre des tours d'un siège de tournoi publié.
+  - Les numéros des deux cartes s'accordent avec leurs chemins et les tours que le jeu dit
+    atteignables ([statistiques-carte.md](statistiques-carte.md)).
 - **Un combat** : en tête l'heure, la base si elle est connue et le résultat ; les trois monstres de
   l'attaque **face** aux trois de la défense (portraits, dans l'ordre du jeu) ; qui contre qui,
   **un joueur adverse suivi du nom de sa guilde à sa couleur** (`guildeDe` : sa place dans ce
@@ -278,13 +296,11 @@ tant qu'elle est ouverte. Pas de panneau « Options » : aucune action de page (
     - **connecté** : une recommandation d'un salon se publie ensuite depuis la page
       Recommandations. L'ajout est une modification de la copie locale (état « modifiée »),
       **jamais publiée d'office**.
-  - ⚠️ **SUPPOSÉ : le premier monstre d'une équipe du journal est son leader.** Le deck garde
-    l'ordre du combat, et le slot 0 d'un deck porte le lead ; rien dans les données relevées ne
-    l'établit (« Une équipe = ses trois monstres », plus haut). La fenêtre dit de vérifier le
-    leader. Si c'est faux, une offense déjà recommandée avec un autre chef ne se reconnaît pas :
-    elle fait un deck de plus, sans rien perdre. Un relevé en jeu le tranchera : sur un combat dont
-    le leader de l'attaque n'est pas le premier monstre affiché par la carte, comparer la carte à
-    l'écran du jeu.
+  - ⚠️ **Le premier monstre d'une équipe du journal est son leader.** Le deck garde l'ordre du
+    combat, et le slot 0 d'un deck porte le lead. Établi : le `leader_unit` des replays relevés est
+    le premier monstre de l'équipe au journal du même combat (10 sur 10), et au replay (22 sur 22).
+    Une offense déjà recommandée avec un autre leader ne se reconnaît pas : elle fait un deck de
+    plus, sans rien perdre.
   **Une défense** : ses trois monstres, son joueur, ses combats gagnés sur les combats
   subis, son WR. ⚠️ Côté défense, la page dit **gagnés** ou **perdus**, jamais « tenus ». Des monstres jamais montrés par le jeu : « monstres non vus en jeu » (une équipe
   inconnue dans un combat : « ? »).
@@ -313,6 +329,131 @@ tant qu'elle est ouverte. Pas de panneau « Options » : aucune action de page (
   largeur laissait tout son milieu vide. Les chiffres des cartes sont abrégés (« 10 att. », « 9 V »,
   « 1 D ») ; le texte entier est dans l'infobulle. Un seul rendu pour les deux formats, vérifié aux
   deux ([tests/rendu/siege-statistiques.test.tsx](tests/rendu/siege-statistiques.test.tsx)).
+
+## Le compte rendu d'un membre
+
+Le bouton **« Compte rendu »**, au titre des attaques de **Membre › Détail**, ouvre une fenêtre
+([SiegeCompteRendu.tsx](src/components/siege/SiegeCompteRendu.tsx), calcul dans
+[compteRenduSiege.ts](src/lib/compteRenduSiege.ts)) : après un siège, écrire ce qu'on retient du
+siège d'un membre, pour le lui transmettre. Pas de vue de plus (choix de l'utilisateur) : le compte
+rendu part des attaques qu'on vient de relire.
+
+- ⚠️ **N'importe qui écrit** (décision de l'utilisateur) : un officier sur un membre, un membre
+  sur lui-même. Les notes restent sur l'appareil de celui qui les écrit.
+- **Une synthèse** en tête (1 500 caractères au plus, `SYNTHESE_MAX`), puis **chacune de ses
+  attaques**, dans l'ordre où il les a jouées (`attaquesDuCompteRendu`) : la carte du combat, et
+  une note dessous (1 000 caractères, `NOTE_MAX`). Les textes sont des `ZoneTexte`, trimés à la
+  sortie du champ.
+- **Un siège choisi** : sur « Tous les sièges », le bouton reste affiché, désactivé, et dit
+  pourquoi. La fenêtre, hors du flux, laisse le détail à sa page ; le siège en sous-titre, croix de
+  fermeture.
+- ⚠️ **Une fenêtre en deux temps** (décision de l'utilisateur), le bouton principal du pied à la
+  même place dans les deux :
+  1. **Écrire** (« Compte rendu · <joueur> ») : la synthèse et les notes. Pied : « Fermer »,
+     « Publier… » — désactivé, avec sa raison, s'il n'y a ni synthèse ni attaque.
+  2. **Publier** (« Publier · <joueur> ») : où publier, sur Discord — le **serveur** et le
+     **salon**, parmi les salons de texte où le membre et le bot écrivent (`salonsEcriture` de
+     `useDiscord`, route `salons-ecriture`), le dernier choisi retenu le temps de la session ;
+     puis l'**aperçu** de ce que le bot postera, à son image : l'en-tête, la synthèse, et pour
+     chaque attaque son résultat, les petites icônes des deux équipes sur une ligne, puis la
+     note. Pied : « Retour », « Publier ».
+  - ⚠️ **Pas connecté à Discord : on se connecte DANS la fenêtre** (demande de l'utilisateur :
+    ne pas quitter le compte rendu en cours). Une zone à hauteur réservée le dit, avec ce que
+    Discord donnera à l'app ; « Se connecter à Discord » ouvre le navigateur du système
+    (`connecter` de `useDiscord`), puis la même zone reçoit le code affiché par le site (le corps
+    du dialogue de la page Recommandations, `CorpsCodeBureau`), « Se connecter » ou « Annuler ».
+    Connecté, les salons se lisent. Jamais un lien vers la page Recommandations. Une connexion
+    expirée pendant la publication ramène à ce bouton, les notes en place. Aucun salon où
+    écrire : c'est dit, avec les droits que le bot doit avoir.
+  - **L'issue** : « Publié dans #salon » (en combien de messages) et « Ouvrir dans Discord » ;
+    sinon la raison (pas le droit d'écrire, le bot sans droit d'intégrer des liens, Discord qui
+    limite ou injoignable, connexion expirée — Discord s'éteint alors, comme ailleurs).
+  - **La dernière publication est retenue** avec le compte rendu (date, salon, lien) et rappelée
+    à la fois suivante : publier à nouveau poste de nouveaux messages, sans toucher aux anciens.
+  - **Ce qui part** (`compteRenduAPublier`) : le nom du joueur et le siège tels que la page les
+    affiche, la synthèse, et pour chaque attaque les six monstres par leur `com2usId` (un
+    journal jamais ouvert : inconnus), son résultat et la note. Le message (noms et icônes
+    tirés des données du service) et son découpage se font sur le service
+    ([service-discord.md](feat-recommandations/service-discord.md) § « Compte rendu de siège »).
+- **Une note reste attachée à son combat** (`cleAttaque`) : son heure, l'attaquant et le
+  défenseur — ni la base ni les monstres, qu'un journal ouvert plus tard complète.
+- **Conservée comme le reste du travail** (`useComptesRendusSiege`, clé
+  `swblacksmith-siege-comptes-rendus-v1`, par `saveLocal`), seulement si le joueur garde ses
+  données, et dans une session de l'application de bureau. Relue avec méfiance
+  (`lireComptesRendus`) : une entrée qui n'a pas la forme attendue est écartée, un texte trop long
+  coupé. Un compte rendu vidé disparaît du stockage.
+
+## Les sièges sur Discord
+
+Un membre qui a le plugin publie ses sièges dans un salon Discord ; un membre sans plugin ni
+application de bureau les relit pour avoir la même page.
+
+### Le fichier d'un siège — [siegePublie.ts](../../../src/lib/siegePublie.ts)
+
+- ⚠️ **Un fichier par siège** (`fichierDuSiege`, format `swblacksmith/siege`, version 1), carte
+  comprise : le siège tel que la page le reçoit (`SiegeReleve`), la guilde du publieur, la saison et
+  la liste des membres telles qu'il les avait vues. 120 à 360 Ko sur des sièges réels ; une saison
+  dans un seul fichier, ou dans une seule réponse du service, approcherait les 4,5 Mo d'une requête
+  Vercel. **Sans `moi`** : le lecteur n'est pas le publieur.
+- ⚠️ **Relu avec méfiance** (`lireFichierSiege`) : chaque champ, jusqu'au fond de l'historique de la
+  carte, a son type et ses bornes (3 guildes, des noms de 100 caractères, 3,5 Mo en tout). Un fichier
+  qui s'en écarte est **écarté en entier**, jamais réparé ; un champ inconnu n'est pas recopié.
+  Vérifié sur des sièges réels : chacun se relit identique.
+- **Le plus complet l'emporte** (décision de l'utilisateur), pas le dernier publié
+  (`completude`, `comparerCompletude`), dans l'ordre : le plus de combats, le plus de combats aux
+  monstres connus, le plus de temps de carte suivi ; à égalité, le plus récent publié.
+- **Les relevés d'un salon** (`assemblerReleves`) : un siège par match, le plus complet, du plus
+  récent au plus ancien comme ceux du plugin ; la saison et les membres les plus récemment vus ; ma
+  guilde, celle du siège le plus récent.
+- **« Moi », c'est le lecteur** (`moiParNom`) : l'invocateur du compte importé, retrouvé par son nom
+  parmi les joueurs de la guilde (un nom d'invocateur est unique sur un serveur du jeu) ; sans
+  compte importé, ou absent de la guilde, personne — aucune ligne marquée. L'angle « Membre »
+  s'ouvre alors sur le premier membre par son nom (`membreDeDepart`).
+
+Le service qui les publie et les relit : [service-discord.md](feat-recommandations/service-discord.md)
+§ « Sièges » ; le salon à créer : [installer-le-bot.md](feat-recommandations/installer-le-bot.md).
+
+### Lire — [useSiegesDiscord.ts](../../../src/hooks/useSiegesDiscord.ts), [SiegeSourcesDiscord.tsx](../../../src/components/siege/SiegeSourcesDiscord.tsx)
+
+- ⚠️ **Rien ne se lit sans s'être connecté à Discord** : la page lit l'index des salons
+  `blacksmith-siege…` (`useIndexSieges`) une fois Discord connecté, comme les recommandations.
+- **Une source** : avec le plugin, **ses relevés d'abord** (décision de l'utilisateur) ; chaque salon
+  lisible s'ajoute au choix « Source », qui n'apparaît qu'à partir de deux sources (`ChoixSource`).
+  Sans le plugin, le premier salon qui a des sièges. Le choix est retenu le temps de la session.
+- **Les fichiers d'un salon, un à un** (`useSiegesDuSalon`), le plus récent d'abord : la page
+  s'affiche dès le premier, « Chargement des sièges… (n/N) » le temps des autres. Un fichier lu est
+  gardé le temps de la page ; un échec du réseau se relit au passage suivant.
+- **Tant qu'aucun siège ne s'affiche**, la zone « Les sièges sur Discord » (`ZoneDiscord`, hauteur
+  réservée) dit où en est Discord :
+  - **pas connecté** : « Se connecter à Discord » sur la page ; sur le site, la connexion **revient
+    aux statistiques** (`login?retour=statistiques`), pas aux recommandations ; dans l'application
+    de bureau, le code se colle dans la zone (`ConnexionParCode`) ;
+  - la lecture des salons ; Discord injoignable ou qui limite, avec « Réessayer » ;
+  - **aucun salon lisible** : c'est dit, avec « Le guide du bot » (`#/bot-discord`) ;
+  - un salon sans siège ; des sièges en chargement ; des sièges illisibles.
+- Lus sur Discord, les sièges ont **la même page** que ceux du plugin, sans « Publier sur Discord ».
+
+### Publier — [SiegePublication.tsx](../../../src/components/siege/SiegePublication.tsx)
+
+- **« Publier sur Discord »**, au bout de la rangée des choix (siège, angle, vue, membre), sur les
+  relevés du plugin seulement — un membre choisi plus tôt dans la rangée ne le déplace pas. Il
+  publie le siège choisi, ou **tous** sur « Tous les sièges » (`siegesAPublier`).
+- **La fenêtre** : la règle en une phrase (un message par siège, le plus complet l'emporte), l'état
+  de Discord et le salon (hauteur réservée), puis **chaque siège et ce que fera le clic**, dit
+  d'avance (`etatDePublication`) : « Pas encore sur Discord », « Plus complet que celui du salon :
+  il le remplacera », ou « Déjà sur Discord, au moins aussi complet » — celui-là ne part pas.
+  Pied : « Fermer », « Publier » — désactivé, avec sa raison, sans connexion, sans salon, ou quand
+  rien n'est à publier.
+- **Le salon** : parmi les salons `blacksmith-siege…` où le membre et le bot écrivent ; le dernier
+  choisi est retenu le temps de la session. Aucun : c'est dit, avec les droits du bot.
+- ⚠️ **Pas connecté : on se connecte DANS la fenêtre**, comme pour le compte rendu.
+- **L'issue, siège par siège** : « Publié » ou « Complété : l'ancien message est remplacé », et
+  « Ouvrir dans Discord » ; sinon la raison (déjà plus complet sur le salon, pas le droit d'écrire,
+  le bot sans droit de joindre des fichiers, connexion expirée — la suite s'arrête —, Discord qui
+  limite ou injoignable). Puis l'index se relit : les états suivent ce que le salon porte.
+- **Ce qui part** (`fichierDuSiege`) : le siège tel que la page le reçoit — les noms et identifiants
+  des joueurs des guildes du siège, ses combats, sa carte —, la saison et la liste des membres. Des
+  données du jeu, publiées d'un geste dans un salon de la guilde.
 
 ## Les données
 
@@ -349,12 +490,13 @@ identifié par son `match_id` ; chaque écran qui en parle le complète.
 
 | Écran (commande) | Ce qu'on en tire |
 | --- | --- |
-| `GetGuildSiegeMatchupInfo`, `…ForFinished` | le match (début, fin), les guildes (place, rang, score, membres ayant joué, attaques, monstres utilisés), les joueurs, les défenses (victoires, nuls, défaites de ce siège) et leurs bases |
+| `GetGuildSiegeMatchupInfo`, `…ForFinished` | le match (début, fin), les guildes (place, rang, score, membres ayant joué, attaques, monstres utilisés), les joueurs, les défenses (victoires, nuls, défaites de ce siège) et leurs bases ; les monstres utilisés par chacun de mes membres, les attaques attendues ; d'une carte à la suivante, **les combats de toutes les guildes** (« Le direct ») |
 | `getGuildSiegeMatchBattleLogSummary_v2` | **tous les combats du match**, sans monstres ; les monstres utilisés par joueur |
 | `GetGuildSiegeBattleLogByWizardId`, `…ByDeckId` | les combats ouverts en détail : leur base, les monstres de l'attaque et de la défense |
 | `GetGuildSiegeParticipationInfo` | les défenses de **ma** guilde (victoires, nuls, défaites, bases) ; le match dont elles parlent (`participation_info.match_id`) — la seule source des défenses après la fin du siège |
 | `GetGuildSiegeBaseDefenseUnitList`, `GetGuildSiegeDefenseDeckByWizardId` | les monstres d'une défense |
 | `BattleGuildSiegeStart_v2` (début de combat, mes attaques seulement) | mes monstres, ceux de la défense et son joueur, la base — même si le journal du combat n'a jamais été ouvert |
+| `GetGuildSiegeAttackUnitListInBattle` (un combat regardé en cours) | l'attaquant, ses monstres, le deck et la base qu'il attaque |
 | `getGuildSiegeMatchResult` | le rang final, le nombre de guildes, le score de siège et sa variation |
 | `GetGuildSiegeRankingInfo`, `GetGuildInfo` | la saison : classement, score, victoires, nuls, défaites — courante, précédente, meilleure |
 | `GetGuildInfo` (fiche de la guilde) | la liste de ses membres (`guild.guild_members`, `wizard_id`), celle de **ma** guilde à la dernière ouverture (`RelevesSiege.membres`) |
@@ -364,7 +506,7 @@ identifié par son `match_id` ; chaque écran qui en parle le complète.
   n'a pas été ouvert n'a ni base ni monstres ; sans le résumé, les monstres utilisés sont inconnus
   (`null`), pas zéro.
 - **Les combats** : ceux du résumé s'il a été ouvert, complétés par le détail du même combat ;
-  sinon les seuls combats détaillés.
+  ceux des journaux détaillés que le résumé n'a pas ; puis ceux que la carte a vus (« Le direct »).
 - ⚠️ **La carte se complète liste par liste**, et seulement par une liste non vide : la carte de fin
   de siège (`…ForFinished`) arrive sans les défenses, elle effaçait celles de la carte d'avant.
 - ⚠️ **Après la fin du siège, la carte ne donne plus les défenses** (relevé : une carte ouverte le
@@ -373,7 +515,7 @@ identifié par son `match_id` ; chaque écran qui en parle le complète.
   la carte vue pendant le siège. Aucun deck connu : `sources.defenses` faux, et le bilan par
   joueur dit « inconnu » pour ses decks (`decks: null`). Ces decks ne servent plus qu'à leur
   nombre : les défenses de l'écran se reconstituent d'après les combats (plus haut).
-- **Les attaques attendues** (`attendues`) : `max_attack_unit_count` du résumé divisé par 3 (une
+- **Les attaques attendues** (`attendues`) : `max_attack_unit_count` du résumé, ou de la carte sans lui, divisé par 3 (une
   attaque de siège = 3 monstres) — 30 sur le siège relevé, soit 10 attaques par membre, ce que
   compte aussi le jeu. Additionnées sur les sièges où le joueur était, pour « Tous les sièges ».
 - **La tour d'une attaque** (`AttaqueSiege.tour`) : en siège, les tours 5★ n'ont pas de
@@ -398,6 +540,51 @@ identifié par son `match_id` ; chaque écran qui en parle le complète.
   période exacte n'est pas établie). Les cartes de défense les affichent, avec une phrase qui le
   dit ; **les défenses d'un siège** (victoires en défense de la guilde, d'un joueur) se comptent sur les
   **combats** du siège, où le défenseur est connu (`combatsEnDefense`).
+
+### Le direct — [siegeDirect.ts](../../../src/lib/siegeDirect.ts)
+
+Le résumé des combats n'arrive que si le journal est ouvert en jeu ; la carte, elle, est redemandée
+toutes les 30 s tant que l'écran de siège est ouvert. Le plugin garde chaque version de la carte :
+leur **suite** dit les combats (`poserDirect`, `completerParLaCarte`).
+
+⚠️ **Hors de l'écran de siège, le jeu ne demande rien** : rien n'arrive. La carte rouverte rattrape
+d'un coup les combats manqués ; certains restent sans attaquant jusqu'au journal.
+Relevé sur un siège : carte ouverte, un combat est vu 1 s après en médiane, 24 s pour neuf sur dix,
+et **88 combats de ma guilde sur 88** y sont nommés, sans le journal.
+
+- **Une variation de compteur est un combat** : `win_count` d'un deck monte quand la défense gagne,
+  `lose_count` quand elle perd. Établi sur deux sièges : 672 variations sur 672 sont un combat du
+  journal, au même défenseur et au même résultat, daté entre les deux cartes. ⚠️ Seule la variation
+  compte (« Les compteurs des decks ne sont PAS ceux du siège ») ; un compteur qui baisse a été
+  remis à zéro par son joueur.
+- **Une défense abattue** (`defense_deck_status_list`, `status` 3) donne l'attaquant, la base et
+  l'heure : `battle_start_time` est l'heure du journal, à la seconde (435 sur 435).
+- **Un combat en cours** (`status` 2) donne son attaquant ; la carte ne montre que ceux de ma
+  guilde. Si la carte d'après compte **un** combat fini sur ce deck, c'est le sien, gagné ou perdu
+  (210 sur 210).
+- ⚠️ **La victoire qui prend une tour n'est jamais une défense abattue** : les défenses de la tour
+  quittent la carte (40 victoires sur 241). Le combat en cours la nomme ; la nouvelle guilde de la
+  tour (`base_list`) est celle de l'attaquant, et `construct_time` moins la protection (1 h en
+  saison, 30 min en tournoi) l'heure du combat (96 prises sur 99).
+- **Ce qu'elles complètent** : la base et les monstres de la défense d'un combat connu, quand un
+  seul combat peut être le sien. Vérifié contre les journaux : 165 bases sur 165, 157 équipes sur
+  157.
+- **Ce qu'elles ajoutent** : les combats d'**après** le dernier résumé (avant lui, il dit tout).
+  ⚠️ L'attaquant d'une **défaite jamais vue en cours** n'est pas dans la carte — celles des autres
+  guildes, et les combats livrés carte fermée : il reste inconnu jusqu'au prochain journal, et à
+  trois guildes sa guilde aussi (`attack_count` ne la donne pas, une attribution sur deux est
+  fausse). L'heure d'une défaite est celle de la carte qui l'a montrée. Un combat sans attaquant
+  compte en défense, dans aucune attaque. La page dit combien (`combatsSansAttaquant`), siège en cours seulement.
+- **Un début vu le nomme** : mon attaque, ou celle d'un allié regardé en plein combat
+  (`GetGuildSiegeAttackUnitListInBattle`), contre le même défenseur, dans les 15 minutes.
+- **Les attaques qui restent** à un membre (`manquees`) comptent ses monstres utilisés sur la carte
+  (trois au plus par attaque) : une attaque en cours, ou pas encore nommée, est faite.
+- **Vérifié par rejeu** des deux sièges, carte après carte : aucun combat faux ni en double.
+
+### L'onglet « Carte »
+
+Un siège suivi en direct, ou rejoué, sur sa carte : sa fiche est
+[statistiques-carte.md](statistiques-carte.md).
 
 ### ⚠️ Le sens des codes du jeu
 

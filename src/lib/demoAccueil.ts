@@ -134,8 +134,8 @@ export function recosFigees(reco: Reco): UseRecoState {
     addReco: fige, removeReco: rien, setMeta: rien, addDeck: rien, addDeckWith: rien, ajouterOffense: rien, removeDeck: rien,
     restaurerReco: rien, restaurerDeck: rien, setDeckMeta: rien, remettreContenuDeck: rien,
     addCounter: rien, removeCounter: rien, setCounterMonster: rien, setCounterNote: rien, setCounterFiabilite: rien,
-    setSlotMonster: rien, setSlotStat: rien, addSlotArtifact: rien, removeSlotArtifact: rien,
-    addSlotSet: rien, removeSlotSet: rien, addSetOption: rien, removeSetOption: rien, swapSlots: rien,
+    setSlotMonster: rien, setSlotStat: rien, setSlotTour: rien, addSlotArtifact: rien, removeSlotArtifact: rien,
+    addSlotSet: rien, removeSlotSet: rien, addSetOption: rien, removeSetOption: rien, swapSlots: rien, modifierDeck: rien,
     importRecos: fige, clearAll: rien, synchroniserDiscord: fige, delierReco: rien,
     apresPublicationDiscord: rien, apresConflitDiscord: rien, fusionnerDiscord: () => false,
   };

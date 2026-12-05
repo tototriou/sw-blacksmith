@@ -35,6 +35,9 @@ tests/captures-speedtune/*
 # Dossier local des exports servant aux mesures du moteur : ignoré en entier,
 # un nom de fichier d'export pouvant échapper aux motifs ci-dessus.
 export-pour-vitesse-optimizer/
+# De quoi reprendre un chantier sur une autre machine (relevés d'un compte, notes,
+# conversation) : privé, jamais versionné.
+/reprise/
 
 # Outillage Claude Code — réglages personnels IGNORÉS, skills PARTAGÉS.
 # ⚠️ `settings.local.json` porte les permissions de l'utilisateur et

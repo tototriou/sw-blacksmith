@@ -11,9 +11,10 @@ import type { ServeurDuService } from './discordClient';
 
 // `suivis` : les recommandations liées à un salon Discord, tous salons
 // confondus. `favoris` : celles des salons mis en favori (application de
-// bureau seulement, comme les favoris eux-mêmes).
+// bureau seulement, comme les favoris eux-mêmes). `masquees` : celles qu'on a
+// masquées (lib/recosMasquees.ts), que toutes les autres provenances écartent.
 export type Provenance =
-  | { type: 'toutes' } | { type: 'appareil' } | { type: 'suivis' } | { type: 'favoris' } | { type: 'salon'; salonId: string };
+  | { type: 'toutes' } | { type: 'appareil' } | { type: 'suivis' } | { type: 'favoris' } | { type: 'masquees' } | { type: 'salon'; salonId: string };
 
 export const TOUTES: Provenance = { type: 'toutes' };
 
@@ -82,8 +83,10 @@ export function recosFavorites(groupes: GroupeServeur[]): Reco[] {
 // Une provenance qui n'existe plus (salon retiré, déconnexion) retombe sur
 // « Toutes les recommandations ». « Suivis » n'existe qu'avec un salon dans
 // la colonne. « Favoris » n'existe qu'avec les favoris (`favorisActifs`,
-// application de bureau) ; sans favori, elle reste, vide.
-export function provenanceValide(p: Provenance, groupes: GroupeServeur[], favorisActifs = false): Provenance {
+// application de bureau) ; sans favori, elle reste, vide. « Masquées » n'existe
+// que tant qu'une recommandation l'est : la dernière réaffichée ramène à « Toutes ».
+export function provenanceValide(p: Provenance, groupes: GroupeServeur[], favorisActifs = false, masquees = false): Provenance {
+  if (p.type === 'masquees') return masquees ? p : TOUTES;
   if (p.type === 'suivis') return groupes.length > 0 ? p : TOUTES;
   if (p.type === 'favoris') return favorisActifs ? p : TOUTES;
   if (p.type !== 'salon') return p;

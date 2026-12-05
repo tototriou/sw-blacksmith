@@ -375,12 +375,18 @@ import { testBureauSwexHistorique } from './bureau-swex-historique.test';
 import { testHistoriqueRunes } from './historique-runes.test';
 import { testCourbeChoix } from './courbe-choix.test';
 import { testUiTableauTri } from './ui-tableau.test';
-import { testRenduSiegeStatistiques, testRenduSiegeStatistiquesSite, testRenduTelephoneSiegeStatistiques } from './rendu/siege-statistiques.test';
+import { testRenduMarqueurDev } from './rendu/marqueur-dev.test';
+import { testRenduSiegeCompteRendu, testRenduSiegeEnDirect, testRenduSiegesDiscord, testRenduSiegeStatistiques, testRenduSiegeStatistiquesSite, testRenduTelephoneSiegeStatistiques } from './rendu/siege-statistiques.test';
+import { testSiegeCompteRendu } from './siege-compte-rendu.test';
+import { testSiegePublie } from './siege-publie.test';
+import { testDiscordSiegesIndex, testDiscordSiegesRoutes } from './discord-sieges.test';
+import { testDiscordCompteRenduMessages, testDiscordCompteRenduRoutes } from './discord-compte-rendu.test';
 import { testRenduAjoutOffenseReco } from './rendu/ajout-offense-reco.test';
-import { testSiegeStatistiquesCarte, testSiegeStatistiquesCodes, testSiegeStatistiquesDebuts, testSiegeStatistiquesParticipation, testSiegeStatistiquesFiltres, testSiegeStatistiquesEnsemble, testSiegeStatistiquesCumul, testSiegeStatistiquesDefensesCombats, testSiegeStatistiquesTableaux, testSiegeStatistiquesJournaux, testSiegeStatistiquesPlusieurs, testSiegeStatistiquesTroisGuildes, testSiegeStatistiquesMembre, testSiegeStatistiquesAnciensMembres, testSiegeStatistiquesWrGlissant } from './siege-statistiques.test';
+import { testSiegeStatistiquesCarte, testSiegeStatistiquesCodes, testSiegeStatistiquesDebuts, testSiegeStatistiquesDirect, testSiegeStatistiquesEnDirect, testSiegeStatistiquesReconstitue, testSiegeStatistiquesParticipation, testSiegeStatistiquesFiltres, testSiegeStatistiquesEnsemble, testSiegeStatistiquesCumul, testSiegeStatistiquesDefensesCombats, testSiegeStatistiquesTableaux, testSiegeStatistiquesJournaux, testSiegeStatistiquesPlusieurs, testSiegeStatistiquesTroisGuildes, testSiegeStatistiquesMembre, testSiegeStatistiquesAnciensMembres, testSiegeStatistiquesWrGlissant } from './siege-statistiques.test';
 import { testCompteDirect } from './compte-direct.test';
 import {
   testPluginSwexArchive,
+  testPluginSwexEquipes,
   testPluginSwexEtat,
   testPluginSwexGuilde,
   testPluginSwexLive,
@@ -402,14 +408,22 @@ import testSiegePastille from './siege-pastille.test';
 import testSiegeSlotSuivant from './siege-slot-suivant.test';
 import testRecoDefenses from './reco-defenses.test';
 import testRecoFiabilite from './reco-fiabilite.test';
+import testRecoOrdre from './reco-ordre.test';
+import { testRecosMasquees } from './recos-masquees.test';
+import testRecoRunage from './reco-runage.test';
 import { testCaptureCounter } from './capture-counter.test';
 import { testRecoCounterEquipe, testRecoDefensesDesRecos } from './reco-counter.test';
 import { testAjoutOffenseRecoCombat, testAjoutOffenseRecoEquipe } from './ajout-offense-reco.test';
 import { testRecoModifies } from './reco-modifies.test';
 import { testRenduRecosModifies } from './rendu/recos-modifies.test';
+import { testRenduRecosRunage } from './rendu/recos-runage.test';
+import { testRenduRecosMasquees } from './rendu/recos-masquees.test';
 import { testRecoFusionCorrespondance, testRecoFusionDecks, testRecoFusionChef, testRecoFusionImport, testRecoFusionSource } from './reco-fusion.test';
 import { testRenduRecoFusionChoix, testRenduRecoFusionStockage } from './rendu/reco-fusion.test';
 import { testApercuDeuxLignesRecherche, testApercuDeuxLignesBorne, testApercuDeuxLignesNonMonotone, testApercuDeuxLignesFinQuiGrandit, testApercuDeuxLignesRangees } from './apercu-deux-lignes.test';
+import { testRenduRecosConflit } from './rendu/recos-conflit.test';
+import { testRenduExportSuivi } from './rendu/export-suivi.test';
+import { testSuiviExportEquipes, testSuiviExportRta } from './suivi-export.test';
 import { testRenduRecosApercuCentainesDeDecks } from './rendu/apercu-recos.test';
 import { testPagesRecos, testPagesRecosDeckVise } from './pages-recos.test';
 import { testDiscordDroits, testDiscordSession, testDiscordRecoSalon, testDiscordContributeursFormat, testDiscordRouteurConnexion,
@@ -456,7 +470,7 @@ import { testRenduAttaqueConjointeEcran } from './rendu/attaque-conjointe-ecran.
 import { testRenduSaisieAdversaire, testRenduSaisieAdversaireAnglais, testSaisieAdversaireBranchement } from './rendu/saisie-adversaire.test';
 import { testSaisieAdversaireCalcul, testSaisieAdversaireRecette } from './saisie-adversaire.test';
 import { testRenduEffetsEntreCoupsEcran, testRenduEffetsEntreCoupsAnglais } from './rendu/effets-entre-coups-ecran.test';
-import { testRenduRecosPage, testRenduRecosEnTete, testRenduRecosLigneDeckReduite, testRenduRecosDefensesDeLaLigne, testRenduRecosDeploiement, testRenduRecosEdition, testRenduRecosVueDefense, testRenduRecosFiabilite, testRenduRecosGrosLot, testRenduRecosTicks, testRenduRecosAnnulerEdition, testRenduRecosStatsEnTotal } from './rendu/recos.test';
+import { testRenduRecosPage, testRenduRecosEnTete, testRenduRecosLigneDeckReduite, testRenduRecosDefensesDeLaLigne, testRenduRecosDeploiement, testRenduRecosEdition, testRenduRecosVueDefense, testRenduRecosFiabilite, testRenduRecosGrosLot, testRenduRecosTicks, testRenduRecosAnnulerEdition, testRenduRecosStatsEnTotal, testRenduRecosOrdre } from './rendu/recos.test';
 import testAnnulerEdition from './annuler-edition.test';
 import { testRenduRunesResume, testRenduRunesListe, testRenduRunesCourbes, testRenduRunesComparaison, testRenduRunesOptimisation, testRenduRunesOptimisationPalierEtExclusion, testRenduRunesPlanGemmesMemeGain, testRenduRunesFenetreExclues, testRenduRunesAVenir, testRenduRunesFiltresLigne, testRenduRunesTriOnglets, testRenduRunesResumeSouris, testRenduRunesListeSouris, testRenduRunesVuesSouris } from './rendu/runes.test';
 import { testRenduCompteMonstres, testRenduCompteArtefactsResume, testRenduCompteArtefactsListe, testRenduCompteArtefactsTop, testRenduCompteSouris, testRenduCompteEffacerFiltres } from './rendu/compte.test';
@@ -621,6 +635,10 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testSiegeSlotSuivant', testSiegeSlotSuivant],
   ['testRecoDefenses', testRecoDefenses],
   ['testRecoFiabilite', testRecoFiabilite],
+  ['testRecoOrdre', testRecoOrdre],
+  ['testRecosMasquees', testRecosMasquees],
+  ['testRecoRunage', testRecoRunage],
+  ['testRenduRecosOrdre', testRenduRecosOrdre],
   ['testRecoCounterEquipe', testRecoCounterEquipe],
   ['testRecoDefensesDesRecos', testRecoDefensesDesRecos],
   ['testAjoutOffenseRecoCombat', testAjoutOffenseRecoCombat],
@@ -634,6 +652,8 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testDiscordRouteurBureau', testDiscordRouteurBureau],
   ['testDiscordRouteurSources', testDiscordRouteurSources],
   ['testDiscordRouteurSalonEtPublication', testDiscordRouteurSalonEtPublication],
+  ['testDiscordCompteRenduMessages', testDiscordCompteRenduMessages],
+  ['testDiscordCompteRenduRoutes', testDiscordCompteRenduRoutes],
   ['testDiscordRouteurToutEtLimites', testDiscordRouteurToutEtLimites],
   ['testCaptureImage', testCaptureImage],
   ['testCapturePortraits', testCapturePortraits],
@@ -670,6 +690,10 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testApercuDeuxLignesFinQuiGrandit', testApercuDeuxLignesFinQuiGrandit],
   ['testApercuDeuxLignesRangees', testApercuDeuxLignesRangees],
   ['testRenduRecosApercuCentainesDeDecks', testRenduRecosApercuCentainesDeDecks],
+  ['testRenduRecosConflit', testRenduRecosConflit],
+  ['testSuiviExportRta', testSuiviExportRta],
+  ['testRenduExportSuivi', testRenduExportSuivi],
+  ['testSuiviExportEquipes', testSuiviExportEquipes],
   ['testPagesRecos', testPagesRecos],
   ['testPagesRecosDeckVise', testPagesRecosDeckVise],
   ['testSiegePartage', testSiegePartage],
@@ -681,6 +705,8 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testRenduSiegeArtefactsDimension', testRenduSiegeArtefactsDimension],
   ['testRenduRecosPage', testRenduRecosPage],
   ['testRenduRecosModifies', testRenduRecosModifies],
+  ['testRenduRecosRunage', testRenduRecosRunage],
+  ['testRenduRecosMasquees', testRenduRecosMasquees],
   ['testRenduRecosEnTete', testRenduRecosEnTete],
   ['testRenduRecosLigneDeckReduite', testRenduRecosLigneDeckReduite],
   ['testRenduRecosDefensesDeLaLigne', testRenduRecosDefensesDeLaLigne],
@@ -1304,6 +1330,9 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testSiegeStatistiquesCodes', testSiegeStatistiquesCodes],
   ['testSiegeStatistiquesJournaux', testSiegeStatistiquesJournaux],
   ['testSiegeStatistiquesDebuts', testSiegeStatistiquesDebuts],
+  ['testSiegeStatistiquesDirect', testSiegeStatistiquesDirect],
+  ['testSiegeStatistiquesEnDirect', testSiegeStatistiquesEnDirect],
+  ['testSiegeStatistiquesReconstitue', testSiegeStatistiquesReconstitue],
   ['testSiegeStatistiquesParticipation', testSiegeStatistiquesParticipation],
   ['testSiegeStatistiquesFiltres', testSiegeStatistiquesFiltres],
   ['testSiegeStatistiquesEnsemble', testSiegeStatistiquesEnsemble],
@@ -1319,11 +1348,20 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testCompteDirect', testCompteDirect],
   ['testCourbeChoix', testCourbeChoix],
   ['testUiTableauTri', testUiTableauTri],
+  ['testRenduMarqueurDev', testRenduMarqueurDev],
+  ['testRenduSiegeEnDirect', testRenduSiegeEnDirect],
   ['testRenduSiegeStatistiquesSite', testRenduSiegeStatistiquesSite],
   ['testRenduSiegeStatistiques', testRenduSiegeStatistiques],
   ['testRenduTelephoneSiegeStatistiques', testRenduTelephoneSiegeStatistiques],
+  ['testRenduSiegeCompteRendu', testRenduSiegeCompteRendu],
+  ['testRenduSiegesDiscord', testRenduSiegesDiscord],
+  ['testSiegeCompteRendu', testSiegeCompteRendu],
+  ['testSiegePublie', testSiegePublie],
+  ['testDiscordSiegesIndex', testDiscordSiegesIndex],
+  ['testDiscordSiegesRoutes', testDiscordSiegesRoutes],
   ['testRenduAjoutOffenseReco', testRenduAjoutOffenseReco],
   ['testPluginSwexEtat', testPluginSwexEtat],
+  ['testPluginSwexEquipes', testPluginSwexEquipes],
   ['testPluginSwexLive', testPluginSwexLive],
   ['testPluginSwexArchive', testPluginSwexArchive],
   ['testPluginSwexGuilde', testPluginSwexGuilde],

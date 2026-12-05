@@ -80,8 +80,7 @@ recommandation liée sur l'appareil :
   donc ; le dernier salon détaché (depuis sa carte) la retire et ramène à
   « Toutes » (`provenanceValide`).
 - **Favoris** : dans l'application de bureau seulement, une étoile devant
-  chaque salon ; les favoris passent en tête de leur serveur. Aucun salon ne
-  se masque.
+  chaque salon ; les favoris passent en tête de leur serveur.
   - **La provenance « Favoris »**, juste sous « Suivis », avec son
     compte : les recommandations des salons étoilés seulement, serveur par
     serveur dans l'ordre de la colonne (`recosFavorites`). Chaque carte y
@@ -92,6 +91,34 @@ recommandation liée sur l'appareil :
     la remplir (« clique l'étoile d'un salon… »).
   - Sur le site, pas de favoris, donc pas de « Favoris » : une provenance
     « Favoris » y retombe sur « Toutes » (`provenanceValide`).
+- **Masquées** ([recosMasquees.ts](../../../../src/lib/recosMasquees.ts),
+  [useRecosMasquees.ts](../../../../src/hooks/useRecosMasquees.ts)) : pour ne pas être pollué quand
+  on a accès à trop de recommandations (décision de l'utilisateur).
+  - **On masque une recommandation** (« Masquer », dans son ⋯ : sur sa carte, et sur son bandeau
+    dans la vue Défenses), **un salon** (l'œil barré au bout de sa ligne, dans la colonne) **ou un
+    serveur Discord entier** (l'œil barré au bout de l'en-tête du serveur). Les boutons de la
+    colonne sont hors de la zone qui choisit la provenance. Une recommandation de salon se masque par son **salon** (un salon =
+    une recommandation) : la marque survit à une relecture ; une recommandation de l'appareil, par
+    son identifiant.
+  - ⚠️ **Une masquée sort de tout** : de la colonne (son salon, ou le serveur entier), de « Toutes »,
+    « Suivis », « Favoris », des comptes, de la vue Défenses, de la recherche, de « Modifiés », et
+    de la fenêtre « Ajouter à une recommandation » des statistiques. La fenêtre de fusion d'un
+    conflit ne s'ouvre pas pour elle : le conflit attend qu'on la réaffiche.
+  - **Elle reste synchronisée** : lue avec les autres salons, elle se réaffiche à jour.
+  - **La provenance « Masquées (N) »**, en bas de la colonne, seulement s'il y en a — paraître ou
+    disparaître ne déplace rien au-dessus ; la dernière réaffichée ramène à « Toutes »
+    (`provenanceValide`). Elle les montre, et leur ⋯ dit « Afficher ».
+  - ⚠️ **Une liste déroulante, repliée par défaut** (`ListeMasquees`, décision de l'utilisateur,
+    comme les sections du menu de gauche) : un clic sur « Masquées » choisit la provenance et la
+    déplie (chevron, `aria-expanded`). Dépliée (`arbreMasquees`) : les recommandations de
+    l'appareil masquées, puis chaque serveur qui a quelque chose de masqué et ses salons masqués,
+    chacun avec « Afficher » ; un serveur masqué en entier a aussi le sien.
+  - ⚠️ **« Afficher » sur un salon le rend visible quelle que soit la façon dont il est masqué**
+    (`afficherSalon`) : par lui-même, par son serveur, ou les deux. Dans un serveur masqué en
+    entier, le serveur se réaffiche et ses autres salons restent masqués, un par un.
+  - **Un réglage de l'appareil**, sur le site comme dans l'application de bureau, écrit même sans
+    « Garder mes données » (`swblacksmith-recos-masquees-v1`, `CLES_DE_REGLAGE`,
+    [persistance.md](../../transverse/feat-import-compte/persistance.md)).
 - **Le compte Discord, en pied de la colonne et du bloc du téléphone** : connecté,
   le nom, « Installer le bot sur ton serveur » (icône d'aide), « Actualiser »
   (relit les salons) et « Se déconnecter », avec l'heure de la dernière
@@ -104,6 +131,8 @@ recommandation liée sur l'appareil :
   puis « Publier » — « Fusionner » en conflit. « Publier » est toujours
   affiché, désactivé avec sa raison (à jour, lecture seule, hors connexion).
   Au téléphone, le bouton passe pleine largeur sous le texte.
+- **Le bandeau des conflits**, en tête de page dans toutes les vues et provenances : les
+  recommandations en conflit et « Résoudre le conflit » (ou « les conflits »). Absent sans conflit.
 - **Une recommandation liée ne se supprime pas** : dans son menu « ⋯ »,
   « Supprimer » devient « Détacher de ce salon » (icône de chaîne rompue),
   avec un dialogue ; elle passe dans « Sur cet appareil » et celle du salon
@@ -130,10 +159,12 @@ recommandation liée sur l'appareil :
   dans un nouvel onglet — dans le navigateur du système pour l'application de
   bureau —, « Le guide pas à pas, avec captures », qui mène à la page
   [Bot Discord](../../bot-discord/README.md), le lien vers le Discord de
-  l'app, « Fermer ») ; la fusion (ce qui a passé seul, puis chaque
-  élément à choisir, les deux versions côte à côte à l'ordinateur, l'une sous
-  l'autre au téléphone ; « Appliquer » désactivé tant qu'un choix manque).
-  Une publication refusée parce que le salon a changé ouvre la fusion.
+  l'app, « Fermer ») ; la fusion (chaque élément à choisir d'abord,
+  puis ce qui a passé seul ; les deux versions côte à côte à l'ordinateur, l'une sous
+  l'autre au téléphone ; ✎ choisit une version et l'édite sur place ; « Appliquer »
+  désactivé tant qu'un choix manque).
+  Elle s'ouvre d'elle-même dès qu'un conflit demande un choix
+  ([synchronisation-discord.md](synchronisation-discord.md#un-conflit-se-règle-dès-quil-est-détecté)).
 - **Notifications** : une par lecture des salons, qui regroupe ce qui a
   changé, et rien quand rien n'a changé ; une par publication, refus ou
   panne. Le retour de l'autorisation (`?discord=refus`, `?discord=erreur`,

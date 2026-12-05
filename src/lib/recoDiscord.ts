@@ -73,15 +73,20 @@ export function recoLiee(salon: SalonAccessible, v: VersionValide, newId: () => 
 }
 
 // Une version lue dans le salon :
-// - rien de nouveau (même message que la base ou que l'attente, ou version
-//   illisible) : seuls le droit d'écrire et les noms se mettent à jour ;
+// - rien de nouveau (même message que l'attente, ou version illisible) : seuls le droit
+//   d'écrire et les noms se mettent à jour ;
+// - le message de la base : de même, et une version en attente n'a plus lieu d'être (son
+//   message a été effacé du salon) ;
 // - copie non modifiée : la version la remplace (la dernière fait foi) ;
 // - copie modifiée : conflit, la version attend la fusion. Rien n'est écrasé.
 export function recevoirVersion(r: Reco, salon: SalonAccessible, v: VersionSalon | null): Reco {
   if (!r.lien) return r;
   const lien: LienDiscord = { ...r.lien, nomServeur: salon.nomServeur, nomSalon: salon.nomSalon, ecrire: salon.ecrire };
-  if (!estValide(v) || v.messageId === lien.base.messageId || v.messageId === lien.enAttente?.messageId) return { ...r, lien };
+  if (!estValide(v)) return { ...r, lien };
+  if (v.messageId === lien.base.messageId) return { ...r, lien: sansAttente(lien) };
+  // Avant la comparaison à l'attente : des modifications défaites depuis lèvent le conflit.
   if (!estModifiee(r)) return avecContenu(r, v.reco, { ...sansAttente(lien), base: structuredClone(v) });
+  if (v.messageId === lien.enAttente?.messageId) return { ...r, lien };
   return { ...r, lien: { ...lien, enAttente: structuredClone(v) } };
 }
 
@@ -173,7 +178,18 @@ export interface ElementTexte { mien: string; leur: string; resolu?: string }
 export interface Fusion { nom: ElementTexte; consignes: ElementTexte; decks: ElementDeck[] }
 
 export type ChoixDeck = 'mien' | 'leur' | 'les-deux';
-export interface ChoixFusion { nom?: 'mien' | 'leur'; consignes?: 'mien' | 'leur'; decks: Record<string, ChoixDeck> }
+export type Cote = 'mien' | 'leur';
+// `textes`, `edites` : une version retouchée dans la fenêtre de fusion, par côté — changer de
+// choix ne perd pas ce qu'on a écrit de l'autre.
+export interface ChoixFusion {
+  nom?: Cote;
+  consignes?: Cote;
+  decks: Record<string, ChoixDeck>;
+  textes?: { nom?: Partial<Record<Cote, string>>; consignes?: Partial<Record<Cote, string>> };
+  edites?: Record<string, Partial<Record<Cote, RecoDeck>>>;
+}
+// La version d'un deck à choisir, retouches comprises.
+export const deckDuCote = (d: ElementDeck, cote: Cote, choix: ChoixFusion): RecoDeck | null => choix.edites?.[d.cle]?.[cote] ?? d[cote];
 
 // Un deck se reconnaît par son ÉQUIPE (`cleEquipe`, la clé de la fusion des
 // imports et de la vue Défense) : changer un monstre en fait un autre deck.
@@ -232,14 +248,33 @@ export function fusionEnAttente(r: Reco, connus: MonstresConnus): Fusion | null 
   return r.lien?.enAttente ? fusionner(r.lien.base.reco, r, r.lien.enAttente.reco, connus) : null;
 }
 
+// Ce qu'un conflit demande, dès qu'il est détecté : `seule`, tout se fusionne sans rien
+// demander ; `choix`, le membre tranche.
+// ⚠️ Une version PLUS ANCIENNE que la base n'est jamais fusionnée sans rien dire : un message
+// effacé, ou un cache qui sert encore l'ancienne, y passerait pour des retraits voulus.
+export function reglerConflit(r: Reco, connus: MonstresConnus): { type: 'seule' | 'choix'; fusion: Fusion } | null {
+  const fusion = fusionEnAttente(r, connus);
+  if (!r.lien?.enAttente || !fusion) return null;
+  const reste = aChoisir(fusion);
+  const tranche = !reste.nom && !reste.consignes && !reste.decks.length;
+  return { type: tranche && Date.parse(r.lien.enAttente.date) > Date.parse(r.lien.base.date) ? 'seule' : 'choix', fusion };
+}
+
 // Le résultat d'une fusion, choix compris : la version en attente devient la
 // base, la copie reste à publier. `null` tant qu'un choix manque.
 export function appliquerFusion(r: Reco, f: Fusion, choix: ChoixFusion): Reco | null {
   const attente = r.lien?.enAttente;
   if (!r.lien || !attente) return null;
-  const texte = (e: ElementTexte, c: 'mien' | 'leur' | undefined) => (e.resolu !== undefined ? e.resolu : c ? e[c] : undefined);
-  const name = texte(f.nom, choix.nom);
-  const note = texte(f.consignes, choix.consignes);
+  const texte = (e: ElementTexte, cle: 'nom' | 'consignes') => {
+    const c = choix[cle];
+    return e.resolu !== undefined ? e.resolu : c ? (choix.textes?.[cle]?.[c]?.trim() ?? e[c]) : undefined;
+  };
+  const name = texte(f.nom, 'nom');
+  const note = texte(f.consignes, 'consignes');
+  // Une défense ouverte et laissée vide dans l'éditeur ne décrit rien.
+  const poser = (d: RecoDeck | null) => {
+    if (d) decks.push({ ...structuredClone(d), counters: d.counters.filter((x) => x.monsters.some((m) => m.com2usId != null || m.name)) });
+  };
   if (name === undefined || note === undefined) return null;
   const decks: RecoDeck[] = [];
   for (const d of f.decks) {
@@ -249,8 +284,8 @@ export function appliquerFusion(r: Reco, f: Fusion, choix: ChoixFusion): Reco | 
     }
     const c = choix.decks[d.cle];
     if (!c) return null;
-    if ((c === 'mien' || c === 'les-deux') && d.mien) decks.push(structuredClone(d.mien));
-    if ((c === 'leur' || c === 'les-deux') && d.leur) decks.push(structuredClone(d.leur));
+    if (c !== 'leur') poser(deckDuCote(d, 'mien', choix));
+    if (c !== 'mien') poser(deckDuCote(d, 'leur', choix));
   }
   const lien = { ...sansAttente(r.lien), base: attente };
   return { ...avecContenu(r, attente.reco, lien), name, note, decks: decks.length ? decks : [emptyRecoDeck()] };

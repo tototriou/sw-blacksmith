@@ -75,6 +75,16 @@ export function testRenduRecosModifies() {
   const defenses = rendreRecos(liee([0]), 'defense', { [CLE_FILTRE_MODIFIES]: true });
   ok(texteVisible(defenses).includes(r.defensesVisees(1, 1)) && tags(defenses) === 1, 'vue Défenses : la défense que vise le deck modifié, et « Modifié » sur sa ligne');
 
+  // ⚠️ Par paire offense × défense : une défense AJOUTÉE au deck ne rend pas modifiée
+  // celle qu'il visait déjà (défaut constaté : toutes s'allumaient).
+  const deck0 = premiere.decks[0];
+  const ajoutee = { monsters: [deck0.slots[1], deck0.slots[2], { com2usId: null, name: '' }].map((s) => ({ com2usId: s.com2usId, name: s.name })), note: '' };
+  const etat = liee();
+  etat.recos[0] = { ...etat.recos[0], decks: [{ ...deck0, counters: [...deck0.counters, ajoutee] }, premiere.decks[1]] };
+  const parPaire = rendreRecos(etat, 'defense', { [CLE_FILTRE_MODIFIES]: true });
+  ok(texteVisible(parPaire).includes(r.defensesVisees(1, 1)) && tags(parPaire) === 1,
+    'une défense ajoutée au deck : la vue Défenses ne montre qu’elle en « Modifié », pas celle que le deck visait déjà');
+
   // Allumé, tout publié : la page le dit, et propose de tout afficher.
   const vide = rendreRecos(liee(), 'attaque', { [CLE_FILTRE_MODIFIES]: true });
   ok(texteVisible(vide).includes(r.modifiesVide) && texteVisible(vide).includes(r.modifiesEteindre), 'allumé, tout publié : la page le dit, « Tout afficher »');

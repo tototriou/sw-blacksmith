@@ -27,15 +27,23 @@ export interface Poste {
   charge: { attachments: { id: number; filename: string; description?: string }[]; allowed_mentions?: { parse: string[] }; content?: string };
 }
 
+// Un message en JSON (compte rendu de siège) reçu par le faux Discord : son encadré.
+export interface PosteEncadre {
+  salon: string;
+  charge: { embeds: { title: string; description: string; color: number; fields: { name: string; value: string }[]; thumbnail: { url: string } }[]; allowed_mentions?: { parse: string[] } };
+}
+
 export interface Monde {
   roles: Role[];
-  salons: { id: string; name: string; type: number; permission_overwrites?: Salon['permission_overwrites'] }[];
+  salons: { id: string; name: string; type: number; position?: number; permission_overwrites?: Salon['permission_overwrites'] }[];
+  encadres?: PosteEncadre[];
   membres: Record<string, { roles: string[]; nick?: string | null; user: { id: string; username: string; global_name?: string | null } }>;
   messages: Record<string, MessageDiscord[]>;
   pieces: Record<string, string>;
   postes: Poste[];
   appels: string[];
   revoques: string[]; // « jeton:type » de chaque révocation
+  supprimes?: string[]; // les messages supprimés par le bot
   jetonRefuse?: boolean;
 }
 
@@ -61,9 +69,9 @@ export function monde(): Monde {
 }
 
 // Un fichier déposé dans un salon par `auteur` : message et pièce jointe.
-export function deposer(w: Monde, salon: string, id: string, texte: string, auteur = 'B') {
+export function deposer(w: Monde, salon: string, id: string, texte: string, auteur = 'B', nomFichier = 'recommandation.json') {
   w.pieces[`${CDN}${id}`] = texte;
-  (w.messages[salon] ??= []).unshift({ id, timestamp: `t${id}`, author: { id: auteur }, attachments: [{ url: `${CDN}${id}`, filename: 'recommandation.json', size: 1 }] });
+  (w.messages[salon] ??= []).unshift({ id, timestamp: `t${id}`, author: { id: auteur }, attachments: [{ url: `${CDN}${id}`, filename: nomFichier, size: 1 }] });
 }
 
 // Une recommandation d'un deck, valide pour le service.
@@ -117,15 +125,42 @@ export function simulateur(w: Monde) {
     if (membre) return w.membres[membre[1]] ? r(w.membres[membre[1]]) : r({ code: 10007 }, 404);
     const salon = chemin.match(/^\/channels\/(\w+)$/);
     if (salon) { const s = w.salons.find((x) => x.id === salon[1]); return s ? r({ ...s, guild_id: S }) : r({}, 404); }
-    const msgs = chemin.match(/^\/channels\/(\w+)\/messages(\?limit=100)?$/);
-    if (msgs && methode === 'GET') return r(w.messages[msgs[1]] ?? []);
+    // Un message : le lire, ou le supprimer (le bot ne supprime que les siens).
+    const unMessage = chemin.match(/^\/channels\/(\w+)\/messages\/(\w+)$/);
+    if (unMessage) {
+      const liste = w.messages[unMessage[1]] ?? [];
+      const m = liste.find((x) => x.id === unMessage[2]);
+      if (!m) return r({ code: 10008 }, 404);
+      if (methode === 'GET') return r(m);
+      if (methode === 'DELETE' && m.author.id === user) {
+        w.messages[unMessage[1]] = liste.filter((x) => x !== m);
+        (w.supprimes ??= []).push(m.id);
+        return new Response(null, { status: 204 });
+      }
+      return r({ code: 50003 }, 403);
+    }
+    // Les messages d'un salon, du plus récent au plus ancien, 100 par page
+    // (`before` : ceux d'avant ce message).
+    const msgs = chemin.match(/^\/channels\/(\w+)\/messages(?:\?limit=100(?:&before=(\w+))?)?$/);
+    if (msgs && methode === 'GET') {
+      const liste = w.messages[msgs[1]] ?? [];
+      const depuis = msgs[2] ? liste.findIndex((x) => x.id === msgs[2]) + 1 : 0;
+      return r(liste.slice(depuis, depuis + 100));
+    }
     if (msgs && methode === 'POST') {
+      // Un message en JSON, sans fichier : un compte rendu de siège, gardé à part.
+      if (typeof init.body === 'string') {
+        (w.encadres ??= []).push({ salon: msgs[1], charge: JSON.parse(init.body) as PosteEncadre['charge'] });
+        const id = String(++n);
+        return r({ id, timestamp: `t${id}` });
+      }
       const fd = init.body as FormData;
       const texte = await (fd.get('files[0]') as Blob).text();
       const id = String(++n);
       const charge = JSON.parse(String(fd.get('payload_json'))) as Poste['charge'];
-      w.postes.push({ salon: msgs[1], texte, charge, nomFichier: (fd.get('files[0]') as File).name });
-      deposer(w, msgs[1], id, texte);
+      const nomFichier = (fd.get('files[0]') as File).name;
+      w.postes.push({ salon: msgs[1], texte, charge, nomFichier });
+      deposer(w, msgs[1], id, texte, 'B', nomFichier);
       return r({ id, timestamp: `t${id}` });
     }
     return r({ message: `route simulée absente : ${methode} ${chemin}` }, 500);

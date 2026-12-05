@@ -36,6 +36,7 @@ Code dans **`bureau/`** (hors de `src/` : il tourne dans Node) :
 - `swex.ts` + `swexPur.ts` (dossier SW Exporter : « Mon compte » suit les exports) ;
   `swexLive.ts` (le fichier live du plugin SWEX, lu au fil de l'eau : « Mon compte » en direct,
   « Mettre à jour mon compte », la version du plugin installé) ;
+  `swexEquipes.ts` (les équipes du jeu changées pendant la partie, tenues par le plugin) ;
   `swexDimension.ts` (la saison de l'arène dimensionnelle tenue par le plugin SWEX) ;
   `swexGuilde.ts` (les fichiers de guilde du plugin : les sièges) ;
   `swexHistorique.ts` (l'archive du compte du plugin : l'historique des runes) ;

@@ -16,6 +16,7 @@
 import type { Reco, RecoCounter, RecoDeck, RecoPayload } from '../types';
 import type { Dictionnaire } from '../i18n/fr';
 import { cleEquipe, type MonstresConnus } from './recoDefenses';
+import { avecRunage, runageContre } from './recoRunage';
 
 /* --------------------------------------------------------------------------
  * Correspondance : quelle recommandation un fichier complète-t-il ?
@@ -146,7 +147,13 @@ export function fusionnerReco(
       const k = cleEquipe(c.monsters, connus);
       if (k == null || connues.has(k)) continue;
       connues.add(k);
-      nouvelles.push(structuredClone(c));
+      // ⚠️ L'ajustement reçu est écrit par rapport à la base de l'AUTEUR : rattaché tel
+      // quel à ce deck, dont la base peut différer, il donnerait un runage que
+      // l'auteur n'a pas voulu. La défense garde le runage reçu contre elle,
+      // réexprimé par différence avec la base de ce deck (monstre par monstre).
+      const voulu = runageContre(recu, c);
+      const parMonstre = decks[i].slots.map((s) => voulu.find((v) => v.com2usId !== null && v.com2usId === s.com2usId) ?? s);
+      nouvelles.push(avecRunage(structuredClone(c), decks[i].slots, parMonstre));
     }
     if (nouvelles.length === 0) continue;
     decks[i] = { ...decks[i], counters: [...decks[i].counters, ...nouvelles] };

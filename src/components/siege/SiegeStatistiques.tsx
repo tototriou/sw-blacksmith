@@ -15,11 +15,17 @@
 // page dit pourquoi (`manquesDuSiege`, « monstres non vus en jeu »).
 
 import { ReactNode, memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { ListPlus, UserMinus } from 'lucide-react';
+import { NotebookPen, Send, UserMinus } from 'lucide-react';
 import { useLangue, useTraduction } from '../../hooks/useLangue';
 import { useSiegesSwex } from '../../hooks/useSiegesSwex';
-import { useDiscord } from '../../hooks/useDiscord';
-import { formatDate, formatDateHeure, formatNombre } from '../../i18n/format';
+import { useDiscord, type UseDiscord } from '../../hooks/useDiscord';
+import { salonsDeSieges, useIndexSieges, useSiegesDuSalon } from '../../hooks/useSiegesDiscord';
+import { useStickyState } from '../../hooks/useStickyState';
+import type { Dictionnaire } from '../../i18n/fr';
+import type { Langue } from '../../i18n/langue';
+import { ChoixSource, SOURCE_PLUGIN, ZoneDiscord } from './SiegeSourcesDiscord';
+import FenetrePublierSieges from './SiegePublication';
+import { formatDate, formatNombre } from '../../i18n/format';
 import {
   anciensMembres,
   attaquesDuJoueur,
@@ -27,11 +33,9 @@ import {
   bilanParJoueur,
   combatsDeLaGuilde,
   combatsParSiege,
-  couleurDePosition,
-  maPosition,
+  combatsSansAttaquant,
   guildeDe,
   guildesDesSieges,
-  tourDeBase,
   type InfoGuilde,
   DEFENSES_PAR_PAGE,
   pageDe,
@@ -44,46 +48,109 @@ import {
   filtreActif,
   filtrerDefenses,
   manquesDuSiege,
+  membreDeDepart,
   monstresDuSiege,
   nomDuJoueur,
   siegeFini,
   siegesCumules,
   TOUS_LES_SIEGES,
-  type AttaqueSiege,
   type BilanSaison,
   type DefenseCombats,
   type FiltreSiege,
   type RelevesSiege,
   type SiegeReleve,
 } from '../../lib/siegeStatistiques';
+import { dernierMontrable, siegeMontrable } from '../../lib/siegeReconstitue';
 import type { Monster } from '../../types';
 import ComingSoon from '../../pages/ComingSoon';
 import MonsterAvatar from '../MonsterAvatar';
 import MonsterPicker from '../MonsterPicker';
 import { IconeStatistiques } from '../IconesAtelier';
-import { Bloc, EcussonTour, Equipe, Tuile, type ParCom2us } from './SiegeStatsElements';
+import { Bloc, Equipe, Tuile, type ParCom2us } from './SiegeStatsElements';
+import { CARTE, CarteCombat } from './SiegeCombat';
+import SiegeEnDirect from './SiegeEnDirect';
+import { NomJoueur } from './SiegeTour';
 import SiegeVueEnsemble from './SiegeVueEnsemble';
 import SiegeVueMembre from './SiegeVueMembre';
+import FenetreCompteRendu from './SiegeCompteRendu';
 import Pager from '../account/Pager';
-import { FOND_GUILDE, TEXTE_GUILDE } from './SiegeGraphes';
 import SiegeComparatif from './SiegeComparatif';
-import { Bouton, BoutonIcone, Jeton, Segmented, Selecteur, ZoneCliquable } from '../../ui';
-import { raisonNonAjoutable, trioDe, type OffenseAAjouter } from '../../lib/ajoutOffenseReco';
+import { Bouton, Jeton, Segmented, Selecteur, ZoneCliquable } from '../../ui';
+import type { OffenseAAjouter } from '../../lib/ajoutOffenseReco';
 import AjoutOffenseReco, { type RecosPourAjout } from './AjoutOffenseReco';
 
 export type AngleStats = 'guilde' | 'membre';
-export type VueStats = 'ensemble' | 'detail';
+export type VueStats = 'direct' | 'ensemble' | 'detail';
 
-export default function SiegeStatistiques({ monsters, recos }: { monsters: Monster[]; recos: RecosPourAjout }) {
+// Les sièges viennent de deux sources (docs/02-app/siege/statistiques.md) : les
+// relevés du plugin, dans l'application de bureau, et les salons `blacksmith-siege…`
+// de Discord, où un membre au plugin les publie — sur le site, la seule.
+// ⚠️ **Avec le plugin, ses relevés d'abord** (décision de l'utilisateur) ; un salon
+// s'ajoute au choix de la source. Sans lui, le premier salon qui a des sièges.
+export default function SiegeStatistiques({ monsters, recos, nomCompte = null }: { monsters: Monster[]; recos: RecosPourAjout; nomCompte?: string | null }) {
   const textes = useTraduction();
+  const langue = useLangue();
   const s = textes.siegeStats;
   const etat = useSiegesSwex();
+  // ⚠️ Une seule synchronisation Discord pour la page : les relevés la reçoivent
+  // (ajout d'une offense, compte rendu), sans relire les salons une seconde fois.
+  const discord = useDiscord(recos);
+  const { index, relire } = useIndexSieges(discord);
+  const salons = useMemo(() => salonsDeSieges(index), [index]);
+  const plugin = etat.etat === 'pret' && etat.releves && etat.releves.sieges.length > 0 ? etat.releves : null;
+  const [sourceRetenue, setSource] = useStickyState<string>('siege.stats.source', SOURCE_PLUGIN);
+  const salon = salons.find((c) => c.id === sourceRetenue) ?? (plugin ? null : (salons.find((c) => c.sieges.length > 0) ?? salons[0] ?? null));
+  const duSalon = useSiegesDuSalon(discord, salon, nomCompte);
+  const [publication, setPublication] = useState<number | null>(null);
 
-  if (etat.etat === 'site') {
+  if (etat.etat === 'chargement') return <p className="mt-4 text-sm text-ink-dim">{s.chargement}</p>;
+  const choix = <ChoixSource pluginDisponible={plugin !== null} salons={salons} valeur={salon?.id ?? SOURCE_PLUGIN} onChange={setSource} />;
+  const zone = <ZoneDiscord discord={discord} index={index} salon={salon} duSalon={duSalon} onRelire={relire} />;
+
+  if (!salon && plugin) {
     return (
-      <>
+      <div className="flex flex-col">
+        {choix}
+        <Releves key={SOURCE_PLUGIN} releves={plugin} monsters={monsters} recos={recos} discord={discord} onPublier={setPublication} />
+        {publication !== null && (
+          <FenetrePublierSieges
+            releves={plugin}
+            matchId={publication}
+            discord={discord}
+            index={index}
+            onRelire={relire}
+            libelleSiege={(x) => libelleDeSiege(x, s, langue, Date.now() / 1000)}
+            onClose={() => setPublication(null)}
+          />
+        )}
+      </div>
+    );
+  }
+  if (salon && duSalon.releves) {
+    return (
+      <div className="flex flex-col">
+        {choix}
+        {/* Les sièges suivants arrivent pendant qu'on lit le premier. */}
+        {duSalon.lus < duSalon.total && <p className="mt-4 text-xs text-ink-dim">{s.surDiscord.chargement(duSalon.lus, duSalon.total)}</p>}
+        <Releves key={salon.id} releves={duSalon.releves} monsters={monsters} recos={recos} discord={discord} />
+      </div>
+    );
+  }
+
+  // Aucun siège à montrer encore : d'où ils viendraient, et où en est Discord.
+  return (
+    <div className="flex flex-col gap-4">
+      {/* Un salon choisi qui n'a encore rien à montrer, le plugin ayant ses relevés :
+          rien à dire du plugin — le choix de la source y ramène. */}
+      {etat.etat === 'site' ? (
         <ComingSoon title={textes.navigation.statistiquesSiege} icon={IconeStatistiques} description={s.site} />
-        <p className="mt-4 flex flex-wrap justify-center gap-4 text-sm">
+      ) : (
+        !plugin && <Note>{etat.releves ? s.aucunSiege : s.sansPlugin}</Note>
+      )}
+      {choix}
+      {zone}
+      {etat.etat === 'site' && (
+        <p className="flex flex-wrap justify-center gap-4 text-sm">
           <a href="#/telecharger" className="text-accent transition hoverable:text-ink">
             {s.telechargerApp}
           </a>
@@ -91,25 +158,20 @@ export default function SiegeStatistiques({ monsters, recos }: { monsters: Monst
             {s.pagePlugin}
           </a>
         </p>
-      </>
-    );
-  }
-  if (etat.etat === 'chargement') return <p className="mt-4 text-sm text-ink-dim">{s.chargement}</p>;
-  if (!etat.releves) return <Note>{s.sansPlugin}</Note>;
-  if (etat.releves.sieges.length === 0) return <Note>{s.aucunSiege}</Note>;
-  return <Releves releves={etat.releves} monsters={monsters} recos={recos} />;
+      )}
+    </div>
+  );
 }
 
-// Le contenu, une fois les sièges lus. Exporté pour les tests de rendu.
-export function Releves({
-  releves,
-  monsters,
-  recos,
-  maintenant = Date.now() / 1000,
-  angleDepart = 'guilde',
-  vueDepart = 'ensemble',
-  siegeDepart = TOUS_LES_SIEGES,
-}: {
+// Un siège dans une liste : sa date et ses adversaires (« en cours » s'il n'est pas
+// fini) — c'est ainsi qu'on le reconnaît, pas à ses points.
+function libelleDeSiege(x: SiegeReleve, s: Dictionnaire['siegeStats'], langue: Langue, maintenant: number) {
+  const date = x.debut !== null ? formatDate(x.debut * 1000, langue, { weekday: 'short', day: 'numeric', month: 'short' }) : String(x.siegeId);
+  const adversaires = x.guildes.filter((g) => !g.mienne && g.nom).map((g) => g.nom);
+  return [date, adversaires.length ? s.contreGuildes(adversaires) : null, siegeFini(x, maintenant) ? null : s.enCours].filter(Boolean).join(' · ');
+}
+
+type PropsReleves = {
   releves: RelevesSiege;
   monsters: Monster[];
   // Un combat gagné s'ajoute à une recommandation (AjoutOffenseReco.tsx).
@@ -118,35 +180,74 @@ export function Releves({
   // L'angle et la vue à l'ouverture (les tests de rendu ouvrent les quatre).
   angleDepart?: AngleStats;
   vueDepart?: VueStats;
-  // Le siège à l'ouverture : tous les sièges, cumulés (choix de
-  // l'utilisateur) ; les tests de rendu ouvrent aussi un siège seul.
+  // Le siège à l'ouverture : le plus récent (choix de l'utilisateur) ; les tests de
+  // rendu en ouvrent d'autres.
   siegeDepart?: number;
-}) {
+  // « Publier sur Discord » : les relevés du plugin seulement — le siège choisi, ou
+  // tous (`TOUS_LES_SIEGES`).
+  onPublier?: (matchId: number) => void;
+};
+
+// Le contenu, une fois les sièges lus. Exporté pour les tests de rendu, qui le
+// rendent sans la synchronisation Discord de la page : il la crée alors lui-même.
+export function Releves(props: PropsReleves & { discord?: UseDiscord }) {
+  return props.discord ? <RelevesAvecDiscord {...props} discord={props.discord} /> : <RelevesSeuls {...props} />;
+}
+function RelevesSeuls(props: PropsReleves) {
+  const discord = useDiscord(props.recos);
+  return <RelevesAvecDiscord {...props} discord={discord} />;
+}
+
+function RelevesAvecDiscord({
+  releves,
+  monsters,
+  recos,
+  maintenant = Date.now() / 1000,
+  angleDepart = 'guilde',
+  vueDepart = 'ensemble',
+  siegeDepart,
+  onPublier,
+  discord,
+}: PropsReleves & { discord: UseDiscord }) {
   const textes = useTraduction();
   const langue = useLangue();
   const s = textes.siegeStats;
-  const [matchId, setMatchId] = useState(siegeDepart);
+  const [matchId, setMatchId] = useState(siegeDepart ?? releves.sieges[0].matchId);
   // La vue d'ensemble de la guilde d'abord : c'est la première page de la
   // sous-section.
   const [angle, setAngle] = useState<AngleStats>(angleDepart);
-  const [vue, setVue] = useState<VueStats>(vueDepart);
-  const [joueur, setJoueur] = useState(releves.moi);
+  const [vueChoisie, setVue] = useState<VueStats>(vueDepart);
+  const [joueur, setJoueur] = useState(() => membreDeDepart(releves));
   // Les filtres des combats et des défenses ; ils restent d'un siège à l'autre.
   const [filtre, setFiltre] = useState<FiltreSiege>(FILTRE_VIDE);
   // Le combat dont on ajoute l'offense à une recommandation. Le setter est
   // stable : les cartes de combat, mémorisées, ne se redessinent pas pour lui.
   const [combatAjout, setCombatAjout] = useState<OffenseAAjouter | null>(null);
-  // ⚠️ **Discord en arrière-plan** : les recommandations partagées viennent
-  // des salons. Discord activé, la page les lit à son ouverture, comme la page
-  // Recommandations — la fenêtre d'ajout les propose déjà. Éteint, rien ne part
-  // (useDiscord.ts) : la fenêtre renvoie à la connexion.
-  const discord = useDiscord(recos);
+  // ⚠️ **Discord en arrière-plan** (`discord`, celui de la page) : les
+  // recommandations partagées viennent des salons. Discord activé, la page les lit
+  // à son ouverture, comme la page Recommandations — la fenêtre d'ajout les propose
+  // déjà. Éteint, rien ne part (useDiscord.ts) : la fenêtre renvoie à la connexion.
   // « Tous les sièges » : un siège cumulé (`siegesCumules`), que chaque vue lit
   // comme les autres.
   const cumul = useMemo(() => siegesCumules(releves), [releves]);
   // Un siège qui n'est plus relevé (dossier changé) : le plus récent.
   const siegeDe = (id: number) => (id === TOUS_LES_SIEGES ? cumul : null) ?? releves.sieges.find((x) => x.matchId === id) ?? releves.sieges[0];
   const siegeChoisi = siegeDe(matchId);
+  // « Carte » : tout siège, suivi sur sa carte ou reconstitué d'après ses combats, sous
+  // l'angle de la guilde. Depuis « Tous les sièges », elle ouvre le plus récent ; un
+  // siège dont rien n'est relevé, ou l'angle « Membre », ramène à la vue d'ensemble.
+  const avecCarte = siegeMontrable(siegeChoisi);
+  const aOuvrir = avecCarte ?? (siegeChoisi.matchId === TOUS_LES_SIEGES ? dernierMontrable(releves.sieges) : null);
+  const vue: VueStats = vueChoisie === 'direct' && (!avecCarte || angle !== 'guilde') ? 'ensemble' : vueChoisie;
+  const choisirVue = (v: VueStats) => {
+    if (v === 'direct' && aOuvrir) {
+      setMatchId(aOuvrir.matchId);
+      setAngle('guilde');
+    }
+    setVue(v);
+  };
+  // Le compte rendu du membre, dans une fenêtre ouverte depuis ses attaques.
+  const [compteRenduOuvert, setCompteRenduOuvert] = useState(false);
   useEffect(() => {
     if (siegeChoisi.matchId !== matchId) setMatchId(siegeChoisi.matchId);
   }, [siegeChoisi.matchId, matchId]);
@@ -160,6 +261,7 @@ export function Releves({
   const enRetard = affiche !== choix;
   const siege = siegeDe(affiche.matchId);
   const tous = siege.matchId === TOUS_LES_SIEGES;
+  const montre = affiche.vue === 'direct' ? siegeMontrable(siege) : null;
 
   const parCom2us: ParCom2us = useMemo(() => {
     const m: ParCom2us = new Map();
@@ -203,13 +305,7 @@ export function Releves({
   // Un autre siège, angle, membre ou filtre : retour à la première page.
   const clePages = `${siege.matchId}-${affiche.angle}-${affiche.joueur}-${JSON.stringify(affiche.filtre)}`;
 
-  // Un siège dans la liste : sa date et ses adversaires (« en cours » s'il
-  // n'est pas fini) — c'est ainsi qu'on le reconnaît, pas à ses points.
-  const libelleSiege = (x: SiegeReleve) => {
-    const date = x.debut !== null ? formatDate(x.debut * 1000, langue, { weekday: 'short', day: 'numeric', month: 'short' }) : String(x.siegeId);
-    const adversaires = x.guildes.filter((g) => !g.mienne && g.nom).map((g) => g.nom);
-    return [date, adversaires.length ? s.contreGuildes(adversaires) : null, siegeFini(x, maintenant) ? null : s.enCours].filter(Boolean).join(' · ');
-  };
+  const libelleSiege = (x: SiegeReleve) => libelleDeSiege(x, s, langue, maintenant);
 
   // Un nom cliqué ouvre la vue d'ensemble du membre.
   const voirJoueur = (id: number) => {
@@ -241,8 +337,9 @@ export function Releves({
         />
         <Segmented<VueStats>
           value={vue}
-          onChange={setVue}
+          onChange={choisirVue}
           options={[
+            { key: 'direct', label: s.vues.direct, disabled: !aOuvrir, hint: aOuvrir ? undefined : s.direct.aucun },
             { key: 'ensemble', label: s.vues.ensemble },
             { key: 'detail', label: s.vues.detail },
           ]}
@@ -270,6 +367,18 @@ export function Releves({
             )}
           </Selecteur>
         )}
+        {/* Au bout de la rangée : un membre choisi plus haut ne le déplace pas. */}
+        {onPublier && (
+          <Bouton
+            taille="sm"
+            className="ml-auto"
+            icone={<Send size={14} aria-hidden="true" />}
+            libelle={s.surDiscord.publier}
+            title={s.surDiscord.publierAide}
+            onClick={() => onPublier(siegeChoisi.matchId)}
+            data-publier-sieges
+          />
+        )}
       </div>
 
       {tous && !siege.sources.resume && <p className={`-mt-3 text-xs text-ink-dim ${PALIT(enRetard)}`}>{s.cumulIncomplet}</p>}
@@ -278,6 +387,10 @@ export function Releves({
           {s.manques[m]}
         </p>
       ))}
+
+      {!tous && !fini && combatsSansAttaquant(siege) > 0 && (
+        <p className={`-mt-3 text-xs text-ink-dim ${PALIT(enRetard)}`}>{s.sansAttaquant(combatsSansAttaquant(siege))}</p>
+      )}
 
       {/* Le score et le rang du siège sont ceux de la guilde : pas sous l'angle
           « Membre », où ils prendraient la place du membre. */}
@@ -294,7 +407,9 @@ export function Releves({
       {vue === 'detail' && <Filtres siege={siege} filtre={filtre} onFiltre={setFiltre} parCom2us={parCom2us} />}
 
       <div className={`flex flex-col gap-5 ${PALIT(enRetard)}`}>
-      {affiche.vue === 'ensemble' ? (
+      {affiche.vue === 'direct' ? (
+        montre && maGuilde !== null && <SiegeEnDirect key={siege.matchId} siege={montre} maGuilde={maGuilde} parCom2us={parCom2us} maintenant={maintenant} onJoueur={voirJoueur} />
+      ) : affiche.vue === 'ensemble' ? (
         affiche.angle === 'guilde' ? (
           <SiegeVueEnsemble siege={siege} releves={releves} parCom2us={parCom2us} anciens={anciens} fini={fini} onJoueur={voirJoueur} onSiege={setMatchId} />
         ) : (
@@ -353,12 +468,37 @@ export function Releves({
         detail && (
           <>
             <Combats key={clePages} titre={s.attaquesTitre} groupes={detail.combats} plusieurs={tous} libelleSiege={libelleSiege}
-              guildes={guildesConnues} parCom2us={parCom2us} filtre={affiche.filtre} vide={s.aucuneAttaque} onAjouterReco={setCombatAjout} />
+              guildes={guildesConnues} parCom2us={parCom2us} filtre={affiche.filtre} vide={s.aucuneAttaque} onAjouterReco={setCombatAjout}
+              action={
+                // ⚠️ Toujours affiché : sur « Tous les sièges », désactivé avec sa raison —
+                // un compte rendu parle d'un siège.
+                <Bouton
+                  taille="sm"
+                  icone={<NotebookPen size={14} aria-hidden="true" />}
+                  libelle={s.compteRendu.bouton}
+                  title={tous ? s.compteRendu.unSiege : s.compteRendu.boutonAide}
+                  disabled={tous}
+                  onClick={() => setCompteRenduOuvert(true)}
+                />
+              }
+            />
             <Defenses key={`d-${clePages}`} titre={s.defensesTitre} siege={siege} defenses={detail.defenses} guildes={guildesConnues} parCom2us={parCom2us} filtre={affiche.filtre} />
           </>
         )
       )}
       </div>
+      {compteRenduOuvert && !tous && affiche.angle === 'membre' && (
+        <FenetreCompteRendu
+          siege={siege}
+          joueur={affiche.joueur}
+          maGuilde={maGuilde}
+          guildes={guildesConnues}
+          parCom2us={parCom2us}
+          libelleSiege={libelleSiege}
+          discord={discord}
+          onClose={() => setCompteRenduOuvert(false)}
+        />
+      )}
       {combatAjout && (
         <AjoutOffenseReco ajout={combatAjout} recos={recos} parCom2us={parCom2us} statutDiscord={discord.etat.statut} onClose={() => setCombatAjout(null)} />
       )}
@@ -516,9 +656,12 @@ function Combats({
   vide,
   onAjouterReco,
   avecAttaquant = false,
+  action,
 }: {
   titre: string;
   aide?: string;
+  // Un bouton au bout du titre (le compte rendu d'un membre).
+  action?: ReactNode;
   groupes: CombatsDuSiege[];
   // Plusieurs sièges : un en-tête par siège, et des pages.
   plusieurs: boolean;
@@ -542,6 +685,7 @@ function Combats({
     <section ref={haut} className="scroll-mt-24">
       <div className="mb-1 flex flex-wrap items-center gap-x-3 gap-y-1">
         <h2 className="label text-ink-dim">{titre}</h2>
+        {action}
         <div className="ml-auto">{pager(false)}</div>
       </div>
       {(aide || bilan) && <p className="mb-1.5 text-xs text-ink-dim">{bilan ? `${aide ? `${aide} ` : ''}${bilan}` : aide}</p>}
@@ -575,139 +719,9 @@ function Combats({
   );
 }
 
-// Un combat : en tête l'heure, la base, le résultat et « Ajouter à une
-// recommandation » ; puis les deux équipes face à face ; puis qui contre qui.
-// Mémorisé : un changement de page ou de filtre ne redessine pas les cartes
-// qui restent.
-const CarteCombat = memo(function CarteCombat({
-  combat: x,
-  siege,
-  guildes,
-  parCom2us,
-  avecAttaquant,
-  onAjouterReco,
-}: {
-  combat: AttaqueSiege;
-  siege: SiegeReleve;
-  guildes: Map<number, InfoGuilde>;
-  parCom2us: ParCom2us;
-  avecAttaquant: boolean;
-  onAjouterReco: (ajout: OffenseAAjouter) => void;
-}) {
-  const s = useTraduction().siegeStats;
-  const langue = useLangue();
-  const nom = (id: number) => nomDuJoueur(siege, id) || s.joueurInconnu;
-  // ⚠️ Toujours affiché, désactivé avec sa raison : seule une victoire aux six
-  // monstres connus dit qu'une offense bat une défense.
-  const raison = raisonNonAjoutable(x, (id) => parCom2us.has(id));
-  return (
-    <div className={CARTE}>
-      <div className="flex items-center gap-2 text-xs text-ink-dim">
-        <span className="font-mono">{formatDateHeure(x.t * 1000, langue, { hour: '2-digit', minute: '2-digit' })}</span>
-        {x.base !== null && <Tour base={x.base} mienne={maPosition(siege)} />}
-        <span className="ml-auto">
-          <Resultat victoire={x.victoire} />
-        </span>
-        <BoutonIcone
-          icone={<ListPlus size={15} />}
-          libelle={raison ? `${s.ajoutReco.bouton} — ${s.ajoutReco.raisons[raison]}` : s.ajoutReco.bouton}
-          disabled={raison !== null}
-          onClick={() => {
-            if (!x.monstres) return;
-            const nom = (id: number) => parCom2us.get(id)?.name ?? '';
-            onAjouterReco({ offense: trioDe(x.monstres.attaque, nom), defense: trioDe(x.monstres.defense, nom) });
-          }}
-          zoneEtendue
-          className="-my-1"
-          data-ajout-reco
-        />
-      </div>
-      {x.monstres ? (
-        <div className="mt-2 flex items-center gap-2">
-          {/* Une équipe que le journal ne donne pas (l'attaque, dans les
-              journaux des défenses de la guilde) : « ? ». */}
-          {x.monstres.attaque.length ? (
-            <Equipe ids={x.monstres.attaque} parCom2us={parCom2us} />
-          ) : (
-            <span className="w-[7.5rem] text-center text-xs italic text-ink-dimmer" title={s.monstresNonVus}>?</span>
-          )}
-          <span className="text-xs text-ink-dimmer">{s.versus}</span>
-          {x.monstres.defense.length ? (
-            <Equipe ids={x.monstres.defense} parCom2us={parCom2us} />
-          ) : (
-            <span className="w-[7.5rem] text-center text-xs italic text-ink-dimmer" title={s.monstresNonVus}>?</span>
-          )}
-        </div>
-      ) : (
-        <div className="mt-2 text-xs italic text-ink-dimmer">{s.monstresNonVus}</div>
-      )}
-      {/* Qui contre qui, chacun suivi du nom de sa guilde à sa couleur. */}
-      <div className="mt-1.5 flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-sm text-ink">
-        {avecAttaquant ? (
-          <>
-            <NomJoueur nom={nom(x.attaquant)} guilde={guildeDe(siege, x.guildeAttaquante, guildes)} />
-            <span className="text-ink-dim">{s.fleche}</span>
-          </>
-        ) : (
-          <span className="text-ink-dim">{s.contreLibelle}</span>
-        )}
-        <NomJoueur nom={nom(x.defenseur)} guilde={guildeDe(siege, x.guildeDefense, guildes)} />
-      </div>
-    </div>
-  );
-});
-
-// Un joueur et, à côté, le nom de sa guilde à la couleur de sa place sur la
-// carte du jeu — seulement pour une AUTRE guilde : la mienne va de soi.
-function NomJoueur({ nom, guilde }: { nom: string; guilde: InfoGuilde | null }) {
-  return (
-    <span className="inline-flex min-w-0 max-w-full items-baseline gap-1">
-      <span className="truncate">{nom}</span>
-      {guilde && !guilde.mienne && <span className={`truncate text-xs font-semibold ${TEXTE_GUILDE[guilde.couleur]}`}>{guilde.nom}</span>}
-    </span>
-  );
-}
-
-// La base d'un combat comme la carte du jeu la montre (`tourDeBase`) :
-// l'écusson de la tour — forme et contour du territoire, numéro ou « QG » ; le
-// détail et le numéro de base de la carte en infobulle et pour un lecteur
-// d'écran. Un rang dont le numéro n'est pas relevé : la couleur du territoire
-// et « Base n ». Une base hors des territoires connus : « Base n ». La couleur
-// du territoire se lit depuis ma place dans le siège (`mienne`) : le mien est
-// toujours bleu.
-function Tour({ base, mienne }: { base: number; mienne: number | null }) {
-  const s = useTraduction().siegeStats;
-  const t = tourDeBase(base);
-  const couleur = t && couleurDePosition(t.position, mienne);
-  if (!t || !couleur) return <span>{s.base(base)}</span>;
-  if (t.numero === null)
-    return (
-      <span className="inline-flex items-center gap-1" title={s.tourDetail(s.base(base), s.couleursGuilde[couleur], base)}>
-        <span className={`h-2 w-2 flex-none rounded-sm ${FOND_GUILDE[couleur]}`} aria-hidden="true" />
-        {s.base(base)}
-      </span>
-    );
-  const nom = t.numero === 'QG' ? s.qg : s.tour(t.numero);
-  const detail = s.tourDetail(nom, s.couleursGuilde[couleur], base);
-  return (
-    <span className="inline-flex items-center" title={detail} role="img" aria-label={detail}>
-      <EcussonTour couleur={couleur} numero={t.numero === 'QG' ? s.qg : t.numero} />
-    </span>
-  );
-}
-
 // Le contenu encore à l'ancien choix pâlit le temps que le nouveau arrive
 // (`useDeferredValue`) ; le délai évite un clignement quand il arrive vite.
 const PALIT = (enRetard: boolean) => (enRetard ? 'opacity-60 transition-opacity delay-150' : 'transition-opacity');
-
-function Resultat({ victoire }: { victoire: boolean | null }) {
-  const s = useTraduction().siegeStats;
-  const [classe, texte] =
-    victoire === true ? ['border-good/40 bg-good-soft text-good', s.victoire]
-      : victoire === false ? ['border-bad/40 bg-bad-soft text-bad', s.defaite]
-        : ['border-border text-ink-dim', s.resultatInconnu];
-  return <span className={`flex-none rounded-md border px-2 py-0.5 text-xs font-semibold ${classe}`}>{texte}</span>;
-}
 
 // Des défenses, une carte chacune, reconstituées d'après les COMBATS du siège
 // (`defensesDuJoueur`…, src/lib/siegeStatistiques.ts) : ses monstres, son
@@ -792,7 +806,6 @@ const CarteDefense = memo(function CarteDefense({
 });
 
 // La surface d'une carte de grille.
-const CARTE = 'block w-full min-w-0 rounded-lg border border-border bg-panel px-3 py-2 text-left';
 
 // Les largeurs minimales d'une colonne : autant de colonnes que la place en
 // permet — trois à six à la souris, une ou deux au doigt.

@@ -25,6 +25,7 @@
 //    dernier siège fini à son heure.
 
 import type { EvenementGuilde } from '../../plugin-swex/source/guilde';
+import { completerParLaCarte, directVide, INCONNU, poserDirect, type DirectSiege, etatDeLaCarte, historiqueDe, noterEtat, type EtatDirect, type HistoriqueSiege } from './siegeDirect';
 
 type Json = Record<string, unknown>;
 const tab = (v: unknown): Json[] => (Array.isArray(v) ? (v.filter((x) => x && typeof x === 'object') as Json[]) : []);
@@ -61,7 +62,7 @@ export interface AttaqueSiege {
   guildeDefense: number;
   // `null` : code de résultat inconnu.
   victoire: boolean | null;
-  // Connus seulement si le journal de combat a été ouvert en jeu.
+  // Connus par le journal de combat, le début du combat ou la carte.
   base: number | null;
   monstres: { attaque: number[]; defense: number[] } | null;
   // Les points de siège que l'attaque a rapportés (`match_score_var` d'une
@@ -82,50 +83,76 @@ export const TOUR_PAR_TYPE: Record<number, 4 | 5> = { 2: 5, 3: 4 };
 
 // ── La carte : couleurs des guildes, numéros des tours ──────────────────
 
+// Le jeu a DEUX cartes : celle de la saison, à trois guildes (39 bases), et
+// celle du tournoi, à deux (26 bases). Ni les chemins ni les numéros des tours
+// n'y sont les mêmes. `null` : le nombre de guildes ne dit pas laquelle.
+export type CarteSiege = 'saison' | 'tournoi';
+export const carteDuSiege = (s: { guildes: unknown[] }): CarteSiege | null =>
+  s.guildes.length === 3 ? 'saison' : s.guildes.length === 2 ? 'tournoi' : null;
+
 // La couleur d'une guilde sur la carte du jeu : bleu en bas à gauche, rouge en
 // haut, jaune à droite (carte du jeu, relevée par le joueur). ⚠️ **Ma guilde
 // est TOUJOURS en bas à gauche, en bleu** (le jeu le montre ainsi, dit le
-// joueur) : la couleur suit « moi », pas la place (`pos_id`). Les autres se
-// lisent par leur place À PARTIR DE la mienne — la suivante en rouge, l'autre
-// en jaune. Établi sur le siège relevé (ma guilde en position 1, l'autre en 2
-// et en rouge) ; SUPPOSÉ : que la carte tourne ainsi quand ma guilde a une
-// autre place — un siège où elle n'est pas en position 1 le dira.
+// joueur) : la couleur suit « moi », pas la place (`pos_id`). Établi en jeu :
+// en tournoi, ma guilde en place 1, l'autre (2) en rouge ; en saison, ma guilde
+// en place 3, la 2 en rouge et la 1 en jaune — la PRÉCÉDENTE en rouge. SUPPOSÉ :
+// que la carte de saison tourne ainsi depuis les places 1 et 2 (les chemins
+// entre territoires sont fixes), et qu'en tournoi l'autre reste rouge.
 export type CouleurGuilde = 'bleue' | 'rouge' | 'jaune';
 const COULEURS: CouleurGuilde[] = ['bleue', 'rouge', 'jaune'];
 // La place de ma guilde dans un siège (`null` : inconnue).
 export const maPosition = (s: { guildes: GuildeSiege[] }) => s.guildes.find((g) => g.mienne)?.position ?? null;
 // Une place (1 à 3) vue depuis la mienne ; ma place inconnue, la place telle quelle.
-const couleurDeLaPlace = (position: number, mienne: number | null): CouleurGuilde | null =>
-  position >= 1 && position <= 3 ? COULEURS[(position - (mienne ?? 1) + 3) % 3] : null;
-export function couleurDeGuilde(g: GuildeSiege, rang = 0, mienne: number | null = null): CouleurGuilde {
+const couleurDeLaPlace = (position: number, mienne: number | null, carte: CarteSiege | null): CouleurGuilde | null => {
+  if (position < 1 || position > 3) return null;
+  if (mienne === null) return COULEURS[position - 1];
+  if (carte === 'tournoi') return position === mienne ? 'bleue' : 'rouge';
+  return COULEURS[(mienne - position + 3) % 3];
+};
+export function couleurDeGuilde(g: GuildeSiege, rang = 0, mienne: number | null = null, carte: CarteSiege | null = null): CouleurGuilde {
   if (g.mienne) return 'bleue';
-  const parPlace = g.position !== null ? couleurDeLaPlace(g.position, mienne) : null;
+  const parPlace = g.position !== null ? couleurDeLaPlace(g.position, mienne, carte) : null;
   // Place inconnue : les autres dans l'ordre de la carte.
   return parPlace ?? COULEURS[Math.min(2, Math.max(1, rang))];
 }
 
 // Le numéro d'une base dans le territoire de sa guilde de départ, comme la
 // carte du jeu l'affiche : le QG, puis les tours 1 à 12.
-// ⚠️ Établi sur le siège relevé : les bases se suivent par blocs de 13, un par
-// position (1 à 13, 14 à 26) ; chaque bloc commence par son QG (type 1) et a
-// ses tours 4★ aux mêmes rangs.
+// ⚠️ Établi sur les sièges relevés : les bases se suivent par blocs de 13, un
+// par position (1 à 13, 14 à 26, 27 à 39) ; chaque bloc commence par son QG
+// (type 1) et a ses tours 4★ aux mêmes rangs.
 // ⚠️ Le numéro de la tour N'EST PAS le rang de la base dans son bloc : le jeu
-// suit sa propre table (`NUMERO_PAR_RANG`), relevée en jeu en comparant le
-// journal des combats aux bases relevées — rang 4 → tour 4, 8 → 5, 9 → 9,
-// 11 → 12, 12 → 10. Les rangs non relevés n'ont pas de numéro (`null`) : la
-// page montre alors « Base n ». SUPPOSÉ : que la table soit la même pour les
-// trois territoires (le rang 9 donne la tour 9 en bleu comme en rouge).
+// suit sa propre table, une par carte.
+//  - saison : la carte du jeu comparée à l'état des bases au même instant
+//    (minuteries, propriétaires, défenses tombées, tours 4★, bases interdites),
+//    et à ce que la prise d'une tour a ouvert à l'attaque. ⚠️ Le premier
+//    territoire y porte 3 et 1 là où les autres portent 1 et 3 (rangs 1 et 3).
+//    Déduit : le rang 9, dernier numéro restant (2) ; ce qui n'est lu que dans
+//    un territoire, par les mêmes chemins dans les autres. SUPPOSÉ : que
+//    l'échange suive le territoire, pas le côté droit de l'écran (un seul siège
+//    de saison relevé, ma guilde en place 3).
+//  - tournoi : le journal des combats comparé aux bases relevées (cinq rangs), et
+//    l'ordre des tours d'un siège de tournoi publié, base après base, dans les deux
+//    territoires : les douze rangs, les cinq premiers confirmés.
 export const BASES_PAR_GUILDE = 13;
-const NUMERO_PAR_RANG: Partial<Record<number, number>> = { 4: 4, 8: 5, 9: 9, 11: 12, 12: 10 };
-export function tourDeBase(base: number): { position: number; numero: number | 'QG' | null } | null {
+const NUMERO_PAR_RANG: Record<CarteSiege, Partial<Record<number, number>>> = {
+  saison: { 1: 1, 2: 9, 3: 3, 4: 4, 5: 5, 6: 6, 7: 8, 8: 7, 9: 2, 10: 10, 11: 12, 12: 11 },
+  tournoi: { 1: 1, 2: 2, 3: 3, 4: 4, 5: 6, 6: 7, 7: 8, 8: 5, 9: 9, 10: 11, 11: 12, 12: 10 },
+};
+const ECHANGE_SAISON_BLOC_1: Partial<Record<number, number>> = { 1: 3, 3: 1 };
+export function tourDeBase(base: number, carte: CarteSiege | null): { position: number; numero: number | 'QG' | null } | null {
   if (!Number.isInteger(base) || base < 1) return null;
   const position = Math.floor((base - 1) / BASES_PAR_GUILDE) + 1;
   const rang = (base - 1) % BASES_PAR_GUILDE;
-  return { position, numero: rang === 0 ? 'QG' : (NUMERO_PAR_RANG[rang] ?? null) };
+  if (rang === 0) return { position, numero: 'QG' };
+  if (carte === null) return { position, numero: null };
+  const echange = carte === 'saison' && position === 1 ? ECHANGE_SAISON_BLOC_1[rang] : undefined;
+  return { position, numero: echange ?? NUMERO_PAR_RANG[carte][rang] ?? null };
 }
 // La couleur d'un territoire (le bloc de bases d'une place), vue depuis ma
 // place dans le siège.
-export const couleurDePosition = (position: number, mienne: number | null = null): CouleurGuilde | null => couleurDeLaPlace(position, mienne);
+export const couleurDePosition = (position: number, mienne: number | null = null, carte: CarteSiege | null = null): CouleurGuilde | null =>
+  couleurDeLaPlace(position, mienne, carte);
 
 // Le nom et la couleur d'une guilde, pour la nommer à côté d'un joueur ;
 // `mienne` : la page ne nomme que les AUTRES guildes.
@@ -139,13 +166,13 @@ export interface InfoGuilde {
 // récente.
 export function guildesDesSieges(sieges: SiegeReleve[]): Map<number, InfoGuilde> {
   const m = new Map<number, InfoGuilde>();
-  for (const s of [...sieges].reverse()) s.guildes.forEach((g, i) => m.set(g.id, { nom: g.nom, couleur: couleurDeGuilde(g, i, maPosition(s)), mienne: g.mienne }));
+  for (const s of [...sieges].reverse()) s.guildes.forEach((g, i) => m.set(g.id, { nom: g.nom, couleur: couleurDeGuilde(g, i, maPosition(s), carteDuSiege(s)), mienne: g.mienne }));
   return m;
 }
 // Une guilde dans un siège : sa place dans CE siège d'abord, sinon `repli`.
 export function guildeDe(s: SiegeReleve, id: number, repli: Map<number, InfoGuilde>): InfoGuilde | null {
   const i = s.guildes.findIndex((g) => g.id === id);
-  return i >= 0 ? { nom: s.guildes[i].nom, couleur: couleurDeGuilde(s.guildes[i], i, maPosition(s)), mienne: s.guildes[i].mienne } : (repli.get(id) ?? null);
+  return i >= 0 ? { nom: s.guildes[i].nom, couleur: couleurDeGuilde(s.guildes[i], i, maPosition(s), carteDuSiege(s)), mienne: s.guildes[i].mienne } : (repli.get(id) ?? null);
 }
 
 export interface DefenseSiege {
@@ -179,11 +206,12 @@ export interface SiegeReleve {
   joueurs: JoueurSiege[];
   attaques: AttaqueSiege[];
   defenses: DefenseSiege[];
-  // Monstres utilisés en attaque, par joueur (`used_unit_count_list`).
+  // Monstres utilisés en attaque, par joueur (`used_unit_count_list`) : mes
+  // membres d'après la carte, tous d'après le résumé.
   monstresUtilises: { joueur: number; n: number }[];
   // Les attaques ATTENDUES de chaque joueur du match : `max_attack_unit_count`
-  // du résumé divisé par 3 (une attaque de siège = 3 monstres) — 30, soit 10
-  // attaques, sur le siège relevé, comme le compte le jeu. Vide sans le résumé.
+  // du résumé (ou de la carte) divisé par 3 (une attaque de siège = 3 monstres) — 30, soit 10
+  // attaques, sur le siège relevé, comme le compte le jeu. Vide sans l'un ni l'autre.
   attendues: { joueur: number; n: number }[];
   resultat: ResultatSiege | null;
   // D'où viennent les données : la carte (`GetGuildSiegeMatchupInfo`), le
@@ -191,6 +219,11 @@ export interface SiegeReleve {
   // de combats dont le journal détaillé a été ouvert, et si des défenses sont
   // connues (la carte pendant le siège, ou les défenses de ma guilde).
   sources: { carte: boolean; resume: boolean; journaux: number; defenses: boolean };
+  // La dernière carte vue pendant le siège, pour l'onglet « Carte » (`null` :
+  // aucune, ou le siège cumulé).
+  direct: EtatDirect | null;
+  // L'histoire de ses cartes (`null` : aucune, ou le siège cumulé).
+  historique: HistoriqueSiege | null;
 }
 
 export interface BilanSaison {
@@ -231,6 +264,9 @@ interface Carte {
   defenses: Json[];
   assignations: Json[];
   bases: Json[];
+  // Les monstres utilisés par chacun de MES membres, et le maximum par joueur.
+  utilises: Json[];
+  maxMonstres: number | null;
 }
 
 interface Resume {
@@ -250,6 +286,10 @@ interface SiegeEnCours {
   vu: number | null;
   carte: Carte | null;
   resume: Resume | null;
+  // Ce que la suite des cartes dit des combats (siegeDirect.ts).
+  direct: DirectSiege;
+  // La dernière carte vue pendant le siège.
+  etat: EtatDirect | null;
   // Les défenses de MA guilde (`GetGuildSiegeParticipationInfo`) : la seule
   // source après la fin du siège, où la carte ne les donne plus.
   participation: { t: number; guilde: number | null; defenses: Json[]; assignations: Json[]; joueurs: Json[] } | null;
@@ -266,9 +306,11 @@ export interface AccuSieges {
   monstresDeck: Map<number, number[]>;
   resultats: { t: number; resultat: ResultatSiege }[];
   saison: { t: number; info: Json } | null;
-  // Le début de chacune de MES attaques (`BattleGuildSiegeStart_v2`) : mes
-  // monstres, ceux de la défense et son joueur, la base — connus même si le
-  // journal du combat n'a jamais été ouvert.
+  // Le début d'une attaque : chacune des MIENNES (`BattleGuildSiegeStart_v2`) —
+  // mes monstres, ceux de la défense et son joueur, la base —, et celles d'un
+  // allié regardé en plein combat (`GetGuildSiegeAttackUnitListInBattle` : ses
+  // monstres, le deck et la base attaqués) — connus même si le journal du combat
+  // n'a jamais été ouvert.
   debuts: DebutAttaque[];
   // La dernière liste des membres de chaque guilde dont la fiche a été
   // ouverte (`GetGuildInfo`), par guilde : celle de MA guilde est retenue à la
@@ -278,7 +320,10 @@ export interface AccuSieges {
 
 interface DebutAttaque {
   t: number;
+  attaquant: number;
   base: number | null;
+  // Le deck attaqué, ou le joueur qui défend : l'un des deux est connu.
+  deck: number | null;
   defenseur: number | null;
   attaque: number[];
   defense: number[];
@@ -296,10 +341,13 @@ export const accuSieges = (moi: number): AccuSieges => ({
   membres: new Map(),
 });
 
+// Au-delà, un combat regardé en cours est fini depuis longtemps (secondes).
+const DUREE_COMBAT = 900;
+
 function siegeDe(a: AccuSieges, matchId: number, siegeId: number): SiegeEnCours {
   let s = a.sieges.get(matchId);
   if (!s) {
-    s = { siegeId, matchId, debut: null, fin: null, vu: null, carte: null, resume: null, participation: null };
+    s = { siegeId, matchId, debut: null, fin: null, vu: null, carte: null, resume: null, direct: directVide(), etat: null, participation: null };
     a.sieges.set(matchId, s);
   }
   return s;
@@ -334,7 +382,9 @@ export function poserSiege(a: AccuSieges, ev: EvenementGuilde) {
     const adverses = tab(r.guildsiege_opp_unit_list);
     a.debuts.push({
       t,
+      attaquant: a.moi,
       base: num((ev.params as Json)?.base_number),
+      deck: num((ev.params as Json)?.deck_id),
       defenseur: num((adverses[0]?.unit_info as Json | undefined)?.wizard_id),
       attaque: maitres(r.guildsiege_my_unit_list, false),
       defense: maitres(r.guildsiege_opp_unit_list, true),
@@ -353,10 +403,16 @@ export function poserSiege(a: AccuSieges, ev: EvenementGuilde) {
       s.debut = num(mi?.match_start_time) ?? s.debut;
       s.fin = num(mi?.match_finish_time) ?? s.fin;
       vuA(s, t);
+      poserDirect(s.direct, r, t);
+      const etat = !s.etat || t >= s.etat.t ? etatDeLaCarte(r, t) : null;
+      if (etat) {
+        s.etat = etat;
+        noterEtat(s.direct, etat);
+      }
       // ⚠️ Liste par liste, et seulement par une liste NON VIDE : la carte de
       // fin de siège (`…ForFinished`) arrive sans les défenses
       // (`defense_deck_list` vide) — elle effaçait celles de la carte d'avant.
-      const c = s.carte ?? (s.carte = { t, guildes: [], joueurs: [], defenses: [], assignations: [], bases: [] });
+      const c = s.carte ?? (s.carte = { t, guildes: [], joueurs: [], defenses: [], assignations: [], bases: [], utilises: [], maxMonstres: null });
       if (t >= c.t || c.guildes.length === 0) {
         const garder = (avant: Json[], v: unknown) => (tab(v).length ? tab(v) : avant);
         c.guildes = garder(c.guildes, r.guild_list);
@@ -364,6 +420,8 @@ export function poserSiege(a: AccuSieges, ev: EvenementGuilde) {
         c.defenses = garder(c.defenses, r.defense_deck_list);
         c.assignations = garder(c.assignations, r.defense_deck_assign_list);
         c.bases = garder(c.bases, r.base_list);
+        c.utilises = garder(c.utilises, r.used_unit_count_list);
+        c.maxMonstres = num((r.setup_values as Json | undefined)?.max_attack_unit_count) ?? c.maxMonstres;
         c.t = Math.max(c.t, t);
       }
       noterMaGuilde(a, tab(r.wizard_info_list));
@@ -422,6 +480,28 @@ export function poserSiege(a: AccuSieges, ev: EvenementGuilde) {
         (parDeck.get(deck) ?? parDeck.set(deck, []).get(deck)!).push({ pos: num(u.pos_id) ?? 0, m });
       }
       for (const [deck, us] of parDeck) a.monstresDeck.set(deck, us.sort((x, y) => x.pos - y.pos).map((u) => u.m));
+      return;
+    }
+    case 'GetGuildSiegeAttackUnitListInBattle': {
+      const x = tab(r.guildsiege_attack_unit_list)[0];
+      const attaquant = num(x?.wizard_id);
+      const deck = num((ev.params as Json)?.deck_id);
+      // Mes attaques ont leur propre début ; un combat regardé deux fois n'en
+      // fait qu'un.
+      if (attaquant === null || deck === null || attaquant === a.moi) return;
+      if (a.debuts.some((d) => d.attaquant === attaquant && d.deck === deck && t - d.t < DUREE_COMBAT)) return;
+      a.debuts.push({
+        t,
+        attaquant,
+        base: num((ev.params as Json)?.base_number),
+        deck,
+        defenseur: null,
+        attaque: [...tab(x.unit_list)]
+          .sort((u, v) => (num(u.pos_id) ?? 0) - (num(v.pos_id) ?? 0))
+          .map((u) => num(u.unit_master_id))
+          .filter((m): m is number => m !== null),
+        defense: [],
+      });
       return;
     }
     case 'getGuildSiegeMatchResult': {
@@ -528,25 +608,31 @@ function bilanSaison(x: unknown): BilanSaison | null {
   };
 }
 
-// Mes attaques, complétées par leur début (monstres, base) quand le journal du
-// combat ne les a pas donnés.
+// Les attaques dont le début a été vu (les miennes, celles d'un allié regardé en
+// plein combat), complétées par lui (monstres, base) quand le journal du combat
+// ne les a pas donnés.
 // ⚠️ La règle, établie sur données (dix attaques sur dix) : un début se relie
 // à la PREMIÈRE de mes attaques qui le suit, contre le MÊME défenseur
 // (`unit_info.wizard_id` des monstres adverses) — 12 à 93 s plus tard sur le
 // journal relevé. Chaque attaque ne prend qu'un début. Seuls les débuts tombés
-// pendant ce siège comptent.
+// pendant ce siège comptent. Un combat vu par la seule carte, à l'attaquant
+// inconnu, prend celui d'un début contre le même défenseur qui n'a pas d'autre
+// combat, s'il finit dans le temps d'un combat.
 function completerParLesDebuts(a: AccuSieges, s: SiegeEnCours, attaques: AttaqueSiege[]) {
   const pris = new Set<AttaqueSiege>();
   const debuts = a.debuts
     .filter((d) => (s.debut === null || d.t >= s.debut) && (s.fin === null || d.t <= s.fin))
     .sort((x, y) => x.t - y.t);
   for (const d of debuts) {
-    const i = attaques.findIndex((x) => !pris.has(x) && x.attaquant === a.moi && x.t >= d.t && x.defenseur === d.defenseur);
+    const defenseur = d.defenseur ?? (d.deck === null ? null : (s.direct.proprietaires.get(d.deck) ?? null));
+    let i = attaques.findIndex((x) => !pris.has(x) && x.attaquant === d.attaquant && x.t >= d.t && x.defenseur === defenseur);
+    if (i < 0) i = attaques.findIndex((x) => !pris.has(x) && x.attaquant === INCONNU && x.t >= d.t && x.t - d.t <= DUREE_COMBAT && x.defenseur === defenseur);
     if (i < 0) continue;
     const x = attaques[i];
     pris.add(x);
     const complete = {
       ...x,
+      ...(x.attaquant === INCONNU ? { attaquant: d.attaquant, guildeAttaquante: a.maGuilde ?? x.guildeAttaquante } : {}),
       base: x.base ?? d.base,
       // Chaque équipe que le journal n'a pas donnée vient du début.
       monstres:
@@ -592,9 +678,10 @@ export function finaliserSieges(a: AccuSieges): RelevesSiege {
       detail.set(cleCombat(x), { ...x, points: x.points ?? avant.points, base: x.base ?? avant.base, monstres });
     }
 
-    // Les combats : le résumé s'il a été ouvert (tous les combats), sinon les
-    // seuls journaux détaillés. Le détail complète le résumé (base, monstres).
-    let attaques: AttaqueSiege[];
+    // Les combats : le résumé s'il a été ouvert (tous les combats jusqu'à lui),
+    // complété par le détail (base, monstres) ; les combats des journaux qu'il n'a
+    // pas (ouverts après lui) ; puis ce que la carte a vu.
+    let attaques: AttaqueSiege[] = [];
     if (s.resume) {
       attaques = s.resume.lignes
         .filter((l) => num(l.log_type) === 1)
@@ -612,10 +699,24 @@ export function finaliserSieges(a: AccuSieges): RelevesSiege {
             tour: null,
           };
           const d = detail.get(cleCombat(x));
+          detail.delete(cleCombat(x));
           return d ? { ...x, base: d.base, monstres: d.monstres, points: d.points } : x;
         });
-    } else attaques = [...detail.values()];
-    attaques.sort((x, y) => x.t - y.t);
+    }
+    attaques.push(...detail.values());
+    // Les joueurs, et la guilde de chacun dans ce siège.
+    const joueursParId = new Map<number, JoueurSiege>();
+    for (const src of [s.carte?.joueurs ?? [], s.resume?.joueurs ?? []])
+      for (const j of src) {
+        const id = num(j.wizard_id);
+        if (id !== null) joueursParId.set(id, { id, nom: texte(j.wizard_name), guilde: num(j.guild_id) ?? 0 });
+      }
+    attaques = completerParLaCarte(attaques, s.direct, {
+      resumeA: s.resume?.t ?? null,
+      guildes: (s.carte?.guildes ?? []).flatMap((g) => num(g.guild_id) ?? []),
+      guildeDe: (joueur) => joueursParId.get(joueur)?.guilde ?? null,
+      monstresDe: (deck) => a.monstresDeck.get(deck) ?? null,
+    });
     completerParLesDebuts(a, s, attaques);
     // La tour de chaque combat à base connue, d'après la carte de CE siège :
     // la disposition des bases peut changer d'un siège à l'autre.
@@ -625,14 +726,17 @@ export function finaliserSieges(a: AccuSieges): RelevesSiege {
       return { ...x, tour: type == null ? null : (TOUR_PAR_TYPE[type] ?? null) };
     });
 
-    // Les joueurs et les guildes : la vue la plus récente des deux.
+    // Les guildes : la vue la plus récente des deux.
     const plusRecente = s.resume && (!s.carte || s.resume.t >= s.carte.t) ? s.resume : s.carte;
-    const joueursParId = new Map<number, JoueurSiege>();
-    for (const src of [s.carte?.joueurs ?? [], s.resume?.joueurs ?? []])
-      for (const j of src) {
-        const id = num(j.wizard_id);
-        if (id !== null) joueursParId.set(id, { id, nom: texte(j.wizard_name), guilde: num(j.guild_id) ?? 0 });
-      }
+    // Les monstres utilisés : le résumé (toutes les guildes) et la carte (la
+    // mienne, en direct) ; ils ne font que monter, le plus grand est le plus récent.
+    const utilises = new Map<number, number>();
+    for (const u of [...(s.resume?.utilises ?? []), ...(s.carte?.utilises ?? [])]) {
+      const joueur = num(u.wizard_id);
+      const n = num(u.used_unit_count);
+      if (joueur !== null && n !== null) utilises.set(joueur, Math.max(n, utilises.get(joueur) ?? 0));
+    }
+    const maxMonstres = s.resume?.maxMonstres ?? s.carte?.maxMonstres ?? null;
 
     // Les défenses : celles de la carte (toutes les guildes, pendant le
     // siège), complétées par celles de ma guilde (`participation`) — qui
@@ -688,16 +792,12 @@ export function finaliserSieges(a: AccuSieges): RelevesSiege {
       joueurs: [...joueursParId.values()],
       attaques,
       defenses,
-      monstresUtilises: (s.resume?.utilises ?? []).flatMap((u) => {
-        const joueur = num(u.wizard_id);
-        const n = num(u.used_unit_count);
-        return joueur === null || n === null ? [] : [{ joueur, n }];
-      }),
+      monstresUtilises: [...utilises].map(([joueur, n]) => ({ joueur, n })),
       attendues:
-        s.resume?.maxMonstres != null
-          ? s.resume.joueurs.flatMap((j) => {
+        maxMonstres !== null
+          ? (s.resume?.maxMonstres != null ? s.resume.joueurs : (s.carte?.joueurs ?? [])).flatMap((j) => {
               const joueur = num(j.wizard_id);
-              return joueur === null ? [] : [{ joueur, n: Math.floor(s.resume!.maxMonstres! / 3) }];
+              return joueur === null ? [] : [{ joueur, n: Math.floor(maxMonstres / 3) }];
             })
           : [],
       resultat,
@@ -707,6 +807,8 @@ export function finaliserSieges(a: AccuSieges): RelevesSiege {
         journaux: journauxParMatch.get(s.matchId)?.length ?? 0,
         defenses: defenses.length > 0,
       },
+      direct: s.etat,
+      historique: s.etat && historiqueDe(s.direct),
     };
   });
 
@@ -735,6 +837,10 @@ export function releverSieges(moi: number, evenements: Iterable<EvenementGuilde>
 // Fini : son heure de fin est passée, ou son résultat est connu. Le rang des
 // guildes n'est définitif qu'une fois le siège fini.
 export const siegeFini = (s: SiegeReleve, maintenant: number) => s.resultat !== null || (s.fin !== null && maintenant >= s.fin);
+
+// Les combats que seule la carte a vus, à l'attaquant encore inconnu : le
+// prochain journal ouvert en jeu les nommera.
+export const combatsSansAttaquant = (s: SiegeReleve) => s.attaques.filter((x) => x.attaquant === INCONNU).length;
 
 // Les écrans jamais ouverts en jeu pour ce siège : ce qui manque, à dire.
 // (Les défenses ne manquent jamais à part : elles se reconstituent d'après les
@@ -1005,6 +1111,13 @@ export function courbesDuSiege(s: SiegeReleve): { guilde: number; points: PointC
   });
 }
 
+// Jusqu'où les courbes d'un siège sont connues : sa fin, ou le dernier écran vu en jeu.
+// ⚠️ Au-delà, un trait plat dirait qu'aucune attaque n'a eu lieu.
+export function finDesCourbes(s: SiegeReleve): number {
+  const connu = Math.min(s.fin ?? Infinity, s.vu ?? -Infinity);
+  return Math.max(s.debut ?? -Infinity, connu, ...s.attaques.map((x) => x.t));
+}
+
 // Le point d'une courbe à l'heure `t` : le dernier atteint.
 export function pointA(points: PointCourbe[], t: number): PointCourbe {
   let p = points[0];
@@ -1251,10 +1364,11 @@ export function historiqueDesSieges(r: RelevesSiege) {
 // ── Le comparatif des guildes d'un siège ────────────────────────────────
 
 // Une colonne par guilde du siège (ma guilde d'abord, puis l'ordre de la
-// carte). ⚠️ Ce que le journal montre d'une AUTRE guilde, ce sont ses combats
-// contre NOUS : ses victoires et défaites se comptent sur eux (`contreNous`) ;
-// ses attaques faites, son score et ses monstres viennent de la carte, pour
-// tout le siège.
+// carte). ⚠️ Le face-à-face est entre NOUS et chaque autre guilde : les victoires
+// et défaites d'une autre guilde se comptent sur ses combats contre nous
+// (`contreNous`), pas sur ceux contre la troisième, que le résumé donne aussi. Ses
+// attaques faites, son score et ses monstres viennent de la carte, pour tout le
+// siège.
 export interface ColonneComparatif {
   guilde: GuildeSiege;
   couleur: CouleurGuilde;
@@ -1292,7 +1406,7 @@ export function comparatifDesGuildes(s: SiegeReleve, maGuilde: number, fini: boo
     const nous = g.id === maGuilde ? null : s.attaques.filter((x) => x.guildeAttaquante === maGuilde && x.guildeDefense === g.id);
     return {
       guilde: g,
-      couleur: couleurDeGuilde(g, s.guildes.indexOf(g), maPosition(s)),
+      couleur: couleurDeGuilde(g, s.guildes.indexOf(g), maPosition(s), carteDuSiege(s)),
       rang: fini ? (g.mienne ? (s.resultat?.rang ?? g.rang) : g.rang) : null,
       score: g.score,
       joueurs: g.membres,
@@ -1359,7 +1473,9 @@ export function tableauAttaques(s: SiegeReleve, guilde: number): LigneAttaques[]
       defaites: b.defaites,
       faites: b.attaques,
       attendues: n,
-      manquees: n === null ? null : Math.max(0, n - b.attaques),
+      // Ses monstres utilisés comptent aussi l'attaque en cours, et celle dont la
+      // carte n'a pas nommé l'attaquant : une attaque en prend trois au plus.
+      manquees: n === null ? null : Math.max(0, n - Math.max(b.attaques, Math.ceil((b.monstresUtilises ?? 0) / 3))),
       taux: connus ? (100 * b.victoires) / connus : null,
       performance: n ? (100 * b.victoires) / n : null,
       points: gagnees.every((x) => x.points !== null) ? siennes.reduce((t, x) => t + (x.points ?? 0), 0) : null,
@@ -1456,6 +1572,8 @@ export function siegesCumules(r: RelevesSiege): SiegeReleve | null {
       journaux: anciens.reduce((n, s) => n + s.sources.journaux, 0),
       defenses: anciens.some((s) => s.sources.defenses),
     },
+    direct: null,
+    historique: null,
   };
 }
 
@@ -1489,10 +1607,21 @@ export function bilanParJoueur(s: SiegeReleve, guilde: number): BilanJoueur[] {
         attaques: siennes.length,
         victoires: siennes.filter((x) => x.victoire === true).length,
         defaites: siennes.filter((x) => x.victoire === false).length,
-        monstresUtilises: s.sources.resume ? (utilises.get(joueur.id) ?? 0) : null,
+        monstresUtilises: utilises.get(joueur.id) ?? (s.sources.resume ? 0 : null),
         decks: s.sources.defenses ? s.defenses.filter((d) => d.joueur === joueur.id).length : null,
         enDefense: s.sources.resume ? combatsEnDefense(sesDefenses(s, guilde, joueur.id)) : null,
       };
     })
     .sort((x, y) => y.attaques - x.attaques || y.victoires - x.victoires || x.joueur.nom.localeCompare(y.joueur.nom));
+}
+
+// Le membre ouvert d'abord sous l'angle « Membre » : moi, si je suis de la guilde
+// au siège le plus récent ; sinon (sièges lus sur Discord par quelqu'un qui n'y
+// est pas, ou qui n'a pas de compte importé) le premier de la guilde par son nom.
+export function membreDeDepart(r: RelevesSiege): number {
+  const recent = r.sieges[0];
+  if (!recent || r.maGuilde === null) return r.moi;
+  const siens = recent.joueurs.filter((j) => j.guilde === r.maGuilde);
+  if (siens.some((j) => j.id === r.moi)) return r.moi;
+  return [...siens].sort((a, b) => a.nom.localeCompare(b.nom))[0]?.id ?? r.moi;
 }

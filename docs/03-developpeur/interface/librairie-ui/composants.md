@@ -90,6 +90,15 @@ comparaison, dans un tri.
 - Les champs de **recherche** ne sont pas trimés à la frappe non plus —
   l'espace y est un caractère de saisie comme un autre.
 
+#### `ZoneTexte`
+
+**`ZoneTexte`** — saisie sur plusieurs lignes (`<textarea>`) : les consignes des
+recommandations, les notes du compte rendu de siège. Montée au deuxième usage. La
+règle de `Champ` vaut ici : **trimée à la sortie**, jamais à la frappe, retours
+à la ligne intérieurs conservés. `value` et `onChange(valeur)` prennent le texte
+lui-même ; le reste (`rows`, `maxLength`, `placeholder`, `aria-label`) passe au
+`<textarea>`.
+
 #### `NumberField`
 
 **`NumberField`** — saisie numérique, deux boutons − / + encadrant la valeur

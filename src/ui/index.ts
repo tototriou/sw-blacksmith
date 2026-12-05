@@ -48,6 +48,12 @@ export type { BoutonIconeProps } from './BoutonIcone';
 export { default as Champ } from './Champ';
 export type { ChampProps } from './Champ';
 
+// Saisie sur PLUSIEURS lignes, trimée à la sortie comme `Champ` : l'axe que
+// `Champ` (une ligne) ne couvre pas. Montée au deuxième usage : les consignes
+// des recommandations, puis les notes du compte rendu de siège.
+export { default as ZoneTexte } from './ZoneTexte';
+export type { ZoneTexteProps } from './ZoneTexte';
+
 // Surface qui FLOTTE au-dessus de la page, ancrée à ce qui l'a ouverte : popup,
 // menu, liste de résultats. ⚠️ La seule chose de l'app qui ait droit à une ombre
 // — et le seul endroit où se règle son `z-index`, qui est un ordre et non un

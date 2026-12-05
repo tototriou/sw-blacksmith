@@ -225,11 +225,9 @@ export function equipesAreneClassique(
   };
 }
 
-// Les pages qu'un export du compte suivi (dossier SW Exporter) remplit
-// QUAND ELLES SONT VIDES, alors qu'il ne met à jour que « Mon compte » :
-// prépa RTA, défenses et attaques de siège, chaque côté de l'arène
-// classique. Vide, une page n'a rien à perdre ; pleine, elle porte le travail
-// de l'utilisateur (classement, leads, ticks) et l'export n'y touche pas.
+// Les pages qu'un export du compte suivi (dossier SW Exporter) tient à jour : prépa RTA,
+// défenses et attaques de siège, chaque côté de l'arène classique. Vide, une page se REMPLIT ;
+// pleine, elle s'ACTUALISE sans toucher au travail de l'utilisateur (suiviExport.ts).
 export type PageRattrapable = 'rta' | 'siegeDefense' | 'siegeOffense' | 'areneDefense' | 'areneOffense' | 'areneInterserveur';
 
 // Les pages vides parmi `contenus` (le nombre d'entrées ou d'équipes de
@@ -246,23 +244,29 @@ export function pagesVides(contenus: Record<PageRattrapable, number>): PageRattr
 //   sans compte ; un export déjà lu, redonné au lancement pour une page vide,
 //   ne le réapplique pas (il remettrait l'Optimizer à zéro à chaque
 //   lancement) ;
-// - et `pages` : les pages vides, que l'export remplit.
+// - `pages` : les pages vides, que l'export remplit ;
+// - et `actualiser` : les pages pleines, pour un export NOUVEAU — ce qui vient du jeu suit, le
+//   travail reste (suiviExport.ts). Une page pleine JAMAIS suivie (`jamaisSuivies`) s'actualise
+//   aussi d'un export déjà lu : il l'a été par une version qui ne l'actualisait pas.
 export function planExportSuivi(e: {
   complet: boolean;
   nouveau: boolean;
   aCompte: boolean;
   aDesEquipes: boolean;
   contenus: Record<PageRattrapable, number>;
-}): { tout: boolean; compte: boolean; pages: PageRattrapable[] } {
-  if (e.complet || (!e.aCompte && !e.aDesEquipes)) return { tout: true, compte: true, pages: [] };
-  return { tout: false, compte: e.nouveau || !e.aCompte, pages: pagesVides(e.contenus) };
+  jamaisSuivies: readonly PageRattrapable[];
+}): { tout: boolean; compte: boolean; pages: PageRattrapable[]; actualiser: PageRattrapable[] } {
+  if (e.complet || (!e.aCompte && !e.aDesEquipes)) return { tout: true, compte: true, pages: [], actualiser: [] };
+  const pages = pagesVides(e.contenus);
+  const pleines = (Object.keys(e.contenus) as PageRattrapable[]).filter((p) => !pages.includes(p));
+  return { tout: false, compte: e.nouveau || !e.aCompte, pages, actualiser: e.nouveau ? pleines : pleines.filter((p) => e.jamaisSuivies.includes(p)) };
 }
 
-// La page se déclare INCOMPLÈTE au lancement — sans compte, ou avec une page
-// vide que l'export sait remplir : l'export suivi, même déjà lu, lui est
+// La page se déclare INCOMPLÈTE au lancement — sans compte, avec une page
+// vide que l'export sait remplir, ou une page jamais suivie : l'export suivi, même déjà lu, lui est
 // redonné (bureau/swexPur.ts, `aDonner`).
-export function pageIncomplete(aCompte: boolean, contenus: Record<PageRattrapable, number>): boolean {
-  return !aCompte || pagesVides(contenus).length > 0;
+export function pageIncomplete(aCompte: boolean, contenus: Record<PageRattrapable, number>, jamaisSuivies: readonly PageRattrapable[]): boolean {
+  return !aCompte || pagesVides(contenus).length > 0 || jamaisSuivies.length > 0;
 }
 
 // Les équipes de l'arène dimensionnelle, prêtes pour les états : la défense de
