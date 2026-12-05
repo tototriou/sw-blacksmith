@@ -101,6 +101,7 @@ export default tseslint.config(
       'src/hooks/useObjectifsCompte.ts',
       'src/hooks/useFormeResultats.ts',
       'src/hooks/useReglagesDiscord.ts',
+      'src/hooks/useRecosMasquees.ts',
     ],
     rules: { 'no-restricted-properties': 'off' },
   },

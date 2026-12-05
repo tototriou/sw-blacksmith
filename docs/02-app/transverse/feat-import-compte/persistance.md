@@ -223,7 +223,8 @@ Rien n'est envoyé à un serveur. Aucune authentification.
   de conservation, mesure de score, langue, thème, thème clair, overcap, adversaire de référence,
   builds les plus rapides, forme des résultats de l'Optimizer (cartes ou
   tableau), « Discord activé » et salons favoris des recommandations
-  ([synchronisation-discord.md](../../siege/feat-recommandations/synchronisation-discord.md)). Ce
+  ([synchronisation-discord.md](../../siege/feat-recommandations/synchronisation-discord.md)),
+  recommandations masquées ([rendu-de-la-page.md](../../siege/feat-recommandations/rendu-de-la-page.md)). Ce
   ne sont pas les données de l'utilisateur, et le refus lui-même doit être
   mémorisé pour ne pas reposer la question.
 - ⚠️ **Un hook de données relit son état par `lireTravail`**, au démarrage
@@ -269,7 +270,7 @@ Ce qui reste :
 
 - les **réglages** (`CLES_DE_REGLAGE`) : choix de conservation, mesure de
   score, langue, thème, thème clair, overcap, adversaire de référence, builds les plus rapides,
-  objectifs du compte ;
+  objectifs du compte, recommandations masquées ;
 - les **fichiers** : sessions de l'application de bureau, exports.
 
 ## Migration des clés d'un autre préfixe — [migrationStockage.ts](src/lib/migrationStockage.ts)

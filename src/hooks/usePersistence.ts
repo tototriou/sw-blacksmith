@@ -46,6 +46,8 @@ const CLES_DE_REGLAGE = new Set([
   // Discord activé, et salons favoris (useReglagesDiscord.ts).
   'swblacksmith-discord-actif-v1',
   'swblacksmith-discord-favoris-v1',
+  // Les recommandations masquées (useRecosMasquees.ts).
+  'swblacksmith-recos-masquees-v1',
 ]);
 
 // ⚠️ Les anciens préfixes restent reconnus : une

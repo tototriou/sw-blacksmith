@@ -27,6 +27,8 @@ import { useId, useMemo, useState } from 'react';
 import { Check, Hash, Plus } from 'lucide-react';
 import { useTraduction } from '../../hooks/useLangue';
 import type { UseRecoState } from '../../hooks/useSiegeRecos';
+import { useRecosMasquees } from '../../hooks/useRecosMasquees';
+import { estMasquee } from '../../lib/recosMasquees';
 import { useDiscord, type RecosSynchronisees, type StatutDiscord } from '../../hooks/useDiscord';
 import { placeDeLOffense, type OffenseAAjouter, type PlaceOffense, type TrioReco } from '../../lib/ajoutOffenseReco';
 import { CLE_FILTRE_MODIFIES } from '../../lib/recoModifies';
@@ -68,6 +70,10 @@ export default function AjoutOffenseReco({ ajout, recos, parCom2us, statutDiscor
   // Une recommandation de l'appareil n'a pas de version de salon : rien n'y
   // serait « modifié ».
   const versUnSalon = recos.state.recos.some((r) => ajoutees.has(r.id) && r.lien);
+  // Les recommandations masquées ne sont pas proposées (docs/02-app/siege/feat-recommandations/
+  // rendu-de-la-page.md § « Masquées ») ; celle qu'on vient d'y ajouter reste.
+  const masquees = useRecosMasquees();
+  const proposees = useMemo(() => recos.state.recos.filter((r) => ajoutees.has(r.id) || !estMasquee(r, masquees)), [recos.state.recos, ajoutees, masquees]);
 
   return (
     <Modale
@@ -101,7 +107,7 @@ export default function AjoutOffenseReco({ ajout, recos, parCom2us, statutDiscor
     >
       <ChoixRecoOffense
         ajout={ajout}
-        recos={recos.state.recos}
+        recos={proposees}
         parCom2us={parCom2us}
         ajoutees={ajoutees}
         statutDiscord={statutDiscord}
