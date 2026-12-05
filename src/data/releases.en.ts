@@ -9,9 +9,14 @@ import type { Release } from './releases';
 
 export const RELEASES_EN: Release[] = [
   {
-    version: null,
-    date: '2026-11-30',
-    title: 'Siege towers as on the in-game map',
+    version: '2.7.0',
+    date: '2026-12-05',
+    title: 'Siege live and on Discord, runes per defense',
+    highlights: [
+      'Siege: the Map tab follows the siege live or replays it, and sieges are shared on Discord.',
+      'Siege: a member’s report, a note under each attack, posted on Discord.',
+      'Recommendations: runes per targeted defense, and whatever clutters can be hidden.',
+    ],
     changes: [
       { kind: 'feat', scope: 'Siege', text: 'Statistics: the “Map” tab follows the siege live, or replays it: scores, towers, log, defenses.' },
       { kind: 'feat', scope: 'Siege', text: 'Statistics: with the siege map open in game, battles come in live, without reopening the log.' },

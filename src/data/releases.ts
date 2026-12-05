@@ -70,9 +70,14 @@ export function journal(langue: Langue): Release[] {
 // Si une ligne dépasse ~15 mots, c'est qu'elle raconte l'implémentation.
 export const RELEASES: Release[] = [
   {
-    version: null,
-    date: '2026-11-30',
-    title: 'Les tours de siège comme sur la carte du jeu',
+    version: '2.7.0',
+    date: '2026-12-05',
+    title: 'Le siège en direct et sur Discord, un runage par défense',
+    highlights: [
+      'Siège : l’onglet Carte suit le siège en direct ou le rejoue, et les sièges se partagent sur Discord.',
+      'Siège : le compte rendu d’un membre, une note sous chaque attaque, publié sur Discord.',
+      'Recommandations : un runage par défense visée, et ce qui encombre se masque.',
+    ],
     changes: [
       { kind: 'feat', scope: 'Siège', text: 'Statistiques : l’onglet « Carte » suit le siège en direct, ou le rejoue : scores, tours, journal, défenses.' },
       { kind: 'feat', scope: 'Siège', text: 'Statistiques : la carte du siège ouverte en jeu, les combats arrivent en direct, sans rouvrir le journal.' },
