@@ -26,7 +26,7 @@ export function useNomCourtDeTour(siege: SiegeReleve) {
   const mienne = maPosition(siege);
   return useCallback(
     (base: number) => {
-      const t = tourDeBase(base, carte);
+      const t = tourDeBase(base, carte, mienne);
       const couleur = t && couleurDePosition(t.position, mienne, carte);
       return t && couleur && t.numero !== null ? s.direct.tourCourte(s.couleursGuilde[couleur], t.numero === 'QG' ? s.qg : String(t.numero)) : s.base(base);
     },

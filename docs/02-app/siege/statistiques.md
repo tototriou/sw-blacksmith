@@ -241,10 +241,10 @@ tant qu'elle est ouverte. Pas de panneau « Options » : aucune action de page (
   de sa base** : le jeu suit sa propre table, **une par carte** (`NUMERO_PAR_RANG`,
   `carteDuSiege` : trois guildes → saison, deux → tournoi) :
   - **saison** : tous les rangs ont leur numéro (1 à 12 → 1, 9, 3, 4, 5, 6, 8, 7, 2, 10, 12, 11),
-    relevés en comparant la carte du jeu à l'état des bases au même instant. Le territoire de la
-    place 1 échange 1 et 3. Déduits : le rang 9 (dernier numéro restant), et par les mêmes chemins
-    ce qui n'est lu que dans un territoire. SUPPOSÉ : que l'échange suive ce territoire, pas le
-    côté droit de l'écran (un siège relevé, ma guilde en place 3) ;
+    relevés en comparant la carte du jeu à l'état des bases au même instant. Le territoire
+    **jaune** (à droite de l'écran) échange 1 et 3, quelle que soit sa place : `tourDeBase` prend ma
+    place (relevé sur deux sièges, ma guilde en place 3 puis en place 2). Déduits : le rang 9
+    (dernier numéro restant), et par les mêmes chemins ce qui n'est lu que dans un territoire ;
   - **tournoi** : rangs 1 à 12 → 1, 2, 3, 4, 6, 7, 8, 5, 9, 11, 12, 10. Cinq relevés sur le journal des
     combats, les autres sur l'ordre des tours d'un siège de tournoi publié.
   - Les numéros des deux cartes s'accordent avec leurs chemins et les tours que le jeu dit

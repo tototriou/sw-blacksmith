@@ -60,7 +60,7 @@ function voisinesDe(carte: CarteSiege, mienne: number | null, bases: readonly nu
   const cle = (couleur: string, numero: NumeroTour) => `${couleur}/${numero}`;
   const parTour = new Map<string, number>();
   for (const base of bases) {
-    const tour = tourDeBase(base, carte);
+    const tour = tourDeBase(base, carte, mienne);
     const couleur = tour && couleurDePosition(tour.position, mienne, carte);
     if (tour && couleur && tour.numero !== null) parTour.set(cle(couleur, tour.numero), base);
   }
