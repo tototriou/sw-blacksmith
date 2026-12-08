@@ -62,6 +62,28 @@ RTA et Siège.
   vraisemblablement une moisson partielle). Sans lui, la PR est un diff JSON de
   milliers de lignes où personne ne voit qu'une collaboration est arrivée.
 
+### Index des compétences du bestiaire
+
+Les filtres de compétences du bestiaire (effets, stat de dégâts, zone, passif,
+effet sur critique) lisent **un seul fichier**,
+`public/data/competences-index.json`, et non les 3 000 fiches de
+`public/data/skills` (14 Mo). [index-competences.mjs](scripts/index-competences.mjs)
+le construit **sans réseau** à partir des fiches, après `fetch-skills`, dans
+`npm run fetch-data` comme dans le workflow mensuel.
+
+- ⚠️ **Ce que l'app retient, pas les champs bruts** : la stat de dégâts se lit
+  dans la formule retenue (`formuleRetenueAvecOrigine`, qui prend le ratio de
+  l'auxiliaire quand la fiche est vide), la zone dans la portée retenue
+  (`porteeRetenue`). Seuls les jetons du **lanceur** comptent (`{ATK}`,
+  `{DEF}`, `{MAX HP}`, `{SPD}`), jamais ceux de la cible.
+- Les effets sont ceux des compétences du monstre, pas de leurs auxiliaires :
+  ceux qu'affiche sa fiche.
+- Une ligne par effet et par monstre, pour une régénération lisible en revue ;
+  [index-competences.test.ts](tests/index-competences.test.ts) échoue si le
+  fichier ne suit plus les fiches.
+- Côté app, [indexCompetences.ts](src/lib/indexCompetences.ts) le charge **à la
+  demande** (une fois par session) et décode le profil d'un monstre.
+
 ### Option Fast Pace de l'Homunculus lumière
 
 La compétence *Fast Pace* (10243010) est fournie par l'API sans monstre associé.

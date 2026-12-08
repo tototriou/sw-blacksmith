@@ -151,6 +151,12 @@ Source de vérité du rendu : [03-developpeur/interface/](../03-developpeur/inte
 - `scripts/fetch-monsters.mjs`, `scripts/fetch-skills.mjs`, `scripts/link-collabs.mjs` —
   régénèrent les données depuis SWARFARM ; `.github/workflows/update-data.yml` les rafraîchit
   chaque mois.
+- `scripts/index-competences.mjs` — l'index des compétences du bestiaire
+  (`public/data/competences-index.json`), construit sans réseau à partir des fiches de
+  `public/data/skills`, avec la formule et la portée que retient `src/lib/damage.ts` ; lancé par
+  `npm run fetch-data` et par le workflow des données. Module : `scripts/lib/indexCompetences.ts` ;
+  lecture côté app : `src/lib/indexCompetences.ts` ; `tests/index-competences.test.ts` échoue si
+  le fichier ne suit plus les fiches.
 - `scripts/inventaire-competences.mjs` — inventaire des compétences du corpus, lu comme l'app le
   lit (formule et portée retenues par `src/lib/damage.ts`, statut de calcul), avec la prose
   complète et des signaux de doute ; filtres et sortie `--json` : `--aide`. Module :
