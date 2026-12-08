@@ -31,10 +31,11 @@ interface Props {
   onFermerMenu: () => void;
 }
 
-// Tuiles par page : le bestiaire porte ~3 000 monstres. 60 comme les autres listes de l'app (runes, artéfacts, optimisation) — même
-// composant `Pager`, même ordre de grandeur, donc même sensation d'un écran à
-// l'autre.
-const PAGE = 60;
+// Tuiles par page : le bestiaire porte ~3 000 monstres, rendus en portraits de
+// 48 px. 240 remplissent un grand écran (60 en laissaient la moitié vide) et un
+// filtre reste instantané ; le `Pager` est celui des autres listes de l'app.
+export const TUILES_PAR_PAGE = 240;
+const PAGE = TUILES_PAR_PAGE;
 
 export default function BestiaryPage({ monsters, menuOuvert, onFermerMenu }: Props) {
   const textes = useTraduction();
@@ -137,7 +138,7 @@ export default function BestiaryPage({ monsters, menuOuvert, onFermerMenu }: Pro
 
   const totalShown = retenus.length;
   // Total de RÉFÉRENCE : après déduplication des formes transformables. Sans
-  // ça, le compteur annoncerait « 60 sur 3000 » alors que la base n'en montre
+  // ça, le compteur annoncerait « 240 sur 3000 » alors que la base n'en montre
   // que ~2 940 — un écart qu'on ne saurait pas expliquer.
   const totalBase = useMemo(
     () => sansDoublonDeCollab(sansDoublonDeTransformation(monsters)).length,
@@ -226,10 +227,10 @@ export default function BestiaryPage({ monsters, menuOuvert, onFermerMenu }: Pro
         />
       </MobileSheet>
 
-      {/* Compteur + pagination en TÊTE : sur une page de 60 cartes, renvoyer en
+      {/* Compteur + pagination en TÊTE : sur une page de 240 tuiles, renvoyer en
           bas de page pour changer de page ferait remonter à chaque fois.
           ⚠️ Le compteur dit « N sur M » quand un filtre coupe : afficher le
-          total alors qu'on en voit 60 se lit comme un bug d'affichage. */}
+          total alors qu'on en voit 240 se lit comme un bug d'affichage. */}
       {/* ⚠️ À la SOURIS, le TRI ouvre cette ligne, comme dans « Ma box » : les
           réglages de PRÉSENTATION de la grille, juste au-dessus d'elle. Il
           reste affiché sans résultat — il ne disparaît pas avec les données. */}
@@ -272,7 +273,7 @@ export default function BestiaryPage({ monsters, menuOuvert, onFermerMenu }: Pro
         ))
       )}
 
-      {/* Répété en bas : après 60 cartes on est loin du haut, et remonter pour
+      {/* Répété en bas : après 240 tuiles on est loin du haut, et remonter pour
           cliquer « suivant » puis redescendre est le genre d'aller-retour qui
           décourage de parcourir. */}
       {totalShown > 0 && pageCount > 1 && (

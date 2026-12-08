@@ -206,14 +206,16 @@ d'une **virgule** (« Satoru Gojo, Werner ») dans son infobulle et son étiquet
   même monstre. Sans ce report, l'un des deux disparaîtrait de la box et le
   total ne tomberait pas juste.
 
-### Pagination — ⚠️ 60 tuiles par page
+### Pagination — ⚠️ 240 tuiles par page
 
 Le bestiaire porte **~3 000 monstres** : tout rendre d'un coup ferait ramer le
 navigateur au moindre filtre.
 
-60 par page, comme les autres listes de l'app (runes, artéfacts, optimisation) —
-**même composant** [Pager.tsx](src/components/account/Pager.tsx), donc même
-sensation d'un écran à l'autre.
+240 par page (`TUILES_PAR_PAGE`) : en portraits de 48 px, 60 laissaient la
+moitié d'un grand écran vide, et 240 restent instantanés à chaque filtre. Le
+pager est **le même composant** que les autres listes de l'app
+([Pager.tsx](src/components/account/Pager.tsx)), donc même sensation d'un écran
+à l'autre.
 
 - ⚠️ **On pagine AVANT de grouper**, et non l'inverse : paginer chaque élément
   séparément donnerait **cinq paginations** à l'écran, et « page 2 » ne voudrait
@@ -223,13 +225,13 @@ sensation d'un écran à l'autre.
 - ⚠️ **Retour à la première page dès que le résultat change** (recherche, filtre,
   tri) : rester en page 12 après une recherche qui n'en rend que deux laisserait
   un écran vide, qu'on lirait comme « aucun résultat ».
-- **Deux pagers**, en tête et en pied : après 60 tuiles on est loin du haut, et
+- **Deux pagers**, en tête et en pied : après 240 tuiles on est loin du haut, et
   remonter pour cliquer « suivant » puis redescendre décourage de parcourir.
   - ⚠️ Seul celui du **bas** remonte en tête de liste au changement de page :
     sinon on arrive au pied de la page suivante, donc à sa fin, et on croit que
     rien n'a bougé. Celui du haut ne bouge rien — on y est déjà.
 - Le compteur dit **« N sur M »** quand un filtre coupe : afficher le total alors
-  qu'on en voit 60 se lit comme un bug d'affichage. Même règle que l'inventaire
+  qu'on en voit 240 se lit comme un bug d'affichage. Même règle que l'inventaire
   d'artéfacts.
 - ⚠️ **Aucune animation de grille** : la tuile est un bouton ordinaire, son
   survol se fait en CSS — le FLIP de framer-motion saccaderait sur une page

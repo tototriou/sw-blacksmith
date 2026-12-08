@@ -9,7 +9,7 @@
 // sont DÉDUITS, pas recopiés.
 
 import { Trophy } from 'lucide-react';
-import BestiaryPage from '../../src/pages/BestiaryPage';
+import BestiaryPage, { TUILES_PAR_PAGE } from '../../src/pages/BestiaryPage';
 import MechanicsPage from '../../src/pages/MechanicsPage';
 import ReleasesPage from '../../src/pages/ReleasesPage';
 import SettingsPage from '../../src/pages/SettingsPage';
@@ -54,17 +54,21 @@ export function testRenduBestiaire() {
   // affiché, après les deux filtres de formes cochés par défaut.
   const base = sansDoublonDeCollab(sansDoublonDeTransformation(MONSTRES));
   const total = base.length;
-  const affiches = filtrerFormesBestiaire(base, { jouablesSeulement: true, eveilleesSeulement: true }).length;
+  const retenus = filtrerFormesBestiaire(base, { jouablesSeulement: true, eveilleesSeulement: true });
+  const affiches = retenus.length;
   ok(affiches < total, 'témoin : les filtres de formes écartent des monstres');
-  const pages = Math.ceil(affiches / 60);
+  egal(TUILES_PAR_PAGE, 240, '240 tuiles par page');
+  const pages = Math.ceil(affiches / TUILES_PAR_PAGE);
   ok(t.includes(`${affiches} monstres sur ${total} / ${pages}`), 'le compte filtré sur le total, puis la pagination');
   egal(b.filter((x) => x.ariaLabel === 'Page suivante').length, 2, 'pagination en haut et en bas');
   ok(b.some((x) => x.ariaLabel === 'Page précédente' && x.desactive), 'pas de page précédente sur la première');
   ok(valeurs(html, 'aria-label').includes('Aller à la page'), 'saisie directe du numéro de page');
-  ok(t.includes('Feu 60 monstres'), 'la première page groupe par élément, avec son compte');
+  // Feu ouvre la liste : la première page en porte au plus une page pleine.
+  const feu = Math.min(retenus.filter((m) => m.element === 'fire').length, TUILES_PAR_PAGE);
+  ok(t.includes(`Feu ${feu} monstres`), 'la première page groupe par élément, avec son compte');
   // La tuile n'a que son portrait : le nom est dans son étiquette.
   const fiches = fichesOuvertes(html);
-  egal(fiches.length, 60, 'une page : 60 tuiles');
+  egal(fiches.length, Math.min(affiches, TUILES_PAR_PAGE), 'une page : 240 tuiles');
   ok(fiches.includes('Bellenus'), 'chaque tuile ouvre la fiche du monstre');
   ok(fiches.includes('Aragorn, Night Fang'), 'une tuile de collaboration porte ses deux noms');
 }

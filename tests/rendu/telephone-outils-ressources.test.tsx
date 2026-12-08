@@ -41,7 +41,7 @@ export function testRenduTelephoneOutilsRessources() {
   ok(valeurs(best, 'aria-label').includes('Filtrer le bestiaire'), 'Bestiaire : le panneau « Filtrer le bestiaire »');
   ok(tb.includes('Filtrer le bestiaire Élément Feu Eau Vent Lumière Ténèbres Autre Étoiles 1★ 2★ 3★ 4★ 5★ 6★ Formes Jouables uniquement Formes éveillées Tri interne Étoiles ↓ puis nom'), 'Bestiaire : ses filtres et le tri');
   ok(valeurs(best, 'placeholder').includes('Rechercher un monstre par nom…'), 'Bestiaire : la recherche sur la page');
-  ok(tb.includes('Feu 60 monstres'), 'Bestiaire : la grille par élément');
+  ok(/Feu \d+ monstres/.test(tb), 'Bestiaire : la grille par élément');
 
   const meca = texteVisible(auTelephone(() => rendre(<MechanicsPage />)));
   ok(meca.includes('Sommaire Vitesse de combat Barre d’action & ordre de tour'), 'Mécaniques : le sommaire');
