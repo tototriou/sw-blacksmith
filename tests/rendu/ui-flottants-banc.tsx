@@ -1,8 +1,8 @@
 // Banc navigateur de comportements de `src/ui/` que le rendu serveur ne voit
 // pas : la liste ouverte du `Selecteur` (charte, clavier, doigt), un
 // `Flottant` posé dans une boîte qui défile seule, la forme que `Segmented`
-// choisit à la mesure (une ligne, ou deux), et la fermeture d'une `Modale` au
-// clic à côté. Monté par
+// choisit à la mesure (une ligne, ou deux), la fermeture d'une `Modale` au clic
+// à côté, et une `ZoneCliquable` imbriquée qui contient un bouton. Monté par
 // `navigateurOptimizer` (sources réelles compilées, Chromium) ; les gestes
 // sont ceux de Playwright (clavier et pointeur réels), dans ui-flottants.test.ts.
 import { useState } from 'react';
@@ -11,6 +11,7 @@ import { flushSync } from 'react-dom';
 import Selecteur from '../../src/ui/Selecteur';
 import Flottant from '../../src/ui/Flottant';
 import Segmented from '../../src/ui/Segmented';
+import ZoneCliquable from '../../src/ui/ZoneCliquable';
 import { Modale } from '../../src/ui/Dialogs';
 
 function BancSelecteur() {
@@ -78,9 +79,24 @@ function BancModale() {
   ) : <output data-modale-fermee>fermée</output>;
 }
 
-export function monter(nom: 'selecteur' | 'boite' | 'segmented' | 'modale') {
+// Une carte cliquable qui contient un bouton : chacun son geste.
+function BancZone() {
+  const [gestes, setGestes] = useState<string[]>([]);
+  const noter = (g: string) => setGestes((x) => [...x, g]);
+  return (
+    <div style={{ padding: 40 }}>
+      <ZoneCliquable imbrique onClick={() => noter('carte')} data-carte style={{ display: 'block', width: 300, padding: 16 }}>
+        <span data-texte>Le corps de la carte</span>
+        <button type="button" data-bouton onClick={() => noter('bouton')}>Ajouter</button>
+      </ZoneCliquable>
+      <output data-gestes>{gestes.join(',')}</output>
+    </div>
+  );
+}
+
+export function monter(nom: 'selecteur' | 'boite' | 'segmented' | 'modale' | 'zone') {
   const racine = document.getElementById('racine')!;
-  const bancs = { selecteur: BancSelecteur, boite: BancBoite, segmented: BancSegmented, modale: BancModale };
+  const bancs = { selecteur: BancSelecteur, boite: BancBoite, segmented: BancSegmented, modale: BancModale, zone: BancZone };
   const Banc = bancs[nom];
   flushSync(() => createRoot(racine).render(<Banc />));
 }
