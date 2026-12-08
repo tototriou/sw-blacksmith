@@ -9,6 +9,15 @@ import type { Release } from './releases';
 
 export const RELEASES_EN: Release[] = [
   {
+    version: null,
+    date: '2026-12-08',
+    title: 'Your box at a glance',
+    changes: [
+      { kind: 'feat', scope: 'My account', text: 'My box: the whole box without pages, scroll-only nat5 Light/Dark, nat5, nat4 Light/Dark, nat4, then the rest.' },
+      { kind: 'feat', scope: 'Bestiary', text: 'Monsters as portraits, more of them on screen.' },
+    ],
+  },
+  {
     version: '2.7.0',
     date: '2026-12-05',
     title: 'Siege live and on Discord, runes per defense',

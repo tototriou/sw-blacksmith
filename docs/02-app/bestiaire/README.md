@@ -66,42 +66,21 @@ compte et de la pagination — il reste affiché sans résultat. Filtres visible
 jamais en menus. Au doigt : grande recherche, filtres et tri dans le tiroir.
 
 ### Affichage — [MonsterGrid.tsx](src/components/MonsterGrid.tsx) + [MonsterCard.tsx](src/components/MonsterCard.tsx)
-- Résultats **groupés par élément** (un bloc par élément dans l'ordre `ELEMENTS`).
-- Carte : cadre hexagonal coloré selon l'élément, image (fallback = initiales),
-  badge élément, rangée d'étoiles, nom.
-  - ⚠️ **Partagée avec la box du compte** — même composant, même grille : deux
-    composants divergeraient. Ce qui les distingue, ce sont des **options** :
-    `showStars` (masqué dans la box, tout y est 6★) et
-    `count` (la bulle « ×N » d'exemplaires, que seule la box connaît).
-  - ⚠️ **C'est le gabarit de la BOX qui fait référence**, pas celui d'ici :
-    portrait **64 px**, colonnes de **104 px**, `rounded-xl`. C'est le plus dense
-    des deux — on parcourt des centaines de monstres, chaque pixel de marge coûte
-    une ligne de plus à faire défiler.
-  - ⚠️ **Le nom peut se couper avant une parenthèse** (`<wbr>`) : il tient
-    sur deux lignes au plus, et un nom sans espace comme
-    « Homunculus(Attack) », plus large que la carte, était coupé net à droite.
-    « (Attack) » passe désormais à la ligne. Le libellé reste celui du jeu, mot
-    pour mot ; la règle vaut aussi pour les deux noms d'un monstre de
-    collaboration.
-  - ⚠️ **Au-delà de deux lignes, le nom est coupé net, sans points de
-    suspension** (`h-[2lh]` + `overflow-hidden`, pas `line-clamp`). En texte
-    centré, `line-clamp` pose l'ellipse une demi-ellipse trop loin — Chromium
-    centre la ligne sans elle — et son dernier point était rogné (« White
-    Tiger Blade Master, Inosuke Hashibira »). Le nom entier reste dans le
-    `title` de la carte.
-  - ⚠️ **Toutes les cartes ont la même hauteur, et deux lignes de nom.** La
-    hauteur est celle d'une carte à nom d'une ligne (bestiaire 129 px, box
-    109 px) ; portrait et étoiles gardent leur place, alignés d'une carte à
-    l'autre. Le nom a toujours deux lignes réservées (`h-[2lh]`), entre les
-    étoiles (ou, dans la box, le portrait) et le bas de la carte ; ces deux
-    lignes viennent, dans cet ordre, de l'interligne (15 → 13 px : le
-    jambage d'une ligne laisse 1 px à la capitale de la suivante), de la
-    marge sous les étoiles (4 → 0) et de la marge du bas (10 → 3). Dans la
-    box, sans étoiles : sous le portrait 6 → 4 px (la pastille « ×N »
-    descend de 4 px sous lui), en bas 10 → 1 px. Un nom de deux lignes ne
-    grandit plus sa carte (« Inosuke Hashibira, White Tiger Blade Master »
-    avait 15 px de plus que ses voisines) ; un nom d'une ligne garde la place
-    de la seconde.
+- Résultats **groupés par élément** (un bloc par élément dans l'ordre `ELEMENTS`),
+  chacun avec son icône, son nom et son compte.
+- **Une tuile = le portrait seul, 48 px** : cadre hexagonal coloré selon
+  l'élément, image (fallback = initiales). Le nom est dans l'infobulle et
+  l'étiquette de la tuile (« Voir la fiche de … »), le reste dans la fiche
+  qu'ouvre le clic. La tuile est une `ZoneCliquable` (un vrai `<button>`) :
+  focus clavier, Entrée et Espace.
+  - ⚠️ **Partagée avec la box du compte** — même tuile, même bloc
+    (`MonsterGrid` : un en-tête, puis les portraits) : deux composants
+    divergeraient. Ce qui les distingue, ce sont des **options** : `count` (la
+    bulle « ×N » d'exemplaires) et la possession des deux faces d'une paire de
+    collaboration, que seule la box connaît.
+  - ⚠️ **Une marge sous et à droite des tuiles** : un bloc est contenu
+    (`content-visibility: auto`), il coupe ce qui dépasse de lui, et la bulle
+    « ×N » comme le contour de focus débordent de la tuile d'un bord.
 - Si un filtre ne renvoie rien : message « Aucun monstre ne correspond à ces
   filtres. »
 
@@ -148,9 +127,9 @@ Fighter, Tekken, Le Seigneur des Anneaux, Demon Slayer…) ajoutent des monstres
 sous licence qui sont, mécaniquement, des monstres SW existants **réhabillés** :
 mêmes stats, même lead, mêmes compétences. Seuls le nom et le portrait changent.
 
-Les deux occupent donc **une seule carte** — portrait coupé **verticalement**
+Les deux occupent donc **une seule tuile** — portrait coupé **verticalement**
 (le monstre d'origine à gauche, son jumeau à droite), les deux noms séparés
-d'une **virgule** (« Satoru Gojo, Werner »).
+d'une **virgule** (« Satoru Gojo, Werner ») dans son infobulle et son étiquette.
 `sansDoublonDeCollab` / `jumeauDeCollab`
 ([monsterForms.ts](src/lib/monsterForms.ts)), vérifiés par
 [collab-paires.test.ts](tests/collab-paires.test.ts).
@@ -227,11 +206,10 @@ d'une **virgule** (« Satoru Gojo, Werner »).
   même monstre. Sans ce report, l'un des deux disparaîtrait de la box et le
   total ne tomberait pas juste.
 
-### Pagination — ⚠️ 60 cartes par page
+### Pagination — ⚠️ 60 tuiles par page
 
-Le bestiaire porte **~3 000 monstres**, et chaque carte est un `motion.div`
-animé : tout rendre d'un coup ferait ramer le navigateur au moindre filtre,
-**chaque frappe reconstruisant 3 000 nœuds animés**.
+Le bestiaire porte **~3 000 monstres** : tout rendre d'un coup ferait ramer le
+navigateur au moindre filtre.
 
 60 par page, comme les autres listes de l'app (runes, artéfacts, optimisation) —
 **même composant** [Pager.tsx](src/components/account/Pager.tsx), donc même
@@ -245,7 +223,7 @@ sensation d'un écran à l'autre.
 - ⚠️ **Retour à la première page dès que le résultat change** (recherche, filtre,
   tri) : rester en page 12 après une recherche qui n'en rend que deux laisserait
   un écran vide, qu'on lirait comme « aucun résultat ».
-- **Deux pagers**, en tête et en pied : après 60 cartes on est loin du haut, et
+- **Deux pagers**, en tête et en pied : après 60 tuiles on est loin du haut, et
   remonter pour cliquer « suivant » puis redescendre décourage de parcourir.
   - ⚠️ Seul celui du **bas** remonte en tête de liste au changement de page :
     sinon on arrive au pied de la page suivante, donc à sa fin, et on croit que
@@ -253,16 +231,12 @@ sensation d'un écran à l'autre.
 - Le compteur dit **« N sur M »** quand un filtre coupe : afficher le total alors
   qu'on en voit 60 se lit comme un bug d'affichage. Même règle que l'inventaire
   d'artéfacts.
-- ⚠️ **L'animation de disposition est coupée au-delà de `SEUIL_ANIMATION_GRILLE`
-  cartes (48)** — voir [compte/](../compte/) (monstres, « Pagination & performance »).
-  Une page pleine (60) saccaderait au FLIP de framer-motion ; `BestiaryPage`
-  calcule le nombre de cartes de la page et passe `anime={false}` à chaque
-  `MonsterGrid` au-dessus du seuil. La carte n'est alors plus un `motion.div` du
-  tout (survol en CSS). ⚠️ **Décidé sur le total de la PAGE**, pas par bloc
-  d'élément : cinq blocs de douze sous le seuil feraient quand même soixante FLIP
-  simultanés.
+- ⚠️ **Aucune animation de grille** : la tuile est un bouton ordinaire, son
+  survol se fait en CSS — le FLIP de framer-motion saccaderait sur une page
+  pleine. La tuile est mémoïsée (`React.memo`), et les jumeaux de collaboration
+  sont cherchés une fois par bloc : la grille se redessine à chaque frappe.
 
-### Fiche complète — au clic sur une carte
+### Fiche complète — au clic sur une tuile
 
 La **même modale** que dans « Mon compte »
 ([MonsterDetailDialog.tsx](src/components/MonsterDetailDialog.tsx)) : stats, lead,
@@ -276,9 +250,6 @@ pour le détail du rendu et de la source des données.
 - C'est ici qu'elle sert le plus : le bestiaire couvre **tous** les monstres, y
   compris ceux qu'on ne possède pas — et c'est justement avant d'invoquer qu'on
   va lire des coefficients.
-- ⚠️ `role="button"` sur le `motion.div` de la carte plutôt qu'un `<button>`
-  autour : envelopper casserait l'animation de disposition (`layout`), qui mesure
-  cet élément. Le clavier (Entrée, Espace) est rétabli à la main.
 - Une poignée d'entrées techniques de SWARFARM (~16 « dummy ») n'ont aucune
   compétence : la fiche le **dit** au lieu d'afficher un bloc vide.
 

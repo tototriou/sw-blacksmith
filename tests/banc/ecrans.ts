@@ -209,6 +209,9 @@ const MOTIFS_COMPTE = [
   'src/lib/runeSort',
   'src/lib/runeOptim',
   'src/lib/monsterSort',
+  'src/lib/monsterSections',
+  'src/components/MonsterGrid',
+  'src/components/MonsterCard',
   'src/lib/crafts',
 ];
 const MOTIFS_OUTILS = ['src/pages/OutilsPage', 'src/components/outils/'];
@@ -1052,6 +1055,7 @@ export const ECRANS: Ecran[] = [
     'src/components/FilterBar',
     'src/components/SearchBar',
     'src/components/MonsterDetailDialog',
+    'src/components/MonsterCard',
     'src/components/account/Pager',
   ]),
   ouverture('mecaniques', 'Mécaniques', '#/mecaniques', ['src/pages/MechanicsPage']),

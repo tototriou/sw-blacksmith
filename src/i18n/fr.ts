@@ -409,6 +409,13 @@ export const fr = {
     triNom: 'Nom (A→Z)',
   },
 
+  // Les sections de la box (Mon compte), par rareté
+  // naturelle : `monsterSections.ts`.
+  grilleMonstres: {
+    nat: (n: number) => `Nat ${n}★`,
+    reste: 'Le reste',
+  },
+
   // La fiche d'un monstre (bestiaire, box, recherche de la palette).
   ficheMonstre: {
     forme: 'Forme du monstre',
@@ -1403,8 +1410,8 @@ export const fr = {
     effacerFiltresAide: 'Revenir à tous les éléments et toutes les étoiles, sans Doublons ni 2A',
     effacerFiltres: 'Effacer les filtres',
     triSortie: 'Sortie',
-    triSortieAide: 'Par élément, puis les 2A d’abord et les familles par date de sortie',
-    triAlphaAide: 'Par élément, puis par nom',
+    triSortieAide: 'Dans chaque section, par élément, puis les 2A d’abord et les familles par date de sortie',
+    triAlphaAide: 'Dans chaque section, par élément, puis par nom',
     rechercher: 'Rechercher un monstre…',
     filtrer: 'Filtrer ma box',
     aucun: 'Aucun monstre ne correspond aux filtres.',

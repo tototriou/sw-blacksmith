@@ -19,7 +19,7 @@ import { autreForme, filtrerFormesBestiaire, sansDoublonDeCollab, sansDoublonDeT
 import MonsterDetailDialog from '../../src/components/MonsterDetailDialog';
 import type { Monster } from '../../src/types';
 import { egal, faussLocalStorage, monstersJson, ok, titre } from '../outils';
-import { auTelephone, boutons, onglets, rendre, texteVisible, valeurs } from './outils-rendu';
+import { auTelephone, boutons, fichesOuvertes, onglets, rendre, texteVisible, valeurs } from './outils-rendu';
 
 const MONSTRES = monstersJson() as Monster[];
 const rien = () => {};
@@ -62,8 +62,11 @@ export function testRenduBestiaire() {
   ok(b.some((x) => x.ariaLabel === 'Page précédente' && x.desactive), 'pas de page précédente sur la première');
   ok(valeurs(html, 'aria-label').includes('Aller à la page'), 'saisie directe du numéro de page');
   ok(t.includes('Feu 60 monstres'), 'la première page groupe par élément, avec son compte');
-  ok(valeurs(html, 'title').includes('Voir la fiche de Bellenus'), 'chaque carte ouvre la fiche du monstre');
-  ok(t.includes('Aragorn, Night Fang'), 'une carte de collaboration porte ses deux noms');
+  // La tuile n'a que son portrait : le nom est dans son étiquette.
+  const fiches = fichesOuvertes(html);
+  egal(fiches.length, 60, 'une page : 60 tuiles');
+  ok(fiches.includes('Bellenus'), 'chaque tuile ouvre la fiche du monstre');
+  ok(fiches.includes('Aragorn, Night Fang'), 'une tuile de collaboration porte ses deux noms');
 }
 
 // La fiche d'un monstre TRANSFORMABLE : ses deux formes en onglets, avec

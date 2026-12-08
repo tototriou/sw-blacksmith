@@ -112,6 +112,13 @@ export function valeurs(html: string, nom: string): string[] {
   return [...html.matchAll(new RegExp(`\\s${nom}="([^"]*)"`, 'g'))].map((m) => decoder(m[1]));
 }
 
+// Les monstres d'une grille (bestiaire, box), dans l'ordre : la tuile n'a que
+// son portrait, le nom est dans son étiquette.
+export const fichesOuvertes = (html: string) =>
+  valeurs(html, 'aria-label')
+    .filter((v) => v.startsWith('Voir la fiche de '))
+    .map((v) => v.slice('Voir la fiche de '.length));
+
 // ⚠️ **Rendu TÉLÉPHONE**. Les panneaux « Options »
 // (`MobileSheet`) ne s'affichent qu'au format téléphone, lu par `matchMedia`,
 // et passent par un PORTAIL — deux choses qu'un rendu serveur n'a pas : sans

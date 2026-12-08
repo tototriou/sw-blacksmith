@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
-import { AnimatePresence } from 'framer-motion';
+import { useMemo, useState } from 'react';
 import { Search, Copy, Star, CircleUserRound } from 'lucide-react';
 import InventaireIcon from '../components/InventaireIcon';
 import { BoxItem } from '../lib/applyAccount';
@@ -15,8 +14,8 @@ import {
 import { LoadState } from '../hooks/useMonsters';
 import type { RunesUtilisees } from '../lib/importAccount';
 import ElementIcon from '../components/ElementIcon';
-import MonsterCard, { SEUIL_ANIMATION_GRILLE } from '../components/MonsterCard';
-import Pager from '../components/account/Pager';
+import MonsterGrid from '../components/MonsterGrid';
+import { CleSection, ELEMENTS_DE_SECTION, enSections } from '../lib/monsterSections';
 import { ELEMENT_FILTER_STYLES } from '../components/elementStyles';
 import RunesSection from '../components/account/RunesSection';
 import ArtifactsSection from '../components/account/ArtifactsSection';
@@ -111,9 +110,6 @@ function MonsterBoxSection({
   // Fiche ouverte. ⚠️ État LOCAL et non persisté : rouvrir la page sur une fiche
   // qu'on avait consultée la veille serait déroutant.
   const [fiche, setFiche] = useState<Monster | null>(null);
-  // Page courante. ⚠️ Non persistée : revenir sur la box en page 5 serait
-  // déroutant. Elle se remet à 0 dès qu'un filtre change (voir plus bas).
-  const [page, setPage] = useState(0);
 
   function toggleElement(k: ElementKey) {
     setActiveElements((prev) => {
@@ -201,25 +197,29 @@ function MonsterBoxSection({
     });
   }, [entries, query, activeElements, activeStars, dupesOnly, secondOnly, allMonsters]);
 
-  // Pagination — contrairement au bestiaire, la box n'est PAS bornée : un compte
-  // entier fait des centaines de 6★, toutes rendues d'un coup, et l'animation de
-  // disposition (FLIP) saccade à chaque filtre. On découpe donc en pages, comme
-  // le bestiaire et avec la même taille, pour une sensation identique.
-  const PAGE = 60;
-  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE));
-  const safePage = Math.min(page, pageCount - 1);
-  const pageItems = filtered.slice(safePage * PAGE, safePage * PAGE + PAGE);
-  // ⚠️ Au-delà du seuil, l'animation est coupée pour toute la page — voir
-  // SEUIL_ANIMATION_GRILLE. Une page pleine (60) devient donc instantanée, une
-  // dernière page courte garde le fondu.
-  const anime = pageItems.length <= SEUIL_ANIMATION_GRILLE;
-
-  // Retour en première page dès que le RÉSULTAT change : rester en page 5 après
-  // un filtre qui n'en rend qu'une laisserait un écran vide, lu comme « aucun
-  // résultat ».
-  useEffect(() => {
-    setPage(0);
-  }, [query, activeElements, activeStars, dupesOnly, secondOnly, sortMode]);
+  // ⚠️ **Toute la box, sans page**, en sections : nat5 Lumière/Ténèbres, nat5,
+  // nat4 Lumière/Ténèbres, nat4, puis le reste — ce qui compte se voit d'un coup
+  // d'œil. Chaque section garde l'ordre du tri choisi.
+  const sections = useMemo(
+    () =>
+      enSections(
+        filtered.map((e) => ({
+          monster: e.monster,
+          count: e.count,
+          possede: e.monster.com2usId == null || possedes.has(e.monster.com2usId),
+          jumeauPossede: e.monster.jumeauCollab == null || possedes.has(e.monster.jumeauCollab),
+        })),
+        (e) => e.monster
+      ),
+    [filtered, possedes]
+  );
+  // « Nat 5★ · Lumière / Ténèbres », « Nat 5★ »… — les noms d'élément du jeu.
+  const titreSection = (cle: CleSection) => {
+    if (cle === 'reste') return textes.grilleMonstres.reste;
+    const nat = textes.grilleMonstres.nat(cle.startsWith('nat5') ? 5 : 4);
+    const elements = ELEMENTS_DE_SECTION[cle];
+    return elements.length ? `${nat} · ${elements.map((e) => nomElement(jeu, e)).join(' / ')}` : nat;
+  };
 
   // Les rangées de filtres, rendues une seule fois et posées à DEUX endroits
   // selon la largeur : dans la page au-dessus de `lg`, dans le tiroir en
@@ -377,18 +377,10 @@ function MonsterBoxSection({
       </div>
 
       {/* ⚠️ **À la SOURIS, le TRI vient À LA SUITE DES FILTRES** (le mainteneur :
-          « mets l'ordre à la suite des filtres »), sur la ligne de
-          la pagination : les deux réglages de PRÉSENTATION de la grille, juste
-          au-dessus d'elle. La ligne est là même sans résultat ni seconde
-          page — le tri ne disparaît jamais avec les données. */}
-      <div className="mb-3 hidden items-center gap-3 lg:flex">
-        {tri()}
-        {filtered.length > 0 && pageCount > 1 && (
-          <div className="ml-auto">
-            <Pager page={safePage} pageCount={pageCount} onChange={setPage} />
-          </div>
-        )}
-      </div>
+          « mets l'ordre à la suite des filtres »), juste au-dessus de la
+          grille qu'il ordonne. Il est là même sans résultat — le tri ne
+          disparaît jamais avec les données. */}
+      <div className="mb-3 hidden items-center gap-3 lg:flex">{tri()}</div>
 
       <MobileSheet ouvert={menuOuvert} onFermer={onFermerMenu} titre={b.filtrer}>
         <div className="flex flex-col gap-3">{filtres}</div>
@@ -397,56 +389,18 @@ function MonsterBoxSection({
       {filtered.length === 0 ? (
         <p className="text-ink-dim text-sm">{b.aucun}</p>
       ) : (
-        <>
-          {/* Pagination JUSTE AU-DESSUS de la grille : le sélecteur de page se
-              lit avec les cartes qu'il découpe, pas avec le compteur en tête.
-              Répétée en bas plus loin. Le `Pager` se masque seul à une seule
-              page. */}
-          {/* À la souris, elle est sur la ligne du tri, plus haut. */}
-          {pageCount > 1 && (
-            <div className="mb-3 flex justify-end lg:hidden">
-              <Pager page={safePage} pageCount={pageCount} onChange={setPage} />
-            </div>
-          )}
-
-          {/* La MÊME grille que le Bestiaire (`MonsterGrid`) : c'est ce gabarit-ci
-              qui sert de référence aux deux, et non l'inverse.
-              ⚠️ `AnimatePresence` SEULEMENT sous le seuil : au-dessus, les cartes
-              sont des `<div>` ordinaires (voir MonsterCard), l'envelopper ne
-              ferait que retenir dans le DOM les cartes qui sortent. */}
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,104px),1fr))] gap-2 items-start">
-            {(() => {
-              const cartes = pageItems.map((e) => (
-                <MonsterCard
-                  key={e.monster.id}
-                  monster={e.monster}
-                  jumeau={jumeauDeCollab(e.monster, allMonsters)}
-                  possede={e.monster.com2usId == null || possedes.has(e.monster.com2usId)}
-                  jumeauPossede={e.monster.jumeauCollab == null || possedes.has(e.monster.jumeauCollab)}
-                  count={e.count}
-                  // Tout est 6★ dans la box : la rangée d'étoiles n'apprendrait
-                  // rien et se répéterait 300 fois.
-                  showStars={false}
-                  onOpen={setFiche}
-                  anime={anime}
-                />
-              ));
-              return anime ? (
-                <AnimatePresence mode="popLayout">{cartes}</AnimatePresence>
-              ) : (
-                cartes
-              );
-            })()}
-          </div>
-
-          {/* Répété en bas : après 60 cartes on est loin du haut, et remonter
-              pour cliquer « suivant » découragerait de parcourir. */}
-          {pageCount > 1 && (
-            <div className="mt-6 flex justify-center">
-              <Pager page={safePage} pageCount={pageCount} onChange={setPage} />
-            </div>
-          )}
-        </>
+        // La MÊME grille que le Bestiaire (`MonsterGrid`), en sections.
+        sections.map((s) => (
+          <MonsterGrid
+            key={s.cle}
+            id={s.cle}
+            titre={titreSection(s.cle)}
+            elements={ELEMENTS_DE_SECTION[s.cle]}
+            entrees={s.items}
+            allMonsters={allMonsters}
+            onOpen={setFiche}
+          />
+        ))
       )}
 
       {/* ⚠️  est cherché dans le bestiaire COMPLET : la box ne contient

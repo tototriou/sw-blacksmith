@@ -8,41 +8,68 @@ Affiche **tous les monstres montés 6★** du compte importé. Composant :
 - **Déduplication par monstre** (même `com2usId`) : chaque monstre apparaît **une
   seule fois**, avec une **bulle « ×N »** en bas à droite du portrait si plusieurs
   exemplaires sont possédés.
-- ⚠️ **La MÊME carte et la MÊME grille que le Bestiaire**
-  ([MonsterCard.tsx](src/components/MonsterCard.tsx)) : même portrait, même
-  gabarit, même largeur de colonne, même écart. Les deux écrans montrent les
-  mêmes monstres — deux composants donneraient deux rendus pour une même chose,
-  et finiraient par diverger (taille de portrait, rayons, corps de texte).
-  - ⚠️ **C'est CE gabarit qui fait référence** : portrait 64 px, colonnes de
-    104 px, `rounded-xl`. Le bestiaire s'y aligne, et non l'inverse — c'est le
-    plus dense des deux, et on parcourt des centaines de monstres.
+- ⚠️ **Toute la box d'un coup d'œil, en sections**, ce qui compte en tête —
+  [monsterSections.ts](src/lib/monsterSections.ts), vérifié par
+  [monstre-sections.test.ts](tests/monstre-sections.test.ts) :
+
+  | Section | Contenu |
+  |---------|---------|
+  | Nat 5★ · Lumière / Ténèbres | les nat5 Lumière et Ténèbres qu'on n'obtient **que par parchemin** |
+  | Nat 5★ | les autres nat5, nat5 Lumière/Ténèbres **gratuits** compris |
+  | Nat 4★ · Lumière / Ténèbres | les nat4 Lumière et Ténèbres |
+  | Nat 4★ | les autres nat4 |
+  | Le reste | nat3 et moins, les raretés et les éléments inconnus |
+
+  - ⚠️ **La rareté NATURELLE (`naturalStars`)**, pas le grade : une 2A reste
+    dans la section de sa rareté. La section **découpe sans réordonner** : à
+    l'intérieur, l'ordre du tri choisi. Une section vide ne s'affiche pas.
+  - ⚠️ **Un nat5 Lumière/Ténèbres gratuit va dans les nat5** : les **fusions**
+    (Veromos, Jeanne, Gapsoo), les monstres de la boutique des **pièces
+    antiques** (Elsharion, Eirgar, Frederic), ceux qu'un **événement de collab**
+    donne (Ryomen Sukuna, par les doigts de la collab Jujutsu Kaisen) et les
+    homonculus (craft). La
+    règle ne vaut que pour les nat5 : les nat4 Lumière/Ténèbres restent tous
+    dans leur section.
+  - ⚠️ **Les deux faces d'une collaboration suivent la même règle** : Altaïr
+    est Frederic, Hayato est Ryomen Sukuna. La box garde la face au plus petit `com2usId`, souvent celle
+    de la collab ; la table est donc consultée pour le monstre ET pour son
+    jumeau (`jumeauCollab`). Une collab dont la face Summoners War vient des
+    parchemins (Satoru Gojo, Werner) reste dans les nat5 Lumière/Ténèbres.
+  - C'est une **table curée** (`NAT5_LD_GRATUITS`, par famille et élément : la
+    2A suit sa forme éveillée), pas un champ : SWARFARM donne la provenance d'un
+    monstre (`source`), mais pas à ceux sortis ces dernières années — 122 des
+    189 nat5 Lumière/Ténèbres jouables n'en ont aucune — et jamais la boutique
+    des pièces antiques. Les fusions viennent de sa liste de fusions
+    (`/api/v2/fusions/`), les pièces antiques d'un guide de septembre 2024 : à
+    compléter si la boutique change. Un monstre absent de la table est
+    **supposé de parchemin**.
+- ⚠️ **La MÊME tuile et le MÊME bloc que le Bestiaire**
+  ([MonsterCard.tsx](src/components/MonsterCard.tsx),
+  [MonsterGrid.tsx](src/components/MonsterGrid.tsx)) : le portrait seul, 48 px,
+  le nom dans l'infobulle. Le bestiaire en pose un bloc par élément, la box un
+  par section.
   - Ce qui les distingue, ce sont des **options** : la bulle **« ×N »**
-    d'exemplaires (box seule — le bestiaire ne sait pas ce qu'on possède) et la
-    rangée d'**étoiles**, masquée ici puisque tout est 6★.
+    d'exemplaires et la moitié grisée d'une paire de collaboration dont on n'a
+    qu'une face (box seule — le bestiaire ne sait pas ce qu'on possède).
 - En-tête : « N monstres différents · M au total · 6★ ».
   - ⚠️ **À la SOURIS** : précédé du titre « Ma box », le compte est en
     pastille. Au doigt, il tient sur une ligne sous la barre du haut.
 
-## Pagination & performance
+## Sans page
 
-- ⚠️ **La box est PAGINÉE** (`Pager`, **60 cartes par page**, comme le
-  bestiaire — même taille pour la même sensation d'un écran à l'autre). Un
-  compte entier fait des centaines de 6★ : toutes rendues d'un coup, le DOM
-  gonfle et l'animation de disposition (le FLIP de framer-motion) **saccade à
-  chaque filtre**. Le `Pager` est posé **en tête** (changer de page ne renvoie
-  pas au bas de l'écran) et **répété en bas**. Il se masque seul à une seule
-  page. La page revient à **1 dès qu'un filtre, la recherche ou le tri change** :
-  rester en page 5 après un filtre qui n'en rend qu'une afficherait un écran vide.
-- ⚠️ **Au-delà de `SEUIL_ANIMATION_GRILLE` cartes (48), l'animation est COUPÉE**
-  pour toute la page ([MonsterCard.tsx](src/components/MonsterCard.tsx)). Une
-  carte animée est un `motion.div layout` : le FLIP remesure et fait glisser
-  **toutes** les cartes à chaque changement. Délicieux sur vingt cartes, saccadé
-  sur soixante — une page pleine devient donc **instantanée**, une dernière page
-  courte garde le fondu. Le parent (box **et** bestiaire) compare la taille de sa
-  grille au seuil et passe `anime={false}` au-dessus ; sans animation, la carte
-  n'est plus un `motion.div` du tout et le survol se fait en CSS. `MonsterCard`
-  est aussi **mémoïsé** (`React.memo`) : sans ça, toute carte se re-render à
-  chaque frappe.
+- ⚠️ **La box n'est PAS paginée** : un compte fait quelques centaines de 6★, et
+  on veut tout voir d'un coup. Ce qui la garde fluide :
+  - **aucune animation de grille** : la tuile est un bouton ordinaire, son survol
+    se fait en CSS — le FLIP de framer-motion saccaderait sur des centaines de
+    tuiles à chaque filtre ;
+  - **`content-visibility: auto` sur chaque section** : hors de l'écran, elle
+    n'est ni mise en page ni peinte. Sa hauteur réservée
+    (`contain-intrinsic-size: auto 12rem`) tient lieu de la vraie jusqu'à son
+    premier rendu : la barre de défilement ne bouge qu'à la première apparition
+    d'une grande section ;
+  - portraits chargés **à la demande** (`loading="lazy"`), tuile **mémoïsée**
+    (`React.memo`), jumeaux de collaboration cherchés **une fois par section** :
+    la grille se redessine à chaque frappe de la recherche.
 
 ## Tri
 
@@ -51,27 +78,29 @@ Un contrôle **à cran** (`Segmented`) à côté de la recherche : **Sortie**
 [monsterSort.ts](src/lib/monsterSort.ts), vérifié par
 [monstre-tri.test.ts](tests/monstre-tri.test.ts).
 
-### ⚠️ L'ÉLÉMENT groupe toujours
+### ⚠️ La SECTION, puis l'ÉLÉMENT, groupent toujours
 
-Quel que soit le mode, les monstres sont d'abord rangés par élément —
+Quel que soit le mode, les monstres sont d'abord rangés par **section** (voir
+« Contenu »), puis, dans chaque section, par élément —
 **Feu → Eau → Vent → Lumière → Ténèbres**, l'ordre du jeu. C'est le regroupement
 que le jeu impose partout : une liste qui les mêle oblige à balayer tout l'écran
 pour rassembler ses monstres d'un même élément.
 
-Le mode ne décide donc que de ce qui se passe **à l'intérieur** d'un élément :
+Le mode ne décide donc que de ce qui se passe **à l'intérieur** d'un élément
+d'une section :
 
 | Mode | Dans l'élément |
 |------|----------------|
-| **Sortie** | par catégorie — **2A → nat5 → nat4 → nat3…** — et dans chacune les **derniers sortis en premier** |
+| **Sortie** | par catégorie — **2A**, puis la rareté (nat3 → nat2… dans le reste) — et dans chacune les **derniers sortis en premier** |
 | **A → Z** | par **nom** |
 
-- ⚠️ **Un 2A sort de sa rareté naturelle** : il passe devant **tous** les autres,
-  y compris les nat5. C'est le classement de la collection en jeu, et c'est aussi
-  ce qu'on veut voir en premier — un 2A est l'aboutissement d'un monstre.
+- ⚠️ **Un 2A passe devant les autres monstres de sa section et de son élément** :
+  c'est l'aboutissement d'un monstre, ce qu'on veut voir en premier. Il reste
+  dans la section de sa rareté naturelle : un nat4 2A est dans les nat4.
 - ⚠️ **Les derniers sortis en premier** : ce sont les nouveautés, celles dont on
   ne sait pas encore si on les a. Les anciennes, on les connaît par cœur.
 - ⚠️ **La rareté prime sur la date** : un nat5 ancien reste devant un nat4
-  récent.
+  récent — ils sont d'ailleurs dans deux sections.
 - ⚠️ **La date de sortie se lit dans le `com2usId`** : `famille × 100 + suffixe`
   (`12302` = famille 123, suffixe 02). La **famille croît avec l'ordre de
   sortie**, ce qui donne cet ordre **sans aucune date** dans les données. Le
@@ -93,7 +122,8 @@ Le mode ne décide donc que de ce qui se passe **à l'intérieur** d'un élémen
   filtres : **trier n'est pas filtrer**, et le mêler aux pastilles le ferait lire
   comme un critère de plus.
 - ⚠️ Les libellés disent **ce qui varie** — la date ou le nom — et non « ordre du
-  jeu » : les deux modes groupent par élément, donc les deux sont l'ordre du jeu.
+  jeu » : les deux modes groupent par section et par élément, donc les deux sont
+  l'ordre du jeu. Leur aide le dit : « Dans chaque section, par élément, puis… ».
 
 ## Fiche d'un monstre — au clic sur sa carte
 
@@ -277,8 +307,8 @@ filtre ne s'explique pas.
 
 ⚠️ **À la SOURIS, trois lignes fixes** : la recherche à largeur fixe (288 px),
 puis élément · Nat, Doublons, 2A sur une ligne, puis **le tri à la suite des
-filtres**, sur la ligne de la pagination, calée à droite. Cette ligne reste là
-sans résultat ni seconde page : le tri ne disparaît jamais avec les données.
+filtres**, juste au-dessus de la grille. Cette ligne reste là sans résultat :
+le tri ne disparaît jamais avec les données.
 Pas de barre unique : à 1 000 px, elle écraserait la recherche et renverrait
 le tri seul à la ligne. Les filtres sont **visibles**, pas dans des menus :
 même choix que pour les runes.

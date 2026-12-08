@@ -70,6 +70,15 @@ export function journal(langue: Langue): Release[] {
 // Si une ligne dépasse ~15 mots, c'est qu'elle raconte l'implémentation.
 export const RELEASES: Release[] = [
   {
+    version: null,
+    date: '2026-12-08',
+    title: 'Ta box d’un coup d’œil',
+    changes: [
+      { kind: 'feat', scope: 'Mon compte', text: 'Ma box : toute la box sans page, nat5 Lumière/Ténèbres de parchemin, nat5, nat4 Lumière/Ténèbres, nat4, puis le reste.' },
+      { kind: 'feat', scope: 'Bestiaire', text: 'Les monstres en portraits, plus nombreux à l’écran.' },
+    ],
+  },
+  {
     version: '2.7.0',
     date: '2026-12-05',
     title: 'Le siège en direct et sur Discord, un runage par défense',

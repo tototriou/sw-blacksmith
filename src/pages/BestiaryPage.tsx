@@ -6,8 +6,8 @@ import SearchBar from '../components/SearchBar';
 import MobileSheet from '../ui/MobileSheet';
 import Champ from '../ui/Champ';
 import FilterBar, { TriInterne } from '../components/FilterBar';
-import MonsterGrid from '../components/MonsterGrid';
-import { SEUIL_ANIMATION_GRILLE } from '../components/MonsterCard';
+import MonsterGrid, { type EntreeGrille } from '../components/MonsterGrid';
+import { nomElement } from '../i18n/jeu';
 import MonsterDetailDialog from '../components/MonsterDetailDialog';
 import Pager from '../components/account/Pager';
 import { ELEMENTS, STAR_OPTIONS, ElementKey, Monster } from '../types';
@@ -31,17 +31,15 @@ interface Props {
   onFermerMenu: () => void;
 }
 
-// Cartes par page. ⚠️ Le bestiaire porte ~3 000 monstres, et chaque carte est un
-// `motion.div` animé : tout rendre d'un coup fait ramer le navigateur au moindre
-// filtre, chaque frappe reconstruisant 3 000 nœuds animés.
-//
-// 60 comme les autres listes de l'app (runes, artéfacts, optimisation) — même
+// Tuiles par page : le bestiaire porte ~3 000 monstres. 60 comme les autres listes de l'app (runes, artéfacts, optimisation) — même
 // composant `Pager`, même ordre de grandeur, donc même sensation d'un écran à
 // l'autre.
 const PAGE = 60;
 
 export default function BestiaryPage({ monsters, menuOuvert, onFermerMenu }: Props) {
-  const t = useTraduction().bestiaire;
+  const textes = useTraduction();
+  const t = textes.bestiaire;
+  const jeu = textes.jeu;
   const langue = useLangue();
   const [query, setQuery] = useState('');
   // ⚠️ **Liste BLANCHE, tout coché par défaut** — même règle que les filtres de
@@ -148,13 +146,6 @@ export default function BestiaryPage({ monsters, menuOuvert, onFermerMenu }: Pro
   const pageCount = Math.max(1, Math.ceil(totalShown / PAGE));
   const safePage = Math.min(page, pageCount - 1);
 
-  // Cartes réellement affichées sur cette page. ⚠️ Au-delà du seuil, l'animation
-  // de disposition est coupée pour toute la page — voir SEUIL_ANIMATION_GRILLE :
-  // une page pleine (60) saccaderait au FLIP, une dernière page courte garde le
-  // fondu.
-  const nbPage = Math.max(0, Math.min(PAGE, totalShown - safePage * PAGE));
-  const animePage = nbPage <= SEUIL_ANIMATION_GRILLE;
-
   // ⚠️ On pagine AVANT de grouper, et non l'inverse : paginer chaque élément
   // séparément donnerait cinq paginations à l'écran, et « page 2 » ne voudrait
   // plus rien dire. Ici la page découpe la liste entière ; les blocs d'élément
@@ -163,9 +154,9 @@ export default function BestiaryPage({ monsters, menuOuvert, onFermerMenu }: Pro
   const grouped = useMemo(() => {
     const debut = safePage * PAGE;
     const tranche = retenus.slice(debut, debut + PAGE);
-    const byElement = new Map<ElementKey, Monster[]>();
+    const byElement = new Map<ElementKey, EntreeGrille[]>();
     for (const el of ELEMENTS) byElement.set(el.key, []);
-    for (const m of tranche) byElement.get(m.element)?.push(m);
+    for (const m of tranche) byElement.get(m.element)?.push({ monster: m });
     return byElement;
   }, [retenus, safePage]);
 
@@ -271,11 +262,12 @@ export default function BestiaryPage({ monsters, menuOuvert, onFermerMenu }: Pro
         ELEMENTS.map((el) => (
           <MonsterGrid
             key={el.key}
-            elementDef={el}
-            monsters={grouped.get(el.key) ?? []}
+            id={el.key}
+            titre={nomElement(jeu, el.key)}
+            elements={[el.key]}
+            entrees={grouped.get(el.key) ?? []}
             allMonsters={monsters}
             onOpen={setFiche}
-            anime={animePage}
           />
         ))
       )}

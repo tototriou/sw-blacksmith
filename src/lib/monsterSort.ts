@@ -8,6 +8,10 @@
 //     chacune les **derniers sortis en premier**. C'est la lecture qu'on a en
 //     tête devant sa collection — « qu'est-ce qu'il me manque » ;
 //   - **alphabétique** : par nom, pour retrouver un monstre précis.
+//
+// La grille découpe ensuite cette suite en sections de rareté
+// (`monsterSections.ts`) sans la réordonner : l'ordre ci-dessus vaut dans
+// chaque section.
 
 import { ElementKey, Monster } from '../types';
 

@@ -11,7 +11,7 @@ import type { BoxItem } from '../../src/lib/applyAccount';
 import type { ArtifactDetail, EffectLine, Monster, RuneDetail } from '../../src/types';
 import { egal, faussLocalStorage, monstersJson, ok, titre } from '../outils';
 import { runesUtiliseesVides } from '../../src/lib/importAccount';
-import { boutons, onglets, rendre, texteVisible, valeurs } from './outils-rendu';
+import { boutons, fichesOuvertes, onglets, rendre, texteVisible, valeurs } from './outils-rendu';
 
 const MONSTRES = monstersJson() as Monster[];
 const monstre = (nom: string, el: string) =>
@@ -82,14 +82,20 @@ export function testRenduCompteMonstres() {
   const b = boutons(html);
   ok(t.includes('6 monstres différents · 6★'), 'le compte de la box');
   ok(valeurs(html, 'placeholder').includes('Rechercher un monstre…'), 'recherche « Rechercher un monstre… »');
-  ok(b.some((x) => x.texte === 'Sortie' && x.presse === true && x.title === 'Par élément, puis les 2A d’abord et les familles par date de sortie'), 'tri « Sortie », enclenché, et ce qu\'il fait');
-  ok(b.some((x) => x.texte === 'A → Z' && x.presse === false && x.title === 'Par élément, puis par nom'), 'tri « A → Z », et ce qu\'il fait');
+  ok(b.some((x) => x.texte === 'Sortie' && x.presse === true && x.title === 'Dans chaque section, par élément, puis les 2A d’abord et les familles par date de sortie'), 'tri « Sortie », enclenché, et ce qu\'il fait');
+  ok(b.some((x) => x.texte === 'A → Z' && x.presse === false && x.title === 'Dans chaque section, par élément, puis par nom'), 'tri « A → Z », et ce qu\'il fait');
   for (const el of ['Feu', 'Eau', 'Vent', 'Lumière', 'Ténèbres']) ok(b.some((x) => x.texte === el && x.presse === true), `élément « ${el} », enclenché`);
   for (const s of ['5★', '4★', '3★', '2★']) ok(b.some((x) => x.texte === s && x.presse === true), `étoiles naturelles « ${s} », enclenché`);
   ok(b.some((x) => x.texte === 'Doublons' && x.presse === false), '« Doublons »');
   ok(b.some((x) => x.texte === '2A' && x.presse === false && x.title === 'Monstres à second éveil (double éveil)'), '« 2A », et ce que c\'est');
-  for (const nom of ['Velajuel', 'Galleon', 'Chasun', 'Lushen', 'Belladeon', 'Veromos']) ok(t.includes(nom), `« ${nom} » dans la box`);
-  ok(t.includes('Velajuel Galleon Chasun Lushen Belladeon Veromos'), 'l\'ordre « Sortie » : par élément (feu, eau, vent, lumière, ténèbres)');
+  // Les portraits seuls : le nom est dans l'infobulle et l'étiquette de la tuile.
+  // Velajuel nat5 ; Veromos nat5 Ténèbres mais GRATUIT (fusion), donc avec les
+  // nat5 ; Galleon, Chasun, Lushen nat4 ; Belladeon nat3. Les sections vides
+  // (nat5 et nat4 Lumière/Ténèbres) ne s'affichent pas.
+  egal(fichesOuvertes(html), ['Velajuel', 'Veromos', 'Galleon', 'Chasun', 'Lushen', 'Belladeon'], 'toute la box, sans page : nat5 (Veromos, gratuit, compris), nat4, le reste — par élément dans chacune');
+  ok(t.includes('Nat 5★ 2 monstres Nat 4★ 3 monstres Le reste 1 monstre'), 'les sections non vides, chacune avec son compte');
+  ok(!t.includes('Lumière / Ténèbres'), 'aucune section Lumière/Ténèbres : Veromos est gratuit');
+  ok(!b.some((x) => x.ariaLabel === 'Page suivante'), 'plus de pagination');
 }
 
 export function testRenduCompteArtefactsResume() {

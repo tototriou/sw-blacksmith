@@ -387,6 +387,11 @@ export const en: Dictionnaire = {
     triNom: 'Name (A→Z)',
   },
 
+  grilleMonstres: {
+    nat: (n: number) => `Nat ${n}★`,
+    reste: 'Everything else',
+  },
+
   ficheMonstre: {
     forme: 'Monster form',
     formeBase: 'Base form',
@@ -1335,8 +1340,8 @@ export const en: Dictionnaire = {
     effacerFiltresAide: 'Back to all elements and all stars, without Duplicates or 2A',
     effacerFiltres: 'Clear filters',
     triSortie: 'Release',
-    triSortieAide: 'By element, then 2A first and families by release date',
-    triAlphaAide: 'By element, then by name',
+    triSortieAide: 'In each section, by element, then 2A first and families by release date',
+    triAlphaAide: 'In each section, by element, then by name',
     rechercher: 'Search a monster…',
     filtrer: 'Filter my box',
     aucun: 'No monster matches the filters.',
