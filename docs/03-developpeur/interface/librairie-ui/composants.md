@@ -222,6 +222,14 @@ La liste du système (fond blanc, survol bleu) ignorait les deux thèmes.
   cliquable ou déplaçable. Le `Selecteur` choisit le côté — vers le haut
   quand la place manque dessous, alignée à droite du `<select>` quand elle
   sortirait de l'écran — et la hauteur de la liste, qui défile seule.
+- ⚠️ **Rangé dans un `<label>`** (l'intitulé et le `<select>` dans la même
+  étiquette, comme « Contenu » de la fenêtre « Nouvelle liste ») : un clic
+  dans la liste ouverte est aussi un clic dans l'étiquette, que le navigateur
+  renvoie au `<select>` ; non annulé, Chrome (et donc l'app de bureau) ouvrait
+  sa liste native juste après le choix. Le clic dans la liste est donc annulé
+  (`preventDefault`, en plus de `stopPropagation`, qui n'arrête pas
+  l'activation de l'étiquette). Un clic sur l'intitulé, renvoyé au `<select>`
+  sans appui sur lui, ouvre la liste de la charte au lieu de la native.
 
 #### `SelecteurMultiple`
 

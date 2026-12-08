@@ -27,6 +27,27 @@ function BancSelecteur() {
   );
 }
 
+// Le `Selecteur` dans un `<label>` qui porte aussi son intitulé, comme le
+// contenu de la fenêtre « Nouvelle liste » de l'Optimizer : un clic dans la
+// liste ou sur l'intitulé est aussi un clic sur le `<label>`, que le
+// navigateur renvoie au `<select>`.
+function BancSelecteurEtiquete() {
+  const [valeur, setValeur] = useState('');
+  return (
+    <div style={{ padding: 40 }}>
+      <label className="flex flex-col gap-1">
+        <span data-intitule>Contenu</span>
+        <Selecteur value={valeur} onChange={(e) => setValeur(e.target.value)}>
+          {!valeur && <option value="" disabled>Choisis</option>}
+          <option value="a">Alpha</option>
+          <option value="b">Bêta</option>
+        </Selecteur>
+      </label>
+      <output data-valeur>{valeur}</output>
+    </div>
+  );
+}
+
 // Une boîte étroite qui défile seule (comme une colonne de l'Optimizer au
 // bureau), un flottant plus large qu'elle ouvert sur une ancre près de son haut.
 function BancBoite() {
@@ -66,7 +87,15 @@ function BancSegmented() {
   );
 }
 
-export function monter(nom: 'selecteur' | 'boite' | 'segmented') {
+const BANCS = {
+  selecteur: BancSelecteur,
+  'selecteur-etiquete': BancSelecteurEtiquete,
+  boite: BancBoite,
+  segmented: BancSegmented,
+};
+
+export function monter(nom: keyof typeof BANCS) {
   const racine = document.getElementById('racine')!;
-  flushSync(() => createRoot(racine).render(nom === 'selecteur' ? <BancSelecteur /> : nom === 'boite' ? <BancBoite /> : <BancSegmented />));
+  const Banc = BANCS[nom];
+  flushSync(() => createRoot(racine).render(<Banc />));
 }

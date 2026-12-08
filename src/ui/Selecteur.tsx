@@ -390,7 +390,16 @@ function ListeSelecteur({ select, id, ouverture, onChoisir, onFermer }: ListePro
         // Un clic, un appui ou un glisser dans la liste ne remonte pas à ce qui
         // porte le `<select>` (une carte cliquable ou déplaçable) : la liste du
         // système ne le faisait pas non plus.
-        onClick={(e) => e.stopPropagation()}
+        // ⚠️ Le clic est aussi ANNULÉ : la surface est dans le DOM du parent du
+        // `<select>`, souvent un `<label>` qui porte son intitulé. Un clic non
+        // annulé y déclenche l'activation de l'étiquette, que le navigateur
+        // renvoie au `<select>` — et Chrome ouvre alors sa liste native, juste
+        // après le choix. `stopPropagation` n'y suffit pas : l'activation ne
+        // dépend pas de la propagation.
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+        }}
         onPointerDown={(e) => e.stopPropagation()}
         onMouseDown={(e) => e.stopPropagation()}
         onDragStart={(e) => {
@@ -463,6 +472,7 @@ const Selecteur = forwardRef<HTMLSelectElement, SelecteurProps>(function Selecte
     ton = 'neutre',
     className = '',
     children,
+    onClick,
     onMouseDown,
     onKeyDown,
     onBlur,
@@ -481,6 +491,9 @@ const Selecteur = forwardRef<HTMLSelectElement, SelecteurProps>(function Selecte
   );
   const [ouverture, setOuverture] = useState<Ouverture | null>(null);
   const id = useId();
+  // Un clic sur le `<select>` qui ne suit pas un appui sur lui : celui que le
+  // navigateur renvoie depuis son `<label>` (clic sur l'intitulé).
+  const appuiPropre = useRef(false);
 
   const fermer = useCallback((rendreFocus: boolean) => {
     setOuverture(null);
@@ -536,8 +549,20 @@ const Selecteur = forwardRef<HTMLSelectElement, SelecteurProps>(function Selecte
           const vers = e.relatedTarget as Node | null;
           if (ouverture && vers && !coucheListe()?.contains(vers)) fermer(false);
         }}
+        onClick={(e) => {
+          onClick?.(e);
+          const propre = appuiPropre.current;
+          appuiPropre.current = false;
+          if (propre || e.defaultPrevented || !prendLaMain()) return;
+          // ⚠️ Renvoyé par l'étiquette, ce clic ouvrirait la liste native de
+          // Chrome : il ouvre la nôtre, comme un appui sur le `<select>`.
+          e.preventDefault();
+          e.currentTarget.focus({ preventScroll: true });
+          if (!ouverture) setOuverture({ parClavier: false });
+        }}
         onMouseDown={(e) => {
           onMouseDown?.(e);
+          appuiPropre.current = e.button === 0;
           if (e.defaultPrevented || e.button !== 0 || !prendLaMain()) return;
           // Empêche la liste du système (et la mise au point par défaut).
           e.preventDefault();

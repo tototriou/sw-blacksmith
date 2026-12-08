@@ -8,7 +8,7 @@ import { egal, ok, titre } from '../outils';
 
 const BANC = 'tests/rendu/ui-flottants-banc.tsx';
 
-async function ouvrir(telephone: boolean, nom: 'selecteur' | 'boite' | 'segmented') {
+async function ouvrir(telephone: boolean, nom: 'selecteur' | 'selecteur-etiquete' | 'boite' | 'segmented') {
   const banc = await navigateurOptimizer(telephone, BANC);
   await banc.page.evaluate((n) => (globalThis as unknown as { bancOptimizer: { monter: (n: string) => void } }).bancOptimizer.monter(n), nom);
   return banc;
@@ -72,6 +72,54 @@ export async function testRenduTelephoneUiSelecteurListe() {
     const apres = await lireListe(page);
     ok(!apres.ouverte && apres.valeur === 'd', 'toucher une entrée la choisit et ferme la liste');
   } finally { await browser.close(); }
+}
+
+// Le `Selecteur` rangé dans un `<label>` (fenêtre « Nouvelle liste » de
+// l'Optimizer, et une douzaine d'autres écrans). Un clic que l'étiquette
+// renvoie au `<select>` sans être annulé ouvre la liste NATIVE de Chrome —
+// que le Chromium sans tête ne dessine pas : on guette donc ce clic renvoyé,
+// et s'il a été annulé.
+async function selecteurEtiquete(telephone: boolean) {
+  const { browser, page } = await ouvrir(telephone, 'selecteur-etiquete');
+  try {
+    await page.evaluate(() => {
+      const w = globalThis as unknown as { renvois: string[] };
+      w.renvois = [];
+      const select = document.querySelector('select')!;
+      // À la fenêtre, après le gestionnaire de React posé sur la racine.
+      window.addEventListener('click', (e) => {
+        if (e.target === select) w.renvois.push(e.defaultPrevented ? 'annulé' : 'natif');
+      });
+    });
+    const renvois = () => page.evaluate(() => (globalThis as unknown as { renvois: string[] }).renvois.splice(0));
+    const toucher = async (selecteur: string) => {
+      const p = await centre(page, selecteur);
+      if (telephone) await page.touchscreen.tap(p.x, p.y);
+      else await page.mouse.click(p.x, p.y);
+      await page.waitForTimeout(300);
+    };
+    await toucher('select');
+    ok((await lireListe(page)).ouverte, 'le sélecteur ouvre la liste de la charte');
+    await renvois();
+    await toucher('[role="option"]:has-text("Alpha")');
+    let e = await lireListe(page);
+    ok(!e.ouverte && e.valeur === 'a', 'choisir une entrée pose la valeur et ferme la liste');
+    egal((await renvois()).join(), '', 'le choix n\'est pas renvoyé au <select> par l\'étiquette (sans quoi Chrome rouvre sa liste native)');
+    await toucher('[data-intitule]');
+    e = await lireListe(page);
+    ok(e.ouverte && e.coucheSuperieure, 'toucher l\'intitulé ouvre la liste de la charte');
+    egal((await renvois()).join(), 'annulé', 'le clic renvoyé par l\'étiquette est annulé : pas de liste native');
+  } finally { await browser.close(); }
+}
+
+export async function testRenduUiSelecteurEtiquete() {
+  titre('rendu · src/ui — Selecteur dans un label : pas de liste native après le choix, bureau');
+  await selecteurEtiquete(false);
+}
+
+export async function testRenduTelephoneUiSelecteurEtiquete() {
+  titre('rendu · src/ui — Selecteur dans un label : pas de liste native après le choix, téléphone');
+  await selecteurEtiquete(true);
 }
 
 export async function testRenduUiFlottantBoiteQuiDefile() {
