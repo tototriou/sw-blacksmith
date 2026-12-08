@@ -988,6 +988,16 @@ export function combatsParSiege(sieges: SiegeReleve[], combats: (s: SiegeReleve)
   });
 }
 
+// Des combats déjà rangés siège par siège, filtrés ; un siège dont aucun
+// combat ne passe le filtre n'a plus de groupe. `attaquant` : ceux de ce
+// joueur seulement (le membre, dans la fenêtre d'un combat).
+export function filtrerGroupes(groupes: CombatsDuSiege[], filtre: FiltreSiege, attaquant: number | null = null): CombatsDuSiege[] {
+  return groupes.flatMap((g) => {
+    const attaques = filtrerCombats(attaquant === null ? g.attaques : g.attaques.filter((x) => x.attaquant === attaquant), filtre);
+    return attaques.length ? [{ siege: g.siege, attaques }] : [];
+  });
+}
+
 // ⚠️ Le détail se lit par pages d'un nombre BORNÉ de cartes, jamais d'un
 // nombre de sièges : un siège relevé compte 204 combats aux monstres connus
 // (six portraits chacun), 101 défenses de la guilde et 89 adverses — trois
@@ -1211,6 +1221,69 @@ export function bilanDuMembre(s: SiegeReleve, guilde: number, joueur: number) {
     defenses: s.sources.resume ? combatsEnDefense(sesDefenses(s, guilde, joueur)) : null,
   };
 }
+
+// ── Le face-à-face d'un combat ──────────────────────────────────────────
+
+// Un combat se compare aux autres quand ses DEUX équipes sont connues : sans
+// l'une d'elles, rien ne dit quels combats lui sont identiques.
+export const faceAFaceConnu = (x: AttaqueSiege) => Boolean(x.monstres?.attaque.length && x.monstres.defense.length);
+
+// Le FACE-À-FACE d'un combat, vu sous trois angles (les onglets de la fenêtre,
+// décision de l'utilisateur) — les attaques de la guilde :
+//  - `duel` : où la même offense a affronté la même défense ;
+//  - `offense` : où la même offense a affronté N'IMPORTE QUELLE défense ;
+//  - `defense` : où N'IMPORTE QUELLE offense a affronté la même défense.
+// « La même » équipe : ses trois monstres, quel que soit leur ordre
+// (`cleEquipe`), quel que soit le joueur qui défend. Pour chaque angle : le
+// bilan de la guilde, celui de l'attaquant du combat ouvert, et ces combats
+// siège par siège, du plus récent au plus ancien. Seule l'équipe comparée doit
+// être connue (une offense contre une défense jamais vue compte dans
+// `offense`). `null` si une des deux équipes du combat ouvert est inconnue.
+// ⚠️ Les attaques de la guilde SEULEMENT (décision de l'utilisateur) : un
+// adversaire qui joue la même offense contre la même défense n'y entre pas.
+// ⚠️ **Une collaboration et sa version SW sont le même monstre** (décision de
+// l'utilisateur) : `canonique` ramène chaque monstre à l'identifiant commun de
+// sa paire (`idCanoniqueCollab`, src/lib/monsterForms.ts) — Satoru Gojo
+// contre une défense, c'est Werner contre elle. Ce module ne connaît que des
+// identifiants : l'appelant, qui a les monstres, fournit la règle.
+export type AngleFaceAFace = 'duel' | 'offense' | 'defense';
+export interface FaceAFace {
+  guilde: ReturnType<typeof bilanDesCombats>;
+  // `null` : l'attaquant du combat ouvert est inconnu — ses combats ne se
+  // distinguent pas de ceux des autres attaquants inconnus.
+  joueur: ReturnType<typeof bilanDesCombats> | null;
+  combats: CombatsDuSiege[];
+}
+export function faceAFace(
+  sieges: SiegeReleve[],
+  combat: AttaqueSiege,
+  guilde: number,
+  canonique: (com2usId: number) => number = (id) => id,
+  angle: AngleFaceAFace = 'duel',
+): FaceAFace | null {
+  if (!combat.monstres || !faceAFaceConnu(combat)) return null;
+  // Une équipe inconnue (`[]`) n'a pas de clé : elle n'égale aucune autre.
+  const cle = (equipe: number[]) => (equipe.length ? cleEquipe(equipe.map(canonique)) : null);
+  const attaque = cle(combat.monstres.attaque);
+  const defense = cle(combat.monstres.defense);
+  const identique = (x: AttaqueSiege) => {
+    if (x.guildeAttaquante !== guilde || x.monstres === null) return false;
+    const memeOffense = cle(x.monstres.attaque) === attaque;
+    const memeDefense = cle(x.monstres.defense) === defense;
+    return angle === 'offense' ? memeOffense : angle === 'defense' ? memeDefense : memeOffense && memeDefense;
+  };
+  const combats = combatsParSiege(sieges, (s) => s.attaques.filter(identique).sort((x, y) => y.t - x.t), FILTRE_VIDE);
+  const tous = combats.flatMap((g) => g.attaques);
+  return {
+    guilde: bilanDesCombats(tous),
+    joueur: combat.attaquant === INCONNU ? null : bilanDesCombats(tous.filter((x) => x.attaquant === combat.attaquant)),
+    combats,
+  };
+}
+
+// Une fenêtre se lit sans défiler : des pages plus courtes que celles du
+// détail. Douze : des rangées pleines à deux, trois ou quatre colonnes.
+export const FACE_A_FACE_PAR_PAGE = 12;
 
 // Les ANCIENS membres : vus dans ma guilde pendant un siège, et absents de sa
 // dernière liste des membres. ⚠️ Seulement si cette liste date d'APRÈS le

@@ -256,6 +256,62 @@ tant qu'elle est ouverte. Pas de panneau « Options » : aucune action de page (
   guilde n'est jamais nommée, elle va de soi. ⚠️ Ce nom est
   le seul texte à la couleur d'une guilde (demande de l'utilisateur), en gras : le jaune n'atteint
   que 3:1 sur le clair.
+- **Une offense contre une défense** : dans le détail (les combats de la guilde, les attaques
+  d'un membre), **toute la carte d'un combat se clique** et ouvre une fenêtre
+  ([SiegeFaceAFace.tsx](../../../src/components/siege/SiegeFaceAFace.tsx), calcul `faceAFace`) en
+  **trois onglets** (`Onglets`, décision de l'utilisateur), trois angles sur les attaques de la
+  guilde :
+  - **« Offense et défense »** (ouvert d'abord) : **la même offense contre la même défense** ;
+  - **« Cette offense »** : la même offense contre **n'importe quelle défense** ;
+  - **« Cette défense »** : **n'importe quelle offense** contre la même défense.
+
+  « La même » équipe : les trois mêmes monstres, dans n'importe quel ordre (`cleEquipe`), quel
+  que soit le joueur qui défend ; seule l'équipe comparée doit être connue (une offense contre
+  une défense jamais vue compte dans « Cette offense »). ⚠️ **Les attaques de ma guilde
+  seulement** (décision de l'utilisateur) : un adversaire qui joue la même offense contre la même
+  défense n'y entre pas. ⚠️ **Une collaboration et sa version SW sont le même monstre** (décision
+  de l'utilisateur) : Satoru Gojo joué à la place de Werner, en attaque comme en défense, compte
+  comme Werner (`idCanoniqueCollab`, [monsterForms.ts](../../../src/lib/monsterForms.ts)) ;
+  chaque carte montre le monstre joué.
+  - En tête, les onglets, puis les deux équipes du combat cliqué — celle qui ne compte pas dans
+    l'onglet (« n'importe laquelle ») **pâlit à sa place** —, puis l'aide de l'onglet, puis **la
+    portée** (`Segmented`, commune aux trois onglets) : **« Tous les sièges »** par défaut — dans
+    un seul siège, un même face-à-face revient rarement — ou **« Ce siège »**, celui du combat
+    cliqué, quel que soit le siège choisi dans la page. Un seul siège relevé : « Tous les sièges »
+    reste affiché, désactivé, la raison en infobulle. À côté, **le résultat** (`Segmented` : Tous,
+    Victoires, Défaites, demande de l'utilisateur, commun aux trois onglets, `filtrerGroupes`) :
+    ⚠️ il filtre **la liste seulement** — les chiffres restent ceux de tous les combats, un WR sur
+    les seules victoires ne dirait rien ; aucun combat retenu, la fenêtre le dit. Puis **qui**
+    (`Segmented` : « Toute la guilde » ou le **nom du membre** qui a mené le combat cliqué, demande
+    de l'utilisateur) : lui aussi filtre **la liste seulement** (les deux tuiles montrent déjà la
+    guilde et le membre), commun aux trois onglets, « Toute la guilde » d'abord — même ouverte depuis
+    le détail d'un membre. Les trois contrôles côte à côte quand ils tiennent, l'un sous l'autre au
+    doigt.
+    - ⚠️ **Un attaquant inconnu** (combat sans attaquant relevé) : ses combats ne se distinguent pas
+      de ceux des autres attaquants inconnus — sa tuile n'a pas de chiffres (« — », la raison
+      dessous ; `joueur` null dans `faceAFace`), et son choix reste affiché, désactivé, la raison
+      en infobulle.
+  - **Les chiffres** : ceux de **la guilde** et ceux du **joueur** qui a mené le combat cliqué (ses
+    combats à lui sous cet angle) — le WR en grand, sur les résultats connus, et combats,
+    victoires, défaites dessous.
+  - **Les combats** retenus, siège par siège du plus récent au plus ancien (sous le nom du siège
+    sur « Tous les sièges »), en cartes de combat avec leur attaquant ; le combat cliqué y est
+    marqué. Par pages de `FACE_A_FACE_PAR_PAGE` (12 : des rangées pleines à deux, trois ou quatre
+    colonnes), le pager en tête ; un autre onglet, une autre portée ou un autre résultat ramène à la
+    première page.
+  - **Une fenêtre très large** (1400 px, demande de l'utilisateur) : les cartes s'y rangent au pas
+    de celles du détail (19 rem), jusqu'à quatre colonnes à la souris ; au doigt, une seule, jamais
+    plus large que la boîte. ⚠️ **La liste n'a pas de défilement à elle** (demande de
+    l'utilisateur) : seul le corps de la fenêtre défile, quand l'écran est trop bas.
+  - ⚠️ **Rien n'y bouge sous le doigt** : la **boîte a une hauteur fixe** (90 % de l'écran, comme
+    la fenêtre des runes exclues) — une page plus courte, un filtre, un autre onglet ne la
+    recentrent pas ; les trois aides sont superposées dans la même case (la hauteur de la plus
+    longue, une seule visible), le pager reste en tête de la liste. Une fenêtre qu'on consulte :
+    la croix pour sortir, aucune action.
+  - ⚠️ **Un combat dont une équipe est inconnue ne s'ouvre pas** (`faceAFaceConnu` : sans elle,
+    pas de face-à-face à montrer) — pas de rôle de bouton, la raison en infobulle.
+  - Le bouton « Ajouter à une recommandation » garde son propre geste : la carte est une
+    `ZoneCliquable` imbriquée, qui laisse à un contrôle posé en elle son clic et ses touches.
 - **Ajouter une offense à une recommandation** : chaque carte de combat (les combats de la guilde,
   les attaques d'un membre) porte, au bout de sa ligne d'en-tête, le bouton « Ajouter à une
   recommandation » (icône liste +). Il ouvre une fenêtre

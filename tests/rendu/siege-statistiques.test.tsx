@@ -4,10 +4,12 @@
 // tests/rendu/outils-rendu.tsx.
 
 import SiegeStatistiques, { Releves } from '../../src/components/siege/SiegeStatistiques';
-import { COMBATS_PAR_PAGE, JOURS_GLISSANTS, TOUS_LES_SIEGES, type RelevesSiege, type SiegeReleve } from '../../src/lib/siegeStatistiques';
+import { FaceAFaceCorps } from '../../src/components/siege/SiegeFaceAFace';
+import { COMBATS_PAR_PAGE, FACE_A_FACE_PAR_PAGE, JOURS_GLISSANTS, TOUS_LES_SIEGES, type RelevesSiege, type SiegeReleve } from '../../src/lib/siegeStatistiques';
 import { Tendance } from '../../src/components/siege/SiegeStatsElements';
 import SiegeEnDirect, { DefensesDeLaTour } from '../../src/components/siege/SiegeEnDirect';
 import { evenementsDuSiege, type EvenementDuSiege, territoiresEnDirect, type SiegeAvecCarte } from '../../src/lib/siegeEnDirect';
+import { INCONNU } from '../../src/lib/siegeDirect';
 import type { RecosPourAjout } from '../../src/components/siege/AjoutOffenseReco';
 import { fr } from '../../src/i18n/fr';
 import Tableau from '../../src/ui/Tableau';
@@ -21,7 +23,7 @@ import type { IndexSieges } from '../../src/hooks/useSiegesDiscord';
 import { rendreApp } from './app.test';
 import { CLE_COMPTES_RENDUS_SIEGE, useComptesRendusSiege } from '../../src/hooks/useComptesRendusSiege';
 import { egal, faussLocalStorage, ok, titre } from '../outils';
-import { auTelephone, boutons, rendre, texteVisible, valeurs } from './outils-rendu';
+import { auTelephone, boutons, onglets, rendre, texteVisible, valeurs } from './outils-rendu';
 
 const s = fr.siegeStats;
 const MOI = 1;
@@ -687,6 +689,134 @@ export function testRenduSiegeCompteRendu() {
   ok(texteVisible(publier({ envoi: { type: 'bot-sans-droit' } })).includes(p.erreurs.botSansDroit), 'le bot sans droit : c’est dit');
   ok(publier({ cr: { ...cr, publie: { date: Date.UTC(2026, 10, 18, 9), salon: 'general', lien: 'https://discord.com/channels/1/2/3' } } }).includes('data-deja-publie'), 'déjà publié : c’est rappelé');
   faussLocalStorage({});
+}
+
+const ANGLES_AIDES = ['duel', 'offense', 'defense'] as const;
+
+export function testRenduSiegeFaceAFace() {
+  titre('rendu · Siège › Statistiques — un combat cliqué : la même offense contre la même défense');
+  const f = s.faceAFace;
+  const un = siege(true);
+  const gagne = un.attaques[0];
+  // Le branchement : dans le détail, toute carte de combat s'ouvre, sauf une
+  // équipe inconnue (le journal d'une défense ne donne pas l'attaque).
+  const avecInconnu: SiegeReleve = {
+    ...un,
+    attaques: [...un.attaques, { ...gagne, t: gagne.t + 600, monstres: { attaque: [], defense: [201, 202, 203] } }],
+  };
+  for (const [angle, angleDepart] of [['la guilde', 'guilde'], ['un membre', 'membre']] as const) {
+    const html = rendre(<Releves recos={RECOS} releves={{ ...releves(), sieges: [avecInconnu] }} monsters={MONSTRES} maintenant={APRES} angleDepart={angleDepart} vueDepart="detail" siegeDepart={UN} />);
+    const cartes = html.match(/<div [^>]*data-face-a-face="[a-z]+"[^>]*>/g) ?? [];
+    const ouvrables = cartes.filter((c) => c.includes('data-face-a-face="ouvrable"'));
+    const inconnues = cartes.filter((c) => c.includes('data-face-a-face="inconnu"'));
+    ok(ouvrables.length === 1 && ouvrables.every((c) => c.includes('role="button"') && c.includes('tabindex="0"') && c.includes(`title="${f.ouvrir}"`)),
+      `le détail de ${angle} : toute la carte d’un combat s’ouvre, au clavier aussi`);
+    // Le membre voit aussi son attaque sans journal (monstres inconnus).
+    ok(inconnues.length === (angleDepart === 'guilde' ? 1 : 2) && inconnues.every((c) => !c.includes('role=') && !c.includes('tabindex') && c.includes(`title="${f.inconnu}"`)),
+      `le détail de ${angle} : une équipe inconnue ne s’ouvre pas, et dit pourquoi`);
+    ok((html.match(/data-ajout-reco/g) ?? []).length === cartes.length, `le détail de ${angle} : « Ajouter à une recommandation » reste sur chaque carte`);
+  }
+  ok(!rendre(<Releves recos={RECOS} releves={releves()} monsters={MONSTRES} maintenant={APRES} vueDepart="ensemble" siegeDepart={UN} />).includes('data-face-a-face'), 'la vue d’ensemble : aucune carte de combat à ouvrir');
+
+  // La fenêtre : un second siège où l'allié a joué la même offense contre la même
+  // défense (dans un autre ordre), et perdu.
+  const deux: SiegeReleve = {
+    ...un,
+    siegeId: un.siegeId + 1,
+    matchId: un.matchId + 1,
+    attaques: [{ ...gagne, t: gagne.t + 86_400, attaquant: 2, victoire: false, monstres: { attaque: [103, 101, 102], defense: [202, 203, 201] } }],
+  };
+  const libelleSiege = (x: SiegeReleve) => `Siège ${x.matchId}`;
+  const corps = (sieges: SiegeReleve[], props: Partial<Parameters<typeof FaceAFaceCorps>[0]> = {}) => (
+    <FaceAFaceCorps combat={gagne} siege={un} sieges={sieges} maGuilde={10} guildes={new Map()} parCom2us={new Map(MONSTRES.map((m) => [m.com2usId!, m]))} libelleSiege={libelleSiege} {...props} />
+  );
+  for (const [format, rendu] of [['ordinateur', (x: JSX.Element) => rendre(x)], ['téléphone', (x: JSX.Element) => auTelephone(() => rendre(x))]] as const) {
+    const tous = rendu(corps([deux, un]));
+    const t = texteVisible(tous);
+    ok(t.includes(f.guilde) && t.includes('WR 50 %') && t.includes(s.bilanCombats(2, 1, 1, null)), `${format} : la guilde — deux combats, une victoire, une défaite`);
+    ok(t.includes('Moi-même') && t.includes('WR 100 %') && t.includes(s.bilanCombats(1, 1, 0, null)), `${format} : le joueur du combat ouvert — ses combats à lui`);
+    ok(t.includes(f.combats(2)) && t.indexOf(`Siège ${deux.matchId}`) < t.indexOf(`Siège ${un.matchId}`), `${format} : tous les sièges d’abord, le plus récent en tête, sous leur nom`);
+    ok((tous.match(/aria-current="true"/g) ?? []).length === 1, `${format} : le combat ouvert est marqué dans la liste`);
+    ok(tous.includes('<div class="flex flex-col gap-3" data-face-a-face-combats="true">') &&!/overflow-y-auto[^"]*" data-face-a-face-combats/.test(tous),
+      `${format} : la liste n’a pas de défilement à elle (la boîte a une hauteur fixe)`);
+    ok((tous.match(/class="grid grid-cols-\[repeat\(auto-fill,minmax\(min\(19rem,100%\),1fr\)\)\] gap-2" data-face-a-face-grille/g) ?? []).length === 2,
+      `${format} : les combats de chaque siège au pas des cartes du détail, jamais plus larges que la boîte`);
+
+    const ceSiege = texteVisible(rendu(corps([deux, un], { porteeDepart: 'siege' })));
+    ok(ceSiege.includes(f.combats(1)) && ceSiege.includes('WR 100 %') && !ceSiege.includes(`Siège ${deux.matchId}`), `${format} : « Ce siège » — ses combats seulement`);
+
+    const seul = boutons(rendu(corps([un]))).find((b) => b.texte === f.portee.tous);
+    ok(seul?.desactive === true && seul.title === f.unSeulSiege, `${format} : un seul siège relevé — « Tous les sièges » affiché, désactivé, et dit pourquoi`);
+
+    // Vingt combats identiques : des pages de douze.
+    const beaucoup: SiegeReleve = { ...deux, attaques: Array.from({ length: 19 }, (_, i) => ({ ...deux.attaques[0], t: deux.attaques[0].t + i })) };
+    const pages = rendu(corps([beaucoup, un]));
+    ok(FACE_A_FACE_PAR_PAGE === 12 && (pages.match(/title="Gardien Un"/g) ?? []).length === 1 + FACE_A_FACE_PAR_PAGE && texteVisible(pages).includes(f.combats(20)),
+      `${format} : vingt combats, une page de douze — des rangées pleines à deux, trois ou quatre colonnes (et l’offense en tête)`);
+
+    // Gagnés ou perdus : le filtre de la liste, jamais des chiffres.
+    const filtre = (resultatDepart: 'victoires' | 'defaites', porteeDepart: 'siege' | 'tous' = 'tous') => texteVisible(rendu(corps([deux, un], { resultatDepart, porteeDepart })));
+    const perdus = filtre('defaites');
+    ok(perdus.includes(f.combats(1)) && perdus.includes('WR 50 %') && perdus.includes(s.bilanCombats(2, 1, 1, null)) && !perdus.includes(`Siège ${un.matchId}`),
+      `${format} : « Défaites » — la seule défaite, dans son siège ; les chiffres restent ceux de tous les combats`);
+    ok(filtre('victoires').includes(f.combats(1)) && !filtre('victoires').includes(`Siège ${deux.matchId}`), `${format} : « Victoires » — la seule victoire`);
+    ok(filtre('defaites', 'siege').includes(s.filtres.aucunCombat), `${format} : aucun combat ne passe le filtre — la fenêtre le dit`);
+    egal(boutons(rendu(corps([deux, un]))).filter((b) => Object.values(s.filtres.resultat).includes(b.texte)).map((b) => b.texte),
+      [s.filtres.resultat.tous, s.filtres.resultat.victoires, s.filtres.resultat.defaites], `${format} : le filtre gagnés / perdus, à côté de la portée`);
+
+    // Toute la guilde ou le membre : le filtre de la liste, jamais des chiffres.
+    const guildeOuMembre = boutons(rendu(corps([deux, un])));
+    const membre = guildeOuMembre.find((b) => b.texte === 'Moi-même');
+    ok(guildeOuMembre.some((b) => b.texte === f.touteLaGuilde) && membre?.desactive === false && membre.title === f.sesCombats,
+      `${format} : « Toute la guilde » ou le membre du combat ouvert, nommé`);
+    const sesCombats = rendu(corps([deux, un], { membreDepart: 'joueur' }));
+    const ts = texteVisible(sesCombats);
+    ok(ts.includes(f.combats(1)) && !ts.includes(`Siège ${deux.matchId}`) && ts.includes('WR 50 %') && ts.includes(s.bilanCombats(2, 1, 1, null)),
+      `${format} : le membre — ses combats seulement (pas ceux de l’allié) ; les chiffres de la guilde restent`);
+    const enDefaites = texteVisible(rendu(corps([deux, un], { membreDepart: 'joueur', resultatDepart: 'defaites' })));
+    ok(enDefaites.includes(s.filtres.aucunCombat), `${format} : le membre et le résultat se cumulent (aucune défaite pour lui)`);
+
+    // Un attaquant inconnu : le choix du membre reste affiché, désactivé, et dit pourquoi ; pas de chiffres.
+    const inconnu = rendu(corps([deux, un], { combat: { ...gagne, attaquant: INCONNU }, membreDepart: 'joueur' }));
+    const choixInconnu = boutons(inconnu).find((b) => b.texte === s.joueurInconnu);
+    ok(choixInconnu?.desactive === true && choixInconnu.title === f.attaquantInconnu, `${format} : attaquant inconnu — son choix désactivé, la raison en infobulle`);
+    ok(texteVisible(inconnu).includes(f.attaquantInconnu) && texteVisible(inconnu).includes(f.combats(2)), `${format} : attaquant inconnu — pas de chiffres à lui, la liste reste celle de la guilde`);
+  }
+  ok(rendre(corps([un], { combat: { ...gagne, monstres: null } })) === '', 'un combat aux monstres inconnus : rien à montrer');
+
+  // Les trois onglets : un troisième siège où la même offense a battu une autre
+  // défense, et où une autre offense a perdu contre la même défense.
+  const trois: SiegeReleve = {
+    ...un,
+    siegeId: un.siegeId + 2,
+    matchId: un.matchId + 2,
+    attaques: [
+      { ...gagne, t: gagne.t + 2 * 86_400, monstres: { attaque: [101, 102, 103], defense: [201, 202, 999] } },
+      { ...gagne, t: gagne.t + 2 * 86_400 + 60, victoire: false, monstres: { attaque: [102, 103, 998], defense: [201, 202, 203] } },
+    ],
+  };
+  for (const [format, rendu] of [['ordinateur', (x: JSX.Element) => rendre(x)], ['téléphone', (x: JSX.Element) => auTelephone(() => rendre(x))]] as const) {
+    const parAngle = (angleDepart: 'duel' | 'offense' | 'defense') => rendu(corps([trois, deux, un], { angleDepart }));
+    const duel = parAngle('duel');
+    egal(onglets(duel).map((o) => [o.texte, o.ouvert]), [[f.onglets.duel, true], [f.onglets.offense, false], [f.onglets.defense, false]], `${format} : trois onglets, « Offense et défense » ouvert d’abord`);
+    ok(texteVisible(duel).includes(f.combats(2)) && !duel.includes('data-equipe-libre'), `${format} : « Offense et défense » — la même offense contre la même défense, les deux équipes en clair`);
+    const offense = parAngle('offense');
+    ok(texteVisible(offense).includes(f.combats(3)) && texteVisible(offense).includes(s.bilanCombats(3, 2, 1, null)) && offense.includes('data-equipe-libre="defense"'),
+      `${format} : « Cette offense » — contre toute défense (une de plus), la défense pâlie`);
+    const defense = parAngle('defense');
+    ok(texteVisible(defense).includes(f.combats(3)) && texteVisible(defense).includes(s.bilanCombats(3, 1, 2, null)) && defense.includes('data-equipe-libre="attaque"'),
+      `${format} : « Cette défense » — toute offense contre elle (une de plus, perdue), l’offense pâlie`);
+    ok(ANGLES_AIDES.every((a) => duel.includes(f.aides[a])) && (duel.match(/aria-hidden="true">Les attaques de la guilde/g) ?? []).length === 2,
+      `${format} : les trois aides dans la même case, une seule lisible — changer d’onglet ne décale rien`);
+  }
+
+  // Une collaboration jouée à la place de sa version SW : le même monstre.
+  const collab = { ...monstre(901, 'Gardien Collab'), jumeauCollab: 101 };
+  const avecCollab = new Map([...MONSTRES.map((m) => [m.com2usId!, m.com2usId === 101 ? { ...m, jumeauCollab: 901 } : m] as const), [901, collab]]);
+  const enCollab: SiegeReleve = { ...deux, attaques: [{ ...deux.attaques[0], monstres: { attaque: [901, 102, 103], defense: [201, 202, 203] } }] };
+  const t = texteVisible(rendre(corps([enCollab, un], { parCom2us: avecCollab })));
+  ok(t.includes(f.combats(2)) && t.includes(s.bilanCombats(2, 1, 1, null)), 'la collaboration de Gardien Un, jouée contre la même défense : le même face-à-face');
+  ok(rendre(corps([enCollab, un], { parCom2us: avecCollab })).includes('title="Gardien Collab"'), 'sa carte montre le monstre joué, la collaboration');
 }
 
 export function testRenduTelephoneSiegeStatistiques() {
