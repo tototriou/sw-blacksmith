@@ -158,6 +158,13 @@ export function Modale({
   const [cacheHaut, setCacheHaut] = useState(false);
   const [cacheBas, setCacheBas] = useState(false);
   const [cible] = useState(() => (typeof document === 'undefined' ? null : document.body));
+  // ⚠️ **Le clic à côté ferme seulement s'il COMMENCE et FINIT sur le fond.**
+  // Un appui dans la boîte relâché sur le fond (sélectionner un texte, tirer un
+  // défilement, glisser le doigt) produit un `click` sur leur ancêtre commun —
+  // le fond : il fermait la modale sous la main de l'utilisateur. L'inverse
+  // (appui sur le fond, relâché dans la boîte) ne ferme pas non plus.
+  const appuiSurLeFond = useRef(false);
+  const relacheSurLeFond = useRef(false);
 
   // La modale est toujours ouverte quand elle est montée : le verrou vaut donc
   // toute sa durée de vie.
@@ -307,7 +314,18 @@ export function Modale({
       // devant elle.
       className="fixed inset-0 z-[70] flex items-center justify-center bg-bg/80 p-4
                  animate-[voile_150ms_var(--ease-out)]"
-      onClick={onClose}
+      onPointerDown={(e) => {
+        appuiSurLeFond.current = e.target === e.currentTarget;
+      }}
+      onPointerUp={(e) => {
+        relacheSurLeFond.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        const surLeFond = appuiSurLeFond.current && relacheSurLeFond.current && e.target === e.currentTarget;
+        appuiSurLeFond.current = false;
+        relacheSurLeFond.current = false;
+        if (surLeFond) onClose();
+      }}
       role="presentation"
     >
       <div

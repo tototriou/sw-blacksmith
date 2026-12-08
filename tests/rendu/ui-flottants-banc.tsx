@@ -1,7 +1,8 @@
 // Banc navigateur de comportements de `src/ui/` que le rendu serveur ne voit
 // pas : la liste ouverte du `Selecteur` (charte, clavier, doigt), un
-// `Flottant` posé dans une boîte qui défile seule, et la forme que `Segmented`
-// choisit à la mesure (une ligne, ou deux). Monté par
+// `Flottant` posé dans une boîte qui défile seule, la forme que `Segmented`
+// choisit à la mesure (une ligne, ou deux), et la fermeture d'une `Modale` au
+// clic à côté. Monté par
 // `navigateurOptimizer` (sources réelles compilées, Chromium) ; les gestes
 // sont ceux de Playwright (clavier et pointeur réels), dans ui-flottants.test.ts.
 import { useState } from 'react';
@@ -10,6 +11,7 @@ import { flushSync } from 'react-dom';
 import Selecteur from '../../src/ui/Selecteur';
 import Flottant from '../../src/ui/Flottant';
 import Segmented from '../../src/ui/Segmented';
+import { Modale } from '../../src/ui/Dialogs';
 
 function BancSelecteur() {
   const [valeur, setValeur] = useState('b');
@@ -66,7 +68,19 @@ function BancSegmented() {
   );
 }
 
-export function monter(nom: 'selecteur' | 'boite' | 'segmented') {
+// Une modale qu'on ferme au clic à côté ; un texte à sélectionner dans son corps.
+function BancModale() {
+  const [ouverte, setOuverte] = useState(true);
+  return ouverte ? (
+    <Modale onClose={() => setOuverte(false)} labelledBy="titre-banc" titre="Banc" croix largeur="max-w-[300px]">
+      <p data-corps style={{ height: 120 }}>Un texte qu’on sélectionne en glissant hors de la boîte.</p>
+    </Modale>
+  ) : <output data-modale-fermee>fermée</output>;
+}
+
+export function monter(nom: 'selecteur' | 'boite' | 'segmented' | 'modale') {
   const racine = document.getElementById('racine')!;
-  flushSync(() => createRoot(racine).render(nom === 'selecteur' ? <BancSelecteur /> : nom === 'boite' ? <BancBoite /> : <BancSegmented />));
+  const bancs = { selecteur: BancSelecteur, boite: BancBoite, segmented: BancSegmented, modale: BancModale };
+  const Banc = bancs[nom];
+  flushSync(() => createRoot(racine).render(<Banc />));
 }
