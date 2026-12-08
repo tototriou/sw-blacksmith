@@ -1134,6 +1134,27 @@ export const en: Dictionnaire = {
     defensesTenues: (tenus: number, n: number) => `On defense: ${tenus} won out of ${n === 1 ? `${n} battle` : `${n} battles`}`,
     wrValeur: (pourcent: string) => `WR ${pourcent}%`,
     defensesDepuisCombats: 'From the siege battles: each defense team, its battles won out of battles taken. Monsters known when the battle log was opened in game.',
+    faceAFace: {
+      ouvrir: 'See this offense against this defense',
+      inconnu: 'A team of this battle was not seen in game: nothing to compare.',
+      titre: 'Offense vs defense',
+      ongletsAria: 'What the window compares',
+      onglets: { duel: 'Offense and defense', offense: 'This offense', defense: 'This defense' },
+      aides: {
+        duel: 'The guild’s attacks with these three monsters against those three, in any order, whoever the defender.',
+        offense: 'The guild’s attacks with these three monsters, in any order, against any defense.',
+        defense: 'The guild’s attacks against these three monsters, in any order, with any offense.',
+      },
+      nImporteLaquelle: 'Any team',
+      touteLaGuilde: 'Whole guild',
+      sesCombats: 'Their battles only',
+      attaquantInconnu: 'The attacker of this battle is unknown: their battles cannot be told apart from others.',
+      portee: { siege: 'This siege', tous: 'All sieges' },
+      unSeulSiege: 'Only one siege recorded',
+      guilde: 'The guild',
+      wr: 'WR',
+      combats: (n: number) => `Battles (${n})`,
+    },
     ajoutReco: {
       bouton: 'Add to a recommendation',
       raisons: {

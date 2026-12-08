@@ -1187,6 +1187,28 @@ export const fr = {
     defensesTenues: (tenus: number, n: number) => `En défense : ${tenus} ${tenus > 1 ? 'gagnés' : 'gagné'} sur ${n > 1 ? `${n} combats` : `${n} combat`}`,
     wrValeur: (pourcent: string) => `WR ${pourcent} %`,
     defensesDepuisCombats: 'D’après les combats du siège : chaque équipe en défense, ses combats gagnés sur les combats subis. Monstres connus si le journal du combat a été ouvert en jeu.',
+    // Un combat cliqué : la même offense contre la même défense (SiegeFaceAFace.tsx).
+    faceAFace: {
+      ouvrir: 'Voir cette offense contre cette défense',
+      inconnu: 'Une équipe de ce combat n’a pas été vue en jeu : rien à comparer.',
+      titre: 'Offense contre défense',
+      ongletsAria: 'Ce que la fenêtre compare',
+      onglets: { duel: 'Offense et défense', offense: 'Cette offense', defense: 'Cette défense' },
+      aides: {
+        duel: 'Les attaques de la guilde avec ces trois monstres contre ces trois-là, dans n’importe quel ordre, quel que soit le défenseur.',
+        offense: 'Les attaques de la guilde avec ces trois monstres, dans n’importe quel ordre, contre n’importe quelle défense.',
+        defense: 'Les attaques de la guilde contre ces trois monstres, dans n’importe quel ordre, avec n’importe quelle offense.',
+      },
+      nImporteLaquelle: 'N’importe quelle équipe',
+      touteLaGuilde: 'Toute la guilde',
+      sesCombats: 'Ses combats seulement',
+      attaquantInconnu: 'L’attaquant de ce combat n’est pas connu : ses combats ne se distinguent pas des autres.',
+      portee: { siege: 'Ce siège', tous: 'Tous les sièges' },
+      unSeulSiege: 'Un seul siège relevé',
+      guilde: 'La guilde',
+      wr: 'WR',
+      combats: (n: number) => `Les combats (${n})`,
+    },
     // Un combat gagné, ajouté à une recommandation (AjoutOffenseReco.tsx).
     ajoutReco: {
       bouton: 'Ajouter à une recommandation',

@@ -6,16 +6,27 @@ import { ListPlus } from 'lucide-react';
 import { useLangue, useTraduction } from '../../hooks/useLangue';
 import { formatDateHeure } from '../../i18n/format';
 import { raisonNonAjoutable, trioDe, type OffenseAAjouter } from '../../lib/ajoutOffenseReco';
-import { carteDuSiege, guildeDe, maPosition, nomDuJoueur, type AttaqueSiege, type InfoGuilde, type SiegeReleve } from '../../lib/siegeStatistiques';
-import { BoutonIcone } from '../../ui';
+import { carteDuSiege, faceAFaceConnu, guildeDe, maPosition, nomDuJoueur, type AttaqueSiege, type InfoGuilde, type SiegeReleve } from '../../lib/siegeStatistiques';
+import { BoutonIcone, ZoneCliquable } from '../../ui';
 import { NomJoueur, Tour } from './SiegeTour';
 import { Equipe, type ParCom2us } from './SiegeStatsElements';
 
 // Le cadre d'une carte de combat, de défense, de membre.
 export const CARTE = 'block w-full min-w-0 rounded-lg border border-border bg-panel px-3 py-2 text-left';
 
+// Le combat dont on ouvre le face-à-face (SiegeFaceAFace.tsx), et son siège.
+export interface CombatOuvert {
+  combat: AttaqueSiege;
+  siege: SiegeReleve;
+}
+
 // En tête l'heure, la base, le résultat et « Ajouter à une recommandation » (sans
 // `onAjouterReco`, aucun bouton) ; puis les deux équipes face à face ; puis qui contre qui.
+// Avec `onOuvrir`, TOUTE la carte ouvre le face-à-face du combat (décision de
+// l'utilisateur) ; le bouton d'ajout garde son propre geste (`ZoneCliquable`
+// imbriquée). Un combat dont une équipe est inconnue ne s'ouvre pas : rien à
+// comparer — la raison en infobulle. `actuel` : le combat ouvert, marqué dans
+// la liste du face-à-face.
 // Mémorisé : un changement de page ou de filtre ne redessine pas les cartes
 // qui restent.
 export const CarteCombat = memo(function CarteCombat({
@@ -25,6 +36,8 @@ export const CarteCombat = memo(function CarteCombat({
   parCom2us,
   avecAttaquant,
   onAjouterReco,
+  onOuvrir,
+  actuel = false,
 }: {
   combat: AttaqueSiege;
   siege: SiegeReleve;
@@ -32,6 +45,8 @@ export const CarteCombat = memo(function CarteCombat({
   parCom2us: ParCom2us;
   avecAttaquant: boolean;
   onAjouterReco?: (ajout: OffenseAAjouter) => void;
+  onOuvrir?: (ouvert: CombatOuvert) => void;
+  actuel?: boolean;
 }) {
   const s = useTraduction().siegeStats;
   const langue = useLangue();
@@ -39,8 +54,52 @@ export const CarteCombat = memo(function CarteCombat({
   // ⚠️ Toujours affiché, désactivé avec sa raison : seule une victoire aux six
   // monstres connus dit qu'une offense bat une défense.
   const raison = raisonNonAjoutable(x, (id) => parCom2us.has(id));
+  const ouvrable = faceAFaceConnu(x);
+  const cadre = `${CARTE} ${actuel ? 'border-accent bg-accent-soft' : ''}`;
+  if (onOuvrir) {
+    return (
+      <ZoneCliquable
+        imbrique
+        onClick={ouvrable ? () => onOuvrir({ combat: x, siege }) : undefined}
+        title={ouvrable ? s.faceAFace.ouvrir : s.faceAFace.inconnu}
+        className={`${cadre} ${ouvrable ? 'hoverable:border-accent' : ''}`}
+        data-face-a-face={ouvrable ? 'ouvrable' : 'inconnu'}
+      >
+        <ContenuCombat combat={x} siege={siege} guildes={guildes} parCom2us={parCom2us} avecAttaquant={avecAttaquant} onAjouterReco={onAjouterReco} raison={raison} nom={nom} langue={langue} />
+      </ZoneCliquable>
+    );
+  }
   return (
-    <div className={CARTE}>
+    <div className={cadre} aria-current={actuel || undefined}>
+      <ContenuCombat combat={x} siege={siege} guildes={guildes} parCom2us={parCom2us} avecAttaquant={avecAttaquant} onAjouterReco={onAjouterReco} raison={raison} nom={nom} langue={langue} />
+    </div>
+  );
+});
+
+function ContenuCombat({
+  combat: x,
+  siege,
+  guildes,
+  parCom2us,
+  avecAttaquant,
+  onAjouterReco,
+  raison,
+  nom,
+  langue,
+}: {
+  combat: AttaqueSiege;
+  siege: SiegeReleve;
+  guildes: Map<number, InfoGuilde>;
+  parCom2us: ParCom2us;
+  avecAttaquant: boolean;
+  onAjouterReco?: (ajout: OffenseAAjouter) => void;
+  raison: ReturnType<typeof raisonNonAjoutable>;
+  nom: (id: number) => string;
+  langue: ReturnType<typeof useLangue>;
+}) {
+  const s = useTraduction().siegeStats;
+  return (
+    <>
       <div className="flex items-center gap-2 text-xs text-ink-dim">
         <span className="font-mono">{formatDateHeure(x.t * 1000, langue, { hour: '2-digit', minute: '2-digit' })}</span>
         {x.base !== null && <Tour base={x.base} mienne={maPosition(siege)} carte={carteDuSiege(siege)} tenue={guildeDe(siege, x.guildeDefense, guildes)} />}
@@ -54,8 +113,8 @@ export const CarteCombat = memo(function CarteCombat({
             disabled={raison !== null}
             onClick={() => {
               if (!x.monstres) return;
-              const nom = (id: number) => parCom2us.get(id)?.name ?? '';
-              onAjouterReco({ offense: trioDe(x.monstres.attaque, nom), defense: trioDe(x.monstres.defense, nom) });
+              const nomMonstre = (id: number) => parCom2us.get(id)?.name ?? '';
+              onAjouterReco({ offense: trioDe(x.monstres.attaque, nomMonstre), defense: trioDe(x.monstres.defense, nomMonstre) });
             }}
             zoneEtendue
             className="-my-1"
@@ -94,9 +153,9 @@ export const CarteCombat = memo(function CarteCombat({
         )}
         <NomJoueur nom={nom(x.defenseur)} guilde={guildeDe(siege, x.guildeDefense, guildes)} />
       </div>
-    </div>
+    </>
   );
-});
+}
 
 function Resultat({ victoire }: { victoire: boolean | null }) {
   const s = useTraduction().siegeStats;

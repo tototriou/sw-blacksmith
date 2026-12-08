@@ -44,6 +44,10 @@ import {
   historiqueDesSieges,
   equipesJouees,
   equipesQuiNousBattent,
+  FACE_A_FACE_PAR_PAGE,
+  faceAFace,
+  faceAFaceConnu,
+  filtrerGroupes,
   estEvenementSiege,
   FILTRE_VIDE,
   filtreActif,
@@ -64,6 +68,8 @@ import {
   type SiegeReleve,
 } from '../src/lib/siegeStatistiques';
 import { cheminsDeLaCarte, HAUTEUR_CARTE, LARGEUR_CARTE, pointDeTour } from '../src/lib/siegeCarte';
+import { idCanoniqueCollab } from '../src/lib/monsterForms';
+import { INCONNU } from '../src/lib/siegeDirect';
 import { attaquesRestantes, heuresDesChangements, dernierChangement, avancerLecture, aUneCarte, bilansDesGuildes, combatDeLEvenement, combatsEnCours, defensesMarquees, enPause, etatA, evenementsDuSiege, filtrerEvenements, recapDesJoueurs, reculer, scoreALHeure, secondesHorsPause, territoiresEnDirect } from '../src/lib/siegeEnDirect';
 import { dernierMontrable, pointsParMinute, siegeMontrable, VICTOIRES_POUR_PRENDRE } from '../src/lib/siegeReconstitue';
 import { egal, ok, titre } from './outils';
@@ -1153,6 +1159,75 @@ export function testSiegeStatistiquesMembre() {
     'en saison : les deux autres guildes, dans l’ordre de la carte'
   );
   egal(bornesDesValeurs([55, null, 72]), { bas: 50, haut: 80 }, 'l’échelle de sa courbe, centrée sur ses WR');
+}
+
+export function testSiegeStatistiquesFaceAFace() {
+  titre('siège · statistiques — le face-à-face d’un combat : même offense, même défense');
+  const combat = (t: number, attaquant: number, gAtt: number, victoire: boolean | null, monstres: AttaqueSiege['monstres']): AttaqueSiege => ({
+    t, attaquant, guildeAttaquante: gAtt, defenseur: gAtt === NOUS ? ENNEMI : MOI, guildeDefense: gAtt === NOUS ? EUX : NOUS, victoire, base: null, monstres, points: null, tour: null,
+  });
+  const A = combat(10, MOI, NOUS, true, { attaque: [1, 2, 3], defense: [7, 8, 9] });
+  const B = combat(20, ALLIE, NOUS, false, { attaque: [3, 1, 2], defense: [9, 7, 8] });
+  const C = combat(30, MOI, NOUS, true, { attaque: [1, 2, 3], defense: [7, 8, 10] });
+  const D = combat(40, ENNEMI, EUX, true, { attaque: [1, 2, 3], defense: [7, 8, 9] });
+  const E = combat(50, MOI, NOUS, true, null);
+  const G = combat(60, MOI, NOUS, true, { attaque: [], defense: [7, 8, 9] });
+  const F = combat(5, MOI, NOUS, null, { attaque: [2, 3, 1], defense: [7, 8, 9] });
+  const base = releverSieges(MOI, [carte(2026110302, 2026110302000049, 10_000), resume(2026110302, 2026110302000049, 10_100)]).sieges[0];
+  const s1 = { ...base, matchId: 1, attaques: [A, B, C, D, E, G] };
+  const s2 = { ...base, matchId: 2, attaques: [F] };
+
+  const ff = faceAFace([s1, s2], A, NOUS);
+  egal(
+    ff?.combats.map((g) => [g.siege.matchId, g.attaques]),
+    [[1, [B, A]], [2, [F]]],
+    'les combats identiques, siège par siège, du plus récent au plus ancien : les trois monstres dans n’importe quel ordre, quel que soit le défenseur'
+  );
+  egal(ff?.guilde, { n: 3, victoires: 1, defaites: 1, taux: 50 }, 'la guilde : le taux sur les seuls résultats connus');
+  egal(ff?.joueur, { n: 2, victoires: 1, defaites: 0, taux: 100 }, 'le joueur : les combats de l’attaquant du combat ouvert');
+  ok(!ff?.combats.some((g) => g.attaques.includes(C)), 'une autre défense n’est pas le même face-à-face');
+  ok(!ff?.combats.some((g) => g.attaques.includes(D)), 'les attaques des autres guildes n’y entrent pas');
+  egal(faceAFace([s1], A, NOUS)?.guilde.n, 2, '« Ce siège » : ses combats seulement');
+  egal(faceAFace([s1, s2], B, NOUS)?.joueur, { n: 1, victoires: 0, defaites: 1, taux: 0 }, 'ouvert depuis le combat d’un autre membre : ses chiffres à lui');
+  egal(faceAFace([s1, s2], E, NOUS), null, 'un combat aux monstres inconnus : rien à comparer');
+  ok(!faceAFaceConnu(G) && !faceAFaceConnu(E) && faceAFaceConnu(A), 'une équipe inconnue (le journal ne donne que la défense) : pas de face-à-face');
+  ok(FACE_A_FACE_PAR_PAGE < COMBATS_PAR_PAGE, 'la fenêtre se lit par pages plus courtes que le détail');
+
+  // Une collaboration et sa version SW sont le même monstre : 11 est la collab
+  // de 1 en attaque, 17 celle de 7 en défense.
+  const H = combat(70, ALLIE, NOUS, true, { attaque: [11, 2, 3], defense: [17, 8, 9] });
+  const s3 = { ...base, matchId: 3, attaques: [H] };
+  const jumeaux = new Map([[1, 11], [11, 1], [7, 17], [17, 7]]);
+  const canonique = (id: number) => idCanoniqueCollab(id, jumeaux.get(id));
+  egal(faceAFace([s1, s3], A, NOUS, canonique)?.combats.map((g) => g.attaques), [[B, A], [H]], 'une collaboration jouée à la place de sa version SW, des deux côtés : le même face-à-face');
+  egal(faceAFace([s3], H, NOUS, canonique)?.guilde.n, 1, 'ouvert depuis le combat de la collaboration : il se retrouve');
+  egal(faceAFace([s1, s3], A, NOUS)?.guilde.n, 2, 'sans la règle des collaborations : deux monstres distincts');
+
+  // Les deux autres onglets : la même offense contre toute défense, toute
+  // offense contre la même défense.
+  const id = (x: number) => x;
+  const offense = faceAFace([s1, s2], A, NOUS, id, 'offense');
+  egal(offense?.combats.map((g) => g.attaques), [[C, B, A], [F]], 'cette offense : contre toute défense (C), jamais celles des autres guildes (D)');
+  egal([offense?.guilde, offense?.joueur], [{ n: 4, victoires: 2, defaites: 1, taux: (100 * 2) / 3 }, { n: 3, victoires: 2, defaites: 0, taux: 100 }], 'cette offense : la guilde et le joueur');
+  const defense = faceAFace([s1, s2], A, NOUS, id, 'defense');
+  egal(defense?.combats.map((g) => g.attaques), [[G, B, A], [F]], 'cette défense : avec toute offense, même jamais vue (G), jamais une autre défense (C)');
+  egal(defense?.guilde, { n: 4, victoires: 2, defaites: 1, taux: (100 * 2) / 3 }, 'cette défense : le bilan de la guilde');
+  egal(faceAFace([s1, s3], A, NOUS, canonique, 'defense')?.combats.map((g) => g.attaques), [[G, B, A], [H]], 'cette défense : sa collaboration en défense est la même défense');
+  egal(faceAFace([s1, s2], A, NOUS, id, 'duel')?.guilde.n, 3, 'le face-à-face lui-même reste l’angle par défaut');
+
+  // Le filtre gagnés / perdus de la fenêtre, sur des combats rangés par siège.
+  const groupes = faceAFace([s1, s2], A, NOUS)!.combats;
+  egal(filtrerGroupes(groupes, { ...FILTRE_VIDE, resultat: 'defaites' }).map((g) => [g.siege.matchId, g.attaques]), [[1, [B]]], 'les défaites seules ; un siège sans aucune n’a plus de groupe');
+  egal(filtrerGroupes(groupes, FILTRE_VIDE), groupes, 'sans filtre : tous les groupes');
+  egal(filtrerGroupes(groupes, FILTRE_VIDE, MOI).map((g) => [g.siege.matchId, g.attaques]), [[1, [A]], [2, [F]]], 'le membre : ses combats seulement');
+  egal(filtrerGroupes(groupes, { ...FILTRE_VIDE, resultat: 'defaites' }, ALLIE).map((g) => [g.siege.matchId, g.attaques]), [[1, [B]]], 'le membre et le résultat se cumulent ; un siège sans aucun de ses combats n’a plus de groupe');
+  egal(filtrerGroupes(groupes, { ...FILTRE_VIDE, resultat: 'defaites' }, MOI), [], 'aucun combat ne passe : aucun groupe');
+
+  // Un combat dont l'attaquant est inconnu : pas de chiffres « joueur » — ils
+  // mêleraient tous les attaquants inconnus.
+  const sansAttaquant = combat(80, INCONNU, NOUS, false, { attaque: [1, 2, 3], defense: [7, 8, 9] });
+  const avecInconnu = faceAFace([{ ...s1, attaques: [...s1.attaques, sansAttaquant] }], sansAttaquant, NOUS);
+  egal([avecInconnu?.guilde.n, avecInconnu?.joueur], [3, null], 'attaquant inconnu : la guilde le compte, le joueur n’a pas de chiffres');
 }
 
 // Deux sièges entre lesquels deux joueurs ont changé de camp : l'allié est

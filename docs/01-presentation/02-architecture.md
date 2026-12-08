@@ -176,7 +176,9 @@ Hooks : `useRtaState`, `useRtaCategories`, `useRtaBackup`, `useRuneMetric`, `use
 et `SiegeVueMembre.tsx` pour un membre, leurs pièces de graphe `SiegeGraphes.tsx`, le comparatif des
 guildes d'un siège `SiegeComparatif.tsx`, l'onglet « Carte » `SiegeEnDirect.tsx` (la carte
 `SiegeCarte.tsx`, la frise `SiegeFrise.tsx`, le journal `SiegeJournal.tsx` ; une tour et un joueur :
-`SiegeTour.tsx` ; un combat, ici et dans le détail : `SiegeCombat.tsx`), l'ajout d'un combat gagné à une recommandation
+`SiegeTour.tsx` ; un combat, ici et dans le détail : `SiegeCombat.tsx`), une offense contre une
+défense (trois onglets : les deux, l'offense seule, la défense seule), ouverte d'un combat du détail
+`SiegeFaceAFace.tsx`, l'ajout d'un combat gagné à une recommandation
 `AjoutOffenseReco.tsx`, le compte rendu d'un membre `SiegeCompteRendu.tsx` — hook
 `useComptesRendusSiege`, lib `compteRenduSiege` ; les sièges sur Discord : la source et l'état de
 Discord `SiegeSourcesDiscord.tsx`, la publication `SiegePublication.tsx` — hook `useSiegesDiscord`,

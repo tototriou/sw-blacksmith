@@ -8,7 +8,7 @@ import { egal, ok, titre } from '../outils';
 
 const BANC = 'tests/rendu/ui-flottants-banc.tsx';
 
-async function ouvrir(telephone: boolean, nom: 'selecteur' | 'boite' | 'segmented') {
+async function ouvrir(telephone: boolean, nom: 'selecteur' | 'boite' | 'segmented' | 'modale' | 'zone') {
   const banc = await navigateurOptimizer(telephone, BANC);
   await banc.page.evaluate((n) => (globalThis as unknown as { bancOptimizer: { monter: (n: string) => void } }).bancOptimizer.monter(n), nom);
   return banc;
@@ -124,5 +124,65 @@ export async function testRenduUiSegmentedDeuxLignes() {
     await page.getByRole('button', { name: 'Offenses siège' }).last().click();
     egal((await lire(300)).map((c) => c.hauteur), hauteurs, 'un clic sur un cran ne change ni la forme ni la hauteur');
     egal((await lire(600)).map((c) => c.hauteur), large.map((c) => c.hauteur), 'ni celles du contrôle où tout tient');
+  } finally { await browser.close(); }
+}
+
+// La `Modale` ne se ferme au clic à côté que si l'appui ET le relâché sont sur le
+// fond : un texte sélectionné en glissant hors de la boîte ne la ferme plus.
+const modaleOuverte = (page: Page) => page.evaluate(() => !!document.querySelector('[role="dialog"]'));
+
+export async function testRenduUiModaleClicACote() {
+  titre('rendu · src/ui — Modale : le clic à côté ferme, un glisser qui sort de la boîte non');
+  const { browser, page } = await ouvrir(false, 'modale');
+  try {
+    const corps = await centre(page, '[data-corps]');
+    await page.mouse.move(corps.x, corps.y);
+    await page.mouse.down();
+    await page.mouse.move(5, 5, { steps: 5 });
+    await page.mouse.up();
+    ok(await modaleOuverte(page), 'appui dans la boîte, relâché sur le fond : la modale reste ouverte');
+    await page.mouse.move(5, 5);
+    await page.mouse.down();
+    await page.mouse.move(corps.x, corps.y, { steps: 5 });
+    await page.mouse.up();
+    ok(await modaleOuverte(page), 'appui sur le fond, relâché dans la boîte : la modale reste ouverte');
+    await page.mouse.click(corps.x, corps.y);
+    ok(await modaleOuverte(page), 'un clic dans la boîte : ouverte');
+    await page.mouse.click(5, 5);
+    ok(!(await modaleOuverte(page)), 'un clic sur le fond : la modale se ferme');
+  } finally { await browser.close(); }
+}
+
+export async function testRenduTelephoneUiModaleClicACote() {
+  titre('rendu · src/ui — Modale au doigt : toucher la boîte la garde, toucher le fond la ferme');
+  const { browser, page } = await ouvrir(true, 'modale');
+  try {
+    const corps = await centre(page, '[data-corps]');
+    await page.touchscreen.tap(corps.x, corps.y);
+    ok(await modaleOuverte(page), 'toucher la boîte : ouverte');
+    await page.touchscreen.tap(5, 5);
+    ok(!(await modaleOuverte(page)), 'toucher le fond : la modale se ferme');
+  } finally { await browser.close(); }
+}
+
+// Une `ZoneCliquable` imbriquée laisse au bouton posé en elle son clic et ses
+// touches ; le reste de la carte reste la zone, à la souris comme au clavier.
+export async function testRenduUiZoneImbriquee() {
+  titre('rendu · src/ui — ZoneCliquable imbriquée : un bouton dedans garde son geste');
+  const { browser, page } = await ouvrir(false, 'zone');
+  try {
+    const gestes = () => page.evaluate(() => document.querySelector('[data-gestes]')!.textContent);
+    await page.click('[data-texte]');
+    egal(await gestes(), 'carte', 'un clic sur le corps de la carte : la carte');
+    await page.click('[data-bouton]');
+    egal(await gestes(), 'carte,bouton', 'un clic sur le bouton : le bouton seul');
+    await page.focus('[data-bouton]');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press(' ');
+    egal(await gestes(), 'carte,bouton,bouton,bouton', 'Entrée et Espace sur le bouton : le bouton seul, jamais la carte');
+    await page.focus('[data-carte]');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press(' ');
+    egal(await gestes(), 'carte,bouton,bouton,bouton,carte,carte', 'Entrée et Espace sur la carte : la carte');
   } finally { await browser.close(); }
 }

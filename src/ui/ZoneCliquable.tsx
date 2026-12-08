@@ -65,16 +65,23 @@ const ZoneCliquable = forwardRef<HTMLElement, ZoneCliquableProps>(function ZoneC
     // zone sans action (`onClick` absent, ou désactivée) ne prend NI rôle NI
     // `tabIndex` : un élément focusable qui ne fait rien est un piège au clavier.
     const actif = Boolean(onClick) && !disabled;
+    // ⚠️ **Un contrôle posé DANS la zone garde son geste** : son clic et ses
+    // touches remontent jusqu'à la zone, qui ne doit pas les prendre pour les
+    // siens — sinon Entrée sur le bouton d'une carte cliquable ouvrirait la
+    // carte au lieu d'activer le bouton.
+    const dansUnControle = (e: React.SyntheticEvent<HTMLElement>) =>
+      e.target instanceof Element && e.target.closest('button, a[href], input, select, textarea, [role="button"]') !== e.currentTarget;
     return (
       <div
         ref={ref as React.Ref<HTMLDivElement>}
         role={actif ? 'button' : undefined}
         tabIndex={actif ? 0 : undefined}
-        onClick={actif ? onClick : undefined}
+        onClick={actif ? (e) => { if (!dansUnControle(e)) onClick?.(e); } : undefined}
         onKeyDown={
           actif
             ? (e) => {
                 if (e.key !== 'Enter' && e.key !== ' ') return;
+                if (dansUnControle(e)) return;
                 e.preventDefault(); // l'Espace ferait défiler la page
                 onClick?.(e as unknown as React.MouseEvent<HTMLElement>);
               }
