@@ -19,7 +19,7 @@ import { decouper, demiTaille, dimensionsPng, imageTropGrande, reduire, type Ima
 import { Banque, quantifier, signature, TAILLE, COTE, type BanqueSerialisee } from '../src/lib/capture/portraits';
 import { HAUTEUR_CHIFFRE_MIN, lireNombre, scoresParSynthese, type Gabarits } from '../src/lib/capture/chiffres';
 import { hypothesesVit, lireEcranPreparation } from '../src/lib/capture/ecranPreparation';
-import { analyserEquipe, runesAuPire } from '../api/_source/speedtune/analyse';
+import { analyserEquipe, combatsSelonRapide, runesAuPire } from '../api/_source/speedtune/analyse';
 import { adresseEnPng, creerInteractions, etatDeLecture, repondre, signatureValide, valeurChamp, type Ressources } from '../api/_source/speedtune/interactions';
 import { champsDeModale, embedErreur, ICONE_APP, LIEN_OUTIL, langueDe, type Bouton, type Embed, type Menu, type Modale, type Rangee } from '../api/_source/speedtune/message';
 import { decoderEtat, encoderEtat, LONGUEUR_MAX, VIT_INCONNUE, type Etat } from '../api/_source/speedtune/etat';
@@ -900,6 +900,8 @@ export async function testSpeedtuneSansVit() {
   const saisi: Etat = { ...aSaisir, attaquants: aSaisir.attaquants.map((a, i) => ({ ...a, vitDouteuse: false, runes: [0, 156, 300][i] })) };
   egal(decoderEtat(encoderEtat('c0', saisi))?.etat, saisi, 'runes saisies (0 compris) : aller-retour sans perte');
   egal(decoderEtat('st3:m0:1.8d...b.::1'), null, 'une VIT des runes au-delà de 300 : refusée');
+  const rapide: Etat = { ...saisi, attaquants: saisi.attaquants.map((a, i) => (i === 2 ? a : { ...a, swift: i === 0 })) };
+  egal(decoderEtat(encoderEtat('w1', rapide))?.etat, rapide, 'set Rapide précisé (oui, non) ou non : aller-retour sans perte');
 
   // Le calcul : la VIT de combat déduite des runes, lead filtré par élément et
   // tour de siège compris ; la fiche affichée est celle saisie.
@@ -916,6 +918,16 @@ export async function testSpeedtuneSansVit() {
   egal(lu.lignes.map((l) => [l.monster.name, l.tick, l.requis]), r.lignes.map((l) => [l.monster.name, l.tick, l.requis]),
     'même ordre et mêmes VIT à viser que si la capture avait montré ces VIT');
   ok(!lu.depuisRunes, 'une VIT lue ne part pas des runes');
+
+  // ⚠️ Le set Rapide compte : le +X le porte arrondi à part, le jeu le somme
+  // avec tour et lead avant d'arrondir. Un point de moins, ou rien.
+  egal(combatsSelonRapide(equipe, 0, 140), { sans: attendu(susano, 140), avec: combatSpeed(susano.stats.speed, 140, lead, true) },
+    'Susano : un point selon le set Rapide');
+  egal(combatsSelonRapide(equipe, 0, 140)!.sans - combatsSelonRapide(equipe, 0, 140)!.avec, 1, '… un point de moins en Rapide');
+  egal(combatsSelonRapide(equipe, 2, 170), null, 'Tarq : rien ne change, rien à demander');
+  const enRapide = analyserEquipe(equipe.map((m, i) => ({ monster: m, combat: VIT_INCONNUE, runes: runes[i], swift: i === 0 })), donneesKit(equipe));
+  egal(enRapide.lignes.find((l) => l.monster === susano)?.combat, combatSpeed(susano.stats.speed, 140, lead, true), 'en Rapide, la VIT de combat le compte');
+  egal(enRapide.lignes.find((l) => l.monster === susano)?.runes, 140, '… et la fiche reste la VIT des runes saisie');
 
   // La route : une capture sans aucune pastille, du téléphone.
   const { publicKey, privateKey } = generateKeyPairSync('ed25519');
@@ -988,8 +1000,22 @@ export async function testSpeedtuneSansVit() {
   const suite = dernier();
   ok((suite.embeds[0].description ?? '').includes('**Susano** +140 · **Chilling** +156 · **Tarq** +170'), 'les VIT des runes saisies, rappelées en « +X »');
   ok(!(suite.embeds[0].description ?? '').includes('ne montre pas les VIT'), 'plus de question sur les VIT');
-  const menu = suite.components!.find((rg) => rg.components[0].type === 3)!.components[0] as Menu;
-  await envoyer({ type: 3, token: 'C', locale: 'fr', member: { user: { id: '111' } }, data: { custom_id: menu.custom_id, component_type: 3, values: ['0'] } });
+  // Le set Rapide, d'abord, pour qui il change la VIT de combat : Susano et
+  // Chilling, pas Tarq. Chaque option dit la VIT de combat qu'elle donne.
+  const menus = () => dernier().components!.filter((rg) => rg.components[0].type === 3).map((rg) => rg.components[0] as Menu);
+  egal(menus().map((m) => m.placeholder), ['Susano : en set Rapide ?', 'Chilling : en set Rapide ?', 'Chilling : nombre de cumuls'],
+    'set Rapide demandé à Susano et Chilling seulement, avant les cumuls');
+  const [sSans, sAvec] = [attendu(susano, 140), combatSpeed(susano.stats.speed, 140, lead, true)!];
+  egal(menus()[0].options.map((o) => [o.label, o.value, o.description]), [['Oui, en set Rapide', '1', `${sAvec} VIT de combat`], ['Non', '0', `${sSans} VIT de combat`]],
+    'oui / non, chacun avec sa VIT de combat');
+  ok((suite.embeds[0].description ?? '').includes(`**Susano** est-il en **set Rapide** ? Sa VIT de combat en dépend d'un point (l'arrondi du jeu) : ${sAvec} avec, ${sSans} sans.`),
+    'la question dit pourquoi elle est posée');
+  ok(!(suite.embeds[0].description ?? '').includes('**Tarq** est-il'), 'rien pour Tarq');
+  const choisir = async (m: Menu, v: string) => envoyer({ type: 3, token: 'C', locale: 'fr', member: { user: { id: '111' } }, data: { custom_id: m.custom_id, component_type: 3, values: [v] } });
+  egal((await choisir(menus()[0], '1')).type, 6, 'Susano : en Rapide');
+  egal(menus()[0].options.find((o) => o.default)?.value, '1', 'le choix fait reste affiché');
+  await choisir(menus()[1], '0');
+  await choisir(menus()[2], '0');
   const boutonArte = (dernier().components?.[0].components ?? [])[0] as Bouton;
   const fenetreArte = await envoyer({ type: 3, token: 'C', locale: 'fr', member: { user: { id: '111' } }, data: { custom_id: boutonArte.custom_id, component_type: 2 } });
   await envoyer({ type: 5, token: 'C', locale: 'fr', member: { user: { id: '111' } },
@@ -1000,4 +1026,8 @@ export async function testSpeedtuneSansVit() {
   const ordre = final.fields?.find((f) => f.name === 'Ordre de jeu')?.value ?? '';
   ok(ordre.includes(`**Tarq** · **${attendu(tarq, 170)}** VIT`), 'la VIT de combat déduite, dans l\'ordre de jeu');
   ok(ordre.includes(`**Tarq** · **${attendu(tarq, 170)}** VIT · ✅`) && ordre.includes(`fiche ${tarq.stats.speed} + 170`), 'Tarq, le plus rapide : sa fiche, la VIT des runes saisie');
+  ok(ordre.includes(`**Susano** · **${sAvec}** VIT`), 'Susano : sa VIT de combat en Rapide');
+  const precise = final.fields?.find((f) => f.name === 'Précisé')?.value ?? '';
+  ok(precise.includes(`**Susano** : en set Rapide (${sAvec} VIT de combat)`) && precise.includes(`**Chilling** : sans set Rapide (${attendu(chilling, 156)} VIT de combat)`),
+    'le set Rapide précisé est rappelé, avec la VIT de combat qu\'il donne');
 }

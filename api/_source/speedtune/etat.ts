@@ -45,6 +45,10 @@ export interface AttaquantEtat {
   // (analyse.ts). Absents tous deux : la VIT est lue ou à saisir telle quelle.
   vitAbsente?: true;
   runes?: number;
+  // En set Rapide ? Seulement pour une VIT des runes saisie, et seulement
+  // demandé quand la réponse change la VIT de combat (analyse.ts,
+  // `combatsSelonRapide`) ; absent tant que non précisé.
+  swift?: boolean;
 }
 
 export interface Etat {
@@ -77,7 +81,7 @@ export function encoderEtat(action: string, e: Etat): string {
       e.attaquants
         .map((a) => [
           b36(a.id), b36(a.vitAbsente ? (a.runes ?? 0) : a.combat), a.cumuls == null ? '' : b36(a.cumuls), a.arte == null ? '' : b36(a.arte),
-          a.vitAbsente ? (a.runes != null ? 'b' : 'r') : a.vitDouteuse ? 'v' : '', portraits && a.autrePortrait != null ? b36(a.autrePortrait) : '',
+          a.vitAbsente ? (a.runes == null ? 'r' : a.swift == null ? 'b' : a.swift ? 's' : 'n') : a.vitDouteuse ? 'v' : '', portraits && a.autrePortrait != null ? b36(a.autrePortrait) : '',
         ].join('.'))
         .join(','),
       e.defense.map(b36).join(','),
@@ -92,8 +96,9 @@ export function encoderEtat(action: string, e: Etat): string {
 }
 
 // Le 5e champ : `v` VIT mal lue ; `r` VIT absente, runes à saisir ; `b` VIT
-// absente, runes saisies — le 2e champ porte alors le bonus des runes.
-const ATTAQUANT = /^([0-9a-z]{1,4})\.([0-9a-z]{1,2})\.([0-9a-z]?)\.([0-9a-z]{0,2})\.([vrb]?)\.([0-9a-z]{0,4})$/;
+// absente, runes saisies — le 2e champ porte alors le bonus des runes — et
+// set Rapide non précisé ; `s` de même, en set Rapide ; `n`, sans lui.
+const ATTAQUANT = /^([0-9a-z]{1,4})\.([0-9a-z]{1,2})\.([0-9a-z]?)\.([0-9a-z]{0,2})\.([vrbsn]?)\.([0-9a-z]{0,4})$/;
 
 export function decoderEtat(customId: string): { action: string; etat: Etat } | null {
   const parts = customId.split(':');
@@ -105,17 +110,19 @@ export function decoderEtat(customId: string): { action: string; etat: Etat } | 
     const cumuls = m[3] === '' ? null : deB36(m[3]);
     const arte = m[4] === '' ? null : deB36(m[4]);
     if ((cumuls != null && cumuls > CUMULS_MAX) || (arte != null && arte > ARTE_MAX) || deB36(m[2]) > VIT_SAISIE_MAX) return null;
-    const absente = m[5] === 'r' || m[5] === 'b';
-    if (m[5] === 'b' && deB36(m[2]) > RUNES_SAISIE_MAX) return null;
+    const absente = m[5] !== '' && m[5] !== 'v';
+    const saisies = absente && m[5] !== 'r';
+    if (saisies && deB36(m[2]) > RUNES_SAISIE_MAX) return null;
     attaquants.push({
       id: deB36(m[1]),
       combat: absente ? VIT_INCONNUE : deB36(m[2]),
       cumuls,
       arte,
-      vitDouteuse: m[5] !== '' && m[5] !== 'b',
+      vitDouteuse: m[5] === 'v' || m[5] === 'r',
       autrePortrait: m[6] === '' ? null : deB36(m[6]),
       ...(absente ? { vitAbsente: true as const } : {}),
-      ...(m[5] === 'b' ? { runes: deB36(m[2]) } : {}),
+      ...(saisies ? { runes: deB36(m[2]) } : {}),
+      ...(m[5] === 's' || m[5] === 'n' ? { swift: m[5] === 's' } : {}),
     });
   }
   if (attaquants.length < 1 || attaquants.length > 3) return null;

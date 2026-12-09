@@ -133,18 +133,28 @@ le libellé de chaque champ (« VIT des runes de … (+X) ») et son exemple («
 - La **VIT de combat s'en déduit** (`combatDepuisRunes`
   d'[analyse.ts](../../../api/_source/speedtune/analyse.ts)) : `combatSpeed`,
   VIT de base, lead du premier monstre (filtré par élément) et tour de siège
-  (15 %) compris, **sans le set Rapide** — comme l'outil par défaut. Avec lui,
-  l'arrondi de la somme des pourcentages peut la donner d'un point plus bas :
-  le seul écart possible, que le message ne demande pas (un clic pour un
-  point, comme plus bas).
+  (15 %) compris.
+- ⚠️ **Ici, le set Rapide se demande** — à l'inverse d'une VIT lue (plus bas).
+  Le +X porte le Rapide arrondi à part, le jeu le somme avec la tour et le lead
+  avant d'arrondir : la VIT de combat peut perdre **un point** en Rapide.
+  Mesuré sur toutes les VIT de base des monstres obtenables et tous les leads
+  de siège : 179 couples (VIT de base, lead) sur 456 ; sans lead, 845 monstres
+  sur 1 985. Un point décide d'un cut. Il n'est demandé **que quand il change
+  la VIT de combat** (`combatsSelonRapide`), après la VIT des runes et avant
+  les cumuls : un menu « … : en set Rapide ? », « Oui, en set Rapide » /
+  « Non », chacun avec la VIT de combat qu'il donne ; la question dit pourquoi
+  (« … en dépend d'un point »). Ailleurs, rien à demander : le calcul se fait
+  sans lui, au même résultat. Le choix est rappelé dans « Précisé », avec la
+  VIT de combat qu'il donne.
 - Le résultat le dit en tête (« VIT de combat calculée depuis la VIT des
   runes saisie… ») ; la question, une fois la saisie faite, rappelle chaque
   VIT en « +X » ; la fiche affichée est la VIT des runes saisie, pas une
   déduction. Le reste — cumuls, Effet aug. VIT, ordre de jeu, VIT à viser —
   est celui d'une capture lue.
 - Dans l'état, le 5ᵉ champ d'un attaquant vaut `r` (VIT absente, runes à
-  saisir) puis `b` (runes saisies, portées par le champ de la VIT) ; les
-  messages d'avant restent compris (`st3`).
+  saisir), puis `b` (runes saisies, portées par le champ de la VIT, set Rapide
+  non précisé), `s` (en Rapide) ou `n` (sans) ; le menu revient sous l'action
+  `w<place>`. Les messages d'avant restent compris (`st3`).
 
 ### Ce que la capture ne montre pas : la question
 
@@ -172,7 +182,7 @@ Quand l'une compte, le message pose d'abord la question :
   sans relire les kits sur le site, dans les 3 s de Discord. Les menus d'un
   message de la 2.4.6 se comprennent encore.
 
-Le **set Rapide** ne se demande pas : il ne change rien à l'ordre, ni à qui
+Pour une **VIT lue** (ou saisie telle quelle), le **set Rapide** ne se demande pas : il ne change rien à l'ordre, ni à qui
 se fait cut, ni à la VIT de combat à viser (la VIT lue ou saisie est celle du
 combat, qui le contient). Il ne
 jouerait que sur la **VIT de fiche** (`base + runes`, le « +X » que le
@@ -471,9 +481,8 @@ protégé).
 - Un monstre mal reconnu ne se corrige pas depuis Discord : il fausse le
   résultat, que le message signale comme incertain. Une VIT mal lue, elle,
   est demandée ; absente, c'est la VIT des runes qui l'est.
-- **Capture sans VIT** : la VIT de combat déduite de la VIT des runes ignore
-  le set Rapide (un point de moins possible avec lui), et suppose la tour de
-  siège au maximum (15 %), comme tout le calcul.
+- **Capture sans VIT** : la VIT de combat déduite de la VIT des runes suppose
+  la tour de siège au maximum (15 %), comme tout le calcul.
 
 ## Vérifier
 
@@ -515,7 +524,9 @@ au-delà de 300 refusé), la VIT de combat déduite des runes (même ordre et
 mêmes VIT à viser qu'une capture qui les aurait montrées), puis la route :
 question qui demande la VIT des runes et pas la VIT totale, un bouton, une
 fenêtre dont le titre et l'en-tête disent de saisir le +X de la fiche et pas la VIT totale, aux champs vides, VIT totale refusée en
-privé, « +156 » accepté, les questions habituelles (cumuls, Effet aug. VIT),
-et le résultat qui dit d'où viennent ses VIT.
+privé, « +156 » accepté, le set Rapide demandé à Susano et Chilling et pas à
+Tarq (selon qu'il change ou non leur VIT de combat), chaque option avec sa
+VIT, les questions habituelles (cumuls, Effet aug. VIT), et le résultat qui
+dit d'où viennent ses VIT et rappelle le set Rapide choisi.
 [tests/capture-counter.test.ts](../../../tests/capture-counter.test.ts) : la
 lecture devenue un deck de recommandation, et les corrections de l'aperçu.
