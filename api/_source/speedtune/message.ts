@@ -62,11 +62,17 @@ export interface Saisie { sorte: SorteSaisie; nom: string; index: number; valeur
 
 // La fenêtre de saisie (modale Discord) : un champ texte par monstre (cinq au
 // plus, la limite de Discord ; trois attaquants ici).
+// Un texte en tête de la fenêtre (Text Display, type 10) : ce qu'il faut
+// saisir, quand le titre (45 caractères) ne suffit pas à le dire.
+export interface TexteModale { type: 10; content: string }
+export interface RangeeChamp { type: 1; components: { type: 4; custom_id: string; label: string; style: 1; min_length: number; max_length: number; required: true; value?: string; placeholder?: string }[] }
 export interface Modale {
   custom_id: string;
   title: string;
-  components: { type: 1; components: { type: 4; custom_id: string; label: string; style: 1; min_length: number; max_length: number; required: true; value?: string; placeholder?: string }[] }[];
+  components: (TexteModale | RangeeChamp)[];
 }
+// Les champs d'une fenêtre, sans son texte d'en-tête.
+export const champsDeModale = (m: Modale): RangeeChamp[] => m.components.filter((c): c is RangeeChamp => c.type === 1);
 // Le champ d'une saisie du monstre à la place `index`.
 export const champSaisie = (sorte: SorteSaisie, index: number) => `${sorte}${index}`;
 
@@ -131,7 +137,8 @@ const TEXTES = {
     // fiche — jamais la VIT totale ni la VIT de combat, que le calcul déduit.
     questionRunes: (noms: string) => `**La capture ne montre pas les VIT.** Donne pour ${noms} la **VIT des runes** : le **+X** vert à côté de la VIT sur la fiche du monstre, hors combat (set Rapide compris). Pas la VIT totale : la VIT de base, le lead et la tour de siège sont ajoutés par le calcul.`,
     boutonRunes: (noms: string[]) => (noms.length === 1 ? `Saisir la VIT des runes de ${noms[0]}` : `Saisir la VIT des runes (${noms.join(', ')})`),
-    modaleRunes: 'VIT des runes (le +X de la fiche)',
+    modaleRunes: 'VIT des runes : le +X vert de la fiche',
+    enteteRunes: 'Saisis la **VIT des runes** de chaque monstre : le **+X vert** à côté de sa VIT, sur sa fiche hors combat (ex. 104 **+156** → saisis 156). **Pas la VIT totale** : la VIT de base, le lead et la tour de siège sont ajoutés par le calcul.',
     champRunes: (nom: string) => `VIT des runes de ${nom} (+X)`,
     aideRunes: 'Le +X vert de sa fiche, ex. 156 — pas la VIT totale',
     runesInvalide: 'La VIT des runes est le +X vert de la fiche : un nombre de 0 à 300, pas la VIT totale.',
@@ -190,7 +197,8 @@ const TEXTES = {
     boutonVit: (noms: string[]) => (noms.length === 1 ? `Enter ${noms[0]}'s SPD` : `Enter the SPD (${noms.join(', ')})`),
     questionRunes: (noms: string) => `**The screenshot does not show the SPD.** For ${noms}, enter the **rune SPD**: the green **+X** next to SPD on the monster's stats, outside combat (Swift set included). Not the total SPD: base SPD, lead and siege tower are added by the computation.`,
     boutonRunes: (noms: string[]) => (noms.length === 1 ? `Enter ${noms[0]}'s rune SPD` : `Enter the rune SPD (${noms.join(', ')})`),
-    modaleRunes: 'Rune SPD (the +X on the stats)',
+    modaleRunes: 'Rune SPD: the green +X on the stats',
+    enteteRunes: 'Enter each monster’s **rune SPD**: the **green +X** next to its SPD, on its stats outside combat (e.g. 104 **+156** → enter 156). **Not the total SPD**: base SPD, lead and siege tower are added by the computation.',
     champRunes: (nom: string) => `${nom}'s rune SPD (+X)`,
     aideRunes: 'The green +X on their stats, e.g. 156 — not the total SPD',
     runesInvalide: 'Rune SPD is the green +X on the stats: a number from 0 to 300, not the total SPD.',
@@ -251,10 +259,13 @@ export const rangeeSaisie = (langue: Langue, boutons: BoutonSaisie[]): Rangee =>
 // fenêtre prend le titre de la sorte de ses champs.
 export function modaleSaisie(langue: Langue, champs: Saisie[], customId: string): Modale {
   const t = TEXTES[langue];
+  const runes = champs.length > 0 && champs.every((c) => c.sorte === 'runes');
   return {
     custom_id: customId,
-    title: champs[0]?.sorte === 'arte' ? t.modaleArte : champs.every((c) => c.sorte === 'runes') ? t.modaleRunes : t.modaleVit,
-    components: champs.map((c) => ({
+    title: champs[0]?.sorte === 'arte' ? t.modaleArte : runes ? t.modaleRunes : t.modaleVit,
+    // ⚠️ La VIT des runes en tête, en toutes lettres : c'est LA confusion à
+    // éviter (le joueur taperait sa VIT totale, celle qu'il voit en premier).
+    components: [...(runes ? [{ type: 10 as const, content: t.enteteRunes }] : []), ...champs.map((c): RangeeChamp => ({
       type: 1,
       components: [{
         type: 4, custom_id: champSaisie(c.sorte, c.index), style: 1, min_length: 1, max_length: c.sorte === 'arte' ? 2 : 3, required: true,
@@ -262,7 +273,7 @@ export function modaleSaisie(langue: Langue, champs: Saisie[], customId: string)
         placeholder: c.sorte === 'vit' ? t.aideVit : c.sorte === 'runes' ? t.aideRunes : t.aideArte,
         ...(c.valeur != null ? { value: String(c.valeur) } : {}),
       }],
-    })),
+    }))],
   };
 }
 

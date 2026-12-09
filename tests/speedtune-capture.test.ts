@@ -21,7 +21,7 @@ import { HAUTEUR_CHIFFRE_MIN, lireNombre, scoresParSynthese, type Gabarits } fro
 import { hypothesesVit, lireEcranPreparation } from '../src/lib/capture/ecranPreparation';
 import { analyserEquipe, runesAuPire } from '../api/_source/speedtune/analyse';
 import { adresseEnPng, creerInteractions, etatDeLecture, repondre, signatureValide, valeurChamp, type Ressources } from '../api/_source/speedtune/interactions';
-import { embedErreur, ICONE_APP, LIEN_OUTIL, langueDe, type Bouton, type Embed, type Menu, type Modale, type Rangee } from '../api/_source/speedtune/message';
+import { champsDeModale, embedErreur, ICONE_APP, LIEN_OUTIL, langueDe, type Bouton, type Embed, type Menu, type Modale, type Rangee } from '../api/_source/speedtune/message';
 import { decoderEtat, encoderEtat, LONGUEUR_MAX, VIT_INCONNUE, type Etat } from '../api/_source/speedtune/etat';
 import { creerEmojis } from '../api/_source/speedtune/emojis';
 import gabaritsJson from '../src/lib/capture/chiffres-gabarits.json';
@@ -718,7 +718,7 @@ export async function testSpeedtuneInteractions() {
   const clicArte = { type: 3, token: 'C', locale: 'fr', member: { user: { id: '111' } }, data: { custom_id: boutonsDe(apresUn)[0].custom_id, component_type: 2 } };
   const fenetre = (await (await envoyer(clicArte)).json()) as { type: number; data: Modale };
   egal([fenetre.type, fenetre.data.title], [9, 'Effet aug. VIT des artéfacts'], 'le bouton ouvre la fenêtre de l\'Effet aug. VIT');
-  egal(fenetre.data.components.map((r) => [r.components[0].custom_id, r.components[0].label, r.components[0].value]),
+  egal(champsDeModale(fenetre.data).map((r) => [r.components[0].custom_id, r.components[0].label, r.components[0].value]),
     [['arte0', 'Effet aug. VIT de Susano (%)', undefined], ['arte1', 'Effet aug. VIT de Chilling (%)', undefined], ['arte2', 'Effet aug. VIT de Tarq (%)', undefined]],
     'un champ par monstre buffé, nommé comme dans le jeu');
   const soumettreArte = (champs: Record<string, string>) => ({
@@ -803,7 +803,8 @@ export async function testSpeedtuneInteractions() {
   const clic = (customId: string, qui = '111') => ({ type: 3, token: 'B', locale: 'fr', member: { user: { id: qui } }, data: { custom_id: customId, component_type: 2 } });
   const modale = (await (await envoyer(clic(boutons[0].custom_id))).json()) as { type: number; data: Modale };
   egal([modale.type, modale.data.title], [9, 'VIT de combat'], 'le bouton ouvre la fenêtre de saisie');
-  egal(modale.data.components.map((r) => [r.components[0].custom_id, r.components[0].label, r.components[0].value]),
+  ok(modale.data.components.every((c) => c.type === 1), 'une VIT de combat mal lue : pas de texte d\'en-tête, les champs seuls');
+  egal(champsDeModale(modale.data).map((r) => [r.components[0].custom_id, r.components[0].label, r.components[0].value]),
     [['vit1', 'VIT de combat de Chilling', '349'], ['vit2', 'VIT de combat de Tarq', undefined]], 'un champ par monstre mal lu, qui demande la VIT de combat : prérempli de la lecture probable, vide sans elle');
   egal(((await (await envoyer(clic(boutons[0].custom_id, '222'))).json()) as { type: number }).type, 4, 'un autre que l\'auteur : message privé, pas de modale');
 
@@ -961,13 +962,18 @@ export async function testSpeedtuneSansVit() {
   egal(bouton.label, 'Saisir la VIT des runes (Susano, Chilling, Tarq)', 'un bouton pour les trois');
 
   const fenetre = await envoyer({ type: 3, token: 'B', locale: 'fr', member: { user: { id: '111' } }, data: { custom_id: bouton.custom_id, component_type: 2 } });
-  egal([fenetre.type, fenetre.data.title], [9, 'VIT des runes (le +X de la fiche)'], 'la fenêtre dit quelle VIT');
-  egal(fenetre.data.components.map((c) => [c.components[0].custom_id, c.components[0].label, c.components[0].placeholder, c.components[0].value]), [
+  egal([fenetre.type, fenetre.data.title], [9, 'VIT des runes : le +X vert de la fiche'], 'le titre de la fenêtre dit quelle VIT');
+  const entete = fenetre.data.components[0];
+  ok(entete.type === 10 && entete.content.startsWith('Saisis la **VIT des runes** de chaque monstre : le **+X vert** à côté de sa VIT')
+    && entete.content.includes('104 **+156** → saisis 156') && entete.content.includes('**Pas la VIT totale**'),
+  'en tête de la fenêtre, avant les champs : la VIT des runes, le +X de la fiche, un exemple, et pas la VIT totale');
+  ok(fenetre.data.title.length <= 45 && entete.type === 10 && entete.content.length <= 4000, 'titre et texte dans les limites de Discord');
+  egal(champsDeModale(fenetre.data).map((c) => [c.components[0].custom_id, c.components[0].label, c.components[0].placeholder, c.components[0].value]), [
     ['runes0', 'VIT des runes de Susano (+X)', 'Le +X vert de sa fiche, ex. 156 — pas la VIT totale', undefined],
     ['runes1', 'VIT des runes de Chilling (+X)', 'Le +X vert de sa fiche, ex. 156 — pas la VIT totale', undefined],
     ['runes2', 'VIT des runes de Tarq (+X)', 'Le +X vert de sa fiche, ex. 156 — pas la VIT totale', undefined],
   ], 'un champ par monstre, vide, qui dit où lire la valeur');
-  ok(fenetre.data.components.every((c) => c.components[0].label.length <= 45), 'libellés dans la limite de Discord');
+  ok(champsDeModale(fenetre.data).every((c) => c.components[0].label.length <= 45), 'libellés dans la limite de Discord');
 
   const soumettre = (champs: Record<string, string>) => ({
     type: 5, token: 'M', locale: 'fr', member: { user: { id: '111' } },

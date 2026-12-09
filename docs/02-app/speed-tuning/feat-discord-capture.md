@@ -114,13 +114,18 @@ question** pour chacun de ses monstres. ⚠️ **Ce qui se demande est la VIT de
 RUNES** — le **+X vert** à côté de la VIT sur la fiche du monstre, hors combat
 (set Rapide compris) — **jamais la VIT totale ni la VIT de combat** : le joueur
 la lit telle quelle, sans calcul, et c'est la seule qu'il trouve facilement
-hors combat. Le texte de la question, le libellé de chaque champ (« VIT des
-runes de … (+X) ») et son exemple (« Le +X vert de sa fiche, ex. 156 — pas la
-VIT totale ») le répètent.
+hors combat. Le texte de la question, le titre de la fenêtre, son en-tête,
+le libellé de chaque champ (« VIT des runes de … (+X) ») et son exemple (« Le
++X vert de sa fiche, ex. 156 — pas la VIT totale ») le répètent.
 
-- Un bouton, **« Saisir la VIT des runes (… , …) »**, ouvre une fenêtre, un
-  champ vide par monstre (rien à proposer). Un « + » devant le nombre est
-  accepté.
+- Un bouton, **« Saisir la VIT des runes (… , …) »**, ouvre une fenêtre
+  titrée « VIT des runes : le +X vert de la fiche ». ⚠️ **En tête, avant les
+  champs, un texte le dit en toutes lettres** (composant Text Display, type 10
+  — le titre est limité à 45 caractères) : le +X vert à côté de la VIT sur la
+  fiche, un exemple (« 104 **+156** → saisis 156 »), et **pas la VIT totale**,
+  celle que le joueur voit en premier. Puis un champ vide par monstre (rien à
+  proposer). Un « + » devant le nombre est accepté. Les autres fenêtres (VIT
+  mal lue, Effet aug. VIT) n'ont pas d'en-tête.
 - ⚠️ **Au-delà de 300, refusé** (message que seul l'auteur voit) : c'est une
   VIT totale tapée par erreur — aucun runage n'y arrive (42 de principale,
   des sous-stats meulées, le set Rapide : 260 environ). `RUNES_SAISIE_MAX`
@@ -509,7 +514,7 @@ puis défense, un écran complet lu de même avec ou sans l'option.
 au-delà de 300 refusé), la VIT de combat déduite des runes (même ordre et
 mêmes VIT à viser qu'une capture qui les aurait montrées), puis la route :
 question qui demande la VIT des runes et pas la VIT totale, un bouton, une
-fenêtre aux champs vides qui disent où lire la valeur, VIT totale refusée en
+fenêtre dont le titre et l'en-tête disent de saisir le +X de la fiche et pas la VIT totale, aux champs vides, VIT totale refusée en
 privé, « +156 » accepté, les questions habituelles (cumuls, Effet aug. VIT),
 et le résultat qui dit d'où viennent ses VIT.
 [tests/capture-counter.test.ts](../../../tests/capture-counter.test.ts) : la
