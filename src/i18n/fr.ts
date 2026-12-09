@@ -1829,6 +1829,9 @@ export const fr = {
     faisableAide: (n: number) => `Ne garder que les runes applicables avec tes ${n} meules et gemmes en réserve`,
     reserveImmemoriaux: 'Ta réserve ne contient que des immémoriaux, que le filtre voisin met de côté',
     choisirGrades: 'Choisir les grades de meules et gemmes',
+    gainReserve: 'Gain calculé avec ma réserve',
+    gainReserveAide:
+      'Calculer le potentiel et le gain avec les meules et gemmes que tu as maintenant, et non au max du grade',
     sansReserve: 'Aucune meule ni gemme dans les données chargées — réimporte ton compte',
     sansImmemoriaux: 'Sans les immémoriaux',
     sansImmemoriauxAide:
@@ -1878,6 +1881,8 @@ export const fr = {
       ' du plan est en réserve — en légendaire, une héroïque compte si elle améliore la rune. Le potentiel et le plan ne changent pas : la réserve ne décide que des runes gardées.',
     aideGrades:
       'Ses cases choisissent les meules et gemmes à utiliser, héroïques et/ou légendaires ; une seule cochée décide aussi du potentiel retenu.',
+    aideGainReserve:
+      '« Gain calculé avec ma réserve » base alors le potentiel sur ce que tu as maintenant : une stat sans meule en réserve n’est pas meulée, seule une gemme en réserve est posée, et une héroïque compte à sa valeur héroïque.',
     aideSansImmemoriaux: ': la même chose, sans toucher à tes gemmes et meules immémoriales.',
     aideUtilisees:
       ": seulement les runes posées sur un monstre d'un deck enregistré ou d'un preset RTA, selon les périmètres cochés.",
@@ -1888,6 +1893,7 @@ export const fr = {
       horsAntiques: ' · hors antiques',
       antiquesSeules: ' · antiques seules',
       faisables: ' · faisables avec ma réserve',
+      gainReserve: ' · gain calculé avec ma réserve',
       aucunGrade: 'aucun grade',
       sansImmemoriaux: ' · sans immémoriaux',
       utilisees: ' · utilisées',

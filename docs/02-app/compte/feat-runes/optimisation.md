@@ -181,14 +181,15 @@ même violet que le plan ci-dessous (voir
   de réserve et ses grades, **« Sans les immémoriaux »**, **« Runes utilisées »**,
   **« Marqueurs »** et **les runes exclues**.
 
-#### ⚠️ Le panneau « Options » (mobile) ne prend que huit contrôles
+#### ⚠️ Le panneau « Options » (mobile) ne prend que sept contrôles
 
 Comme la Liste, l'Optimisation gagne le bouton « Options » de la barre de nav sur
 téléphone (`pageAPanneau` dans [App.tsx](src/App.tsx) — les vues qui étalent une
 **grille de tuiles** y ont droit, pas le résumé ni les courbes). Mais **seuls
 sept** contrôles y descendent : **palier**, **« Autoriser un regemme
-différent »**, **filtre antique**, **« Faisable avec ma réserve »**, **« Sans
-les immémoriaux »**, **« Runes utilisées »** et **« Marqueurs »**. **Sets,
+différent »**, **filtre antique**, **« Faisable avec ma réserve »** (ses
+grades et « Gain calculé avec ma réserve » compris), **« Sans les
+immémoriaux »**, **« Runes utilisées »** et **« Marqueurs »**. **Sets,
 slot, tri et l'aide restent dans la page**, à tous les formats.
 
 ⚠️ **« Gemme + meule / Meule seule » est en TÊTE DE LA PAGE au téléphone**,
@@ -232,7 +233,7 @@ rangée d'options (`modeControl`, écrit une fois, posé aux deux endroits).
   son tiers (que `whitespace-nowrap` interdit de couper) ; `AncientFilter`
   active donc `dense` dès `size="lg"` (texte réduit, retour à la ligne autorisé),
   voir [AncientFilter](src/components/account/AncientFilter.tsx).
-- ⚠️ Au **bureau**, les huit sont visibles dans la rangée de filtres. Le
+- ⚠️ Au **bureau**, les huit (mode compris) sont visibles dans la rangée de filtres. Le
   panneau n'existe que sous `lg`.
 
 ### Runes exclues — écarter une rune à la main
@@ -295,6 +296,9 @@ même rendu, un seul endroit où ils pourraient diverger.
 - **Inactives filtre éteint** : chevron désactivé au bureau, cases grisées dans
   le panneau. Elles n'auraient aucun effet.
 - Le filtre allumé avec tout coché ne retire rien : c'est le défaut.
+- **Une case de réglage** (`option`) peut suivre les choix, sous un filet :
+  elle change ce que le filtre calcule, pas ce qu'il garde. Seul « Faisable
+  avec ma réserve » en a une, « Gain calculé avec ma réserve ».
 
 ### « Marqueurs » — le filtre des marqueurs posés en jeu
 
@@ -409,15 +413,15 @@ du compte.
 héroïque, potentiel légendaire, les deux gains et le tri restent là. En faire une
 vue séparée obligerait à tout y réimplémenter.
 
-⚠️ **La réserve ne change PAS le calcul, elle choisit les runes.** Potentiels,
-gains, gemme proposée et plan sont ceux d'une réserve sans limite, au max de
-leur grade, filtre allumé ou non ; la réserve ne décide que des runes gardées
-(`planFaisable` et `etatsReserve` dans [crafts.ts](src/lib/crafts.ts)). Un plan
-taillé à la réserve — une stat dont le consommable manque n'était pas poussée,
-une gemme absente remplacée par une autre — changeait le chiffre et la gemme
-selon le sac : la tuile annonçait un potentiel qui n'était plus celui de la
-rune, et le plan ouvert n'était pas celui qu'on viserait. Verrouillé par le test
-`testPlanFaisable`.
+⚠️ **Par défaut, la réserve ne change PAS le calcul, elle choisit les runes.**
+Potentiels, gains, gemme proposée et plan sont ceux d'une réserve sans limite,
+au max de leur grade, filtre allumé ou non ; la réserve ne décide que des runes
+gardées (`planFaisable` et `etatsReserve` dans [crafts.ts](src/lib/crafts.ts)).
+Un plan taillé à la réserve **sans qu'on le demande** changeait le chiffre et
+la gemme selon le sac : la tuile annonçait un potentiel qui n'était plus celui
+de la rune, et le plan ouvert n'était pas celui qu'on viserait. Verrouillé par
+le test `testPlanFaisable`. Le calcul borné au sac existe, mais **sur demande** :
+la case « Gain calculé avec ma réserve », ci-dessous.
 
 - ⚠️ **Une ligne suffit.** Une Swift dont la meule VIT manque reste dans la liste
   si une autre de ses meules est en réserve : son plan reste entier, la ligne VIT
@@ -471,7 +475,8 @@ et c'est le sujet des onglets Meules et Gemmes.
 
 Un filtre à cases (voir « Filtres à cases ») : deux cases, **Héroïque** et
 **Légendaire** (les mots du jeu), **cochées par défaut** — le comportement
-d'avant les cases. Elles choisissent les consommables dont se servir, **meules
+d'avant les cases —, puis, sous un filet, la case « Gain calculé avec ma
+réserve », **décochée** (voir plus bas). Elles choisissent les consommables dont se servir, **meules
 ET gemmes**, chacune suivie de leur nombre dans la réserve (immémoriaux mis de
 côté s'il y a lieu). État collant : `optim.gradesReserve`.
 
@@ -495,6 +500,53 @@ côté s'il y a lieu). État collant : `optim.gradesReserve`.
   réserve AVANT les grades —, sans quoi on ne pourrait plus recocher.
 - Le compteur nomme le grade dès qu'un seul est coché :
   « · faisables avec ma réserve (Héroïque) ».
+
+#### « Gain calculé avec ma réserve » — le calcul borné au sac
+
+Une **case à cocher dans le menu de « Faisable avec ma réserve »**, sous les
+grades et séparée d'eux par un filet : elle ne choisit pas ce que le filtre
+garde, elle change ce qu'il **calcule**. Au bureau, elle s'ouvre avec les
+grades par le chevron (`FlottantAuto`) ; au doigt, elle est sous eux, en
+permanence, dans le panneau « Options ». ⚠️ **Ici, et pas à côté du bouton**
+(choix du mainteneur, sur captures, après un bouton, un segmenté et une case
+dans la rangée) : c'est un réglage du filtre, il se range avec ceux du filtre.
+Gabarit : l'argument `option` de `FiltreACases`. L'infobulle vit sur
+l'enveloppe : la vraie case est `sr-only`. Deux questions, deux réponses :
+
+| Case | Question posée | Potentiel, gain, plan |
+|------|----------------|------------------------|
+| décochée (défaut) | « où peut aller cette rune, et puis-je commencer ce soir ? » | au max du grade, sac sans limite |
+| cochée | « que gagne-t-elle avec ce que j'ai **maintenant** ? » | bornés à la réserve |
+
+- **Calcul** : les mêmes `runePotential` et `runePlan`, avec des **plafonds**
+  à la place des tables du grade (`plafondsDeLaReserve` dans
+  [crafts.ts](src/lib/crafts.ts), `PlafondsReserve` dans
+  [runeOptim.ts](src/lib/runeOptim.ts)). Par stat, meules et gemmes à part :
+  - scénario **héroïque** : le max héroïque si un consommable héroïque ou mieux
+    est en réserve, sinon rien ;
+  - scénario **légendaire** : le max légendaire si un légendaire est en
+    réserve, sinon le max **héroïque** si un héroïque l'est — la même lecture
+    que le marquage violet du plan —, sinon rien.
+  - Une stat sans meule en réserve n'est pas meulée ; seule une gemme en
+    réserve est posée, et la ligne gemmée reçoit derrière la meule en réserve
+    de sa nouvelle stat, ou aucune.
+  - Les règles de disponibilité restent celles de `ownsCraft` (set de la rune
+    ou immémorial, antique et normal étanches), et les grades cochés comme
+    « Sans les immémoriaux » s'appliquent toujours en amont.
+- ⚠️ **Jamais à la baisse** : les plafonds imposent `noDowngrade`. Une meule
+  héroïque en réserve ne reprend pas une meule légendaire déjà posée.
+- ⚠️ **Rune par rune, sans réserver le stock**, comme le filtre : deux runes
+  qui réclament l'unique meule VIT du sac comptent toutes deux son gain.
+- **Tout suit** : tuiles, tri, palier (et sa reconversion de mesure), plan
+  ouvert au clic — le plan reçoit les plafonds de la ligne (`OptimRow.plafonds`)
+  pour chiffrer la même chose que la tuile. Les runes gardées ne changent pas :
+  un plan borné qui apporte quelque chose est faisable par construction.
+- **Filtre allumé seulement**, comme les grades : filtre éteint, la case est
+  grisée (chevron désactivé au bureau) et le calcul reste sans limite.
+  Décochée par défaut, mémorisée (`optim.gainReserve`).
+- Le compteur ajoute « · gain calculé avec ma réserve » quand elle est cochée.
+- Tests : `testGainAvecReserve` (calcul), `testRenduRunesGainAvecReserve` et
+  `testRenduRunesPlanGainAvecReserve` (écran et plan).
 
 #### « Sans les immémoriaux » — garder la pièce rare de côté
 
