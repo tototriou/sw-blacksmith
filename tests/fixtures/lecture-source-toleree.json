@@ -364,6 +364,20 @@
     },
     {
       "fichier": "tests/banc/ecrans.ts",
+      "cible": "src/components/FiltresAvances",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Motif de sélection de l’écran Bestiaire, dont les paramètres avancés vivent dans ce composant ; aucune lecture de source."
+    },
+    {
+      "fichier": "tests/banc/ecrans.ts",
+      "cible": "src/lib/filtresBestiaire",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Motif de sélection de l’écran Bestiaire, dont les paramètres avancés se calculent ici ; aucune lecture de source."
+    },
+    {
+      "fichier": "tests/banc/ecrans.ts",
       "cible": "src/lib/monsterSections",
       "occurrences": 1,
       "statut": "exception",

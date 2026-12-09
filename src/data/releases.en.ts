@@ -15,6 +15,7 @@ export const RELEASES_EN: Release[] = [
     changes: [
       { kind: 'feat', scope: 'My account', text: 'My box: the whole box without pages, scroll-only nat5 Light/Dark, nat5, nat4 Light/Dark, nat4, then the rest.' },
       { kind: 'feat', scope: 'Bestiary', text: 'Monsters as portraits, more of them on screen.' },
+      { kind: 'feat', scope: 'Bestiary', text: 'Advanced settings: “Playable only” and “Awakened forms” move there, with filters by leader skill, base stats, skill effects and skill details (damage proportional to MAX HP, to the target’s…, AoE, passive, effect on critical hit).' },
     ],
   },
   {

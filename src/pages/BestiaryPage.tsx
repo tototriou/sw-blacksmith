@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
 // Le grimoire de l'entrée « Bestiaire » de la nav.
 import { IconeBestiaire } from '../components/IconesAtelier';
@@ -7,6 +7,9 @@ import MobileSheet from '../ui/MobileSheet';
 import Champ from '../ui/Champ';
 import FilterBar, { TriInterne } from '../components/FilterBar';
 import MonsterGrid, { type EntreeGrille } from '../components/MonsterGrid';
+import { BoutonFiltresAvances, PanneauFiltresAvances, type EtatIndex } from '../components/FiltresAvances';
+import { FILTRES_AVANCES_VIDES, demandeIndex, filtrerAvances, type FiltresAvances } from '../lib/filtresBestiaire';
+import { chargerIndexCompetences, type IndexCompetences } from '../lib/indexCompetences';
 import { nomElement } from '../i18n/jeu';
 import MonsterDetailDialog from '../components/MonsterDetailDialog';
 import Pager from '../components/account/Pager';
@@ -15,7 +18,6 @@ import { LoadState } from '../hooks/useMonsters';
 import { useLangue, useTraduction } from '../hooks/useLangue';
 import { formatNombre } from '../i18n/format';
 import {
-  FiltresFormes,
   autreForme,
   filtrerFormesBestiaire,
   jumeauDeCollab,
@@ -50,12 +52,6 @@ export default function BestiaryPage({ monsters, menuOuvert, onFermerMenu }: Pro
     () => new Set(ELEMENTS.map((el) => el.key))
   );
   const [activeStars, setActiveStars] = useState<Set<number>>(() => new Set(STAR_OPTIONS));
-  // Cochés par défaut : formes de boss, anciens doublons et non éveillées ne
-  // s'affichent qu'à la demande.
-  const [filtresFormes, setFiltresFormes] = useState<FiltresFormes>({
-    jouablesSeulement: true,
-    eveilleesSeulement: true,
-  });
   const [sortMode, setSortMode] = useState('stars_desc');
   // Fiche ouverte — état local, non persisté : rouvrir la page sur une fiche
   // consultée la veille serait déroutant.
@@ -63,6 +59,32 @@ export default function BestiaryPage({ monsters, menuOuvert, onFermerMenu }: Pro
   const [page, setPage] = useState(0);
   // Ancre pour revenir en tête de liste au changement de page depuis le bas.
   const listeRef = useRef<HTMLDivElement>(null);
+
+  // Les filtres AVANCÉS, dans un panneau qui se déroule sous son bouton.
+  const [filtresAvances, setFiltresAvances] = useState<FiltresAvances>(FILTRES_AVANCES_VIDES);
+  const [avancesOuvert, setAvancesOuvert] = useState(false);
+  const idPanneau = useId();
+  // ⚠️ L'index des compétences ne se charge qu'À LA DEMANDE : à l'ouverture du
+  // panneau, ou dès qu'un filtre de compétence est actif. Le bestiaire seul ne
+  // le télécharge jamais.
+  const [index, setIndex] = useState<IndexCompetences | null>(null);
+  const [etatIndex, setEtatIndex] = useState<EtatIndex>('attente');
+  const indexVoulu = avancesOuvert || demandeIndex(filtresAvances);
+  useEffect(() => {
+    if (!indexVoulu || etatIndex === 'chargement' || etatIndex === 'pret') return;
+    let vivant = true;
+    setEtatIndex('chargement');
+    chargerIndexCompetences().then((i) => {
+      if (!vivant) return;
+      setIndex(i);
+      setEtatIndex(i ? 'pret' : 'indisponible');
+    });
+    return () => {
+      vivant = false;
+    };
+    // `etatIndex` exclu : le passage à « chargement » relancerait l'effet.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [indexVoulu]);
 
   function toggleElement(k: ElementKey) {
     setActiveElements((prev) => {
@@ -78,10 +100,6 @@ export default function BestiaryPage({ monsters, menuOuvert, onFermerMenu }: Pro
       next.has(n) ? next.delete(n) : next.add(n);
       return next;
     });
-  }
-
-  function basculerFiltreForme(k: keyof FiltresFormes) {
-    setFiltresFormes((prev) => ({ ...prev, [k]: !prev[k] }));
   }
 
   // Monstres retenus, triés, **avant découpage en pages**.
@@ -100,10 +118,11 @@ export default function BestiaryPage({ monsters, menuOuvert, onFermerMenu }: Pro
     // une carte : deux entrées laisseraient croire à deux monstres distincts.
     // ⚠️ Les filtres de formes passent APRÈS ces déduplications : la forme
     // transformée n'est pas obtenable, et la carte gardée doit rester la même
-    // que les filtres soient cochés ou non.
+    // que les filtres soient cochés ou non. Ils vivent dans les paramètres
+    // avancés, mais passent ICI, avant la recherche.
     const filtered = filtrerFormesBestiaire(
       sansDoublonDeCollab(sansDoublonDeTransformation(monsters)),
-      filtresFormes
+      filtresAvances
     ).filter((m) => {
       // La recherche porte sur les DEUX noms : la carte s'intitule « Satoru
       // Gojo, Werner », chercher « Werner » doit la trouver.
@@ -118,10 +137,14 @@ export default function BestiaryPage({ monsters, menuOuvert, onFermerMenu }: Pro
       if (m.stars !== null && !activeStars.has(m.stars)) return false;
       return true;
     });
+    // ⚠️ `null` tant que l'index manque à un filtre de compétence : l'écran dit
+    // « chargement », jamais « aucun monstre ».
+    const avances = filtrerAvances(filtered, filtresAvances, index, monsters);
+    if (!avances) return null;
 
     const byElement = new Map<ElementKey, Monster[]>();
     for (const el of ELEMENTS) byElement.set(el.key, []);
-    for (const m of filtered) byElement.get(m.element)?.push(m);
+    for (const m of avances) byElement.get(m.element)?.push(m);
 
     for (const [, list] of byElement) {
       if (sortMode === 'stars_desc') {
@@ -134,9 +157,10 @@ export default function BestiaryPage({ monsters, menuOuvert, onFermerMenu }: Pro
     }
     // Aplati dans l'ordre des éléments : la suite qu'on paginera.
     return ELEMENTS.flatMap((el) => byElement.get(el.key) ?? []);
-  }, [monsters, query, activeElements, activeStars, filtresFormes, sortMode]);
+  }, [monsters, query, activeElements, activeStars, sortMode, filtresAvances, index]);
 
-  const totalShown = retenus.length;
+  const enAttente = retenus === null;
+  const totalShown = retenus?.length ?? 0;
   // Total de RÉFÉRENCE : après déduplication des formes transformables. Sans
   // ça, le compteur annoncerait « 240 sur 3000 » alors que la base n'en montre
   // que ~2 940 — un écart qu'on ne saurait pas expliquer.
@@ -154,7 +178,7 @@ export default function BestiaryPage({ monsters, menuOuvert, onFermerMenu }: Pro
   // partiel, ou absent d'une page.
   const grouped = useMemo(() => {
     const debut = safePage * PAGE;
-    const tranche = retenus.slice(debut, debut + PAGE);
+    const tranche = (retenus ?? []).slice(debut, debut + PAGE);
     const byElement = new Map<ElementKey, EntreeGrille[]>();
     for (const el of ELEMENTS) byElement.set(el.key, []);
     for (const m of tranche) byElement.get(m.element)?.push({ monster: m });
@@ -164,7 +188,7 @@ export default function BestiaryPage({ monsters, menuOuvert, onFermerMenu }: Pro
   // ⚠️ Retour à la première page dès que le RÉSULTAT change : rester en page 12
   // après avoir tapé une recherche qui n'en rend que deux laisserait un écran
   // vide, qu'on lirait comme « aucun résultat ».
-  useEffect(() => setPage(0), [query, activeElements, activeStars, filtresFormes, sortMode]);
+  useEffect(() => setPage(0), [query, activeElements, activeStars, sortMode, filtresAvances]);
 
   return (
     <div>
@@ -198,19 +222,25 @@ export default function BestiaryPage({ monsters, menuOuvert, onFermerMenu }: Pro
           placeholder={t.rechercher}
           classNameConteneur="hidden lg:block lg:w-72"
         />
+        {/* ⚠️ Les filtres AVANCÉS ferment la ligne : leur panneau se déroule
+            SOUS elle, le bouton ne bouge pas, la grille descend. */}
         <div className="hidden lg:block">
-          <FilterBar
-            activeElements={activeElements}
-            toggleElement={toggleElement}
-            activeStars={activeStars}
-            toggleStar={toggleStar}
-            filtresFormes={filtresFormes}
-            basculerFiltreForme={basculerFiltreForme}
-            sortMode={sortMode}
-            setSortMode={setSortMode}
-            avecTri={false}
-            className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2"
-          />
+          <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
+            <FilterBar
+              activeElements={activeElements}
+              toggleElement={toggleElement}
+              activeStars={activeStars}
+              toggleStar={toggleStar}
+              sortMode={sortMode}
+              setSortMode={setSortMode}
+              avecTri={false}
+              className="contents"
+            />
+            <BoutonFiltresAvances filtres={filtresAvances} ouvert={avancesOuvert} onBascule={() => setAvancesOuvert((v) => !v)} controle={`${idPanneau}-bureau`} />
+          </div>
+          {avancesOuvert && (
+            <PanneauFiltresAvances id={`${idPanneau}-bureau`} filtres={filtresAvances} onChange={setFiltresAvances} index={index} etatIndex={etatIndex} disposition="bureau" />
+          )}
         </div>
       </div>
 
@@ -220,11 +250,17 @@ export default function BestiaryPage({ monsters, menuOuvert, onFermerMenu }: Pro
           toggleElement={toggleElement}
           activeStars={activeStars}
           toggleStar={toggleStar}
-          filtresFormes={filtresFormes}
-          basculerFiltreForme={basculerFiltreForme}
           sortMode={sortMode}
           setSortMode={setSortMode}
         />
+        {/* Au doigt, sa propre mise en page : une colonne pleine largeur, dans
+            le tiroir, sous le même bouton. */}
+        <div className="mt-4">
+          <BoutonFiltresAvances filtres={filtresAvances} ouvert={avancesOuvert} onBascule={() => setAvancesOuvert((v) => !v)} controle={`${idPanneau}-telephone`} />
+        </div>
+        {avancesOuvert && (
+          <PanneauFiltresAvances id={`${idPanneau}-telephone`} filtres={filtresAvances} onChange={setFiltresAvances} index={index} etatIndex={etatIndex} disposition="telephone" />
+        )}
       </MobileSheet>
 
       {/* Compteur + pagination en TÊTE : sur une page de 240 tuiles, renvoyer en
@@ -257,7 +293,8 @@ export default function BestiaryPage({ monsters, menuOuvert, onFermerMenu }: Pro
       {totalShown === 0 ? (
         <div className="text-center py-16 text-ink-dim">
           <IconeBestiaire className="mx-auto mb-3 opacity-40" />
-          {t.aucun}
+          {/* ⚠️ Un filtre de compétence attend l'index : ce n'est pas « aucun ». */}
+          {enAttente ? (etatIndex === 'indisponible' ? t.avances.indisponible : t.avances.chargement) : t.aucun}
         </div>
       ) : (
         ELEMENTS.map((el) => (

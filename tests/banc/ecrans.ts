@@ -1056,6 +1056,8 @@ export const ECRANS: Ecran[] = [
     'src/components/SearchBar',
     'src/components/MonsterDetailDialog',
     'src/components/MonsterCard',
+    'src/components/FiltresAvances',
+    'src/lib/filtresBestiaire',
     'src/components/account/Pager',
   ]),
   ouverture('mecaniques', 'Mécaniques', '#/mecaniques', ['src/pages/MechanicsPage']),

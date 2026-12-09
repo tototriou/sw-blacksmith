@@ -30,8 +30,35 @@ n'en cocher **aucune** revient à **ne rien vouloir voir**.
   (étoiles à l'invocation, pas l'éveil).
   - ⚠️ Un monstre **sans grade naturel** (`stars === null`) échappe à ce filtre :
     aucune case ne peut le désigner, le masquer le rendrait introuvable.
-- **Formes** : deux pastilles indépendantes, **cochées par défaut**
-  (`filtrerFormesBestiaire`, [monsterForms.ts](src/lib/monsterForms.ts)).
+- **Tri interne** (au sein de chaque groupe d'élément) :
+  - `stars_desc` (défaut) : étoiles ↓ puis nom
+  - `stars_asc` : étoiles ↑ puis nom
+  - `name_asc` : nom A→Z
+- ⚠️ **Contrôles de la librairie** : `Pastille`
+  pour élément et étoiles, `Selecteur` pour le tri — les mêmes que « Ma box »
+  ([compte/](../compte/)) : le même filtre d'élément se présente pareil d'un
+  écran à l'autre.
+
+### Paramètres avancés — [FiltresAvances.tsx](src/components/FiltresAvances.tsx)
+
+Un bouton **« Paramètres avancés »** ferme la ligne des filtres et **déroule**
+son panneau sous elle : le bouton ne bouge pas, la grille descend. Il dit le
+nombre de choix qui s'écartent du défaut (« Paramètres avancés (3) ») ;
+« Réinitialiser » rétablit le défaut.
+
+⚠️ **Présenté comme la fenêtre « Chercher monstre » du jeu** : à la souris, une
+rangée par famille, l'intitulé à gauche et ses réglages à droite ; les effets
+en cases à cocher (case, icône, nom) dans des encarts. Au doigt, le même bouton
+et le même panneau vivent dans le tiroir « Filtrer le bestiaire », **en une
+colonne** : l'intitulé au-dessus, les effets sur deux colonnes (mise en page
+propre, pas celle du bureau tassée).
+
+Le calcul vit dans [filtresBestiaire.ts](src/lib/filtresBestiaire.ts). Cinq
+familles, **additives** ; hors des formes, un filtre vide ne filtre rien :
+
+- **Formes** : deux cases indépendantes, **cochées par défaut**
+  (`filtrerFormesBestiaire`, [monsterForms.ts](src/lib/monsterForms.ts)). La
+  première rangée du panneau.
   - **Jouables uniquement** : les formes qu'un joueur peut posséder
     (`obtainable` de SWARFARM, `estObtenable`). Relâchée, elle montre les
     formes de boss, les anciens doublons (Ifrit `17111` à `17115`) et les
@@ -46,16 +73,57 @@ n'en cocher **aucune** revient à **ne rien vouloir voir**.
   - ⚠️ Appliqués **après** les déduplications de transformation et de
     collaboration : la forme transformée n'est pas obtenable, et la carte
     gardée doit rester la même que les filtres soient cochés ou non.
-  - Le compteur dit donc, filtres par défaut, « N sur M » : M reste le total
-    de la base.
-- **Tri interne** (au sein de chaque groupe d'élément) :
-  - `stars_desc` (défaut) : étoiles ↓ puis nom
-  - `stars_asc` : étoiles ↑ puis nom
-  - `name_asc` : nom A→Z
-- ⚠️ **Contrôles de la librairie** : `Pastille`
-  pour élément et étoiles, `Selecteur` pour le tri — les mêmes que « Ma box »
-  ([compte/](../compte/)) : le même filtre d'élément se présente pareil d'un
-  écran à l'autre.
+  - Le compteur de la grille dit donc, filtres par défaut, « N sur M » : M
+    reste le total de la base.
+  - ⚠️ **Le défaut, c'est cochées** : le bouton ne compte une forme que
+    **décochée** (elle élargit la liste), et « Réinitialiser » la recoche.
+    Elles vivent dans le panneau, mais la page les applique **avant** la
+    recherche, comme avant ; `filtrerAvances` ne les lit pas.
+- **Lead** : la stat (PV, ATQ, DEF, VIT, Tx critiq., Dgts critiq., RES,
+  Précision), chacune avec l'**icône de leader skill** du jeu (`leadIconUrl`,
+  servie en local), et la zone (Général, Élément, Arène, Guilde, Donjon) du
+  leader skill — plusieurs choix d'une rangée valent « l'un d'eux ».
+  - Les zones, les stats de base et les détails des compétences restent en
+    texte : l'app n'a pas d'icône du jeu pour eux (celles de lead portent
+    « LEADER », et une seule icône de stat existe, la VIT).
+- **Stats de base** : un minimum et un maximum par stat (`NumberField`), sur
+  les valeurs de la fiche (`Monster.stats`). ⚠️ Une stat inconnue n'est écartée
+  que si une borne la vise.
+- **Effets des compétences** : la logique **Tous** (ET) ou **Au moins un**
+  (OU), puis trois familles.
+  - Chaque famille est un **encart de cases** (`Case`) : la case, l'**icône du
+    jeu** quand l'effet en a une, le nom du lexique (tronqué, entier au
+    survol). On reconnaît les effets comme sur un monstre en combat, et deux
+    effets au même nom s'y distinguent (« Marque » : Brand et Mark).
+  - **Effets bénéfiques**, **effets néfastes** : sur quatre colonnes à la
+    souris. **Autres effets** (sans icône dans les données) : la plus longue,
+    sur trois colonnes, défile dans son encart, comme en jeu.
+  - Pendant le chargement de l'index, chaque encart le dit à la place de ses
+    cases.
+- **Détails des compétences** : **« Dégâts proportionnels »**, puis trois
+  cases : attaque de zone, compétence passive, effet sur coup critique.
+  - Dégâts proportionnels : chaque grandeur des formules de l'app, **soi-même
+    et la cible distingués** — ATQ, DEF, VIT, PV max (soi-même), PV actuels,
+    % de PV restants, PV perdus, niveau, PV max (cible), % de PV restants
+    (cible), VIT (cible), VIT comparée à la cible, ennemis en vie, alliés en
+    vie, sacrifices accumulés. Plusieurs choix valent « l'un d'eux ». La liste
+    vient de l'index : une grandeur nouvelle y apparaît d'elle-même.
+
+Les deux dernières familles lisent l'**index des compétences**
+([feat-donnees-monstres.md](../transverse/feat-donnees-monstres.md#index-des-compétences-du-bestiaire)) :
+
+- ⚠️ **Chargé à la demande** : à l'ouverture du panneau, ou dès qu'un filtre de
+  compétence est actif — jamais pour le bestiaire seul. Pendant le chargement,
+  ces filtres sont désactivés avec leur raison, et la grille dit « Chargement
+  des compétences… », **jamais « aucun monstre »** ; un index indisponible le
+  dit aussi. Le lead et les stats restent utilisables.
+- ⚠️ **Un monstre transformable vaut pour ses DEUX formes** (Bellenus,
+  Alexandra…) : ses compétences diffèrent d'une forme à l'autre, on réunit
+  leurs profils. Sinon la carte disparaîtrait alors que son autre forme porte
+  l'effet cherché.
+- Un monstre sans fiche de compétences (monstre perso) est écarté par un filtre
+  de compétence : rien ne permet de dire qu'il le respecte.
+- Changer un filtre avancé ramène à la première page, comme les autres filtres.
 
 ### ⚠️ À la souris — en-tête et barre de « Ma box »
 

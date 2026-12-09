@@ -14,6 +14,7 @@
 
 import { jeuFr } from './jeu/fr';
 import type { Langue } from './langue';
+import type { CleProportion } from '../lib/indexCompetences';
 
 // « A », « A et B », « A, B et C ».
 const listeFr = (x: readonly string[]) => (x.length > 1 ? `${x.slice(0, -1).join(', ')} et ${x[x.length - 1]}` : x[0] ?? '');
@@ -407,6 +408,55 @@ export const fr = {
     triEtoilesDesc: 'Étoiles ↓ puis nom',
     triEtoilesAsc: 'Étoiles ↑ puis nom',
     triNom: 'Nom (A→Z)',
+    // Le panneau des filtres avancés (`FiltresAvances.tsx`).
+    avances: {
+      bouton: 'Paramètres avancés',
+      boutonActifs: (n: number) => `Paramètres avancés (${n})`,
+      lead: 'Lead',
+      leadStat: 'Stat',
+      leadZone: 'Zone',
+      stats: 'Stats de base',
+      borneMin: (stat: string) => `${stat} minimum`,
+      borneMax: (stat: string) => `${stat} maximum`,
+      min: 'min',
+      max: 'max',
+      effets: 'Effets des compétences',
+      logiqueEt: 'Tous',
+      logiqueOu: 'Au moins un',
+      logiqueEtAide: 'Le monstre porte tous les effets choisis',
+      logiqueOuAide: 'Le monstre porte au moins un des effets choisis',
+      bonus: 'Effets bénéfiques',
+      malus: 'Effets néfastes',
+      autres: 'Autres effets',
+      details: 'Détails des compétences',
+      proportionnels: 'Dégâts proportionnels',
+      // Ce à quoi les dégâts sont proportionnels : `PROPORTION_DU_JETON`.
+      proportions: {
+        atk: 'ATQ',
+        def: 'DEF',
+        spd: 'VIT',
+        pvMax: 'PV max (soi-même)',
+        pvActuels: 'PV actuels (soi-même)',
+        pvRestantsPct: '% de PV restants (soi-même)',
+        pvPerdus: 'PV perdus (soi-même)',
+        niveau: 'Niveau (soi-même)',
+        pvMaxCible: 'PV max (cible)',
+        pvRestantsPctCible: '% de PV restants (cible)',
+        spdCible: 'VIT (cible)',
+        spdRelative: 'VIT comparée à la cible',
+        ennemisEnVie: 'Ennemis en vie',
+        alliesEnVie: 'Alliés en vie',
+        alliesSurvivants: 'Alliés survivants',
+        reserveSacrifice: 'Sacrifices accumulés',
+        partageVie: 'PV partagés',
+      } satisfies Record<CleProportion, string>,
+      zone: 'Attaque de zone',
+      passif: 'Compétence passive',
+      surCritique: 'Effet sur coup critique',
+      reinitialiser: 'Réinitialiser',
+      chargement: 'Chargement des compétences…',
+      indisponible: 'Les compétences n’ont pas pu être chargées : leurs filtres sont indisponibles.',
+    },
   },
 
   // Les sections de la box (Mon compte), par rareté
