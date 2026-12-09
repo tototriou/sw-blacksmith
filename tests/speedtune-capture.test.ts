@@ -923,8 +923,8 @@ export async function testSpeedtuneSansVit() {
   // avec tour et lead avant d'arrondir. Un point de moins, ou rien.
   egal(combatsSelonRapide(equipe, 0, 140), { sans: attendu(susano, 140), avec: combatSpeed(susano.stats.speed, 140, lead, true) },
     'Susano : un point selon le set Rapide');
-  egal(combatsSelonRapide(equipe, 0, 140)!.sans - combatsSelonRapide(equipe, 0, 140)!.avec, 1, '… un point de moins en Rapide');
-  egal(combatsSelonRapide(equipe, 2, 170), null, 'Tarq : rien ne change, rien à demander');
+  egal(combatsSelonRapide(equipe, 0, 140).sans - combatsSelonRapide(equipe, 0, 140).avec, 1, '… un point de moins en Rapide');
+  egal(combatsSelonRapide(equipe, 2, 170).sans, combatsSelonRapide(equipe, 2, 170).avec, 'Tarq : rien ne change (il sera demandé quand même : une règle pour l\'équipe)');
   const enRapide = analyserEquipe(equipe.map((m, i) => ({ monster: m, combat: VIT_INCONNUE, runes: runes[i], swift: i === 0 })), donneesKit(equipe));
   egal(enRapide.lignes.find((l) => l.monster === susano)?.combat, combatSpeed(susano.stats.speed, 140, lead, true), 'en Rapide, la VIT de combat le compte');
   egal(enRapide.lignes.find((l) => l.monster === susano)?.runes, 140, '… et la fiche reste la VIT des runes saisie');
@@ -1000,22 +1000,26 @@ export async function testSpeedtuneSansVit() {
   const suite = dernier();
   ok((suite.embeds[0].description ?? '').includes('**Susano** +140 · **Chilling** +156 · **Tarq** +170'), 'les VIT des runes saisies, rappelées en « +X »');
   ok(!(suite.embeds[0].description ?? '').includes('ne montre pas les VIT'), 'plus de question sur les VIT');
-  // Le set Rapide, d'abord, pour qui il change la VIT de combat : Susano et
-  // Chilling, pas Tarq. Chaque option dit la VIT de combat qu'elle donne.
+  // Le set Rapide, d'abord : UN menu pour toute l'équipe, toujours — pas
+  // d'exception par monstre. Chaque option dit la VIT de combat qu'elle donne.
   const menus = () => dernier().components!.filter((rg) => rg.components[0].type === 3).map((rg) => rg.components[0] as Menu);
-  egal(menus().map((m) => m.placeholder), ['Susano : en set Rapide ?', 'Chilling : en set Rapide ?', 'Chilling : nombre de cumuls'],
-    'set Rapide demandé à Susano et Chilling seulement, avant les cumuls');
+  egal(menus().map((m) => m.placeholder), ['Lesquels sont en set Rapide ?', 'Chilling : nombre de cumuls'], 'un seul menu du set Rapide, avant les cumuls');
   const [sSans, sAvec] = [attendu(susano, 140), combatSpeed(susano.stats.speed, 140, lead, true)!];
-  egal(menus()[0].options.map((o) => [o.label, o.value, o.description]), [['Oui, en set Rapide', '1', `${sAvec} VIT de combat`], ['Non', '0', `${sSans} VIT de combat`]],
-    'oui / non, chacun avec sa VIT de combat');
-  ok((suite.embeds[0].description ?? '').includes(`**Susano** est-il en **set Rapide** ? Sa VIT de combat en dépend d'un point (l'arrondi du jeu) : ${sAvec} avec, ${sSans} sans.`),
-    'la question dit pourquoi elle est posée');
-  ok(!(suite.embeds[0].description ?? '').includes('**Tarq** est-il'), 'rien pour Tarq');
-  const choisir = async (m: Menu, v: string) => envoyer({ type: 3, token: 'C', locale: 'fr', member: { user: { id: '111' } }, data: { custom_id: m.custom_id, component_type: 3, values: [v] } });
-  egal((await choisir(menus()[0], '1')).type, 6, 'Susano : en Rapide');
-  egal(menus()[0].options.find((o) => o.default)?.value, '1', 'le choix fait reste affiché');
+  egal(menus()[0].options.map((o) => [o.label, o.value, o.description]), [
+    ['Susano', '0', `${sAvec} VIT de combat en Rapide (${sSans} sans)`],
+    ['Chilling', '1', `${combatSpeed(chilling.stats.speed, 156, lead, true)} VIT de combat en Rapide (${attendu(chilling, 156)} sans)`],
+    ['Tarq', '2', `${attendu(tarq, 170)} VIT de combat, en Rapide ou non`],
+    ['Aucun', 'x', 'Aucun monstre en set Rapide'],
+  ], 'les trois monstres, Tarq compris, et « Aucun »');
+  egal([menus()[0].min_values, menus()[0].max_values], [1, 4], 'plusieurs choix, au moins un');
+  ok((suite.embeds[0].description ?? '').includes('**Set Rapide** : lesquels de tes monstres le portent ?'), 'la question, une fois pour l\'équipe');
+  const choisir = async (m: Menu, ...v: string[]) => envoyer({ type: 3, token: 'C', locale: 'fr', member: { user: { id: '111' } }, data: { custom_id: m.custom_id, component_type: 3, values: v } });
+  egal((await choisir(menus()[0], '7')).type, 4, 'une place qui n\'existe pas : refusée en privé');
+  egal((await choisir(menus()[0], 'x')).type, 6, '« Aucun »');
+  egal(menus()[0].options.filter((o) => o.default).map((o) => o.value), ['x'], '« Aucun » reste affiché');
+  egal((await choisir(menus()[0], '0', 'x')).type, 6, 'Susano seul en Rapide (« Aucun » ignoré avec lui)');
+  egal(menus()[0].options.filter((o) => o.default).map((o) => o.value), ['0'], 'le choix fait reste affiché');
   await choisir(menus()[1], '0');
-  await choisir(menus()[2], '0');
   const boutonArte = (dernier().components?.[0].components ?? [])[0] as Bouton;
   const fenetreArte = await envoyer({ type: 3, token: 'C', locale: 'fr', member: { user: { id: '111' } }, data: { custom_id: boutonArte.custom_id, component_type: 2 } });
   await envoyer({ type: 5, token: 'C', locale: 'fr', member: { user: { id: '111' } },
@@ -1028,6 +1032,6 @@ export async function testSpeedtuneSansVit() {
   ok(ordre.includes(`**Tarq** · **${attendu(tarq, 170)}** VIT · ✅`) && ordre.includes(`fiche ${tarq.stats.speed} + 170`), 'Tarq, le plus rapide : sa fiche, la VIT des runes saisie');
   ok(ordre.includes(`**Susano** · **${sAvec}** VIT`), 'Susano : sa VIT de combat en Rapide');
   const precise = final.fields?.find((f) => f.name === 'Précisé')?.value ?? '';
-  ok(precise.includes(`**Susano** : en set Rapide (${sAvec} VIT de combat)`) && precise.includes(`**Chilling** : sans set Rapide (${attendu(chilling, 156)} VIT de combat)`),
-    'le set Rapide précisé est rappelé, avec la VIT de combat qu\'il donne');
+  ok(precise.includes('Set Rapide : **Susano**'), 'le set Rapide précisé est rappelé');
+  ok(ordre.includes(`**Chilling** · **${attendu(chilling, 156)}** VIT`), 'Chilling, sans Rapide : sa VIT de combat sans lui');
 }

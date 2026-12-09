@@ -45,9 +45,8 @@ export interface AttaquantEtat {
   // (analyse.ts). Absents tous deux : la VIT est lue ou à saisir telle quelle.
   vitAbsente?: true;
   runes?: number;
-  // En set Rapide ? Seulement pour une VIT des runes saisie, et seulement
-  // demandé quand la réponse change la VIT de combat (analyse.ts,
-  // `combatsSelonRapide`) ; absent tant que non précisé.
+  // En set Rapide ? Pour une VIT des runes saisie, demandé pour toute
+  // l'équipe d'un seul menu ; absent tant que non précisé.
   swift?: boolean;
 }
 

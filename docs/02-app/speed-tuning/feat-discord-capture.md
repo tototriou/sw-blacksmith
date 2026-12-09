@@ -139,13 +139,17 @@ le libellé de chaque champ (« VIT des runes de … (+X) ») et son exemple («
   avant d'arrondir : la VIT de combat peut perdre **un point** en Rapide.
   Mesuré sur toutes les VIT de base des monstres obtenables et tous les leads
   de siège : 179 couples (VIT de base, lead) sur 456 ; sans lead, 845 monstres
-  sur 1 985. Un point décide d'un cut. Il n'est demandé **que quand il change
-  la VIT de combat** (`combatsSelonRapide`), après la VIT des runes et avant
-  les cumuls : un menu « … : en set Rapide ? », « Oui, en set Rapide » /
-  « Non », chacun avec la VIT de combat qu'il donne ; la question dit pourquoi
-  (« … en dépend d'un point »). Ailleurs, rien à demander : le calcul se fait
-  sans lui, au même résultat. Le choix est rappelé dans « Précisé », avec la
-  VIT de combat qu'il donne.
+  sur 1 985. Un point décide d'un cut.
+- ⚠️ **Demandé pour toute l'équipe, toujours** — une règle, jamais une
+  exception par monstre (choix du mainteneur : un monstre questionné et pas
+  son voisin déroutait). Après la VIT des runes et avant les cumuls, **un seul
+  menu** à choix multiples, « Lesquels sont en set Rapide ? » : une option par
+  monstre, qui dit la VIT de combat qu'elle donne (« 288 VIT de combat en
+  Rapide (289 sans) », ou « … en Rapide ou non » quand c'est la même), et
+  « Aucun ». Au moins un choix (un menu vide ne revient pas au bot) ;
+  « Aucun » avec des monstres est ignoré. Les places choisies sont en Rapide,
+  les autres non (`combatsSelonRapide` pour les VIT affichées). Le choix est
+  rappelé dans « Précisé » (« Set Rapide : **Susano** », ou « aucun »).
 - Le résultat le dit en tête (« VIT de combat calculée depuis la VIT des
   runes saisie… ») ; la question, une fois la saisie faite, rappelle chaque
   VIT en « +X » ; la fiche affichée est la VIT des runes saisie, pas une
@@ -154,7 +158,7 @@ le libellé de chaque champ (« VIT des runes de … (+X) ») et son exemple («
 - Dans l'état, le 5ᵉ champ d'un attaquant vaut `r` (VIT absente, runes à
   saisir), puis `b` (runes saisies, portées par le champ de la VIT, set Rapide
   non précisé), `s` (en Rapide) ou `n` (sans) ; le menu revient sous l'action
-  `w<place>`. Les messages d'avant restent compris (`st3`).
+  `w`, ses valeurs étant les places choisies (`x` : aucun). Les messages d'avant restent compris (`st3`).
 
 ### Ce que la capture ne montre pas : la question
 
@@ -524,9 +528,10 @@ au-delà de 300 refusé), la VIT de combat déduite des runes (même ordre et
 mêmes VIT à viser qu'une capture qui les aurait montrées), puis la route :
 question qui demande la VIT des runes et pas la VIT totale, un bouton, une
 fenêtre dont le titre et l'en-tête disent de saisir le +X de la fiche et pas la VIT totale, aux champs vides, VIT totale refusée en
-privé, « +156 » accepté, le set Rapide demandé à Susano et Chilling et pas à
-Tarq (selon qu'il change ou non leur VIT de combat), chaque option avec sa
-VIT, les questions habituelles (cumuls, Effet aug. VIT), et le résultat qui
-dit d'où viennent ses VIT et rappelle le set Rapide choisi.
+privé, « +156 » accepté, le set Rapide demandé à toute l'équipe d'un seul
+menu (Tarq compris, même si rien ne change pour lui), chaque option avec sa
+VIT, « Aucun », une place inconnue refusée, les questions habituelles (cumuls,
+Effet aug. VIT), et le résultat qui dit d'où viennent ses VIT et rappelle le
+set Rapide choisi.
 [tests/capture-counter.test.ts](../../../tests/capture-counter.test.ts) : la
 lecture devenue un deck de recommandation, et les corrections de l'aperçu.

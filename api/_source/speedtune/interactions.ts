@@ -284,9 +284,13 @@ export function creerInteractions(d: DependancesInteractions) {
         // runes saisie ; `a` : l'Effet aug. VIT des menus d'un message de la
         // 2.4.6.
         const valeur = interaction.data?.values?.[0] ?? '';
+        // `w` : qui est en set Rapide, pour toute l'équipe d'un coup — les
+        // places choisies le sont, les autres non ; « Aucun » (`x`) seul.
         if (sorte === 'w') {
-          if (!cible?.vitAbsente || cible.runes == null || (valeur !== '0' && valeur !== '1')) return ephemere('perime');
-          cible.swift = valeur === '1';
+          const choix = interaction.data?.values ?? [];
+          const places = lu.etat.attaquants.map((a, i) => (a.vitAbsente && a.runes != null ? i : -1)).filter((i) => i >= 0);
+          if (!places.length || !choix.length || choix.some((v) => v !== 'x' && !places.includes(Number(v)))) return ephemere('perime');
+          for (const i of places) lu.etat.attaquants[i].swift = choix.includes(String(i));
           d.differer(traiterChoix(interaction.token, langue, lu.etat));
           return json({ type: 6 });
         }
@@ -431,16 +435,19 @@ export async function repondre(res: Ressources, etat: Etat, langue: Langue): Pro
 
   const demandes: Demande[] = [];
   const precisions: Precision[] = [];
-  // Le set Rapide d'une VIT des runes saisie, d'abord (c'est la VIT elle-même),
-  // et seulement quand il change la VIT de combat (analyse.ts) : sinon rien à
-  // demander, le calcul se fait sans lui.
-  if (!vits.length) etat.attaquants.forEach((a, i) => {
-    if (!a.vitAbsente || a.runes == null) return;
-    const selon = combatsSelonRapide(monstres.map((m) => m!), i, a.runes);
-    if (!selon) return;
-    demandes.push({ sorte: 'rapide', nom: monstres[i]!.name, choisi: a.swift ?? null, customId: encoderEtat(`w${i}`, etat), ...selon });
-    if (a.swift != null) precisions.push({ sorte: 'rapide', nom: monstres[i]!.name, swift: a.swift, combat: a.swift ? selon.avec : selon.sans });
-  });
+  // Le set Rapide des VIT des runes saisies, d'abord (c'est la VIT
+  // elle-même) : UN menu pour toute l'équipe, toujours — une règle, pas une
+  // exception par monstre (analyse.ts).
+  const enRunes = etat.attaquants.map((a, i) => ({ a, i })).filter(({ a }) => a.vitAbsente && a.runes != null);
+  if (!vits.length && enRunes.length) {
+    const equipe = monstres.map((m) => m!);
+    const repondu = enRunes.every(({ a }) => a.swift != null);
+    demandes.push({
+      sorte: 'rapide', nom: '', choisi: repondu ? true : null, customId: encoderEtat('w', etat),
+      monstres: enRunes.map(({ a, i }) => ({ nom: equipe[i].name, index: i, swift: a.swift ?? null, ...combatsSelonRapide(equipe, i, a.runes!) })),
+    });
+    if (repondu) precisions.push({ sorte: 'rapide', noms: enRunes.filter(({ a }) => a.swift).map(({ i }) => equipe[i].name) });
+  }
   etat.attaquants.forEach((a, i) => {
     const monster = monstres[i]!;
     const p = passifCumulable(donnees.passifs.get(a.id) ?? []);

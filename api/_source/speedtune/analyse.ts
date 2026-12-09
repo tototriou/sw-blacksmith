@@ -21,9 +21,9 @@
 // le set Rapide COMPTE : le jeu somme tour, lead et Rapide avant d'arrondir,
 // alors que le +X porte le Rapide arrondi à part — un point de moins, pour
 // 4 monstres sur 10 sans lead (mesuré sur toutes les VIT de base et tous les
-// leads de siège). Il est donc demandé, mais seulement quand il change la
-// VIT de combat (`combatsSelonRapide`) ; non précisé, sans lui. La fiche
-// affichée est celle saisie, pas une déduction.
+// leads de siège). Il est donc demandé, pour TOUTE l'équipe (une règle, pas
+// une exception par monstre) ; non précisé, sans lui. La fiche affichée est
+// celle saisie, pas une déduction.
 
 import type { Monster } from '../../../src/types';
 import { combatSpeed, runeSpeedForTarget, siegeLeadFor, speedLeadOf, isSiegeLeadActive, type LeadInfo } from '../../../src/lib/speed';
@@ -98,12 +98,11 @@ export function pourcentLeadPour(equipe: Monster[], monster: Monster): number {
   return siegeLeadFor(isSiegeLeadActive(info) ? info : null, monster.element);
 }
 
-// La VIT de combat de l'attaquant `i` selon le set Rapide : `null` quand la
-// réponse ne la change pas — rien à demander.
-export function combatsSelonRapide(equipe: Monster[], i: number, runes: number): { sans: number; avec: number } | null {
+// La VIT de combat de l'attaquant `i` selon le set Rapide (les deux peuvent
+// être égales : le menu le dit).
+export function combatsSelonRapide(equipe: Monster[], i: number, runes: number): { sans: number; avec: number } {
   const p = pourcentLeadPour(equipe, equipe[i]);
-  const sans = combatDepuisRunes(equipe[i], runes, p, false), avec = combatDepuisRunes(equipe[i], runes, p, true);
-  return sans === avec ? null : { sans, avec };
+  return { sans: combatDepuisRunes(equipe[i], runes, p, false), avec: combatDepuisRunes(equipe[i], runes, p, true) };
 }
 
 export function analyserEquipe(attaquants: AttaquantAnalyse[], donnees: DonneesKit): ResultatSpeedTune {

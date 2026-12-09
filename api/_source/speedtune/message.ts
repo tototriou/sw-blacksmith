@@ -41,6 +41,8 @@ export interface Menu {
   type: 3;
   custom_id: string;
   placeholder: string;
+  min_values?: number;
+  max_values?: number;
   options: { label: string; value: string; description?: string; default?: boolean }[];
 }
 export interface BoutonLien { type: 2; style: 5; label: string; url: string }
@@ -95,15 +97,15 @@ export interface DemandeCumuls {
   texte: string;
   options: { valeur: number; points: number }[];
 }
-// En set Rapide ? Pour une VIT des runes saisie, seulement quand la réponse
-// change la VIT de combat : chaque option dit celle qu'elle donne.
+// Qui est en set Rapide ? Pour une VIT des runes saisie : UN menu pour toute
+// l'équipe, plusieurs choix (les monstres en Rapide), ou « Aucun ». Chaque
+// option dit la VIT de combat qu'elle donne.
 export interface DemandeRapide {
   sorte: 'rapide';
-  nom: string;
-  choisi: boolean | null;
+  nom: string; // la question, pour l'ordre des menus
+  choisi: boolean | null; // `null` tant que l'équipe n'a pas répondu
   customId: string;
-  avec: number;
-  sans: number;
+  monstres: { nom: string; index: number; avec: number; sans: number; swift: boolean | null }[];
 }
 export type Demande = DemandeCumuls | DemandeRapide;
 
@@ -111,7 +113,7 @@ export type Demande = DemandeCumuls | DemandeRapide;
 export type Precision =
   | { sorte: 'cumuls'; nom: string; cumuls: number; points: number }
   | { sorte: 'arte'; nom: string; arte: number }
-  | { sorte: 'rapide'; nom: string; swift: boolean; combat: number };
+  | { sorte: 'rapide'; noms: string[] };
 
 const TEXTES = {
   fr: {
@@ -155,12 +157,12 @@ const TEXTES = {
     aideRunes: 'Le +X vert de sa fiche, ex. 156 — pas la VIT totale',
     runesInvalide: 'La VIT des runes est le +X vert de la fiche : un nombre de 0 à 300, pas la VIT totale.',
     depuisRunes: 'VIT de combat calculée depuis la VIT des runes saisie (VIT de base, lead et tour de siège compris).',
-    questionRapide: (nom: string, avec: number, sans: number) => `**${nom}** est-il en **set Rapide** ? Sa VIT de combat en dépend d'un point (l'arrondi du jeu) : ${avec} avec, ${sans} sans.`,
-    menuRapide: (nom: string) => `${nom} : en set Rapide ?`,
-    rapideOui: 'Oui, en set Rapide',
-    rapideNon: 'Non',
-    combatDonne: (v: number) => `${v} VIT de combat`,
-    rapideRetenu: (nom: string, oui: boolean, v: number) => `**${nom}** : ${oui ? 'en set Rapide' : 'sans set Rapide'} (${v} VIT de combat)`,
+    questionRapide: '**Set Rapide** : lesquels de tes monstres le portent ? Coche-les dans le menu (ou « Aucun ») : depuis la VIT des runes, il peut changer la VIT de combat d\'un point (l\'arrondi du jeu).',
+    menuRapide: 'Lesquels sont en set Rapide ?',
+    rapideAucun: 'Aucun',
+    rapideAucunDetail: 'Aucun monstre en set Rapide',
+    rapideOption: (avec: number, sans: number) => (avec === sans ? `${avec} VIT de combat, en Rapide ou non` : `${avec} VIT de combat en Rapide (${sans} sans)`),
+    rapideRetenu: (noms: string[]) => `Set Rapide : ${noms.length ? noms.map((n) => `**${n}**`).join(', ') : 'aucun'}`,
     boutonArte: (noms: string[]) => (noms.length === 1 ? `Saisir l'Effet aug. VIT de ${noms[0]}` : `Saisir l'Effet aug. VIT (${noms.join(', ')})`),
     modaleVit: 'VIT de combat',
     modaleArte: 'Effet aug. VIT des artéfacts',
@@ -221,12 +223,12 @@ const TEXTES = {
     aideRunes: 'The green +X on their stats, e.g. 156 — not the total SPD',
     runesInvalide: 'Rune SPD is the green +X on the stats: a number from 0 to 300, not the total SPD.',
     depuisRunes: 'Combat SPD computed from the rune SPD entered (base SPD, lead and siege tower included).',
-    questionRapide: (nom: string, avec: number, sans: number) => `Is **${nom}** on a **Swift set**? Their combat SPD depends on it by one point (the game's rounding): ${avec} with, ${sans} without.`,
-    menuRapide: (nom: string) => `${nom}: on a Swift set?`,
-    rapideOui: 'Yes, Swift set',
-    rapideNon: 'No',
-    combatDonne: (v: number) => `${v} combat SPD`,
-    rapideRetenu: (nom: string, oui: boolean, v: number) => `**${nom}**: ${oui ? 'Swift set' : 'no Swift set'} (${v} combat SPD)`,
+    questionRapide: '**Swift set**: which of your monsters wear it? Tick them in the menu (or “None”): from the rune SPD, it can change combat SPD by one point (the game\'s rounding).',
+    menuRapide: 'Which ones are on a Swift set?',
+    rapideAucun: 'None',
+    rapideAucunDetail: 'No monster on a Swift set',
+    rapideOption: (avec: number, sans: number) => (avec === sans ? `${avec} combat SPD, Swift or not` : `${avec} combat SPD on Swift (${sans} without)`),
+    rapideRetenu: (noms: string[]) => `Swift set: ${noms.length ? noms.map((n) => `**${n}**`).join(', ') : 'none'}`,
     boutonArte: (noms: string[]) => (noms.length === 1 ? `Enter ${noms[0]}'s SPD Increasing Effect` : `Enter the SPD Increasing Effect (${noms.join(', ')})`),
     modaleVit: 'Combat SPD',
     modaleArte: 'Artifact SPD Increasing Effect',
@@ -329,7 +331,7 @@ export function messageQuestion(
     ...(sansVit.length ? [t.questionRunes(sansVit.join(', '))] : []),
     ...(inconnues.length ? [t.questionVit(inconnues.join(', '))] : []),
     ...(demandes.length ? [t.questionIntro] : []),
-    ...demandes.map((d) => (d.sorte === 'cumuls' ? t.questionCumuls(d.nom, d.passif, raccourcir(d.texte)) : t.questionRapide(d.nom, d.avec, d.sans))),
+    ...demandes.map((d) => (d.sorte === 'cumuls' ? t.questionCumuls(d.nom, d.passif, raccourcir(d.texte)) : t.questionRapide)),
     ...(arte.length ? [t.questionArte(arte.join(', '))] : []),
   ].join('\n');
   // Plus de menus que de rangées (trois passifs cumulables et les boutons :
@@ -347,12 +349,16 @@ export function messageQuestion(
         placeholder: t.menuCumuls(d.nom),
         options: d.options.map((o) => ({ label: String(o.valeur), value: String(o.valeur), description: t.gain(o.points), ...(d.choisi === o.valeur ? { default: true } : {}) })),
       } : {
+        // Plusieurs choix : les monstres en Rapide ; « Aucun » (`x`) seul, sinon
+        // ignoré. ⚠️ Au moins un choix : un menu vide ne revient pas au bot.
         type: 3,
         custom_id: d.customId,
-        placeholder: t.menuRapide(d.nom),
+        placeholder: t.menuRapide,
+        min_values: 1,
+        max_values: d.monstres.length + 1,
         options: [
-          { label: t.rapideOui, value: '1', description: t.combatDonne(d.avec), ...(d.choisi === true ? { default: true } : {}) },
-          { label: t.rapideNon, value: '0', description: t.combatDonne(d.sans), ...(d.choisi === false ? { default: true } : {}) },
+          ...d.monstres.map((m) => ({ label: m.nom, value: String(m.index), description: t.rapideOption(m.avec, m.sans), ...(m.swift ? { default: true } : {}) })),
+          { label: t.rapideAucun, value: 'x', description: t.rapideAucunDetail, ...(d.choisi != null && d.monstres.every((m) => !m.swift) ? { default: true } : {}) },
         ],
       }],
     }))],
@@ -404,7 +410,7 @@ export function embedResultat(
     { name: t.champOrdre, value: ordre.join('\n') },
     ...(precisions.length ? [{
       name: t.champPrecise,
-      value: precisions.map((p) => (p.sorte === 'cumuls' ? t.cumulsRetenus(p.nom, p.cumuls, p.points) : p.sorte === 'arte' ? t.arteRetenu(p.nom, p.arte) : t.rapideRetenu(p.nom, p.swift, p.combat))).join('\n'),
+      value: precisions.map((p) => (p.sorte === 'cumuls' ? t.cumulsRetenus(p.nom, p.cumuls, p.points) : p.sorte === 'arte' ? t.arteRetenu(p.nom, p.arte) : t.rapideRetenu(p.noms))).join('\n'),
     }] : []),
     { name: t.defense, value: defense.length ? defense.map((m) => `${icone(m)}${m.name}`).join(' · ') : '—' },
   ];
