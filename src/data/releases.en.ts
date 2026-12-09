@@ -9,6 +9,12 @@ import type { Release } from './releases';
 
 export const RELEASES_EN: Release[] = [
   {
+    version: null,
+    date: '2026-12-07',
+    title: 'Siege towers in their place',
+    changes: [{ kind: 'fix', scope: 'Siege', text: 'Statistics: a captured yellow tower shows in its place on the map, whatever my guild’s position.' }],
+  },
+  {
     version: '2.7.0',
     date: '2026-12-05',
     title: 'Siege live and on Discord, runes per defense',
