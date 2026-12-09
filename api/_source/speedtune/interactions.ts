@@ -21,7 +21,11 @@
 //   5. une VIT mal lue n'est jamais un refus : elle est demandée avant tout
 //      calcul. Un bouton (composant, type 3) ouvre une modale de saisie
 //      préremplie de la lecture la plus probable (réponse de type 9), dont la
-//      soumission (type 5) revient avec l'état et recalcule.
+//      soumission (type 5) revient avec l'état et recalcule ;
+//   6. une capture SANS VIT (pas de pastille sous les cartes) n'est pas un
+//      refus non plus : relue sans exiger les VIT, ses trois cartes font
+//      l'équipe, et on demande la VIT des RUNES de chacun — le « +X » vert de
+//      sa fiche, ce que le joueur trouve sans calcul (etat.ts, analyse.ts).
 
 import { createPublicKey, verify } from 'node:crypto';
 import type { Monster } from '../../../src/types';
@@ -40,7 +44,7 @@ import {
   champSaisie, embedErreur, embedResultat, langueDe, messageQuestion, modaleSaisie, rangeeOutil, texteEphemere,
   type BoutonSaisie, type Demande, type Embed, type Langue, type Message, type Precision, type Saisie,
 } from './message';
-import { ARTE_MAX, CUMULS_MAX, VIT_INCONNUE, VIT_SAISIE_MAX, decoderEtat, encoderEtat, type Etat } from './etat';
+import { ARTE_MAX, CUMULS_MAX, RUNES_SAISIE_MAX, VIT_INCONNUE, VIT_SAISIE_MAX, decoderEtat, encoderEtat, type Etat } from './etat';
 import type { Emojis } from './emojis';
 
 export const COMMANDE = 'speedtune';
@@ -194,7 +198,15 @@ export function creerInteractions(d: DependancesInteractions) {
         return await remplacer(token, embedErreur(langue, 'pasImage'));
       }
       const res = await d.ressources();
-      const etat = etatDeLecture(res, lireEcranPreparation(img, res.banque, res.gabarits), auteur);
+      // ⚠️ D'abord la règle des VIT (seuls les attaquants en portent : elle
+      // écarte la défense et la liste des monstres d'un écran entier) ; faute
+      // de trois cartes qui en portent, la capture est relue SANS les exiger
+      // (`vitFacultative`, la lecture de l'app) : une capture sans VIT, dont on
+      // demandera la VIT des runes. Jamais l'inverse : une capture avec VIT
+      // se lit toujours par ses VIT.
+      const avecVit = lireEcranPreparation(img, res.banque, res.gabarits);
+      const lecture = avecVit ?? lireEcranPreparation(img, res.banque, res.gabarits, { vitFacultative: true });
+      const etat = etatDeLecture(res, lecture, auteur, !avecVit);
       return await remplacer(token, 'erreur' in etat ? embedErreur(langue, etat.erreur) : await repondre(res, etat, langue));
     } catch (e) {
       console.error(e);
@@ -221,7 +233,7 @@ export function creerInteractions(d: DependancesInteractions) {
       }
       if (interaction.type === 3 || interaction.type === 5) {
         const langue = langueDe(interaction.locale ?? interaction.guild_locale);
-        const ephemere = (quoi: 'pasAuteur' | 'perime' | 'vitInvalide' | 'arteInvalide') => json({ type: 4, data: { content: texteEphemere(langue, quoi), flags: 64 } });
+        const ephemere = (quoi: 'pasAuteur' | 'perime' | 'vitInvalide' | 'runesInvalide' | 'arteInvalide') => json({ type: 4, data: { content: texteEphemere(langue, quoi), flags: 64 } });
         const lu = decoderEtat(interaction.data?.custom_id ?? '');
         if (!lu) return ephemere('perime');
         // ⚠️ Le message est public : seul celui qui a lancé la commande répond.
@@ -252,12 +264,17 @@ export function creerInteractions(d: DependancesInteractions) {
           const lire = (id: string) => valeurChamp(interaction.data?.components, id)?.trim() ?? null;
           const ancienChamp = lire('vit'); // la modale de la 2.4.6, au seul champ `vit`
           const vits = lu.etat.attaquants.map((a, i) => lire(champSaisie('vit', i)) ?? (cible === a ? ancienChamp : null));
+          // La VIT des runes, seulement pour un monstre dont la capture ne
+          // montre pas la VIT : un champ `runes` ailleurs ne vient pas de nous.
+          const runes = lu.etat.attaquants.map((a, i) => (a.vitAbsente ? lire(champSaisie('runes', i)) : null));
           const artes = lu.etat.attaquants.map((_, i) => lire(champSaisie('arte', i)));
-          if ([...vits, ...artes].every((s) => s == null)) return ephemere('perime');
+          if ([...vits, ...runes, ...artes].every((s) => s == null)) return ephemere('perime');
           if (vits.some((s) => s != null && (!/^\d{1,3}$/.test(s) || Number(s) < 1 || Number(s) > VIT_SAISIE_MAX))) return ephemere('vitInvalide');
+          if (runes.some((s) => s != null && (!/^\+?\d{1,3}$/.test(s) || Number(s.replace('+', '')) > RUNES_SAISIE_MAX))) return ephemere('runesInvalide');
           if (artes.some((s) => s != null && (!/^\d{1,2}$/.test(s) || Number(s) > ARTE_MAX))) return ephemere('arteInvalide');
           lu.etat.attaquants.forEach((a, i) => {
-            if (vits[i] != null) { a.combat = Number(vits[i]); a.vitDouteuse = false; }
+            if (vits[i] != null && !a.vitAbsente) { a.combat = Number(vits[i]); a.vitDouteuse = false; }
+            if (runes[i] != null) { a.runes = Number(runes[i]!.replace('+', '')); a.vitDouteuse = false; }
             if (artes[i] != null) a.arte = Number(artes[i]);
           });
           d.differer(traiterChoix(interaction.token, langue, lu.etat));
@@ -289,7 +306,10 @@ export function creerInteractions(d: DependancesInteractions) {
 // hypothèses du lecteur (ecranPreparation.ts) — VIT_INCONNUE sans hypothèse.
 // Une VIT de combat n'est jamais sous la VIT de base du monstre (lead, tour
 // et runes s'y ajoutent) : une hypothèse plus basse est écartée.
-export function etatDeLecture(res: Ressources, lecture: LectureEcran | null, auteur: string): Etat | { erreur: 'illisible' } {
+//
+// `vitAbsente` : la capture ne montre pas les VIT (lue sans les exiger) ;
+// chaque attaquant attend la VIT de ses runes, rien n'est prérempli.
+export function etatDeLecture(res: Ressources, lecture: LectureEcran | null, auteur: string, vitAbsente = false): Etat | { erreur: 'illisible' } {
   if (!lecture) return { erreur: 'illisible' };
   const att = lecture.attaquants;
   if (att.some((a) => !a.portrait || a.portrait.meilleur.score < SCORE_PORTRAIT_MIN)) return { erreur: 'illisible' };
@@ -301,13 +321,15 @@ export function etatDeLecture(res: Ressources, lecture: LectureEcran | null, aut
       const suivant = p.suivants[0];
       const base = monstres[i]!.stats.speed ?? 0;
       const probable = a.hypotheses.find((v) => v >= base) ?? VIT_INCONNUE;
+      const autrePortrait = suivant && p.meilleur.score - suivant.score < ECART_DOUTE ? suivant.com2usId : null;
+      if (vitAbsente) return { id: p.meilleur.com2usId, combat: VIT_INCONNUE, cumuls: null, arte: null, vitDouteuse: true, autrePortrait, vitAbsente: true as const };
       return {
         id: p.meilleur.com2usId,
         combat: a.vitesse ? a.vitesse.valeur : probable,
         cumuls: null,
         arte: null,
         vitDouteuse: !a.vitesse || a.vitesse.confiance < CONFIANCE_VIT_MIN,
-        autrePortrait: suivant && p.meilleur.score - suivant.score < ECART_DOUTE ? suivant.com2usId : null,
+        autrePortrait,
       };
     }),
     defense: lecture.defense
@@ -351,15 +373,19 @@ function receveursDeBuff(etat: Etat, d: DonneesKit): Set<number> {
   return receveurs;
 }
 
-// Une VIT mal lue (ou inconnue) est à saisir avant tout calcul.
-const aSaisir = (a: Etat['attaquants'][number]) => a.vitDouteuse || a.combat === VIT_INCONNUE;
+// Une VIT mal lue (ou inconnue) est à saisir avant tout calcul ; absente de
+// la capture, c'est la VIT des runes qui l'est.
+const aSaisir = (a: Etat['attaquants'][number]) => (a.vitAbsente ? a.runes == null : a.vitDouteuse || a.combat === VIT_INCONNUE);
 
 // Les champs de la fenêtre des VIT : chaque VIT à saisir, préremplie de la
-// lecture la plus probable.
+// lecture la plus probable ; la VIT des runes, vide (rien à proposer).
 function champsVit(res: Ressources, etat: Etat): Saisie[] {
-  return etat.attaquants.flatMap((a, index) => {
+  return etat.attaquants.flatMap((a, index): Saisie[] => {
     const m = res.monstre(a.id);
-    return aSaisir(a) && m ? [{ sorte: 'vit' as const, nom: m.name, index, valeur: a.combat === VIT_INCONNUE ? null : a.combat }] : [];
+    if (!aSaisir(a) || !m) return [];
+    return a.vitAbsente
+      ? [{ sorte: 'runes' as const, nom: m.name, index, valeur: null }]
+      : [{ sorte: 'vit' as const, nom: m.name, index, valeur: a.combat === VIT_INCONNUE ? null : a.combat }];
   });
 }
 
@@ -381,7 +407,12 @@ export async function repondre(res: Ressources, etat: Etat, langue: Langue): Pro
   // Les VIT mal lues : un bouton les fait toutes saisir ; rien ne se calcule
   // avant qu'elles soient données.
   const vits = champsVit(res, etat);
-  const equipeLue = etat.attaquants.map((a, i) => ({ nom: monstres[i]!.name, combat: aSaisir(a) ? null : a.combat }));
+  const equipeLue = etat.attaquants.map((a, i) => ({
+    nom: monstres[i]!.name,
+    // Une VIT des runes saisie s'affiche « +X » : ce n'est pas une VIT de combat.
+    combat: aSaisir(a) ? null : a.vitAbsente ? null : a.combat,
+    ...(a.vitAbsente ? { runes: true, ...(a.runes != null ? { saisie: `+${a.runes}` } : {}) } : {}),
+  }));
 
   const donnees: DonneesKit = { kits: new Map(), sorts: new Map(), passifs: new Map() };
   await Promise.all(etat.attaquants.map(async (a) => {
@@ -416,7 +447,7 @@ export async function repondre(res: Ressources, etat: Etat, langue: Langue): Pro
 
   if (demandes.some((x) => x.choisi == null) || vits.length || arteManquant) {
     const boutons: BoutonSaisie[] = [
-      ...(vits.length ? [{ sorte: 'vit' as const, noms: vits.map((c) => c.nom), customId: encoderEtat('s', etat) }] : []),
+      ...(vits.length ? [{ sorte: vits.every((c) => c.sorte === 'runes') ? ('runes' as const) : ('vit' as const), noms: vits.map((c) => c.nom), customId: encoderEtat('s', etat) }] : []),
       ...(arteManquant ? [{
         sorte: 'arte' as const, noms: receveurs.map((i) => monstres[i]!.name),
         customId: encoderEtat(`e${receveurs.reduce((m, i) => m | (1 << i), 0)}`, etat),
@@ -426,7 +457,7 @@ export async function repondre(res: Ressources, etat: Etat, langue: Langue): Pro
   }
 
   const resultat = analyserEquipe(
-    etat.attaquants.map((a, i) => ({ monster: monstres[i]!, combat: a.combat, cumuls: a.cumuls, arte: a.arte })),
+    etat.attaquants.map((a, i) => ({ monster: monstres[i]!, combat: a.combat, runes: a.runes ?? null, cumuls: a.cumuls, arte: a.arte })),
     donnees
   );
   const defense = etat.defense.map((id) => res.monstre(id)).filter((m): m is Monster => m !== undefined);

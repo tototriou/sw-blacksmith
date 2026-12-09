@@ -356,7 +356,7 @@ export function testCaptureEcran() {
 // ---- Sans VIT : l'app (un counter de recommandation) ---------------------------
 
 export function testCaptureSansVit() {
-  titre('Lecture de capture — trois portraits sans VIT : l\'app les lit, le bot non');
+  titre('Lecture de capture — trois portraits sans VIT : la règle des VIT ne les prend pas, la lecture sans elle oui');
   const banque = banqueDe([1, 2, 3, 4, 5, 6].map((id) => ({ id, img: portrait(id * 7, [ROUGE, BLEU, VERT][id % 3]) })));
   const portraits = [1, 2, 3, 4, 5, 6].map((id) => portrait(id * 7, [ROUGE, BLEU, VERT][id % 3]));
   const lire = (img: Image, vitFacultative: boolean) => {
@@ -364,8 +364,8 @@ export function testCaptureSansVit() {
     return r && { att: r.attaquants.map((a) => [a.portrait?.meilleur.com2usId, a.vitesse?.valeur ?? null]), def: r.defense.map((d) => d.portrait?.meilleur.com2usId) };
   };
   const trois = ecranLibre(330, 130, 31, 22, 81, 96, null, portraits.slice(0, 3), [], true);
-  egal(lire(trois, false), null, 'bot : trois cartes sans VIT, pas d\'attaquant (sa règle ne change pas)');
-  egal(lire(trois, true), { att: [[1, null], [2, null], [3, null]], def: [] }, 'app : les trois portraits, sans VIT ni défense supposée');
+  egal(lire(trois, false), null, 'règle des VIT : trois cartes sans VIT, pas d\'attaquant (le bot relit alors sans elle : testSpeedtuneSansVit)');
+  egal(lire(trois, true), { att: [[1, null], [2, null], [3, null]], def: [] }, 'sans la règle (app, bot en second recours) : les trois portraits, sans VIT ni défense supposée');
   egal(lire(ecranLibre(317, 125, 20, 22, 80, 94, null, portraits.slice(0, 3), [], true, 80, CADRE_DORE), true)?.att.map((a) => a[0]), [1, 2, 3],
     'app : trois cartes dorées sans VIT');
   // Six cartes alignées sans VIT : l'offense à gauche, la défense à droite.
@@ -879,4 +879,119 @@ export async function testSpeedtuneInteractions() {
   await refuse.traiter(new Request('https://x/api/interactions', { method: 'POST', body: corpsRefus, headers: { 'x-signature-ed25519': sign(null, Buffer.from('7' + corpsRefus), privateKey).toString('hex'), 'x-signature-timestamp': '7' } }));
   await Promise.all(travaux);
   egal([tentatives.length, tentatives[1]], [2, embedErreur('fr', 'panne').description], 'message refusé par Discord : le service le voit et envoie la panne');
+}
+
+// ---- Capture sans VIT ----------------------------------------------------------
+
+// Une capture où les cartes ne portent pas de VIT : le bot ne la refuse plus.
+// Relue sans exiger les VIT, ses trois cartes font l'équipe, et il demande la
+// VIT des RUNES de chacun — le « +X » vert de la fiche, ce que le joueur trouve
+// sans calcul —, puis en déduit la VIT de combat (VIT de base, lead, tour).
+export async function testSpeedtuneSansVit() {
+  titre('Speed tune par capture — capture sans VIT : la VIT des runes demandée');
+  const susano = monstreNomme('Susano', 'water'), chilling = monstreNomme('Chilling', 'water'), tarq = monstreNomme('Tarq', 'water');
+  const equipe = [susano, chilling, tarq];
+
+  // L'état : la VIT absente, à saisir (`r`), puis saisie (`b`).
+  const base: Etat['attaquants'][number] = { id: 20711, combat: VIT_INCONNUE, cumuls: null, arte: null, vitDouteuse: true, autrePortrait: null, vitAbsente: true };
+  const aSaisir: Etat = { attaquants: [base, { ...base, id: 25311 }, { ...base, id: 19214 }], defense: [], auteur: '111' };
+  egal(decoderEtat(encoderEtat('s', aSaisir))?.etat, aSaisir, 'VIT absente, runes à saisir : aller-retour sans perte');
+  const saisi: Etat = { ...aSaisir, attaquants: aSaisir.attaquants.map((a, i) => ({ ...a, vitDouteuse: false, runes: [0, 156, 300][i] })) };
+  egal(decoderEtat(encoderEtat('c0', saisi))?.etat, saisi, 'runes saisies (0 compris) : aller-retour sans perte');
+  egal(decoderEtat('st3:m0:1.8d...b.::1'), null, 'une VIT des runes au-delà de 300 : refusée');
+
+  // Le calcul : la VIT de combat déduite des runes, lead filtré par élément et
+  // tour de siège compris ; la fiche affichée est celle saisie.
+  const lead = siegeLeadFor(speedLeadOf(susano), 'water');
+  const runes = [140, 156, 170];
+  const r = analyserEquipe(equipe.map((m, i) => ({ monster: m, combat: VIT_INCONNUE, runes: runes[i] })), donneesKit(equipe));
+  const attendu = (m: Monster, x: number) => combatSpeed(m.stats.speed, x, lead)!;
+  const parNom = <T,>(paires: [string, T][]) => Object.fromEntries(paires.sort(([x], [y]) => x.localeCompare(y)));
+  egal(parNom(r.lignes.map((l) => [l.monster.name, l.combat])), parNom(equipe.map((m, i) => [m.name, attendu(m, runes[i])])),
+    'la VIT de combat de chacun : base + runes + tour et lead');
+  egal(parNom(r.lignes.map((l) => [l.monster.name, l.runes])), { Chilling: 156, Susano: 140, Tarq: 170 }, 'la fiche affichée : la VIT des runes saisie');
+  ok(r.depuisRunes, 'le résultat sait qu\'il part des runes');
+  const lu = analyserEquipe(equipe.map((m, i) => ({ monster: m, combat: attendu(m, runes[i]) })), donneesKit(equipe));
+  egal(lu.lignes.map((l) => [l.monster.name, l.tick, l.requis]), r.lignes.map((l) => [l.monster.name, l.tick, l.requis]),
+    'même ordre et mêmes VIT à viser que si la capture avait montré ces VIT');
+  ok(!lu.depuisRunes, 'une VIT lue ne part pas des runes');
+
+  // La route : une capture sans aucune pastille, du téléphone.
+  const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+  const cle = publicKey.export({ format: 'der', type: 'spki' }).subarray(12).toString('hex');
+  const dessins = [...equipe, susano, chilling, tarq].map((m, k) => portrait(k < 3 ? m.com2usId! : m.com2usId! + 1, [ROUGE, BLEU, VERT][k % 3]));
+  const banque = banqueDe(equipe.map((m, k) => ({ id: m.com2usId!, img: dessins[k] })));
+  const sansVit = ecran(dessins, []);
+  egal(lireEcranPreparation(sansVit, banque, gabarits), null, 'sans VIT, la règle des VIT ne trouve pas l\'équipe (d\'où la seconde lecture)');
+  const octets = PNG.sync.write(Object.assign(new PNG({ width: sansVit.largeur, height: sansVit.hauteur }), { data: Buffer.from(sansVit.rgba) }));
+  const ressources: Ressources = { banque, gabarits, monstre: (id) => MONSTRES.find((m) => m.com2usId === id), detail: async (id) => ficheDe(id) };
+  const envois: { corps: { embeds: Embed[]; components?: Rangee[] } }[] = [];
+  const travaux: Promise<unknown>[] = [];
+  const service = creerInteractions({
+    clePublique: cle,
+    applicationId: 'APP',
+    recuperer: async (url, init) => {
+      if (url === 'https://cdn.discordapp.com/s.png') return new Response(new Uint8Array(octets));
+      envois.push({ corps: JSON.parse(String(init?.body)) });
+      return new Response(null, { status: 204 });
+    },
+    differer: (t) => travaux.push(t),
+    ressources: async () => ressources,
+  });
+  const envoyer = async (objet: unknown) => {
+    const corps = JSON.stringify(objet);
+    const rep = await service.traiter(new Request('https://x/api/interactions', {
+      method: 'POST', body: corps, headers: { 'x-signature-ed25519': sign(null, Buffer.from('7' + corps), privateKey).toString('hex'), 'x-signature-timestamp': '7' },
+    }));
+    await Promise.all(travaux);
+    travaux.length = 0;
+    return rep.json() as Promise<{ type: number; data: Modale & { content: string } }>;
+  };
+  const dernier = () => envois[envois.length - 1].corps;
+  await envoyer({ type: 2, token: 'T', locale: 'fr', member: { user: { id: '111' } },
+    data: { name: 'speedtune', options: [{ name: 'capture', value: '9' }], resolved: { attachments: { 9: { url: 'https://cdn.discordapp.com/s.png', content_type: 'image/png', size: octets.length } } } } });
+  const question = dernier();
+  egal(question.embeds[0].title, '⚡ Speed tune — une précision', 'plus de refus : la question');
+  const texte = question.embeds[0].description ?? '';
+  ok(texte.includes('**Susano** ? · **Chilling** ? · **Tarq** ?'), 'l\'équipe reconnue, VIT inconnues');
+  ok(texte.includes('**La capture ne montre pas les VIT.** Donne pour **Susano**, **Chilling**, **Tarq** la **VIT des runes** : le **+X** vert')
+    && texte.includes('Pas la VIT totale'), 'elle demande la VIT des RUNES, le +X de la fiche — pas la VIT totale ni de combat');
+  ok(!texte.includes('mal lue'), 'pas la question d\'une VIT mal lue');
+  const bouton = (question.components?.[0].components ?? [])[0] as Bouton;
+  egal(bouton.label, 'Saisir la VIT des runes (Susano, Chilling, Tarq)', 'un bouton pour les trois');
+
+  const fenetre = await envoyer({ type: 3, token: 'B', locale: 'fr', member: { user: { id: '111' } }, data: { custom_id: bouton.custom_id, component_type: 2 } });
+  egal([fenetre.type, fenetre.data.title], [9, 'VIT des runes (le +X de la fiche)'], 'la fenêtre dit quelle VIT');
+  egal(fenetre.data.components.map((c) => [c.components[0].custom_id, c.components[0].label, c.components[0].placeholder, c.components[0].value]), [
+    ['runes0', 'VIT des runes de Susano (+X)', 'Le +X vert de sa fiche, ex. 156 — pas la VIT totale', undefined],
+    ['runes1', 'VIT des runes de Chilling (+X)', 'Le +X vert de sa fiche, ex. 156 — pas la VIT totale', undefined],
+    ['runes2', 'VIT des runes de Tarq (+X)', 'Le +X vert de sa fiche, ex. 156 — pas la VIT totale', undefined],
+  ], 'un champ par monstre, vide, qui dit où lire la valeur');
+  ok(fenetre.data.components.every((c) => c.components[0].label.length <= 45), 'libellés dans la limite de Discord');
+
+  const soumettre = (champs: Record<string, string>) => ({
+    type: 5, token: 'M', locale: 'fr', member: { user: { id: '111' } },
+    data: { custom_id: fenetre.data.custom_id, components: Object.entries(champs).map(([id, value]) => ({ type: 1, components: [{ type: 4, custom_id: id, value }] })) },
+  });
+  const totale = await envoyer(soumettre({ runes0: '140', runes1: '156', runes2: '389' }));
+  egal([totale.type, totale.data.content], [4, 'La VIT des runes est le +X vert de la fiche : un nombre de 0 à 300, pas la VIT totale.'],
+    'une VIT totale tapée par erreur (au-delà de 300) : refusée en privé, rien n\'est pris');
+  egal((await envoyer(soumettre({ runes0: '140', runes1: '+156', runes2: ' 170 ' }))).type, 6, 'saisie valide, « +156 » compris');
+  // Chilling cumule son passif et buffe la VIT : ses questions viennent
+  // ensuite, comme avec une capture lue.
+  const suite = dernier();
+  ok((suite.embeds[0].description ?? '').includes('**Susano** +140 · **Chilling** +156 · **Tarq** +170'), 'les VIT des runes saisies, rappelées en « +X »');
+  ok(!(suite.embeds[0].description ?? '').includes('ne montre pas les VIT'), 'plus de question sur les VIT');
+  const menu = suite.components!.find((rg) => rg.components[0].type === 3)!.components[0] as Menu;
+  await envoyer({ type: 3, token: 'C', locale: 'fr', member: { user: { id: '111' } }, data: { custom_id: menu.custom_id, component_type: 3, values: ['0'] } });
+  const boutonArte = (dernier().components?.[0].components ?? [])[0] as Bouton;
+  const fenetreArte = await envoyer({ type: 3, token: 'C', locale: 'fr', member: { user: { id: '111' } }, data: { custom_id: boutonArte.custom_id, component_type: 2 } });
+  await envoyer({ type: 5, token: 'C', locale: 'fr', member: { user: { id: '111' } },
+    data: { custom_id: fenetreArte.data.custom_id, components: ['arte0', 'arte1', 'arte2'].map((id) => ({ type: 1, components: [{ type: 4, custom_id: id, value: '0' }] })) } });
+  const final = dernier().embeds[0];
+  ok(final.title.startsWith('⚡ Speed tune — '), 'le résultat');
+  ok((final.description ?? '').startsWith('VIT de combat calculée depuis la VIT des runes saisie'), 'il dit que les VIT de combat sont calculées');
+  const ordre = final.fields?.find((f) => f.name === 'Ordre de jeu')?.value ?? '';
+  ok(ordre.includes(`**Tarq** · **${attendu(tarq, 170)}** VIT`), 'la VIT de combat déduite, dans l\'ordre de jeu');
+  ok(ordre.includes(`**Tarq** · **${attendu(tarq, 170)}** VIT · ✅`) && ordre.includes(`fiche ${tarq.stats.speed} + 170`), 'Tarq, le plus rapide : sa fiche, la VIT des runes saisie');
 }

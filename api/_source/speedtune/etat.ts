@@ -23,6 +23,10 @@
 export const VIT_INCONNUE = 0;
 // Une VIT saisie à la main : au-delà, ce n'est pas une VIT de combat.
 export const VIT_SAISIE_MAX = 999;
+// Un bonus de VIT des runes saisi (le « +X » vert de la fiche, set Rapide
+// compris) : au-delà, c'est une VIT totale tapée par erreur — aucun runage n'y
+// arrive (42 de principale, des sous-stats meulées, Rapide : environ 260).
+export const RUNES_SAISIE_MAX = 300;
 
 export interface AttaquantEtat {
   id: number; // com2usId reconnu
@@ -33,6 +37,14 @@ export interface AttaquantEtat {
   arte: number | null; // effet aug. VIT des artéfacts (%), `null` tant que non précisé
   vitDouteuse: boolean; // VIT mal lue : demandée au joueur avant tout calcul
   autrePortrait: number | null; // le candidat trop proche, s'il y en a un
+  // ⚠️ La capture ne montre PAS la VIT (pas de pastille sous les cartes) : on
+  // demande au joueur le BONUS DE VIT DES RUNES — le « +X » vert de sa fiche,
+  // le plus simple à trouver —, jamais une VIT de combat qu'il devrait
+  // calculer. `combat` vaut alors VIT_INCONNUE ; `runes`, le bonus saisi
+  // (absent tant qu'il ne l'est pas). La VIT de combat s'en déduit au calcul
+  // (analyse.ts). Absents tous deux : la VIT est lue ou à saisir telle quelle.
+  vitAbsente?: true;
+  runes?: number;
 }
 
 export interface Etat {
@@ -64,8 +76,8 @@ export function encoderEtat(action: string, e: Etat): string {
       action,
       e.attaquants
         .map((a) => [
-          b36(a.id), b36(a.combat), a.cumuls == null ? '' : b36(a.cumuls), a.arte == null ? '' : b36(a.arte),
-          a.vitDouteuse ? 'v' : '', portraits && a.autrePortrait != null ? b36(a.autrePortrait) : '',
+          b36(a.id), b36(a.vitAbsente ? (a.runes ?? 0) : a.combat), a.cumuls == null ? '' : b36(a.cumuls), a.arte == null ? '' : b36(a.arte),
+          a.vitAbsente ? (a.runes != null ? 'b' : 'r') : a.vitDouteuse ? 'v' : '', portraits && a.autrePortrait != null ? b36(a.autrePortrait) : '',
         ].join('.'))
         .join(','),
       e.defense.map(b36).join(','),
@@ -79,7 +91,9 @@ export function encoderEtat(action: string, e: Etat): string {
   return complet.length <= LONGUEUR_MAX ? complet : ecrire(false);
 }
 
-const ATTAQUANT = /^([0-9a-z]{1,4})\.([0-9a-z]{1,2})\.([0-9a-z]?)\.([0-9a-z]{0,2})\.(v?)\.([0-9a-z]{0,4})$/;
+// Le 5e champ : `v` VIT mal lue ; `r` VIT absente, runes à saisir ; `b` VIT
+// absente, runes saisies — le 2e champ porte alors le bonus des runes.
+const ATTAQUANT = /^([0-9a-z]{1,4})\.([0-9a-z]{1,2})\.([0-9a-z]?)\.([0-9a-z]{0,2})\.([vrb]?)\.([0-9a-z]{0,4})$/;
 
 export function decoderEtat(customId: string): { action: string; etat: Etat } | null {
   const parts = customId.split(':');
@@ -91,7 +105,18 @@ export function decoderEtat(customId: string): { action: string; etat: Etat } | 
     const cumuls = m[3] === '' ? null : deB36(m[3]);
     const arte = m[4] === '' ? null : deB36(m[4]);
     if ((cumuls != null && cumuls > CUMULS_MAX) || (arte != null && arte > ARTE_MAX) || deB36(m[2]) > VIT_SAISIE_MAX) return null;
-    attaquants.push({ id: deB36(m[1]), combat: deB36(m[2]), cumuls, arte, vitDouteuse: m[5] === 'v', autrePortrait: m[6] === '' ? null : deB36(m[6]) });
+    const absente = m[5] === 'r' || m[5] === 'b';
+    if (m[5] === 'b' && deB36(m[2]) > RUNES_SAISIE_MAX) return null;
+    attaquants.push({
+      id: deB36(m[1]),
+      combat: absente ? VIT_INCONNUE : deB36(m[2]),
+      cumuls,
+      arte,
+      vitDouteuse: m[5] !== '' && m[5] !== 'b',
+      autrePortrait: m[6] === '' ? null : deB36(m[6]),
+      ...(absente ? { vitAbsente: true as const } : {}),
+      ...(m[5] === 'b' ? { runes: deB36(m[2]) } : {}),
+    });
   }
   if (attaquants.length < 1 || attaquants.length > 3) return null;
   const defense = parts[3] === '' ? [] : parts[3].split(',');

@@ -52,11 +52,12 @@ export interface Rangee {
 }
 
 // Ce qui se SAISIT dans une fenêtre, un champ par monstre : `vit`, sa VIT de
-// combat mal lue ; `arte`, l'Effet aug. VIT de ses artéfacts quand il reçoit
-// un buff de VIT. Deux boutons, un par sorte, chacun sa fenêtre. `index` : sa
+// combat mal lue ; `runes`, son bonus de VIT des runes quand la capture ne
+// montre pas la VIT (le « +X » de sa fiche, voir etat.ts) ; `arte`, l'Effet
+// aug. VIT de ses artéfacts quand il reçoit un buff de VIT. Deux boutons, un par sorte, chacun sa fenêtre. `index` : sa
 // place dans l'équipe ; `valeur` : ce qui préremplit le champ (la lecture la
 // plus probable, ou la valeur déjà donnée), null pour un champ vide.
-export type SorteSaisie = 'vit' | 'arte';
+export type SorteSaisie = 'vit' | 'runes' | 'arte';
 export interface Saisie { sorte: SorteSaisie; nom: string; index: number; valeur: number | null }
 
 // La fenêtre de saisie (modale Discord) : un champ texte par monstre (cinq au
@@ -122,10 +123,19 @@ const TEXTES = {
     erreurTitre: '⚡ Speed tune — capture illisible',
     pasImage: 'La pièce jointe n\'est pas une image lisible.',
     tropLourde: 'L\'image est trop lourde (25 Mo au plus).',
-    illisible: 'Je n\'ai pas trouvé les trois attaquants d\'un combat de siège : leurs cartes, avec la VIT sous chaque portrait. L\'écran entier ou les trois cartes seules conviennent.',
+    illisible: 'Je n\'ai pas trouvé les trois attaquants d\'un combat de siège : leurs trois cartes côte à côte. L\'écran entier ou les trois cartes seules conviennent.',
     panne: 'Le calcul a échoué. Réessaie dans un instant.',
     questionVit: (noms: string) => `**VIT de combat** mal lue sur la capture : ${noms}. Saisis-la avec le bouton ci-dessous (la VIT sous chaque portrait) ; la lecture la plus probable y est proposée.`,
     boutonVit: (noms: string[]) => (noms.length === 1 ? `Saisir la VIT de ${noms[0]}` : `Saisir les VIT (${noms.join(', ')})`),
+    // ⚠️ Capture sans VIT : on demande le BONUS DES RUNES, le « +X » vert de la
+    // fiche — jamais la VIT totale ni la VIT de combat, que le calcul déduit.
+    questionRunes: (noms: string) => `**La capture ne montre pas les VIT.** Donne pour ${noms} la **VIT des runes** : le **+X** vert à côté de la VIT sur la fiche du monstre, hors combat (set Rapide compris). Pas la VIT totale : la VIT de base, le lead et la tour de siège sont ajoutés par le calcul.`,
+    boutonRunes: (noms: string[]) => (noms.length === 1 ? `Saisir la VIT des runes de ${noms[0]}` : `Saisir la VIT des runes (${noms.join(', ')})`),
+    modaleRunes: 'VIT des runes (le +X de la fiche)',
+    champRunes: (nom: string) => `VIT des runes de ${nom} (+X)`,
+    aideRunes: 'Le +X vert de sa fiche, ex. 156 — pas la VIT totale',
+    runesInvalide: 'La VIT des runes est le +X vert de la fiche : un nombre de 0 à 300, pas la VIT totale.',
+    depuisRunes: 'VIT de combat calculée depuis la VIT des runes saisie (VIT de base, lead et tour de siège compris).',
     boutonArte: (noms: string[]) => (noms.length === 1 ? `Saisir l'Effet aug. VIT de ${noms[0]}` : `Saisir l'Effet aug. VIT (${noms.join(', ')})`),
     modaleVit: 'VIT de combat',
     modaleArte: 'Effet aug. VIT des artéfacts',
@@ -174,10 +184,17 @@ const TEXTES = {
     erreurTitre: '⚡ Speed tune — unreadable screenshot',
     pasImage: 'The attachment is not a readable image.',
     tropLourde: 'The image is too large (25 MB max).',
-    illisible: 'I did not find the three attackers of a siege fight: their cards, with the SPD under each portrait. The whole screen or just the three cards both work.',
+    illisible: 'I did not find the three attackers of a siege fight: their three cards side by side. The whole screen or just the three cards both work.',
     panne: 'The computation failed. Try again in a moment.',
     questionVit: (noms: string) => `**Combat SPD** misread on the screenshot: ${noms}. Enter it with the button below (the SPD under each portrait); the most likely reading is suggested.`,
     boutonVit: (noms: string[]) => (noms.length === 1 ? `Enter ${noms[0]}'s SPD` : `Enter the SPD (${noms.join(', ')})`),
+    questionRunes: (noms: string) => `**The screenshot does not show the SPD.** For ${noms}, enter the **rune SPD**: the green **+X** next to SPD on the monster's stats, outside combat (Swift set included). Not the total SPD: base SPD, lead and siege tower are added by the computation.`,
+    boutonRunes: (noms: string[]) => (noms.length === 1 ? `Enter ${noms[0]}'s rune SPD` : `Enter the rune SPD (${noms.join(', ')})`),
+    modaleRunes: 'Rune SPD (the +X on the stats)',
+    champRunes: (nom: string) => `${nom}'s rune SPD (+X)`,
+    aideRunes: 'The green +X on their stats, e.g. 156 — not the total SPD',
+    runesInvalide: 'Rune SPD is the green +X on the stats: a number from 0 to 300, not the total SPD.',
+    depuisRunes: 'Combat SPD computed from the rune SPD entered (base SPD, lead and siege tower included).',
     boutonArte: (noms: string[]) => (noms.length === 1 ? `Enter ${noms[0]}'s SPD Increasing Effect` : `Enter the SPD Increasing Effect (${noms.join(', ')})`),
     modaleVit: 'Combat SPD',
     modaleArte: 'Artifact SPD Increasing Effect',
@@ -226,7 +243,7 @@ export const rangeeSaisie = (langue: Langue, boutons: BoutonSaisie[]): Rangee =>
   type: 1,
   components: boutons.map((b) => ({
     type: 2, style: 2, custom_id: b.customId,
-    label: tronquer(b.sorte === 'vit' ? TEXTES[langue].boutonVit(b.noms) : TEXTES[langue].boutonArte(b.noms), 80),
+    label: tronquer(TEXTES[langue][b.sorte === 'vit' ? 'boutonVit' : b.sorte === 'runes' ? 'boutonRunes' : 'boutonArte'](b.noms), 80),
   })),
 });
 
@@ -236,30 +253,31 @@ export function modaleSaisie(langue: Langue, champs: Saisie[], customId: string)
   const t = TEXTES[langue];
   return {
     custom_id: customId,
-    title: champs[0]?.sorte === 'arte' ? t.modaleArte : t.modaleVit,
+    title: champs[0]?.sorte === 'arte' ? t.modaleArte : champs.every((c) => c.sorte === 'runes') ? t.modaleRunes : t.modaleVit,
     components: champs.map((c) => ({
       type: 1,
       components: [{
-        type: 4, custom_id: champSaisie(c.sorte, c.index), style: 1, min_length: 1, max_length: c.sorte === 'vit' ? 3 : 2, required: true,
-        label: tronquer(c.sorte === 'vit' ? t.champVit(c.nom) : t.champArte(c.nom), 45),
-        placeholder: c.sorte === 'vit' ? t.aideVit : t.aideArte,
+        type: 4, custom_id: champSaisie(c.sorte, c.index), style: 1, min_length: 1, max_length: c.sorte === 'arte' ? 2 : 3, required: true,
+        label: tronquer(c.sorte === 'vit' ? t.champVit(c.nom) : c.sorte === 'runes' ? t.champRunes(c.nom) : t.champArte(c.nom), 45),
+        placeholder: c.sorte === 'vit' ? t.aideVit : c.sorte === 'runes' ? t.aideRunes : t.aideArte,
         ...(c.valeur != null ? { value: String(c.valeur) } : {}),
       }],
     })),
   };
 }
 
-export const texteEphemere = (langue: Langue, quoi: 'pasAuteur' | 'perime' | 'vitInvalide' | 'arteInvalide') => TEXTES[langue][quoi];
+export const texteEphemere = (langue: Langue, quoi: 'pasAuteur' | 'perime' | 'vitInvalide' | 'runesInvalide' | 'arteInvalide') => TEXTES[langue][quoi];
 
 const TEXTE_PASSIF_MAX = 300;
 // Discord : 5 rangées d'actions au plus par message.
 export const MENUS_MAX = 5;
 
 // `equipe` : `combat` null pour une VIT mal lue, que le bouton des VIT
-// demande ; `boutons` : les saisies (VIT, Effet aug. VIT), en tête.
+// demande — ou absente de la capture (`runes`), dont on demande la VIT des
+// runes ; `boutons` : les saisies (VIT, Effet aug. VIT), en tête.
 export function messageQuestion(
   langue: Langue,
-  equipe: { nom: string; combat: number | null }[],
+  equipe: { nom: string; combat: number | null; runes?: boolean; saisie?: string }[],
   demandes: Demande[],
   douteux: string[],
   boutons: BoutonSaisie[] = []
@@ -267,11 +285,13 @@ export function messageQuestion(
   const t = TEXTES[langue];
   const raccourcir = (x: string) => (x.length > TEXTE_PASSIF_MAX ? `${x.slice(0, TEXTE_PASSIF_MAX - 1)}…` : x);
   const arte = boutons.find((b) => b.sorte === 'arte')?.noms ?? [];
-  const inconnues = equipe.filter((e) => e.combat == null).map((e) => `**${e.nom}**`);
+  const inconnues = equipe.filter((e) => e.combat == null && !e.runes).map((e) => `**${e.nom}**`);
+  const sansVit = equipe.filter((e) => e.runes && e.saisie == null).map((e) => `**${e.nom}**`);
   const description = [
-    t.lu(equipe.map((e) => `**${e.nom}** ${e.combat ?? '?'}`).join(' · ')),
+    t.lu(equipe.map((e) => `**${e.nom}** ${e.combat ?? e.saisie ?? '?'}`).join(' · ')),
     ...douteux.map(t.douteux),
     '',
+    ...(sansVit.length ? [t.questionRunes(sansVit.join(', '))] : []),
     ...(inconnues.length ? [t.questionVit(inconnues.join(', '))] : []),
     ...(demandes.length ? [t.questionIntro] : []),
     ...demandes.map((d) => t.questionCumuls(d.nom, d.passif, raccourcir(d.texte))),
@@ -347,7 +367,7 @@ export function embedResultat(
   ];
   return {
     title: r.ok ? t.titreOk : t.titreKo,
-    ...(douteux.length ? { description: douteux.map(t.douteux).join('\n') } : {}),
+    ...(douteux.length || r.depuisRunes ? { description: [...(r.depuisRunes ? [t.depuisRunes] : []), ...douteux.map(t.douteux)].join('\n') } : {}),
     color: r.ok ? COULEUR_OK : COULEUR_KO,
     fields,
     thumbnail: { url: ICONE_APP },

@@ -14,15 +14,25 @@
 // d'arrondi la VIT de runes qui donne une VIT de combat, et on ne le voit pas.
 // La plus haute des deux déductions, avec et sans lui, donne cette VIT de
 // combat dans les deux cas.
+//
+// ⚠️ **Capture sans VIT** : le joueur donne le BONUS DE VIT DES RUNES (le « +X »
+// de la fiche, set Rapide compris), et la VIT de combat s'en DÉDUIT —
+// `combatSpeed`, lead (filtré par élément) et tour de siège compris, sans le
+// set Rapide, comme l'outil par défaut. Avec lui, l'arrondi de la somme des
+// pourcentages peut la donner d'un point plus bas : le seul écart possible.
+// La fiche affichée est alors celle saisie, pas une déduction.
 
 import type { Monster } from '../../../src/types';
-import { runeSpeedForTarget, siegeLeadFor, speedLeadOf, isSiegeLeadActive, type LeadInfo } from '../../../src/lib/speed';
+import { combatSpeed, runeSpeedForTarget, siegeLeadFor, speedLeadOf, isSiegeLeadActive, type LeadInfo } from '../../../src/lib/speed';
 import { analyseAutomatique, sortRetenu, type DonneesKit } from '../../../src/lib/speedTuneAuto';
 import { ligneVierge, plateauDeLignes } from '../../../src/lib/speedTuneLignes';
 
 export interface AttaquantAnalyse {
   monster: Monster;
-  combat: number; // VIT de combat lue
+  combat: number; // VIT de combat lue (ignorée si `runes` est donné)
+  // Bonus de VIT des runes saisi (capture sans VIT) : la VIT de combat s'en
+  // déduit (voir l'en-tête).
+  runes?: number | null;
   // Cumuls du passif de vitesse, précisés par le joueur (la capture ne les
   // montre pas). Absents : l'analyse les estime, comme l'outil.
   cumuls?: number | null;
@@ -60,6 +70,9 @@ export interface ResultatSpeedTune {
   // VIT de combat de l'adversaire de référence : celle du plus rapide, passif
   // compris (Chilling à 367 lu, +20 par cumul, peut devenir le plus rapide).
   reference: number | null;
+  // Une VIT de combat au moins vient de la VIT des runes saisie (capture sans
+  // VIT) : le message le dit.
+  depuisRunes: boolean;
 }
 
 // La VIT de runes qui donne la VIT de combat `cible`, avec ou sans le set
@@ -69,11 +82,20 @@ export function runesAuPire(base: number | null, pourcent: number, cible: number
   return sans === null || avec === null ? null : Math.max(sans, avec);
 }
 
+// La VIT de combat d'un monstre de bonus de runes `runes` (le « +X » de sa
+// fiche) : base + runes + tour et lead, sans le set Rapide (voir l'en-tête).
+export function combatDepuisRunes(monster: Monster, runes: number, pourcentLead: number): number {
+  return combatSpeed(monster.stats.speed ?? 0, runes, pourcentLead, false) ?? runes;
+}
+
 export function analyserEquipe(attaquants: AttaquantAnalyse[], donnees: DonneesKit): ResultatSpeedTune {
   // Le leader est le premier monstre ; son lead ne compte que s'il vaut en
   // siège (pas un lead d'Arène ou de Donjon).
   const infoLead: LeadInfo | null = speedLeadOf(attaquants[0]?.monster);
   const leadActif = isSiegeLeadActive(infoLead) ? infoLead : null;
+  attaquants = attaquants.map((a) =>
+    a.runes == null ? a : { ...a, combat: combatDepuisRunes(a.monster, a.runes, siegeLeadFor(leadActif, a.monster.element)) }
+  );
   const lignes = attaquants.map((a) => {
     const l = ligneVierge(a.monster, 'allie');
     const pourcent = siegeLeadFor(leadActif, a.monster.element);
@@ -108,7 +130,7 @@ export function analyserEquipe(attaquants: AttaquantAnalyse[], donnees: DonneesK
       monster: a.monster,
       combat: a.combat,
       base,
-      runes: runesAuPire(base, pourcent, a.combat),
+      runes: a.runes ?? runesAuPire(base, pourcent, a.combat),
       runesRequis: requis != null ? runesAuPire(base, pourcent, requis) : null,
       tick: tickDe.get(uid) ?? null,
       sort: (() => {
@@ -126,5 +148,6 @@ export function analyserEquipe(attaquants: AttaquantAnalyse[], donnees: DonneesK
     lignes: resultat,
     equipe: attaquants.map((a) => a.monster),
     reference: r.reference ? (r.combats.get(r.reference.id) ?? null) : null,
+    depuisRunes: attaquants.some((a) => a.runes != null),
   };
 }
