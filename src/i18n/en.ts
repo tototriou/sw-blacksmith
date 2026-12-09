@@ -1744,6 +1744,9 @@ export const en: Dictionnaire = {
     faisableAide: (n: number) => `Keep only the runes you can improve with your ${n} grindstones and gems in stock`,
     reserveImmemoriaux: 'Your stock only holds immemorial items, which the next filter sets aside',
     choisirGrades: 'Choose the grades of grindstones and gems',
+    gainReserve: 'Gain computed with my stock',
+    gainReserveAide:
+      'Compute the potential and gain with the grindstones and gems you own right now, not at the grade max',
     sansReserve: 'No grindstone or gem in the loaded data — import your account again',
     sansImmemoriaux: 'Without immemorial',
     sansImmemoriauxAide: 'Keep your immemorial gems and grindstones aside: they fit every set, they cannot be replaced',
@@ -1791,6 +1794,8 @@ export const en: Dictionnaire = {
       ' of their plan in stock — for Legend, a Hero one counts if it improves the rune. Potential and plan stay the same: the stock only decides which runes are kept.',
     aideGrades:
       'Its boxes choose the grindstones and gems to use, Hero and/or Legend; a single one checked also decides which potential is kept.',
+    aideGainReserve:
+      '“Gain computed with my stock” then bases the potential on what you own right now: a stat with no grindstone in stock is not ground, only a gem in stock is applied, and a Hero one counts at its Hero value.',
     aideSansImmemoriaux: ': the same, without touching your immemorial gems and grindstones.',
     aideUtilisees: ': only the runes worn by a monster of a saved deck or an RTA preset, according to the checked scopes.',
     aideMarqueurs: ': only the runes of the checked markers.',
@@ -1800,6 +1805,7 @@ export const en: Dictionnaire = {
       horsAntiques: ' · without ancient',
       antiquesSeules: ' · ancient only',
       faisables: ' · doable with my stock',
+      gainReserve: ' · gain computed with my stock',
       aucunGrade: 'no grade',
       sansImmemoriaux: ' · without immemorial',
       utilisees: ' · used',
