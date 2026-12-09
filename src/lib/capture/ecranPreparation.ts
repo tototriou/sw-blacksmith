@@ -96,7 +96,8 @@ export function hypothesesVit(zone: Image | null, lu: NombreLu | null, gabarits:
 
 // `null` : les trois cartes des attaquants ne sont pas dans l'image.
 // `options.vitFacultative` : trois portraits sans VIT suffisent (l'app, pour
-// un counter ; jamais le bot — voir cartes.ts).
+// un counter ; le bot en second recours, pour une capture sans VIT — voir
+// cartes.ts).
 export function lireEcranPreparation(img: Image, banque: Banque, gabarits: Gabarits, options: OptionsCartes = {}): LectureEcran | null {
   const cartes = trouverCartesAToutesEchelles(img, options);
   if (!cartes) return null;

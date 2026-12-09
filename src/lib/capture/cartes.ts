@@ -242,11 +242,12 @@ const memeLigne = (a: Rect, b: Rect) => proches(a[1], b[1], 2 + 0.1 * a[2]) && p
 export interface CartesTrouvees { attaquants: Rect[]; defense: Rect[] }
 
 // `vitFacultative` : faute de trois cartes portant une VIT, trois cartes de
-// même taille côte à côte font l'équipe. ⚠️ Pour l'APP (un counter de
+// même taille côte à côte font l'équipe. Pour l'APP (un counter de
 // recommandation : trois portraits recadrés suffisent, la VIT n'y sert pas),
-// jamais pour le speed tune du bot, qui a besoin des VIT — et dont la règle
-// « les attaquants sont ceux qui portent une VIT » écarte la défense et la
-// liste des monstres d'un écran entier. Les portraits départagent ensuite :
+// et pour le bot en SECOND recours seulement : une capture sans VIT, dont il
+// demande la VIT des runes. ⚠️ Le bot lit toujours d'abord sans l'option : sa
+// règle « les attaquants sont ceux qui portent une VIT » écarte la défense et
+// la liste des monstres d'un écran entier. Les portraits départagent ensuite :
 // un trio qui n'est pas de monstres n'est pas reconnu.
 export interface OptionsCartes { vitFacultative?: boolean }
 

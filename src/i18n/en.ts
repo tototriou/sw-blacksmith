@@ -589,7 +589,7 @@ export const en: Dictionnaire = {
         speedtune: {
           nom: '/speedtune',
           resume:
-            'Attach a screenshot of a siege battle’s preparation screen: the bot reads your three monsters and their SPD, and answers with the turn order.',
+            'Attach a screenshot of a siege battle’s preparation screen: the bot reads your three monsters and their SPD, and answers with the turn order. If the screenshot shows no SPD, it asks for your rune SPD.',
           etapes: [
             {
               titre: 'Send the screenshot',
@@ -597,7 +597,7 @@ export const en: Dictionnaire = {
             },
             {
               titre: 'Answer its questions',
-              texte: 'When a stacking speed passive or an artifact’s SPD Increasing Effect matters, the bot asks for it first with a menu. Only the command’s author can answer.',
+              texte: 'When a stacking speed passive or an artifact’s SPD Increasing Effect matters, the bot asks for it first with a menu. If your screenshot shows no SPD, it asks for each monster’s rune SPD: the green +X on its stats, not the total SPD. Only the command’s author can answer.',
             },
             {
               titre: 'Read the result',

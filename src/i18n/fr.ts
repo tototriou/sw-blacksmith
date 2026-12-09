@@ -620,7 +620,7 @@ export const fr = {
         speedtune: {
           nom: '/speedtune',
           resume:
-            "Joins une capture de l'écran de préparation d'un combat de siège : le bot lit tes trois monstres et leur VIT, et répond par l'ordre de jeu.",
+            "Joins une capture de l'écran de préparation d'un combat de siège : le bot lit tes trois monstres et leur VIT, et répond par l'ordre de jeu. Sans VIT sur la capture, il te demande celle de tes runes.",
           etapes: [
             {
               titre: 'Envoie la capture',
@@ -628,7 +628,7 @@ export const fr = {
             },
             {
               titre: 'Réponds à ses questions',
-              texte: "Quand un passif de vitesse qui se cumule ou l'Effet aug. VIT d'un artéfact compte, le bot le demande d'abord par un menu. Seul l'auteur de la commande peut répondre.",
+              texte: "Quand un passif de vitesse qui se cumule ou l'Effet aug. VIT d'un artéfact compte, le bot le demande d'abord par un menu. Si ta capture ne montre pas les VIT, il demande la VIT des runes de chaque monstre : le +X vert sur sa fiche, pas la VIT totale. Seul l'auteur de la commande peut répondre.",
             },
             {
               titre: 'Lis le résultat',
