@@ -64,18 +64,29 @@ RTA et Siège.
 
 ### Index des compétences du bestiaire
 
-Les filtres de compétences du bestiaire (effets, stat de dégâts, zone, passif,
-effet sur critique) lisent **un seul fichier**,
+Les filtres de compétences du bestiaire (effets, dégâts proportionnels, zone,
+passif, effet sur critique) lisent **un seul fichier**,
 `public/data/competences-index.json`, et non les 3 000 fiches de
 `public/data/skills` (14 Mo). [index-competences.mjs](scripts/index-competences.mjs)
 le construit **sans réseau** à partir des fiches, après `fetch-skills`, dans
 `npm run fetch-data` comme dans le workflow mensuel.
 
-- ⚠️ **Ce que l'app retient, pas les champs bruts** : la stat de dégâts se lit
-  dans la formule retenue (`formuleRetenueAvecOrigine`, qui prend le ratio de
-  l'auxiliaire quand la fiche est vide), la zone dans la portée retenue
-  (`porteeRetenue`). Seuls les jetons du **lanceur** comptent (`{ATK}`,
-  `{DEF}`, `{MAX HP}`, `{SPD}`), jamais ceux de la cible.
+- ⚠️ **Ce que l'app retient, pas les champs bruts** :
+  - un sort **frappe** si l'app lui calcule des dégâts : actif avec un profil
+    de dégâts (`skillDamageProfile`, qui écarte soins et sorts sans attaque),
+    passif offensif (`monsterOffensivePassives`). Un soin proportionnel aux PV
+    (Synergy) n'est pas un dégât proportionnel aux PV ;
+  - ses **dégâts proportionnels** se lisent dans la formule retenue
+    (`formuleRetenueAvecOrigine`, qui prend le ratio de l'auxiliaire quand la
+    fiche est vide) : chaque grandeur `{…}` devient une clé
+    (`PROPORTION_DU_JETON`). ⚠️ **Soi-même ou la cible** : `{MAX HP}` et
+    `{Target MAX HP}` sont deux clés, jamais un seul « PV ». Deux jetons de même
+    sens partagent la leur (`{Living Ally %}`, `{Alive Allies %}` : les alliés
+    en vie) ;
+  - sa zone dans la portée retenue (`porteeRetenue`).
+- ⚠️ **Ne rien oublier** : le test échoue si une grandeur des formules
+  retenues n'a pas de clé — une régénération qui en apporte une nouvelle
+  demande sa clé, son rang (`ORDRE_PROPORTIONS`) et son libellé.
 - Les effets sont ceux des compétences du monstre, pas de leurs auxiliaires :
   ceux qu'affiche sa fiche.
 - Une ligne par effet et par monstre, pour une régénération lisible en revue ;
