@@ -254,6 +254,19 @@ export async function preparer(page, etapes) {
       await champ.fill(etape.texte, { timeout: 5000 });
       continue;
     }
+    if ('choisir' in etape) {
+      // L'option dont le libellé est `option`, ou à défaut la seule qui le
+      // contient (« Tous les contenus (3) ») : comme `:has-text`, sans ambiguïté.
+      const liste = await localiser(page, etape.choisir, 5000);
+      const valeurs = await liste.evaluate((select, voulu) => {
+        const options = [...select.options].filter((o) => !o.disabled);
+        const exactes = options.filter((o) => o.label.trim() === voulu);
+        return (exactes.length ? exactes : options.filter((o) => o.label.includes(voulu))).map((o) => o.value);
+      }, etape.option);
+      if (valeurs.length !== 1) throw new ErreurBanc(`choisir « ${etape.option} » dans ${decrireCible(etape.choisir)} : ${valeurs.length} option(s), 1 attendue`);
+      await liste.selectOption(valeurs[0], { timeout: 5000 });
+      continue;
+    }
     if ('montrer' in etape) {
       const element = await localiser(page, etape.montrer, 5000);
       await element.scrollIntoViewIfNeeded({ timeout: 5000 });

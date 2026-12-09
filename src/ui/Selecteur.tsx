@@ -33,10 +33,12 @@ import Flottant from './Flottant';
 // `<select>` et émet son événement `change` : l'`onChange` de l'appelant le
 // reçoit comme d'un choix natif.
 //
-// ⚠️ **Au doigt aussi, la liste est la nôtre**, aux entrées de 40 px (la cible
-// tactile de la doc d'interface, sous `(pointer: coarse)`) au lieu de 32 : la
-// roue ou la feuille du système ignorait la charte comme la liste du bureau.
-// Seul un navigateur sans l'API `popover` garde la liste native.
+// ⚠️ **Au doigt, la liste est celle du SYSTÈME** (sous `(pointer: coarse)`) :
+// le navigateur mobile ouvre sa roue ou sa feuille au toucher même quand
+// l'appui est annulé, si bien que notre liste s'ouvrait EN PLUS de la sienne.
+// On ne prend donc la main qu'à la souris et au clavier d'un écran à pointeur
+// fin ; au doigt, le `<select>` reste entièrement natif. Un navigateur sans
+// l'API `popover` garde aussi la liste native.
 //
 // ⚠️ **Tab parcourt la liste ouverte**, comme les boutons des principales
 // imposées : Tab va à l'entrée suivante, Maj+Tab à la précédente. Après la
@@ -133,12 +135,12 @@ const sansAccents = (s: string) =>
 
 const POPOVER_DISPONIBLE = typeof HTMLElement !== 'undefined' && 'showPopover' in HTMLElement.prototype;
 
-// Hauteur d'une entrée (`h-8`, `compact:h-10` au doigt) et plafond de la liste
-// avant défilement.
+// Hauteur d'une entrée (`h-8`) et plafond de la liste avant défilement.
 const HAUTEUR_ENTREE = 32;
-const HAUTEUR_ENTREE_DOIGT = 40;
 const HAUTEUR_MAX = 320;
-const AU_DOIGT = '(pointer: coarse)';
+// Au doigt, la liste native : voir l'en-tête. Lu à chaque geste, pas au rendu :
+// une tablette à laquelle on branche une souris change de pointeur principal.
+const auDoigt = () => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
 // Écart de `Flottant` à son ancre (6), sa marge au bord de l'écran (8) et les
 // deux traits du contour de la surface (2).
 const RESERVE = 16;
@@ -176,9 +178,7 @@ function ListeSelecteur({ select, id, ouverture, onChoisir, onFermer }: ListePro
   const [boite, setBoite] = useState(() => select.getBoundingClientRect());
   const [cote, setCote] = useState<'gauche' | 'droite'>('gauche');
 
-  const [hauteurEntree] = useState(() =>
-    window.matchMedia?.(AU_DOIGT).matches ? HAUTEUR_ENTREE_DOIGT : HAUTEUR_ENTREE,
-  );
+  const hauteurEntree = HAUTEUR_ENTREE;
   const nbGroupesNommes = groupes.filter((g) => g.libelle).length;
   const hauteurVoulue = Math.min(HAUTEUR_MAX, options.length * hauteurEntree + nbGroupesNommes * 24 + 8);
   // La place que `Flottant` laisse de chaque côté du `<select>` (son écart, sa
@@ -445,7 +445,7 @@ function ListeSelecteur({ select, id, ouverture, onChoisir, onFermer }: ListePro
                   // 1 px de braise lisible, détaché de 1 px, collé à la
                   // bordure d'accent de la valeur retenue.
                   className={`flex h-8 w-full cursor-pointer items-center whitespace-nowrap rounded-md border px-2
-                    text-left text-sm text-ink transition compact:h-10 ${
+                    text-left text-sm text-ink transition ${
                       o.disabled ? 'cursor-not-allowed opacity-40' : ''
                     } ${choisie ? 'border-accent bg-accent-soft' : 'border-transparent hoverable:bg-panel2'} ${
                       parClavier && i === actif
@@ -515,7 +515,7 @@ const Selecteur = forwardRef<HTMLSelectElement, SelecteurProps>(function Selecte
     [fermer],
   );
 
-  const prendLaMain = () => POPOVER_DISPONIBLE && !reste.disabled;
+  const prendLaMain = () => POPOVER_DISPONIBLE && !reste.disabled && !auDoigt();
   // La surface de la liste ouverte (le `Flottant`, en couche supérieure, qui
   // porte la listbox).
   const coucheListe = () => document.getElementById(id)?.closest('[popover]') ?? null;
@@ -575,7 +575,7 @@ const Selecteur = forwardRef<HTMLSelectElement, SelecteurProps>(function Selecte
         }}
         onKeyDown={(e) => {
           onKeyDown?.(e);
-          if (e.defaultPrevented || !POPOVER_DISPONIBLE || reste.disabled) return;
+          if (e.defaultPrevented || !prendLaMain()) return;
           if (ouverture) {
             // Le focus est revenu au `<select>` (Maj+Tab depuis la première
             // entrée) : Tab et les flèches rentrent dans la liste, Échap, Entrée
