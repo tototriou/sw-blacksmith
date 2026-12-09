@@ -166,8 +166,10 @@ aussitôt empêchait d'effacer un chiffre seul pour en taper un autre.
 le contrôle natif dessine sa flèche avec les couleurs du **système**, qui ne
 suivent aucun des deux thèmes — sur fond sombre, une flèche noire disparaît.
 
-**Fermé, c'est le `<select>` natif ; ouverte, la liste est celle de la charte.**
-La liste du système (fond blanc, survol bleu) ignorait les deux thèmes.
+**Fermé, c'est le `<select>` natif ; ouverte, la liste est celle de la charte**
+à la souris et au clavier. La liste du système (fond blanc, survol bleu)
+ignorait les deux thèmes. **Au doigt, c'est la liste du système** (voir
+plus bas).
 
 - ⚠️ **Le champ fermé ne change pas** : on garde le `<select>`, avec sa boîte, sa
   valeur, son `onChange`, son étiquette, ce qu'en lisent les tests de rendu, et
@@ -206,12 +208,15 @@ La liste du système (fond blanc, survol bleu) ignorait les deux thèmes.
   l'entrée active par `aria-activedescendant`, chaque entrée `role="option"`
   et `aria-selected` ; le `<select>` porte `aria-expanded` et
   `aria-controls` tant qu'elle est ouverte.
-- ⚠️ **Au doigt aussi, la liste est celle de la charte** : la roue ou la
-  feuille du système ignorait les deux thèmes comme la liste du bureau. Ses
-  entrées montent à 40 px sous `(pointer: coarse)` (`compact:h-10`, la cible
-  tactile de [deux-formats.md](../deux-formats.md)) ; le champ fermé ne change
-  pas (« LEAD » du speed tuning 125 × 40 au téléphone). Seul un navigateur
-  sans l'API `popover` garde la liste native.
+- ⚠️ **Au doigt, la liste est celle du système** (roue ou feuille), sous
+  `(pointer: coarse)` : le navigateur mobile l'ouvre au toucher même quand
+  l'appui est annulé, et la liste de la charte s'ouvrait EN PLUS, dans la
+  page. Le `Selecteur` ne prend donc la main que sous un pointeur fin ; au
+  doigt (et au clavier d'un écran tactile), le `<select>` reste entièrement
+  natif. Le pointeur se lit à chaque geste : une tablette à laquelle on
+  branche une souris retrouve la liste de la charte. Un navigateur sans l'API
+  `popover` garde aussi la liste native. Le champ fermé ne change pas
+  (« LEAD » du speed tuning 125 × 40 au téléphone).
 - ⚠️ **La liste est un `Flottant` ancré sur le `<select>`** (`ancre`), en
   couche supérieure, et la seule couche ouverte : ni un `overflow` d'ancêtre
   (les colonnes qui défilent de l'Optimizer) ni un dialogue en `z-70` ne la
@@ -229,7 +234,8 @@ La liste du système (fond blanc, survol bleu) ignorait les deux thèmes.
   sa liste native juste après le choix. Le clic dans la liste est donc annulé
   (`preventDefault`, en plus de `stopPropagation`, qui n'arrête pas
   l'activation de l'étiquette). Un clic sur l'intitulé, renvoyé au `<select>`
-  sans appui sur lui, ouvre la liste de la charte au lieu de la native.
+  sans appui sur lui, ouvre la liste de la charte au lieu de la native
+  (au doigt, la native, comme pour tout `Selecteur`).
 
 #### `SelecteurMultiple`
 

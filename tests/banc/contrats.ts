@@ -45,9 +45,10 @@ export function verifierContratsBanc() {
       const prep = preparationPour(st, format);
       if (!Array.isArray(prep)) continue;
       for (const etape of prep) {
-        if ('cliquer' in etape && etape.cliquer.role === 'option' && etape.cliquer.nom === 'Arène') {
-          egal(etape.cliquer.dans, '[role="listbox"][aria-label="Contenu de la liste"]', `${st.id} (${format}) : Arène dans la liste ouverte, sans option native`);
-        }
+        // Au téléphone, la liste d'un `Selecteur` est celle du système : un
+        // contenu se choisit sur le `<select>`, jamais par un clic dans une liste.
+        ok(!('cliquer' in etape && etape.cliquer.role === 'option' && etape.cliquer.nom === 'Arène'),
+          `${st.id} (${format}) : Arène choisie sur le <select>, pas cliquée dans une liste ouverte`);
       }
       for (const etape of prep) {
         if (!('importer' in etape)) continue;

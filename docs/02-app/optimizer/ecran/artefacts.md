@@ -123,7 +123,7 @@ Ce document décrit les réglages d'artéfacts de la carte « Artéfacts et reli
    listes de **relique** gardent cette largeur commune aux deux formats :
    une propriété unique longue ne doit pas élargir la carte.
    `Selecteur` conserve le `<select>` natif comme champ fermé ; la liste
-   ouverte est un `Flottant` de la charte, utilisable à la souris, au doigt
-   et au clavier (Tab parcourt les options). La liste native sert de repli
-   sans l'API `popover`.
+   ouverte est un `Flottant` de la charte, utilisable à la souris et au
+   clavier (Tab parcourt les options). Au doigt, et sans l'API `popover`,
+   c'est la liste native.
 
