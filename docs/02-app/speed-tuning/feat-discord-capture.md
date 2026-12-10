@@ -264,18 +264,32 @@ décodage du service reste côté `api/` :
      trois de même taille, sur une même ligne, côte à côte à pas régulier,
      dont au moins deux où la pastille porte un nombre net. Plusieurs trios :
      les nombres nets disent **quelles** cartes (celui aux trois nombres
-     nets, puis les plus grandes) ; pour ces mêmes cartes (le contour et le
-     bord intérieur), ⚠️ le plus grand cadre est retenu — le portrait se
-     reconnaît sur la carte entière, et le bord intérieur, plus petit d'un
-     huitième et décalé, sortait des découpes essayées (un monstre à 0,41 sur
-     une capture de téléphone réduite de moitié).
-  3. **La défense** : les cadres de même taille, à droite, sur la même ligne ;
-     sinon le symétrique des attaquants par rapport au centre ; une capture
-     recadrée sur les attaquants n'en a pas.
+     nets, puis les plus grandes). ⚠️ **Deux rectangles par attaquant** : la
+     VIT se lit dans le cadre qui porte son nombre (`vit`), le portrait se
+     reconnaît sur le **contour** de la carte (`attaquants`). Le contour :
+     parmi **tous** les cadres, le trio qui recouvre ces cartes une à une et
+     dont les trois cadres sont, ensemble, les plus grands (sans dépasser
+     1,5 fois leur surface : le bord d'une capture posée dans une autre image
+     n'est pas un contour). Le trio qui porte les VIT ne suffit pas : seule
+     sa première carte y est choisie pour sa taille, et sur un téléphone
+     (coins arrondis) le contour ne se trouve que par la rangée, après le bord
+     intérieur — une capture en 2340 × 1080 donnait des cartes de 159 pixels
+     pour 172, chaque portrait perdait 10 pixels à droite et son score tombait
+     de 0,95 à 0,86. Le bord intérieur, plus petit d'un huitième et décalé,
+     sortait déjà des découpes essayées (un monstre à 0,41 sur une capture de
+     téléphone réduite de moitié). Et la pastille ne se cherche pas dans le
+     contour : sur un cadre bleu, sa recherche descend jusqu'au liseré sombre
+     du bas du cadre (la VIT 400 de la carte du milieu, sur la même capture).
+  3. **La défense** : les cadres de même taille, à droite, sur la même ligne,
+     à **leur** contour et à leur taille (un cadre doré fait deux ou trois
+     pixels de moins qu'un cadre bleu) ; sinon le symétrique des attaquants
+     par rapport au centre ; une capture recadrée sur les attaquants n'en a
+     pas.
   - ⚠️ **VIT facultative** (`vitFacultative`) : faute de
     trois cartes portant une VIT, trois cartes de même taille côte à côte font
     l'équipe — la plus grande, puis la plus haute, puis la plus à gauche ;
-    six cartes alignées donnent l'offense puis la défense à sa droite. Aucune
+    six cartes alignées donnent l'offense puis la défense à sa droite, chaque
+    trio à son contour comme plus haut. Aucune
     défense n'est alors supposée par symétrie. Un counter de recommandation se
     lit ainsi sur trois portraits recadrés, sans pastille ; les portraits
     départagent ensuite (un trio qui n'est pas de monstres n'est pas
@@ -507,6 +521,9 @@ fenêtre PC avec et sans barre de titre, tablette 4:3, téléphone 20:9, cartes
 plus larges que hautes, attaquants seuls, attaquants à cadres dorés, bronze
 et gris, liste des monstres sous l'équipe, rangée de six cartes sans VIT, cartes
 plus grandes sans VIT au-dessus de l'équipe, capture de tout un écran 4K,
+cartes aux coins arrondis d'un téléphone (le contour de chaque carte rendu au
+pixel, la défense à sa propre taille, chaque VIT lue dans un cadre de sa
+carte ; de même sans VIT, pour trois et pour six cartes),
 capture trop réduite, une seule carte, écran vide ; chiffres de 7 à 9 pixels
 lus, de 2 non ; hypothèses départagées en entier, glyphe intrus écarté,
 nombre rendu par synthèse ; calcul

@@ -73,7 +73,10 @@ export const RELEASES: Release[] = [
     version: null,
     date: '2026-12-07',
     title: 'Les tours de siège à leur place',
-    changes: [{ kind: 'fix', scope: 'Siège', text: 'Statistiques : une tour jaune prise s’affiche à sa place sur la carte, quelle que soit la place de ma guilde.' }],
+    changes: [
+      { kind: 'fix', scope: 'Siège', text: 'Statistiques : une tour jaune prise s’affiche à sa place sur la carte, quelle que soit la place de ma guilde.' },
+      { kind: 'fix', scope: 'Speed tuning', text: '/speedtune et « Ajouter un counter » reconnaissent mieux les monstres d’une capture de téléphone.' },
+    ],
   },
   {
     version: '2.7.0',

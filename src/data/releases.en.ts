@@ -12,7 +12,10 @@ export const RELEASES_EN: Release[] = [
     version: null,
     date: '2026-12-07',
     title: 'Siege towers in their place',
-    changes: [{ kind: 'fix', scope: 'Siege', text: 'Statistics: a captured yellow tower shows in its place on the map, whatever my guild’s position.' }],
+    changes: [
+      { kind: 'fix', scope: 'Siege', text: 'Statistics: a captured yellow tower shows in its place on the map, whatever my guild’s position.' },
+      { kind: 'fix', scope: 'Speed tuning', text: '/speedtune and “Add a counter” recognize monsters better on a phone screenshot.' },
+    ],
   },
   {
     version: '2.7.0',
