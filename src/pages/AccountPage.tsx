@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Search, Copy, Star, CircleUserRound } from 'lucide-react';
+import { Search, Copy, Star } from 'lucide-react';
 import InventaireIcon from '../components/InventaireIcon';
 import { BoxItem } from '../lib/applyAccount';
 import {
