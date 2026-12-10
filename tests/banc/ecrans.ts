@@ -550,7 +550,7 @@ export const ECRANS: Ecran[] = [
         id: 'import',
         libelle: 'fenêtre d’import ouverte : Mes équipes, decks du jeu, recommandations ; liste active ou nouvelle liste',
         tailles: ['telephone', 'ordinateur'],
-        preparation: { telephone: [{ cliquer: bouton('Importer une équipe') }], ordinateur: [{ cliquer: bouton('Importer une équipe') }] },
+        preparation: { telephone: [{ cliquer: bouton('Importer une équipe ou un monstre avec ses runes') }], ordinateur: [{ cliquer: bouton('Importer une équipe ou un monstre avec ses runes') }] },
         atteint: [{ role: 'dialog', nom: 'Importer' }, bouton('Nouvelle liste')],
       },
       {

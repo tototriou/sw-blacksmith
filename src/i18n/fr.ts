@@ -3795,14 +3795,11 @@ export const fr = {
     },
     criteres: {
       titre: 'Critères de recherche',
-      aucunExemplaire: 'Aucun exemplaire.',
       estimation: (total: string, detail: string) =>
         `${total} runes gardées après pré-filtrage (pool par emplacement : ${detail})`,
       exclureMonstre: "Exclure les runes d'un monstre",
       deuxReglages: 'Deux réglages indépendants, qui se superposent.',
       exemplaire: 'Exemplaire',
-      voirAussi: 'Voir aussi',
-      choisirExemplaire: "Choisir l'exemplaire",
       monstreEquipement: 'Monstre & équipement',
       optionsRecherche: 'Options de recherche',
       setRecherche: 'Set de runes recherché',
@@ -4080,8 +4077,6 @@ export const fr = {
       dejaReservees: (n: number) => `${n > 1 ? 'Runes déjà réservées' : 'Rune déjà réservée'} dans cette liste :`,
       emplacement: (slot: number) => `emplacement ${slot}`,
       uneRune: 'une rune',
-      valideAffiche: "Build validé affiché — pas l'équipement réellement porté",
-      reelAffiche: 'Équipement réellement porté affiché',
       runesAbsentes: (n: number) =>
         `Build conservé : ${n} rune(s) absente(s) du compte. Seules les runes présentes sont affichées et réservées.`,
       artefactsAbsents: (n: number) =>
@@ -4167,12 +4162,9 @@ export const fr = {
           `Réglages importés (${monstre}), mais ce monstre est introuvable dans les données actuelles — choisis-en un manuellement.`,
       },
       autreMonstre: 'un autre monstre',
-      buildActuel: 'Build actuel',
+      buildOrigine: "Build d'origine",
       buildValide: 'Build validé',
-      apercuCourt: 'Aperçu',
       aucunBuildValide: 'Aucun build validé pour ce membre',
-      apercu: (monstre: string, source: string) => `Aperçu : ${monstre} · ${source}. Ce n'est pas l'exemplaire de la liste.`,
-      revenir: 'Revenir',
       conflit: (n: number, noms: string) =>
         `${n > 1 ? 'Runes déjà réservées' : 'Rune déjà réservée'} dans cette liste pour ${noms}`,
       vueVideBornes: (colonne: string, min: string, max: string) =>
@@ -4555,7 +4547,7 @@ export const fr = {
     },
     // « Importer une équipe » et le rapport d'un export vers l'Optimizer.
     importEquipe: {
-      importer: 'Importer une équipe',
+      importer: 'Importer une équipe ou un monstre avec ses runes',
       creee: 'Liste créée',
       aide: 'Ajouter à la liste active, ou créer une liste, depuis Mes équipes, les decks du jeu ou les recommandations.',
       aucuneSource: 'Rien à importer dans Mes équipes, les decks du jeu ou les recommandations.',

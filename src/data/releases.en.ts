@@ -17,6 +17,7 @@ export const RELEASES_EN: Release[] = [
       { kind: 'feat', scope: 'Bestiary', text: 'Monsters as portraits, more of them on screen.' },
       { kind: 'feat', scope: 'Bestiary', text: 'Advanced settings: “Playable only” and “Awakened forms” move there, with filters by leader skill, base stats, skill effects and skill details (damage proportional to MAX HP, to the target’s…, AoE, passive, effect on critical hit).' },
       { kind: 'fix', scope: 'Siege', text: 'Statistics: a captured yellow tower shows in its place on the map, whatever my guild’s position.' },
+      { kind: 'feat', scope: 'Optimizer', text: '“Copy” simplified: “Original build” or “Validated build”; a monster is imported with its runes.' },
     ],
   },
   {

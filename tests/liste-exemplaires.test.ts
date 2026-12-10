@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { egal, ok, titre } from './outils';
 import type { GearSet, Monster } from '../src/types';
-import { exemplaireSuivantEspece, libellePuceSource, type ExclusionCandidate, type ExclusionSource, type OptimizerListMember } from '../src/lib/optimizerExclusion';
+import { exemplaireSuivantEspece, type ExclusionCandidate, type ExclusionSource, type OptimizerListMember } from '../src/lib/optimizerExclusion';
 import { fr } from '../src/i18n/fr';
 
 const monstre: Monster = { id: 14104, com2usId: 14104, name: 'Lushen', element: 'wind', stars: 6, naturalStars: 4,
@@ -38,7 +38,6 @@ export function testListeExemplaires() {
   const nonPossede = suivant([]).suivant!;
   egal(nonPossede, { source: 'unowned', monsterId: '14104' }, 'absent des quatre sources : non possédé');
   egal(suivant([{ listId: 'L', selector: nonPossede }]), { suivant: null, raison: 'Lushen est déjà dans la liste' }, 'non possédé ajouté une fois');
-  for (const n of [0, 1, 2, 3]) egal(libellePuceSource('Box', n), n < 2 ? 'Box' : `Box · ${n}`, 'puce : compte dès deux');
   const ecran = readFileSync('src/components/outils/OptimizerSection.tsx', 'utf8');
   const chemin = ecran.slice(ecran.indexOf('function choisirExemplaire('), ecran.indexOf('const ligneMonstreTelephoneRef'));
   ok(chemin.includes('effacerResultats()') && chemin.includes('setSourceSelector(selector);'), 'transition même espèce : chemin partagé, résultats effacés');

@@ -302,10 +302,9 @@ export function testAurasEcranRappel() {
   ok(/setRappelAuras\(\(n\) => \(n \?\? 0\) \+ 1\)/.test(clic), '… et déclenché là, par un jeton qui relance la minuterie');
   egal(ecran.match(/doitRappeler\(/g)?.length ?? 0, 1, 'source : UN seul appel de doitRappeler dans l’écran');
   egal(ecran.match(/setRappelAuras\((?!null\))/g)?.length ?? 0, 1,
-    'source : le rappel n’est déclenché qu’à cet endroit — jamais pickSpecies, pickSource, importRecipe ni un effet sur selectedId');
+    'source : le rappel n’est déclenché qu’à cet endroit — jamais pickSpecies, importRecipe ni un effet sur selectedId');
   for (const [nom, corps] of [
-    ['pickSpecies (bestiaire)', entre(ecran, 'function pickSpecies(', 'const zoneDRef = useRef')],
-    ['pickSource (puces de source)', entre(ecran, 'function pickSource(', 'function pickSpecies(')],
+    ['pickSpecies (bestiaire)', entre(ecran, 'function pickSpecies(', 'function disponibiliteEspece(')],
     ['importRecipe (import de recette)', entre(ecran, 'function importRecipe(', '\n  }\n')],
   ] as const) {
     ok(corps.length > 0 && !/doitRappeler|setRappelAuras/.test(corps), `source : ${nom} ne rappelle rien`);
@@ -412,7 +411,7 @@ export function testAurasEcranGuidage() {
   egal(ecran.match(/(?<!function )guiderVersResPre\(\)/g)?.length ?? 0, 1, 'source : guiderVersResPre n’est appelé qu’au choix du set recherché (la carte le reçoit en prop)');
   for (const [nom, corps] of [
     ['importRecipe (import de recette)', entre(ecran, 'function importRecipe(', '\n  }\n')],
-    ['pickSpecies (bestiaire)', entre(ecran, 'function pickSpecies(', 'const zoneDRef = useRef')],
+    ['pickSpecies (bestiaire)', entre(ecran, 'function pickSpecies(', 'function disponibiliteEspece(')],
     ['le geste de la zone C (changement de monstre)', entre(ecran, 'if (!resolved) return;', 'else setRappelAuras(null);')],
   ] as const) {
     ok(corps.length > 0 && !/guiderVersResPre|guideVersResPre|setShowAdvanced\(true\)|onOuvrirMenu|setAttentionResPre/.test(corps), `source : ${nom} ne guide pas`);

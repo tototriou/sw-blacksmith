@@ -78,6 +78,7 @@ export const RELEASES: Release[] = [
       { kind: 'feat', scope: 'Bestiaire', text: 'Les monstres en portraits, plus nombreux à l’écran.' },
       { kind: 'feat', scope: 'Bestiaire', text: 'Paramètres avancés : « Jouables uniquement » et « Formes éveillées » y passent, avec les filtres par lead, par stats de base, par effets des compétences et par leurs détails (dégâts proportionnels aux PV max, à ceux de la cible…, zone, passif, effet sur critique).' },
       { kind: 'fix', scope: 'Siège', text: 'Statistiques : une tour jaune prise s’affiche à sa place sur la carte, quelle que soit la place de ma guilde.' },
+      { kind: 'feat', scope: 'Optimizer', text: '« Exemplaire » simplifié : « Build d’origine » ou « Build validé » ; un monstre runé s’importe avec son runage.' },
     ],
   },
   {
