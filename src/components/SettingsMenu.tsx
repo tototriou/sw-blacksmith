@@ -14,6 +14,7 @@ import DialogueBuildsRapides, { resumeBuildsRapides } from './DialogueBuildsRapi
 import AccountFreshness from './AccountFreshness';
 import BlocApplication from './BlocApplication';
 import { EtatSession, estBureau, selonSupport } from '../lib/bureau';
+import type { SectionReglages } from '../lib/sectionsParametres';
 import { useEtatSession } from '../hooks/useSessionEnCours';
 import Segmented from '../ui/Segmented';
 import Bouton from '../ui/Bouton';
@@ -94,6 +95,7 @@ export function SettingsList({
   onKeepAccount,
   accountExportedAt,
   groupes = false,
+  section,
 }: {
   onClearData?: () => void;
   onSauvegarderSession?: () => void;
@@ -110,7 +112,11 @@ export function SettingsList({
   // Au doigt, les classes ne s'appliquent pas : une seule carte, portée par la
   // page, comme avant. Le popover ⚙ n'en a pas l'usage.
   groupes?: boolean;
+  // La PAGE de réglages, rangée en sections (`#/parametres/<section>`) : seuls
+  // les blocs de celle-ci. Sans elle (le popover ⚙), toute la liste.
+  section?: SectionReglages;
 }) {
+  const voir = (s: SectionReglages) => section === undefined || section === s;
   const textes = useTraduction();
   const t = textes.parametres;
   const choixLangue = useChoixLangue();
@@ -129,15 +135,8 @@ export function SettingsList({
   const carteLg = groupes ? 'rounded-xl border border-border bg-panel px-4 py-1' : '';
   const intitule = (texte: string) =>
     groupes ? <span className="mb-2 block label">{texte}</span> : null;
-  return (
-    <div className={groupes ? 'flex flex-col gap-5' : ''}>
-      <section>
-      {intitule(t.blocReglages)}
-      {/* ⚠️ `border-b` : le filet qui séparait « Adversaire de référence » de
-          « Garder mes données » doit rester (popover ⚙, et la page au doigt) —
-          le dernier réglage du bloc perd le sien (`last:border-0`). À la
-          souris, la carte du bloc le remplace. */}
-      <div className={`border-b border-border/60 ${carteLg}`}>
+  const apparence = (
+    <>
       {/* Les réglages les plus globaux de tous : ils changent l'app entière, ils
           viennent donc en premier, la langue d'abord — c'est elle qui rend les
           autres lisibles. ⚠️ TROIS options chacun, pas un interrupteur — « Auto »
@@ -168,6 +167,10 @@ export function SettingsList({
         <Segmented options={choixThemeClair(textes)} value={themeClair} onChange={setThemeClair} />
       </Setting>
 
+    </>
+  );
+  const calculs = (
+    <>
       <Setting title={t.score}>
         <Segmented options={choixMesure(textes)} value={metric} onChange={setRuneMetric} />
       </Setting>
@@ -221,9 +224,30 @@ export function SettingsList({
           label={t.adversaireInterrupteur}
         />
       </Setting>
-      </div>
-      </section>
+    </>
+  );
+  // ⚠️ `border-b` : le filet qui séparait « Adversaire de référence » de
+  // « Garder mes données » doit rester (popover ⚙, et la page au doigt) —
+  // le dernier réglage du bloc perd le sien (`last:border-0`). À la souris,
+  // la carte du bloc la remplace.
+  const bloc = (titre: string, contenu: ReactNode) => (
+    <section>
+      {intitule(titre)}
+      <div className={`border-b border-border/60 ${carteLg}`}>{contenu}</div>
+    </section>
+  );
+  return (
+    <div className={groupes ? 'flex flex-col gap-5' : ''}>
+      {/* Sur la page, l'apparence et les calculs en deux blocs ; dans le
+          popover, un seul « Réglages », comme avant. */}
+      {voir('general') && (groupes ? (
+        <>
+          {bloc(t.blocApparence, apparence)}
+          {bloc(t.blocCalculs, calculs)}
+        </>
+      ) : bloc(t.blocReglages, <>{apparence}{calculs}</>))}
 
+      {voir('donnees') && (
       <section>
       {intitule(t.blocDonnees)}
       <div className={carteLg}>
@@ -298,12 +322,13 @@ export function SettingsList({
       )}
       </div>
       </section>
+      )}
 
       {/* Application de bureau seulement : la version, et la mise à
           jour à portée quand elle a été remise à plus tard. Sur le site, le
           bloc n'existe pas — ce n'est pas un état des données, c'est une
           autre app. */}
-      {estBureau() && (
+      {voir('application') && estBureau() && (
         <BlocApplication
           intitule={intitule(t.blocApplication)}
           classeCarte={groupes ? carteLg : 'border-t border-border/60'}

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { basculerFavori } from '../lib/recoDiscord';
+import { basculer, lireListe, type PreferencesSalons } from '../lib/salonsDiscord';
 
 // Deux RÉGLAGES de la synchronisation Discord, écrits même sans l'accord de
 // conservation (`CLES_DE_REGLAGE`, usePersistence.ts) — ce ne sont pas des
@@ -11,15 +12,17 @@ import { basculerFavori } from '../lib/recoDiscord';
 //   (docs/04-decisions/adr/local-par-defaut.md). La session elle-même vit dans
 //   un cookie que la page ne lit pas : ce réglage dit seulement qu'il vaut la
 //   peine de la demander.
-// - Les salons favoris, affichés en tête de leur serveur — dans l'application
-//   de bureau seulement (docs/02-app/siege/feat-recommandations/synchronisation-discord.md).
+// - Les salons favoris, affichés en tête de leur serveur et choisis d'office
+//   quand on publie, et les salons et serveurs masqués des listes de
+//   publication (docs/02-app/transverse/feat-navigation/parametres-discord.md).
 //
 // Store externe : un second écran monté (écran partagé) suit en direct.
 
 export const CLE_DISCORD_ACTIF = 'swblacksmith-discord-actif-v1';
 export const CLE_DISCORD_FAVORIS = 'swblacksmith-discord-favoris-v1';
+export const CLE_DISCORD_MASQUES = 'swblacksmith-discord-masques-v1';
 
-export interface ReglagesDiscord { actif: boolean; favoris: string[] }
+export interface ReglagesDiscord extends PreferencesSalons { actif: boolean }
 
 export function lireFavoris(brut: string | null): string[] {
   try {
@@ -47,7 +50,21 @@ function ecrire(cle: string, valeur: string | null) {
   }
 }
 
-let courant: ReglagesDiscord = { actif: lire(CLE_DISCORD_ACTIF) === '1', favoris: lireFavoris(lire(CLE_DISCORD_FAVORIS)) };
+// Les masqués : `{ salons, serveurs }`, sous une seule clé.
+export function lireMasques(brut: string | null): Pick<PreferencesSalons, 'masques' | 'serveursMasques'> {
+  try {
+    const v = JSON.parse(brut ?? '{}') as { salons?: unknown; serveurs?: unknown } | null;
+    return { masques: lireListe(v?.salons), serveursMasques: lireListe(v?.serveurs) };
+  } catch {
+    return { masques: [], serveursMasques: [] };
+  }
+}
+
+function depuisLeDisque(): ReglagesDiscord {
+  return { actif: lire(CLE_DISCORD_ACTIF) === '1', favoris: lireFavoris(lire(CLE_DISCORD_FAVORIS)), ...lireMasques(lire(CLE_DISCORD_MASQUES)) };
+}
+
+let courant: ReglagesDiscord = depuisLeDisque();
 const abonnes = new Set<() => void>();
 const prevenir = () => { for (const a of abonnes) a(); };
 
@@ -64,9 +81,30 @@ export function basculerSalonFavori(salonId: string) {
   prevenir();
 }
 
+function ecrireMasques() {
+  ecrire(CLE_DISCORD_MASQUES, JSON.stringify({ salons: courant.masques, serveurs: courant.serveursMasques }));
+  prevenir();
+}
+
+export function basculerSalonMasque(salonId: string) {
+  courant = { ...courant, masques: basculer(courant.masques, salonId) };
+  ecrireMasques();
+}
+
+export function basculerServeurMasque(serveurId: string) {
+  courant = { ...courant, serveursMasques: basculer(courant.serveursMasques, serveurId) };
+  ecrireMasques();
+}
+
+// « Tout réafficher » : les salons et serveurs masqués, d'un geste.
+export function reafficherTousLesSalons() {
+  courant = { ...courant, masques: [], serveursMasques: [] };
+  ecrireMasques();
+}
+
 // Relit le disque : pour les tests, qui posent un faux stockage avant le rendu.
 export function relireReglagesDiscord() {
-  courant = { actif: lire(CLE_DISCORD_ACTIF) === '1', favoris: lireFavoris(lire(CLE_DISCORD_FAVORIS)) };
+  courant = depuisLeDisque();
   prevenir();
 }
 

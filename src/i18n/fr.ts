@@ -271,6 +271,39 @@ export const fr = {
     toutSupprimer: 'Tout supprimer',
     toutSupprimerAide:
       'Efface la prépa RTA, les équipes de siège, les recommandations, les monstres perso et le compte importé',
+    // La page rangée en sections (`#/parametres/<section>`).
+    sectionsAria: 'Sections des paramètres',
+    sections: { general: 'Général', donnees: 'Compte et données', discord: 'Discord', application: 'Application' },
+    blocApparence: 'Apparence',
+    blocCalculs: 'Calculs et affichage',
+    discord: {
+      blocCompte: 'Compte Discord',
+      connecteComme: (nom: string) => `Connecté en tant que ${nom}`,
+      horsConnexion: 'Connecte-toi pour voir les salons de tes serveurs où le bot est présent.',
+      lecture: 'Lecture des salons…',
+      echec: 'Discord ne répond pas : réessaie dans un instant.',
+      actualiser: 'Actualiser',
+      blocSalons: 'Salons',
+      salonsAide:
+        'Les favoris passent en tête et sont choisis d’office quand tu publies une recommandation, un compte rendu ou un siège. Les salons masqués ne sont plus proposés, mais restent lus.',
+      recherche: 'Chercher un salon ou un serveur',
+      filtres: { tous: 'Tous', favoris: 'Favoris', masques: 'Masqués' },
+      aucun: 'Aucun salon ne correspond.',
+      aucunServeur: 'Aucun serveur commun avec le bot. Installe-le depuis la page Bot Discord.',
+      usages: { recos: 'Recommandations', sieges: 'Sièges' },
+      lectureSeule: 'Lecture seule',
+      masque: 'Masqué',
+      favori: (salon: string) => `Mettre #${salon} en favori`,
+      retirerFavori: (salon: string) => `Retirer #${salon} des favoris`,
+      masquer: (salon: string) => `Masquer #${salon} des listes de publication`,
+      afficher: (salon: string) => `Réafficher #${salon}`,
+      masquerServeur: 'Masquer le serveur',
+      afficherServeur: 'Réafficher le serveur',
+      serveurMasque: 'Serveur masqué : aucun de ses salons n’est proposé.',
+      toutReafficher: 'Tout réafficher',
+      resume: (favoris: number, masques: number) =>
+        `${favoris} favori${favoris > 1 ? 's' : ''} · ${masques} masqué${masques > 1 ? 's' : ''}`,
+    },
   },
 
   // La date de l'export chargé, sous « Garder mes données ».

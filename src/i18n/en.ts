@@ -259,6 +259,38 @@ export const en: Dictionnaire = {
     toutSupprimer: 'Delete everything',
     toutSupprimerAide:
       'Erases the RTA prep, the siege teams, the recommendations, the custom monsters and the imported account',
+    sectionsAria: 'Settings sections',
+    sections: { general: 'General', donnees: 'Account and data', discord: 'Discord', application: 'App' },
+    blocApparence: 'Appearance',
+    blocCalculs: 'Calculations and display',
+    discord: {
+      blocCompte: 'Discord account',
+      connecteComme: (nom: string) => `Signed in as ${nom}`,
+      horsConnexion: 'Sign in to see the channels of your servers where the bot is present.',
+      lecture: 'Reading the channels…',
+      echec: 'Discord is not answering: try again in a moment.',
+      actualiser: 'Refresh',
+      blocSalons: 'Channels',
+      salonsAide:
+        'Favorites come first and are picked for you when you publish a recommendation, a report or a siege. Hidden channels are no longer offered, but are still read.',
+      recherche: 'Search a channel or a server',
+      filtres: { tous: 'All', favoris: 'Favorites', masques: 'Hidden' },
+      aucun: 'No channel matches.',
+      aucunServeur: 'No server shared with the bot. Install it from the Discord Bot page.',
+      usages: { recos: 'Recommendations', sieges: 'Sieges' },
+      lectureSeule: 'Read only',
+      masque: 'Hidden',
+      favori: (salon: string) => `Add #${salon} to favorites`,
+      retirerFavori: (salon: string) => `Remove #${salon} from favorites`,
+      masquer: (salon: string) => `Hide #${salon} from the publishing lists`,
+      afficher: (salon: string) => `Show #${salon} again`,
+      masquerServeur: 'Hide the server',
+      afficherServeur: 'Show the server again',
+      serveurMasque: 'Hidden server: none of its channels is offered.',
+      toutReafficher: 'Show all again',
+      resume: (favoris: number, masques: number) =>
+        `${favoris} favorite${favoris > 1 ? 's' : ''} · ${masques} hidden`,
+    },
   },
 
   fraicheur: {
