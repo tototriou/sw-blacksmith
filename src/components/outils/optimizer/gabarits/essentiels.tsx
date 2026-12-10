@@ -73,8 +73,8 @@ function ListeGabarit({ ctx, mode }: { ctx: ContexteGabarits; mode: 'vide' | 're
   return (
     <ListeDeTravailBureau
       listes={<SelecteurListes lists={lists} memberCounts={compte} titreSection
-        action={<OptimizerImportButton enLigne fenetre={AUCUN_IMPORT_OPTIMIZER} onImporter={optimizer.importerEquipe} rapport={null} />} />}
-      recherche={<MonsterSourcePicker mode="bestiary" candidates={ctx.allMonsters} onPick={rien} />}
+        action={<OptimizerImportButton enLigne fenetre={AUCUN_IMPORT_OPTIMIZER} onImporter={optimizer.importerEquipe} rapport={null} />}
+        sousLaListe={<MonsterSourcePicker mode="bestiary" candidates={ctx.allMonsters} onPick={rien} />} />}
       liste={{
         activeList, activeMembers, groupesMembres, lists, optimizer, exclusionData: ctx.exclusionData, artifacts: ctx.artifacts,
         setEquipeOuverte: rien, rapportZoneC: mode === 'reelle' ? [...ctx.lists.rapportStockage, ...ctx.optimizer.rapportCriteres] : [],
@@ -147,11 +147,11 @@ export const GABARITS_ESSENTIELS: Gabarit[] = [
     composant: 'ListeDeTravailBureau (bureau/ListeDeTravailBureau.tsx), composant à part',
     telephone: 'Partage MonstresDeLaListe avec le téléphone, par une variante qu\'il ne prend pas (prop enTete) ; SelecteurListes, MonsterSourcePicker et OptimizerImportButton tels quels.',
     changements: [
-      '« Rechercher un monstre… » passe sur la rangée du titre de la carte de la liste, sur toute sa largeur ; le monstre actif n’est plus affiché à côté ; plus de bloc « Monstre à optimiser » au-dessus.',
+      '« Rechercher un monstre… » passe sous « Liste active », à sa largeur ; « Importer une équipe ou un monstre avec ses runes » tient leurs deux rangées à droite ; le monstre actif n’est plus affiché à côté ; plus de bloc « Monstre à optimiser » au-dessus.',
       'Le titre de la carte est toujours « Ajouter un monstre / à la liste », sur deux lignes (il nomme le champ qui le suit) : ni le nom de la liste ni son compte, que « Liste active » dit juste au-dessus.',
       '« Liste active » prend le style d\'un titre de section (13,5 px gras ; le téléphone garde l\'étiquette).',
       'Les puces d\'exemplaire (Box / RTA / Défenses siège / Offenses siège) quittent ce bloc pour la carte « Exemplaire ».',
-      'Dans cette vue : « Importer une équipe » sans sources, gestes de la liste inertes (ils restent dans OptimizerSection).',
+      'Dans cette vue : « Importer une équipe ou un monstre avec ses runes » sans sources, gestes de la liste inertes (ils restent dans OptimizerSection).',
     ],
     etats: [
       { id: 'vide', nom: 'Liste vide, aucun monstre', rendu: (ctx) => <ListeGabarit ctx={ctx} mode="vide" /> },

@@ -104,7 +104,7 @@ export async function scenario(
   const racine = createRoot(document.getElementById('racine')!);
   try {
     await geste(() => racine.render(<App />));
-    await attendre(() => [...document.querySelectorAll('button')].some(b => b.textContent?.trim() === 'Importer une équipe'));
+    await attendre(() => [...document.querySelectorAll('button')].some(b => b.textContent?.trim() === 'Importer une équipe ou un monstre avec ses runes'));
     if (reset?.parcours === 'cibles') {
       await parcoursCibles(verifier);
       return preuves;
@@ -177,14 +177,14 @@ export async function scenario(
       } finally { monstres.forEach((m, i) => { m.com2usId = identites[i]; }); }
     }
     await geste(() => modale()?.querySelector<HTMLButtonElement>('[aria-label="Fermer"]')?.click());
-    await geste(() => bouton(document.body, 'Importer une équipe')!.click());
+    await geste(() => bouton(document.body, 'Importer une équipe ou un monstre avec ses runes')!.click());
     const offense = caseEquipe('Offense 1');
     if (!offense) throw new Error('Offense de siège absente de la fenêtre d’import de l’Optimizer.');
     await geste(() => offense.click());
     await geste(() => bouton(document.body, 'Nouvelle liste')!.click());
     verifier(!rapport(), 'import par la fenêtre d’import : aucune modale globale');
     // Réussi, l'import referme la fenêtre ; le rapport se relit en la rouvrant.
-    await geste(() => bouton(document.body, 'Importer une équipe')!.click());
+    await geste(() => bouton(document.body, 'Importer une équipe ou un monstre avec ses runes')!.click());
     verifier(document.querySelector<HTMLElement>('[aria-label="Rapport d’import"]')?.innerText.includes('3 monstre(s), 1 équipe(s)') ?? false,
       'import par la fenêtre d’import : rapport interne lu à l’écran');
   } finally {

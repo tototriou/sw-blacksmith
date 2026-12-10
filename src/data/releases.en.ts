@@ -12,7 +12,10 @@ export const RELEASES_EN: Release[] = [
     version: null,
     date: '2026-12-07',
     title: 'Siege towers in their place',
-    changes: [{ kind: 'fix', scope: 'Siege', text: 'Statistics: a captured yellow tower shows in its place on the map, whatever my guild’s position.' }],
+    changes: [
+      { kind: 'fix', scope: 'Siege', text: 'Statistics: a captured yellow tower shows in its place on the map, whatever my guild’s position.' },
+      { kind: 'feat', scope: 'Optimizer', text: '“Copy” simplified: “Original build” or “Validated build”; a monster is imported with its runes.' },
+    ],
   },
   {
     version: '2.7.0',

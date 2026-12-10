@@ -55,7 +55,7 @@ export async function preuvesRattachementOptimizer(c: Contexte, demonte = false)
   verifier([...document.querySelectorAll('[role="status"]')].some(e => visible(e) && e.textContent?.includes('1 rune(s) absente(s)')), 'fiche : marque explicite du build incomplet');
   verifier(document.body.textContent!.includes('Build conservé ;') || [...document.querySelectorAll('[title]')].some(e => e.getAttribute('title')?.includes('Build conservé ;')),
     'zone C : build conservé et réservation dite');
-  const bouton = [...document.querySelectorAll<HTMLElement>('button')].find(e => visible(e) && e.textContent?.trim() === 'Build actuel')!;
+  const bouton = [...document.querySelectorAll<HTMLElement>('button')].find(e => visible(e) && e.textContent?.trim() === "Build d'origine")!;
   const avant = bouton.getBoundingClientRect();
   await c.geste(() => bouton.click());
   const apres = bouton.getBoundingClientRect();

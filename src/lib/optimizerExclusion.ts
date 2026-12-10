@@ -330,7 +330,7 @@ export interface OptimizerListMember {
  * optimizer/ § Zone C — Monstres de la liste). Les
  * membres sont repérés par EXEMPLAIRE (`exclusionSelectorKey`, Box =
  * `box:<unitKey>`). La recherche par espèce propose le prochain exemplaire
- * absent de cette liste, dans l'ordre de la zone D. Fonctions pures, testées par
+ * absent de cette liste, la Box d'abord, dans l'ordre du compte. Fonctions pures, testées par
  * tests/liste-exemplaires.test.ts ; l'écran ne fait que les brancher.
  * ----------------------------------------------------------------------- */
 
@@ -374,13 +374,6 @@ export function exemplaireSuivantEspece(
   return membresListe.some(m => exclusionSelectorKey(m.selector) === exclusionSelectorKey(suivant))
     ? { suivant: null, raison: deja.unExemplaire(monstre.name) }
     : { suivant, raison: null };
-}
-
-// Libellé d'une puce de source (Box, RTA, Défenses siège, Offenses siège) :
-// `{source} · {n}` dès deux exemplaires de l'espèce dans cette source ;
-// zéro ou un, le libellé reste celui de la source.
-export function libellePuceSource(libelle: string, nombre: number): string {
-  return nombre >= 2 ? `${libelle} · ${nombre}` : libelle;
 }
 
 /* --------------------------------------------------------------------------
