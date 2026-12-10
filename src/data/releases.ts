@@ -76,6 +76,7 @@ export const RELEASES: Release[] = [
     changes: [
       { kind: 'fix', scope: 'Siège', text: 'Statistiques : une tour jaune prise s’affiche à sa place sur la carte, quelle que soit la place de ma guilde.' },
       { kind: 'feat', scope: 'Optimizer', text: '« Exemplaire » simplifié : « Build d’origine » ou « Build validé » ; un monstre runé s’importe avec son runage.' },
+      { kind: 'fix', scope: 'Speed tuning', text: '/speedtune et « Ajouter un counter » reconnaissent mieux les monstres d’une capture de téléphone.' },
     ],
   },
   {

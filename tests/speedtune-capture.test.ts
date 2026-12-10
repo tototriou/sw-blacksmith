@@ -19,6 +19,7 @@ import { decouper, demiTaille, dimensionsPng, imageTropGrande, reduire, type Ima
 import { Banque, quantifier, signature, TAILLE, COTE, type BanqueSerialisee } from '../src/lib/capture/portraits';
 import { HAUTEUR_CHIFFRE_MIN, lireNombre, scoresParSynthese, type Gabarits } from '../src/lib/capture/chiffres';
 import { hypothesesVit, lireEcranPreparation } from '../src/lib/capture/ecranPreparation';
+import { trouverCartes } from '../src/lib/capture/cartes';
 import { analyserEquipe, combatsSelonRapide, runesAuPire } from '../api/_source/speedtune/analyse';
 import { adresseEnPng, creerInteractions, etatDeLecture, repondre, signatureValide, valeurChamp, type Ressources } from '../api/_source/speedtune/interactions';
 import { champsDeModale, embedErreur, ICONE_APP, LIEN_OUTIL, langueDe, type Bouton, type Embed, type Menu, type Modale, type Rangee } from '../api/_source/speedtune/message';
@@ -146,6 +147,32 @@ function dessiner(l: number, h: number, rects: Rect[], portraits: Image[], vites
       coller(img, n, x + 0.66 * cl, y + 0.8 * ch, n.largeur, n.hauteur);
     }
   });
+  return img;
+}
+
+// Les coins d'une carte arrondis au rayon donné, comme sur un téléphone : le
+// fond reprend ce qui sort du quart de cercle. Le bord haut du contour n'a
+// alors plus ses côtés à son bout : il ne se trouve que par la rangée
+// (cartes.ts), après le bord intérieur, resté carré.
+const FOND_ECRAN: Rvb = [52, 40, 30];
+function arrondir(img: Image, [x, y, l, h]: Rect, rayon: number) {
+  for (let dy = 0; dy < rayon; dy++) for (let dx = 0; dx < rayon; dx++) {
+    if ((rayon - dx - 0.5) ** 2 + (rayon - dy - 0.5) ** 2 <= rayon ** 2) continue;
+    for (const [px, py] of [[x + dx, y + dy], [x + l - 1 - dx, y + dy], [x + dx, y + h - 1 - dy], [x + l - 1 - dx, y + h - 1 - dy]]) {
+      img.rgba.set(FOND_ECRAN, (py * img.largeur + px) * 4);
+    }
+  }
+}
+
+// Un téléphone en 2340 × 1080 (relevé) : attaquants de 172 × 170 au pas de
+// 196, défense de 169 × 167 (un cadre doré fait trois pixels de moins qu'un
+// cadre bleu), coins arrondis.
+const ATTAQUE_ARRONDIE: Rect[] = [[344, 276, 172, 170], [540, 276, 172, 170], [736, 276, 172, 170]];
+const DEFENSE_ARRONDIE: Rect[] = [[1434, 278, 169, 167], [1630, 278, 169, 167], [1826, 278, 169, 167]];
+const RAYON_COIN = 14;
+function ecranArrondi(rects: Rect[], portraits: Image[], vitesses: string[], hauteur = 1080, cadreAttaque: Rvb = CADRE_BLEU): Image {
+  const img = dessiner(2340, hauteur, rects, portraits, vitesses, false, cadreAttaque);
+  rects.forEach((r) => arrondir(img, r, RAYON_COIN));
   return img;
 }
 
@@ -345,6 +372,20 @@ export function testCaptureEcran() {
   // cartes de 81 pixels sur 3840, petites devant l'image.
   egal(lire(ecranLibre(3840, 2160, 2900, 1700, 81, 96, 3491, portraits, ['339', '384', '363'], true)),
     { att: [[1, 339], [2, 384], [3, 363]], def: [4, 5, 6] }, 'capture de tout un écran 4K : la fenêtre du jeu dans un coin');
+  // ⚠️ Le CONTOUR de chaque carte, au pixel : le portrait s'y reconnaît, et
+  // dix pixels de moins à droite coûtent dix points de score. Des cartes aux
+  // coins arrondis : le trio qui porte les VIT mêle le contour de la première
+  // et le bord intérieur des deux autres (relevé sur une vraie capture de
+  // téléphone : des cartes de 159 pixels pour 172, la défense de même).
+  const arrondi = ecranArrondi([...ATTAQUE_ARRONDIE, ...DEFENSE_ARRONDIE], portraits, ['359', '400', '338']);
+  const cartesArrondies = trouverCartes(arrondi);
+  egal(cartesArrondies?.attaquants, ATTAQUE_ARRONDIE, 'coins arrondis : le contour des trois attaquants, au pixel');
+  egal(cartesArrondies?.defense, DEFENSE_ARRONDIE, 'coins arrondis : la défense à son contour et à sa propre taille');
+  ok(!!cartesArrondies && cartesArrondies.vit.every(([x, y, l, h], k) => {
+    const [cx, cy, cl, ch] = ATTAQUE_ARRONDIE[k];
+    return x >= cx && y >= cy && x + l <= cx + cl && y + h <= cy + ch;
+  }), 'coins arrondis : chaque VIT se lit dans un cadre de sa carte');
+  egal(lire(arrondi), { att: [[1, 359], [2, 400], [3, 338]], def: [4, 5, 6] }, 'coins arrondis : monstres, VIT et défense lus');
   // Sans trois cartes à VIT : écran non reconnu, aucune position supposée.
   egal(lire(dessiner(600, 300, [[100, 100, 81, 81]], portraits.slice(0, 1), ['339'], true)), null, 'une seule carte : écran non reconnu');
   egal(lire(imageUnie(800, 400, [52, 40, 30])), null, 'écran vide : non reconnu');
@@ -371,6 +412,12 @@ export function testCaptureSansVit() {
   // Six cartes alignées sans VIT : l'offense à gauche, la défense à droite.
   const six = dessiner(700, 200, [0, 1, 2, 3, 4, 5].map((k): Rect => [61 + k * 85, 60, 77, 77]), portraits, [], true, CADRE_GRIS, CADRE_GRIS);
   egal(lire(six, true), { att: [[1, null], [2, null], [3, null]], def: [4, 5, 6] }, 'app : six cartes sans VIT, l\'offense puis la défense');
+  // Le contour au pixel, sans VIT aussi : la défense seule (le haut de l'écran
+  // avant le choix des attaquants), puis les six cartes.
+  egal(trouverCartes(ecranArrondi(DEFENSE_ARRONDIE, portraits.slice(0, 3), [], 648, CADRE_DORE), { vitFacultative: true })?.attaquants, DEFENSE_ARRONDIE,
+    'app : trois cartes sans VIT aux coins arrondis, leur contour au pixel');
+  const sixArrondies = trouverCartes(ecranArrondi([...ATTAQUE_ARRONDIE, ...DEFENSE_ARRONDIE], portraits, [], 648), { vitFacultative: true });
+  egal([sixArrondies?.attaquants, sixArrondies?.defense], [ATTAQUE_ARRONDIE, DEFENSE_ARRONDIE], 'app : six cartes sans VIT aux coins arrondis, chaque trio à son contour et à sa taille');
   // Avec des VIT, l'option ne change rien.
   const complet = ecran(portraits, ['357', '367', '385']);
   egal(lire(complet, true), lire(complet, false), 'écran complet : même lecture avec ou sans l\'option');
