@@ -35,9 +35,11 @@ interface Props {
 // La largeur qu'avait le bouton au bureau quand il s'appelait « Importer une
 // équipe » (décision de l'utilisateur) : le libellé plus long passe à la ligne
 // au lieu d'élargir la colonne et de rétrécir la liste et la recherche. L'icône
-// passe au-dessus du libellé : à côté, elle lui prenait la place d'un mot par
-// ligne, et le libellé tenait sur quatre lignes au lieu de trois.
-const EN_LIGNE = 'h-full w-[160px] flex-col gap-1 leading-tight lg:px-2';
+// entre dans le texte, au début de sa première ligne (décision de
+// l'utilisateur) : à côté du libellé, elle lui prenait la place d'un mot par
+// ligne (quatre lignes au lieu de trois) ; au-dessus, elle restait seule sur
+// sa ligne.
+const EN_LIGNE = 'h-full w-[160px] leading-tight lg:px-2';
 
 export default function OptimizerImportButton({ fenetre, onImporter, rapport, enLigne = false }: Props) {
   const t = useTraduction();
@@ -75,11 +77,17 @@ export default function OptimizerImportButton({ fenetre, onImporter, rapport, en
     {/* Les trois libellés occupent la même case : la confirmation ne change
         pas la largeur du bouton, donc rien ne bouge autour de lui. */}
     <Bouton pleineLargeur={!enLigne} className={enLigne ? EN_LIGNE : undefined} aria-label={i.importer} ton={confirme ? 'accent' : undefined}
-      icone={confirme ? <Check size={14} className="flex-none" /> : <Download size={14} className="flex-none" />}
+      icone={enLigne ? undefined : confirme ? <Check size={14} className="flex-none" /> : <Download size={14} className="flex-none" />}
       libelle={<span className="inline-grid">
-        <span className={`col-start-1 row-start-1 ${confirme ? 'invisible' : ''}`}>{i.importer}</span>
-        <span className={`col-start-1 row-start-1 ${confirme === 'creee' ? '' : 'invisible'}`} role="status">{confirme === 'creee' ? i.creee : ''}</span>
-        <span className={`col-start-1 row-start-1 ${confirme === 'completee' ? '' : 'invisible'}`}>{confirme === 'completee' ? i.completee : ''}</span>
+        <span className={`col-start-1 row-start-1 ${confirme ? 'invisible' : ''}`}>
+          {enLigne && <Download size={14} aria-hidden className="mr-1.5 inline align-[-2px]" />}{i.importer}
+        </span>
+        <span className={`col-start-1 row-start-1 ${confirme === 'creee' ? '' : 'invisible'}`} role="status">
+          {enLigne && confirme === 'creee' && <Check size={14} aria-hidden className="mr-1.5 inline align-[-2px]" />}{confirme === 'creee' ? i.creee : ''}
+        </span>
+        <span className={`col-start-1 row-start-1 ${confirme === 'completee' ? '' : 'invisible'}`}>
+          {enLigne && confirme === 'completee' && <Check size={14} aria-hidden className="mr-1.5 inline align-[-2px]" />}{confirme === 'completee' ? i.completee : ''}
+        </span>
       </span>}
       disabled={!disponible} title={disponible ? i.aide : i.aucuneSource}
       aria-expanded={ouvert} onClick={() => setOuvert(true)} />
