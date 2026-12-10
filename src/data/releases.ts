@@ -77,13 +77,8 @@ export const RELEASES: Release[] = [
       { kind: 'feat', scope: 'Mon compte', text: 'Ma box : toute la box sans page, nat5 Lumière/Ténèbres de parchemin, nat5, nat4 Lumière/Ténèbres, nat4, puis le reste.' },
       { kind: 'feat', scope: 'Bestiaire', text: 'Les monstres en portraits, plus nombreux à l’écran.' },
       { kind: 'feat', scope: 'Bestiaire', text: 'Paramètres avancés : « Jouables uniquement » et « Formes éveillées » y passent, avec les filtres par lead, par stats de base, par effets des compétences et par leurs détails (dégâts proportionnels aux PV max, à ceux de la cible…, zone, passif, effet sur critique).' },
+      { kind: 'fix', scope: 'Siège', text: 'Statistiques : une tour jaune prise s’affiche à sa place sur la carte, quelle que soit la place de ma guilde.' },
     ],
-  },
-  {
-    version: null,
-    date: '2026-12-07',
-    title: 'Les tours de siège à leur place',
-    changes: [{ kind: 'fix', scope: 'Siège', text: 'Statistiques : une tour jaune prise s’affiche à sa place sur la carte, quelle que soit la place de ma guilde.' }],
   },
   {
     version: '2.7.0',
