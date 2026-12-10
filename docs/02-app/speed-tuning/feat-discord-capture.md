@@ -446,7 +446,7 @@ l'outil, [feat-ecran.md](feat-ecran.md)) :
 | --- | --- | --- |
 | `sort` | le sort de son tour, par son nom ; `''` : aucun sort qui touche la vitesse | le sort retenu du kit |
 | `sort2` | le sort de son tour rendu, quand celui de son tour le lui rend ; `''` : aucun | le meilleur sort restant du kit |
-| `cible` | l'allié visé par un sort « sur un allié » : sa place dans l'équipe (lui-même compris), la même pour le tour et le tour rendu | la barre la plus basse |
+| `cible` | l'allié visé par un sort « sur un allié » que le joueur vise : sa place dans l'équipe (lui-même compris), la même pour le tour et le tour rendu ; sans effet sur un sort dont le jeu choisit la cible (*Breeze*, voir [feat-competences.md](feat-competences.md)) | la barre la plus basse |
 | `atbChoisi` | les paliers d'un remplissage au choix (buffs retirés par Blade Fan), pour le sort de son tour | aucun palier |
 
 Un sort à taux de réussite ne se lance que désigné, et compte alors comme
@@ -572,7 +572,8 @@ Effet aug. VIT), et le résultat qui dit d'où viennent ses VIT et rappelle le
 set Rapide choisi.
 `testSpeedtuneChoixSorts` : les sorts et les cibles désignés (Mihyang, Kroa,
 Yeji and Sapsaree) — aucun choix ou un choix vide ne changent rien, une cible
-désignée change l'ordre et les VIT à viser, nommer les sorts retenus ne change
+désignée pour *Gold Please!* change les VIT à viser, une cible désignée pour
+*Breeze* ne change rien (le jeu choisit), nommer les sorts retenus ne change
 rien, une place hors de l'équipe est ignorée, « aucun sort » pour le tour ou
 pour le tour rendu, un sort à taux de réussite lancé une fois désigné, un nom
 inconnu qui ne lance rien, les paliers de Blade Fan (bornés à trois, sans

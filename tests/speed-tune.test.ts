@@ -29,7 +29,7 @@ import {
 } from '../src/lib/speedTune';
 import { deckPourSpeedTune } from '../src/lib/speedTuneDeck';
 import { LeadInfo, leadsDeVitesse } from '../src/lib/speed';
-import { effetAuChoix, kitVitesse, pourcentBarre, sortsVitesse, SortVitesse, BUFF_SPD_JEU } from '../src/lib/speedTuneKit';
+import { cibleADesigner, effetAuChoix, kitVitesse, pourcentBarre, sortsVitesse, SortVitesse, BUFF_SPD_JEU } from '../src/lib/speedTuneKit';
 import { PassifVitesse } from '../src/lib/speedTunePassif';
 import { passifsVitesse, pointsDeGain } from '../src/lib/speedTunePassif';
 import {
@@ -70,7 +70,7 @@ import {
 } from '../src/lib/speedTuneAuto';
 import { DetailMonstre, Competence, EffetCompetence } from '../src/lib/monsterSkills';
 import { planSpeedTuneValide } from '../src/lib/speedTuneEquipe';
-import { readFileSync } from 'fs';
+import { readdirSync, readFileSync } from 'fs';
 import { PREFIXE_SPEED_TUNE } from '../src/hooks/useSpeedTune';
 import { Monster, SiegeTeam } from '../src/types';
 import { combatSpeed, runeSpeedForTarget } from '../src/lib/speed';
@@ -4440,4 +4440,139 @@ export function testSpeedTuneCiblesMultiples() {
   };
   ok(planSpeedTuneValide(plan), 'un plan aux cibles multiples se relit, à côté d’une cible simple');
   ok(!planSpeedTuneValide({ ...plan, choix: { cible: { 'allie:1': [1] } } }), 'une liste de cibles illisible écarte le plan');
+}
+
+// ⚠️ **Le JEU choisit parfois l'allié d'un sort « sur un allié ».** Breeze dit
+// « the ally with the lowest Attack Bar », Tactical Bomb et Launch Order « the
+// ally with the highest Attack Bar » : le joueur ne vise pas, la cible ne se
+// désigne donc pas (`EffetSort.cibleDuJeu`, curé par `CIBLE_DU_JEU_CONNUES`).
+export function testSpeedTuneCibleDuJeu() {
+  titre('speed tuning · cible choisie par le jeu (Breeze, Tactical Bomb, Launch Order)');
+  const fiche = (id: number): DetailMonstre => JSON.parse(readFileSync('public/data/skills/' + id + '.json', 'utf8'));
+  const PAR_BARRE = /the ally with the (lowest|highest) Attack Bar/;
+
+  // Kit : chaque entrée de la table sur sa VRAIE fiche. Retirée de la table, le
+  // sort redevient un sort que l'on vise et sa ligne échoue.
+  const CURES: [number, string, 'barreBasse' | 'barreHaute', number][] = [
+    [21011, 'Breeze', 'barreBasse', 15], // Remy
+    [21012, 'Breeze', 'barreBasse', 15], // Racuni
+    [21013, 'Breeze', 'barreBasse', 15], // Raviti
+    [21014, 'Breeze', 'barreBasse', 15], // Dova
+    [21015, 'Breeze', 'barreBasse', 15], // Kroa
+    [27411, 'Tactical Bomb', 'barreHaute', 25], // Ezio
+    [27911, 'Launch Order', 'barreHaute', 25], // Lionel
+  ];
+  for (const [id, nom, cible, valeur] of CURES) {
+    const detail = fiche(id);
+    const sort = sortsVitesse(detail).find((s) => s.nom === nom)!;
+    const prose = detail.competences.find((c) => c.nom === nom)!.description ?? '';
+    egal(PAR_BARRE.exec(prose)?.[1], cible === 'barreBasse' ? 'lowest' : 'highest', `${id} ${nom} : la prose dit quelle barre le jeu choisit`);
+    egal([sort.effet.cibleDuJeu, sort.effet.atbAllie], [cible, valeur], `${id} ${nom} : +${valeur} % à l’allié que le jeu choisit`);
+    ok(!cibleADesigner(sort), `${id} ${nom} : rien à désigner`);
+  }
+  egal(sortsVitesse(fiche(21005)).find((s) => s.nom === 'Breeze')!.effet.cibleDuJeu, 'barreBasse', 'la forme non éveillée porte la même compétence');
+
+  // Les contrôles : un sort que le joueur vise reste à désigner — et un sort
+  // dont le jeu choisit la cible selon les PV aussi, faute de connaître les PV.
+  for (const [id, nom, raison] of [
+    [21012, "Rabbit's Agility", '« an ally » : le joueur vise'],
+    [29012, 'Gold Please!', '« the target ally » : le joueur vise'],
+    [13233, 'Attack!', '« the ally with the lowest HP ratio » : dépend du combat'],
+    [34213, 'Judgment Storm', '« 4 targets with the worst HP conditions » : dépend du combat'],
+  ] as const) {
+    const sort = sortsVitesse(fiche(id)).find((s) => s.nom === nom)!;
+    egal(sort.effet.cibleDuJeu, undefined, `${nom} — ${raison}`);
+    ok(cibleADesigner(sort), `${nom} : la cible se désigne`);
+  }
+  ok(!cibleADesigner(null) && !cibleADesigner({ effet: { atbEquipe: 30 } }) && cibleADesigner({ effet: { buffAllie: 30 } }),
+    'ni sort, ni sort de zone : rien à désigner ; un buff sur un allié se vise');
+
+  // ⚠️ Garde pour le contenu À VENIR, pas une règle de calcul : tout sort actif
+  // rangé « sur un allié » dont la prose porte l'une de ces deux phrases doit
+  // être dans la table. Un nouveau monstre qui la porte fait échouer ce bloc —
+  // sa prose se lit alors à la main avant d'entrer dans la table.
+  {
+    const oublies: string[] = [];
+    let vus = 0;
+    for (const f of readdirSync('public/data/skills')) {
+      if (!f.endsWith('.json')) continue;
+      const detail: DetailMonstre = JSON.parse(readFileSync('public/data/skills/' + f, 'utf8'));
+      const sorts = sortsVitesse(detail);
+      for (const c of detail.competences) {
+        if (c.passif || !PAR_BARRE.test(c.description ?? '')) continue;
+        const sort = sorts.find((s) => s.nom === c.nom && s.slot === c.slot);
+        if (!sort || !(sort.effet.atbAllie || sort.effet.buffAllie)) continue;
+        vus++;
+        if (!sort.effet.cibleDuJeu) oublies.push(`${f} ${c.nom}`);
+      }
+    }
+    egal(oublies, [], 'corpus : aucun sort « allié à la barre la plus basse / haute » hors de la table');
+    egal(vus, 14, 'corpus : les sept compétences curées, sous leurs deux formes');
+  }
+
+  // Moteur : au 1ᵉʳ tour du lanceur (tick 5), « bas » est à 35 % et « haut » à 84 %.
+  {
+    const m = (id: string, combat: number): TuneMonstre => ({ id, combat, camp: 'allie' });
+    const recoit = (cibleDuJeu: 'barreBasse' | 'barreHaute' | undefined, cible?: string) => {
+      const sim = simuler([
+        { ...m('lanceur', 300), sort: { atbAllie: 40, cibleDuJeu, ciblesAllie: cible ? [cible] : undefined } },
+        m('bas', 100),
+        m('haut', 240),
+      ], 6);
+      return sim.lignes.filter((l) => Object.keys(l.effetAtb).length > 0).map((l) => l.id);
+    };
+    egal(recoit('barreBasse'), ['bas'], 'barre la plus basse : l’allié le plus en retard reçoit');
+    egal(recoit('barreHaute'), ['haut'], 'barre la plus haute : l’allié le plus avancé reçoit');
+    egal(recoit('barreBasse', 'haut'), ['bas'], 'une cible désignée ne détourne pas un sort dont le jeu choisit la cible');
+    egal(recoit('barreHaute', 'bas'), ['haut'], '… dans les deux sens');
+    egal(recoit('barreBasse', 'lanceur'), ['bas'], '… et le lanceur ne se désigne pas non plus');
+    egal(recoit(undefined, 'haut'), ['haut'], 'contrôle : un sort que le joueur vise suit la cible désignée');
+    // Règle donnée par l'utilisateur (2026-12-11), pas un relevé chiffré : le
+    // lanceur s'exclut tant qu'il reste un autre allié, et reçoit son sort s'il
+    // est seul dans son camp.
+    const seul = (sort: EffetSort) =>
+      Object.values(simuler([{ ...m('lanceur', 300), sort }, { id: 'adverse', combat: 250, camp: 'ennemi' }], 6).lignes[0].effetAtb);
+    egal(seul({ atbAllie: 40, cibleDuJeu: 'barreBasse' }), [40], 'règle donnée : seul dans son camp, le lanceur reçoit son propre sort');
+    egal(seul({ atbAllie: 40, cibleDuJeu: 'barreHaute' }), [40], '… quelle que soit la barre que le jeu choisit');
+    egal(seul({ atbAllie: 40 }), [], 'contrôle : un sort que l’on vise ne revient pas au lanceur sans qu’on l’ait désigné');
+  }
+
+  // Analyse : rien d'indécis, et une cible désignée (écran, plan, bot) ne change rien.
+  {
+    const corpus = JSON.parse(readFileSync('public/data/monsters.json', 'utf8')) as { monsters: Monster[] };
+    const monstres = new Map(corpus.monsters.map((x) => [x.com2usId, x]));
+    const ids = [21015, 18311, 29012];
+    const donnees: DonneesKit = {
+      kits: new Map(ids.map((id) => [id, kitVitesse(fiche(id))])),
+      sorts: new Map(ids.map((id) => [id, sortsVitesse(fiche(id))])),
+      passifs: new Map(),
+    };
+    // Kroa la plus rapide ; Yeji and Sapsaree nettement la plus lente des deux autres.
+    const lignes = ids.map((id, i) => ({ ...ligneVierge(monstres.get(id)!, 'allie'), runeSpeed: [300, 260, 200][i] }));
+    const [kroa, mihyang, yeji] = lignes.map((l) => l.uid);
+    const analyse = (sort: string, cible?: ChoixSorts['cible']) =>
+      analyseAutomatique(plateauDeLignes(lignes, { allie: null, ennemi: null }), 0, donnees, {
+        choix: { sort: { [kroa]: sort, [mihyang]: '', [yeji]: '' }, cible },
+        horizon: 15,
+      });
+    // Breeze repart à chaque tour de Kroa : on lit qui reçoit le PREMIER +15 %,
+    // puis les grilles entières, tick par tick.
+    const premier = (r: ReturnType<typeof analyse>) => {
+      const tick = (uid: string) =>
+        Math.min(...Object.entries(r.mods.get(uid)?.atbMod ?? {}).filter(([, v]) => v === 15).map(([t]) => Number(t)), Infinity);
+      return tick(mihyang) < tick(yeji) ? 'Mihyang' : tick(yeji) < tick(mihyang) ? 'Yeji and Sapsaree' : 'personne';
+    };
+    const grilles = (r: ReturnType<typeof analyse>) => [...r.mods].map(([uid, m]) => [uid, m.atbMod, m.speedMod]);
+    const breeze = analyse('Breeze');
+    ok(!breeze.cibleIndecise, 'Breeze sans cible désignée : le verdict ne repose sur aucun choix de l’app');
+    egal(premier(breeze), 'Yeji and Sapsaree', 'Breeze va d’abord à la barre la plus basse (la plus lente des deux)');
+    const detourne = analyse('Breeze', { [kroa]: mihyang });
+    egal(premier(detourne), 'Yeji and Sapsaree', 'une cible enregistrée avant pour Breeze ne le détourne plus');
+    egal(grilles(detourne), grilles(breeze), '… les grilles écrites sont celles de l’analyse sans cible, tick par tick');
+    const gold = analyseAutomatique(plateauDeLignes(lignes, { allie: null, ennemi: null }), 0, donnees, {
+      choix: { sort: { [kroa]: '', [mihyang]: '', [yeji]: 'Gold Please!' } },
+      horizon: 15,
+    });
+    ok(gold.cibleIndecise, 'contrôle : Gold Please! sans cible désignée reste indécis');
+  }
 }

@@ -4538,6 +4538,9 @@ export const fr = {
       barreTous: (n: string) => `+${n} % barre des deux camps`,
       barreEquipe: (n: string) => `+${n} % barre équipe`,
       barreAllie: (n: string) => `+${n} % barre 1 allié`,
+      // Le jeu choisit l'allié : on ne le désigne pas, le libellé dit lequel.
+      barreAllieBasse: (n: string) => `+${n} % barre alliée la plus basse`,
+      barreAllieHaute: (n: string) => `+${n} % barre alliée la plus haute`,
       barreSoi: (n: string) => `+${n} % sa barre`,
       barreParRetrait: (n: string) => `+${n} % barre équipe par buff retiré`,
       barreJusqua: (max: number) => `jusqu'à +${max} % barre équipe`,

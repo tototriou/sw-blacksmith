@@ -7,7 +7,7 @@
 // Voir docs/02-app/speed-tuning/, « Compétences ».
 
 import { Competence, DetailMonstre, paliersRechargement } from './monsterSkills';
-import { EffetSort } from './speedTune';
+import { CibleDuJeu, EffetSort } from './speedTune';
 
 // Le buff de vitesse du jeu vaut toujours +30 % ; les données SWARFARM ne
 // donnent, pour « Increase ATK SPD », que sa DURÉE en tours (`quantite`).
@@ -46,6 +46,35 @@ const ATB_GLOBAUX_CONNUS = new Map<number, EffetSort>([
 // terrain aux PV les plus bas, alliés et adverses mêlés — jusqu'à 4 alliés,
 // lanceur compris. Lesquels dépend du combat : on les désigne.
 const CIBLES_ALLIEES_CONNUES = new Map<number, number>([[23513, 4]]);
+
+// Sorts « sur un allié » dont le JEU choisit la cible, par identifiant de
+// compétence : le joueur ne vise pas, la cible ne se désigne donc pas
+// (`EffetSort.cibleDuJeu`). Les drapeaux SWARFARM sont ceux d'un sort que l'on
+// vise (`aoe=false, surSoi=false`), et la note libre de l'effet n'est pas
+// remplie partout (Launch Order n'en a pas) : seule la prose le dit.
+// ⚠️ **Une exception curée, pas une liste blanche** : la règle reste « le joueur
+// vise » ; la table retient les sorts relevés en lisant la prose de toutes les
+// compétences rangées « sur un allié ».
+//   - Breeze (les cinq Harg) : « increases the Attack Bar of the ally with the
+//     lowest Attack Bar by 15% » ;
+//   - Tactical Bomb (Ezio) et Launch Order (Lionel) : « increases the Attack
+//     Bar of the ally with the highest Attack Bar by 25% ».
+// ⚠️ **Le lanceur est hors du compte, sauf s'il est seul dans son camp** : il
+// reçoit alors son propre sort. Règle du jeu donnée par l'utilisateur
+// (2026-12-11), pas un relevé chiffré : compté parmi les autres, le lanceur,
+// dont la barre vient de retomber à 0, recevrait presque toujours Breeze.
+// ⚠️ Un sort dont le jeu choisit la cible selon les PV (Attack! de Chichi and
+// Friends, Judgment Storm) n'y entre pas : qui a le moins de PV dépend du
+// combat, on le désigne.
+const CIBLE_DU_JEU_CONNUES = new Map<number, CibleDuJeu>([
+  [11801, 'barreBasse'], // Breeze, Remy
+  [11802, 'barreBasse'], // Breeze, Racuni
+  [11803, 'barreBasse'], // Breeze, Raviti
+  [11804, 'barreBasse'], // Breeze, Dova
+  [11805, 'barreBasse'], // Breeze, Kroa
+  [17211, 'barreHaute'], // Tactical Bomb, Ezio
+  [17711, 'barreHaute'], // Launch Order, Lionel
+]);
 
 // Le ralenti du jeu vaut −30 % de vitesse, comme le buff en vaut +30 ; les
 // données SWARFARM ne donnent là encore que sa DURÉE en tours.
@@ -379,8 +408,19 @@ function lireEffet(c: Competence): { effet: EffetSort; atbNiveau1: number; atbSk
         break;
     }
   }
+  // Le jeu choisit l'allié : la règle voyage avec l'effet, pour que tout ce qui
+  // le joue (analyse, grilles, plan) l'applique sans avoir à y penser.
+  const duJeu = c.com2usId != null ? CIBLE_DU_JEU_CONNUES.get(c.com2usId) : undefined;
+  if (duJeu && (effet.atbAllie || effet.buffAllie)) effet.cibleDuJeu = duJeu;
   return { effet, atbNiveau1, atbSkillUp: atbNiveau1 > 0 ? maxee(atbNiveau1, skillUp) - atbNiveau1 : 0, chance };
 }
+
+// Le sort laisse-t-il le JOUEUR viser un allié ? Vrai pour un sort « sur un
+// allié » dont le jeu ne choisit pas lui-même la cible. C'est la condition du
+// « sur : … » de l'ordre des sorts, et celle d'un verdict qui repose sur une
+// cible que l'app a choisie à la place du joueur.
+export const cibleADesigner = (x: { effet: EffetSort } | null | undefined): boolean =>
+  !!x && !!(x.effet.atbAllie || x.effet.buffAllie) && !x.effet.cibleDuJeu;
 
 // TOUTES les compétences lançables du monstre (les passives exclues : elles ne
 // partent pas à son tour), avec ce qu'elles posent. C'est la liste de l'analyse

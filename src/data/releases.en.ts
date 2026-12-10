@@ -16,6 +16,7 @@ export const RELEASES_EN: Release[] = [
       { kind: 'fix', scope: 'Siege', text: 'Statistics: a captured yellow tower shows in its place on the map, whatever my guild’s position.' },
       { kind: 'feat', scope: 'Optimizer', text: '“Copy” simplified: “Original build” or “Validated build”; a monster is imported with its runes.' },
       { kind: 'fix', scope: 'Speed tuning', text: '/speedtune and “Add a counter” recognize monsters better on a phone screenshot.' },
+      { kind: 'fix', scope: 'Speed tuning', text: 'A skill whose target the game picks (Kroa’s Breeze) no longer asks you to choose it.' },
     ],
   },
   {

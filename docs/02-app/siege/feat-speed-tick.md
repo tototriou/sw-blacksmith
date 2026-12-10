@@ -188,12 +188,17 @@ l'app sait faire.
 
 ⚠️⚠️ **MAIS LE SIÈGE NE TRANCHE PAS QUAND LA CIBLE DÉCIDE.** Un sort retenu qui
 ne touche qu'**UN allié** (`atbAllie` / `buffAllie` — *Rabbit's Agility*,
-*Resurge*, *Breeze*…) donne un résultat différent selon qui on vise, et **ce
+*Resurge*…) donne un résultat différent selon qui on vise, et **ce
 choix n'appartient qu'au joueur**. L'analyse retombe sur « la barre la plus
 basse » : un défaut raisonnable pour **calculer**, jamais assez pour
 **déclarer**. L'équipe reste donc **orange**, et la card dit seulement
 « **Vérifier le speed tuning** » — « Voir le speed tune », juste à côté, ouvre
 l'outil où la cible se désigne (`ResultatAuto.cibleIndecise`).
+
+⚠️ **Un sort dont le JEU choisit la cible ne laisse rien d'indécis** (*Breeze* :
+« the ally with the lowest Attack Bar », `EffetSort.cibleDuJeu`). Personne ne
+vise, la règle du jeu suffit : le siège tranche, comme pour un sort d'équipe
+([feat-competences.md](../speed-tuning/feat-competences.md)).
 
 ⚠️ **L'orange vaut dans les DEUX sens.** Un « il manque +14 VIT » calculé sur une
 cible devinée est aussi faux qu'un vert : on n'affiche donc **aucun chiffre**.

@@ -101,6 +101,7 @@ aide tout autant à passer devant lui. D'où `EffetSort`
 | `atbTous` | Ajoute des points de barre aux **deux camps**, lanceur compris |
 | `atbEquipe` | +% de barre à **tout son camp**, lui compris |
 | `atbAllie` | +% de barre à **UN** allié : celui dont la barre est la plus basse, ou à chacun des alliés désignés (`ciblesAllie`) |
+| `cibleDuJeu` | l'allié que **le jeu** choisit pour ce sort : la barre la plus basse (`barreBasse`) ou la plus haute (`barreHaute`) ; une cible désignée ne compte alors pas |
 | `atbSoi` | +% sur **sa** barre |
 | `atbEnnemi` / `atbEnnemiTous` | −% de barre à l'adverse (le plus avancé), ou à tous |
 | `buffEquipe` / `buffSoi` | +30 % de vitesse, à partir du tick **suivant** ; `buffEquipeSansSoi` exclut le lanceur |
@@ -134,6 +135,32 @@ aide tout autant à passer devant lui. D'où `EffetSort`
   sorts porte donc un « sur : … » à côté du sort, listant les alliés du lanceur.
   Il s'affiche dès que le sort porte `atbAllie` **ou** `buffAllie` : un sort qui
   ne fait que buffer vise lui aussi.
+- ⚠️ **Sauf quand le JEU choisit l'allié** (`cibleDuJeu`). *Breeze* dit « the
+  ally with the **lowest** Attack Bar » : le joueur ne vise pas, et laisser
+  désigner une cible faisait calculer un tour que le jeu ne joue pas. Pour un
+  tel sort, il n'y a pas de « sur : … » (`cibleADesigner`), une cible désignée
+  avant (écran, équipe enregistrée, plan, bot) est ignorée par la simulation, et
+  le libellé du sort dit qui le reçoit (« +15 % barre alliée la plus basse »).
+  Les drapeaux SWARFARM sont ceux d'un sort que l'on vise et la note libre de
+  l'effet n'est pas remplie partout : la liste est **curée par identifiant**
+  (`CIBLE_DU_JEU_CONNUES` de [speedTuneKit.ts](src/lib/speedTuneKit.ts)), après
+  lecture de la prose de toutes les compétences rangées « sur un allié » :
+
+  | Compétence | Monstres | Le jeu choisit |
+  |---|---|---|
+  | *Breeze* (11801 à 11805) | Remy, Racuni, Raviti, Dova, Kroa | la barre la plus **basse** |
+  | *Tactical Bomb* (17211) | Ezio | la barre la plus **haute** |
+  | *Launch Order* (17711) | Lionel | la barre la plus **haute** |
+
+  ⚠️ **Le lanceur est hors du compte, sauf s'il est seul dans son camp** : il
+  reçoit alors son propre sort. C'est une règle du jeu donnée par l'utilisateur
+  (2026-12-11), pas un relevé chiffré.
+  ⚠️ **Un sort dont le jeu choisit la cible selon les PV reste à désigner**
+  (*Attack!* de Chichi and Friends : « the ally with the lowest HP ratio » ;
+  *Judgment Storm*) : qui a le moins de PV dépend du combat, l'app ne le sait
+  pas. Un test balaie le corpus et échoue si une compétence rangée « sur un
+  allié » porte l'une des deux phrases sans être dans la table
+  (`testSpeedTuneCibleDuJeu`).
 - ⚠️ **UNE cible pour le sort, pas une par effet.** `atbAllie` et `buffAllie`
   sortent du même sort : ils sont résolus **une seule fois**, ensemble. Les
   résoudre séparément aurait rempli la barre de l'un et buffé l'autre.
@@ -164,7 +191,8 @@ aide tout autant à passer devant lui. D'où `EffetSort`
 - ⚠️ **Mais jamais PAR DÉFAUT** : sa barre vient de retomber à 0, il serait
   systématiquement « celui qui l'a la plus basse » et se rendrait à lui-même un
   boost dont personne ne compte. Se viser soi-même est un **geste**, pas le
-  défaut.
+  défaut. (Un sort dont le jeu choisit la cible suit sa propre règle : voir
+  « Sauf quand le JEU choisit l'allié ».)
 - ⚠️ **Un retrait de barre adverse ordinaire et un ralenti ne sont pas appliqués
   automatiquement** — voir « Ce qu'on retire à l'adverse » ci-dessous. Le moteur
   sait les jouer (`atbEnnemi`, `ralenti`, sur l'adverse le plus AVANCÉ, celui
