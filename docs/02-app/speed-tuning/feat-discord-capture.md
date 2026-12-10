@@ -452,7 +452,8 @@ l'outil, [feat-ecran.md](feat-ecran.md)) :
 Un sort à taux de réussite ne se lance que désigné, et compte alors comme
 réussi. Un nom qui n'est pas dans le kit ne lance rien, une place hors de
 l'équipe est ignorée. Le résultat nomme les sorts réellement lancés (`sort`,
-et `sort2` pour le tour rendu). ⚠️ **Le bot ne désigne rien** : sans `choix`,
+et `sort2` pour le tour rendu) ; `sortsLances` les annonce sans calcul, pour
+qui laisse choisir. ⚠️ **Le bot ne désigne rien** : sans `choix`,
 le calcul est exactement celui d'avant. C'est l'overlay Android, qui appelle
 ce même calcul, qui les laisse choisir.
 
@@ -574,7 +575,8 @@ Yeji and Sapsaree) — aucun choix ou un choix vide ne changent rien, une cible
 désignée change l'ordre et les VIT à viser, nommer les sorts retenus ne change
 rien, une place hors de l'équipe est ignorée, « aucun sort » pour le tour ou
 pour le tour rendu, un sort à taux de réussite lancé une fois désigné, un nom
-inconnu qui ne lance rien, et les paliers de Blade Fan (bornés à trois, sans
-effet sans le sort).
+inconnu qui ne lance rien, les paliers de Blade Fan (bornés à trois, sans
+effet sans le sort), et `sortsLances` qui annonce les sorts que le résultat
+nomme.
 [tests/capture-counter.test.ts](../../../tests/capture-counter.test.ts) : la
 lecture devenue un deck de recommandation, et les corrections de l'aperçu.

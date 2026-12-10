@@ -20,7 +20,7 @@ import { Banque, quantifier, signature, TAILLE, COTE, type BanqueSerialisee } fr
 import { HAUTEUR_CHIFFRE_MIN, lireNombre, scoresParSynthese, type Gabarits } from '../src/lib/capture/chiffres';
 import { hypothesesVit, lireEcranPreparation } from '../src/lib/capture/ecranPreparation';
 import { trouverCartes } from '../src/lib/capture/cartes';
-import { analyserEquipe, combatsSelonRapide, runesAuPire, type ChoixAttaquant, type ResultatSpeedTune } from '../api/_source/speedtune/analyse';
+import { analyserEquipe, combatsSelonRapide, runesAuPire, sortsLances, type ChoixAttaquant, type ResultatSpeedTune } from '../api/_source/speedtune/analyse';
 import { adresseEnPng, creerInteractions, etatDeLecture, repondre, signatureValide, valeurChamp, type Ressources } from '../api/_source/speedtune/interactions';
 import { champsDeModale, embedErreur, ICONE_APP, LIEN_OUTIL, langueDe, type Bouton, type Embed, type Menu, type Modale, type Rangee } from '../api/_source/speedtune/message';
 import { decoderEtat, encoderEtat, LONGUEUR_MAX, VIT_INCONNUE, type Etat } from '../api/_source/speedtune/etat';
@@ -638,6 +638,16 @@ export function testSpeedtuneChoixSorts() {
   ok(!bladeFan().ok && bladeFan(3).ok, '3 buffs retirés : +45 %, personne ne se fait plus cut');
   egal(bladeFan(9), bladeFan(3), 'au-delà de trois : trois');
   egal(analyser(DEVANT, [{ atbChoisi: 3 }, null, null]), analyser(DEVANT), 'des paliers sans le sort qui les porte : rien');
+
+  // `sortsLances` annonce, sans calcul, les sorts que le résultat nommera.
+  const annonce = (m: Monster, choix: ChoixAttaquant | null) => {
+    const { sort, sort2 } = sortsLances({ monster: m, choix }, { id: 'x', monster: m, runeSpeed: null }, donnees);
+    return [sort?.slot ?? null, sort2?.slot ?? null];
+  };
+  const CAS: (ChoixAttaquant | null)[] = [null, {}, { sort: '' }, { sort2: '' }, { sort: 'Wood Vine', sort2: 'Breeze' }, { sort: 'Breeze' }, { sort: 'Owl\'s Hoot', sort2: 'Wood Vine' }, { sort: 'Inconnu' }];
+  egal(CAS.map((c) => annonce(kroa, c)), CAS.map((c) => sorts(analyser(VITS, [null, c, null]), kroa)),
+    'sortsLances : les sorts de Kroa que le calcul lance, pour chaque choix');
+  egal(CAS.map((c) => annonce(kroa, c)), [[3, 1], [3, 1], [null, null], [3, null], [2, null], [1, null], [3, 2], [null, null]], '… soit ceux-ci');
 }
 
 export async function testSpeedtuneEmojis() {

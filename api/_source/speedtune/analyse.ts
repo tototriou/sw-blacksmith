@@ -151,7 +151,9 @@ function choixDesAttaquants(attaquants: AttaquantAnalyse[], uids: string[]): Cho
 // Les sorts qu'un attaquant lance à son tour et à son tour rendu : ceux qu'il
 // désigne, sinon ceux de l'analyse. ⚠️ Les règles d'`analyseAutomatique`
 // (`sortDe`, `secondDe`) : le tour n'est rendu que par le sort réellement lancé.
-function sortsLances(a: AttaquantAnalyse, entree: EntreeAuto, donnees: DonneesKit): { sort: SortVitesse | null; sort2: SortVitesse | null } {
+// Exportée : qui laisse choisir (l'overlay) montre ce qui sera lancé sans
+// attendre un calcul, et sans réécrire la règle.
+export function sortsLances(a: Pick<AttaquantAnalyse, 'monster' | 'choix'>, entree: EntreeAuto, donnees: DonneesKit): { sort: SortVitesse | null; sort2: SortVitesse | null } {
   const duKit = (nom: string) => (donnees.sorts.get(a.monster.com2usId ?? -1) ?? []).find((x) => x.nom === nom) ?? null;
   const sort = a.choix?.sort != null ? (a.choix.sort === '' ? null : duKit(a.choix.sort)) : sortRetenu(entree, donnees);
   const second = a.choix?.sort2 != null ? (a.choix.sort2 === '' ? null : duKit(a.choix.sort2)) : sortSecondRetenu(entree, donnees);
