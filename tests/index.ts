@@ -93,7 +93,7 @@ import { testOptimizerRattachementReferenceConservee } from './optimizer-rattach
 import { testOptimizerRattachementIdentites, verificationsOptimizerRattachementOrdres, testOptimizerRattachementDepartageEtPrises,
   testOptimizerRattachementCopiesSansExemplaire, testOptimizerRattachementPermutationEtProprietaire,
   testOptimizerRattachementRuneVendue, testOptimizerRattachementDefensesComplet, testOptimizerRattachementBranchement, testOptimizerRattachementSpeedTune } from './optimizer-rattachement.test';
-import testMeules, { testGemmeMemeStat, testRegemmeDifferent, testPlanFaisable, testGemmesMemeGain, testReserveDesGrades, testPalier, testRegistre, testSansDowngrade } from './meules.test';
+import testMeules, { testGemmeMemeStat, testRegemmeDifferent, testPlanFaisable, testGemmesMemeGain, testReserveDesGrades, testGainAvecReserve, testPalier, testRegistre, testSansDowngrade } from './meules.test';
 import { testCourbesRunesParRang, testCourbesRunesRuneARune, testCourbesRunesSansGemmeSimulee } from './rune-courbes.test';
 import testArtefacts from './artefacts.test';
 import testArtefactsTop from './artefacts-top.test';
@@ -432,7 +432,7 @@ import { testPagesRecos, testPagesRecosDeckVise } from './pages-recos.test';
 import { testDiscordDroits, testDiscordSession, testDiscordRecoSalon, testDiscordContributeursFormat, testDiscordRouteurConnexion,
   testDiscordRouteurBureau, testDiscordRouteurSources, testDiscordRouteurSalonEtPublication, testDiscordRouteurToutEtLimites } from './discord-service.test';
 import { testCaptureImage, testCapturePortraits, testCaptureChiffres, testCaptureEcran, testCaptureSansVit, testCapturesReelles, testSpeedtuneAnalyse,
-  testSpeedtuneEtat, testSpeedtuneEmojis, testSpeedtuneInteractions } from './speedtune-capture.test';
+  testSpeedtuneEtat, testSpeedtuneEmojis, testSpeedtuneInteractions, testSpeedtuneSansVit } from './speedtune-capture.test';
 import { testRecoDiscordEtat, testRecoDiscordRecevoir, testRecoDiscordSynchro, testRecoDiscordPublication, testRecoDiscordFusion,
   testRecoDiscordFavorisEtStockage } from './reco-discord.test';
 import { testRenduRecoDiscordStockage } from './rendu/reco-discord-stockage.test';
@@ -443,7 +443,7 @@ import testMarque from './marque.test';
 import testSpeedTune, { testSpeedTuneDeck, testSpeedTuneChaine, testSpeedTuneKit, testSpeedTuneResetAtb, testSpeedTuneSequence, testSpeedTuneReference, testSpeedTunePassif, testSpeedTuneAuto, testSpeedTuneModele, testSpeedTuneCiblesMultiples } from './speed-tune.test';
 import { testRenduSiegeDefense, testRenduSiegeOffense, testRenduSiegeEnTete, testRenduSiegeEdition, testRenduSiegeArtefactsDimension } from './rendu/siege.test';
 import { testRenduUiBouton, testRenduUiEtats, testRenduUiMenu, testRenduUiSelecteurMultiple, testRenduUiNotification, testRenduUiOnglets, testRenduPalette } from './rendu/ui.test';
-import { testRenduUiSelecteurTab, testRenduTelephoneUiSelecteurListe, testRenduUiFlottantBoiteQuiDefile, testRenduUiSegmentedDeuxLignes } from './rendu/ui-flottants.test';
+import { testRenduUiSelecteurTab, testRenduTelephoneUiSelecteurListe, testRenduUiSelecteurEtiquete, testRenduTelephoneUiSelecteurEtiquete, testRenduUiFlottantBoiteQuiDefile, testRenduUiSegmentedDeuxLignes } from './rendu/ui-flottants.test';
 import { testPalette } from './palette.test';
 import { testLangueResolution, testLangueDictionnaires, testLangueFormats, testLangueReglage, testLangueTexteEnDur } from './langue.test';
 import { testRenduLangueReglage, testRenduLangueParametres, testRenduLangueApp, testRenduLangueFicheRune, testRenduLanguePagesPubliques, testRenduMecaniquesLangues, testRenduLangueRtaSiege, testRenduLangueCompte, testRenduLangueOptimizer, testRenduLangueOptimizerResultats, testRenduLangueSpeedTuning, testRenduLangueFusionRecos, testRenduLangueDegatsReels, testRenduLanguePhrasesDegats, testRenduLangueBureauControles } from './rendu/langue.test';
@@ -475,7 +475,7 @@ import { testSaisieAdversaireCalcul, testSaisieAdversaireRecette } from './saisi
 import { testRenduEffetsEntreCoupsEcran, testRenduEffetsEntreCoupsAnglais } from './rendu/effets-entre-coups-ecran.test';
 import { testRenduRecosPage, testRenduRecosEnTete, testRenduRecosLigneDeckReduite, testRenduRecosDefensesDeLaLigne, testRenduRecosDeploiement, testRenduRecosEdition, testRenduRecosVueDefense, testRenduRecosFiabilite, testRenduRecosGrosLot, testRenduRecosTicks, testRenduRecosAnnulerEdition, testRenduRecosStatsEnTotal, testRenduRecosOrdre } from './rendu/recos.test';
 import testAnnulerEdition from './annuler-edition.test';
-import { testRenduRunesResume, testRenduRunesListe, testRenduRunesCourbes, testRenduRunesComparaison, testRenduRunesOptimisation, testRenduRunesOptimisationPalierEtExclusion, testRenduRunesPlanGemmesMemeGain, testRenduRunesFenetreExclues, testRenduRunesAVenir, testRenduRunesFiltresLigne, testRenduRunesTriOnglets, testRenduRunesResumeSouris, testRenduRunesListeSouris, testRenduRunesVuesSouris } from './rendu/runes.test';
+import { testRenduRunesResume, testRenduRunesListe, testRenduRunesCourbes, testRenduRunesComparaison, testRenduRunesOptimisation, testRenduRunesOptimisationPalierEtExclusion, testRenduRunesPlanGemmesMemeGain, testRenduRunesGainAvecReserve, testRenduRunesPlanGainAvecReserve, testRenduRunesFenetreExclues, testRenduRunesAVenir, testRenduRunesFiltresLigne, testRenduRunesTriOnglets, testRenduRunesResumeSouris, testRenduRunesListeSouris, testRenduRunesVuesSouris } from './rendu/runes.test';
 import { testRenduCompteMonstres, testRenduCompteArtefactsResume, testRenduCompteArtefactsListe, testRenduCompteArtefactsTop, testRenduCompteSouris, testRenduCompteEffacerFiltres } from './rendu/compte.test';
 import { testRenduSpeedTuneVide, testRenduSpeedTuneRta, testRenduSpeedTuneCamps, testRenduSpeedTuneAnalyse, testRenduSpeedTuneAppliquer, testRenduSpeedTuneExportArene } from './rendu/speed-tune.test';
 import { testRenduOptimizerVide, testRenduOptimizerMonstre, testRenduOptimizerReglages, testRenduTelephoneOptimizer, testRenduOptimizerPrecisionParSort } from './rendu/optimizer.test';
@@ -669,6 +669,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testSpeedtuneEtat', testSpeedtuneEtat],
   ['testSpeedtuneEmojis', testSpeedtuneEmojis],
   ['testSpeedtuneInteractions', testSpeedtuneInteractions],
+  ['testSpeedtuneSansVit', testSpeedtuneSansVit],
   ['testRecoDiscordEtat', testRecoDiscordEtat],
   ['testRecoDiscordRecevoir', testRecoDiscordRecevoir],
   ['testRecoDiscordSynchro', testRecoDiscordSynchro],
@@ -729,6 +730,8 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testRenduRunesOptimisation', testRenduRunesOptimisation],
   ['testRenduRunesOptimisationPalierEtExclusion', testRenduRunesOptimisationPalierEtExclusion],
   ['testRenduRunesPlanGemmesMemeGain', testRenduRunesPlanGemmesMemeGain],
+  ['testRenduRunesGainAvecReserve', testRenduRunesGainAvecReserve],
+  ['testRenduRunesPlanGainAvecReserve', testRenduRunesPlanGainAvecReserve],
   ['testRenduRunesFenetreExclues', testRenduRunesFenetreExclues],
   ['testRenduRunesAVenir', testRenduRunesAVenir],
   ['testRenduRunesFiltresLigne', testRenduRunesFiltresLigne],
@@ -814,6 +817,8 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testRenduUiSelecteurMultiple', testRenduUiSelecteurMultiple],
   ['testRenduUiSelecteurTab', testRenduUiSelecteurTab],
   ['testRenduTelephoneUiSelecteurListe', testRenduTelephoneUiSelecteurListe],
+  ['testRenduUiSelecteurEtiquete', testRenduUiSelecteurEtiquete],
+  ['testRenduTelephoneUiSelecteurEtiquete', testRenduTelephoneUiSelecteurEtiquete],
   ['testRenduUiFlottantBoiteQuiDefile', testRenduUiFlottantBoiteQuiDefile],
   ['testRenduUiSegmentedDeuxLignes', testRenduUiSegmentedDeuxLignes],
   ['testRenduUiNotification', testRenduUiNotification],
@@ -1324,6 +1329,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testPlanFaisable', testPlanFaisable],
   ['testGemmesMemeGain', testGemmesMemeGain],
   ['testReserveDesGrades', testReserveDesGrades],
+  ['testGainAvecReserve', testGainAvecReserve],
   ['testPalier', testPalier],
   ['testMigrationStockage', testMigrationStockage],
   ['testBureauProtocole', testBureauProtocole],

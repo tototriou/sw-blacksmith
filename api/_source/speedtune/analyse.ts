@@ -14,15 +14,28 @@
 // d'arrondi la VIT de runes qui donne une VIT de combat, et on ne le voit pas.
 // La plus haute des deux déductions, avec et sans lui, donne cette VIT de
 // combat dans les deux cas.
+//
+// ⚠️ **Capture sans VIT** : le joueur donne le BONUS DE VIT DES RUNES (le « +X »
+// de la fiche, set Rapide compris), et la VIT de combat s'en DÉDUIT —
+// `combatSpeed`, lead (filtré par élément) et tour de siège compris. ⚠️ Ici,
+// le set Rapide COMPTE : le jeu somme tour, lead et Rapide avant d'arrondir,
+// alors que le +X porte le Rapide arrondi à part — un point de moins, pour
+// 4 monstres sur 10 sans lead (mesuré sur toutes les VIT de base et tous les
+// leads de siège). Il est donc demandé, pour TOUTE l'équipe (une règle, pas
+// une exception par monstre) ; non précisé, sans lui. La fiche affichée est
+// celle saisie, pas une déduction.
 
 import type { Monster } from '../../../src/types';
-import { runeSpeedForTarget, siegeLeadFor, speedLeadOf, isSiegeLeadActive, type LeadInfo } from '../../../src/lib/speed';
+import { combatSpeed, runeSpeedForTarget, siegeLeadFor, speedLeadOf, isSiegeLeadActive, type LeadInfo } from '../../../src/lib/speed';
 import { analyseAutomatique, sortRetenu, type DonneesKit } from '../../../src/lib/speedTuneAuto';
 import { ligneVierge, plateauDeLignes } from '../../../src/lib/speedTuneLignes';
 
 export interface AttaquantAnalyse {
   monster: Monster;
-  combat: number; // VIT de combat lue
+  combat: number; // VIT de combat lue (ignorée si `runes` est donné)
+  // Bonus de VIT des runes saisi (capture sans VIT) : la VIT de combat s'en
+  // déduit (voir l'en-tête).
+  runes?: number | null;
   // Cumuls du passif de vitesse, précisés par le joueur (la capture ne les
   // montre pas). Absents : l'analyse les estime, comme l'outil.
   cumuls?: number | null;
@@ -60,6 +73,9 @@ export interface ResultatSpeedTune {
   // VIT de combat de l'adversaire de référence : celle du plus rapide, passif
   // compris (Chilling à 367 lu, +20 par cumul, peut devenir le plus rapide).
   reference: number | null;
+  // Une VIT de combat au moins vient de la VIT des runes saisie (capture sans
+  // VIT) : le message le dit.
+  depuisRunes: boolean;
 }
 
 // La VIT de runes qui donne la VIT de combat `cible`, avec ou sans le set
@@ -69,11 +85,34 @@ export function runesAuPire(base: number | null, pourcent: number, cible: number
   return sans === null || avec === null ? null : Math.max(sans, avec);
 }
 
+// La VIT de combat d'un monstre de bonus de runes `runes` (le « +X » de sa
+// fiche) : base + runes + tour et lead, en set Rapide ou non (voir l'en-tête).
+export function combatDepuisRunes(monster: Monster, runes: number, pourcentLead: number, swift = false): number {
+  return combatSpeed(monster.stats.speed ?? 0, runes, pourcentLead, swift) ?? runes;
+}
+
+// Le pourcentage du lead de siège de l'équipe (le premier monstre) pour un
+// monstre — filtré par élément, 0 sans lead de siège.
+export function pourcentLeadPour(equipe: Monster[], monster: Monster): number {
+  const info = speedLeadOf(equipe[0]);
+  return siegeLeadFor(isSiegeLeadActive(info) ? info : null, monster.element);
+}
+
+// La VIT de combat de l'attaquant `i` selon le set Rapide (les deux peuvent
+// être égales : le menu le dit).
+export function combatsSelonRapide(equipe: Monster[], i: number, runes: number): { sans: number; avec: number } {
+  const p = pourcentLeadPour(equipe, equipe[i]);
+  return { sans: combatDepuisRunes(equipe[i], runes, p, false), avec: combatDepuisRunes(equipe[i], runes, p, true) };
+}
+
 export function analyserEquipe(attaquants: AttaquantAnalyse[], donnees: DonneesKit): ResultatSpeedTune {
   // Le leader est le premier monstre ; son lead ne compte que s'il vaut en
   // siège (pas un lead d'Arène ou de Donjon).
   const infoLead: LeadInfo | null = speedLeadOf(attaquants[0]?.monster);
   const leadActif = isSiegeLeadActive(infoLead) ? infoLead : null;
+  attaquants = attaquants.map((a) =>
+    a.runes == null ? a : { ...a, combat: combatDepuisRunes(a.monster, a.runes, siegeLeadFor(leadActif, a.monster.element), a.swift ?? false) }
+  );
   const lignes = attaquants.map((a) => {
     const l = ligneVierge(a.monster, 'allie');
     const pourcent = siegeLeadFor(leadActif, a.monster.element);
@@ -108,7 +147,7 @@ export function analyserEquipe(attaquants: AttaquantAnalyse[], donnees: DonneesK
       monster: a.monster,
       combat: a.combat,
       base,
-      runes: runesAuPire(base, pourcent, a.combat),
+      runes: a.runes ?? runesAuPire(base, pourcent, a.combat),
       runesRequis: requis != null ? runesAuPire(base, pourcent, requis) : null,
       tick: tickDe.get(uid) ?? null,
       sort: (() => {
@@ -126,5 +165,6 @@ export function analyserEquipe(attaquants: AttaquantAnalyse[], donnees: DonneesK
     lignes: resultat,
     equipe: attaquants.map((a) => a.monster),
     reference: r.reference ? (r.combats.get(r.reference.id) ?? null) : null,
+    depuisRunes: attaquants.some((a) => a.runes != null),
   };
 }

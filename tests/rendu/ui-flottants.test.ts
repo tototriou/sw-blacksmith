@@ -8,7 +8,7 @@ import { egal, ok, titre } from '../outils';
 
 const BANC = 'tests/rendu/ui-flottants-banc.tsx';
 
-async function ouvrir(telephone: boolean, nom: 'selecteur' | 'boite' | 'segmented') {
+async function ouvrir(telephone: boolean, nom: 'selecteur' | 'selecteur-etiquete' | 'boite' | 'segmented') {
   const banc = await navigateurOptimizer(telephone, BANC);
   await banc.page.evaluate((n) => (globalThis as unknown as { bancOptimizer: { monter: (n: string) => void } }).bancOptimizer.monter(n), nom);
   return banc;
@@ -55,22 +55,90 @@ export async function testRenduUiSelecteurTab() {
   } finally { await browser.close(); }
 }
 
+// Au doigt, le navigateur mobile ouvre sa roue ou sa feuille même quand
+// l'appui est annulé : le `Selecteur` laisse donc la liste au système, sans
+// ouvrir la sienne par-dessus. Le Chromium sans tête ne dessine pas la liste
+// native : on vérifie qu'aucune liste de la charte ne s'ouvre et qu'aucun
+// événement du `<select>` n'est annulé.
+const guetterAnnulations = (page: Page) => page.evaluate(() => {
+  const w = globalThis as unknown as { annules: string[] };
+  w.annules = [];
+  const select = document.querySelector('select')!;
+  for (const type of ['pointerdown', 'mousedown', 'click', 'keydown']) {
+    window.addEventListener(type, (e) => {
+      if (e.target === select && e.defaultPrevented) w.annules.push(type);
+    });
+  }
+});
+const lireAnnulations = (page: Page) => page.evaluate(() => (globalThis as unknown as { annules: string[] }).annules.splice(0));
+
 export async function testRenduTelephoneUiSelecteurListe() {
-  titre('rendu · src/ui — Selecteur : liste de la charte au doigt, téléphone');
+  titre('rendu · src/ui — Selecteur : liste native au doigt, téléphone');
   const { browser, page } = await ouvrir(true, 'selecteur');
   try {
+    await guetterAnnulations(page);
     const p = await centre(page, 'select');
     await page.touchscreen.tap(p.x, p.y);
-    // L'apparition (`popover`, 150 ms) part d'une échelle de 0,96 : les
-    // hauteurs se lisent une fois la surface posée.
     await page.waitForTimeout(300);
-    const e = await lireListe(page);
-    ok(e.ouverte && e.coucheSuperieure, 'toucher : la liste de la charte s\'ouvre (pas la roue du système)');
-    ok(e.hauteurs.length === 4 && e.hauteurs.every((h) => h === 40), `au doigt, entrées de 40 px (${e.hauteurs.join(', ')})`);
-    const delta = await centre(page, '[role="option"]:has-text("Delta")');
-    await page.touchscreen.tap(delta.x, delta.y);
-    const apres = await lireListe(page);
-    ok(!apres.ouverte && apres.valeur === 'd', 'toucher une entrée la choisit et ferme la liste');
+    ok(!(await lireListe(page)).ouverte, 'toucher : la liste de la charte ne s\'ouvre pas, seule la liste du système');
+    egal((await lireAnnulations(page)).join(), '', 'aucun événement du <select> n\'est annulé : la liste native s\'ouvre');
+    await page.keyboard.press('ArrowDown');
+    ok(!(await lireListe(page)).ouverte, 'au clavier sur un écran tactile, la liste native aussi');
+  } finally { await browser.close(); }
+}
+
+// Le `Selecteur` rangé dans un `<label>` (fenêtre « Nouvelle liste » de
+// l'Optimizer, et une douzaine d'autres écrans). Un clic que l'étiquette
+// renvoie au `<select>` sans être annulé ouvre la liste NATIVE de Chrome —
+// que le Chromium sans tête ne dessine pas : on guette donc ce clic renvoyé,
+// et s'il a été annulé.
+async function selecteurEtiquete() {
+  const { browser, page } = await ouvrir(false, 'selecteur-etiquete');
+  try {
+    await page.evaluate(() => {
+      const w = globalThis as unknown as { renvois: string[] };
+      w.renvois = [];
+      const select = document.querySelector('select')!;
+      // À la fenêtre, après le gestionnaire de React posé sur la racine.
+      window.addEventListener('click', (e) => {
+        if (e.target === select) w.renvois.push(e.defaultPrevented ? 'annulé' : 'natif');
+      });
+    });
+    const renvois = () => page.evaluate(() => (globalThis as unknown as { renvois: string[] }).renvois.splice(0));
+    const toucher = async (selecteur: string) => {
+      const p = await centre(page, selecteur);
+      await page.mouse.click(p.x, p.y);
+      await page.waitForTimeout(300);
+    };
+    await toucher('select');
+    ok((await lireListe(page)).ouverte, 'le sélecteur ouvre la liste de la charte');
+    await renvois();
+    await toucher('[role="option"]:has-text("Alpha")');
+    let e = await lireListe(page);
+    ok(!e.ouverte && e.valeur === 'a', 'choisir une entrée pose la valeur et ferme la liste');
+    egal((await renvois()).join(), '', 'le choix n\'est pas renvoyé au <select> par l\'étiquette (sans quoi Chrome rouvre sa liste native)');
+    await toucher('[data-intitule]');
+    e = await lireListe(page);
+    ok(e.ouverte && e.coucheSuperieure, 'toucher l\'intitulé ouvre la liste de la charte');
+    egal((await renvois()).join(), 'annulé', 'le clic renvoyé par l\'étiquette est annulé : pas de liste native');
+  } finally { await browser.close(); }
+}
+
+export async function testRenduUiSelecteurEtiquete() {
+  titre('rendu · src/ui — Selecteur dans un label : pas de liste native après le choix, bureau');
+  await selecteurEtiquete();
+}
+
+export async function testRenduTelephoneUiSelecteurEtiquete() {
+  titre('rendu · src/ui — Selecteur dans un label : liste native seule, téléphone');
+  const { browser, page } = await ouvrir(true, 'selecteur-etiquete');
+  try {
+    await guetterAnnulations(page);
+    const p = await centre(page, '[data-intitule]');
+    await page.touchscreen.tap(p.x, p.y);
+    await page.waitForTimeout(300);
+    ok(!(await lireListe(page)).ouverte, 'toucher l\'intitulé n\'ouvre pas la liste de la charte');
+    egal((await lireAnnulations(page)).join(), '', 'le clic renvoyé au <select> n\'est pas annulé : la liste native s\'ouvre');
   } finally { await browser.close(); }
 }
 

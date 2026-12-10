@@ -677,7 +677,7 @@ export const fr = {
         speedtune: {
           nom: '/speedtune',
           resume:
-            "Joins une capture de l'écran de préparation d'un combat de siège : le bot lit tes trois monstres et leur VIT, et répond par l'ordre de jeu.",
+            "Joins une capture de l'écran de préparation d'un combat de siège : le bot lit tes trois monstres et leur VIT, et répond par l'ordre de jeu. Sans VIT sur la capture, il te demande celle de tes runes.",
           etapes: [
             {
               titre: 'Envoie la capture',
@@ -685,7 +685,7 @@ export const fr = {
             },
             {
               titre: 'Réponds à ses questions',
-              texte: "Quand un passif de vitesse qui se cumule ou l'Effet aug. VIT d'un artéfact compte, le bot le demande d'abord par un menu. Seul l'auteur de la commande peut répondre.",
+              texte: "Quand un passif de vitesse qui se cumule ou l'Effet aug. VIT d'un artéfact compte, le bot le demande d'abord par un menu. Si ta capture ne montre pas les VIT, il demande la VIT des runes de chaque monstre : le +X vert sur sa fiche, pas la VIT totale. Seul l'auteur de la commande peut répondre.",
             },
             {
               titre: 'Lis le résultat',
@@ -1886,6 +1886,9 @@ export const fr = {
     faisableAide: (n: number) => `Ne garder que les runes applicables avec tes ${n} meules et gemmes en réserve`,
     reserveImmemoriaux: 'Ta réserve ne contient que des immémoriaux, que le filtre voisin met de côté',
     choisirGrades: 'Choisir les grades de meules et gemmes',
+    gainReserve: 'Gain calculé avec ma réserve',
+    gainReserveAide:
+      'Calculer le potentiel et le gain avec les meules et gemmes que tu as maintenant, et non au max du grade',
     sansReserve: 'Aucune meule ni gemme dans les données chargées — réimporte ton compte',
     sansImmemoriaux: 'Sans les immémoriaux',
     sansImmemoriauxAide:
@@ -1935,6 +1938,8 @@ export const fr = {
       ' du plan est en réserve — en légendaire, une héroïque compte si elle améliore la rune. Le potentiel et le plan ne changent pas : la réserve ne décide que des runes gardées.',
     aideGrades:
       'Ses cases choisissent les meules et gemmes à utiliser, héroïques et/ou légendaires ; une seule cochée décide aussi du potentiel retenu.',
+    aideGainReserve:
+      '« Gain calculé avec ma réserve » base alors le potentiel sur ce que tu as maintenant : une stat sans meule en réserve n’est pas meulée, seule une gemme en réserve est posée, et une héroïque compte à sa valeur héroïque.',
     aideSansImmemoriaux: ': la même chose, sans toucher à tes gemmes et meules immémoriales.',
     aideUtilisees:
       ": seulement les runes posées sur un monstre d'un deck enregistré ou d'un preset RTA, selon les périmètres cochés.",
@@ -1945,6 +1950,7 @@ export const fr = {
       horsAntiques: ' · hors antiques',
       antiquesSeules: ' · antiques seules',
       faisables: ' · faisables avec ma réserve',
+      gainReserve: ' · gain calculé avec ma réserve',
       aucunGrade: 'aucun grade',
       sansImmemoriaux: ' · sans immémoriaux',
       utilisees: ' · utilisées',

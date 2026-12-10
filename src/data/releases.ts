@@ -80,6 +80,12 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: null,
+    date: '2026-12-07',
+    title: 'Les tours de siège à leur place',
+    changes: [{ kind: 'fix', scope: 'Siège', text: 'Statistiques : une tour jaune prise s’affiche à sa place sur la carte, quelle que soit la place de ma guilde.' }],
+  },
+  {
     version: '2.7.0',
     date: '2026-12-05',
     title: 'Le siège en direct et sur Discord, un runage par défense',

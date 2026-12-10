@@ -16,7 +16,7 @@ import { amorcerMemoire, reinitialiserSticky } from '../../src/hooks/useStickySt
 import { auTelephone, boutons, onglets, rendre, texteVisible, valeurs } from './outils-rendu';
 import FenetreRunesExclues from '../../src/components/account/FenetreRunesExclues';
 import { OptimPlanBox } from '../../src/components/account/RunesOptim';
-import { buildCraftStock } from '../../src/lib/crafts';
+import { buildCraftStock, plafondsDeLaReserve } from '../../src/lib/crafts';
 
 // Une réserve courte mais variée : six slots, six sets, une antique, une rune
 // gemmée, une meulée, une innée, des niveaux et des raretés différents — de
@@ -263,6 +263,68 @@ export function testRenduRunesOptimisationPalierEtExclusion() {
   // Un id qui ne vise aucune rune de l'inventaire ne compte pas.
   const fantome = avec({ 'optim.runesExclues': new Set([999]) });
   ok(!fantome.b.some((x) => x.texte?.startsWith('Runes exclues')), 'une exclusion sans rune présente ne compte pas');
+}
+
+// « Gain calculé avec ma réserve » : la case du flottant de « Faisable », sous
+// les grades, qui borne le calcul au sac. La réserve du jeu d'essai : deux meules VIT héroïques Violentes.
+export function testRenduRunesGainAvecReserve() {
+  titre('rendu · Mon compte · Runes — Optimisation : « Gain calculé avec ma réserve »');
+  const avec = (memoire: Record<string, unknown>) => {
+    amorcerMemoire(memoire);
+    try {
+      const html = rendreVue('optimisation');
+      return { t: texteVisible(html), b: boutons(html) };
+    } finally {
+      reinitialiserSticky('optim.');
+    }
+  };
+  const filtre = avec({ 'optim.checkStock': true, 'optim.threshold': 0 });
+  const borne = avec({ 'optim.checkStock': true, 'optim.gainReserve': true, 'optim.threshold': 0 });
+  // La case vit dans le flottant de « Faisable » (fermé au bureau) : on la lit
+  // dans le panneau « Options » du téléphone, où les cases sont permanentes.
+  // Son <input> porte `checked` / `disabled` ; l'infobulle vit sur l'enveloppe.
+  const caseGain = (m: Record<string, unknown>) => {
+    amorcerMemoire(m);
+    faussLocalStorage({});
+    try {
+      const h = auTelephone(() =>
+        rendre(<RunesSection runes={RUNES} crafts={CRAFTS} usedRuneIds={{ ...runesUtiliseesVides(), rta: [1, 2] }} runeMarkerLabels={{}} vue="optimisation" menuOuvert onFermerMenu={() => {}} />),
+      );
+      const i = h.lastIndexOf('Gain calculé avec ma réserve');
+      return i < 0 ? '' : h.slice(h.lastIndexOf('<div', h.lastIndexOf('<label', i)), i);
+    } finally {
+      reinitialiserSticky('optim.');
+    }
+  };
+  ok(!filtre.b.some((x) => x.texte === 'Gain calculé avec ma réserve'), 'au bureau, la case n’est pas dans la rangée : elle est sous le chevron de « Faisable »');
+  const eteinte = caseGain({});
+  ok(/<input[^>]*disabled/.test(eteinte), 'filtre éteint : la case grisée, comme les grades');
+  const decochee = caseGain({ 'optim.checkStock': true });
+  ok(!/<input[^>]*disabled/.test(decochee) && !/<input[^>]*checked/.test(decochee) && decochee.includes('title="Calculer le potentiel et le gain avec les meules et gemmes que tu as maintenant'), 'filtre allumé : la case active, décochée par défaut, et ce qu’elle fait');
+  ok(/<input[^>]*checked/.test(caseGain({ 'optim.checkStock': true, 'optim.gainReserve': true })), 'cochée');
+  ok(!filtre.t.includes('gain calculé avec ma réserve'), 'décochée : le compteur ne le dit pas');
+  ok(borne.t.includes('· faisables avec ma réserve · gain calculé avec ma réserve'), 'cochée : le compteur le dit');
+  // La rune 9 (Violente, VIT 30) : sans limite, ses meules VIT et ATQ% au max
+  // légendaire ; bornée, la seule meule VIT héroïque (+4).
+  const tuile = (b: typeof filtre.b) => b.find((x) => x.texte?.startsWith('Dgts critiq. +80% actuelle 109.5%'))?.texte;
+  egal(tuile(filtre.b), 'Dgts critiq. +80% actuelle 109.5% Héro +11.0 → 120.5% Légend +14.9 → 124.4%', 'filtre seul : le potentiel sans limite');
+  egal(tuile(borne.b), 'Dgts critiq. +80% actuelle 109.5% Héro +4.8 → 114.3% Légend +4.8 → 114.3%', 'gain calculé avec ma réserve : la seule meule VIT héroïque (+4 VIT = 4/30/2,8)');
+  ok(borne.t.includes(filtre.t.match(/\d+ runes? · /)![0]), 'les mêmes runes gardées : le filtre ne change pas');
+}
+
+// Le plan ouvert suit le chiffre de la tuile : borné au sac, il ne propose
+// que ce qui est en réserve.
+export function testRenduRunesPlanGainAvecReserve() {
+  titre('rendu · Mon compte · Runes — Optimisation : plan borné à la réserve');
+  faussLocalStorage({});
+  const r = rune(41, 2, 'violent', e(8, 42), [e(8, 5), e(4, 6), e(9, 7), e(10, 8)]);
+  const sac = buildCraftStock([{ kind: 'grind', setKey: 'violent', stat: 8, grade: 5, ancient: false, amount: 1 } as CraftLine]);
+  const html = rendre(
+    <OptimPlanBox rune={r} scenario="legend" withGem={false} noDowngrade stock={sac} plafonds={plafondsDeLaReserve(r, sac)} />
+  );
+  const t = texteVisible(html);
+  ok(t.includes('VIT 5 +5'), 'la VIT reçoit la meule légendaire en réserve');
+  ok(t.includes('ATQ 6%') && !t.includes('ATQ 6% +10%'), 'l’ATQ% sans meule en réserve ne bouge pas');
 }
 
 // La fenêtre des runes exclues : la carte complète de chaque rune, « Remettre »

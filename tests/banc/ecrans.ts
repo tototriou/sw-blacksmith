@@ -88,6 +88,12 @@ export type Etape =
   | { largeurOptimizer: number }
   /** Remplacer le texte d'un champ. */
   | { saisir: Cible; texte: string }
+  /**
+   * Choisir l'option `option` (son libellé) d'un `<select>` (`Selecteur`).
+   * ⚠️ Pas de clic sur une entrée de la liste ouverte : au téléphone, la
+   * liste est celle du système, que le Chromium sans tête ne dessine pas.
+   */
+  | { choisir: Cible; option: string }
   /** Faire défiler jusqu'à la cible pour que la capture montre ce qui est mesuré. */
   | { montrer: Cible }
   /**
@@ -240,8 +246,7 @@ const OPT_LISTE: Etape[] = [
   { cliquer: bouton('Aucune liste — choisir ou créer') },
   { cliquer: bouton('Nouvelle liste…') },
   { saisir: { role: 'textbox', nom: 'Nom de la liste' }, texte: 'Banc Optimizer' },
-  { cliquer: { role: 'combobox', nom: 'Contenu de la liste' } },
-  { cliquer: { role: 'option', nom: 'Arène', dans: '[role="listbox"][aria-label="Contenu de la liste"]' } },
+  { choisir: { role: 'combobox', nom: 'Contenu de la liste' }, option: 'Arène' },
   { cliquer: bouton('Créer') },
   { saisir: { role: 'combobox', nom: 'Rechercher un monstre…' }, texte: 'Vanessa' },
   { cliquer: { role: 'option', nom: 'Vanessa fire Vanessa' } },
@@ -254,8 +259,8 @@ const IMPORT_ADVERSAIRE: Etape[] = [
   { cliquer: { role: 'option', nom: 'Chasun wind Chasun SPD 101' } },
 ];
 // La même liste en contenu Guilde : le speed tune s'y règle depuis l'équipe.
-const OPT_LISTE_GUILDE: Etape[] = OPT_LISTE.map((e) => ('cliquer' in e && e.cliquer.nom === 'Arène'
-  ? { cliquer: { ...e.cliquer, nom: 'Guilde' } } : e));
+const OPT_LISTE_GUILDE: Etape[] = OPT_LISTE.map((e) => ('choisir' in e && e.option === 'Arène'
+  ? { ...e, option: 'Guilde' } : e));
 const OPT_SPEED_TUNE: Etape[] = [
   { cliquer: bouton('Lier une équipe') },
   { cliquer: { role: 'texte', nom: 'Vanessa', dans: '[role="dialog"]' } },
@@ -439,8 +444,7 @@ const EQ_SOURCES: Cible = { role: 'dialog', nom: 'Importer' };
 // contenus », puis la case de la défense et « Importer ». L'import ouvre
 // l'onglet de l'équipe et dit ce qu'il a créé, dans une modale qu'on ferme.
 const EQ_TOUS_CONTENUS: Etape[] = [
-  { cliquer: { role: 'combobox', nom: 'Contenu' } },
-  { cliquer: repere('[role="listbox"][aria-label="Contenu"] [role="option"]:has-text("Tous les contenus")') },
+  { choisir: { role: 'combobox', nom: 'Contenu' }, option: 'Tous les contenus' },
 ];
 const EQ_IMPORTER: Etape = { cliquer: bouton('Importer') };
 const EQ_SOURCE_DEFENSE: Etape[] = [...EQ_TOUS_CONTENUS, { cliquer: repere('[role="dialog"] label:has-text("Défense 1")') }, EQ_IMPORTER];
@@ -478,8 +482,7 @@ const EQ_RENOMMER: Etape[] = [
 // grille : l'en-tête du groupe au-dessus de sa carte.
 const EQ_GROUPER: Etape[] = [
   { cliquer: EQ_CARTE },
-  { cliquer: { role: 'combobox', nom: 'Groupe' } },
-  { cliquer: { role: 'option', nom: 'Nouveau groupe…', dans: '[role="listbox"][aria-label="Groupe"]' } },
+  { choisir: { role: 'combobox', nom: 'Groupe' }, option: 'Nouveau groupe…' },
   { cliquer: repere('[role="dialog"] button:has-text("Créer")') },
   { cliquer: bouton('Toutes les équipes') },
 ];

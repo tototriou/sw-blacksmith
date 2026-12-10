@@ -741,20 +741,28 @@ export function testSiegeStatistiquesFiltres() {
   egal([1, 2, 3].map((p) => couleurDePosition(p, 3, 'saison')), ['jaune', 'rouge', 'bleue'], 'les territoires des tours aussi : le mien en bleu');
   egal([couleurDeGuilde(g(null, true), 2), couleurDeGuilde(g(null), 1)], ['bleue', 'rouge'], 'place inconnue : ma guilde en bleu, les autres dans l’ordre de la carte');
   // Saison : la carte du jeu comparée à l'état des bases au même instant.
-  const numeros = (bases: number[]) => bases.map((b) => tourDeBase(b, 'saison')?.numero);
+  const numeros = (bases: number[], mienne = 3) => bases.map((b) => tourDeBase(b, 'saison', mienne)?.numero);
   egal(numeros([33, 35, 34, 29, 38]), [6, 7, 8, 9, 12], 'relevé en jeu : mon territoire (place 3), par les minuteries des tours en construction');
   egal(numeros([16, 20, 17, 19, 22, 24, 26, 25]), [9, 6, 3, 5, 7, 10, 11, 12], 'relevé en jeu : le territoire rouge (place 2)');
   egal(numeros([3, 13, 12, 11, 7, 9, 8, 2, 5]), [9, 11, 12, 10, 6, 7, 8, 3, 4], 'relevé en jeu : le territoire jaune (place 1) — le rang 1 y est la tour 3');
-  for (const bloc of [0, 1, 2])
-    egal(
-      numeros(Array.from({ length: 12 }, (_, i) => bloc * 13 + i + 2)).sort((a, b) => Number(a) - Number(b)),
-      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
-      `saison, territoire ${bloc + 1} : les douze numéros, chacun une fois`
-    );
-  egal(numeros([4, 17, 30]), [1, 3, 3], 'le premier territoire porte 1 au rang 3, les autres 3');
+  egal(numeros([28, 30]), [1, 3], 'le territoire bleu (place 3) : 1 et 3 dans l’ordre des rangs');
+  // Un second siège, ma guilde en place 2 : le jaune est la place 3, le rouge la place 1.
+  egal(numeros([28, 30], 2), [3, 1], 'relevé en jeu (ma guilde en place 2) : la base 28, prise, est la tour jaune 3 — l’échange suit le jaune, pas la place 1');
+  egal(numeros([2, 4], 2), [1, 3], 'ma guilde en place 2 : le territoire rouge (place 1) n’échange pas');
+  for (const mienne of [1, 2, 3])
+    for (const bloc of [0, 1, 2])
+      egal(
+        numeros(
+          Array.from({ length: 12 }, (_, i) => bloc * 13 + i + 2),
+          mienne
+        ).sort((a, b) => Number(a) - Number(b)),
+        [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+        `saison, ma place ${mienne}, territoire ${bloc + 1} : les douze numéros, chacun une fois`
+      );
+  egal(numeros([4, 17, 30]), [1, 3, 3], 'le territoire jaune porte 1 au rang 3, les autres 3');
   // Tournoi : le journal des combats du siège relevé, comparé aux bases relevées.
   egal(
-    [18, 23, 25, 9, 10, 13].map((b) => tourDeBase(b, 'tournoi')),
+    [18, 23, 25, 9, 10, 13].map((b) => tourDeBase(b, 'tournoi', 1)),
     [
       { position: 2, numero: 4 },
       { position: 2, numero: 9 },
@@ -766,7 +774,7 @@ export function testSiegeStatistiquesFiltres() {
     'relevé en jeu, en tournoi : bases 18, 23, 25 = tours rouges 4, 9, 12 ; bases 9, 10, 13 = tours bleues 5, 9, 10 — le numéro n’est PAS le rang de la base'
   );
   egal(
-    [1, 14, 27].map((b) => tourDeBase(b, 'saison')),
+    [1, 14, 27].map((b) => tourDeBase(b, 'saison', 3)),
     [
       { position: 1, numero: 'QG' },
       { position: 2, numero: 'QG' },
@@ -774,9 +782,9 @@ export function testSiegeStatistiquesFiltres() {
     ],
     'les bases par blocs de 13, un par position, QG en tête (établi sur les sièges relevés)'
   );
-  egal([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((r) => tourDeBase(14 + r, 'tournoi')?.numero), [1, 2, 3, 4, 6, 7, 8, 5, 9, 11, 12, 10], 'le tournoi : les douze numéros, dans l’ordre des bases');
-  egal([tourDeBase(5, null), tourDeBase(1, null)], [{ position: 1, numero: null }, { position: 1, numero: 'QG' }], 'carte inconnue : pas de numéro, sauf le QG');
-  egal([tourDeBase(0, 'saison'), tourDeBase(1.5, 'saison')], [null, null], 'une base invalide n’a pas de tour');
+  egal([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((r) => tourDeBase(14 + r, 'tournoi', 1)?.numero), [1, 2, 3, 4, 6, 7, 8, 5, 9, 11, 12, 10], 'le tournoi : les douze numéros, dans l’ordre des bases');
+  egal([tourDeBase(5, null, 1), tourDeBase(1, null, 1)], [{ position: 1, numero: null }, { position: 1, numero: 'QG' }], 'carte inconnue : pas de numéro, sauf le QG');
+  egal([tourDeBase(0, 'saison', 3), tourDeBase(1.5, 'saison', 3)], [null, null], 'une base invalide n’a pas de tour');
   egal([couleurDePosition(2), couleurDePosition(4)], ['rouge', null], 'la couleur d’un territoire ; au-delà de trois, aucune');
 
   // Les guildes nommées à côté des joueurs : la place dans CE siège d'abord.

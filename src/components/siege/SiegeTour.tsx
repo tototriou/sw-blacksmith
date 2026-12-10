@@ -43,7 +43,7 @@ export function Tour({
   muette?: boolean;
 }) {
   const s = useTraduction().siegeStats;
-  const t = tourDeBase(base, carte);
+  const t = tourDeBase(base, carte, mienne);
   const territoire = t && couleurDePosition(t.position, mienne, carte);
   if (!t || !territoire) return <span>{s.base(base)}</span>;
   const couleur = tenue?.couleur ?? territoire;

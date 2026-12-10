@@ -10,7 +10,17 @@ import { libelleEffetRune } from './effects';
 // Texte rédigé en français : les libellés du jeu qu'il cite viennent du
 // lexique français (`jeuFr`), pour que la phrase reste d'une seule langue.
 import { jeuFr } from '../i18n/jeu/fr';
-import { GemmeChoix, RunePlan, OptimMetric, gemmeAmeliore, meuleMax } from './runeOptim';
+import {
+  GemmeChoix,
+  RunePlan,
+  OptimMetric,
+  Plafonds,
+  PlafondsReserve,
+  STATS_TRAVAILLABLES,
+  gemmeAmeliore,
+  gemmeMax,
+  meuleMax,
+} from './runeOptim';
 
 // Un consommable qu'un plan réclame. Pas de quantité : un plan ne demande
 // jamais deux fois le même (une gemme par rune, une meule par substat).
@@ -212,6 +222,45 @@ export function planFaisable(plan: RunePlan, rune: RuneDetail, stock: CraftStock
 }
 
 const posable = (e: EtatReserve | null) => e === 'grade' || e === 'heroique';
+
+// « Gain calculé avec ma réserve » : les tables de max d'UNE rune, réduites à ce que la
+// réserve permet de lui poser maintenant (`runePotential`, `runePlan`).
+//
+// Par scénario et par stat, meules et gemmes séparément :
+//  - héroïque → le max héroïque si un consommable héroïque ou mieux est en
+//    réserve (la règle de `ownsCraft`), sinon rien ;
+//  - légendaire → le max légendaire si un légendaire est en réserve, sinon le
+//    max héroïque si un héroïque l'est — un pas dans sa direction, la même
+//    lecture que `etatsReserve` —, sinon rien.
+//
+// ⚠️ **Rune par rune, sans réserver le stock**, comme le filtre : deux runes
+// qui réclament l'unique meule VIT du sac comptent toutes deux son gain.
+// Répartir le stock entre les runes répondrait à une autre question.
+export function plafondsDeLaReserve(rune: RuneDetail, stock: CraftStock): PlafondsReserve {
+  const ancient = rune.rank > 10;
+  const possede = (kind: CraftKind, stat: number, grade: number) =>
+    ownsCraft(stock, { kind, setKey: rune.set, stat, grade, ancient });
+  const max = (kind: CraftKind, code: number, g: 'hero' | 'legend') =>
+    kind === 'grind' ? meuleMax(code, ancient, g) : gemmeMax(code, ancient, g);
+  const scenario = (s: 'hero' | 'legend'): Plafonds => {
+    const p: Plafonds = { meule: {}, gemme: {} };
+    for (const kind of ['grind', 'gem'] as const) {
+      const table = kind === 'grind' ? p.meule : p.gemme;
+      for (const code of STATS_TRAVAILLABLES) {
+        const g =
+          s === 'legend' && possede(kind, code, GRADE_SCENARIO.legend)
+            ? 'legend'
+            : possede(kind, code, GRADE_SCENARIO.hero)
+              ? 'hero'
+              : null;
+        const v = g ? max(kind, code, g) : undefined;
+        if (v != null) table[code] = v;
+      }
+    }
+    return p;
+  };
+  return { hero: scenario('hero'), legend: scenario('legend') };
+}
 
 // Le plan à montrer parmi les gemmes au même gain (`plan.gemmes`), et si la
 // rune est faisable. `planDe(choix)` rebâtit le plan avec une autre gemme.
