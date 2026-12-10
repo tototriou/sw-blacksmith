@@ -72,15 +72,12 @@ export default async function testOptimizerCriteresCaracterisation() {
       // Seule la résolution de l'exemplaire est substituée ; le gestionnaire
       // et les transitions de relique exécutés sont ceux de production.
       const relic = avecRelique ? { id: 1 } : undefined;
-      let zoneOuverte = true;
       const contexte = {
         ...transitions, ...avant, optimizer: avant, box: [], exclusionData: {}, ownSelectorKey: 'box:10',
         lists: { activeListId: 'a', members: [] }, setAddListPromptOpen: () => {}, inclureSelectionRecherche: () => {},
         disponibiliteEspece: () => ({ suivant: selector, raison: null }),
         resolveExclusionEntry: () => ({ gear: { relic } }), exclusionSelectorKey,
         relicMainChoiceApresChangementExemplaire,
-        setZoneDOpen: (v: boolean) => { zoneOuverte = v; },
-        setApercu: () => {},
       };
       const choisirExemplaire = fonctionDeSource(ECRAN, 'choisirExemplaire', contexte);
       const fonction = geste === 'pickSpecies'
@@ -103,7 +100,6 @@ export default async function testOptimizerCriteresCaracterisation() {
       egal(apres.critereArtefacts, geste === 'pickSpecies' && autreEspece ? 'brut' : 'reel', `${libelle} : cran d’artéfacts`);
       egal(banc.effacements(), autreEspece || !memeCle ? 1 : 0, `${libelle} : effacement`);
       egal(valeurs(apres, GLOBAUX), valeurs(avant, GLOBAUX), `${libelle} : globaux conservés`);
-      ok(!zoneOuverte, `${libelle} : zone D fermée`);
     }
   }
   const banc = await bancOptimizer();
@@ -111,7 +107,7 @@ export default async function testOptimizerCriteresCaracterisation() {
   const avant = banc.rendre();
   fonctionDeSource(ECRAN, 'choisirExemplaire', {
     ...avant, optimizer: avant, selectedId: '1', ownSelectorKey: 'box:10', exclusionData: {}, exclusionSelectorKey,
-    resolveExclusionEntry: () => ({ gear: {} }), relicMainChoiceApresChangementExemplaire, setZoneDOpen: () => {}, setApercu: () => {},
+    resolveExclusionEntry: () => ({ gear: {} }), relicMainChoiceApresChangementExemplaire,
   })({ source: 'unowned', com2usId: 101 }, { id: 1 });
   egal(banc.rendre().relicMainChoice, 'libre', 'même espèce : équipée sans relique devient libre');
   egal(banc.rendre().gearSource, 'box', 'non possédé : dernière source réelle conservée');

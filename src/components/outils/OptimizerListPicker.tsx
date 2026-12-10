@@ -17,6 +17,8 @@ interface Props {
   onDelete: (id: string) => void;
   /** Action posée au bout de la même ligne, alignée sur la liste. */
   action?: ReactNode;
+  /** Sous la liste, à sa largeur : l'action prend alors les deux rangées. */
+  sousLaListe?: ReactNode;
   /** Titre « Liste active » au style d'un titre de section (bureau) plutôt qu'en étiquette. */
   titreSection?: boolean;
 }
@@ -28,7 +30,7 @@ interface Props {
 // tout est créé, renommé, supprimé par l'utilisateur. Flotte par-dessus zone
 // C au lieu de la repousser (voir docs/03-developpeur/interface/, « un clic ne
 // déplace jamais ce qu'on vient de cliquer »).
-export default function OptimizerListPicker({ lists, activeListId, memberCounts, listContents, onSelect, onCreate, onEdit, onDelete, action, titreSection = false }: Props) {
+export default function OptimizerListPicker({ lists, activeListId, memberCounts, listContents, onSelect, onCreate, onEdit, onDelete, action, sousLaListe, titreSection = false }: Props) {
   const textes = useTraduction();
   const o = textes.optimizer;
   const l = o.listes;
@@ -43,11 +45,14 @@ export default function OptimizerListPicker({ lists, activeListId, memberCounts,
 
   const ref = useRef<HTMLDivElement>(null);
   const actionRef = useRef<HTMLDivElement>(null);
+  const dessousRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
-    // L'action partage la ligne mais ouvre son propre flottant : elle ferme la liste.
+    // L'action et ce qui est sous la liste partagent sa boîte mais ouvrent
+    // leur propre flottant : un clic sur eux ferme la liste.
     const onDown = (e: MouseEvent) => {
-      if (ref.current && (!ref.current.contains(e.target as Node) || actionRef.current?.contains(e.target as Node))) setOpen(false);
+      const cible = e.target as Node;
+      if (ref.current && (!ref.current.contains(cible) || actionRef.current?.contains(cible) || dessousRef.current?.contains(cible))) setOpen(false);
     };
     document.addEventListener('mousedown', onDown);
     return () => document.removeEventListener('mousedown', onDown);
@@ -58,10 +63,12 @@ export default function OptimizerListPicker({ lists, activeListId, memberCounts,
 
   return (
     <div ref={ref}>
-      {/* Le menu s'ouvre sous la ligne sans repousser les membres. */}
-      <div className={`relative grid items-end gap-2 ${action ? 'grid-cols-[minmax(0,1fr)_auto]' : 'grid-cols-1'}`}>
-        <div className="min-w-0">
-          <p className={titreSection ? 'mb-1.5 text-[13.5px] font-bold text-ink' : 'label mb-1.5'}>{l.active}</p>
+      {/* Rangées : le titre, la liste, puis ce qui va dessous. L'action
+          s'aligne sur la liste et, s'il y a quelque chose dessous, tient les
+          deux rangées. */}
+      <div className={`grid gap-x-2 ${action ? 'grid-cols-[minmax(0,1fr)_auto]' : 'grid-cols-1'}`}>
+        <p className={`col-start-1 row-start-1 ${titreSection ? 'mb-1.5 text-[13.5px] font-bold text-ink' : 'label mb-1.5'}`}>{l.active}</p>
+        <div className="col-start-1 row-start-2 min-w-0">
           <Bouton
             pleineLargeur fond="plein" trait="plein"
             onClick={() => setOpen((v) => !v)}
@@ -73,9 +80,13 @@ export default function OptimizerListPicker({ lists, activeListId, memberCounts,
             </span>}
           />
         </div>
-        {action && <div ref={actionRef}>{action}</div>}
+        {action && <div ref={actionRef} className={`col-start-2 row-start-2 flex ${sousLaListe ? 'row-span-2' : ''}`}>{action}</div>}
+        {sousLaListe && <div ref={dessousRef} className="col-start-1 row-start-3 mt-2 min-w-0">{sousLaListe}</div>}
 
-      {open && (
+      {/* Le menu s'ouvre sous la rangée de la liste, sur toute la largeur,
+          sans repousser ce qui suit : son ancre est une boîte de hauteur nulle
+          posée au bas de cette rangée. */}
+      {open && <div className="relative col-span-full row-start-2 h-0 self-end">
         <Flottant aria-label={l.menu} rembourrage="aucun" className="flex max-h-[320px] flex-col">
           {/* Seules les listes défilent : « Nouvelle liste… » reste au pied. */}
           <div className="min-h-0 flex-1 overflow-y-auto">
@@ -116,7 +127,7 @@ export default function OptimizerListPicker({ lists, activeListId, memberCounts,
             />
           </div>
         </Flottant>
-      )}
+      </div>}
       </div>
       {/* Seulement pour une liste antérieure sans contenu : le contenu se
           règle dans « Éditer la liste », hors du flux, donc sans place à réserver. */}

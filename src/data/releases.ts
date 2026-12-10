@@ -73,7 +73,10 @@ export const RELEASES: Release[] = [
     version: null,
     date: '2026-12-07',
     title: 'Les tours de siège à leur place',
-    changes: [{ kind: 'fix', scope: 'Siège', text: 'Statistiques : une tour jaune prise s’affiche à sa place sur la carte, quelle que soit la place de ma guilde.' }],
+    changes: [
+      { kind: 'fix', scope: 'Siège', text: 'Statistiques : une tour jaune prise s’affiche à sa place sur la carte, quelle que soit la place de ma guilde.' },
+      { kind: 'feat', scope: 'Optimizer', text: '« Exemplaire » simplifié : « Build d’origine » ou « Build validé » ; un monstre runé s’importe avec son runage.' },
+    ],
   },
   {
     version: '2.7.0',

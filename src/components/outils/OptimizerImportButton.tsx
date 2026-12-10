@@ -27,9 +27,17 @@ interface Props {
   // `cible` : la liste active à compléter ; sans elle, une liste se crée.
   onImporter: (produire: ProducteurImportOptimizer, cible?: string) => RapportImportOptimizer;
   rapport: RapportImportOptimizer | null;
-  /** Au bout d'une ligne de menus : bouton à sa largeur. */
+  /** À droite de « Liste active » (bureau) : largeur fixe, toute la hauteur
+   * de sa case, libellé sur deux ou trois lignes. */
   enLigne?: boolean;
 }
+
+// La largeur qu'avait le bouton au bureau quand il s'appelait « Importer une
+// équipe » (décision de l'utilisateur) : le libellé plus long passe à la ligne
+// au lieu d'élargir la colonne et de rétrécir la liste et la recherche. L'icône
+// passe au-dessus du libellé : à côté, elle lui prenait la place d'un mot par
+// ligne, et le libellé tenait sur quatre lignes au lieu de trois.
+const EN_LIGNE = 'h-full w-[160px] flex-col gap-1 leading-tight lg:px-2';
 
 export default function OptimizerImportButton({ fenetre, onImporter, rapport, enLigne = false }: Props) {
   const t = useTraduction();
@@ -66,8 +74,8 @@ export default function OptimizerImportButton({ fenetre, onImporter, rapport, en
   return <>
     {/* Les trois libellés occupent la même case : la confirmation ne change
         pas la largeur du bouton, donc rien ne bouge autour de lui. */}
-    <Bouton pleineLargeur={!enLigne} aria-label={i.importer} ton={confirme ? 'accent' : undefined}
-      icone={confirme ? <Check size={14} /> : <Download size={14} />}
+    <Bouton pleineLargeur={!enLigne} className={enLigne ? EN_LIGNE : undefined} aria-label={i.importer} ton={confirme ? 'accent' : undefined}
+      icone={confirme ? <Check size={14} className="flex-none" /> : <Download size={14} className="flex-none" />}
       libelle={<span className="inline-grid">
         <span className={`col-start-1 row-start-1 ${confirme ? 'invisible' : ''}`}>{i.importer}</span>
         <span className={`col-start-1 row-start-1 ${confirme === 'creee' ? '' : 'invisible'}`} role="status">{confirme === 'creee' ? i.creee : ''}</span>

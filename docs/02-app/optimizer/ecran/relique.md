@@ -23,7 +23,7 @@
      ceux de l'artéfact), **« Libre »** (cherche parmi toutes les reliques
      éligibles). **Défaut : « Libre », même si le monstre choisi porte
      déjà une relique** — reposé au choix du monstre : bestiaire, « un
-     autre exemplaire », puce de source, zone D et réimport du compte ;
+     autre exemplaire » et réimport du compte ;
      « Comme équipée » ne s'obtient que par un choix explicite. Un membre de liste
      restaure son choix mémorisé ; ce défaut n'est posé que sans mémoire
      applicable. Une recette pose son propre choix après validation.
@@ -31,9 +31,7 @@
      l'utilisateur est conservé, sauf « Comme équipée » sur un
      exemplaire qui n'en porte pas, qui redevient « Libre »
      (`relicMainChoiceApresChangementExemplaire`) : ce mode ne refuse pas la
-     recherche, il la ferait tourner sans relique, sans le dire. Une puce
-     qui ouvre la zone D (plusieurs exemplaires) ne change rien tant
-     qu'aucun n'est choisi.
+     recherche, il la ferait tourner sans relique, sans le dire.
    - **Propriété unique** : **« Libre »** (défaut) ou l'un des 16 types
      (`RELIC_UNIQUE`, `src/lib/effects.ts`), avec le libellé **« `<effet>` en
      fonction `<stat>` »** (`relicUniqueEffectLabel`, DÉRIVÉ de

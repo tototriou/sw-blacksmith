@@ -68,7 +68,6 @@ export function rendreOptimizer(etat: EtatBanc = {}, menuOuvert = false, stockag
 
 export const AVEC_MONSTRE = { selectedId: CHOISI, comboSets: ['violent'] };
 
-const SOURCES = 'Box RTA Défenses siège Offenses siège';
 const STATS_CONDITIONS = ['PV', 'ATQ', 'DEF', 'VIT', 'Tx critiq.', 'Dgts critiq.', 'RES', 'Précision'];
 const PALIERS = ['Bas', 'Moyen', 'Haut', 'Extrême'];
 const ongletsBureau = (html: string) => onglets(html).map(o => [o.texte, o.ouvert]);
@@ -126,9 +125,11 @@ export function testRenduOptimizerVide() {
   ok(!t.includes('Réglages avancés') && !t.includes('Exclusion de runes') && !t.includes('Sets d\'aura des autres monstres'),
     '« Réglages avancés », « Exclusion de runes » et les sets d\'aura attendent l\'ouverture de leur colonne');
   ok(valeurs(html, 'placeholder').includes('Rechercher un monstre…'), 'la recherche du monstre à optimiser');
-  ok(/Liste active Aucune liste — choisir ou créer .*Importer une équipe/.test(t) && !t.includes('Ajouter un monstre à la liste') && !t.includes('Monstres de la liste'),
+  ok(/Liste active Aucune liste — choisir ou créer .*Importer une équipe ou un monstre avec ses runes/.test(t) && !t.includes('Ajouter un monstre à la liste') && !t.includes('Monstres de la liste'),
     'les listes de travail : liste active et import sur une ligne, puis la zone des membres, sans titre au-dessus de la recherche');
-  ok(['Exemplaire', 'Build actuel', 'Build validé', 'Voir aussi', SOURCES].every(libelle => t.includes(libelle)), 'l\'exemplaire, ses vues et ses quatre sources d’aperçu');
+  ok(['Exemplaire', "Build d'origine", 'Build validé'].every(libelle => t.includes(libelle))
+    && !t.includes('Voir aussi') && !t.includes('Défenses siège') && !t.includes('réellement porté'),
+    'l\'exemplaire et ses deux vues, sans « Voir aussi », ses puces de source ni le texte de la vue affichée');
   ok(bouton(html, 'Valider ce build')?.desactive === true, '« Valider ce build » désactivé sans résultat');
   ok(bouton(html, 'Rechercher')?.desactive === true, '« Rechercher » désactivé sans monstre');
   ok(!t.includes('Set de runes recherché 0/6 runes') && !!bouton(html, 'Set de runes recherché : Aucun'),

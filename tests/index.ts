@@ -1,7 +1,7 @@
 import { testWorktreeMesureCycle, testWorktreeMesureRefus, testWorktreeMesureLienPhysique } from './worktree-mesure.test';
-import { testRenduExemplaireApercuEtBuildActuelEquipementOptimise, testRenduTelephoneExemplaireApercuEtBuildActuelEquipementOptimise,
-  testRenduExemplaireComparerFicheApercu, testRenduTelephoneExemplaireComparerFicheApercu,
-  testRenduExemplaireValidationDepuisApercu, testRenduTelephoneExemplaireValidationDepuisApercu } from './rendu/optimizer-recherche.test';
+import { testRenduExemplaireBuildOrigineEquipementOptimise, testRenduTelephoneExemplaireBuildOrigineEquipementOptimise,
+  testRenduExemplaireComparerFicheBuildOrigine, testRenduTelephoneExemplaireComparerFicheBuildOrigine,
+  testRenduExemplaireValidationDepuisBuildOrigine, testRenduTelephoneExemplaireValidationDepuisBuildOrigine } from './rendu/optimizer-recherche.test';
 // Point d'entrée des vérifications — `npm test`.
 //
 // ⚠️ L'ORDRE compte un peu : `persistance` installe un faux `localStorage`
@@ -567,12 +567,12 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testRenduOptimizerRechercheExemplaireSuivant', testRenduOptimizerRechercheExemplaireSuivant],
   ['testRenduExemplaireLigneIndisponibleClavierSouris', testRenduExemplaireLigneIndisponibleClavierSouris],
   ['testRenduTelephoneExemplaireLigneIndisponibleClavierSouris', testRenduTelephoneExemplaireLigneIndisponibleClavierSouris],
-  ['testRenduExemplaireApercuEtBuildActuelEquipementOptimise', testRenduExemplaireApercuEtBuildActuelEquipementOptimise],
-  ['testRenduTelephoneExemplaireApercuEtBuildActuelEquipementOptimise', testRenduTelephoneExemplaireApercuEtBuildActuelEquipementOptimise],
-  ['testRenduExemplaireComparerFicheApercu', testRenduExemplaireComparerFicheApercu],
-  ['testRenduTelephoneExemplaireComparerFicheApercu', testRenduTelephoneExemplaireComparerFicheApercu],
-  ['testRenduExemplaireValidationDepuisApercu', testRenduExemplaireValidationDepuisApercu],
-  ['testRenduTelephoneExemplaireValidationDepuisApercu', testRenduTelephoneExemplaireValidationDepuisApercu],
+  ['testRenduExemplaireBuildOrigineEquipementOptimise', testRenduExemplaireBuildOrigineEquipementOptimise],
+  ['testRenduTelephoneExemplaireBuildOrigineEquipementOptimise', testRenduTelephoneExemplaireBuildOrigineEquipementOptimise],
+  ['testRenduExemplaireComparerFicheBuildOrigine', testRenduExemplaireComparerFicheBuildOrigine],
+  ['testRenduTelephoneExemplaireComparerFicheBuildOrigine', testRenduTelephoneExemplaireComparerFicheBuildOrigine],
+  ['testRenduExemplaireValidationDepuisBuildOrigine', testRenduExemplaireValidationDepuisBuildOrigine],
+  ['testRenduTelephoneExemplaireValidationDepuisBuildOrigine', testRenduTelephoneExemplaireValidationDepuisBuildOrigine],
   ['testRenduTelephoneOptimizerRechercheExemplaireSuivant', testRenduTelephoneOptimizerRechercheExemplaireSuivant],
   ['testOptimizerCompetencesContenu', testOptimizerCompetencesContenu],
   ['testRenduOptimizerRechercheCreation', testRenduOptimizerRechercheCreation],
