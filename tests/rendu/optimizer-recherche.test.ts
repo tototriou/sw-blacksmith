@@ -43,9 +43,9 @@ async function verifierLecture(nom: string, telephone = false) {
     for (const [condition, texte] of preuves) ok(condition, texte);
   } finally { await browser.close(); }
 }
-export const testRenduExemplaireApercuEtBuildActuelEquipementOptimise = () => verifierLecture('equipement');
-export const testRenduTelephoneExemplaireApercuEtBuildActuelEquipementOptimise = () => verifierLecture('equipement', true);
-export const testRenduExemplaireComparerFicheApercu = () => verifierLecture('comparaison');
-export const testRenduTelephoneExemplaireComparerFicheApercu = () => verifierLecture('comparaison', true);
-export const testRenduExemplaireValidationDepuisApercu = () => verifierLecture('validation');
-export const testRenduTelephoneExemplaireValidationDepuisApercu = () => verifierLecture('validation', true);
+export const testRenduExemplaireBuildOrigineEquipementOptimise = () => verifierLecture('equipement');
+export const testRenduTelephoneExemplaireBuildOrigineEquipementOptimise = () => verifierLecture('equipement', true);
+export const testRenduExemplaireComparerFicheBuildOrigine = () => verifierLecture('comparaison');
+export const testRenduTelephoneExemplaireComparerFicheBuildOrigine = () => verifierLecture('comparaison', true);
+export const testRenduExemplaireValidationDepuisBuildOrigine = () => verifierLecture('validation');
+export const testRenduTelephoneExemplaireValidationDepuisBuildOrigine = () => verifierLecture('validation', true);

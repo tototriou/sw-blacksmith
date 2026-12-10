@@ -167,9 +167,8 @@ la destination ; sans elle, aucun propriétaire. Retirer le membre affiché ou
 supprimer sa liste efface l’attribution. Avec une liste active, le bestiaire
 rappelle le membre présent de l’espèce ou ajoute l’exemplaire résolu avec la
 capture ordinaire, qui attribue ses critères. Sans liste active, il efface
-l’attribution avant la création. Une puce ambiguë efface l’attribution sans
-ajouter de membre. Avec une liste active, le choix d’une puce unique ou d’une
-ligne de zone D ajoute l’exemplaire et capture les critères au geste ; s’il
+l’attribution avant la création. Avec une liste active, le choix d’un
+exemplaire ajoute l’exemplaire et capture les critères au geste ; s’il
 est déjà membre, `choisirMembre` restaure ses critères sans capture ni doublon.
 Sans liste active, ces gestes effacent seulement l’attribution. Une création depuis la recherche peut précéder la résolution RTA ou siège : la liste reste vide jusqu’au choix explicite de l’exemplaire.
 L’import de recette l’efface au moment où sa lecture

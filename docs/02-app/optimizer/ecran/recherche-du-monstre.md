@@ -1,8 +1,8 @@
 # Recherche du monstre à optimiser
 
 Ce document décrit la recherche du monstre à optimiser et ce qu'elle ajoute
-à la liste. Ce que montre « Exemplaire », et l'aperçu des autres
-exemplaires, sont dans [equipement-actuel.md](equipement-actuel.md).
+à la liste. Ce que montre « Exemplaire » est dans
+[equipement-actuel.md](equipement-actuel.md).
 
 ## Choix du monstre et de l’exemplaire
 
@@ -12,17 +12,17 @@ exemplaires, sont dans [equipement-actuel.md](equipement-actuel.md).
    base 6★ niveau max, sorts) dans **TOUT le bestiaire**, possédé ou non —
    pas seulement les monstres du compte (`MonsterSourcePicker
    mode="bestiary"`, même filtre `formesJouables` que les autres pickers de
-   l'app). ⚠️ **Avec « Importer une équipe », c'est le seul geste qui
-   ajoute un monstre à la liste** (décision de l'utilisateur) : les puces
-   d'« Exemplaire » ne font que regarder
+   l'app). ⚠️ **Avec « Importer une équipe ou un monstre avec ses runes »,
+   c'est le seul geste qui ajoute un monstre à la liste** (décision de
+   l'utilisateur) : les vues d'« Exemplaire » ne font que regarder
    ([equipement-actuel.md](equipement-actuel.md)). ⚠️ **Une ligne par
    espèce, jamais une par exemplaire** (décision de l'utilisateur) : un
    joueur qui possède dix exemplaires d'un monstre, rangés dans plusieurs
-   contenus, lirait dix lignes ; l'exemplaire se regarde ensuite dans
-   « Exemplaire ».
+   contenus, lirait dix lignes ; un exemplaire précis, avec son runage,
+   s'importe par « Importer une équipe ou un monstre avec ses runes ».
    **Avec une liste active, choisir une espèce ajoute son exemplaire
    suivant** : le premier exemplaire de l'espèce absent de la liste, la
-   Box d'abord, dans l'ordre de la zone D, puis RTA, Défenses siège et
+   Box d'abord, dans l'ordre du compte, puis RTA, Défenses siège et
    Offenses siège ; une espèce absente des quatre sources s'ajoute une fois,
    par son sélecteur non possédé (`unowned`), sur les seules stats de base.
    Si l'espèce a des exemplaires Box, eux seuls comptent comme copies à
@@ -180,16 +180,20 @@ de bureau ([README.md](README.md#mise-en-page-densemble)), l'une sous
 l'autre, sans carte commune :
 
 1. **la liste de travail**, première section du panneau
-   (`ListeDeTravailBureau`) : la rangée de « Liste active », que termine
-   « Importer une équipe » ([../feat-import-equipes.md](../feat-import-equipes.md)),
-   son titre au style d'un titre de section, 13,5 px gras (au téléphone, une
-   étiquette) et son bouton qui nomme la liste (« nom - contenu ») ; puis
-   la liste, sans carte autour (chaque monstre garde la sienne), qu'ouvre
-   une rangée sans titre (décision de l'utilisateur : le champ prend la
-   largeur ; « Liste active » nomme la liste juste au-dessus ; au
-   téléphone, le titre reste « Monstres de « … » » et son compte) :
-   « Rechercher un monstre… », seul, sur **toute la largeur de la
-   colonne** (décision de l'utilisateur). ⚠️ **Le monstre actif n'est plus
+   (`ListeDeTravailBureau`) : « Liste active », son titre au style d'un
+   titre de section, 13,5 px gras (au téléphone, une étiquette), son bouton
+   qui nomme la liste (« nom - contenu ») et, juste dessous, à la **même
+   largeur**, « Rechercher un monstre… » (`sousLaListe` de
+   `OptimizerListPicker`). À leur droite, sur leurs **deux rangées**,
+   « Importer une équipe ou un monstre avec ses runes »
+   ([../feat-import-equipes.md](../feat-import-equipes.md)) garde la largeur
+   qu'avait « Importer une équipe » (160 px) et passe son libellé sur deux
+   ou trois lignes (décision de l'utilisateur). Le menu des listes s'ouvre
+   sous la rangée de la liste, sur toute la largeur, par-dessus la
+   recherche. Puis la liste, sans carte autour (chaque monstre garde la
+   sienne), sans titre (« Liste active » la nomme juste au-dessus ; au
+   téléphone, le titre reste « Monstres de « … » » et son compte).
+   ⚠️ **Le monstre actif n'est plus
    affiché au bureau**, ni à côté du champ ni ailleurs (décision de
    l'utilisateur) : la carte du membre choisi, surlignée dans la liste, et
    l'exemplaire le disent. Le téléphone garde le sien dans sa carte.
@@ -205,8 +209,7 @@ l'autre, sans carte commune :
    trois monstres et lui ne tiennent pas ensemble en hauteur
    (« Liste active » · « Exemplaire », voir
    [README.md](README.md#défilement)) : les
-   vues « Build actuel » · « Build validé », les puces d'aperçu, la zone D
-   en flottant (300 px de haut au plus, qui défile), puis la fiche,
+   vues « Build d'origine » · « Build validé », puis la fiche,
    dépliée à la façon des cartes de résultat ([equipement-actuel.md](equipement-actuel.md)).
 
 ## Au téléphone : trois blocs empilés
@@ -217,11 +220,12 @@ Un rendu à part (`MonstreEquipementTelephone`, dans la carte « Monstre &
 1. la recherche, toujours visible, avec en dessous la liste active dans le
    dépliement « Gérer mes listes », replié par défaut
    (`zoneCOpen`) ;
-2. les vues et les puces d'aperçu, toujours visibles, avec la zone D **en
-   ligne** dessous (le même `zoneDOpen` qu'au bureau ; un flottant se
-   prête mal à un écran étroit), puis les cartes de la zone C quand « Gérer
-   mes listes » est ouvert : un ajout par la recherche agrandit la liste
-   sous les puces, sans déplacer la recherche ;
+2. les vues « Build d'origine » · « Build validé », toujours visibles, puis
+   les cartes de la zone C quand « Gérer mes listes » est ouvert : un ajout
+   par la recherche agrandit la liste sous les vues, sans déplacer la
+   recherche. « Importer une équipe ou un monstre avec ses runes » y reste
+   pleine largeur, sous la ligne du monstre choisi, et passe à la ligne si
+   besoin ;
 3. la fiche `MonsterGear`, même composant qu'au bureau.
 
 Dès que la ligne du monstre choisi, sous la recherche, sort de l'écran

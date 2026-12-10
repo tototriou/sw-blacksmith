@@ -15,7 +15,7 @@ async function verifier(nom: string, telephone = false) {
     if (process.env.CAPTURES) {
       await page.screenshot({ path: `${process.env.CAPTURES}/import-${nom}-${telephone ? 'telephone' : 'bureau'}.png`, fullPage: true, animations: 'disabled' });
       if (['defenses', 'offense', 'rta'].includes(nom)) {
-        await page.locator('button:visible').filter({ hasText: /^Importer une équipe$/ }).click();
+        await page.locator('button:visible').filter({ hasText: /^Importer une équipe ou un monstre avec ses runes$/ }).click();
         await page.screenshot({ path: `${process.env.CAPTURES}/import-${nom}-rapport-${telephone ? 'telephone' : 'bureau'}.png`, fullPage: true, animations: 'disabled' });
       }
     }
@@ -61,7 +61,7 @@ export async function testRenduOptimizerImportRapportPartage() {
       bancOptimizer: { scenario: (nom: string) => Promise<[boolean, string][]> };
     }).bancOptimizer.scenario('defenses'));
     for (const [condition, texte] of preuves) ok(condition, texte);
-    const bouton = () => page.locator('button:visible').filter({ hasText: /^Importer une équipe$/ });
+    const bouton = () => page.locator('button:visible').filter({ hasText: /^Importer une équipe ou un monstre avec ses runes$/ });
     const rapport = () => page.locator('[aria-label="Rapport d’import"]:visible');
     await bouton().click();
     const texte = await rapport().innerText();

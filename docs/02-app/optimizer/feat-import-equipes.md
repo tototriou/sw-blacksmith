@@ -21,9 +21,10 @@ qui ne peuvent pas être converties. Les critères partiels utilisent l’objet
 
 ## F1 — Importer depuis l’Optimizer
 
-Lorsque l’Optimizer est monté avec un compte, « Importer une équipe » est
-toujours affiché près du sélecteur de liste, dans la liste de travail au
-bureau, dans « Monstre & équipement » au téléphone, même lorsque
+Lorsque l’Optimizer est monté avec un compte, « Importer une équipe ou un
+monstre avec ses runes » est toujours affiché près du sélecteur de liste,
+dans la liste de travail au bureau (à droite de la liste et de la
+recherche, sur leurs deux rangées, à 160 px de large), dans « Monstre & équipement » au téléphone, même lorsque
 « Gérer mes listes » est replié. Sans membre résolvable dans aucune
 source, le bouton est désactivé et son `title` en donne la raison.
 Sans compte, l’écran vide existant remplace l’Optimizer et ne montre pas ce bouton.
@@ -81,7 +82,7 @@ Après acceptation, l’action commune ouvre l’Optimizer par la route
 `#/outils/optimizer`. Un import vide, une collision ou une revérification
 en attente rendent leur rapport sans navigation.
 Le point d’entrée décide où rendre le rapport, indépendamment de la route.
-Seule la fenêtre « Importer une équipe » de l’Optimizer garde son rapport
+Seule la fenêtre « Importer une équipe ou un monstre avec ses runes » de l’Optimizer garde son rapport
 interne, sans seconde modale. Tous les autres points d’entrée (siège, RTA,
 recommandations, speed tuning en page et ses deux modales) reçoivent la modale
 portée par `App.tsx`, après acceptation comme après refus, même lorsque la

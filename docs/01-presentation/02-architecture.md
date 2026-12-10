@@ -236,7 +236,7 @@ Les cartes de la grille des réglages du téléphone vivent dans `src/components
 une par fichier, sans état propre : `OptimizerSection` garde l'état et la logique et les leur
 passe par props. « Monstre & équipement » (`MonstreEquipement`, avec
 `MonstreEquipementTelephone`, `BandeauBuildValide`, `BoutonValiderBuild` ; la liste de travail
-`MonstresDeLaListe` — zone C —, le choix de l'exemplaire `ChoixExemplaire` — zone D —, le
+`MonstresDeLaListe` — zone C —, le
 sélecteur de listes `SelecteurListes`), « Critères de recherche » (`CriteresRecherche` :
 `SetDeRunes`, `StatPrincipaleImposee`, `Conditions`), « Artéfacts et relique »
 (`ArtefactsEtReliques`, `MeilleursArtefacts`, `Relique`), `CarteEtatMonstre`, l'estimation
@@ -297,7 +297,7 @@ d'une liste depuis sa fenêtre (`creerListeDepuisDialogue`) restent calculés pa
 Autour de la liste, dans le même dossier : `OptimizerBackupBar` (point de sauvegarde des listes :
 sauvegarder, reprendre), `OptimizerCreateListDialog` (création d'une liste et choix de son contenu
 Guilde / Donjon / Arène / Autre), `OptimizerEquipeDialog` (édition des membres et du leader d'une équipe
-de la liste), `OptimizerImportButton` (« Importer une équipe » : la fenêtre d'import commune, sur Mes équipes,
+de la liste), `OptimizerImportButton` (« Importer une équipe ou un monstre avec ses runes » : la fenêtre d'import commune, sur Mes équipes,
 les decks du jeu et les recommandations, vers la liste active ou une nouvelle liste), `OptimizerImportRapport` (modale du rapport d'un import,
 montée par `App`), `OptimizerLeadInactif` (l'icône ⚠ qui dit pourquoi le lead d'un membre ne
 s'applique pas).

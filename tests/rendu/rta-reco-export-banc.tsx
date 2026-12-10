@@ -154,7 +154,7 @@ export async function scenario(s: Source, mobile: boolean, motif = 'accepte', co
   }
   if (s === 'rta' && !mobile && !boutonsExport().length) await geste(() => trouver("Plus d'actions")!.click());
   if (s === 'flottant') {
-    const ancre = trouver('Importer une équipe')!; ancre.scrollIntoView({ block: 'center' });
+    const ancre = trouver('Importer une équipe ou un monstre avec ses runes')!; ancre.scrollIntoView({ block: 'center' });
     const avant = JSON.stringify(position(ancre));
     await geste(() => ancre.click());
     verifier(JSON.stringify(position(ancre)) === avant, 'fenêtre d’import sans déplacement de l’ancre');
@@ -177,7 +177,7 @@ export async function scenario(s: Source, mobile: boolean, motif = 'accepte', co
   await new Promise(r => setTimeout(r, 250));
   // Une entrée de Menu se referme au choix ; son déclencheur reste le repère de page.
   // Depuis l'Optimizer, la fenêtre se referme à l'import : le bouton qui l'ouvre est le repère.
-  const repere = s === 'flottant' ? trouver('Importer une équipe')! : ancre.closest('[role="menu"]') ? trouver("Plus d'actions")! : ancre;
+  const repere = s === 'flottant' ? trouver('Importer une équipe ou un monstre avec ses runes')! : ancre.closest('[role="menu"]') ? trouver("Plus d'actions")! : ancre;
   const geometrie = JSON.stringify(position(repere)), route = location.hash;
   if (motif === 'indisponible') {
     if (s !== 'flottant') {
@@ -201,7 +201,7 @@ export async function scenario(s: Source, mobile: boolean, motif = 'accepte', co
     // « Liste créée » ; le rapport se relit en la rouvrant.
     const bandeau = [...document.querySelectorAll<HTMLElement>('[role="status"]')].map(e => e.innerText).join(' ');
     if (s === 'flottant' && motif === 'accepte' && !second) {
-      const importer = trouver('Importer une équipe')!;
+      const importer = trouver('Importer une équipe ou un monstre avec ses runes')!;
       verifier(importer.getAttribute('aria-expanded') === 'false' && bandeau.includes('Liste créée'),
         `flottant/accepte : fenêtre refermée, « Liste créée » sur le bouton — ${bandeau.slice(0, 120)}`);
       await geste(() => importer.click());
