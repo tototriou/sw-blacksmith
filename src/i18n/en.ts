@@ -3524,13 +3524,10 @@ export const en: Dictionnaire = {
     },
     criteres: {
       titre: 'Search criteria',
-      aucunExemplaire: 'No copy.',
       estimation: (total: string, detail: string) => `${total} runes kept after pre-filtering (pool per slot: ${detail})`,
       exclureMonstre: 'Exclude a monster’s runes',
       deuxReglages: 'Two independent settings, which add up.',
       exemplaire: 'Copy',
-      voirAussi: 'See also',
-      choisirExemplaire: 'Choose the copy',
       monstreEquipement: 'Monster & gear',
       optionsRecherche: 'Search options',
       setRecherche: 'Searched rune set',
@@ -3795,8 +3792,6 @@ export const en: Dictionnaire = {
       dejaReservees: (n: number) => `${n > 1 ? 'Runes already reserved' : 'Rune already reserved'} in this list:`,
       emplacement: (slot: number) => `slot ${slot}`,
       uneRune: 'a rune',
-      valideAffiche: 'Validated build shown — not the gear actually worn',
-      reelAffiche: 'Gear actually worn shown',
       runesAbsentes: (n: number) =>
         `Build kept: ${n} rune(s) missing from the account. Only the runes present are shown and reserved.`,
       artefactsAbsents: (n: number) =>
@@ -3874,12 +3869,9 @@ export const en: Dictionnaire = {
           `Settings imported (${monstre}), but this monster cannot be found in the current data — choose one manually.`,
       },
       autreMonstre: 'another monster',
-      buildActuel: 'Current build',
+      buildOrigine: 'Original build',
       buildValide: 'Validated build',
-      apercuCourt: 'Preview',
       aucunBuildValide: 'No validated build for this member',
-      apercu: (monstre: string, source: string) => `Preview: ${monstre} · ${source}. This is not the list’s copy.`,
-      revenir: 'Go back',
       conflit: (n: number, noms: string) => `${n > 1 ? 'Runes already reserved' : 'Rune already reserved'} in this list for ${noms}`,
       vueVideBornes: (colonne: string, min: string, max: string) =>
         `Empty view: the minimum of ${colonne} (${min}) exceeds its maximum (${max}).`,
@@ -4236,7 +4228,7 @@ export const en: Dictionnaire = {
       },
     },
     importEquipe: {
-      importer: 'Import a team',
+      importer: 'Import a team or a monster with its runes',
       creee: 'List created',
       aide: 'Add to the active list, or create a list, from My teams, the game decks or the recommendations.',
       aucuneSource: 'Nothing to import in My teams, the game decks or the recommendations.',

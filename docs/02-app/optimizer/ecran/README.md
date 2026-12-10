@@ -62,10 +62,11 @@ le quatrième onglet du groupe (voir
 colonnes, ni bandeau ni phrase d'introduction.
 
 1. **« Monstre »**, toujours à l'écran, place de 392 px (panneau de 384, sa barre de défilement comprise) :
-   la liste de travail (« Liste active », « Importer une équipe », puis la
-   liste, sans carte (voir « Panneaux et sections »), qu'ouvrent, sans
-   titre, « Rechercher un monstre… » et le monstre actif) ; puis « Exemplaire » :
-   ses deux vues, ses puces d'aperçu et la fiche
+   la liste de travail (« Liste active » et, dessous, « Rechercher un
+   monstre… », à droite desquels « Importer une équipe ou un monstre avec ses
+   runes » tient les deux rangées, puis la liste, sans carte (voir
+   « Panneaux et sections ») ni titre) ; puis « Exemplaire » :
+   ses deux vues et la fiche
    ([equipement-actuel.md](equipement-actuel.md)). ⚠️ **La fiche y est
    dépliée, à la façon des cartes de résultat** (décision de l'utilisateur) :
    panneau de statistiques resserré, artéfacts et roue à sa droite, relique
@@ -215,7 +216,8 @@ toute la largeur de la colonne.
 ⚠️ **L'ordre d'usage commande la mise en page :**
 
 1. choisir le monstre : dans la liste de travail, par « Rechercher un
-   monstre… » (qui l'ajoute à la liste) ou par « Importer une équipe » ;
+   monstre… » (qui l'ajoute à la liste) ou par « Importer une équipe ou un
+   monstre avec ses runes » ;
 2. choisir l'objectif de recherche, au début ou juste avant de lancer ;
 3. poser les conditions : set de runes, conditions minimales (parfois
    maximales), statistiques principales imposées ;
