@@ -465,6 +465,7 @@ import { testRenduBureauTextes } from './rendu/bureau-textes.test';
 import { testThemesBlocs, testThemesContrastes, testThemeClairReglage } from './themes.test';
 import { testRenduBureauCoeursRecherche } from './rendu/recherche-coeurs.test';
 import { testRenduBarreSession } from './rendu/barre-session.test';
+import { testParametresSections, testRenduParametresSections } from './rendu/parametres-sections.test';
 import { testRenduChangementCompte } from './rendu/changement-compte.test';
 import { testRenduComparaisonHistorique } from './rendu/comparaison-historique.test';
 import { testRenduIcones } from './rendu/icones.test';
@@ -882,6 +883,8 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testRenduBureauTextes', testRenduBureauTextes],
   ['testRenduBureauCoeursRecherche', testRenduBureauCoeursRecherche],
   ['testRenduBarreSession', testRenduBarreSession],
+  ['testParametresSections', testParametresSections],
+  ['testRenduParametresSections', testRenduParametresSections],
   ['testRenduChangementCompte', testRenduChangementCompte],
   ['testRenduComparaisonHistorique', testRenduComparaisonHistorique],
   ['testRenduIcones', testRenduIcones],

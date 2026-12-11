@@ -303,7 +303,9 @@ export function parseHash(hash: string = window.location.hash): {
   accountView: AccountView;
   toolSub: ToolSub;
   ongletBot: OngletBot;
-  sectionParametres: SectionParametres;
+  // `null` : `#/parametres` sans section — Général au bureau, la liste des
+  // sections au téléphone.
+  sectionParametres: SectionParametres | null;
 } {
   const h = hash.replace(/^#\/?/, '');
   const base = {
@@ -314,7 +316,7 @@ export function parseHash(hash: string = window.location.hash): {
     accountView: 'resume' as AccountView,
     toolSub: 'optimizer' as ToolSub,
     ongletBot: 'installation' as OngletBot,
-    sectionParametres: 'general' as SectionParametres,
+    sectionParametres: null as SectionParametres | null,
   };
   if (h === 'rta' || h.startsWith('rta/')) {
     const [, sub] = h.split('/');
@@ -352,7 +354,7 @@ export function parseHash(hash: string = window.location.hash): {
       accountView: (vue as AccountView) || 'resume',
       toolSub: 'optimizer',
       ongletBot: 'installation',
-      sectionParametres: 'general',
+      sectionParametres: null,
     };
   }
   if (h === 'outils' || h.startsWith('outils/')) {
@@ -371,10 +373,11 @@ export function parseHash(hash: string = window.location.hash): {
     return { route: 'bot-discord', ...base, ongletBot: ongletBotValide(onglet) };
   }
   if (h === 'sw-exporter') return { route: 'sw-exporter', ...base };
-  // `#/parametres` mène à « Général » ; une section inconnue aussi.
+  // `#/parametres` : aucune section choisie (voir `sectionParametres`) ; une
+  // section inconnue mène à « Général ».
   if (h === 'parametres' || h.startsWith('parametres/')) {
     const [, section] = h.split('/');
-    return { route: 'parametres', ...base, sectionParametres: sectionParametresValide(section, estBureau()) };
+    return { route: 'parametres', ...base, sectionParametres: section ? sectionParametresValide(section) : null };
   }
   if (h === 'siege' || h.startsWith('siege/')) {
     const siegeTab: SiegeTab =

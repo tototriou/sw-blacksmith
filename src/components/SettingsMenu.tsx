@@ -327,8 +327,9 @@ export function SettingsList({
       {/* Application de bureau seulement : la version, et la mise à
           jour à portée quand elle a été remise à plus tard. Sur le site, le
           bloc n'existe pas — ce n'est pas un état des données, c'est une
-          autre app. */}
-      {voir('application') && estBureau() && (
+          autre app. Sur la page, en fin de « Général » : un bloc de deux
+          lignes ne vaut pas une section à lui seul. */}
+      {voir('general') && estBureau() && (
         <BlocApplication
           intitule={intitule(t.blocApplication)}
           classeCarte={groupes ? carteLg : 'border-t border-border/60'}

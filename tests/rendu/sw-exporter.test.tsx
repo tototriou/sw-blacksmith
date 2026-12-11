@@ -52,7 +52,7 @@ export function testRenduSwExporter() {
   const positions = etapes.map((e) => t.indexOf(e));
   ok(positions.every((p, i) => p >= 0 && (i === 0 || p > positions[i - 1])), 'les sept étapes, dans l’ordre');
   ok(t.includes('Laisse son plugin ProfileExport activé'), 'ProfileExport doit rester activé');
-  ok(t.includes('Paramètres › Application › Dossier SW Exporter'), 'où choisir le dossier dans l’app');
+  ok(t.includes('Paramètres › Général › Dossier SW Exporter'), 'où choisir le dossier dans l’app');
   ok(t.includes('pas son sous-dossier « plugins »'), 'le dossier à choisir : celui de SWEX, pas « plugins »');
   ok(a.some((x) => x.href === SW_EXPORTER && x.nouvelOnglet && x.texte === 'SW Exporter sur GitHub'), 'SW Exporter sur GitHub, nouvel onglet');
 

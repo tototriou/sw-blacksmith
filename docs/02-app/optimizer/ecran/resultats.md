@@ -552,7 +552,7 @@ formats). Les libellés et unités viennent de `filtresAffichage.ts` ;
 
 Au bureau, les deux formes au choix (décision de l'utilisateur), par le
 réglage **« Résultats de l'Optimizer » : `Cartes` / `Tableau`, dans les
-Paramètres** ([compte-et-parametres.md](../../transverse/feat-navigation/compte-et-parametres.md)),
+Paramètres › Général** ([compte-et-parametres.md](../../transverse/feat-navigation/compte-et-parametres.md)),
 mémorisé comme un réglage : `useFormeResultats`, clé
 `swblacksmith-optimizer-resultats-forme-v1`, écrite même sans l'accord de
 conservation (persistance.md, « Un seul interrupteur »). **Le téléphone

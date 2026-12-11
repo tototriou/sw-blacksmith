@@ -273,7 +273,11 @@ export const fr = {
       'Efface la prépa RTA, les équipes de siège, les recommandations, les monstres perso et le compte importé',
     // La page rangée en sections (`#/parametres/<section>`).
     sectionsAria: 'Sections des paramètres',
-    sections: { general: 'Général', donnees: 'Compte et données', discord: 'Discord', application: 'Application' },
+    sections: { general: 'Général', donnees: 'Compte et données', discord: 'Discord' },
+    // Au téléphone, la ligne de chaque section dans la liste, sous son nom.
+    resumeGeneral: 'Langue, thème, score, overcap',
+    donneesGardees: 'données gardées',
+    donneesNonGardees: 'données non gardées',
     blocApparence: 'Apparence',
     blocCalculs: 'Calculs et affichage',
     discord: {
@@ -752,7 +756,7 @@ export const fr = {
       {
         titre: 'Lier l’application au plugin SWEX',
         texte:
-          "Dans l'application de bureau : Paramètres › Application › Dossier SW Exporter › « Choisir… », puis sélectionne le dossier « Summoners War Exporter Files » lui-même, pas son sous-dossier « plugins ». L'application lit alors ce que le plugin y enregistre.",
+          "Dans l'application de bureau : Paramètres › Général › Dossier SW Exporter › « Choisir… », puis sélectionne le dossier « Summoners War Exporter Files » lui-même, pas son sous-dossier « plugins ». L'application lit alors ce que le plugin y enregistre.",
       },
       {
         titre: 'Choisis ton invocateur',
@@ -794,7 +798,7 @@ export const fr = {
     notifPluginAncien: 'Nouvelle version du plugin SW Blacksmith Live disponible',
     notifPluginAction: 'Mettre à jour',
     sansDossier:
-      "Le plugin et le direct ne marchent qu'une fois le dossier SW Exporter et ton invocateur choisis : Paramètres › Application › Dossier SW Exporter (étapes 6 et 7 ci-dessous).",
+      "Le plugin et le direct ne marchent qu'une fois le dossier SW Exporter et ton invocateur choisis : Paramètres › Général › Dossier SW Exporter (étapes 6 et 7 ci-dessous).",
     telechargerDernier: 'Télécharger la dernière version',
     session: (heure: string) => `Session en direct · dernière action à ${heure}`,
     sansSession: 'Aucune session en direct : connecte-toi au jeu, SW Exporter ouvert avec le plugin.',
@@ -1612,7 +1616,7 @@ export const fr = {
     historiqueAucuneDate: 'Aucune date',
     historiqueChargement: "Lecture de l'historique…",
     historiqueIndisponible:
-      "Aucun historique : choisis l'invocateur à suivre dans Paramètres › Application, sous « Dossier SW Exporter », avec le plugin SW Blacksmith Live installé.",
+      "Aucun historique : choisis l'invocateur à suivre dans Paramètres › Général, sous « Dossier SW Exporter », avec le plugin SW Blacksmith Live installé.",
     historiqueVide: "L'historique commence à ta prochaine connexion au jeu avec le plugin SW Blacksmith Live.",
     historiqueAide1: 'Un état par connexion au jeu, tiré de l’archive du plugin SW Blacksmith Live.',
     historiqueAideGras: "Efficience et score sont recalculés avec la formule d'aujourd'hui",
@@ -2066,7 +2070,7 @@ export const fr = {
       lectureSeule: 'Ce disque est en lecture seule.',
       autre: (code: string | null) => `L’écriture a échoué${code ? ` (${code})` : ''}.`,
       dossier: (raison: string) =>
-        `Le dossier SW Blacksmith ne peut pas recevoir la session : ${raison}. Choisis-en un autre dans Paramètres › « Dossier SW Blacksmith ».`,
+        `Le dossier SW Blacksmith ne peut pas recevoir la session : ${raison}. Choisis-en un autre dans Paramètres › Compte et données › « Dossier SW Blacksmith ».`,
       raisonDisquePlein: 'le disque est plein',
       raisonLectureSeule: 'ce disque est en lecture seule',
       raisonRefus: 'il refuse l’écriture',

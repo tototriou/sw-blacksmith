@@ -27,7 +27,7 @@ Quatre accès à « Sauvegarder », qui font tous la même chose
   (le site), les deux ne sont pas rendus.
 - **Ctrl+S** (⌘S) : l'écouteur clavier d'`App.tsx`, à côté de Ctrl K, sans
   Maj ni Alt ; une touche tenue ne sauvegarde qu'une fois.
-- **Paramètres**, bloc « Mes données » (`SettingsList`,
+- **Paramètres** › Compte et données, bloc « Mes données » (`SettingsList`,
   `src/components/SettingsMenu.tsx`) : une ligne « **Session** » et son
   bouton « **Sauvegarder** » (infobulle « Sauvegarder la session dans un
   fichier »), avant « Tout supprimer », qui reste la dernière ligne du
@@ -66,7 +66,7 @@ bureau : `bureau/session.ts`
 (boîtes de dialogue, messages, réglage) et `bureau/sessionPur.ts` (pur,
 testé).
 
-- **Le dossier SW Blacksmith** : Paramètres, bloc « Mes données », ligne
+- **Le dossier SW Blacksmith** : Paramètres › Compte et données, bloc « Mes données », ligne
   « Dossier SW Blacksmith », juste après « Session », dans l'application de
   bureau seulement : « Retirer »
   (désactivé sans dossier, infobulle « Ne plus utiliser ce dossier : la
@@ -108,8 +108,8 @@ testé).
   celle de l'écriture (un dossier de session disparu renvoie vers
   « Sauvegarder sous… »), ou, quand le dossier SW Blacksmith ne peut pas
   recevoir `sessions`, « Le dossier SW Blacksmith ne peut pas recevoir la
-  session : <raison>. Choisis-en un autre dans Paramètres › « Dossier SW
-  Blacksmith ». » — « Sauvegarder sous… » échouerait pareil.
+  session : <raison>. Choisis-en un autre dans Paramètres › Compte et données ›
+  « Dossier SW Blacksmith ». » — « Sauvegarder sous… » échouerait pareil.
 - **Écriture sûre** (`ecrireSansRisque`) : un fichier temporaire caché dans
   le même dossier, vidé sur le disque, puis renommé par-dessus l'ancien
   (renommage retenté cinq fois sur `EPERM`, `EBUSY`, `EACCES`). Un échec
@@ -162,7 +162,7 @@ Quatre accès à « **Charger…** », qui font tous la même chose
   « Sauvegarder ». Toujours disponible, même pendant que le compte conservé
   se relit.
 - **Ctrl+O** (⌘O), sans Maj ni Alt ; une touche tenue ne charge qu'une fois.
-- **Paramètres**, ligne « Session » : « Charger… » à côté de « Sauvegarder ».
+- **Paramètres** › Compte et données, ligne « Session » : « Charger… » à côté de « Sauvegarder ».
 - **Palette Ctrl K** : « Charger une session », sous-titrée « Reprendre une
   session enregistrée ».
 

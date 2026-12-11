@@ -30,6 +30,9 @@ export function destination(hash: string): string {
       return `${n.route}/${n.areneTab}`;
     case 'bot-discord':
       return `bot-discord/${n.ongletBot}`;
+    // Sans section : la liste au téléphone, « Général » au bureau.
+    case 'parametres':
+      return n.sectionParametres ? `parametres/${n.sectionParametres}` : 'parametres';
     default:
       return n.route;
   }
@@ -87,6 +90,11 @@ export const ADRESSES: Record<string, string> = {
   // Le plugin SWEX : sur le site ET dans l'app (testNavigationAdresses).
   '#/sw-exporter': 'sw-exporter',
   '#/parametres': 'parametres',
+  '#/parametres/general': 'parametres/general',
+  '#/parametres/donnees': 'parametres/donnees',
+  '#/parametres/discord': 'parametres/discord',
+  // L'ancienne section Application : son bloc est en fin de « Général ».
+  '#/parametres/application': 'parametres/general',
 };
 
 export function testNavigationAdresses() {
@@ -95,7 +103,7 @@ export function testNavigationAdresses() {
 
   // Deux adresses distinctes de la table ne mènent jamais à la même page, sauf
   // les formes tronquées, qui mènent par construction au défaut de leur section.
-  const tronquees = new Set(['#/compte/runes', '#/compte/artefacts', '#/compte/objectifs', '#/compte/equipes', '#/bot-discord']);
+  const tronquees = new Set(['#/compte/runes', '#/compte/artefacts', '#/compte/objectifs', '#/compte/equipes', '#/bot-discord', '#/parametres/application']);
   const pages = Object.entries(ADRESSES).filter(([h]) => !tronquees.has(h)).map(([, p]) => p);
   egal(pages.length, new Set(pages).size, 'chaque adresse complète mène à une page différente');
 
@@ -107,6 +115,7 @@ export function testNavigationAdresses() {
     // Le guide du bot, lui, y existe : l'app de bureau se connecte à Discord.
     egal(destination('#/bot-discord/commandes'), 'bot-discord/commandes', 'dans l\'app de bureau, #/bot-discord → sa page');
     egal(destination('#/sw-exporter'), 'sw-exporter', 'dans l\'app de bureau, la page SW Exporter reste (c\'est elle qui sert le plugin)');
+    egal(destination('#/parametres/application'), 'parametres/general', 'dans l\'app de bureau aussi, l\'ancienne section Application mène à Général, qui porte son bloc');
   } finally {
     delete pont.swblacksmithBureau;
   }
@@ -127,6 +136,8 @@ export function testNavigationAdressesDefauts() {
   egal(destination('#/arene-dimensionnelle'), 'arene-dimensionnelle/dimension-defense', '#/arene-dimensionnelle → Défense');
   egal(destination('#/bot-discord'), 'bot-discord/installation', '#/bot-discord → Installation');
   egal(destination('#/bot-discord/inconnu'), 'bot-discord/installation', 'onglet du bot inconnu → Installation');
+  egal(destination('#/parametres/inconnue'), 'parametres/general', 'section des Paramètres inconnue → Général');
+  egal(destination('#/parametres/'), 'parametres', '#/parametres/ → sans section (la liste au téléphone)');
 
   // Sous-page inconnue : le défaut de SA section, pas l'accueil.
   egal(destination('#/rta/inconnu'), 'rta/prepa', 'RTA inconnue → Ma prépa');

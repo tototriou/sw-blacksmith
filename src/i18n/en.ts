@@ -260,7 +260,10 @@ export const en: Dictionnaire = {
     toutSupprimerAide:
       'Erases the RTA prep, the siege teams, the recommendations, the custom monsters and the imported account',
     sectionsAria: 'Settings sections',
-    sections: { general: 'General', donnees: 'Account and data', discord: 'Discord', application: 'App' },
+    sections: { general: 'General', donnees: 'Account and data', discord: 'Discord' },
+    resumeGeneral: 'Language, theme, score, overcap',
+    donneesGardees: 'data kept',
+    donneesNonGardees: 'data not kept',
     blocApparence: 'Appearance',
     blocCalculs: 'Calculations and display',
     discord: {
@@ -717,7 +720,7 @@ export const en: Dictionnaire = {
       {
         titre: 'Link the app to the SWEX plugin',
         texte:
-          'In the desktop app: Settings › Application › SW Exporter folder › “Choose…”, then select the “Summoners War Exporter Files” folder itself, not its “plugins” subfolder. The app then reads what the plugin records there.',
+          'In the desktop app: Settings › General › SW Exporter folder › “Choose…”, then select the “Summoners War Exporter Files” folder itself, not its “plugins” subfolder. The app then reads what the plugin records there.',
       },
       {
         titre: 'Choose your summoner',
@@ -757,7 +760,7 @@ export const en: Dictionnaire = {
     notifPluginAncien: 'New SW Blacksmith Live plugin version available',
     notifPluginAction: 'Update',
     sansDossier:
-      'The plugin and live only work once the SW Exporter folder and your summoner are chosen: Settings › Application › SW Exporter folder (steps 6 and 7 below).',
+      'The plugin and live only work once the SW Exporter folder and your summoner are chosen: Settings › General › SW Exporter folder (steps 6 and 7 below).',
     telechargerDernier: 'Download the latest version',
     session: (heure: string) => `Live session · last action at ${heure}`,
     sansSession: 'No live session: log in to the game with SW Exporter open and the plugin installed.',
@@ -1537,7 +1540,7 @@ export const en: Dictionnaire = {
     historiqueAucuneDate: 'No date',
     historiqueChargement: 'Reading the history…',
     historiqueIndisponible:
-      'No history: choose the summoner to follow in Settings › Application, under “SW Exporter folder”, with the SW Blacksmith Live plugin installed.',
+      'No history: choose the summoner to follow in Settings › General, under “SW Exporter folder”, with the SW Blacksmith Live plugin installed.',
     historiqueVide: 'The history starts at your next login to the game with the SW Blacksmith Live plugin.',
     historiqueAide1: 'One state per login to the game, taken from the SW Blacksmith Live plugin’s archive.',
     historiqueAideGras: 'Efficiency and score are recomputed with today’s formula',
@@ -1969,7 +1972,7 @@ export const en: Dictionnaire = {
       lectureSeule: 'This disk is read-only.',
       autre: (code: string | null) => `Writing failed${code ? ` (${code})` : ''}.`,
       dossier: (raison: string) =>
-        `The SW Blacksmith folder can’t receive the session: ${raison}. Choose another one in Settings › “SW Blacksmith folder”.`,
+        `The SW Blacksmith folder can’t receive the session: ${raison}. Choose another one in Settings › Account and data › “SW Blacksmith folder”.`,
       raisonDisquePlein: 'the disk is full',
       raisonLectureSeule: 'the disk is read-only',
       raisonRefus: 'it refuses writing',

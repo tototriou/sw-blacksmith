@@ -56,25 +56,59 @@ pied de la barre latérale (bureau).
 
 ## Page Paramètres
 
-`#/parametres` — la **même liste** (`SettingsList`) que le popover ⚙, pas une
-copie : deux listes auraient divergé au premier réglage ajouté, et personne ne
-s'en serait aperçu puisqu'on n'ouvre jamais les deux à la fois.
+`#/parametres/<section>` ([SettingsPage.tsx](src/pages/SettingsPage.tsx),
+[sectionsParametres.ts](src/lib/sectionsParametres.ts)) — la **même liste**
+(`SettingsList`) que le popover ⚙, pas une copie : deux listes auraient
+divergé au premier réglage ajouté, et personne ne s'en serait aperçu puisqu'on
+n'ouvre jamais les deux à la fois.
 
-- ⚠️ **Colonne centrée (620 px)**, contrairement aux autres pages : ce sont des
-  lignes « intitulé / contrôle ». Alignées à gauche sur toute la largeur, l'œil
-  devrait traverser le vide pour relier les deux.
 - Le popover reste le geste rapide ; la page est là pour s'y attarder — deux de
   ses réglages portent trois lignes d'explication, illisibles dans 260 px.
-- ⚠️ **À la souris** : le titre
-  « Paramètres », la carte du compte, puis **deux blocs intitulés** —
-  « Réglages » (langue, thème, score, builds les plus rapides, overcap, adversaire de
-  référence) et « Mes
-  données » (garder mes données, âge des données, tout supprimer) — chacun
-  dans sa carte. Même liste, même ordre (`SettingsList groupes`). **Au doigt
-  aussi** : les mêmes blocs intitulés. Le popover ⚙ n'est pas groupé.
-- **Dans l'application de bureau**, un troisième bloc, « Application » (la
-  version, la mise à jour) — page et popover ; absent du site
-  (`estBureau()`). Voir « Les réglages » ci-dessous.
+- **Trois sections**, chacune dans l'adresse, les mêmes sur le site et dans
+  l'application de bureau : **Général** (blocs « Apparence » et « Calculs et
+  affichage », puis, dans l'application de bureau seulement — `estBureau()` —,
+  le bloc « Application » : version, mise à jour, dossier SW Exporter),
+  **Compte et données** (la carte du compte, puis le bloc « Mes données ») et
+  **Discord** (voir [parametres-discord.md](parametres-discord.md)). ⚠️ Pas de
+  section « Application » : deux lignes ne valent pas une entrée de sommaire
+  qui n'existerait que d'un côté. Une section inconnue mène à Général — dont
+  `#/parametres/application`, l'ancienne adresse de ce bloc. Le popover ⚙
+  montre toute la liste, en un seul bloc « Réglages ».
+- ⚠️ **Discord ne s'ouvre jamais par défaut** : sa lecture des salons ne part
+  qu'une fois la section choisie.
+
+### À la souris : un sommaire à gauche
+
+- Le titre « Paramètres » et la phrase d'introduction, puis **la section
+  ouverte, dans une colonne centrée de 620 px**, contrairement aux autres pages :
+  ce sont des lignes « intitulé / contrôle ». Alignées à gauche sur toute la
+  largeur, l'œil devrait traverser le vide pour relier les deux. ⚠️ C'est la
+  **colonne** qui est centrée dans la page, et le sommaire qui se décale à sa
+  gauche — pas le bloc sommaire + colonne. Quand la place manque pour les deux,
+  le sommaire garde ses 200 px et la colonne se décale vers la droite : elle
+  n'est centrée que quand c'est possible, sans jamais chevaucher le sommaire.
+- **Le sommaire, à gauche de la colonne** (200 px), collé en haut pendant le
+  défilement, comme celui de Mécaniques : une entrée par section, icône et nom,
+  au gabarit des sous-sections de la barre latérale. Ce sont des **liens**
+  (`aria-current="page"` sur l'ouverte), pas des onglets : chaque section a son
+  adresse. L'ouverte est marquée par un **fond**, jamais par un gras — rien ne
+  bouge au clic.
+- `#/parametres` seul ouvre **Général** : le sommaire est là pour aller
+  ailleurs.
+
+### Au doigt : la liste, puis la section
+
+- `#/parametres` est la **liste des sections**, dans une carte : l'icône, le
+  nom, et dessous ce qu'elle contient — « Langue, thème, score, overcap »,
+  le compte chargé et si ses données sont gardées, le nombre de salons favoris
+  et masqués ; dans l'application de bureau, Général dit aussi la version. On
+  sait où aller avant d'y aller.
+- Une section s'ouvre en plein écran, sous un **retour « ‹ Paramètres »** (un
+  lien vers `#/parametres`, jamais un `history.back()`) et son nom.
+- ⚠️ D'où **« Général » toujours nommé dans l'adresse**
+  (`#/parametres/general`) : sans lui, le choisir rouvrirait la liste.
+- La bascule est en classes `lg:`, sans `useMediaQuery` : elle ne fait que
+  masquer des blocs, et suit ainsi la largeur d'un volet de l'écran partagé.
 - « Importer un JSON » et « Tout supprimer » sont des `Bouton` de la
   librairie, « Tout supprimer » au ton `danger`. Vaut pour la page et le
   popover.
