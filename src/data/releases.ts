@@ -78,6 +78,7 @@ export const RELEASES: Release[] = [
       { kind: 'feat', scope: 'Optimizer', text: '« Exemplaire » simplifié : « Build d’origine » ou « Build validé » ; un monstre runé s’importe avec son runage.' },
       { kind: 'fix', scope: 'Speed tuning', text: '/speedtune et « Ajouter un counter » reconnaissent mieux les monstres d’une capture de téléphone.' },
       { kind: 'fix', scope: 'Speed tuning', text: 'Un sort dont le jeu choisit la cible (Breeze de Kroa) ne propose plus de la désigner.' },
+      { kind: 'fix', scope: 'Speed tuning', text: 'Su, Claire, Bayek, Brandia, Anduril, Craka et Bailey ne donnent plus de barre à un allié ; Ella compte aussi la sienne.' },
     ],
   },
   {

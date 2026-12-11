@@ -129,6 +129,42 @@ aide tout autant à passer devant lui. D'où `EffetSort`
   Même règle pour le buff de vitesse et pour le **comptage des buffs d'équipe**
   (`buffsEquipe`, qui nourrit l'estimation des passifs à cumuls) : un effet
   **bénéfique** de zone va sur les alliés, que le lanceur en profite ou non.
+- ⚠️ **« Ni `aoe` ni `surSoi` » ment parfois** : SWARFARM range ainsi des gains
+  de barre que la prose ne donne **pas** à un allié. Le sort portait alors un
+  « sur : … », et l'analyse le lançait d'office pour donner à l'allié le plus en
+  retard une barre que le jeu ne lui donne pas (jusqu'à +100 % pour *Delicate
+  Whip*). `ATB_ALLIE_A_TORT_CONNUS` ([speedTuneKit.ts](src/lib/speedTuneKit.ts))
+  les rattrape **par identifiant de compétence** — une table d'exceptions aux
+  données, pas une liste blanche : la règle reste les drapeaux — après lecture
+  de la prose de toutes les compétences rangées « sur un allié » :
+
+  | Compétence | Monstres | La prose dit | Lu |
+  |---|---|---|---|
+  | *Aura of Dawn* (9707) | Brandia | « **your** Attack Bar increases by 10% per harmful effect granted on the enemy » | `atbSoi` 10 |
+  | *Thunder Smash* (2703) | Anduril | « On Critical Hit, this attack will increase **your** Attack Bar by 30% » | `atbSoi` 30 |
+  | *Shatter* (9016) | Craka | « **Your** Attack Bar will increase by 15% each when the attack lands as a Critical Hit » | `atbSoi` 15 |
+  | *Wise Owl Soul* (15414, 15434) | Ella | « increases **your and the target's** Attack Bar by 50% each » | `atbAllie` 50 **et** `atbSoi` 50 |
+  | *Delicate Whip* (6911) | Su | « increases **your** Attack Bar by the proportion of the enemy's HP lost by this attack » | rien |
+  | *Jet Attack* (15912) | Claire | « increases your Attack Bar by 50% and additionally increases **your** Attack Bar by up to 50% in proportion to the enemy's HP lost » | `atbSoi` 50, pas le surplus |
+  | *Elite Ambusher* (17306, 17309) | Bayek (eau, lumière) | « **Your** Attack Bar increases by the enemy's Attack Bar decreased » | rien pour son camp |
+  | *Lightning Flash* (12714) | Bailey | « **Chakram Dancer's** Attack Bar will increase by 20% each … while they attack together » | `atbSoi` 10, rien pour un allié |
+
+  Trois cas. La barre est celle du **lanceur**, et la fiche des autres éléments
+  de la famille le marque bien (`surSoi`) : le sort compte alors **comme eux**
+  (*Aura of Dawn* d'Elenoa, *Shatter* des autres Hell Lady, les quatre autres
+  *Smash* des Inferno). Le lanceur reçoit **en plus** de l'allié visé (*Wise Owl
+  Soul*, dont la fiche n'a qu'un effet). Ou il n'y a **rien à compter** : la
+  valeur dépend du combat (PV perdus, barre retirée à l'adverse — zéro, comme
+  tout gain qui attend quelque chose de l'adverse), ou l'allié n'est pas au
+  choix (*Lightning Flash*).
+  ⚠️ *Concentrated Attack* (Moria : « the ally's Attack Bar will be recovered by
+  30% », l'allié qui attaque avec elle) n'est **pas** dans la table : la prose
+  ne dit pas qui le jeu fait attaquer, la cible reste à désigner
+  ([question ouverte](../../05-feuille-de-route/questions-ouvertes.md)).
+  Un test balaie le corpus et échoue si un sort lu « sur un allié » n'a aucune
+  phrase de remplissage qui parle d'un allié ou d'une cible, ou si « your and
+  the target's » ne donne rien au lanceur (`testSpeedTuneAllieATort`) : un
+  **signal** pour lire la prose à la main, pas une règle de calcul.
 - ⚠️ **La cible se DÉSIGNE** (`ciblesAllie`) quand le sort laisse viser — « increases
   the Attack Bar of **the target ally** », le S3 de Sapsaree. La barre la plus
   basse n'est qu'un **défaut raisonnable**, pas une règle du jeu : l'ordre des
