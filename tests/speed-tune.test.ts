@@ -4576,3 +4576,115 @@ export function testSpeedTuneCibleDuJeu() {
     ok(gold.cibleIndecise, 'contrôle : Gold Please! sans cible désignée reste indécis');
   }
 }
+
+// ⚠️ **SWARFARM range parfois « sur un allié » un gain de barre qui n'en est pas
+// un** (`aoe=false, surSoi=false`) : la prose parle de la barre du lanceur
+// (« your Attack Bar »), d'un allié que le sort impose, ou du lanceur EN PLUS de
+// l'allié visé. Curé par identifiant (`ATB_ALLIE_A_TORT_CONNUS`) : sans la
+// table, l'analyse lançait ces sorts pour donner à un allié une barre que le jeu
+// ne lui donne pas.
+export function testSpeedTuneAllieATort() {
+  titre('speed tuning · gains de barre rangés à tort « sur un allié »');
+  const fiche = (id: number): DetailMonstre => JSON.parse(readFileSync('public/data/skills/' + id + '.json', 'utf8'));
+  const sortDe = (id: number, nom: string) => sortsVitesse(fiche(id)).find((s) => s.nom === nom)!;
+  const proseDe = (id: number, nom: string) => fiche(id).competences.find((c) => c.nom === nom)!.description ?? '';
+
+  // Kit : chaque entrée de la table sur sa VRAIE fiche — la phrase qui fait foi,
+  // puis ce que le kit en lit. Retirée de la table, la compétence redonne sa
+  // barre à un allié et sa ligne échoue.
+  const SOI_SELON_COMBAT = /increases your Attack Bar by the proportion of the enemy's HP lost/;
+  const SOI_RETIRE = /Your Attack Bar increases by the enemy's Attack Bar decreased/;
+  const SOI_AUSSI = /increases your and the target's Attack Bar by 50% each/;
+  const CURES: [number, string, RegExp, EffetSort, string][] = [
+    [18912, 'Aura of Dawn', /your Attack Bar increases by 10% per harmful effect/, { atbSoi: 10 }, 'Brandia : sa barre, pas celle d’un allié'],
+    [11713, 'Thunder Smash', /On Critical Hit, this attack will increase your Attack Bar by 30%/, { atbSoi: 30 }, 'Anduril : sa barre'],
+    [17915, 'Shatter', /Your Attack Bar will increase by 15% each/, { atbSoi: 15 }, 'Craka : sa barre'],
+    [25604, 'Wise Owl Soul', SOI_AUSSI, { atbAllie: 50, atbSoi: 50 }, 'Totemist de lumière : l’allié visé et le lanceur'],
+    [25614, 'Wise Owl Soul', SOI_AUSSI, { atbAllie: 50, atbSoi: 50 }, 'Ella : l’allié visé et le lanceur'],
+    [15511, 'Delicate Whip', SOI_SELON_COMBAT, {}, 'Su : sa barre, d’une valeur qui dépend du combat — rien de compté'],
+    [26112, 'Jet Attack', /additionally increases your Attack Bar by up to 50% in proportion to the enemy's HP lost/, { atbSoi: 50 }, 'Claire : ses +50 % sûrs restent, le surplus selon les PV n’est pas compté'],
+    [27511, 'Elite Ambusher', SOI_RETIRE, { atbEnnemi: 25 }, 'Bayek d’eau : sa barre, de ce que l’adverse a perdu — rien de compté'],
+    [27514, 'Elite Ambusher', SOI_RETIRE, { atbEnnemi: 25 }, 'Bayek de lumière : de même'],
+    [22014, 'Lightning Flash', /Chakram Dancer's Attack Bar will increase by 20% each/, { atbSoi: 10 }, 'Bailey : les +20 % sont pour la Chakram Dancer qui attaque avec lui, pas pour un allié au choix'],
+  ];
+  for (const [id, nom, phrase, attendu, quoi] of CURES) {
+    ok(phrase.test(proseDe(id, nom)), `${id} ${nom} : la prose dit à qui va la barre`);
+    egal(sortDe(id, nom).effet, attendu, `${id} ${nom} — ${quoi}`);
+  }
+  egal(sortDe(11703, 'Thunder Smash').effet, { atbSoi: 30 }, 'la forme non éveillée porte la même compétence');
+  ok(sortDe(15511, 'Delicate Whip').neutre, 'Delicate Whip ne fait plus rien pour la vitesse');
+  ok(cibleADesigner(sortDe(25614, 'Wise Owl Soul')), 'Wise Owl Soul : l’allié reste à désigner');
+  for (const [id, nom] of CURES.filter(([, nom]) => nom !== 'Wise Owl Soul')) {
+    ok(!cibleADesigner(sortDe(id, nom)), `${id} ${nom} : aucun allié à désigner`);
+  }
+
+  // « soi » : compté comme les autres éléments de la famille, dont la fiche
+  // marque bien `surSoi`. C'est ce qui fonde la valeur retenue.
+  egal(sortDe(18912, 'Aura of Dawn').effet, sortDe(18914, 'Aura of Dawn').effet, 'Aura of Dawn : Brandia comme Elenoa');
+  egal(sortDe(17915, 'Shatter').effet, sortDe(17912, 'Shatter').effet, 'Shatter : Craka comme Raki');
+  egal(sortDe(11713, 'Thunder Smash').effet, sortDe(11712, 'Fire Smash').effet, 'Thunder Smash : Anduril comme Tagaros (Fire Smash)');
+
+  // Les contrôles : un gain qui va bien à un allié reste à désigner.
+  egal(sortDe(12033, 'Concentrated Attack').effet, { atbAllie: 36 }, 'Concentrated Attack (Moria) — « the ally’s Attack Bar will be recovered » : la prose ne dit pas qui attaque avec elle, rien de changé');
+  for (const [id, nom] of [[12033, 'Concentrated Attack'], [29012, 'Gold Please!'], [29115, 'Horn of Fate']] as const) {
+    ok(cibleADesigner(sortDe(id, nom)), `${nom} : la cible se désigne toujours`);
+  }
+
+  // ⚠️ Garde pour le contenu À VENIR, un SIGNAL et pas une règle de calcul : un
+  // sort actif lu « sur un allié » dont aucune phrase de remplissage ne parle
+  // d'un allié ni d'une cible, ou dont la prose dit « your and the target's »
+  // sans que le lanceur reçoive, fait échouer ce bloc. Sa prose se lit alors à
+  // la main avant d'entrer dans la table.
+  {
+    const phrases = (t: string) => t.replace(/\s+/g, ' ').split(/(?<=\.)\s+/).filter(Boolean);
+    const sansAllie = (prose: string) => {
+      const remplissages = phrases(prose).filter((p) => /attack bar/i.test(p) && /increas|recover|fill|restor/i.test(p));
+      return remplissages.length > 0 && !remplissages.some((p) => /\b(ally|allies|target|targets)\b/i.test(p));
+    };
+    ok(sansAllie(proseDe(11713, 'Thunder Smash')) && sansAllie(proseDe(22014, 'Lightning Flash')), 'le signal relève une prose qui ne parle que de la barre du lanceur, ou d’un monstre nommé');
+    ok(!sansAllie(proseDe(29012, 'Gold Please!')) && !sansAllie(proseDe(29115, 'Horn of Fate')), '… pas un sort qui vise un allié, ni un sort qui lui rend son tour sans parler de barre');
+    const oublies: string[] = [];
+    let lus = 0;
+    for (const f of readdirSync('public/data/skills')) {
+      if (!f.endsWith('.json')) continue;
+      const detail: DetailMonstre = JSON.parse(readFileSync('public/data/skills/' + f, 'utf8'));
+      const sorts = sortsVitesse(detail);
+      for (const c of detail.competences) {
+        const sort = c.passif ? undefined : sorts.find((s) => s.nom === c.nom && s.slot === c.slot);
+        if (!sort?.effet.atbAllie) continue;
+        lus++;
+        const prose = c.description ?? '';
+        if (sansAllie(prose)) oublies.push(`${f} ${c.nom} : aucune phrase ne parle d’un allié`);
+        if (/your and the target's Attack Bar/i.test(prose) && !sort.effet.atbSoi) oublies.push(`${f} ${c.nom} : le lanceur reçoit aussi`);
+      }
+    }
+    egal(oublies, [], 'corpus : aucun gain de barre lu « sur un allié » que sa prose ne donne pas à un allié');
+    ok(lus >= 50, 'corpus : la garde a bien passé les sorts « sur un allié » au signal');
+  }
+
+  // Moteur, avec l'effet lu sur la vraie fiche : au 1ᵉʳ tour du lanceur, « bas »
+  // est l'allié à la barre la plus basse.
+  {
+    const m = (id: string, combat: number): TuneMonstre => ({ id, combat, camp: 'allie' });
+    const recoit = (sort: EffetSort) =>
+      simuler([{ ...m('lanceur', 300), sort }, m('bas', 100), m('haut', 240)], 6)
+        .lignes.filter((l) => Object.keys(l.effetAtb).length > 0)
+        .map((l) => [l.id, ...Object.values(l.effetAtb)]);
+    egal(recoit(sortDe(25614, 'Wise Owl Soul').effet), [['lanceur', 50], ['bas', 50]], 'Wise Owl Soul : +50 % à l’allié et +50 % à Ella');
+    egal(recoit(sortDe(11713, 'Thunder Smash').effet), [['lanceur', 30]], 'Thunder Smash : +30 % à Anduril, plus rien à un allié');
+    egal(recoit(sortDe(26112, 'Jet Attack').effet), [['lanceur', 50]], 'Jet Attack : +50 % à Claire, plus rien à un allié');
+    egal(recoit(sortDe(15511, 'Delicate Whip').effet), [], 'Delicate Whip : personne ne reçoit de barre');
+  }
+
+  // Analyse : le sort n'est plus lancé d'office pour une barre qu'il ne donne pas.
+  {
+    const corpus = JSON.parse(readFileSync('public/data/monsters.json', 'utf8')) as { monsters: Monster[] };
+    const monstres = new Map(corpus.monsters.map((x) => [x.com2usId, x]));
+    const retenu = (id: number) => {
+      const donnees: DonneesKit = { kits: new Map(), sorts: new Map([[id, sortsVitesse(fiche(id))]]), passifs: new Map() };
+      return sortRetenu({ id: 'x', monster: monstres.get(id)!, runeSpeed: 0 }, donnees)?.nom ?? null;
+    };
+    egal(retenu(15511), null, 'Su : l’analyse ne lance plus Delicate Whip (il passait pour +100 % à un allié)');
+    egal(retenu(25614), 'Wise Owl Soul', 'contrôle : Ella lance toujours Wise Owl Soul');
+  }
+}

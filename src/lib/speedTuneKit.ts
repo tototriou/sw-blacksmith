@@ -76,6 +76,44 @@ const CIBLE_DU_JEU_CONNUES = new Map<number, CibleDuJeu>([
   [17711, 'barreHaute'], // Launch Order, Lionel
 ]);
 
+// Remplissages de barre que SWARFARM range « sur un allié » (`aoe=false,
+// surSoi=false`) alors que la prose dit autre chose, par identifiant de
+// compétence. Sans cette table, le sort donnait à un allié — et l'analyse le
+// lançait pour ça — une barre que le jeu ne lui donne pas.
+// ⚠️ **Une exception aux données, pas une liste blanche** : la règle reste les
+// drapeaux ; la table ne retient que les fiches infidèles, relevées en lisant
+// la prose de toutes les compétences rangées « sur un allié ».
+//   - `soi` : la prose dit « your Attack Bar », et la fiche des autres
+//     éléments de la famille marque bien `surSoi`. Compté comme eux, sur le
+//     lanceur (Aura of Dawn d'Elenoa, Shatter des autres Hell Lady, les quatre
+//     autres Smash des Inferno).
+//   - `soiAussi` : « increases your and the target's Attack Bar by 50% each »
+//     (Wise Owl Soul) — l'allié visé ET le lanceur, la fiche n'a qu'un effet.
+//   - `aucun` : rien à compter pour un allié, ni d'office pour le lanceur.
+//     Soit c'est la barre du lanceur et sa valeur DÉPEND DU COMBAT (« by the
+//     proportion of the enemy's HP lost », « by the enemy's Attack Bar
+//     decreased », « up to 50% in proportion to… ») : zéro, comme tout gain
+//     qui attend quelque chose de l'adverse (voir `ATB_AU_CHOIX_CONNUS`). Soit
+//     l'allié n'est pas au choix (Lightning Flash : la Chakram Dancer qui
+//     attaque avec lui, sur coup critique). L'effet `surSoi` de la même
+//     compétence, lui, reste lu (les +50 % sûrs de Jet Attack).
+// ⚠️ Concentrated Attack (Moria : « the ally's Attack Bar will be recovered »,
+// l'allié qui attaque avec elle) n'y entre pas : la prose ne dit pas qui le
+// jeu fait attaquer, la cible reste à désigner.
+type AtbAllieATort = 'soi' | 'soiAussi' | 'aucun';
+const ATB_ALLIE_A_TORT_CONNUS = new Map<number, AtbAllieATort>([
+  [9707, 'soi'], // Aura of Dawn, Brandia : « your Attack Bar increases by 10% per harmful effect »
+  [2703, 'soi'], // Thunder Smash, Anduril : « On Critical Hit, … increase your Attack Bar by 30% »
+  [9016, 'soi'], // Shatter, Craka : « Your Attack Bar will increase by 15% each … Critical Hit »
+  [15414, 'soiAussi'], // Wise Owl Soul, Totemist de lumière
+  [15434, 'soiAussi'], // Wise Owl Soul, Ella
+  [6911, 'aucun'], // Delicate Whip, Su : sa barre, selon les PV perdus par l'adverse
+  [15912, 'aucun'], // Jet Attack, Claire : sa barre, jusqu'à +50 % selon les PV perdus
+  [17306, 'aucun'], // Elite Ambusher, Bayek d'eau : sa barre, de ce que l'adverse a perdu
+  [17309, 'aucun'], // Elite Ambusher, Bayek de lumière
+  [12714, 'aucun'], // Lightning Flash, Bailey : la Chakram Dancer qui attaque avec lui
+]);
+
 // Le ralenti du jeu vaut −30 % de vitesse, comme le buff en vaut +30 ; les
 // données SWARFARM ne donnent là encore que sa DURÉE en tours.
 export const RALENTI_SPD_JEU = 30;
@@ -356,6 +394,12 @@ function lireEffet(c: Competence): { effet: EffetSort; atbNiveau1: number; atbSk
         // Au choix : porté à part (`atbAuChoix`), il ne compte que pour la
         // valeur désignée.
         if (atbSousCondition || auChoixDe(c)) break;
+        // Fiche infidèle : l'effet est rangé « sur un allié » à tort (voir
+        // `ATB_ALLIE_A_TORT_CONNUS`). Ne vaut que pour cet effet-là, pas pour
+        // un effet de zone ou `surSoi` de la même compétence.
+        const aTort =
+          !atbDeZone(c, e) && !e.surSoi && c.com2usId != null ? ATB_ALLIE_A_TORT_CONNUS.get(c.com2usId) : undefined;
+        if (aTort === 'aucun') break;
         // ⚠️ Trois cibles bien différentes : tout le camp, UN allié (Breeze de
         // Kroa : celui dont la barre est la plus basse), ou soi-même.
         //
@@ -375,8 +419,11 @@ function lireEffet(c: Competence): { effet: EffetSort; atbNiveau1: number; atbSk
         const v = maxee(qEff, skillUp);
         atbNiveau1 = Math.max(atbNiveau1, qEff);
         if (atbDeZone(c, e)) effet.atbEquipe = Math.max(effet.atbEquipe ?? 0, v);
-        else if (e.surSoi) effet.atbSoi = Math.max(effet.atbSoi ?? 0, v);
-        else effet.atbAllie = Math.max(effet.atbAllie ?? 0, v);
+        else if (e.surSoi || aTort === 'soi') effet.atbSoi = Math.max(effet.atbSoi ?? 0, v);
+        else {
+          effet.atbAllie = Math.max(effet.atbAllie ?? 0, v);
+          if (aTort === 'soiAussi') effet.atbSoi = Math.max(effet.atbSoi ?? 0, v);
+        }
         chance = e.chance && e.chance > 0 && e.chance < 100 ? e.chance : chance;
         break;
       }
