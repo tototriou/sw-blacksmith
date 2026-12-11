@@ -1,13 +1,16 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Eye, EyeOff, Hash, LogOut, RefreshCw, Search, Star } from 'lucide-react';
+import { useEffect, useId, useMemo, useState } from 'react';
+import { ChevronRight, Eye, EyeOff, Hash, LogOut, RefreshCw, Search, Star } from 'lucide-react';
 import { useTraduction } from '../../hooks/useLangue';
 import type { UseDiscord } from '../../hooks/useDiscord';
 import {
-  basculerSalonFavori, basculerSalonMasque, basculerServeurMasque, reafficherTousLesSalons, useReglagesDiscord,
+  basculerCategorieMasquee, basculerSalonFavori, basculerSalonMasque, basculerServeurMasque, reafficherTousLesSalons, useReglagesDiscord,
 } from '../../hooks/useReglagesDiscord';
 import type { ServeurEcriture } from '../../lib/discordClient';
-import { estMasque, reunirSalons, salonsAffiches, type FiltreSalons, type PreferencesSalons, type ServeurRegle } from '../../lib/salonsDiscord';
-import { Bouton, BoutonIcone, Champ, Segmented } from '../../ui';
+import {
+  cleCategorie, cleServeur, estDeplie, estMasque, parCategorie, reunirSalons, salonsAffiches,
+  type FiltreSalons, type PreferencesSalons, type SalonRegle, type ServeurRegle,
+} from '../../lib/salonsDiscord';
+import { Bouton, BoutonIcone, Champ, Interrupteur, Segmented, ZoneCliquable } from '../../ui';
 import { ConnexionParCode } from '../siege/discord/DialoguesDiscord';
 
 // Paramètres › Discord (`#/parametres/discord`) : le compte Discord, puis les
@@ -50,7 +53,7 @@ export default function ParametresDiscord({ discord, ecritureDepart }: {
     () => reunirSalons(Array.isArray(ecriture) ? ecriture : [], discord.etat.sources?.serveurs ?? []),
     [ecriture, discord.etat.sources],
   );
-  const nMasques = reglages.masques.length + reglages.serveursMasques.length;
+  const nMasques = reglages.masques.length + reglages.serveursMasques.length + reglages.categoriesMasquees.length;
 
   return (
     <div className="flex flex-col gap-5" data-parametres-discord>
@@ -120,8 +123,14 @@ export function ListeSalons({ serveurs, reglages }: { serveurs: ServeurRegle[]; 
   const [filtre, setFiltre] = useState<FiltreSalons>('tous');
   const tous = serveurs.flatMap((g) => g.salons.map((c) => ({ g, c })));
   const nFavoris = tous.filter(({ c }) => reglages.favoris.includes(c.salonId)).length;
-  const nMasques = tous.filter(({ g, c }) => estMasque(reglages, g.serveurId, c.salonId)).length;
+  const nMasques = tous.filter(({ g, c }) => estMasque(reglages, g.serveurId, c.salonId, c.categorieId)).length;
   const affiches = salonsAffiches(serveurs, reglages, filtre, recherche);
+  // Ce que le membre a déplié ou replié à la main. Remis à zéro quand la
+  // recherche ou le filtre change : leurs résultats s'affichent dépliés.
+  const [choix, setChoix] = useState<Record<string, boolean>>({});
+  const contexte = { filtrant: recherche.trim() !== '' || filtre !== 'tous', nServeurs: serveurs.length };
+  const deplie = (cle: string) => estDeplie(choix, cle, contexte);
+  const basculer = (cle: string) => setChoix((c) => ({ ...c, [cle]: !estDeplie(c, cle, contexte) }));
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -131,7 +140,10 @@ export function ListeSalons({ serveurs, reglages }: { serveurs: ServeurRegle[]; 
           placeholder={t.recherche}
           aria-label={t.recherche}
           value={recherche}
-          onChange={(e) => setRecherche(e.target.value)}
+          onChange={(e) => {
+            setRecherche(e.target.value);
+            setChoix({});
+          }}
         />
         <Segmented<FiltreSalons>
           options={[
@@ -140,39 +152,155 @@ export function ListeSalons({ serveurs, reglages }: { serveurs: ServeurRegle[]; 
             { key: 'masques', label: `${t.filtres.masques} ${nMasques}` },
           ]}
           value={filtre}
-          onChange={setFiltre}
+          onChange={(f) => {
+            setFiltre(f);
+            setChoix({});
+          }}
         />
       </div>
       {affiches.length === 0 ? (
         <p className="py-6 text-center text-sm text-ink-dim">{t.aucun}</p>
       ) : (
-        affiches.map((g) => <CarteServeur key={g.serveurId} serveur={g} reglages={reglages} />)
+        affiches.map((g) => <CarteServeur key={g.serveurId} serveur={g} reglages={reglages} deplie={deplie} basculer={basculer} />)
       )}
     </div>
   );
 }
 
-function CarteServeur({ serveur, reglages }: { serveur: ServeurRegle; reglages: PreferencesSalons }) {
+// La flèche d'un accordéon : à droite replié, vers le bas déplié.
+function Fleche({ deplie, taille }: { deplie: boolean; taille: number }) {
+  return <ChevronRight size={taille} aria-hidden className={`flex-none text-ink-dimmer transition-transform ${deplie ? 'rotate-90' : ''}`} />;
+}
+
+// Un serveur, en accordéon : l'en-tête (flèche, nom, nombre de salons) déplie
+// ses salons. ⚠️ L'en-tête ne bouge pas : ce qui s'ouvre pousse vers le BAS
+// (docs/03-developpeur/interface/design/mouvement-et-gestes.md). Replié, rien
+// n'est rendu en dessous.
+function CarteServeur({ serveur, reglages, deplie, basculer }: {
+  serveur: ServeurRegle;
+  reglages: PreferencesSalons;
+  deplie: (cle: string) => boolean;
+  basculer: (cle: string) => void;
+}) {
   const t = useTraduction().parametres.discord;
   const serveurMasque = reglages.serveursMasques.includes(serveur.serveurId);
+  const cle = cleServeur(serveur.serveurId);
+  const ouvert = deplie(cle);
+  const idCorps = useId();
   return (
-    <section className="rounded-xl border border-border bg-panel" data-serveur={serveur.serveurId}>
-      <header className="flex items-center gap-3 border-b border-border/60 px-4 py-2">
-        <span className={`min-w-0 flex-1 truncate text-sm font-semibold ${serveurMasque ? 'text-ink-dim' : 'text-ink'}`}>{serveur.nom}</span>
-        <Bouton
-          taille="sm"
-          fond="vide"
-          trait="aucun"
-          icone={serveurMasque ? <Eye size={12} /> : <EyeOff size={12} />}
-          libelle={serveurMasque ? t.afficherServeur : t.masquerServeur}
-          onClick={() => basculerServeurMasque(serveur.serveurId)}
+    <section className="rounded-xl border border-border bg-panel" data-serveur={serveur.serveurId} data-deplie={ouvert || undefined}>
+      <header className="flex items-center gap-2 py-1 pl-1 pr-3">
+        <ZoneCliquable
+          onClick={() => basculer(cle)}
+          aria-expanded={ouvert}
+          aria-controls={idCorps}
+          className="flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 hoverable:bg-ink/5 lg:min-h-9"
+          data-depli-serveur={serveur.serveurId}
+        >
+          <Fleche deplie={ouvert} taille={14} />
+          <span className={`min-w-0 truncate text-sm font-semibold ${serveurMasque ? 'text-ink-dim' : 'text-ink'}`}>{serveur.nom}</span>
+          <span className="flex-none text-micro text-ink-dim">{t.nSalons(serveur.salons.length)}</span>
+        </ZoneCliquable>
+        {/* ⚠️ Un INTERRUPTEUR, pas un bouton « Masquer » : l'état du serveur
+            (proposé ou non) se lit d'un coup d'œil, sans lire de libellé. Hors
+            de l'en-tête cliquable : un contrôle dans un bouton est invalide. */}
+        <Interrupteur
+          actif={!serveurMasque}
+          onChange={() => basculerServeurMasque(serveur.serveurId)}
+          aria-label={t.proposerServeur(serveur.nom)}
+          title={t.proposerServeur(serveur.nom)}
+          data-interrupteur-serveur={serveur.serveurId}
         />
       </header>
-      {serveurMasque && <p className="border-b border-border/60 px-4 py-2 text-micro text-ink-dim">{t.serveurMasque}</p>}
+      {serveurMasque && <p className="border-t border-border/60 px-4 py-2 text-micro text-ink-dim">{t.serveurMasque}</p>}
+      {ouvert && (
+        <div id={idCorps}>
+          {parCategorie(serveur.salons, reglages.favoris).map((g) => (
+            <div key={g.categorieId ?? g.categorie ?? ''} className="border-t border-border/60" data-categorie={g.categorie ?? undefined}>
+              {/* Les salons sans catégorie n'ont pas d'intitulé ni d'accordéon,
+                  comme dans Discord : ils sont toujours là, en tête. */}
+              {g.categorie === null ? (
+                <ListeSalonsCategorie salons={g.salons} serveurId={serveur.serveurId} masqueAuDessus={serveurMasque} reglages={reglages} />
+              ) : (
+                <Categorie
+                  nom={g.categorie}
+                  categorieId={g.categorieId}
+                  salons={g.salons}
+                  serveurId={serveur.serveurId}
+                  serveurMasque={serveurMasque}
+                  reglages={reglages}
+                  deplie={deplie}
+                  basculer={basculer}
+                />
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+// Une catégorie, en accordéon : son nom en capitales comme dans Discord, et
+// l'œil qui la masque — hors de la zone qui déplie. ⚠️ Masquée par son
+// IDENTIFIANT : sans lui (service plus ancien), l'œil reste désactivé.
+function Categorie({ nom, categorieId, salons, serveurId, serveurMasque, reglages, deplie, basculer }: {
+  nom: string;
+  categorieId: string | null;
+  salons: SalonRegle[];
+  serveurId: string;
+  serveurMasque: boolean;
+  reglages: PreferencesSalons;
+  deplie: (cle: string) => boolean;
+  basculer: (cle: string) => void;
+}) {
+  const t = useTraduction().parametres.discord;
+  const cle = cleCategorie(serveurId, categorieId ?? nom);
+  const ouverte = deplie(cle);
+  const idCorps = useId();
+  const masquee = categorieId !== null && reglages.categoriesMasquees.includes(categorieId);
+  return (
+    <>
+      <div className="flex items-center gap-1 pr-2" data-categorie-masquee={masquee || undefined}>
+        <ZoneCliquable
+          onClick={() => basculer(cle)}
+          aria-expanded={ouverte}
+          aria-controls={idCorps}
+          className="flex min-h-10 min-w-0 flex-1 items-center gap-1.5 px-3 hoverable:bg-ink/5 lg:min-h-8"
+          data-depli-categorie={nom}
+        >
+          <Fleche deplie={ouverte} taille={12} />
+          <span className={`label min-w-0 truncate ${masquee || serveurMasque ? 'opacity-50' : ''}`}>{nom}</span>
+          <span className="flex-none text-micro tabular-nums text-ink-dim">{salons.length}</span>
+          {masquee && <span className="ml-auto flex-none text-micro text-ink-dim">{t.masquee}</span>}
+        </ZoneCliquable>
+        <BoutonIcone
+          icone={masquee ? <Eye size={14} /> : <EyeOff size={14} />}
+          libelle={masquee ? t.afficherCategorie(nom) : t.masquerCategorie(nom)}
+          aria-pressed={masquee}
+          disabled={serveurMasque || categorieId === null}
+          onClick={() => categorieId !== null && basculerCategorieMasquee(categorieId)}
+          data-masquer-categorie={nom}
+        />
+      </div>
+      {ouverte && (
+        <div id={idCorps} className="border-t border-border/60">
+          <ListeSalonsCategorie salons={salons} serveurId={serveurId} masqueAuDessus={serveurMasque || masquee} reglages={reglages} />
+        </div>
+      )}
+    </>
+  );
+}
+
+// `masqueAuDessus` : le serveur ou la catégorie est masqué, et ses salons avec
+// lui — leur œil est alors désactivé.
+function ListeSalonsCategorie({ salons, serveurId, masqueAuDessus, reglages }: { salons: SalonRegle[]; serveurId: string; masqueAuDessus: boolean; reglages: PreferencesSalons }) {
+  const t = useTraduction().parametres.discord;
+  return (
       <ul className="divide-y divide-border/60">
-        {serveur.salons.map((c) => {
+        {salons.map((c) => {
           const favori = reglages.favoris.includes(c.salonId);
-          const masque = estMasque(reglages, serveur.serveurId, c.salonId);
+          const masque = estMasque(reglages, serveurId, c.salonId, c.categorieId);
           return (
             <li key={c.salonId} className="flex items-center gap-2 px-2 py-1" data-salon={c.salonId} data-masque={masque || undefined}>
               <BoutonIcone
@@ -191,13 +319,12 @@ function CarteServeur({ serveur, reglages }: { serveur: ServeurRegle; reglages: 
                 icone={reglages.masques.includes(c.salonId) ? <Eye size={14} /> : <EyeOff size={14} />}
                 libelle={reglages.masques.includes(c.salonId) ? t.afficher(c.nom) : t.masquer(c.nom)}
                 aria-pressed={reglages.masques.includes(c.salonId)}
-                disabled={serveurMasque}
+                disabled={masqueAuDessus}
                 onClick={() => basculerSalonMasque(c.salonId)}
               />
             </li>
           );
         })}
       </ul>
-    </section>
   );
 }

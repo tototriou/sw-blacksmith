@@ -13,6 +13,7 @@ import { droitsMiseEnForme, droitsServeur, droitsSurSalon, estAdministrateur, re
 import type { Monster } from '../../../src/types';
 import type { Emojis } from '../speedtune/emojis';
 import { encadresCompteRendu, lireCompteRendu } from './compteRendu';
+import { categorieDe, ordreDuServeur } from './categories';
 import { candidats, descriptionPublication, lireVersion, messagePublication, nomDeFichier, nomDuMembre, preparerPublication, sourceDuSalon, TAILLE_MAX, type MessageDiscord } from './recoSalon';
 import { entreesSieges, lireNomFichierSiege, meilleursSieges, messageSiege, nomFichierSiege, PAGES_MAX, PREFIXE_SALON_SIEGES, type EntreeSiege } from './siegeSalon';
 import { comparerCompletude, completude, lireFichierSiege, TAILLE_MAX_SIEGE, type FichierSiege } from '../../../src/lib/siegePublie';
@@ -76,7 +77,7 @@ export interface Dependances {
 interface MembreDiscord { roles: string[]; nick?: string | null; user?: { id: string; username: string; global_name?: string | null } }
 interface ServeurDiscord { id: string; name: string; icon: string | null; owner_id: string; roles: Role[]; preferred_locale?: string }
 interface ServeurMembre { id: string; name: string; icon: string | null; owner?: boolean }
-interface SalonBrut { id: string; guild_id?: string; name: string; type: number; position?: number; permission_overwrites?: Exception[] }
+interface SalonBrut { id: string; guild_id?: string; name: string; type: number; position?: number; parent_id?: string | null; permission_overwrites?: Exception[] }
 
 export interface Version { messageId: string; date: string; texte: string }
 export interface VersionLue { messageId: string; date: string; reco: RecoPayload | null }
@@ -471,10 +472,13 @@ export function creerRouteur(d: Dependances) {
       const serveurs = await Promise.all(siens.filter((g) => duBot.has(g.id)).map(async (g) => {
         const [s, salonsBruts, m] = await Promise.all([serveur(g.id), salonsDuServeur(url.origin, g.id), membre(g.id, session.utilisateur.id)]);
         if (!m) return null;
-        const salons = salonsBruts.filter(SORTES[sorte]).flatMap((brut) => {
+        // Dans l'ordre du serveur, chacun avec sa catégorie (`null` hors catégorie).
+        const salons = ordreDuServeur(salonsBruts, salonsBruts.filter(SORTES[sorte])).flatMap((brut) => {
           const salon: Salon = { ...brut, guild_id: g.id };
           const r = droits(s, salon, m, session.utilisateur.id, botId);
-          return r.bot.lire && r.utilisateur.lire ? [{ id: salon.id, nom: salon.name, ecrire: r.utilisateur.ecrire && r.bot.joindre }] : [];
+          return r.bot.lire && r.utilisateur.lire
+            ? [{ id: salon.id, nom: salon.name, ...categorieDe(salonsBruts, brut), ecrire: r.utilisateur.ecrire && r.bot.joindre }]
+            : [];
         });
         const botAdmin = estAdministrateur(droitsServeur(g.id, null, s.serveur.roles, { roles: s.bot.roles, userId: botId }));
         return salons.length ? { id: g.id, nom: g.name, icone: g.icon, botAdmin, salons } : null;
@@ -484,7 +488,7 @@ export function creerRouteur(d: Dependances) {
 
     // Les serveurs communs, et dans chacun les salons de texte où le membre ET le
     // bot peuvent écrire, le bot en intégrant des liens (son encadré) : là où un
-    // compte rendu de siège peut partir. Dans l'ordre du serveur.
+    // compte rendu de siège peut partir. Dans l'ordre du serveur, avec leur catégorie.
     async function salonsEcriture() {
       const [siens, duBot, botId] = await Promise.all([
         discord.membre<ServeurMembre[]>(session.acces, '/users/@me/guilds'),
@@ -494,12 +498,10 @@ export function creerRouteur(d: Dependances) {
       const serveurs = await Promise.all(siens.filter((g) => duBot.has(g.id)).map(async (g) => {
         const [s, salonsBruts, m] = await Promise.all([serveur(g.id), salonsDuServeur(url.origin, g.id), membre(g.id, session.utilisateur.id)]);
         if (!m) return null;
-        const salons = salonsBruts
-          .filter(estSalonDeTexte)
-          .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
+        const salons = ordreDuServeur(salonsBruts, salonsBruts.filter(estSalonDeTexte))
           .flatMap((brut) => {
             const r = droits(s, { ...brut, guild_id: g.id }, m, session.utilisateur.id, botId);
-            return r.utilisateur.ecrire && r.bot.ecrire && r.botForme.integrer ? [{ id: brut.id, nom: brut.name }] : [];
+            return r.utilisateur.ecrire && r.bot.ecrire && r.botForme.integrer ? [{ id: brut.id, nom: brut.name, ...categorieDe(salonsBruts, brut) }] : [];
           });
         return salons.length ? { id: g.id, nom: g.name, icone: g.icon, salons } : null;
       }));

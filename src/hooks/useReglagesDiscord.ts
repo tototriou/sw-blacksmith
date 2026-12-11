@@ -12,9 +12,9 @@ import { basculer, lireListe, type PreferencesSalons } from '../lib/salonsDiscor
 //   (docs/04-decisions/adr/local-par-defaut.md). La session elle-même vit dans
 //   un cookie que la page ne lit pas : ce réglage dit seulement qu'il vaut la
 //   peine de la demander.
-// - Les salons favoris, affichés en tête de leur serveur et choisis d'office
-//   quand on publie, et les salons et serveurs masqués des listes de
-//   publication (docs/02-app/transverse/feat-navigation/parametres-discord.md).
+// - Les salons favoris, affichés en tête de leur catégorie et choisis d'office
+//   quand on publie, et les salons, catégories et serveurs masqués des listes
+//   de publication (docs/02-app/transverse/feat-navigation/parametres-discord.md).
 //
 // Store externe : un second écran monté (écran partagé) suit en direct.
 
@@ -50,13 +50,16 @@ function ecrire(cle: string, valeur: string | null) {
   }
 }
 
-// Les masqués : `{ salons, serveurs }`, sous une seule clé.
-export function lireMasques(brut: string | null): Pick<PreferencesSalons, 'masques' | 'serveursMasques'> {
+// Les masqués : `{ salons, serveurs, categories }`, sous une seule clé ; une
+// valeur écrite avant les catégories se lit sans elles.
+type Masques = Pick<PreferencesSalons, 'masques' | 'serveursMasques' | 'categoriesMasquees'>;
+
+export function lireMasques(brut: string | null): Masques {
   try {
-    const v = JSON.parse(brut ?? '{}') as { salons?: unknown; serveurs?: unknown } | null;
-    return { masques: lireListe(v?.salons), serveursMasques: lireListe(v?.serveurs) };
+    const v = JSON.parse(brut ?? '{}') as { salons?: unknown; serveurs?: unknown; categories?: unknown } | null;
+    return { masques: lireListe(v?.salons), serveursMasques: lireListe(v?.serveurs), categoriesMasquees: lireListe(v?.categories) };
   } catch {
-    return { masques: [], serveursMasques: [] };
+    return { masques: [], serveursMasques: [], categoriesMasquees: [] };
   }
 }
 
@@ -82,7 +85,7 @@ export function basculerSalonFavori(salonId: string) {
 }
 
 function ecrireMasques() {
-  ecrire(CLE_DISCORD_MASQUES, JSON.stringify({ salons: courant.masques, serveurs: courant.serveursMasques }));
+  ecrire(CLE_DISCORD_MASQUES, JSON.stringify({ salons: courant.masques, serveurs: courant.serveursMasques, categories: courant.categoriesMasquees }));
   prevenir();
 }
 
@@ -96,9 +99,14 @@ export function basculerServeurMasque(serveurId: string) {
   ecrireMasques();
 }
 
-// « Tout réafficher » : les salons et serveurs masqués, d'un geste.
+export function basculerCategorieMasquee(categorieId: string) {
+  courant = { ...courant, categoriesMasquees: basculer(courant.categoriesMasquees, categorieId) };
+  ecrireMasques();
+}
+
+// « Tout réafficher » : les salons, catégories et serveurs masqués, d'un geste.
 export function reafficherTousLesSalons() {
-  courant = { ...courant, masques: [], serveursMasques: [] };
+  courant = { ...courant, masques: [], serveursMasques: [], categoriesMasquees: [] };
   ecrireMasques();
 }
 

@@ -10,6 +10,7 @@ Fichiers :
 - [api/discord.mjs](../../../../api/discord.mjs) — la fonction Vercel ; elle charge le service empaqueté.
 - [api/_source/discord.ts](../../../../api/_source/discord.ts) — le point d'entrée : variables d'environnement, routeur créé une fois par instance.
 - [routeur.ts](../../../../api/_source/service/routeur.ts) — les routes.
+- [categories.ts](../../../../api/_source/service/categories.ts) — la catégorie d'un salon et l'ordre du serveur (calcul pur).
 - [droits.ts](../../../../api/_source/service/droits.ts) — les droits d'un membre sur un salon (calcul pur).
 - [recoSalon.ts](../../../../api/_source/service/recoSalon.ts) — la version courante d'un salon et le fichier publié (calcul pur).
 - [session.ts](../../../../api/_source/service/session.ts) — cookie chiffré, signature des lectures internes.
@@ -33,11 +34,21 @@ code (`erreur`), que la page traduit.
 | `POST bureau-echange` | Corps `{ code, secret }` : le code collé dans l'application de bureau, et le secret dont le défi est l'empreinte. Rend `{ session, utilisateur }` — la session scellée, que l'app garde ; 400 si le code est illisible, a plus de 10 minutes, ou si le secret ne correspond pas. |
 | `GET session` | `{ connecte, utilisateur }` ; 401 sans session valide. |
 | `POST deconnexion` | Révoque chez Discord les **deux** jetons (accès et renouvellement) et efface le cookie (204) : la session est sans état, une copie volée du cookie ne vaut plus rien une fois ses jetons révoqués. |
-| `GET sources` | Les serveurs communs au membre et au bot, et dans chacun les salons `blacksmith-reco…` que le bot et le membre peuvent lire, avec le droit de publier (`ecrire`) ; `botAdmin` signale un bot administrateur, sans bloquer. Un serveur sans tel salon n'est pas renvoyé. |
+| `GET sources` | Les serveurs communs au membre et au bot, et dans chacun les salons `blacksmith-reco…` que le bot et le membre peuvent lire, dans l'ordre du serveur, avec le droit de publier (`ecrire`) et leur `categorie` ; `botAdmin` signale un bot administrateur, sans bloquer. Un serveur sans tel salon n'est pas renvoyé. |
 | `GET tout` | La lecture d'ouverture de la page, en une requête : les sources, puis `versions`, la version courante de chaque salon lisible. Le serveur, le bot et le membre n'y sont lus qu'une fois. |
 | `GET salon?id=` | La version courante du salon (`messageId`, `date`, `reco`, ou `null` si le salon n'a jamais été publié) et `ecrire`. 403 si le membre ou le bot ne le lit pas, ou si ce n'est pas un salon de recommandations. |
 | `POST publier` | Corps `{ salon, base, contenu }` : `base` est la version sur laquelle le membre a travaillé (`null` s'il n'en connaissait aucune), `contenu` le fichier JSON d'une recommandation. Voir « Publier ». |
-| `GET salons-ecriture` | Pour le compte rendu de siège : les serveurs communs au membre et au bot, et dans chacun les salons de **texte** (texte, annonces), dans l'ordre du serveur, où le membre écrit et où le bot écrit et intègre des liens — sans préfixe de nom. Voir « Compte rendu de siège ». |
+| `GET salons-ecriture` | Pour le compte rendu de siège : les serveurs communs au membre et au bot, et dans chacun les salons de **texte** (texte, annonces), dans l'ordre du serveur, avec leur `categorie`, où le membre écrit et où le bot écrit et intègre des liens — sans préfixe de nom. Voir « Compte rendu de siège ». |
+
+⚠️ **L'ordre du serveur et la catégorie** ([categories.ts](../../../../api/_source/service/categories.ts)) :
+`categorie` est le nom de la catégorie Discord du salon (un « salon » de type 4,
+désigné par son `parent_id`) et `categorieId` son identifiant — par lequel le
+membre masque une catégorie, même renommée —, tous deux `null` hors catégorie. La `position` d'un salon ne
+vaut qu'à l'intérieur de sa catégorie : l'ordre est donc celui qu'affiche
+Discord — les salons sans catégorie d'abord, puis chaque catégorie à sa
+position, et dedans chaque salon à la sienne. Les deux champs sont facultatifs
+pour la page : une application de bureau plus récente que le service les lit
+absents, et range alors tout hors catégorie.
 | `POST compte-rendu` | Corps `{ salon, compteRendu }` : le bot poste le compte rendu de siège d'un membre. Voir « Compte rendu de siège ». |
 | `GET sieges` | Les salons `blacksmith-siege…` que le bot et le membre peuvent lire (avec `ecrire`), et dans chacun l'index de ses sièges : le plus complet de chaque match. Voir « Sièges ». |
 | `GET siege?salon=&message=` | Le fichier d'un siège, relu par le validateur ; 403 sans droit de lire, 404 si le message n'est pas un siège du bot. |
