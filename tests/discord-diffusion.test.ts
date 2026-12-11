@@ -5,7 +5,7 @@
 import { fichiersDiffuses, FICHIERS_MAX, type FichierDiffuse } from '../api/_source/service/diffusionSalon';
 import { HISTORIQUE, VOIR_LE_SALON } from '../api/_source/service/droits';
 import type { MessageDiscord } from '../api/_source/service/recoSalon';
-import { creerRouteur } from '../api/_source/service/routeur';
+import { creerRouteur, lireSalonsDiffusion, type Environnement } from '../api/_source/service/routeur';
 import { COOKIE_SESSION, sceller, type Cle, type Session } from '../api/_source/service/session';
 import { fr } from '../src/i18n/fr';
 import { bits, CDN, deposer, monde, S, simulateur, type Monde } from './discord-simule';
@@ -66,13 +66,16 @@ function mondeDiffusion(): Monde {
   return w;
 }
 
+// Les salons que ce déploiement sert : celui de l'essai, un inconnu de Discord, et les deux de la fin.
+const ENV: Environnement = { clientId: 'client', clientSecret: 'secret', jetonBot: 'bot', cle: CLE, salonsDiffusion: lireSalonsDiffusion(`${SALON},9999,1008,1009`) };
+
 type Reponse = { serveurId: string; salonId: string; nom: string; fichiers: FichierDiffuse[] };
 
 export async function testDiscordDiffusionRoute() {
   titre('Service Discord — diffusion : le salon, pour qui peut le lire');
   const w = mondeDiffusion();
   let heure = 1_000_000;
-  const r = creerRouteur({ env: { clientId: 'client', clientSecret: 'secret', jetonBot: 'bot', cle: CLE }, recuperer: simulateur(w), maintenant: () => heure, attendre: async () => {}, t: fr, lectureEnCache: false });
+  const r = creerRouteur({ env: ENV, recuperer: simulateur(w), maintenant: () => heure, attendre: async () => {}, t: fr, lectureEnCache: false });
   const lire = async (salon = SALON, u: string | null = 'U') => r.traiter(await requete(salon, u));
 
   const vide = await lire();
@@ -105,12 +108,28 @@ export async function testDiscordDiffusionRoute() {
   // Le bot hors du salon : rien n'est lu pour le membre.
   const sansBot = mondeDiffusion();
   sansBot.salons[sansBot.salons.length - 1].permission_overwrites!.pop();
-  const r2 = creerRouteur({ env: { clientId: 'client', clientSecret: 'secret', jetonBot: 'bot', cle: CLE }, recuperer: simulateur(sansBot), maintenant: () => heure, attendre: async () => {}, t: fr, lectureEnCache: false });
+  const r2 = creerRouteur({ env: ENV, recuperer: simulateur(sansBot), maintenant: () => heure, attendre: async () => {}, t: fr, lectureEnCache: false });
   egal((await r2.traiter(await requete(SALON))).status, 403, 'un salon que le bot ne lit pas : refusé');
+
+  // Hors de la liste du déploiement, la route n'existe pas : le bot n'appelle pas Discord pour ce salon.
+  const horsListe = mondeDiffusion();
+  horsListe.salons.push({ id: '2001', name: 'ailleurs', type: 0 });
+  const r4 = creerRouteur({ env: ENV, recuperer: simulateur(horsListe), maintenant: () => heure, attendre: async () => {}, t: fr, lectureEnCache: false });
+  const ailleurs = await r4.traiter(await requete('2001'));
+  egal([ailleurs.status, await ailleurs.json()], [404, { erreur: 'salon' }], 'un salon lisible mais hors de la liste : pas servi, et ce n’est pas un refus du membre');
+  egal(horsListe.appels.filter((a) => a.includes('2001')), [], 'aucun appel à Discord pour un salon hors de la liste');
+  egal((await r4.traiter(await requete('2001', null))).status, 401, 'sans session, la liste ne dit rien : non connecté');
+  const sansListe = creerRouteur({ env: { ...ENV, salonsDiffusion: undefined }, recuperer: simulateur(mondeDiffusion()), maintenant: () => heure, attendre: async () => {}, t: fr, lectureEnCache: false });
+  egal((await sansListe.traiter(await requete(SALON))).status, 404, 'sans la variable, aucun salon n’est servi');
+  egal(
+    [[...lireSalonsDiffusion(' 1007, 1008\n1009 ,,')], [...lireSalonsDiffusion('1007,../1008,abc,123456789012345678901')], [...lireSalonsDiffusion(undefined)], [...lireSalonsDiffusion('')]],
+    [['1007', '1008', '1009'], ['1007'], [], []],
+    'la variable : des identifiants séparés par des virgules ou des espaces, le reste ignoré ; absente ou vide, aucun salon',
+  );
 
   // Un salon d'annonces convient ; un salon vocal, non.
   const autres = mondeDiffusion();
   autres.salons.push({ id: '1008', name: 'annonces', type: 5 }, { id: '1009', name: 'vocal', type: 2 });
-  const r3 = creerRouteur({ env: { clientId: 'client', clientSecret: 'secret', jetonBot: 'bot', cle: CLE }, recuperer: simulateur(autres), maintenant: () => heure, attendre: async () => {}, t: fr, lectureEnCache: false });
+  const r3 = creerRouteur({ env: ENV, recuperer: simulateur(autres), maintenant: () => heure, attendre: async () => {}, t: fr, lectureEnCache: false });
   egal([(await r3.traiter(await requete('1008'))).status, (await r3.traiter(await requete('1009'))).status], [200, 403], 'un salon d’annonces : lu ; un salon qui n’est pas de texte : refusé');
 }

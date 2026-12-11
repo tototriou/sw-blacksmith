@@ -43,7 +43,7 @@ code (`erreur`), que la page traduit.
 | `GET sieges` | Les salons `blacksmith-siege…` que le bot et le membre peuvent lire (avec `ecrire`), et dans chacun l'index de ses sièges : le plus complet de chaque match. Voir « Sièges ». |
 | `GET siege?salon=&message=` | Le fichier d'un siège, relu par le validateur ; 403 sans droit de lire, 404 si le message n'est pas un siège du bot. |
 | `POST publier-siege` | Corps `{ salon, fichier }` : le bot poste le siège s'il est plus complet que celui du salon, et supprime l'ancien. Voir « Sièges ». |
-| `GET diffusion?salon=` | Les fichiers d'un salon de texte que le membre et le bot peuvent lire : `{ serveurId, salonId, nom, fichiers }`. 403 `{ acces: false }` sinon. Voir « Diffusion ». |
+| `GET diffusion?salon=` | Les fichiers d'un salon de diffusion que le membre et le bot peuvent lire : `{ serveurId, salonId, nom, fichiers }`. 403 `{ acces: false }` sinon ; 404 pour un salon hors de `SALONS_DIFFUSION`. Voir « Diffusion ». |
 | `GET brut?salon=&sig=` | Lecture interne d'un salon, signée, mise en cache par le CDN (voir « Cache »). |
 | `GET index-sieges?salon=&sig=`, `GET fichier-siege?salon=&message=&sig=` | Lectures internes de l'index et d'un fichier de siège, signées, mises en cache par le CDN (voir « Cache »). |
 | `GET salons-serveur?serveur=&sig=` | Lecture interne de la liste des salons d'un serveur, signée, mise en cache par le CDN (voir « Cache »). |
@@ -209,9 +209,14 @@ demande `diffusion?salon=<identifiant>` à son démarrage et y lit deux choses :
 encore accès au salon**, et **quel est le dernier fichier déposé**
 ([diffusionSalon.ts](../../../../api/_source/service/diffusionSalon.ts)).
 
-- **N'importe quel salon de texte** (texte, annonces), désigné par son identifiant : son nom est
-  libre. L'identifiant est fixé dans l'application, jamais découvert : un salon du même nom sur un
-  autre serveur ne répond pas à sa place.
+- **Un salon de texte** (texte, annonces), désigné par son identifiant : son nom est libre.
+  L'identifiant est fixé dans l'application, jamais découvert : un salon du même nom sur un autre
+  serveur ne répond pas à sa place.
+- ⚠️ **Seuls les salons de la variable `SALONS_DIFFUSION` sont servis** (`lireSalonsDiffusion` :
+  des identifiants séparés par des virgules ou des espaces). Sans cette liste, tout membre
+  connecté ferait lire au bot, sans cache, n'importe quel salon qu'il voit, sur le quota partagé
+  par toutes les guildes. Un salon hors liste, ou la variable absente : **404, avant tout appel à
+  Discord**. Pour l'application, la route n'existe alors pas, ce qui n'est pas un refus du membre.
 - **Les droits sont ceux de « Lire »**, pour le membre ET pour le bot, recalculés comme pour une
   recommandation. ⚠️ **Le 403 `{ acces: false }` est une réponse utile**, pas une panne :
   l'application y lit que le membre n'a pas, ou plus, le rôle qui ouvre le salon. Un rôle retiré
@@ -327,6 +332,9 @@ L'app n'a ni cookie ni origine web
   `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_BOT_TOKEN` et
   `CLE_SESSION` (32 octets aléatoires en base64). Production : l'application
   Discord de production ; Preview et Development : l'application de test.
+  Facultative : `SALONS_DIFFUSION`, les identifiants des salons que sert la
+  route `diffusion` (voir « Diffusion ») ; sans elle, la route ne sert aucun
+  salon.
   ⚠️ **Les secrets de production ne vivent QUE dans l'environnement
   Production**, avec une `CLE_SESSION` qui leur est propre : le dépôt est
   public, et un aperçu exécute le code de sa branche — une PR venue d'un fork

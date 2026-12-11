@@ -56,7 +56,14 @@ export interface Environnement {
   jetonBot: string;
   cle: Cle; // CLE_SESSION
   contournement?: string; // VERCEL_AUTOMATION_BYPASS_SECRET : la lecture interne passe la protection des aperçus
+  salonsDiffusion?: ReadonlySet<string>; // SALONS_DIFFUSION : les seuls salons que sert la route `diffusion`
 }
+
+// La variable `SALONS_DIFFUSION` : des identifiants de salon séparés par des
+// virgules ou des espaces. Ce qui n'est pas un identifiant est ignoré ; absente
+// ou vide, aucun salon n'est servi.
+export const lireSalonsDiffusion = (texte: string | undefined): ReadonlySet<string> =>
+  new Set((texte ?? '').split(/[\s,]+/).filter((id) => FORME_ID.test(id)));
 
 export interface Dependances {
   env: Environnement;
@@ -641,12 +648,18 @@ export function creerRouteur(d: Dependances) {
       // Un salon de diffusion : les fichiers qu'il porte, pour une application
       // distribuée par ce salon (diffusionSalon.ts). ⚠️ Le 403 est AUSSI la
       // réponse utile : l'application y lit que ce membre n'a pas, ou plus,
-      // accès au salon. N'importe quel salon de texte, désigné par son
-      // identifiant ; lecture directe, sans cache — une lecture par démarrage
-      // de l'application, pour quelques membres.
+      // accès au salon. Un salon de texte désigné par son identifiant ;
+      // lecture directe, sans cache — une lecture par démarrage de
+      // l'application, pour quelques membres.
+      // ⚠️ Seuls les salons de `SALONS_DIFFUSION` sont servis : sans cette
+      // liste, tout membre connecté ferait lire au bot n'importe quel salon
+      // qu'il voit, sur le quota partagé par toutes les guildes. Hors liste,
+      // 404 AVANT tout appel à Discord : pour l'application, la route n'existe
+      // pas, ce qui n'est pas un refus du membre.
       if (route === 'GET diffusion') {
         const salonId = url.searchParams.get('salon') ?? '';
         if (!FORME_ID.test(salonId)) return repondre(400, { erreur: 'salon' });
+        if (!d.env.salonsDiffusion?.has(salonId)) return repondre(404, { erreur: 'salon' });
         const a = await acces(salonId, session.utilisateur.id, 'texte');
         if (!a || !a.utilisateur.lire || !a.bot.lire) return repondre(403, { acces: false });
         const messages = await discord.bot<MessageDiscord[]>(`/channels/${salonId}/messages?limit=100`);

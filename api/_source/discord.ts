@@ -5,7 +5,7 @@
 import { fr } from '../../src/i18n/fr';
 import type { Monster } from '../../src/types';
 import donneesMonstres from '../../public/data/monsters.json';
-import { creerRouteur } from './service/routeur';
+import { creerRouteur, lireSalonsDiffusion } from './service/routeur';
 import { lireCle } from './service/session';
 import { creerEmojis } from './speedtune/emojis';
 
@@ -29,6 +29,7 @@ function obtenirRouteur() {
         jetonBot: env.DISCORD_BOT_TOKEN,
         cle: lireCle(env.CLE_SESSION),
         contournement: env.VERCEL_AUTOMATION_BYPASS_SECRET,
+        salonsDiffusion: lireSalonsDiffusion(env.SALONS_DIFFUSION),
       },
       recuperer: (url, init) => fetch(url, init),
       maintenant: () => Date.now(),
