@@ -45,6 +45,7 @@ export default async function testBureauDiscord() {
   egal(['session', 'sources', 'tout', 'salons-ecriture', 'sieges', 'salon?id=123', 'siege?salon=7&message=9', 'salon?id=../x', 'siege?salon=7&message=../x', 'index-sieges?salon=7', 'bureau-echange', 'https://ailleurs.example'].map((c) => routeAutorisee(c, 'GET')),
     ['session', 'sources', 'tout', 'salons-ecriture', 'sieges', 'salon?id=123', 'siege?salon=7&message=9', null, null, null, null, null], 'GET : seules les lectures du service — les sièges compris, jamais ses adresses internes');
   egal(['publier', 'compte-rendu', 'publier-siege', 'deconnexion', 'tout'].map((c) => routeAutorisee(c, 'POST')), ['publier', 'compte-rendu', 'publier-siege', 'deconnexion', null], 'POST : publier, un compte rendu ou un siège, se déconnecter seulement');
+  egal(routeAutorisee('diffusion?salon=7', 'GET'), null, 'le salon de diffusion n’est pas une lecture de la page : refusé');
   egal(routeAutorisee('tout', 'DELETE'), null, 'aucune autre méthode');
   egal([corpsAutorise('publier', '{}'), corpsAutorise('compte-rendu', '{}'), corpsAutorise('publier-siege', '{}'), corpsAutorise('publier', undefined), corpsAutorise('tout', undefined), corpsAutorise('tout', 'x')],
     ['{}', '{}', '{}', null, undefined, null], 'un corps pour publier, pour un compte rendu et pour un siège seulement');
