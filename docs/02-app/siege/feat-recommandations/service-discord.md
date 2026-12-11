@@ -12,6 +12,7 @@ Fichiers :
 - [routeur.ts](../../../../api/_source/service/routeur.ts) — les routes.
 - [droits.ts](../../../../api/_source/service/droits.ts) — les droits d'un membre sur un salon (calcul pur).
 - [recoSalon.ts](../../../../api/_source/service/recoSalon.ts) — la version courante d'un salon et le fichier publié (calcul pur).
+- [diffusionSalon.ts](../../../../api/_source/service/diffusionSalon.ts) — les fichiers d'un salon de diffusion (calcul pur).
 - [session.ts](../../../../api/_source/service/session.ts) — cookie chiffré, signature des lectures internes.
 - [discordApi.ts](../../../../api/_source/service/discordApi.ts) — les appels à l'API de Discord.
 - [scripts/construire-api.mjs](../../../../scripts/construire-api.mjs) — l'empaquetage au build.
@@ -42,6 +43,7 @@ code (`erreur`), que la page traduit.
 | `GET sieges` | Les salons `blacksmith-siege…` que le bot et le membre peuvent lire (avec `ecrire`), et dans chacun l'index de ses sièges : le plus complet de chaque match. Voir « Sièges ». |
 | `GET siege?salon=&message=` | Le fichier d'un siège, relu par le validateur ; 403 sans droit de lire, 404 si le message n'est pas un siège du bot. |
 | `POST publier-siege` | Corps `{ salon, fichier }` : le bot poste le siège s'il est plus complet que celui du salon, et supprime l'ancien. Voir « Sièges ». |
+| `GET diffusion?salon=` | Les fichiers d'un salon de texte que le membre et le bot peuvent lire : `{ serveurId, salonId, nom, fichiers }`. 403 `{ acces: false }` sinon. Voir « Diffusion ». |
 | `GET brut?salon=&sig=` | Lecture interne d'un salon, signée, mise en cache par le CDN (voir « Cache »). |
 | `GET index-sieges?salon=&sig=`, `GET fichier-siege?salon=&message=&sig=` | Lectures internes de l'index et d'un fichier de siège, signées, mises en cache par le CDN (voir « Cache »). |
 | `GET salons-serveur?serveur=&sig=` | Lecture interne de la liste des salons d'un serveur, signée, mise en cache par le CDN (voir « Cache »). |
@@ -198,6 +200,37 @@ Les sièges relevés par le plugin SWEX, publiés pour les membres qui ne l'ont 
 - **Lire** : `sieges` donne l'index de chaque salon, `siege` chaque fichier, relu par le validateur
   ; la page les télécharge un à un (120 à 360 Ko chacun : une saison dans une seule réponse
   approcherait les 4,5 Mo de Vercel).
+
+## Diffusion
+
+Un salon où se dépose chaque version d'une application distribuée par Discord, hors de ce dépôt.
+L'application, connectée comme l'application de bureau (une session en `Authorization: Bearer`),
+demande `diffusion?salon=<identifiant>` à son démarrage et y lit deux choses : **ce membre a-t-il
+encore accès au salon**, et **quel est le dernier fichier déposé**
+([diffusionSalon.ts](../../../../api/_source/service/diffusionSalon.ts)).
+
+- **N'importe quel salon de texte** (texte, annonces), désigné par son identifiant : son nom est
+  libre. L'identifiant est fixé dans l'application, jamais découvert : un salon du même nom sur un
+  autre serveur ne répond pas à sa place.
+- **Les droits sont ceux de « Lire »**, pour le membre ET pour le bot, recalculés comme pour une
+  recommandation. ⚠️ **Le 403 `{ acces: false }` est une réponse utile**, pas une panne :
+  l'application y lit que le membre n'a pas, ou plus, le rôle qui ouvre le salon. Un rôle retiré
+  est vu au plus 30 secondes plus tard (le cache des droits).
+- **Réponse 200** : `{ serveurId, salonId, nom, fichiers }`, où `fichiers` liste les pièces jointes
+  des 100 derniers messages, du plus récent au plus ancien, 25 au plus : `{ nom, taille, messageId,
+  date }`. Tout auteur compte (un webhook, le bot, un membre) : c'est le droit d'écrire dans le
+  salon qui décide de qui diffuse, et ce droit se règle dans Discord.
+- ⚠️ **Rien n'est téléchargé ni interprété, et aucune adresse de fichier ne sort du service** : le
+  membre télécharge le fichier dans Discord, avec ses propres droits. L'application bâtit le lien
+  du message (`https://discord.com/channels/<serveur>/<salon>/<message>`) à partir des
+  identifiants, et tire le numéro de version du nom du fichier : le service n'en sait rien.
+- **Lecture directe, sans cache** : une lecture par démarrage de l'application, pour quelques
+  membres. Comme pour une recommandation déposée à la main, le bot ne voit les pièces jointes des
+  autres qu'avec l'intent « Message Content ».
+- La page du site n'appelle pas cette route, et l'application de bureau ne l'autorise pas
+  (`routeAutorisee` de [bureau/discordPur.ts](../../../../bureau/discordPur.ts)).
+
+Tests : [tests/discord-diffusion.test.ts](../../../../tests/discord-diffusion.test.ts).
 
 ## Session
 

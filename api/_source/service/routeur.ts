@@ -13,6 +13,7 @@ import { droitsMiseEnForme, droitsServeur, droitsSurSalon, estAdministrateur, re
 import type { Monster } from '../../../src/types';
 import type { Emojis } from '../speedtune/emojis';
 import { encadresCompteRendu, lireCompteRendu } from './compteRendu';
+import { fichiersDiffuses } from './diffusionSalon';
 import { candidats, descriptionPublication, lireVersion, messagePublication, nomDeFichier, nomDuMembre, preparerPublication, sourceDuSalon, TAILLE_MAX, type MessageDiscord } from './recoSalon';
 import { entreesSieges, lireNomFichierSiege, meilleursSieges, messageSiege, nomFichierSiege, PAGES_MAX, PREFIXE_SALON_SIEGES, type EntreeSiege } from './siegeSalon';
 import { comparerCompletude, completude, lireFichierSiege, TAILLE_MAX_SIEGE, type FichierSiege } from '../../../src/lib/siegePublie';
@@ -635,6 +636,21 @@ export function creerRouteur(d: Dependances) {
         if (!a || !a.utilisateur.lire || !a.bot.lire) return repondre(403, { acces: false });
         const version = versionLue(await lireEnCache(url.origin, salonId));
         return repondre(200, { serveurId: a.serveurId, salonId, nom: a.salon.name, ecrire: a.utilisateur.ecrire && a.bot.joindre, version });
+      }
+
+      // Un salon de diffusion : les fichiers qu'il porte, pour une application
+      // distribuée par ce salon (diffusionSalon.ts). ⚠️ Le 403 est AUSSI la
+      // réponse utile : l'application y lit que ce membre n'a pas, ou plus,
+      // accès au salon. N'importe quel salon de texte, désigné par son
+      // identifiant ; lecture directe, sans cache — une lecture par démarrage
+      // de l'application, pour quelques membres.
+      if (route === 'GET diffusion') {
+        const salonId = url.searchParams.get('salon') ?? '';
+        if (!FORME_ID.test(salonId)) return repondre(400, { erreur: 'salon' });
+        const a = await acces(salonId, session.utilisateur.id, 'texte');
+        if (!a || !a.utilisateur.lire || !a.bot.lire) return repondre(403, { acces: false });
+        const messages = await discord.bot<MessageDiscord[]>(`/channels/${salonId}/messages?limit=100`);
+        return repondre(200, { serveurId: a.serveurId, salonId, nom: a.salon.name, fichiers: fichiersDiffuses(messages) });
       }
 
       if (route === 'POST publier') {
