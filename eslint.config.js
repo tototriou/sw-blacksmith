@@ -19,7 +19,7 @@ const HORS_TRADUCTION = ['src/i18n/**', 'src/components/outils/optimizer/gabarit
 
 export default tseslint.config(
   {
-    ignores: ['dist/**', 'dist-bureau/**', 'api/_paquet/**', 'paquets/**', 'public/**', 'node_modules/**', '.history/**', 'reprise/**', 'coverage/**'],
+    ignores: ['dist/**', 'dist-bureau/**', 'api/_paquet/**', 'paquets/**', 'mobile/android/**', 'public/**', 'node_modules/**', '.history/**', 'reprise/**', 'coverage/**'],
   },
   {
     // Les `eslint-disable` existants documentent des dépendances d'effet

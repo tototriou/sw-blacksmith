@@ -241,6 +241,8 @@ export const en: Dictionnaire = {
       'Recommended: without it, everything is lost when you close the tab — RTA prep, siege teams, recommendations and account. Everything stays in your browser, on this device: avoid it on a shared computer.',
     garderAideBureau:
       'Recommended: without it, everything is lost when you close the application — RTA prep, siege teams, recommendations and account. Everything stays on this machine: avoid it on a shared computer.',
+    garderAideMobile:
+      'Recommended: without it, everything is lost when you close the application — RTA prep, siege teams, recommendations and account. Everything stays on this device.',
     garderIndisponible:
       'Your browser does not allow storage (private browsing?). The import stays valid for the session.',
     garderInterrupteur: 'Keep my data on this device',
@@ -272,6 +274,7 @@ export const en: Dictionnaire = {
     promesse: 'Runes, RTA, siege, account analysis. Import your SWEX export and everything is computed ',
     promesseNavigateur: 'in your browser',
     promesseMachine: 'on your machine',
+    promesseAppareil: 'on your device',
     promesseFin: '.',
     rejoindreDiscord: 'Join the Discord',
     carteDiscord: {
@@ -1967,6 +1970,8 @@ export const en: Dictionnaire = {
     localAvant: 'Everything stays',
     localGras: 'in your browser',
     localApres: ', on this computer. Nothing is sent anywhere, and nothing is shared.',
+    localGrasAppareil: 'on this device',
+    localApresAppareil: '. Nothing is sent anywhere, and nothing is shared.',
     nePlusMontrer: 'Do not show again during this session',
   },
 
@@ -1987,6 +1992,7 @@ export const en: Dictionnaire = {
   piedDePage: {
     localNavigateur: 'All your data stays local, in your browser.',
     localMachine: 'All your data stays local, on your machine.',
+    localAppareil: 'All your data stays local, on your device.',
     source: 'Data and images © Com2uS · Source:',
     nonOfficiel: 'Unofficial project, not affiliated with Com2uS.',
     code: (app: string) => `The code of ${app} on GitHub`,
@@ -3037,6 +3043,7 @@ export const en: Dictionnaire = {
       erreur: 'Discord sign-in failed: try again.',
       refusBureau: 'Desktop app sign-in cancelled.',
       erreurBureau: 'Desktop app sign-in failed: restart it from the app.',
+      mobileAVenir: 'Discord sign-in is not available in the Android app yet.',
       detachee: (nom: string) => `“${nom}” detached: it is now on this device.`,
       deconnecte: 'Signed out of Discord.',
       fusionnee: 'Merge applied: review the recommendation, then publish it.',

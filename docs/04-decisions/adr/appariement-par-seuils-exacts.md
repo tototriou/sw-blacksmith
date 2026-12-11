@@ -79,7 +79,7 @@ ainsi :
   fois.
 - **Module natif pour l'application de bureau** (possibilité écartée) : le
   site et le bureau gardent un seul code
-  ([trois-plateformes-un-seul-code.md](trois-plateformes-un-seul-code.md)).
+  ([un-seul-code-pour-toutes-les-plateformes.md](un-seul-code-pour-toutes-les-plateformes.md)).
 - **Quatre Workers fixes, un compartiment par Worker** (ancien
   fonctionnement, remplacé) : la répartition par compartiment donnait à la
   tranche la plus lourde 35 à 63 % des paires, et le temps d'une recherche

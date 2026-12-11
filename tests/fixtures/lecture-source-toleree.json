@@ -7,6 +7,13 @@
   ],
   "entrees": [
     {
+      "fichier": "tests/mobile.test.ts",
+      "cible": "src/index.css",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Le générateur des couleurs de l’écran de lancement (scripts/lib/couleursMobile.mjs) est éprouvé sur la vraie feuille de jetons, son entrée au build : un jeton renommé doit échouer ici, pas à la construction de l’APK."
+    },
+    {
       "fichier": "tests/classement-cession.test.ts",
       "cible": "src/workers/classement.worker.ts",
       "occurrences": 1,

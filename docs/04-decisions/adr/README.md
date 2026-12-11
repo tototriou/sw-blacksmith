@@ -5,7 +5,7 @@ toujours ce qui est en vigueur : une décision qui change se réécrit.
 
 | Document | Contenu |
 | --- | --- |
-| [trois-plateformes-un-seul-code.md](trois-plateformes-un-seul-code.md) | Site au téléphone, site à l'ordinateur et application de bureau sont maintenus tous les trois par un seul code ; Electron pour le bureau. |
+| [un-seul-code-pour-toutes-les-plateformes.md](un-seul-code-pour-toutes-les-plateformes.md) | Site au téléphone, site à l'ordinateur, application de bureau et application Android sont maintenus par un seul code ; Electron pour le bureau, Capacitor pour Android. |
 | [deux-formats-de-premier-rang.md](deux-formats-de-premier-rang.md) | Téléphone et ordinateur sont deux formats de premier rang : aucun n'est le cas dégradé de l'autre, une correction destinée à l'un ne touche pas l'autre. |
 | [librairie-ui-par-axes.md](librairie-ui-par-axes.md) | Tout contrôle est un composant de `src/ui/`, décrit par des axes qui se combinent plutôt que par des variantes nommées. |
 | [barre-laterale.md](barre-laterale.md) | La navigation de l'ordinateur est une barre latérale, qui a remplacé la rangée d'onglets et ses menus déroulants. |

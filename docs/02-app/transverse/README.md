@@ -34,6 +34,8 @@ Voir aussi, hors de ce dossier :
 - [../bureau/](../bureau/README.md) — l'**application de bureau** (Electron, Windows et Linux) :
   ce qui diffère du site, la fenêtre, l'installeur, la publication au tag, la mise à jour, les
   données — et comment la vérifier (`bureau:preuve`).
+- [../mobile/](../mobile/README.md) — l'**application Android** (Capacitor) : la construction de
+  l'APK, ce qui diffère du site, le pont vers le code natif, le projet Android.
 - [../compte/feat-calcul-runes.md](../compte/feat-calcul-runes.md) §6 — le
   moteur de recherche de builds (branch-and-bound, Web Worker) qu'utilise
   [../optimizer/](../optimizer/README.md).

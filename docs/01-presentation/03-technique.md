@@ -18,6 +18,7 @@ commits, vérifications) sont dans [AGENTS.md](../../AGENTS.md) et
 | Déploiement du site | Vercel (preset Vite, sortie `dist`, projet `sw-blacksmith`) : déploiement automatique sur `main`, preview par branche |
 | Service | une fonction Vercel sans état, `api/discord.mjs`, à Paris : la synchronisation Discord des recommandations ([service-discord.md](../02-app/siege/feat-recommandations/service-discord.md)). Prototype : `api/interactions.mjs`, la commande `/speedtune` qui lit une capture ([feat-discord-capture.md](../02-app/speed-tuning/feat-discord-capture.md)), avec `pngjs`, `jpeg-js` (décodage en JavaScript pur, empaquetable) et `@vercel/functions` (`waitUntil`) |
 | Application de bureau | Electron, voir ci-dessous |
+| Application Android | Capacitor 9 (`@capacitor/core`, `@capacitor/cli`, `@capacitor/android`), voir ci-dessous |
 
 Développer sur une version de Node et vérifier sur une autre laisse passer des écarts d'API — c'est
 déjà arrivé (`navigator` en lecture seule sous Node ≥ 22).
@@ -78,6 +79,20 @@ par session), `plugin-swex/source/fichiers.ts` (noms, dossier par invocateur, é
 `npm run plugin-swex`), téléchargeable depuis `src/pages/SwExporterPage.tsx`. Comportement :
 [feat-swex-direct.md](../02-app/bureau/feat-swex-direct.md).
 
+### Application Android
+
+Le projet Android vit dans **`mobile/android`** (hors de `src/`), créé par Capacitor et configuré
+par `capacitor.config.ts`, à la racine : `MainActivity.java` (la coquille, le bouton retour),
+`FichiersPlugin.java` (la boîte « Enregistrer sous »), `AndroidManifest.xml` (une seule permission,
+aucune sauvegarde), ses ressources (icône, écran de lancement). `scripts/synchroniser-mobile.mjs` y copie
+le build et y écrit les couleurs de l'écran de lancement, tirées de `src/index.css`
+(`scripts/lib/couleursMobile.mjs`) ; `scripts/construire-mobile.mjs` lance Gradle et range l'APK
+dans le dossier `paquets` ; `.github/workflows/mobile.yml` le construit sur une pull request qui touche
+l'application. Côté page : `src/lib/mobile.ts` (`estMobile()`, l'enregistrement d'un fichier
+exporté, les barres du système) et `src/lib/pontMobile.ts`, seul fichier qui importe
+`@capacitor/core`, chargé dans l'application seulement. Comportement :
+[mobile/](../02-app/mobile/README.md).
+
 ## Commandes
 
 ```bash
@@ -99,6 +114,8 @@ npm run bureau:preuve  # l'app se contrôle elle-même, captures + resultats.jso
                        # --conservation : les données survivent à la fermeture ; --swex : le dossier SW Exporter
                        # et le direct du plugin SWEX)
 npm run bureau:paquet  # l'installeur de la plateforme courante dans paquets/ (electron-builder.yml)
+npm run mobile:synchroniser  # le build copié dans le projet Android (mobile/android), prêt pour Android Studio
+npm run mobile:paquet  # l'APK de débogage de l'application Android dans paquets/ (JDK 21 et SDK d'Android)
 ```
 
 Les scripts d'installation des dépendances sont approuvés un par un dans la clé `allowScripts` du

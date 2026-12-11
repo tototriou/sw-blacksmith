@@ -68,6 +68,7 @@ A question, feedback or a specific request:
 - [framer-motion](https://www.framer.com/motion/) — animations
 - [react-resizable-panels](https://github.com/bvaughn/react-resizable-panels) — split-screen divider
 - [Electron](https://www.electronjs.org) — desktop app
+- [Capacitor](https://capacitorjs.com) — Android app
 - Deployed on [Vercel](https://vercel.com): automatic deployment on `main`, preview per branch.
 
 ## Authors

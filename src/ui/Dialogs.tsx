@@ -736,7 +736,8 @@ export function KeepAccountDialog({
       <p className="flex items-start gap-2 rounded-lg border border-border bg-panel2 px-3 py-2 text-micro leading-relaxed text-ink-dim">
         <ShieldCheck size={14} className="mt-[1px] flex-none text-good" />
         <span>
-          {k.localAvant} <b className="text-ink">{k.localGras}</b>{k.localApres}
+          {k.localAvant} <b className="text-ink">{selonSupport(k.localGras, k.localGras, k.localGrasAppareil)}</b>
+          {selonSupport(k.localApres, k.localApres, k.localApresAppareil)}
         </span>
       </p>
 

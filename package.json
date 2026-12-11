@@ -30,9 +30,12 @@
     "bureau:construire": "node scripts/construire-bureau.mjs",
     "bureau:local": "vite build && node scripts/construire-bureau.mjs && node scripts/bureau-local.mjs",
     "bureau:preuve": "node scripts/bureau-preuve.mjs",
-    "bureau:paquet": "vite build && node scripts/construire-bureau.mjs && electron-builder --publish never"
+    "bureau:paquet": "vite build && node scripts/construire-bureau.mjs && electron-builder --publish never",
+    "mobile:synchroniser": "vite build && node scripts/synchroniser-mobile.mjs",
+    "mobile:paquet": "vite build && node scripts/synchroniser-mobile.mjs && node scripts/construire-mobile.mjs"
   },
   "dependencies": {
+    "@capacitor/core": "^9.2.0",
     "@vercel/functions": "^3.11.1",
     "framer-motion": "^11.3.19",
     "jpeg-js": "^0.4.4",
@@ -43,6 +46,8 @@
     "react-resizable-panels": "^4.14.5"
   },
   "devDependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/cli": "^9.2.0",
     "@eslint/js": "^10.0.1",
     "@fontsource/jetbrains-mono": "^5.3.0",
     "@fontsource/source-sans-3": "^5.3.1",

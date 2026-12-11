@@ -33,7 +33,7 @@ partagées, dont la navigation et le pied de page, dans
   `localStorage.setItem`, sous une clé préfixée `swblacksmith-`. Détail :
   [persistance.md](../02-app/transverse/feat-import-compte/persistance.md).
 - **Aucune mesure d'audience**, sur le site comme dans l'application de
-  bureau : « local par défaut » veut dire que rien ne quitte l'appareil sans
+  bureau et dans l'application Android : « local par défaut » veut dire que rien ne quitte l'appareil sans
   un geste de l'utilisateur
   ([local-par-defaut.md](../04-decisions/adr/local-par-defaut.md)). ⚠️ Ne
   pas en réintroduire sans décision.

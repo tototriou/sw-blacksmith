@@ -253,6 +253,8 @@ export const fr = {
       'Recommandé : sans ça, tout est perdu en fermant l’onglet — prépa RTA, équipes de siège, recommandations et compte. Tout reste dans ton navigateur, sur cet appareil : à éviter sur un ordinateur partagé.',
     garderAideBureau:
       'Recommandé : sans ça, tout est perdu en fermant l’application — prépa RTA, équipes de siège, recommandations et compte. Tout reste sur cette machine : à éviter sur un ordinateur partagé.',
+    garderAideMobile:
+      'Recommandé : sans ça, tout est perdu en fermant l’application — prépa RTA, équipes de siège, recommandations et compte. Tout reste sur cet appareil.',
     garderIndisponible:
       "Ton navigateur n'autorise pas le stockage (navigation privée ?). L'import reste valable le temps de la session.",
     garderInterrupteur: 'Garder mes données sur cet appareil',
@@ -286,6 +288,7 @@ export const fr = {
     promesse: 'Runes, RTA, siège, analyse de compte. Importe ton export SWEX et tout est calculé ',
     promesseNavigateur: 'dans ton navigateur',
     promesseMachine: 'sur ta machine',
+    promesseAppareil: 'sur ton appareil',
     promesseFin: '.',
     // Le serveur Discord de l'app : un bouton dans le héros, une carte en bas.
     rejoindreDiscord: 'Rejoindre le Discord',
@@ -2064,6 +2067,9 @@ export const fr = {
     localAvant: 'Tout reste',
     localGras: 'dans ton navigateur',
     localApres: ", sur cet ordinateur. Rien n'est envoyé nulle part, et rien n'est partagé.",
+    // Dans l'application Android : ni navigateur, ni ordinateur.
+    localGrasAppareil: 'sur cet appareil',
+    localApresAppareil: ". Rien n'est envoyé nulle part, et rien n'est partagé.",
     nePlusMontrer: 'Ne plus me montrer pendant cette session',
   },
 
@@ -2087,6 +2093,7 @@ export const fr = {
   piedDePage: {
     localNavigateur: 'Toutes tes données restent en local dans ton navigateur.',
     localMachine: 'Toutes tes données restent en local, sur ta machine.',
+    localAppareil: 'Toutes tes données restent en local, sur ton appareil.',
     source: 'Données et images © Com2uS · Source :',
     nonOfficiel: 'Projet non officiel, sans affiliation avec Com2uS.',
     code: (app: string) => `Le code de ${app} sur GitHub`,
@@ -3207,6 +3214,7 @@ export const fr = {
       erreur: 'La connexion à Discord a échoué : réessaie.',
       refusBureau: "Connexion de l'application de bureau annulée.",
       erreurBureau: "La connexion de l'application de bureau a échoué : relance-la depuis l'application.",
+      mobileAVenir: "La connexion à Discord n'est pas encore disponible dans l'application Android.",
       detachee: (nom: string) => `« ${nom} » détachée : elle est maintenant sur cet appareil.`,
       deconnecte: 'Déconnecté de Discord.',
       fusionnee: 'Fusion appliquée : relis la recommandation, puis publie-la.',

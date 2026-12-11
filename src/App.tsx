@@ -2746,7 +2746,7 @@ function Application() {
               ne doivent pas rivaliser avec le contenu (5.26 au pire). */}
           <div className="space-y-1 text-center text-ink-dimmer max-lg:order-last">
             <p>
-              {selonSupport(textes.piedDePage.localNavigateur, textes.piedDePage.localMachine)}
+              {selonSupport(textes.piedDePage.localNavigateur, textes.piedDePage.localMachine, textes.piedDePage.localAppareil)}
             </p>
             <p>
               {textes.piedDePage.source}{' '}

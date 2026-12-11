@@ -229,7 +229,7 @@ export function SettingsList({
       <div className={carteLg}>
       <Setting
         title={t.garder}
-        hint={storageOk ? selonSupport(t.garderAideNavigateur, t.garderAideBureau) : t.garderIndisponible}
+        hint={storageOk ? selonSupport(t.garderAideNavigateur, t.garderAideBureau, t.garderAideMobile) : t.garderIndisponible}
       >
         <Switch
           checked={keep && storageOk}

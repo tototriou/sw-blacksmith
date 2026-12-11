@@ -26,6 +26,7 @@
     "tests",
     "bureau",
     "api",
-    "plugin-swex"
+    "plugin-swex",
+    "capacitor.config.ts"
   ]
 }

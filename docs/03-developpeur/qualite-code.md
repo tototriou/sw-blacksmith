@@ -205,6 +205,11 @@ pour les tests de rendu qui pilotent l'app), les types (`npx tsc --noEmit`),
 le lint (`npm run lint`), la suite complète (`npm test`) et le build. Ce que couvre la suite, et les vérifications ignorées faute
 d'export de compte réel : [tests/README.md](../../tests/README.md).
 
+Une pull request qui touche l'application Android (`mobile/`, sa configuration, son pont, ses
+scripts, les dépendances) lance en plus `.github/workflows/mobile.yml`, sous Linux : le build, sa
+copie dans le projet Android et la construction de l'APK de débogage, gardé en artefact
+([mobile/](../02-app/mobile/README.md)).
+
 La pull request mensuelle des données SWARFARM fait exception : ouverte par
 `.github/workflows/update-data.yml` avec `GITHUB_TOKEN`, elle ne déclenche
 aucun workflow. Ce job lance donc `tests.yml` lui-même (`workflow_dispatch`)
