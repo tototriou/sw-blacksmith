@@ -105,6 +105,10 @@ export type Camp = 'allie' | 'ennemi';
 // de base. Un buff saisi qui dure plusieurs ticks se marque sur chacun d'eux.
 export type ModParTick = Record<number, number>;
 
+// L'allié que le JEU choisit pour un sort « sur un allié » : celui dont la barre
+// est la plus basse, ou la plus haute (`EffetSort.cibleDuJeu`).
+export type CibleDuJeu = 'barreBasse' | 'barreHaute';
+
 // Ce qu'une compétence FAIT à la barre d'action et à la vitesse, cible par
 // cible. Lu dans le kit du monstre (speedTuneKit.ts) ou choisi dans l'analyse
 // poussée — la simulation l'applique au tick où le lanceur joue.
@@ -123,8 +127,8 @@ export interface EffetSort {
   atbAllie?: number; // UN allié : celui dont la barre est la plus basse
   // ⚠️ **L'allié VISÉ**, quand on le désigne. Certains sorts laissent le joueur
   // choisir sa cible (« increases the Attack Bar of the target ally », le S3 de
-  // Sapsaree) : la barre la plus basse est un défaut raisonnable, pas une règle
-  // du jeu. Absent ou vide = on retombe sur ce défaut.
+  // Sapsaree) : la barre la plus basse est alors un défaut raisonnable, pas une
+  // règle du jeu. Absent ou vide = on retombe sur ce défaut.
   //
   // ⚠️ **PLUSIEURS alliés quand le sort en touche plusieurs** (Judgment Storm de
   // Driana : les 4 monstres aux PV les plus bas). Chacun reçoit la barre ET le
@@ -134,6 +138,13 @@ export interface EffetSort {
   // soi-même avec un sort « sur un allié », et c'est même l'usage recherché
   // quand le sort porte un buff de vitesse (Rabbit's Agility de Racuni / Harg).
   ciblesAllie?: readonly string[];
+  // ⚠️ **Le JEU choisit l'allié, pas le joueur** : « the ally with the lowest
+  // Attack Bar » (Breeze des Harg), « … with the highest Attack Bar » (Tactical
+  // Bomb, Launch Order). Une cible désignée (`ciblesAllie`) ne compte alors
+  // pas : en jeu, on ne vise pas. Le lanceur est hors du compte, sauf s'il est
+  // seul dans son camp (voir `CIBLE_DU_JEU_CONNUES`). Absent = le joueur vise,
+  // et la barre la plus basse n'est que le défaut.
+  cibleDuJeu?: CibleDuJeu;
   atbSoi?: number; // lui seul
   atbEnnemi?: number; // RETIRÉ à l'adverse (valeur positive = retrait)
   atbEnnemiTous?: boolean; // le retrait touche tout le camp adverse
@@ -473,14 +484,27 @@ export function simuler(monstres: TuneMonstre[], horloge: Horizon = HORIZON_TICK
         if (!sort.atbAllie && !sort.buffAllie) return [];
         // ⚠️ **Les cibles DÉSIGNÉES l'emportent, le lanceur COMPRIS.** C'est le
         // joueur qui vise, en jeu, et le jeu l'autorise à se viser lui-même.
-        const visees = etat.filter((m) => m.camp === camp && (sort.ciblesAllie ?? []).includes(m.id));
+        // ⚠️ **Sauf quand le JEU choisit** (`cibleDuJeu`) : personne ne vise,
+        // une cible désignée ne compte pas.
+        const visees = sort.cibleDuJeu
+          ? []
+          : etat.filter((m) => m.camp === camp && (sort.ciblesAllie ?? []).includes(m.id));
         if (visees.length > 0) return visees;
         // ⚠️ **Mais le lanceur est EXCLU du choix PAR DÉFAUT** : sa barre vient
         // de retomber à 0, il serait systématiquement « celui qui l'a la plus
         // basse » et se rendrait à lui-même un boost dont personne ne compte.
         // Se viser soi-même doit être un geste, jamais le défaut.
         const cibles = etat.filter((m) => m.camp === camp && m !== gagnant);
-        return cibles.length > 0 ? [cibles.reduce((a, b) => (b.atb < a.atb ? b : a))] : [];
+        // ⚠️ **Seul dans son camp, le lanceur reçoit le sort dont le JEU choisit
+        // la cible** : il ne s'exclut que s'il reste un autre allié (règle du
+        // jeu donnée par l'utilisateur, 2026-12-11). Un sort que l'on vise, lui,
+        // ne revient jamais au lanceur sans qu'on l'ait désigné.
+        if (cibles.length === 0) return sort.cibleDuJeu ? [gagnant] : [];
+        // À barres égales, le premier du plateau, dans les deux sens.
+        const devant = sort.cibleDuJeu === 'barreHaute'
+          ? (a: (typeof cibles)[number], b: (typeof cibles)[number]) => b.atb > a.atb
+          : (a: (typeof cibles)[number], b: (typeof cibles)[number]) => b.atb < a.atb;
+        return [cibles.reduce((a, b) => (devant(a, b) ? b : a))];
       })();
       if (sort.atbAllie) for (const m of ciblesAlliees) ajouter(m, sort.atbAllie);
       if (sort.atbEnnemi) {

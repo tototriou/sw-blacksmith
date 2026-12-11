@@ -49,7 +49,7 @@ import {
   uidDe,
   visibles,
 } from '../../lib/speedTuneLignes';
-import { kitVitesse, sortsVitesse, KitVitesse, SortVitesse, KIT_VIDE } from '../../lib/speedTuneKit';
+import { cibleADesigner, kitVitesse, sortsVitesse, KitVitesse, SortVitesse, KIT_VIDE } from '../../lib/speedTuneKit';
 import { passifsVitesse, pointsDeGain, PassifVitesse } from '../../lib/speedTunePassif';
 import { analyseAutomatique, ciblesDesignees, cumulsEstimes, sortRetenu, sortSecondRetenu, EntreeAuto } from '../../lib/speedTuneAuto';
 import { chargerDetail } from '../../lib/monsterSkills';
@@ -161,7 +161,13 @@ function libelleSort(x: SortVitesse, t: Dictionnaire): string {
   if (e.atbTousAZero) bouts.push(s.barresAZero);
   if (e.atbTous) bouts.push(s.barreTous(barre(e.atbTous, t)));
   if (e.atbEquipe) bouts.push(s.barreEquipe(barre(e.atbEquipe, t)));
-  if (e.atbAllie) bouts.push(s.barreAllie(barre(e.atbAllie, t)));
+  // Quand le jeu choisit l'allié, le libellé dit lequel : il n'y a pas de « sur ».
+  if (e.atbAllie)
+    bouts.push(
+      (e.cibleDuJeu === 'barreBasse' ? s.barreAllieBasse : e.cibleDuJeu === 'barreHaute' ? s.barreAllieHaute : s.barreAllie)(
+        barre(e.atbAllie, t)
+      )
+    );
   if (e.atbSoi) bouts.push(s.barreSoi(barre(e.atbSoi, t)));
   if (x.atbAuChoix?.unite === 'retrait') bouts.push(s.barreParRetrait(barre(x.atbAuChoix.pas, t)));
   if (x.atbAuChoix?.unite === 'pourcent') bouts.push(s.barreJusqua(x.atbAuChoix.max));
@@ -615,6 +621,11 @@ export default function SpeedTuningSection({
                                       est un défaut raisonnable, pas une règle du
                                       jeu : on doit pouvoir désigner.
 
+                                      ⚠️ Sauf quand le JEU choisit l'allié (Breeze :
+                                      « the ally with the lowest Attack Bar ») : il
+                                      n'y a rien à désigner, le libellé du sort dit
+                                      qui le reçoit (`cibleADesigner`).
+
                                       ⚠️ Affiché aussi pour un sort qui ne fait que
                                       BUFFER un allié : lui aussi vise, et c'est la
                                       même cible que la barre — un seul sort. */}
@@ -623,7 +634,7 @@ export default function SpeedTuningSection({
                                       se vise par une liste à choix multiple, bornée
                                       à son nombre de cibles : lesquels dépend du
                                       combat, on les désigne. */}
-                                  {(sortDeLaLigne?.effet.atbAllie || sortDeLaLigne?.effet.buffAllie) &&
+                                  {sortDeLaLigne && cibleADesigner(sortDeLaLigne) &&
                                     (sortDeLaLigne.ciblesMax ?? 1) > 1 && (() => {
                                       const max = sortDeLaLigne.ciblesMax ?? 1;
                                       const choisis = ciblesDesignees(cibleSort[cle], max) ?? [];
@@ -653,7 +664,7 @@ export default function SpeedTuningSection({
                                         </div>
                                       );
                                     })()}
-                                  {(sortDeLaLigne?.effet.atbAllie || sortDeLaLigne?.effet.buffAllie) &&
+                                  {sortDeLaLigne && cibleADesigner(sortDeLaLigne) &&
                                     (sortDeLaLigne.ciblesMax ?? 1) <= 1 && (
                                     <label className="flex items-center gap-1.5">
                                       <span className="text-micro uppercase tracking-wide text-ink-dimmer">{st.ordreSorts.sur}</span>

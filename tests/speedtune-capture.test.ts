@@ -595,7 +595,7 @@ export function testSpeedtuneChoixSorts() {
   }));
 
   // Kroa la plus rapide : Owl's Hoot (buff de VIT d'équipe, rejoue) puis Breeze
-  // (+15 % de barre sur un allié) ; Gold Please! (+15 % sur un allié) ensuite.
+  // (+15 % à la barre alliée la plus basse) ; Gold Please! (+15 % sur l'allié visé) ensuite.
   const VITS = [331, 400, 329];
   const seule = analyser(VITS);
   egal(analyser(VITS, [{}, {}, {}]), seule, 'des choix vides : le résultat de l\'analyse seule, champ pour champ');
@@ -604,15 +604,19 @@ export function testSpeedtuneChoixSorts() {
     'sans choix : le sort du kit, puis le meilleur restant au tour rendu ; Mihyang ne lance rien');
   egal(ordre(seule), ['Kroa', 'Yeji and Sapsaree', 'Mihyang'], '… et les remplissages vont à la barre la plus basse');
 
-  // La cible : la place de l'allié dans l'équipe. Les deux remplissages visés
-  // sur Mihyang (place 0) la font jouer avant Yeji and Sapsaree.
-  const surMihyang = analyser(VITS, [null, { cible: 0 }, { cible: 0 }]);
-  egal(ordre(surMihyang), ['Kroa', 'Mihyang', 'Yeji and Sapsaree'], 'Breeze et Gold Please! visés sur Mihyang : elle passe devant');
-  egal(requis(surMihyang), { Mihyang: 337, Kroa: null, 'Yeji and Sapsaree': 364 }, '… et les VIT à viser sont celles de cet ordre');
+  // La cible : la place de l'allié dans l'équipe. Gold Please! (« the target
+  // ally ») se vise : sur Mihyang (place 0), il ne va plus à la barre la plus
+  // basse. Breeze (« the ally with the lowest Attack Bar ») ne se vise pas : le
+  // jeu choisit, quelle que soit la place désignée pour Kroa.
+  const surMihyang = analyser(VITS, [null, null, { cible: 0 }]);
+  egal(ordre(surMihyang), ordre(seule), 'Gold Please! visé sur Mihyang : Breeze reste à Yeji and Sapsaree, qui joue avant elle');
+  egal(requis(surMihyang), { Mihyang: 'hors de portée', Kroa: null, 'Yeji and Sapsaree': 378 }, '… et les VIT à viser sont celles de cette cible');
   egal(requis(seule), { Mihyang: 332, Kroa: null, 'Yeji and Sapsaree': 378 }, '(sans cible : 332 et 378)');
+  egal(analyser(VITS, [null, { cible: 0 }, { cible: 0 }]), surMihyang, 'une place désignée pour Kroa ne détourne pas Breeze : le jeu choisit sa cible');
+  egal(analyser(VITS, [null, { cible: 0 }, null]), seule, '… seule, elle ne change rien du tout');
   egal(analyser(VITS, [null, { sort: 'Owl\'s Hoot', sort2: 'Breeze', cible: 0 }, { sort: 'Gold Please!', cible: 0 }]), surMihyang,
     'désigner par leur nom les sorts que l\'analyse retient ne change rien');
-  egal(ordre(analyser(VITS, [null, { cible: 2 }, { cible: 2 }])), ordre(seule), 'visés sur Yeji and Sapsaree : l\'ordre de la barre la plus basse');
+  egal(ordre(analyser(VITS, [null, { cible: 2 }, { cible: 2 }])), ordre(seule), 'Gold Please! visé sur Yeji and Sapsaree elle-même : l\'ordre de la barre la plus basse');
   egal(analyser(VITS, [null, { cible: 7 }, { cible: -1 }]), seule, 'une place hors de l\'équipe : la barre la plus basse');
 
   // Le sort : par son nom ; '' : aucun. Le tour n'est rendu que par le sort lancé.
@@ -621,7 +625,7 @@ export function testSpeedtuneChoixSorts() {
   egal(requis(sansSort), { Mihyang: 'hors de portée', Kroa: null, 'Yeji and Sapsaree': 400 }, '… sans son buff de VIT, ses alliées doivent la rattraper');
   const sansSecond = analyser(VITS, [null, { sort2: '' }, null]);
   egal(sorts(sansSecond, kroa), [3, null], 'aucun sort au tour rendu : Owl\'s Hoot seul');
-  egal(requis(sansSecond).Mihyang, 378, '… Mihyang n\'a plus le +15 % de Breeze');
+  egal(requis(sansSecond).Mihyang, 378, '… sans le +15 % de Breeze, Mihyang doit monter à 378');
   // Un sort à taux de réussite ne se retient jamais d'office ; désigné, il compte.
   const woodVine = analyser(VITS, [null, { sort: 'Wood Vine', sort2: 'Breeze' }, null]);
   egal(sorts(woodVine, kroa), [2, null], 'Wood Vine désigné : il ne rend pas le tour, le sort du tour rendu est sans objet');

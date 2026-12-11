@@ -46,7 +46,8 @@ export interface ChoixAttaquant {
   // de Kroa) ; `''` : aucun. Sans objet après un sort qui ne rend pas le tour.
   sort2?: string;
   // L'allié visé par un sort « sur un allié » : sa place dans l'équipe (0 : le
-  // leader, lui-même compris). La même pour le tour et le tour rendu.
+  // leader, lui-même compris). La même pour le tour et le tour rendu. Sans
+  // effet sur un sort dont le JEU choisit la cible (Breeze : `cibleDuJeu`).
   cible?: number;
   // Les paliers d'un remplissage au choix (`atbAuChoix` : buffs retirés par
   // Blade Fan, % de Start of Attacking), pour le sort de son tour.

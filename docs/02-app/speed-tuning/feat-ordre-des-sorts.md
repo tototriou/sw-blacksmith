@@ -28,8 +28,12 @@ tout** dès que le rechargement l'en empêche.
   deux gestes pour un.
 - Chaque ligne a **son sort et sa cible**. ⚠️ La cible appartient au couple
   (tour, sort), **pas au monstre** : un tour supplémentaire repart du défaut
-  (barre la plus basse). Enchaîner Breeze après un *Rabbit's Agility* visé sur
-  soi aurait visé le lanceur une seconde fois sans qu'on l'ait demandé.
+  (barre la plus basse). Reprendre la cible du premier, un *Rabbit's Agility*
+  visé sur soi, aurait visé le lanceur une seconde fois sans qu'on l'ait
+  demandé. ⚠️ Un sort dont **le jeu** choisit la cible (*Breeze* : la barre
+  alliée la plus basse) n'a pas de « sur : … » : il n'y a rien à désigner
+  ([feat-competences.md](feat-competences.md), « Ce qu'un sort fait, CIBLE par
+  cible »).
 - ⚠️ **Rien n'est deviné pour un tour supplémentaire.** L'analyse remplit les
   sorts manquants du 1ᵉʳ tour, jamais ceux d'un tour ajouté : c'est un combo
   qu'on décrit, pas un défaut qu'on suppose.
