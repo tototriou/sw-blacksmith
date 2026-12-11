@@ -20,7 +20,7 @@ import { Banque, quantifier, signature, TAILLE, COTE, type BanqueSerialisee } fr
 import { HAUTEUR_CHIFFRE_MIN, lireNombre, scoresParSynthese, type Gabarits } from '../src/lib/capture/chiffres';
 import { hypothesesVit, lireEcranPreparation } from '../src/lib/capture/ecranPreparation';
 import { trouverCartes } from '../src/lib/capture/cartes';
-import { analyserEquipe, combatsSelonRapide, runesAuPire } from '../api/_source/speedtune/analyse';
+import { analyserEquipe, combatsSelonRapide, runesAuPire, sortsLances, type ChoixAttaquant, type ResultatSpeedTune } from '../api/_source/speedtune/analyse';
 import { adresseEnPng, creerInteractions, etatDeLecture, repondre, signatureValide, valeurChamp, type Ressources } from '../api/_source/speedtune/interactions';
 import { champsDeModale, embedErreur, ICONE_APP, LIEN_OUTIL, langueDe, type Bouton, type Embed, type Menu, type Modale, type Rangee } from '../api/_source/speedtune/message';
 import { decoderEtat, encoderEtat, LONGUEUR_MAX, VIT_INCONNUE, type Etat } from '../api/_source/speedtune/etat';
@@ -573,6 +573,81 @@ export function testSpeedtuneAnalyse() {
   const passifMiles = passifsVitesse(ficheDe(miles.com2usId!)).find((x) => x.gain)!;
   egal(avecMiles(2), avecMiles(0)! - pointsDeGain(passifMiles.gain, miles.stats.speed, 2), 'VIT à viser : le gain du passif n\'est pas compté deux fois');
   egal(r.reference, 385, 'sans cumul, la référence est Tarq');
+}
+
+export function testSpeedtuneChoixSorts() {
+  titre('Speed tune par capture — analyse : sorts et cibles désignés');
+  const mihyang = monstreNomme('Mihyang', 'water'), kroa = monstreNomme('Kroa', 'dark'), yeji = monstreNomme('Yeji and Sapsaree', 'fire');
+  const monstres = [mihyang, kroa, yeji];
+  const donnees = donneesKit(monstres);
+  const analyser = (vits: number[], choix: (ChoixAttaquant | null)[] = []) =>
+    analyserEquipe(monstres.map((monster, i) => ({ monster, combat: vits[i], choix: choix[i] })), donnees);
+  const ordre = (r: ResultatSpeedTune) => r.lignes.map((l) => l.monster.name);
+  // Les numéros des sorts de son tour et de son tour rendu.
+  const sorts = (r: ResultatSpeedTune, m: Monster) => {
+    const l = r.lignes.find((x) => x.monster === m)!;
+    return [l.sort?.slot ?? null, l.sort2?.slot ?? null];
+  };
+  // La VIT à viser de chacun, dans l'ordre de l'équipe.
+  const requis = (r: ResultatSpeedTune) => Object.fromEntries(monstres.map((m) => {
+    const l = r.lignes.find((x) => x.monster === m)!;
+    return [m.name, l.horsDePortee ? 'hors de portée' : l.requis];
+  }));
+
+  // Kroa la plus rapide : Owl's Hoot (buff de VIT d'équipe, rejoue) puis Breeze
+  // (+15 % de barre sur un allié) ; Gold Please! (+15 % sur un allié) ensuite.
+  const VITS = [331, 400, 329];
+  const seule = analyser(VITS);
+  egal(analyser(VITS, [{}, {}, {}]), seule, 'des choix vides : le résultat de l\'analyse seule, champ pour champ');
+  egal(analyser(VITS, [null, null, null]), seule, '… comme une équipe sans choix du tout (le bot)');
+  egal([sorts(seule, kroa), sorts(seule, yeji), sorts(seule, mihyang)], [[3, 1], [3, null], [null, null]],
+    'sans choix : le sort du kit, puis le meilleur restant au tour rendu ; Mihyang ne lance rien');
+  egal(ordre(seule), ['Kroa', 'Yeji and Sapsaree', 'Mihyang'], '… et les remplissages vont à la barre la plus basse');
+
+  // La cible : la place de l'allié dans l'équipe. Les deux remplissages visés
+  // sur Mihyang (place 0) la font jouer avant Yeji and Sapsaree.
+  const surMihyang = analyser(VITS, [null, { cible: 0 }, { cible: 0 }]);
+  egal(ordre(surMihyang), ['Kroa', 'Mihyang', 'Yeji and Sapsaree'], 'Breeze et Gold Please! visés sur Mihyang : elle passe devant');
+  egal(requis(surMihyang), { Mihyang: 337, Kroa: null, 'Yeji and Sapsaree': 364 }, '… et les VIT à viser sont celles de cet ordre');
+  egal(requis(seule), { Mihyang: 332, Kroa: null, 'Yeji and Sapsaree': 378 }, '(sans cible : 332 et 378)');
+  egal(analyser(VITS, [null, { sort: 'Owl\'s Hoot', sort2: 'Breeze', cible: 0 }, { sort: 'Gold Please!', cible: 0 }]), surMihyang,
+    'désigner par leur nom les sorts que l\'analyse retient ne change rien');
+  egal(ordre(analyser(VITS, [null, { cible: 2 }, { cible: 2 }])), ordre(seule), 'visés sur Yeji and Sapsaree : l\'ordre de la barre la plus basse');
+  egal(analyser(VITS, [null, { cible: 7 }, { cible: -1 }]), seule, 'une place hors de l\'équipe : la barre la plus basse');
+
+  // Le sort : par son nom ; '' : aucun. Le tour n'est rendu que par le sort lancé.
+  const sansSort = analyser(VITS, [null, { sort: '' }, null]);
+  egal(sorts(sansSort, kroa), [null, null], 'aucun sort pour Kroa : ni son tour ni son tour rendu ne lancent rien');
+  egal(requis(sansSort), { Mihyang: 'hors de portée', Kroa: null, 'Yeji and Sapsaree': 400 }, '… sans son buff de VIT, ses alliées doivent la rattraper');
+  const sansSecond = analyser(VITS, [null, { sort2: '' }, null]);
+  egal(sorts(sansSecond, kroa), [3, null], 'aucun sort au tour rendu : Owl\'s Hoot seul');
+  egal(requis(sansSecond).Mihyang, 378, '… Mihyang n\'a plus le +15 % de Breeze');
+  // Un sort à taux de réussite ne se retient jamais d'office ; désigné, il compte.
+  const woodVine = analyser(VITS, [null, { sort: 'Wood Vine', sort2: 'Breeze' }, null]);
+  egal(sorts(woodVine, kroa), [2, null], 'Wood Vine désigné : il ne rend pas le tour, le sort du tour rendu est sans objet');
+  egal(sorts(analyser(VITS, [null, { sort: 'Inconnu' }, null]), kroa), [null, null], 'un nom qui n\'est pas dans le kit : aucun sort');
+
+  // Un remplissage au choix (Blade Fan : 15 % d'équipe par buff retiré, trois
+  // au plus) ne compte que pour le nombre désigné.
+  const DEVANT = [400, 331, 329];
+  const bladeFan = (n?: number) => analyser(DEVANT, [{ sort: 'Blade Fan', ...(n === undefined ? {} : { atbChoisi: n }) }, null, null]);
+  egal(sorts(bladeFan(), mihyang), [2, null], 'Blade Fan désigné pour Mihyang');
+  egal(requis(bladeFan()), requis(analyser(DEVANT)), 'sans buff retiré, il ne remplit rien');
+  egal(bladeFan(0), bladeFan(), '0 buff retiré : comme sans le dire');
+  egal(requis(bladeFan(1)), { Mihyang: null, Kroa: 358, 'Yeji and Sapsaree': 347 }, '1 buff retiré : +15 % à l\'équipe');
+  ok(!bladeFan().ok && bladeFan(3).ok, '3 buffs retirés : +45 %, personne ne se fait plus cut');
+  egal(bladeFan(9), bladeFan(3), 'au-delà de trois : trois');
+  egal(analyser(DEVANT, [{ atbChoisi: 3 }, null, null]), analyser(DEVANT), 'des paliers sans le sort qui les porte : rien');
+
+  // `sortsLances` annonce, sans calcul, les sorts que le résultat nommera.
+  const annonce = (m: Monster, choix: ChoixAttaquant | null) => {
+    const { sort, sort2 } = sortsLances({ monster: m, choix }, { id: 'x', monster: m, runeSpeed: null }, donnees);
+    return [sort?.slot ?? null, sort2?.slot ?? null];
+  };
+  const CAS: (ChoixAttaquant | null)[] = [null, {}, { sort: '' }, { sort2: '' }, { sort: 'Wood Vine', sort2: 'Breeze' }, { sort: 'Breeze' }, { sort: 'Owl\'s Hoot', sort2: 'Wood Vine' }, { sort: 'Inconnu' }];
+  egal(CAS.map((c) => annonce(kroa, c)), CAS.map((c) => sorts(analyser(VITS, [null, c, null]), kroa)),
+    'sortsLances : les sorts de Kroa que le calcul lance, pour chaque choix');
+  egal(CAS.map((c) => annonce(kroa, c)), [[3, 1], [3, 1], [null, null], [3, null], [2, null], [1, null], [3, 2], [null, null]], '… soit ceux-ci');
 }
 
 export async function testSpeedtuneEmojis() {
