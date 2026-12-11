@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Le thème de l'activité, une fois la page affichée. `windowBackground` : la couleur
+         derrière la page, visible le temps de son premier rendu. -->
+    <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="android:windowBackground">@color/lancement_fond</item>
+    </style>
+
+    <!-- L'écran de lancement : le symbole sur le fond du thème du système, puis le thème
+         ci-dessus (Capacitor le pose au démarrage de l'activité). -->
+    <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/lancement_fond</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_lancement</item>
+        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
+    </style>
+</resources>

@@ -6,7 +6,7 @@ pour faire évoluer l'outil sans casser les comportements établis.
 
 Une fiche par page ou outil (`<page>/README.md`) et ses fonctionnalités (`feat-*.md`), listées
 dans la fiche ; le dossier `transverse` pour ce qui sert plusieurs pages, `bureau` pour
-l'application de bureau. Les fichiers de code à ouvrir pour changer une page :
+l'application de bureau, `mobile` pour l'application Android. Les fichiers de code à ouvrir pour changer une page :
 [01-presentation/02-architecture.md](../01-presentation/02-architecture.md).
 
 ## Pages
@@ -36,6 +36,7 @@ l'application de bureau. Les fichiers de code à ouvrir pour changer une page :
 | --- | --- |
 | [transverse/](transverse/README.md) | Ce qui sert plusieurs pages : modèle de vitesse, données monstres, import de compte, navigation, recherche au clavier, sauvegarde de session |
 | [bureau/](bureau/README.md) | L'application de bureau (Electron, Windows et Linux) : ce qui diffère du site, fenêtre, installeur, publication, mise à jour, vérification |
+| [mobile/](mobile/README.md) | L'application Android (Capacitor) : construction de l'APK, ce qui diffère du site, le pont vers le code natif, le projet Android, vérification |
 
 Points d'entrée de l'Optimizer, avant un chantier qui le touche :
 

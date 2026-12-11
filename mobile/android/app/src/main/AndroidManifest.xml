@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- ⚠️ `allowBackup="false"` et `dataExtractionRules` : le compte importé et le travail de
+         l'app ne partent ni dans la sauvegarde Google, ni vers un autre téléphone. Rien ne quitte
+         l'appareil sans un geste de l'utilisateur (docs/04-decisions/adr/local-par-defaut.md) :
+         ce qu'il veut emporter, il l'exporte. -->
+    <application
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/regles_extraction"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/AppTheme.NoActionBar">
+
+        <activity
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
+            android:name=".MainActivity"
+            android:label="@string/title_activity_main"
+            android:theme="@style/AppTheme.NoActionBarLaunch"
+            android:launchMode="singleTask"
+            android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+        </activity>
+
+        <!-- Demandé par Capacitor : le sélecteur de fichiers de la page (l'import d'un export). -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths"></meta-data>
+        </provider>
+    </application>
+
+    <!-- La seule permission : le réseau, pour ce que la page charge comme sur le site (polices,
+         portraits des monstres). Aucune autre ne s'ajoute sans décision. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+</manifest>

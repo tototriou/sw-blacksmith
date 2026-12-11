@@ -5,6 +5,7 @@ import { setDiscordActif, useReglagesDiscord } from './useReglagesDiscord';
 import { useTraduction } from './useLangue';
 import { useNotifier } from '../ui/Notification';
 import { discordBureau, recupererParLeBureau, type IssueCodeDiscord } from '../lib/bureau';
+import { estMobile } from '../lib/mobile';
 import { encodeRecosJson } from '../lib/recoShare';
 import { bilanVide, type SalonDePublication } from '../lib/provenancesRecos';
 import type { SalonAccessible } from '../lib/recoDiscord';
@@ -147,6 +148,12 @@ export function useDiscord(recos: RecosSynchronisees, recupererInjecte?: Recuper
   }, []);
 
   const connecter = useCallback((retour?: 'statistiques') => {
+    // Application Android : l'adresse du service n'y mène nulle part (la page
+    // n'est pas servie par le site), et aucun pont ne porte encore la session.
+    if (estMobile()) {
+      notifier({ message: t.notif.mobileAVenir });
+      return;
+    }
     if (!pont) {
       setDiscordActif(true);
       window.location.assign(retour === 'statistiques' ? URL_CONNEXION_STATISTIQUES : URL_CONNEXION);
@@ -157,7 +164,7 @@ export function useDiscord(recos: RecosSynchronisees, recupererInjecte?: Recuper
     void pont.connecter().then((ok) => {
       if (ok) setEtat((e) => ({ ...e, statut: 'code' }));
     });
-  }, [pont]);
+  }, [pont, notifier, t]);
 
   const validerCode = useCallback(async (code: string): Promise<IssueCodeDiscord> => {
     if (!pont) return 'sans-demande';

@@ -1,6 +1,6 @@
 // Ce que la PAGE sait de l'application de bureau (docs/02-app/bureau/ ; un
 // seul code pour le site et l'application :
-// docs/04-decisions/adr/trois-plateformes-un-seul-code.md).
+// docs/04-decisions/adr/un-seul-code-pour-toutes-les-plateformes.md).
 //
 // ⚠️ **Sur le site, tout ceci est inerte** : `estBureau()` y vaut `false`, et
 // rien n'est posé ni écouté. Le site ne change pas.
@@ -8,6 +8,7 @@
 import type { Dictionnaire } from '../i18n/fr';
 import type { ErreurSession } from './session';
 import type { RelevesSiege } from './siegeStatistiques';
+import { estMobile } from './mobile';
 
 // L'objet exposé par le préchargement (bureau/preload.ts), seul pont vers le
 // processus principal.
@@ -301,11 +302,13 @@ export async function coeursPhysiques(): Promise<number | null> {
 }
 
 // Un texte qui parle du NAVIGATEUR (« dans ton navigateur », « en fermant
-// l'onglet ») est faux dans l'app de bureau : `site` partout, `app`
-// dans l'app. ⚠️ Le site ne change pas — on ne réécrit
-// jamais le texte du site pour qu'il convienne aux deux.
-export function selonSupport<T>(site: T, app: T): T {
-  return estBureau() ? app : site;
+// l'onglet ») est faux dans une application : `site` partout, `app`
+// dans l'app de bureau comme dans l'app Android. `mobile` : pour l'app
+// Android, quand le texte du bureau parle d'une machine ou d'un ordinateur.
+// ⚠️ Le site ne change pas — on ne réécrit
+// jamais le texte du site pour qu'il convienne à tous.
+export function selonSupport<T>(site: T, app: T, mobile: T = app): T {
+  return estBureau() ? app : estMobile() ? mobile : site;
 }
 
 // Les installeurs de la dernière version publiée, que l'accueil du SITE

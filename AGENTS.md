@@ -4,7 +4,7 @@ Boîte à outils **Summoners War** : préparation RTA et siège, exploration du 
 runes, speed tuning, dégâts réels. **Local par défaut** : une app web qui lit un export de compte
 dans le navigateur, et dont rien ne part sans un geste de l'utilisateur
 ([local-par-defaut.md](docs/04-decisions/adr/local-par-defaut.md)). La même app existe en **application de bureau**
-(Electron, Windows et Linux). Le dépôt est **public**, sous licence **PolyForm Noncommercial
+(Electron, Windows et Linux) et en **application Android** (Capacitor). Le dépôt est **public**, sous licence **PolyForm Noncommercial
 1.0.0** ([LICENSE.md](LICENSE.md), [NOTICE.md](NOTICE.md),
 [licence-non-commerciale.md](docs/04-decisions/adr/licence-non-commerciale.md)) : jamais
 « open source » dans un texte.
@@ -47,9 +47,10 @@ commit** que le code.
 | Langues | **français et anglais**, par dictionnaires TypeScript typés (`src/i18n/`), sans bibliothèque de traduction |
 | Stockage | `localStorage` (prépa, équipes, réglages) + **IndexedDB** (compte importé), tous deux opt-in |
 | Bureau | **Electron** + `electron-builder` + `electron-updater` (`bureau/`, hors de `src/`) |
+| Android | **Capacitor 9** (`capacitor.config.ts`, projet Android dans `mobile/android`, hors de `src/`) ; `@capacitor/core` n'est importé que par `src/lib/pontMobile.ts`, chargé dans l'application seulement |
 | Service | **Fonction Vercel** sans état (`api/`, hors de `src/`) : la synchronisation Discord des recommandations, empaquetée au build par esbuild ; en prototype, la commande Discord `/speedtune` (lecture d'une capture, `pngjs`, `jpeg-js`, `@vercel/functions`) |
 | Tests | lanceur maison `tests/run.mjs` (registre `tests/index.ts`), `fake-indexeddb`, rendu par `react-dom/server`, polices de l'app pour le Chromium des tests (`@fontsource`) |
-| Qualité | `tsc` strict (couvre `src/`, `scripts/`, `tests/`, `bureau/`, `api/`, `plugin-swex/`), ESLint (flat config) |
+| Qualité | `tsc` strict (couvre `src/`, `scripts/`, `tests/`, `bureau/`, `api/`, `plugin-swex/`, `capacitor.config.ts`), ESLint (flat config) |
 
 ## Structure
 
@@ -71,6 +72,8 @@ src/
   workers/       # Web Workers de l'Optimizer (recherche, appariement parallèle, classement, résolution)
   data/          # contenu statique (journal des versions : releases.ts, releases.en.ts)
 bureau/          # application de bureau Electron (main, protocole, session, SW Exporter, mise à jour)
+mobile/          # application Android : android/, le projet que Capacitor remplit du build (activité,
+                 # plugin d'enregistrement des fichiers, manifeste, icône) ; configuré par capacitor.config.ts
 plugin-swex/     # plugin SWEX « SW Blacksmith Live » : le compte et les combats de guilde suivis pendant la partie
 api/             # service Discord des recommandations : discord.mjs (la fonction Vercel), _source/ (le
                  # service en TypeScript, empaqueté au build dans _paquet/, non suivi) ; interactions.mjs
@@ -91,7 +94,7 @@ npm run dev                    # serveur de dev Vite
 npm run build                  # build de production (Tailwind n'émet que ce qu'il trouve dans le SOURCE ; Vite y émet le plugin SWEX), puis le service api/
 npm run dev:api                # le site ET le service Discord en local (vercel dev, http://localhost:3000)
 npm run lint                   # ESLint sur tout le dépôt
-npx tsc --noEmit               # types : src/, scripts/, tests/, bureau/, api/ et plugin-swex/
+npx tsc --noEmit               # types : src/, scripts/, tests/, bureau/, api/, plugin-swex/ et capacitor.config.ts
 node tests/run.mjs <filtre>    # les vérifications d'une zone (ex. speed-tune) ; plusieurs filtres possibles
 node tests/run.mjs --depuis origin/<base>   # celles que touchent les fichiers modifiés depuis la base
 node tests/run.mjs --lister <filtre>        # prévisualise la sélection finale sans lancer de vérification
@@ -106,6 +109,8 @@ npm run plugin-swex            # construit le plugin SWEX « SW Blacksmith Live 
 node scripts/inventaire-competences.mjs --aide   # balayer les compétences du corpus, formule retenue par l'app
 npm run bureau                 # l'application de bureau en développement
 npm run bureau:preuve          # la vérification de l'application de bureau
+npm run mobile:synchroniser    # le build copié dans le projet Android (mobile/android)
+npm run mobile:paquet          # l'APK de débogage de l'application Android (JDK 21, SDK d'Android)
 ```
 
 ## Données et persistance
@@ -153,6 +158,7 @@ npm run bureau:preuve          # la vérification de l'application de bureau
 | `api/interactions.mjs`, `src/lib/capture/`, `api/_source/capture/`, `api/_source/speedtune/`, `scripts/construire-banque-portraits.*`, `scripts/construire-gabarits-chiffres.*`, `scripts/enregistrer-commande-speedtune.mjs`, `scripts/televerser-emojis-monstres.mjs` | [feat-discord-capture.md](docs/02-app/speed-tuning/feat-discord-capture.md) |
 | `src/pages/BotDiscordPage.tsx`, `src/lib/botDiscord.ts`, `public/bot-discord/` | [bot-discord/](docs/02-app/bot-discord/README.md) |
 | `bureau/`, `src/lib/bureau.ts`, `electron-builder.yml`, `src/pages/TelechargerPage.tsx` | [bureau/](docs/02-app/bureau/README.md), [telecharger/](docs/02-app/telecharger/README.md) |
+| `mobile/`, `capacitor.config.ts`, `src/lib/mobile.ts`, `src/lib/pontMobile.ts`, `scripts/synchroniser-mobile.mjs`, `scripts/construire-mobile.mjs`, `scripts/lib/couleursMobile.mjs` | [mobile/](docs/02-app/mobile/README.md) |
 | `plugin-swex/` (le plugin SWEX « SW Blacksmith Live ») | [feat-swex-direct.md](docs/02-app/bureau/feat-swex-direct.md) |
 | `src/pages/SwExporterPage.tsx`, `src/lib/pluginSwex.ts` | [sw-exporter/](docs/02-app/sw-exporter/README.md), [feat-swex-direct.md](docs/02-app/bureau/feat-swex-direct.md) |
 | `src/ui/`, `src/index.css`, `tailwind.config.js`, tout rendu d'écran | [03-developpeur/interface/](docs/03-developpeur/interface/README.md) |

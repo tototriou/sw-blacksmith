@@ -198,7 +198,7 @@ de bureau seulement.
 - **Bloque** : aucun besoin prouvé ; le calcul 64 bits sur GPU n'est pas
   garanti par WebGPU (extension optionnelle selon le matériel, à vérifier)
   et un module natif est écarté pour garder un seul code
-  ([04-decisions/adr/trois-plateformes-un-seul-code.md](../04-decisions/adr/trois-plateformes-un-seul-code.md)) ;
+  ([04-decisions/adr/un-seul-code-pour-toutes-les-plateformes.md](../04-decisions/adr/un-seul-code-pour-toutes-les-plateformes.md)) ;
   toute la vérification serait à refaire contre le calcul CPU.
 
 ### Appariement sur GPU
