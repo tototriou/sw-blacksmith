@@ -87,6 +87,13 @@ le construit **sans réseau** à partir des fiches, après `fetch-skills`, dans
 - ⚠️ **Ne rien oublier** : le test échoue si une grandeur des formules
   retenues n'a pas de clé — une régénération qui en apporte une nouvelle
   demande sa clé, son rang (`ORDRE_PROPORTIONS`) et son libellé.
+- ⚠️ **SWARFARM contre la formule retenue** : le test compare, sort par sort,
+  les grandeurs retenues à celles que SWARFARM déclare (`scales_with`, celui
+  de l'auxiliaire quand la formule en vient) et échoue sur tout écart absent
+  de sa liste d'écarts connus (`ECARTS_CONNUS`, un par formule curée, avec sa
+  raison). Après un patch, un sort curé dont SWARFARM change la proportion
+  ressort donc de lui-même, au lieu de rester filtré sur l'ancienne version ;
+  un écart connu qui disparaît signale une curation peut-être devenue inutile.
 - Les effets sont ceux des compétences du monstre, pas de leurs auxiliaires :
   ceux qu'affiche sa fiche.
 - Une ligne par effet et par monstre, pour une régénération lisible en revue ;

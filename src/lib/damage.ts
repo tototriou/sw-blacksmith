@@ -3773,6 +3773,11 @@ const BOMBES_SANS_COUP_DIRECT_CONNUS = new Set(['Cursed Apple']);
 // passif n'y entre que s'il figure AUSSI dans `PASSIFS_OFFENSIFS_CONNUS`
 // (catégorie de déclenchement) : la table ne fait que fournir la formule
 // absente ou fausse des données.
+//
+// ⚠️ Une entrée dont les grandeurs (`{…}`) ne sont pas celles que déclare
+// SWARFARM (`scales_with`) va AUSSI dans `ECARTS_CONNUS`
+// (`tests/index-competences.test.ts`), avec sa raison : c'est ce qui fait
+// ressortir la curation quand un patch change la donnée.
 const FORMULES_CUREES_PAR_ID: Record<number, string> = {
   7808: '5.5*{ATK}',
   7810: '5.5*{ATK}',

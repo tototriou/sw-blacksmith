@@ -101,6 +101,45 @@ export function construireIndex(fiches: readonly DetailMonstre[]): IndexCompeten
   return { version: VERSION_INDEX, effets, proportions, monstres };
 }
 
+// Un sort dont les dégâts proportionnels RETENUS ne sont pas ceux que SWARFARM
+// déclare (`scales_with`), en clés : `enPlus`, retenus et non déclarés ;
+// `enMoins`, déclarés et non retenus.
+export interface EcartSwarfarm {
+  com2usId: number;
+  nom: string;
+  enPlus: string[];
+  enMoins: string[];
+}
+
+/**
+ * Les sorts qui frappent dont les grandeurs de la formule retenue diffèrent de
+ * `scales_with`. La référence est le `scales_with` de la fiche, ou celui de
+ * l'auxiliaire quand la formule retenue en vient (la fiche, vide, n'en déclare
+ * aucun).
+ *
+ * ⚠️ **Le garde-fou des formules curées** : un patch qui change la proportion
+ * d'un sort curé change son `scales_with`, pas la curation — l'écart change, et
+ * le test de l'index le signale au lieu de filtrer sur l'ancienne version.
+ */
+export function ecartsAvecSwarfarm(fiches: readonly DetailMonstre[]): EcartSwarfarm[] {
+  const ecarts = new Map<number, EcartSwarfarm>();
+  for (const d of fiches)
+    for (const c of competencesQuiFrappent(d)) {
+      if (c.com2usId == null || ecarts.has(c.com2usId)) continue;
+      const { formule, origine } = formuleRetenueAvecOrigine(c);
+      const declare =
+        origine === 'auxiliaire'
+          ? (c.auxiliaires ?? []).find((a) => a.sens === 'versCeSort' && (a.competence.formule ?? '').trim() === formule)?.competence.scale
+          : c.scale;
+      const retenues = new Set([...formule.matchAll(/\{([^}]+)\}/g)].map((m) => cleDuJeton(m[1])));
+      const declarees = new Set((declare ?? []).map(cleDuJeton));
+      const enPlus = [...retenues].filter((k) => !declarees.has(k)).sort();
+      const enMoins = [...declarees].filter((k) => !retenues.has(k)).sort();
+      if (enPlus.length || enMoins.length) ecarts.set(c.com2usId, { com2usId: c.com2usId, nom: c.nom, enPlus, enMoins });
+    }
+  return [...ecarts.values()].sort((a, b) => a.com2usId - b.com2usId);
+}
+
 // Le fichier : une ligne par effet et par monstre, pour qu'une régénération se
 // relise en revue (un JSON sur une seule ligne donnerait un diff illisible).
 export function indexEnTexte(index: IndexCompetences): string {

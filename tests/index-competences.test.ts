@@ -11,7 +11,7 @@ import { resolve } from 'node:path';
 import type { DetailMonstre } from '../src/lib/monsterSkills';
 import { ORDRE_PROPORTIONS, PROPORTION_DU_JETON, profilCompetences, type IndexCompetences } from '../src/lib/indexCompetences';
 import { formuleRetenueAvecOrigine, skillDamageProfile } from '../src/lib/damage';
-import { construireIndex, indexEnTexte, lireFiches } from '../scripts/lib/indexCompetences';
+import { construireIndex, ecartsAvecSwarfarm, indexEnTexte, lireFiches } from '../scripts/lib/indexCompetences';
 import { egal, ok, titre } from './outils';
 
 const racine = resolve(new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
@@ -68,4 +68,65 @@ export default function testIndexCompetences() {
   egal(inconnus, [], 'chaque grandeur des formules a sa clé (PROPORTION_DU_JETON)');
   ok(index.proportions.every((k) => (ORDRE_PROPORTIONS as readonly string[]).includes(k)), 'chaque clé de l’index est ordonnée et libellée');
   ok(index.proportions.includes('pvMax') && index.proportions.includes('pvMaxCible') && index.proportions.includes('spdRelative'), 'PV max (soi-même), PV max (cible), VIT comparée : présents');
+
+  // ⚠️ SWARFARM contre la formule retenue, sort par sort : tout écart absent de
+  // `ECARTS_CONNUS`, ou qui n'est plus celui qu'on y a noté, échoue. Après un
+  // patch, un sort curé dont SWARFARM change la proportion ressort ici au lieu
+  // de rester filtré sur l'ancienne version ; un écart qui disparaît dit que la
+  // curation est peut-être devenue inutile.
+  const ecarts = ecartsAvecSwarfarm(fiches);
+  for (const e of ecarts) {
+    const connu = ECARTS_CONNUS[e.com2usId];
+    ok(
+      !!connu && egalListes(connu.enPlus, e.enPlus) && egalListes(connu.enMoins, e.enMoins),
+      `${e.nom} (${e.com2usId}) : formule retenue +[${e.enPlus}] −[${e.enMoins}] par rapport à scales_with${connu ? `, l'écart connu était +[${connu.enPlus}] −[${connu.enMoins}]` : ''} — revoir sa formule retenue (damage.ts), puis ECARTS_CONNUS`,
+    );
+  }
+  const vus = new Set(ecarts.map((e) => e.com2usId));
+  for (const id of Object.keys(ECARTS_CONNUS).map(Number))
+    ok(vus.has(id), `écart connu ${id} : toujours présent (sinon la curation est peut-être inutile, et l'entrée est à retirer)`);
+
+  // La comparaison voit un changement de SWARFARM sur un sort curé (Torrent,
+  // 7808) comme sur un sort lu dans sa fiche (Magic Ray, 1000101).
+  const avecScale = (id: number, scale: string[]): DetailMonstre => {
+    const c = parSort(id);
+    return { ...seul(id), competences: [{ ...c, scale }] };
+  };
+  egal(ecartsAvecSwarfarm([avecScale(7808, ['ATK'])]), [], 'Torrent déclaré « ATK » seul par SWARFARM : plus d’écart, l’entrée connue ressortirait');
+  const magicRay = fiches.find((d) => d.com2usId === 1000101)!.competences.find((c) => !c.passif && skillDamageProfile(c) != null)!;
+  egal(
+    ecartsAvecSwarfarm([avecScale(magicRay.com2usId!, ['ATK', 'DEF'])]).map((e) => [e.enPlus, e.enMoins]),
+    [[[], ['def']]],
+    `${magicRay.nom} déclaré proportionnel à la DEF par SWARFARM : l’écart apparaît`,
+  );
+  // L'auxiliaire : sa formule ET sa déclaration (21415 → 21416, ATK).
+  egal(ecartsAvecSwarfarm([seul(21415)]), [], '21415 : comparé au scales_with de son auxiliaire, sans écart');
 }
+
+const egalListes = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
+
+// Les écarts JUSTIFIÉS entre la formule retenue et `scales_with`, par
+// identifiant de sort : chacun vient d'une formule curée
+// (`FORMULES_CUREES_PAR_ID`, damage.ts). Clés triées.
+const ECARTS_CONNUS: Record<number, { enPlus: string[]; enMoins: string[]; raison: string }> = {
+  5512: {
+    enPlus: ['atk'],
+    enMoins: [],
+    raison: 'Wheel of Fire : SWARFARM écrit « ATK5 » en formule et ne déclare rien ; sa formule brute dit 1,05 × ATQ.',
+  },
+  7808: {
+    enPlus: [],
+    enMoins: ['pvRestantsPct'],
+    raison: 'Torrent (Leo) : le palier de 30 % de PV n’active que l’ignore-DÉF, les dégâts ne suivent pas les PV.',
+  },
+  7810: {
+    enPlus: [],
+    enMoins: ['pvRestantsPct'],
+    raison: 'Torrent (Ragdoll) : comme Leo.',
+  },
+  21010: {
+    enPlus: ['ennemisEnVie', 'pvMax', 'reserveSacrifice'],
+    enMoins: ['atk'],
+    raison: 'Arsenal of Sacrifice (Velaska) : la réserve fixe de 90 % des PV max, partagée entre les ennemis, remplace le 1,2 × ATQ importé.',
+  },
+};

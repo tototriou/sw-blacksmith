@@ -11,7 +11,9 @@
 // ⚠️ **Généré, jamais écrit à la main** : `scripts/index-competences.mjs`, à
 // partir des fiches, avec la formule et la portée que RETIENT l'app
 // (`damage.ts`) — jamais les champs bruts de SWARFARM, faux sur une partie du
-// corpus. Un test le compare aux fiches (`tests/index-competences.test.ts`).
+// corpus. Un test le compare aux fiches, et chaque formule retenue au
+// `scales_with` de SWARFARM, écarts connus à part
+// (`tests/index-competences.test.ts`).
 
 // Ce à quoi les dégâts d'un monstre sont PROPORTIONNELS : chaque grandeur
 // (`{…}`) des formules que retient l'app, ramenée à une clé. Toutes celles du
