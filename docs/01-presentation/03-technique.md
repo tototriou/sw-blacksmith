@@ -107,6 +107,11 @@ Les scripts d'installation des dépendances sont approuvés un par un dans la cl
 l'avertissement de `npm ci` revient : relire le script, puis
 `npm install-scripts approve <paquet>` (jamais avec `--dry-run`, qui écrit quand même le fichier).
 
+Toute dépendance qu'un fichier du dépôt importe est déclarée dans `package.json`, même quand une
+autre l'apporte : `esbuild`, installé par Vite, l'est aussi dans les `devDependencies`, parce que
+des scripts et des tests l'importent. Pourquoi npm et non pnpm :
+[npm-plutot-que-pnpm.md](../04-decisions/adr/npm-plutot-que-pnpm.md).
+
 Avant d'ouvrir une pull request : `npx tsc --noEmit` (TypeScript strict), `npm run lint` (une
 erreur bloque, un avertissement s'affiche), `npm test` (calculs, intégration, rendu, outillage) et
 `npm run build`. À chaque commit, les hooks refusent une erreur ESLint dans le code indexé et un
