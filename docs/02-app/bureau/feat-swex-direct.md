@@ -221,7 +221,7 @@ doit rester activé : c'est lui qui écrit l'export de départ.
 ## Dans l'application de bureau
 
 L'app de bureau lit le fichier live de l'**invocateur suivi** (Paramètres ›
-Dossier SW Exporter). Deux usages, et ⚠️ **jamais une écriture dans le
+Général › Dossier SW Exporter). Deux usages, et ⚠️ **jamais une écriture dans le
 dossier de SWEX** : l'app ne fait que lire.
 
 ### Trouver le fichier, le juger — [bureau/swexPur.ts](bureau/swexPur.ts), [bureau/swexLive.ts](bureau/swexLive.ts)

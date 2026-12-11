@@ -259,6 +259,44 @@ export const en: Dictionnaire = {
     toutSupprimer: 'Delete everything',
     toutSupprimerAide:
       'Erases the RTA prep, the siege teams, the recommendations, the custom monsters and the imported account',
+    sectionsAria: 'Settings sections',
+    sections: { general: 'General', donnees: 'Account and data', discord: 'Discord' },
+    resumeGeneral: 'Language, theme, score, overcap',
+    donneesGardees: 'data kept',
+    donneesNonGardees: 'data not kept',
+    blocApparence: 'Appearance',
+    blocCalculs: 'Calculations and display',
+    discord: {
+      blocCompte: 'Discord account',
+      connecteComme: (nom: string) => `Signed in as ${nom}`,
+      horsConnexion: 'Sign in to see the channels of your servers where the bot is present.',
+      lecture: 'Reading the channels…',
+      echec: 'Discord is not answering: try again in a moment.',
+      actualiser: 'Refresh',
+      blocSalons: 'Channels',
+      salonsAide:
+        'Favorites come first and are picked for you when you publish a recommendation, a report or a siege. Hidden channels are no longer offered, but are still read.',
+      recherche: 'Search a channel or a server',
+      filtres: { tous: 'All', favoris: 'Favorites', masques: 'Hidden' },
+      aucun: 'No channel matches.',
+      aucunServeur: 'No server shared with the bot. Install it from the Discord Bot page.',
+      usages: { recos: 'Recommendations', sieges: 'Sieges' },
+      lectureSeule: 'Read only',
+      masque: 'Hidden',
+      favori: (salon: string) => `Add #${salon} to favorites`,
+      retirerFavori: (salon: string) => `Remove #${salon} from favorites`,
+      masquer: (salon: string) => `Hide #${salon} from the publishing lists`,
+      afficher: (salon: string) => `Show #${salon} again`,
+      proposerServeur: (serveur: string) => `Offer the channels of ${serveur} when you publish`,
+      serveurMasque: 'Hidden server: none of its channels is offered.',
+      nSalons: (n: number) => `${n} channel${n > 1 ? 's' : ''}`,
+      masquee: 'Hidden',
+      masquerCategorie: (categorie: string) => `Hide the ${categorie} category from the publishing lists`,
+      afficherCategorie: (categorie: string) => `Show the ${categorie} category again`,
+      toutReafficher: 'Show all again',
+      resume: (favoris: number, masques: number) =>
+        `${favoris} favorite${favoris > 1 ? 's' : ''} · ${masques} hidden`,
+    },
   },
 
   fraicheur: {
@@ -682,7 +720,7 @@ export const en: Dictionnaire = {
       {
         titre: 'Link the app to the SWEX plugin',
         texte:
-          'In the desktop app: Settings › Application › SW Exporter folder › “Choose…”, then select the “Summoners War Exporter Files” folder itself, not its “plugins” subfolder. The app then reads what the plugin records there.',
+          'In the desktop app: Settings › General › SW Exporter folder › “Choose…”, then select the “Summoners War Exporter Files” folder itself, not its “plugins” subfolder. The app then reads what the plugin records there.',
       },
       {
         titre: 'Choose your summoner',
@@ -722,7 +760,7 @@ export const en: Dictionnaire = {
     notifPluginAncien: 'New SW Blacksmith Live plugin version available',
     notifPluginAction: 'Update',
     sansDossier:
-      'The plugin and live only work once the SW Exporter folder and your summoner are chosen: Settings › Application › SW Exporter folder (steps 6 and 7 below).',
+      'The plugin and live only work once the SW Exporter folder and your summoner are chosen: Settings › General › SW Exporter folder (steps 6 and 7 below).',
     telechargerDernier: 'Download the latest version',
     session: (heure: string) => `Live session · last action at ${heure}`,
     sansSession: 'No live session: log in to the game with SW Exporter open and the plugin installed.',
@@ -1502,7 +1540,7 @@ export const en: Dictionnaire = {
     historiqueAucuneDate: 'No date',
     historiqueChargement: 'Reading the history…',
     historiqueIndisponible:
-      'No history: choose the summoner to follow in Settings › Application, under “SW Exporter folder”, with the SW Blacksmith Live plugin installed.',
+      'No history: choose the summoner to follow in Settings › General, under “SW Exporter folder”, with the SW Blacksmith Live plugin installed.',
     historiqueVide: 'The history starts at your next login to the game with the SW Blacksmith Live plugin.',
     historiqueAide1: 'One state per login to the game, taken from the SW Blacksmith Live plugin’s archive.',
     historiqueAideGras: 'Efficiency and score are recomputed with today’s formula',
@@ -1934,7 +1972,7 @@ export const en: Dictionnaire = {
       lectureSeule: 'This disk is read-only.',
       autre: (code: string | null) => `Writing failed${code ? ` (${code})` : ''}.`,
       dossier: (raison: string) =>
-        `The SW Blacksmith folder can’t receive the session: ${raison}. Choose another one in Settings › “SW Blacksmith folder”.`,
+        `The SW Blacksmith folder can’t receive the session: ${raison}. Choose another one in Settings › Account and data › “SW Blacksmith folder”.`,
       raisonDisquePlein: 'the disk is full',
       raisonLectureSeule: 'the disk is read-only',
       raisonRefus: 'it refuses writing',

@@ -1066,6 +1066,7 @@ export const ECRANS: Ecran[] = [
   ]),
   ouverture('parametres', 'Paramètres', '#/parametres', [
     'src/pages/SettingsPage',
+    'src/lib/sectionsParametres',
     'src/components/SettingsMenu',
     'src/components/AccountImportControl',
   ]),

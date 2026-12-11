@@ -17,7 +17,10 @@ const BASE = '/api/discord';
 export type Recuperer = (url: string, init?: RequestInit) => Promise<Response>;
 
 export interface Utilisateur { id: string; nom: string }
-export interface SalonDuService { id: string; nom: string; ecrire: boolean }
+// `categorie` : le nom de la catégorie Discord du salon, `categorieId` son
+// identifiant, `null` hors catégorie ; absents d'un service plus ancien
+// (l'application de bureau peut le précéder).
+export interface SalonDuService { id: string; nom: string; ecrire: boolean; categorie?: string | null; categorieId?: string | null }
 export interface ServeurDuService { id: string; nom: string; icone: string | null; botAdmin: boolean; salons: SalonDuService[] }
 export interface Sources { utilisateur: Utilisateur; serveurs: ServeurDuService[] }
 
@@ -106,7 +109,7 @@ export async function publier(recuperer: Recuperer, salonId: string, base: strin
 
 // Le compte rendu de siège d'un membre (docs/02-app/siege/statistiques.md) : les
 // salons où il peut partir, et sa publication par le bot.
-export interface SalonEcriture { id: string; nom: string }
+export interface SalonEcriture { id: string; nom: string; categorie?: string | null; categorieId?: string | null }
 export interface ServeurEcriture { id: string; nom: string; icone: string | null; salons: SalonEcriture[] }
 
 export async function lireSalonsEcriture(recuperer: Recuperer): Promise<Reponse<ServeurEcriture[]>> {

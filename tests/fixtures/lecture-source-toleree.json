@@ -49,6 +49,13 @@
       "justification": "Motif de sélection de l’écran Optimizer quand ses seuils de conteneur changent ; aucune lecture de source."
     },
     {
+      "fichier": "tests/banc/ecrans.ts",
+      "cible": "src/lib/sectionsParametres",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Motif de sélection de l’écran Paramètres quand ses sections changent ; aucune lecture de source."
+    },
+    {
       "fichier": "tests/artefact-file.test.ts",
       "cible": "src/App.tsx",
       "occurrences": 1,

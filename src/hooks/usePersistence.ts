@@ -43,9 +43,10 @@ const CLES_DE_REGLAGE = new Set([
   'swblacksmith-objectifs-compte-v1',
   // Cartes ou tableau, pour les résultats de l'Optimizer (useFormeResultats.ts).
   'swblacksmith-optimizer-resultats-forme-v1',
-  // Discord activé, et salons favoris (useReglagesDiscord.ts).
+  // Discord activé, salons favoris et salons masqués (useReglagesDiscord.ts).
   'swblacksmith-discord-actif-v1',
   'swblacksmith-discord-favoris-v1',
+  'swblacksmith-discord-masques-v1',
   // Les recommandations masquées (useRecosMasquees.ts).
   'swblacksmith-recos-masquees-v1',
 ]);

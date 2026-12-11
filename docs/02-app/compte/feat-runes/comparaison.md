@@ -85,7 +85,7 @@ viennent de l'**archive du compte** que tient le plugin SW Blacksmith Live
 [feat-swex-direct.md](../../bureau/feat-swex-direct.md)), lue par
 l'application de bureau (`bureau/swexHistorique.ts`), sans rien y écrire.
 
-- **L'invocateur suivi** (Paramètres › Application, « Dossier SW Exporter »)
+- **L'invocateur suivi** (Paramètres › Général, « Dossier SW Exporter »)
   désigne l'archive. Sans dossier, sans invocateur suivi ou sans dossier du
   plugin pour lui, l'onglet le dit ; sans connexion archivée encore, il dit que
   l'historique commencera à la prochaine.

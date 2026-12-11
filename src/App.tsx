@@ -48,6 +48,7 @@ import ReleasesPage from './pages/ReleasesPage';
 import TelechargerPage from './pages/TelechargerPage';
 import BotDiscordPage from './pages/BotDiscordPage';
 import { ongletBotValide, type OngletBot } from './lib/botDiscord';
+import { sectionParametresValide, type SectionParametres } from './lib/sectionsParametres';
 import SwExporterPage from './pages/SwExporterPage';
 import AccountPage from './pages/AccountPage';
 import OutilsPage from './pages/OutilsPage';
@@ -302,6 +303,9 @@ export function parseHash(hash: string = window.location.hash): {
   accountView: AccountView;
   toolSub: ToolSub;
   ongletBot: OngletBot;
+  // `null` : `#/parametres` sans section — Général au bureau, la liste des
+  // sections au téléphone.
+  sectionParametres: SectionParametres | null;
 } {
   const h = hash.replace(/^#\/?/, '');
   const base = {
@@ -312,6 +316,7 @@ export function parseHash(hash: string = window.location.hash): {
     accountView: 'resume' as AccountView,
     toolSub: 'optimizer' as ToolSub,
     ongletBot: 'installation' as OngletBot,
+    sectionParametres: null as SectionParametres | null,
   };
   if (h === 'rta' || h.startsWith('rta/')) {
     const [, sub] = h.split('/');
@@ -349,6 +354,7 @@ export function parseHash(hash: string = window.location.hash): {
       accountView: (vue as AccountView) || 'resume',
       toolSub: 'optimizer',
       ongletBot: 'installation',
+      sectionParametres: null,
     };
   }
   if (h === 'outils' || h.startsWith('outils/')) {
@@ -367,7 +373,12 @@ export function parseHash(hash: string = window.location.hash): {
     return { route: 'bot-discord', ...base, ongletBot: ongletBotValide(onglet) };
   }
   if (h === 'sw-exporter') return { route: 'sw-exporter', ...base };
-  if (h === 'parametres') return { route: 'parametres', ...base };
+  // `#/parametres` : aucune section choisie (voir `sectionParametres`) ; une
+  // section inconnue mène à « Général ».
+  if (h === 'parametres' || h.startsWith('parametres/')) {
+    const [, section] = h.split('/');
+    return { route: 'parametres', ...base, sectionParametres: section ? sectionParametresValide(section) : null };
+  }
   if (h === 'siege' || h.startsWith('siege/')) {
     const siegeTab: SiegeTab =
       h === 'siege/offense'
@@ -685,7 +696,7 @@ function Application() {
   // on compare les runes — et rien ne disait lequel était affiché.
   const [accountName, setAccountName] = useState<string | null>(null);
 
-  const [{ route, rtaSub, siegeTab, areneTab, accountSub, accountView, toolSub, ongletBot }, setNav] = useState(parseHash);
+  const [{ route, rtaSub, siegeTab, areneTab, accountSub, accountView, toolSub, ongletBot, sectionParametres }, setNav] = useState(parseHash);
 
   // Écran d'où l'on vient, pour que le bouton ⚙ RAMÈNE là où on était.
   //
@@ -752,7 +763,7 @@ function Application() {
   // milliers de tuiles à montrer — chaque rangée de filtre leur prend un écran de
   // résultats. **Avoir des filtres ne suffit donc pas : il faut aussi que la page
   // ait de quoi remplir la place qu'ils libèrent.**
-  const pageAPanneau = aPanneau({ route, rtaSub, siegeTab, areneTab, accountSub, accountView, toolSub, ongletBot });
+  const pageAPanneau = aPanneau({ route, rtaSub, siegeTab, areneTab, accountSub, accountView, toolSub, ongletBot, sectionParametres });
 
   // Écran partagé : le panneau d'actions d'un volet ÉTROIT, qui a pris la mise
   // en page de téléphone de sa page (voir VoletEcran). Un par volet : celui du
@@ -2417,6 +2428,8 @@ function Application() {
         onImport={importAccount}
         accountExportedAt={accountExportedAt}
         accountName={accountName}
+        section={n.sectionParametres}
+        recos={recos}
       />
     ) : (
       <HomePage
@@ -2439,7 +2452,7 @@ function Application() {
   // fil : il montre le sélecteur de page.
   const vide = coteVide(volets);
   const navDuCote = (cote: Cote) =>
-    cote === volets.actif ? { route, rtaSub, siegeTab, areneTab, accountSub, accountView, toolSub, ongletBot } : navAutre;  // Le sélecteur d'un volet vide : les pages de la palette Ctrl K, sans celle
+    cote === volets.actif ? { route, rtaSub, siegeTab, areneTab, accountSub, accountView, toolSub, ongletBot, sectionParametres } : navAutre;  // Le sélecteur d'un volet vide : les pages de la palette Ctrl K, sans celle
   // déjà affichée à côté. Choisir une page navigue, et la navigation remplit
   // le volet vide (src/lib/volets.ts).
   const groupesPagesVolet = (saisie: string) =>
@@ -2710,7 +2723,7 @@ function Application() {
             libelleSeparateur={textes.donnees.redimensionner}
           />
         ) : (
-          pageDe({ route, rtaSub, siegeTab, areneTab, accountSub, accountView, toolSub, ongletBot })
+          pageDe({ route, rtaSub, siegeTab, areneTab, accountSub, accountView, toolSub, ongletBot, sectionParametres })
         )}
 
         {/* ⚠️ **Le pied de page de la toile : UNE rangée** (rebranding R4 —

@@ -136,7 +136,7 @@ joker. « Libre » exclut Intangible : la seconde rune Intangible passe par J.
 
 Les combinaisons affichées, dans leur ordre, et le **nombre de builds par
 combinaison** (1 à 10, 5 par défaut) sont un **réglage** des Paramètres
-(« Builds les plus rapides » → « Choisir… »), demandé ainsi : on choisit une
+(section Général, « Builds les plus rapides » → « Choisir… »), demandé ainsi : on choisit une
 fois les combinaisons qu'on joue. Défaut : Swift, Violent et Despair + Will,
 Swift + Shield, Swift + Broken, Violent + Destroy, Violent + Nemesis,
 Violent + Broken, Despair + Broken. Voir

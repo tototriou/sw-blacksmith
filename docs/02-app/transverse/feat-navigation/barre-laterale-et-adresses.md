@@ -54,7 +54,8 @@ l'adresse et en déduit la page et ses sous-niveaux.
 | `#/outils/optimizer`, `/speed-tuning` | Outils |
 | `#/arene/defense`, `/offense`, `/interserveur` | Arène |
 | `#/arene-dimensionnelle/defense`, `/offense`, `/runes` | Arène dimensionnelle |
-| `#/bestiary`, `#/mecaniques`, `#/releases`, `#/sw-exporter`, `#/parametres` | une page chacune |
+| `#/bestiary`, `#/mecaniques`, `#/releases`, `#/sw-exporter` | une page chacune |
+| `#/parametres/general`, `/donnees`, `/discord` | Paramètres, une section chacune, les mêmes sur le site et dans l'app de bureau ; une section inconnue, dont l'ancienne `/application`, mène à Général. `#/parametres` seul : la liste des sections au téléphone, Général au bureau ([compte-et-parametres.md](compte-et-parametres.md#page-paramètres)) |
 | `#/bot-discord/installation`, `/recommandations`, `/commandes` | Bot Discord, un onglet chacune ; `#/bot-discord` mène à l'installation |
 | `#/telecharger` | Télécharger — **site seulement** ; dans l'app de bureau, l'accueil |
 
