@@ -113,6 +113,19 @@ De haut en bas :
    point de rupture ne connaît que la fenêtre. L'ordre des sorts reste **à
    gauche** — la cause avant l'effet, comme empilées. `items-start`, sinon la
    card courte s'étire à la hauteur de la longue et laisse un grand vide encadré.
+   ⚠️ **Au format mobile (sous `lg`), toujours empilées, à la largeur de
+   l'écran** — comme les deux camps. Leur largeur plancher (440 px) y dépasse
+   celle de la page : elle l'élargissait d'autant, tout l'écran glissait de
+   côté, et la barre d'onglets disparaissait (une page plus large que l'écran
+   passait pour un clavier déployé, voir
+   [barre-onglets.md](../transverse/feat-navigation/barre-onglets.md)). Dans une
+   ligne de l'ordre des sorts, le nom garde alors une largeur plancher : c'est
+   le choix du sort qui passe à la ligne, pas le nom qui se réduit à une lettre.
+   **Gardé** au navigateur, aux deux formats
+   ([speed-tune-largeur.test.ts](tests/rendu/speed-tune-largeur.test.ts)) : la
+   page pas plus large que l'écran, la colonne figée des tableaux, et à la
+   souris rien de changé ; le banc d'affichage mesure le même écran dans son
+   état « equipe ».
    ⚠️ **Elle passe AVANT l'analyse** : c'est l'ordre de la cause et de l'effet.
    On désigne ici ce que chacun lance, et le verdict de l'analyse en découle —
    y changer un sort ou une cible est d'ailleurs le seul geste qui relance
@@ -276,6 +289,16 @@ De haut en bas :
    contour de plus par-dessus la grille) ; les ticks après l'action restent
    vides. Adversaires en teinte `bad`, alliés en `accent`. Colonne de gauche
    figée, défilement horizontal.
+   ⚠️ **Au format mobile, la colonne figée fait 64 px, dans les trois
+   tableaux** (210 à la souris) : le portrait, le nom en petit dessous
+   (`CaseMonstre`). À 210 px sur un écran de 360, elle ne laissait voir qu'un
+   tick des quarante ; à 64, trois. Le gain par tick et la marque « adv » n'y
+   sont plus : la colonne du tick 1 donne le premier, le fond de la case le
+   camp. Les lignes « Toute ton équipe » et « Tout en face » des grilles y
+   deviennent l'icône du camp, celle de son en-tête, et un mot (« Équipe »,
+   « En face »). La largeur passe par une variable CSS (`CLASSE_GRILLE`, posée
+   sur chaque tableau) : le format décide sans rendu de plus, et les trois
+   tableaux gardent la même grille.
 6. **Modification de barre d'attaque** — grille **éditable**, même rendu que le
    tableau ci-dessus. Chaque camp présent ouvre sur une ligne **« Toute ton
    équipe » / « Tout en face »** (écrit la même valeur sur tous ses monstres au
@@ -290,6 +313,9 @@ De haut en bas :
    valeurs qu'elle pose sont des valeurs comme les autres, qu'on corrige ou qu'on
    efface — c'est ainsi qu'on écarte une réduction d'ATB à 70 % de chances dont
    un lead tune ne doit pas dépendre.
+   Au format mobile, l'explication de l'en-tête passe **sous** le titre de la
+   grille (de même pour le buff de vitesse) : côte à côte, les deux se
+   partageaient 300 px, le titre sur trois lignes.
 7. **Buff de vitesse** — même grille, mais chaque cellule combine un **raccourci**
    et un **champ** : un bouton à l'icône SPD du jeu (celle des cartes RTA/Siège)
    pose/retire le buff **+30 %** d'un clic — c'est presque toujours celui-là — et

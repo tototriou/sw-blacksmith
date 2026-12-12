@@ -59,7 +59,7 @@ import LeadPill from '../siege/LeadPill';
 import { useComboboxNav } from '../../hooks/useComboboxNav';
 import { useSpeedTune, DeckDispo, ChampMod, DeckInitial, regleDeSource, type OuvertureOptimizer } from '../../hooks/useSpeedTune';
 import type { PlanSpeedTune } from '../../lib/planSpeedTune';
-import { Colonnes, OrdreDeTour, RepereTicks, TableauBarres, TeteTicks, largeurTable } from './speedTune/VuesSpeedTune';
+import { CLASSE_GRILLE, CaseMonstre, Colonnes, OrdreDeTour, RepereTicks, TableauBarres, TeteTicks, largeurTable } from './speedTune/VuesSpeedTune';
 import { jugerApplication, perdOrigine } from '../../lib/speedTuneDepuisPlan';
 import type { ActionImportOptimizer } from '../../lib/actionImportOptimizer';
 import type { ExclusionSourceData } from '../../lib/optimizerExclusion';
@@ -524,15 +524,20 @@ export default function SpeedTuningSection({
                 que la fenêtre. L'ordre des sorts reste à GAUCHE : c'est la
                 cause, l'analyse à droite en est l'effet.
                 ⚠️ `items-start` : sans lui, la card courte s'étirerait à la
-                hauteur de la longue et laisserait un grand vide encadré. */}
-            <div className="flex flex-wrap items-start gap-4">
+                hauteur de la longue et laisserait un grand vide encadré.
+                ⚠️ **Au format mobile, toujours empilées, à la largeur de
+                l'écran** (comme les deux camps) : le plancher de 440 px y est
+                plus large que la page. Il l'élargissait d'autant, et la page
+                élargie faisait disparaître la barre d'onglets
+                (`clavierDeploye`). */}
+            <div className="flex flex-wrap items-start gap-4 max-lg:flex-col max-lg:items-stretch">
             {/* ⚠️ Une card INDÉPENDANTE : elle ne s'ouvre ni ne se ferme depuis
                 l'analyse, elle est là comme les grilles. L'analyse la REMPLIT — elle
                 y écrit l'ordre des vitesses et le sort de chacun — mais les deux
                 se lisent et se règlent séparément.
                 ⚠️ **Et elle passe EN PREMIER** : c'est ici qu'on désigne ce que
                 chacun lance, et le verdict de l'analyse en découle. */}
-          <section className="min-w-[440px] flex-1 rounded-lg border border-border bg-panel">
+          <section className="min-w-[440px] flex-1 rounded-lg border border-border bg-panel max-lg:min-w-0">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border-soft px-4 py-2.5">
                   <span className="text-micro font-semibold uppercase tracking-wider text-ink-dimmer">
                     {st.ordreSorts.titre}
@@ -595,7 +600,11 @@ export default function SpeedTuningSection({
                                     {i + 1}
                                   </span>
                                   <MonsterAvatar monster={l.monster} size={24} element={false} />
-                                  <span className="min-w-0 flex-1 truncate text-sm font-semibold">
+                                  {/* ⚠️ Au format mobile, le nom garde une
+                                      largeur plancher : c'est le choix du sort
+                                      qui passe à la ligne, pas le nom qui se
+                                      réduit à une lettre. */}
+                                  <span className="min-w-0 flex-1 truncate text-sm font-semibold max-lg:shrink-0 max-lg:basis-24">
                                     {l.monster.name}
                                     {/* ⚠️ Sans ce rang, deux lignes identiques se
                                         suivent et on ne sait plus laquelle on
@@ -793,7 +802,7 @@ export default function SpeedTuningSection({
                 lance, et le verdict en découle. Changer un sort est d'ailleurs
                 le seul geste qui relance l'écriture des grilles. Lire le verdict
                 d'abord obligeait à remonter pour comprendre d'où il sortait. */}
-          <section className="min-w-[440px] flex-1 rounded-lg border border-border bg-panel">
+          <section className="min-w-[440px] flex-1 rounded-lg border border-border bg-panel max-lg:min-w-0">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border-soft px-4 py-2.5">
                 <span className="text-micro font-semibold uppercase tracking-wider text-ink-dimmer">
                   {st.analyse.titre}
@@ -1537,9 +1546,12 @@ function GrilleMod({
     return vals.every((v) => v === vals[0]) ? (vals[0] ?? null) : null;
   };
 
-  const camps: { camp: Camp; label: string; present: boolean }[] = [
-    { camp: 'allie', label: st.grilles.touteEquipe, present: aAllie },
-    { camp: 'ennemi', label: st.grilles.toutEnFace, present: aEnnemi },
+  // `court` et `icone` : ce que la colonne de gauche montre au format mobile,
+  // où elle n'a que la largeur d'un portrait (`CLASSE_GRILLE`). L'icône est
+  // celle de l'en-tête du camp.
+  const camps: { camp: Camp; label: string; court: string; icone: React.ReactNode; present: boolean }[] = [
+    { camp: 'allie', label: st.grilles.touteEquipe, court: st.grilles.equipeCourt, icone: <Users size={16} />, present: aAllie },
+    { camp: 'ennemi', label: st.grilles.toutEnFace, court: st.grilles.enFaceCourt, icone: <Swords size={16} />, present: aEnnemi },
   ];
 
   // Une cellule. Boost d'ATB : simple champ numérique. Buff de vitesse : le
@@ -1597,10 +1609,13 @@ function GrilleMod({
 
   return (
     <section className="rounded-lg border border-border bg-panel">
-      <div className="flex items-center gap-2 border-b border-border-soft px-4 py-2.5">
+      {/* ⚠️ Au format mobile, l'explication passe SOUS le titre : côte à côte,
+          les deux se partageaient 300 px, le titre sur trois lignes et
+          l'explication sur quatre. */}
+      <div className="flex items-center gap-2 border-b border-border-soft px-4 py-2.5 max-lg:flex-wrap max-lg:gap-y-1">
         <span className="text-accent">{icone}</span>
         <span className="text-micro font-semibold uppercase tracking-wider text-ink-dimmer">{titre}</span>
-        <span className="text-xs font-normal text-ink-dimmer">· {sousTitre}</span>
+        <span className="text-xs font-normal text-ink-dimmer max-lg:basis-full">· {sousTitre}</span>
       </div>
       {/* ⚠️ Même arrondi intérieur qu'en haut du panneau : la colonne des noms a
           un fond SOLIDE et c'est elle qui touche le coin bas-gauche de la card.
@@ -1611,13 +1626,13 @@ function GrilleMod({
         onScroll={onScrollSync}
       >
         <table
-          className="table-fixed border-collapse [font-variant-numeric:tabular-nums]"
+          className={`table-fixed border-collapse [font-variant-numeric:tabular-nums] ${CLASSE_GRILLE}`}
           style={{ width: LARGEUR_TABLE }}
         >
           <Colonnes />
           <TeteTicks premiere={st.grilles.cible} debut={debut} />
           <tbody>
-            {camps.map(({ camp, label, present }) => {
+            {camps.map(({ camp, label, court, icone: iconeCamp, present }) => {
               if (!present) return null;
               const adv = camp === 'ennemi';
               const monstres = lignes.filter((l) => l.camp === camp);
@@ -1626,13 +1641,17 @@ function GrilleMod({
                   {/* Ligne équipe */}
                   <tr className="border-b border-border-soft bg-panel2/40">
                     <th
-                      className={`sticky left-0 z-[2] border-r border-border-soft px-3 py-1.5 text-left ${
+                      className={`sticky left-0 z-[2] border-r border-border-soft px-3 py-1.5 text-left max-lg:px-1 ${
                         adv ? 'bg-bad-soft' : 'bg-good-soft'
                       }`}
                     >
-                      <span className={`flex items-center gap-1.5 text-xs font-bold ${adv ? 'text-bad' : 'text-good'}`}>
+                      <span className={`flex items-center gap-1.5 text-xs font-bold max-lg:hidden ${adv ? 'text-bad' : 'text-good'}`}>
                         <span className={`h-2 w-2 rounded-full ${adv ? 'bg-bad' : 'bg-good'}`} />
                         {label}
+                      </span>
+                      <span className={`flex flex-col items-center gap-0.5 text-micro font-bold lg:hidden ${adv ? 'text-bad' : 'text-good'}`}>
+                        {iconeCamp}
+                        <span className="max-w-full truncate">{court}</span>
                       </span>
                     </th>
                     {ticks.map((t) => (
@@ -1648,18 +1667,7 @@ function GrilleMod({
                   {/* Lignes monstres */}
                   {monstres.map((l) => (
                     <tr key={l.uid} className="border-b border-border-soft">
-                      {/* Même repère que dans le tableau des barres : la colonne
-                          collante dit à quel camp la ligne appartient. */}
-                      <th
-                        className={`sticky left-0 z-[2] border-r border-border-soft px-3 py-1.5 text-left font-normal ${
-                          adv ? 'bg-bad-soft' : 'bg-good-soft'
-                        }`}
-                      >
-                        <span className="flex items-center gap-2">
-                          <MonsterAvatar monster={l.monster} size={22} element={false} />
-                          <span className="text-sm">{l.monster.name}</span>
-                        </span>
-                      </th>
+                      <CaseMonstre monster={l.monster} adv={adv} taille={22} />
                       {ticks.map((t) => (
                         <td key={t} className="py-1 text-center">
                           {cellule(
