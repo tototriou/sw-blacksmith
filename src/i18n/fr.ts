@@ -4627,6 +4627,9 @@ export const fr = {
       cible: 'Cible',
       touteEquipe: 'Toute ton équipe',
       toutEnFace: 'Tout en face',
+      // Les mêmes lignes dans la colonne étroite du format mobile, sous l'icône du camp.
+      equipeCourt: 'Équipe',
+      enFaceCourt: 'En face',
       buffClic: (cible: string) => `${cible} — buff +30 %`,
       valeur: (cible: string) => `${cible} — valeur`,
     },

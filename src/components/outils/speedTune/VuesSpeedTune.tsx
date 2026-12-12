@@ -49,22 +49,85 @@ export function ticksDuRepere(parTick: Map<number, Ligne[]>, contenu: ContenuSpe
 // grille de colonnes** — même largeur de colonne « cible », même largeur de
 // tick, mêmes 40 ticks — et leur défilement horizontal est synchronisé. Sans
 // ça, tick 12 du boost ne tombait pas sous tick 12 des barres : on se perdait.
-export const LARGEUR_CIBLE = 210; // colonne de gauche (portrait + nom)
-export const LARGEUR_TICK = 92; // chaque colonne de tick (3 décimales, voir plus bas)
+// Les deux largeurs de la grille, selon le format, portées par des variables
+// CSS (`CLASSE_GRILLE`, à poser sur chaque `<table>`) : le format décide sans
+// rendu de plus, dans un volet de l'écran partagé comme dans la page.
+// - La colonne de gauche : 210 px à la souris (portrait + nom sur une ligne).
+//   ⚠️ **Au format mobile, 64 px** : le portrait, le nom en petit dessous. Elle
+//   est collante : à 210 px sur un écran de 360, elle ne laissait voir qu'UN
+//   tick des quarante.
+// - Une colonne de tick : 92 px à la souris. ⚠️ **Au format mobile, 65 px** :
+//   « 100.000 » en fait 51, le reste n'était que de la marge. Quatre ticks
+//   tiennent alors dans un écran de 360 px (64 + 4 × 65 = 324, pour 326).
+//   ⚠️ Les trois tableaux gardent la MÊME grille : une case de saisie plus
+//   large que 65 px se range autrement (`GrilleMod`), elle n'élargit pas sa
+//   colonne.
+export const CLASSE_GRILLE = '[--st-cible:210px] [--st-tick:92px] max-lg:[--st-cible:64px] max-lg:[--st-tick:65px]';
+const CIBLE = 'var(--st-cible)';
+const TICK = 'var(--st-tick)';
 // Les `n` ticks montrés, à partir de `debut` (le tick 1 en siège, le premier
 // tour en raid et en RTA : `debutAffiche`).
 const ticksJusqua = (n: number, debut = 1) => Array.from({ length: n }, (_, i) => debut + i);
-export const largeurTable = (n: number = HORIZON_TICKS) => LARGEUR_CIBLE + n * LARGEUR_TICK;
+// La largeur du tableau, colonne de gauche comprise (une longueur CSS : elle
+// suit les variables de `CLASSE_GRILLE`).
+export const largeurTable = (n: number = HORIZON_TICKS) => `calc(${CIBLE} + ${n} * ${TICK})`;
 
 // Colonnes fixes communes, posées à l'identique dans chaque tableau.
 export function Colonnes({ nbTicks = HORIZON_TICKS }: { nbTicks?: number }) {
   return (
     <colgroup>
-      <col style={{ width: LARGEUR_CIBLE }} />
+      <col style={{ width: CIBLE }} />
       {ticksJusqua(nbTicks).map((t) => (
-        <col key={t} style={{ width: LARGEUR_TICK }} />
+        <col key={t} style={{ width: TICK }} />
       ))}
     </colgroup>
+  );
+}
+
+// La première case d'une ligne de monstre, commune aux trois tableaux : la
+// colonne collante dit à quel camp la ligne appartient.
+// ⚠️ **La colonne des noms porte le camp.** C'est la seule qui reste à l'écran
+// quand on défile les 40 ticks : sans elle, on lit une ligne de chiffres sans
+// savoir si elle est à soi ou en face. Fond SOLIDE (`-soft`), jamais une
+// transparence — la colonne est collante et passe par-dessus le tableau qui
+// défile dessous.
+// ⚠️ **Au format mobile : le portrait, le nom en petit dessous, rien d'autre.**
+// Le détail (`detail`, `marque`) ne répète que ce que la ligne montre déjà — la
+// couleur du fond pour le camp, la colonne du tick 1 pour le gain par tick.
+export function CaseMonstre({
+  monster,
+  adv,
+  taille = 24,
+  marque,
+  detail,
+}: {
+  monster: Ligne['monster'];
+  adv: boolean;
+  taille?: number;
+  marque?: string;
+  detail?: string;
+}) {
+  return (
+    <th
+      className={`sticky left-0 z-[2] border-r border-border-soft px-3 py-1.5 text-left font-normal max-lg:px-1 ${
+        adv ? 'bg-bad-soft' : 'bg-good-soft'
+      }`}
+    >
+      <span className="flex items-center gap-2 max-lg:flex-col max-lg:gap-0.5">
+        <MonsterAvatar monster={monster} size={taille} element={false} />
+        <span className="min-w-0 flex-1 max-lg:w-full max-lg:flex-none">
+          <span className="flex items-center gap-1.5 max-lg:justify-center">
+            <span className="truncate font-sans text-sm max-lg:text-micro">{monster.name}</span>
+            {marque && (
+              <span className="flex-none rounded border border-bad/50 px-1 text-micro font-bold uppercase tracking-wide text-bad max-lg:hidden">
+                {marque}
+              </span>
+            )}
+          </span>
+          {detail && <span className="block text-micro text-ink-dim max-lg:hidden">{detail}</span>}
+        </span>
+      </span>
+    </th>
   );
 }
 
@@ -74,7 +137,7 @@ export function TeteTicks({ premiere, nbTicks = HORIZON_TICKS, debut = 1 }: { pr
   return (
     <thead>
       <tr className="border-b border-border text-ink-dimmer">
-        <th className="sticky left-0 z-[2] border-r border-border-soft bg-panel px-3 py-2 text-left text-xs font-semibold">
+        <th className="sticky left-0 z-[2] truncate border-r border-border-soft bg-panel px-3 py-2 text-left text-xs font-semibold max-lg:px-1 max-lg:text-center">
           {premiere}
         </th>
         {ticksJusqua(nbTicks, debut).map((t) => (
@@ -209,7 +272,7 @@ export function TableauBarres({
       </div>
       <div className="overflow-x-auto" ref={refConteneur} onScroll={onScroll}>
         <table
-          className="table-fixed border-collapse font-mono text-xs [font-variant-numeric:tabular-nums]"
+          className={`table-fixed border-collapse font-mono text-xs [font-variant-numeric:tabular-nums] ${CLASSE_GRILLE}`}
           style={{ width: largeurTable(nbTicks) }}
         >
           <Colonnes nbTicks={nbTicks} />
@@ -221,33 +284,12 @@ export function TableauBarres({
               const adv = e.camp === 'ennemi';
               return (
                 <tr key={e.id} className="border-b border-border-soft">
-                  {/* ⚠️ **La colonne des noms porte le camp.** C'est la
-                      seule qui reste à l'écran quand on défile les 40
-                      ticks : sans elle, on lit une ligne de chiffres sans
-                      savoir si elle est à soi ou en face. Fond SOLIDE
-                      (`-soft`), jamais une transparence — la colonne est
-                      collante et passe par-dessus le tableau qui défile
-                      dessous. */}
-                  <th
-                    className={`sticky left-0 z-[2] border-r border-border-soft px-3 py-1.5 text-left font-normal ${
-                      adv ? 'bg-bad-soft' : 'bg-good-soft'
-                    }`}
-                  >
-                    <span className="flex items-center gap-2">
-                      <MonsterAvatar monster={l.monster} size={24} element={false} />
-                      <span className="min-w-0 flex-1">
-                        <span className="flex items-center gap-1.5">
-                          <span className="truncate font-sans text-sm">{l.monster.name}</span>
-                          {adv && (
-                            <span className="flex-none rounded border border-bad/50 px-1 text-micro font-bold uppercase tracking-wide text-bad">
-                              {st.barres.adv}
-                            </span>
-                          )}
-                        </span>
-                        <span className="block text-micro text-ink-dim">{st.barres.parTick(e.incBase.toFixed(3))}</span>
-                      </span>
-                    </span>
-                  </th>
+                  <CaseMonstre
+                    monster={l.monster}
+                    adv={adv}
+                    marque={adv ? st.barres.adv : undefined}
+                    detail={st.barres.parTick(e.incBase.toFixed(3))}
+                  />
                   {ticksJusqua(nbTicks, debut).map((t) => {
                     const num = numAction.get(`${e.id}@${t}`);
                     const estAction = num != null;

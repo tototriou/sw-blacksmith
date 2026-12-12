@@ -66,6 +66,8 @@ import { verificationsRecoCollab } from './reco-collab.test';
 import testNavigation from './navigation.test';
 import testBancSelection from './banc-selection.test';
 import { testNavigationAdresses, testNavigationAdressesDefauts, testNavigationVuesCompte } from './navigation-adresses.test';
+import { testClavierOuvert } from './clavier-ouvert.test';
+import { testRenduSpeedTuneLargeur, testRenduTelephoneSpeedTuneLargeur } from './rendu/speed-tune-largeur.test';
 import { testVoletsFeuilleTailwind, testVoletsLargeurs, testVoletsNavigation, testVoletsOuverture, testVoletsResponsive,
   testVoletsVerrou } from './volets.test';
 import { testSuiviLecture, testSuiviTableau } from './suivi.test';
@@ -906,6 +908,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testSpeedTuneDeuxBoostsAtbEcran', testSpeedTuneDeuxBoostsAtbEcran],
   ['testBancSelection', testBancSelection],
   ['testNavigation', testNavigation],
+  ['testClavierOuvert', testClavierOuvert],
   ['testNavigationAdresses', testNavigationAdresses],
   ['testNavigationAdressesDefauts', testNavigationAdressesDefauts],
   ['testNavigationVuesCompte', testNavigationVuesCompte],
@@ -1414,6 +1417,8 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testRenduSpeedTuneCibleDuJeuApp', testRenduSpeedTuneCibleDuJeuApp],
   ['testRenduTelephoneSpeedTuneCibleDuJeuApp', testRenduTelephoneSpeedTuneCibleDuJeuApp],
   ['testRenduTelephoneSpeedTuneExportAppOptimizer', testRenduTelephoneSpeedTuneExportAppOptimizer],
+  ['testRenduSpeedTuneLargeur', testRenduSpeedTuneLargeur],
+  ['testRenduTelephoneSpeedTuneLargeur', testRenduTelephoneSpeedTuneLargeur],
   ['testOptimizerImportEcrituresGroupees', testOptimizerImportEcrituresGroupees],
   ['testOptimizerImportReverificationEnAttente', testOptimizerImportReverificationEnAttente],
   ['testOptimizerImportCollision', testOptimizerImportCollision],

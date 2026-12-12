@@ -4359,6 +4359,8 @@ export const en: Dictionnaire = {
       cible: 'Target',
       touteEquipe: 'Your whole team',
       toutEnFace: 'Whole opponent',
+      equipeCourt: 'Team',
+      enFaceCourt: 'Opponent',
       buffClic: (cible: string) => `${cible} — +30% buff`,
       valeur: (cible: string) => `${cible} — value`,
     },
