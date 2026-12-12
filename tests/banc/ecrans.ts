@@ -1069,7 +1069,26 @@ export const ECRANS: Ecran[] = [
     'src/components/SettingsMenu',
     'src/components/AccountImportControl',
   ]),
-  ouverture('arene', 'Arène', '#/arene/defense', ['src/pages/ArenePage', 'src/components/siege/SiegeBoard', 'src/components/siege/SiegeTeam']),
+  {
+    id: 'arene', libelle: 'Arène', hash: '#/arene/defense',
+    motifs: ['src/pages/ArenePage', 'src/components/siege/SiegeBoard', 'src/components/siege/SiegeTeam'],
+    etats: [
+      DEFAUT,
+      // L'onglet du bas « Arène » fait choisir l'arène : le panneau de
+      // navigation à deux temps, sur ses deux groupes.
+      {
+        id: 'onglet', libelle: 'panneau de l’onglet du bas',
+        preparation: {
+          telephone: [{ cliquer: bouton('Arène') }],
+          ordinateur: { nonExerce: 'la barre d’onglets n’existe qu’au format téléphone' },
+        },
+        atteint: {
+          telephone: [{ role: 'dialog', nom: 'Arène' }, bouton('Arène dimensionnelle')],
+          ordinateur: [],
+        },
+      },
+    ],
+  },
   ouverture('arene-dimensionnelle', 'Arène dimensionnelle', '#/arene-dimensionnelle/defense', ['src/pages/ArenePage']),
 ];
 

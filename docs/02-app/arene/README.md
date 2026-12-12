@@ -87,7 +87,6 @@ fait l'identité d'une équipe. L'import demande confirmation s'il y a déjà de
 
 - Bureau : « Arène » dans « Jouer », à côté du Siège ; elle ouvre ses trois
   sous-onglets dans la barre latérale.
-- Téléphone : pas d'onglet du bas ; l'onglet « Outils » ouvre un panneau qui
-  porte un groupe « Arène » (les trois sous-onglets et l'arène
-  dimensionnelle).
+- Téléphone : l'onglet du bas « Arène » fait choisir l'arène (celle-ci ou
+  l'arène dimensionnelle), puis l'un de ses sous-onglets.
 - `#/arene` mène à la défense, comme `#/siege`.
