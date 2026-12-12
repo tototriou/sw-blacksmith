@@ -6,8 +6,9 @@ import { ok, titre } from '../outils';
 //
 // ⚠️ Défaut corrigé : les cards « Ordre des sorts » et « Analyse », de 440 px
 // au moins, élargissaient la page d'un téléphone ; la première colonne des
-// tableaux, collante et large de 210 px, n'y laissait voir qu'un tick. Le
-// rendu serveur ne mesure rien : seul un navigateur voit un débordement.
+// tableaux, collante et large de 210 px, n'y laissait voir qu'un tick. Quatre
+// y tiennent désormais, sur un écran de 360 px. Le rendu serveur ne mesure
+// rien : seul un navigateur voit un débordement.
 
 async function verifier(telephone: boolean) {
   titre(`Speed tuning · largeur de la page · ${telephone ? 'téléphone' : 'bureau'}`);

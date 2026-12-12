@@ -49,20 +49,28 @@ export function ticksDuRepere(parTick: Map<number, Ligne[]>, contenu: ContenuSpe
 // grille de colonnes** — même largeur de colonne « cible », même largeur de
 // tick, mêmes 40 ticks — et leur défilement horizontal est synchronisé. Sans
 // ça, tick 12 du boost ne tombait pas sous tick 12 des barres : on se perdait.
-export const LARGEUR_TICK = 92; // chaque colonne de tick (3 décimales, voir plus bas)
-// La colonne de gauche : 210 px à la souris (portrait + nom sur une ligne).
-// ⚠️ **Au format mobile, 64 px** : le portrait, le nom en petit dessous. Elle
-// est collante : à 210 px sur un écran de 360, elle ne laissait voir qu'UN tick
-// des quarante. La largeur passe par une variable CSS pour que le format décide
-// sans rendu de plus, dans un volet de l'écran partagé comme dans la page.
-export const CLASSE_GRILLE = '[--st-cible:210px] max-lg:[--st-cible:64px]';
+// Les deux largeurs de la grille, selon le format, portées par des variables
+// CSS (`CLASSE_GRILLE`, à poser sur chaque `<table>`) : le format décide sans
+// rendu de plus, dans un volet de l'écran partagé comme dans la page.
+// - La colonne de gauche : 210 px à la souris (portrait + nom sur une ligne).
+//   ⚠️ **Au format mobile, 64 px** : le portrait, le nom en petit dessous. Elle
+//   est collante : à 210 px sur un écran de 360, elle ne laissait voir qu'UN
+//   tick des quarante.
+// - Une colonne de tick : 92 px à la souris. ⚠️ **Au format mobile, 65 px** :
+//   « 100.000 » en fait 51, le reste n'était que de la marge. Quatre ticks
+//   tiennent alors dans un écran de 360 px (64 + 4 × 65 = 324, pour 326).
+//   ⚠️ Les trois tableaux gardent la MÊME grille : une case de saisie plus
+//   large que 65 px se range autrement (`GrilleMod`), elle n'élargit pas sa
+//   colonne.
+export const CLASSE_GRILLE = '[--st-cible:210px] [--st-tick:92px] max-lg:[--st-cible:64px] max-lg:[--st-tick:65px]';
 const CIBLE = 'var(--st-cible)';
+const TICK = 'var(--st-tick)';
 // Les `n` ticks montrés, à partir de `debut` (le tick 1 en siège, le premier
 // tour en raid et en RTA : `debutAffiche`).
 const ticksJusqua = (n: number, debut = 1) => Array.from({ length: n }, (_, i) => debut + i);
 // La largeur du tableau, colonne de gauche comprise (une longueur CSS : elle
-// suit la variable de `CLASSE_GRILLE`, à poser sur le `<table>`).
-export const largeurTable = (n: number = HORIZON_TICKS) => `calc(${CIBLE} + ${n * LARGEUR_TICK}px)`;
+// suit les variables de `CLASSE_GRILLE`).
+export const largeurTable = (n: number = HORIZON_TICKS) => `calc(${CIBLE} + ${n} * ${TICK})`;
 
 // Colonnes fixes communes, posées à l'identique dans chaque tableau.
 export function Colonnes({ nbTicks = HORIZON_TICKS }: { nbTicks?: number }) {
@@ -70,7 +78,7 @@ export function Colonnes({ nbTicks = HORIZON_TICKS }: { nbTicks?: number }) {
     <colgroup>
       <col style={{ width: CIBLE }} />
       {ticksJusqua(nbTicks).map((t) => (
-        <col key={t} style={{ width: LARGEUR_TICK }} />
+        <col key={t} style={{ width: TICK }} />
       ))}
     </colgroup>
   );

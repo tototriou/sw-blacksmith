@@ -1559,7 +1559,10 @@ function GrilleMod({
   // une autre valeur (33 %, un ralenti −30 %…).
   const cellule = (value: number | null, onChange: (v: number | null) => void, aria: string) =>
     mode === 'buff' ? (
-      <div className="mx-auto flex w-[86px] items-center gap-1">
+      // ⚠️ Au format mobile, le bouton passe AU-DESSUS du champ : côte à côte
+      // ils demandent 86 px, et la colonne de tick n'en fait plus que 65
+      // (`CLASSE_GRILLE`) — les trois tableaux gardent la même grille.
+      <div className="mx-auto flex w-[86px] items-center gap-1 max-lg:w-14 max-lg:flex-col max-lg:gap-0.5">
         <BoutonIcone
           cadre
           actif={!!value}
@@ -1599,7 +1602,9 @@ function GrilleMod({
         max={100}
         // ⚠️ Élargi d'un cran avec le suffixe : « −100 % » doit tenir sans que
         // le champ ne rétrécisse le chiffre. La colonne fait 92 px, on y est.
-        boxWidth="w-16"
+        // Au format mobile, 58 px dans une colonne de 65 : « −100 % » y tient
+        // encore.
+        boxWidth="w-16 max-lg:w-[58px]"
         suffix="%"
         placeholder="·"
         ton={value == null || value === 0 ? 'neutre' : value > 0 ? 'good' : 'bad'}

@@ -123,9 +123,9 @@ De haut en bas :
    le choix du sort qui passe à la ligne, pas le nom qui se réduit à une lettre.
    **Gardé** au navigateur, aux deux formats
    ([speed-tune-largeur.test.ts](tests/rendu/speed-tune-largeur.test.ts)) : la
-   page pas plus large que l'écran, la colonne figée des tableaux, et à la
-   souris rien de changé ; le banc d'affichage mesure le même écran dans son
-   état « equipe ».
+   page pas plus large que l'écran, la colonne figée et les quatre ticks des
+   tableaux sur 360 px, aucune valeur rognée, et à la souris rien de changé ;
+   le banc d'affichage mesure le même écran dans son état « equipe ».
    ⚠️ **Elle passe AVANT l'analyse** : c'est l'ordre de la cause et de l'effet.
    On désigne ici ce que chacun lance, et le verdict de l'analyse en découle —
    y changer un sort ou une cible est d'ailleurs le seul geste qui relance
@@ -292,13 +292,20 @@ De haut en bas :
    ⚠️ **Au format mobile, la colonne figée fait 64 px, dans les trois
    tableaux** (210 à la souris) : le portrait, le nom en petit dessous
    (`CaseMonstre`). À 210 px sur un écran de 360, elle ne laissait voir qu'un
-   tick des quarante ; à 64, trois. Le gain par tick et la marque « adv » n'y
+   tick des quarante. Le gain par tick et la marque « adv » n'y
    sont plus : la colonne du tick 1 donne le premier, le fond de la case le
    camp. Les lignes « Toute ton équipe » et « Tout en face » des grilles y
    deviennent l'icône du camp, celle de son en-tête, et un mot (« Équipe »,
-   « En face »). La largeur passe par une variable CSS (`CLASSE_GRILLE`, posée
-   sur chaque tableau) : le format décide sans rendu de plus, et les trois
-   tableaux gardent la même grille.
+   « En face »).
+   ⚠️ **Au format mobile, une colonne de tick fait 65 px** (92 à la souris) :
+   « 100.000 » en occupe 51, le reste n'était que de la marge. Avec la colonne
+   figée à 64 px, **quatre ticks** tiennent dans un écran de 360 px (demande
+   du mainteneur, 2026-12-12). Les trois tableaux gardent la même grille : une
+   case de saisie s'y range au lieu d'élargir sa colonne — le champ des barres
+   passe à 58 px, et dans le buff de vitesse le bouton +30 % passe au-dessus
+   du champ.
+   Les deux largeurs passent par des variables CSS (`CLASSE_GRILLE`, posée sur
+   chaque tableau) : le format décide sans rendu de plus.
 6. **Modification de barre d'attaque** — grille **éditable**, même rendu que le
    tableau ci-dessus. Chaque camp présent ouvre sur une ligne **« Toute ton
    équipe » / « Tout en face »** (écrit la même valeur sur tous ses monstres au

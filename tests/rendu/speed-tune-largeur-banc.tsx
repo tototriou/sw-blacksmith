@@ -21,12 +21,16 @@ const carte = (titre: string) => [...document.querySelectorAll<HTMLElement>('sec
   .find((s) => visible(s) && s.firstElementChild?.textContent?.trim().startsWith(titre));
 
 export async function scenario(telephone: boolean): Promise<[boolean, string][]> {
+  // Les valeurs les plus larges qu'une case porte : −100 % de barre, −30 % de vitesse.
   amorcerMemoire({ 'speedTune.lignes': [
-    ...monstres.slice(0, 3).map((m) => ligneVierge(m, 'allie')),
+    ...monstres.slice(0, 3).map((m, i) => ({ ...ligneVierge(m, 'allie'), ...(i === 0 ? { atbMod: { 2: -100 }, speedMod: { 2: -30 } } : {}) })),
     ligneVierge(monstres[3], 'ennemi'),
   ] });
   const hote = document.getElementById('racine')!;
   hote.className = 'px-4';
+  // Au téléphone, la largeur du plus étroit des écrans visés (360 px), quelle
+  // que soit la fenêtre du navigateur de test.
+  if (telephone) hote.style.maxWidth = '360px';
   flushSync(() => createRoot(hote).render(
     <SpeedTuningSection allMonsters={monstres} siegeDefenseTeams={[]} siegeOffenseTeams={[]} />,
   ));
@@ -34,7 +38,7 @@ export async function scenario(telephone: boolean): Promise<[boolean, string][]>
   await pause();
 
   const preuves: [boolean, string][] = [];
-  const ecran = document.documentElement.clientWidth;
+  const ecran = Math.min(document.documentElement.clientWidth, hote.getBoundingClientRect().right);
   const tables = [...document.querySelectorAll<HTMLTableElement>('table')];
   preuves.push([tables.length === 3, `les trois tableaux sont montés (${tables.length})`]);
   const ordre = carte('Ordre des sorts'), analyse = carte('Analyse');
@@ -42,6 +46,28 @@ export async function scenario(telephone: boolean): Promise<[boolean, string][]>
   if (tables.length !== 3 || !ordre || !analyse) return preuves;
   const ro = ordre.getBoundingClientRect(), ra = analyse.getBoundingClientRect();
   const colonnes = tables.map((t) => Math.round(t.querySelector('thead th')!.getBoundingClientRect().width));
+  const ticks = tables.map((t) => Math.round(t.querySelectorAll('thead th')[1].getBoundingClientRect().width));
+  // Rien de rogné dans une case de tick : ni un nombre, ni une saisie, ni un contrôle.
+  const rognes = tables.flatMap((t) => [...t.querySelectorAll('tbody td')].flatMap((td) => {
+    const r = td.getBoundingClientRect();
+    const pb: string[] = [];
+    for (const champ of td.querySelectorAll('input')) if (champ.value && champ.scrollWidth > champ.clientWidth + 1) pb.push(`saisie rognée « ${champ.value} »`);
+    for (const el of td.querySelectorAll('div, button, input')) {
+      const b = el.getBoundingClientRect();
+      if (b.width > 0 && (b.left < r.left - 0.5 || b.right > r.right + 0.5)) pb.push(`contrôle hors de sa case (${el.tagName.toLowerCase()})`);
+    }
+    const texte = td.firstChild?.nodeType === 3 ? td.firstChild : null;
+    if (texte?.textContent?.trim()) {
+      const plage = document.createRange();
+      plage.selectNodeContents(texte);
+      const rects = [...plage.getClientRects()].filter((x) => x.width > 0);
+      if (rects.length > 1 || rects.some((x) => x.left < r.left + 1 || x.right > r.right - 1)) pb.push(`nombre à l’étroit « ${texte.textContent.trim()} »`);
+    }
+    return pb;
+  }));
+  const saisies = [...document.querySelectorAll<HTMLInputElement>('tbody td input')].map((c) => c.value).filter(Boolean);
+  preuves.push([saisies.includes('-100') && saisies.includes('-30'), `les cases portent leurs valeurs les plus larges (${[...new Set(saisies)].join(', ')})`]);
+  preuves.push([rognes.length === 0, `rien de rogné dans les cases de tick (${[...new Set(rognes)].slice(0, 3).join(' ; ') || 'aucun défaut'})`]);
   // Les colonnes de ticks ENTIÈRES dans le cadre de chaque tableau.
   const ticksVus = tables.map((t) => {
     const cadre = t.parentElement!.getBoundingClientRect();
@@ -50,16 +76,19 @@ export async function scenario(telephone: boolean): Promise<[boolean, string][]>
 
   if (!telephone) {
     preuves.push([colonnes.every((c) => c === 210), `à la souris, la première colonne garde ses 210 px (${colonnes.join(', ')})`]);
+    preuves.push([ticks.every((c) => c === 92), `à la souris, une colonne de tick garde ses 92 px (${ticks.join(', ')})`]);
     preuves.push([Math.abs(ro.top - ra.top) < 1 && ra.left >= ro.right, 'à la souris, « Ordre des sorts » et « Analyse » restent côte à côte']);
     preuves.push([ro.width >= 440 && ra.width >= 440, `à la souris, chacune garde sa largeur plancher (${Math.round(ro.width)}, ${Math.round(ra.width)})`]);
     return preuves;
   }
 
-  preuves.push([document.documentElement.scrollWidth <= ecran, `la page n’est pas plus large que l’écran (${document.documentElement.scrollWidth} px pour ${ecran})`]);
+  const fenetre = document.documentElement.clientWidth;
+  preuves.push([document.documentElement.scrollWidth <= fenetre && hote.scrollWidth <= hote.clientWidth, `la page n’est pas plus large que l’écran (${hote.scrollWidth} px pour ${hote.clientWidth})`]);
   preuves.push([ro.right <= ecran && ra.right <= ecran, `« Ordre des sorts » et « Analyse » tiennent dans l’écran (${Math.round(ro.right)}, ${Math.round(ra.right)} pour ${ecran})`]);
   preuves.push([ra.top >= ro.bottom, '« Analyse » passe sous « Ordre des sorts »']);
   preuves.push([colonnes.every((c) => c === 64), `la première colonne des trois tableaux fait 64 px (${colonnes.join(', ')})`]);
-  preuves.push([ticksVus.every((n) => n >= 3), `au moins trois ticks entiers visibles dans chaque tableau (${ticksVus.join(', ')})`]);
+  preuves.push([ticks.every((c) => c === 65), `une colonne de tick fait 65 px, la même dans les trois tableaux (${ticks.join(', ')})`]);
+  preuves.push([ticksVus.every((n) => n === 4), `quatre ticks entiers visibles dans chaque tableau, sur un écran de 360 px (${ticksVus.join(', ')})`]);
   // Rien ne sort de la première colonne : ni le nom, ni la ligne du camp.
   const hors = tables.flatMap((t) => [...t.querySelectorAll('tbody th')].flatMap((th) => {
     const r = th.getBoundingClientRect();
