@@ -95,8 +95,8 @@ liste. Ses adresses et sa navigation restent, pour qu'on sache qu'elle existe.
 
 - Bureau : « Arène dimensionnelle » dans « Jouer » se déroule sur ses trois
   onglets, comme l'Arène.
-- Téléphone : son propre groupe « Arène dimensionnelle » dans le panneau
-  « Outils », sous celui de l'Arène.
+- Téléphone : son propre groupe « Arène dimensionnelle » dans le panneau de
+  l'onglet du bas « Arène », sous celui de l'Arène.
 - Palette (Ctrl K) : « Défense », « Offense » et « Runes », dans le contexte
   « Arène dimensionnelle ».
 - Accueil : pastille à côté de l'Arène.

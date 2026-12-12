@@ -14,9 +14,39 @@ Partie de [Navigation](README.md).
 - ⚠️ **`env(safe-area-inset-bottom)`** : sans lui, la barre passe sous la barre
   de geste des iPhone récents et le dernier onglet devient intouchable.
 
+### Les cinq onglets
+
+**RTA · Siège · Arène · Compte · Outils** : les cinq sections où l'on travaille
+(demande du mainteneur, 2026-12-12).
+
+| Onglet | Ce qu'il ouvre |
+| --- | --- |
+| RTA | Ma prépa, Ami |
+| Siège | Decks de défense, Decks d'offense, Recommandations, Statistiques |
+| Arène | l'Arène (Défense, Offense, Défense interserveur) et l'Arène dimensionnelle (Défense, Offense, Runes) |
+| Compte | Monstres, Runes, Artéfacts, Objectifs, Mes équipes |
+| Outils | Optimizer, Speed tuning |
+
+- ⚠️ **Pas d'onglet « Accueil ».** Le logo de la barre du haut y mène déjà
+  ([barre-superieure.md](barre-superieure.md)) : sa place revient à l'Arène.
+- ⚠️ **Un onglet n'ouvre que SA section.** « Outils » a porté les deux arènes,
+  faute d'onglet pour elles : huit entrées à la suite, sans intitulé, dont deux
+  « Défense » et deux « Offense » que rien ne distinguait.
+- **Les ressources** (Bestiaire, Bot Discord, Mécaniques, Nouveautés, SW
+  Exporter, Télécharger) n'ont pas d'onglet : l'accueil et la recherche y
+  mènent.
+- ⚠️ **Aucun onglet n'est allumé hors des cinq sections** : sur l'accueil, une
+  ressource ou les paramètres, le trait disparaît. Allumer « Outils » sur le
+  Bestiaire, comme avant, disait une chose fausse.
+
+Gardé par `testRenduAppMobile` ([tests/rendu/app.test.tsx](tests/rendu/app.test.tsx))
+pour la barre, et par `testRenduTelephoneOnglets`
+([tests/rendu/onglets-telephone.test.ts](tests/rendu/onglets-telephone.test.ts)),
+au navigateur, pour ce que chaque onglet ouvre.
+
 ### ⚠️ Un onglet à sous-sections les FAIT CHOISIR — [MobileNavSheet.tsx](src/components/MobileNavSheet.tsx)
 
-**Toucher « RTA », « Siège » ou « Compte » n'ouvre pas une page : ça ouvre un
+**Toucher un onglet n'ouvre pas une page : ça ouvre un
 panneau où l'on choisit la sous-section.** C'est la règle « la barre navigue SEULE » portée
 au tactile — on choisit d'abord **où**, la page ne change qu'ensuite.
 
@@ -35,7 +65,9 @@ Le panneau les remplace toutes.
 #### ⚠️ DEUX TEMPS quand la section a des groupes
 
 Sur « Mon compte », on choisit **l'inventaire** (Monstres · Runes · Artéfacts),
-**puis** sa vue.
+**puis** sa vue. Sur « Arène », **l'arène** (Arène · Arène dimensionnelle),
+**puis** sa page : au bureau ce sont deux entrées de « Jouer », la barre du
+téléphone n'a que cinq places.
 
 Posées **à plat**, groupes et intitulés compris, les dix destinations font la
 liste de la barre latérale, qui tient sur un écran de bureau de 900 px de haut
@@ -114,9 +146,9 @@ Le reste :
 - ⚠️ Un onglet qui ouvre une section est un **`<button>`**, pas un `<a>` : il ne
   va nulle part, il n'a rien à faire dans l'historique. Même distinction que la
   barre latérale.
-- ⚠️ **« Outils » OUVRE ses sous-sections** (Optimizer, Speed tuning), comme
-  Siège et Compte. Une section à une seule sous-section reste un lien direct —
-  un panneau pour un seul choix n'ajouterait qu'un geste.
+- ⚠️ **« Outils » OUVRE ses sous-sections** (Optimizer, Speed tuning, et elles
+  seules), comme Siège et Compte. Une section à une seule sous-section serait
+  un lien direct — un panneau pour un seul choix n'ajouterait qu'un geste.
 - ⚠️ **« RTA » aussi** (Ma prépa · Ami) : la consultation de la prépa d'un
   ami est une destination, elle se choisit comme les autres.
 - ⚠️ **La barre d'onglets RESTE VISIBLE sous le panneau** — l'inverse du panneau
