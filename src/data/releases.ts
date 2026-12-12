@@ -71,9 +71,12 @@ export function journal(langue: Langue): Release[] {
 export const RELEASES: Release[] = [
   {
     version: null,
-    date: '2026-12-07',
-    title: 'Les tours de siège à leur place',
+    date: '2026-12-08',
+    title: 'Ta box d’un coup d’œil',
     changes: [
+      { kind: 'feat', scope: 'Mon compte', text: 'Ma box : toute la box sans page, nat5 Lumière/Ténèbres de parchemin, nat5, nat4 Lumière/Ténèbres, nat4, puis le reste.' },
+      { kind: 'feat', scope: 'Bestiaire', text: 'Les monstres en portraits, plus nombreux à l’écran.' },
+      { kind: 'feat', scope: 'Bestiaire', text: 'Paramètres avancés : « Jouables uniquement » et « Formes éveillées » y passent, avec les filtres par lead, par stats de base, par effets des compétences et par leurs détails (dégâts proportionnels aux PV max, à ceux de la cible…, zone, passif, effet sur critique).' },
       { kind: 'fix', scope: 'Siège', text: 'Statistiques : une tour jaune prise s’affiche à sa place sur la carte, quelle que soit la place de ma guilde.' },
       { kind: 'feat', scope: 'Optimizer', text: '« Exemplaire » simplifié : « Build d’origine » ou « Build validé » ; un monstre runé s’importe avec son runage.' },
       { kind: 'fix', scope: 'Speed tuning', text: '/speedtune et « Ajouter un counter » reconnaissent mieux les monstres d’une capture de téléphone.' },

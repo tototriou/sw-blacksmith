@@ -351,8 +351,37 @@
     {
       "fichier": "tests/banc/ecrans.ts",
       "cible": "src/components/MonsterGrid",
+      "occurrences": 2,
+      "statut": "exception",
+      "justification": "Motifs de sélection du Bestiaire et de Mon compte, qui rendent leurs blocs de tuiles par ce composant ; aucune lecture de source."
+    },
+    {
+      "fichier": "tests/banc/ecrans.ts",
+      "cible": "src/components/MonsterCard",
+      "occurrences": 2,
+      "statut": "exception",
+      "justification": "Motifs de sélection du Bestiaire et de Mon compte, qui partagent cette tuile ; aucune lecture de source."
+    },
+    {
+      "fichier": "tests/banc/ecrans.ts",
+      "cible": "src/components/FiltresAvances",
       "occurrences": 1,
-      "statut": "stock"
+      "statut": "exception",
+      "justification": "Motif de sélection de l’écran Bestiaire, dont les paramètres avancés vivent dans ce composant ; aucune lecture de source."
+    },
+    {
+      "fichier": "tests/banc/ecrans.ts",
+      "cible": "src/lib/filtresBestiaire",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Motif de sélection de l’écran Bestiaire, dont les paramètres avancés se calculent ici ; aucune lecture de source."
+    },
+    {
+      "fichier": "tests/banc/ecrans.ts",
+      "cible": "src/lib/monsterSections",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Motif de sélection de l’écran Mon compte, dont la box se découpe par ces sections ; aucune lecture de source."
     },
     {
       "fichier": "tests/banc/ecrans.ts",
