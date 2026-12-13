@@ -380,7 +380,7 @@ import { testRenduSiegeCompteRendu, testRenduSiegeEnDirect, testRenduSiegesDisco
 import { testSiegeCompteRendu } from './siege-compte-rendu.test';
 import { testSiegePublie } from './siege-publie.test';
 import { testDiscordSiegesIndex, testDiscordSiegesRoutes } from './discord-sieges.test';
-import { testDiscordDiffusionCle, testDiscordDiffusionFichiers, testDiscordDiffusionRoute } from './discord-diffusion.test';
+import { testDiscordDiffusionCle, testDiscordDiffusionFichiers, testDiscordDiffusionPlafond, testDiscordDiffusionRoute } from './discord-diffusion.test';
 import { testDiscordCompteRenduMessages, testDiscordCompteRenduRoutes } from './discord-compte-rendu.test';
 import { testRenduAjoutOffenseReco } from './rendu/ajout-offense-reco.test';
 import { testSiegeStatistiquesCarte, testSiegeStatistiquesCodes, testSiegeStatistiquesDebuts, testSiegeStatistiquesDirect, testSiegeStatistiquesEnDirect, testSiegeStatistiquesReconstitue, testSiegeStatistiquesParticipation, testSiegeStatistiquesFiltres, testSiegeStatistiquesEnsemble, testSiegeStatistiquesCumul, testSiegeStatistiquesDefensesCombats, testSiegeStatistiquesTableaux, testSiegeStatistiquesJournaux, testSiegeStatistiquesPlusieurs, testSiegeStatistiquesTroisGuildes, testSiegeStatistiquesMembre, testSiegeStatistiquesAnciensMembres, testSiegeStatistiquesWrGlissant } from './siege-statistiques.test';
@@ -1371,6 +1371,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testDiscordSiegesRoutes', testDiscordSiegesRoutes],
   ['testDiscordDiffusionFichiers', testDiscordDiffusionFichiers],
   ['testDiscordDiffusionRoute', testDiscordDiffusionRoute],
+  ['testDiscordDiffusionPlafond', testDiscordDiffusionPlafond],
   ['testDiscordDiffusionCle', testDiscordDiffusionCle],
   ['testRenduAjoutOffenseReco', testRenduAjoutOffenseReco],
   ['testPluginSwexEtat', testPluginSwexEtat],

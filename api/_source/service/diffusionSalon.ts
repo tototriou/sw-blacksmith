@@ -41,7 +41,8 @@ export interface FichierDiffuse {
 
 // Les messages arrivent du plus récent au plus ancien : les fichiers aussi.
 // Tout auteur compte (un webhook, le bot, un membre) : c'est le droit d'écrire
-// dans le salon qui décide de qui diffuse.
+// dans le salon qui décide de qui diffuse. Le plafond des clés est plus strict
+// (plafondBuild).
 export function fichiersDiffuses(messages: MessageDiscord[]): FichierDiffuse[] {
   const out: FichierDiffuse[] = [];
   for (const m of messages) {
@@ -52,4 +53,52 @@ export function fichiersDiffuses(messages: MessageDiscord[]): FichierDiffuse[] {
     }
   }
   return out;
+}
+
+// Un message tel que Discord le rend, avec ce qui dit qui l'a posté.
+export interface MessageDiffusion extends MessageDiscord {
+  type: number;
+  webhook_id?: string;
+  application_id?: string;
+  interaction_metadata?: unknown;
+  flags?: number;
+}
+
+// Un message relayé d'un autre salon par un suivi de salon (drapeau IS_CROSSPOST).
+const RELAYE = 1 << 1;
+
+// Le message d'un webhook entrant, et de lui seul : ni un membre, ni le bot, ni
+// une application (réponse ou suite d'une commande, application installée par un
+// membre, webhook d'une application), ni un relais d'un autre salon.
+export function deWebhookEntrant(m: MessageDiffusion): boolean {
+  return !!m.webhook_id && m.type === 0 && !m.application_id && m.interaction_metadata == null && ((m.flags ?? 0) & RELAYE) === 0;
+}
+
+// Un nom qui finit exactement par `-build<N>.apk` : N de 1 à 9 chiffres, collés à
+// `-build`, rien après.
+const NOM_BUILD = /-build(\d{1,9})\.apk$/;
+
+// Le plafond des clés : le plus grand numéro de build des fichiers qu'un webhook
+// entrant a déposés, hébergés par Discord, lu sur le nom d'origine (jamais tronqué,
+// ni borné à FICHIERS_MAX). `null` : aucun fichier qui compte.
+// Fiche : service-discord.md § « Diffusion », la clé n'est rendue que jusqu'au
+// dernier build déposé.
+export function plafondBuild(messages: MessageDiffusion[]): number | null {
+  let plafond: number | null = null;
+  for (const m of messages) {
+    if (!deWebhookEntrant(m)) continue;
+    for (const pj of m.attachments) {
+      if (!CDN_DISCORD.test(pj.url)) continue;
+      const n = NOM_BUILD.exec(pj.filename);
+      if (n && (plafond === null || Number(n[1]) > plafond)) plafond = Number(n[1]);
+    }
+  }
+  return plafond;
+}
+
+// La clé est-elle due pour ce build ? Le build a la forme FORME_BUILD, et, lu
+// comme un nombre, ne dépasse pas le plafond. (Le HMAC, lui, porte sur la chaîne
+// reçue, sans normalisation.)
+export function buildCouvert(build: string, plafond: number | null): boolean {
+  return FORME_BUILD.test(build) && plafond !== null && Number(build) <= plafond;
 }

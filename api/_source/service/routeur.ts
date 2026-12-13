@@ -13,7 +13,7 @@ import { droitsMiseEnForme, droitsServeur, droitsSurSalon, estAdministrateur, re
 import type { Monster } from '../../../src/types';
 import type { Emojis } from '../speedtune/emojis';
 import { encadresCompteRendu, lireCompteRendu } from './compteRendu';
-import { clePanneau, fichiersDiffuses, FORME_BUILD } from './diffusionSalon';
+import { buildCouvert, clePanneau, fichiersDiffuses, plafondBuild, type MessageDiffusion } from './diffusionSalon';
 import { candidats, descriptionPublication, lireVersion, messagePublication, nomDeFichier, nomDuMembre, preparerPublication, sourceDuSalon, TAILLE_MAX, type MessageDiscord } from './recoSalon';
 import { entreesSieges, lireNomFichierSiege, meilleursSieges, messageSiege, nomFichierSiege, PAGES_MAX, PREFIXE_SALON_SIEGES, type EntreeSiege } from './siegeSalon';
 import { comparerCompletude, completude, lireFichierSiege, TAILLE_MAX_SIEGE, type FichierSiege } from '../../../src/lib/siegePublie';
@@ -663,14 +663,17 @@ export function creerRouteur(d: Dependances) {
         if (!d.env.salonsDiffusion?.has(salonId)) return repondre(404, { erreur: 'salon' });
         const a = await acces(salonId, session.utilisateur.id, 'texte');
         if (!a || !a.utilisateur.lire || !a.bot.lire) return repondre(403, { acces: false });
-        const messages = await discord.bot<MessageDiscord[]>(`/channels/${salonId}/messages?limit=100`);
+        const messages = await discord.bot<MessageDiffusion[]>(`/channels/${salonId}/messages?limit=100`);
         // La clé qui déchiffre la page d'une application chiffrée au build : rendue
         // ici, dans la seule réponse 200, donc au seul membre qui lit le salon.
         // Seulement si `CLE_PANNEAU` est configurée et que l'application dit son
         // build (`build=<versionCode>`). Sans l'un ou l'autre, pas de clé : une
         // application à page en clair n'en a pas besoin.
+        // ⚠️ Et seulement jusqu'au dernier build qu'un webhook entrant a déposé
+        // (plafondBuild) : un membre ne demande pas à l'avance la clé d'un build
+        // à venir pour la garder après son départ. Au-delà, 200 sans clé.
         const build = url.searchParams.get('build');
-        const cle = d.env.clePanneau && build && FORME_BUILD.test(build) ? await clePanneau(d.env.clePanneau, salonId, build) : undefined;
+        const cle = d.env.clePanneau && build && buildCouvert(build, plafondBuild(messages)) ? await clePanneau(d.env.clePanneau, salonId, build) : undefined;
         return repondre(200, { serveurId: a.serveurId, salonId, nom: a.salon.name, fichiers: fichiersDiffuses(messages), ...(cle ? { cle } : {}) });
       }
 
