@@ -9,6 +9,21 @@
 // lien du message à partir des identifiants.
 
 import type { MessageDiscord } from './recoSalon';
+import { signer, type Cle } from './session';
+
+// Un numéro de build : des chiffres, comme le `versionCode` d'un APK.
+export const FORME_BUILD = /^\d{1,9}$/;
+
+// La clé qui déchiffre la page d'une application distribuée par ce salon, rendue
+// au seul membre qui le lit : un HMAC du secret `CLE_PANNEAU`, lié au salon et
+// au numéro de build. Le build de l'application la recalcule à l'identique pour
+// chiffrer sa page ; sans accès au salon, personne ne l'obtient, et la page
+// reste illisible. ⚠️ Changer `CLE_PANNEAU` rend illisible toute page déjà
+// construite : il est donc distinct de `CLE_SESSION` (le coupe-circuit des
+// sessions), qui peut tourner sans casser les applications installées.
+export function clePanneau(cle: Cle, salonId: string, build: string): Promise<string> {
+  return signer(`panneau:${salonId}:${build}`, cle);
+}
 
 // Les fichiers rendus par lecture : les plus récents des 100 derniers messages.
 export const FICHIERS_MAX = 25;

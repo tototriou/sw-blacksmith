@@ -6,7 +6,7 @@ import { fr } from '../../src/i18n/fr';
 import type { Monster } from '../../src/types';
 import donneesMonstres from '../../public/data/monsters.json';
 import { creerRouteur, lireSalonsDiffusion } from './service/routeur';
-import { lireCle } from './service/session';
+import { lireCle, lireClePanneauEnv } from './service/session';
 import { creerEmojis } from './speedtune/emojis';
 
 // Les monstres par `com2usId`, pour le compte rendu de siège : leur nom et leur
@@ -30,6 +30,7 @@ function obtenirRouteur() {
         cle: lireCle(env.CLE_SESSION),
         contournement: env.VERCEL_AUTOMATION_BYPASS_SECRET,
         salonsDiffusion: lireSalonsDiffusion(env.SALONS_DIFFUSION),
+        clePanneau: lireClePanneauEnv(env.CLE_PANNEAU),
       },
       recuperer: (url, init) => fetch(url, init),
       maintenant: () => Date.now(),

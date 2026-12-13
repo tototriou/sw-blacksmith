@@ -43,7 +43,7 @@ code (`erreur`), que la page traduit.
 | `GET sieges` | Les salons `blacksmith-siege…` que le bot et le membre peuvent lire (avec `ecrire`), et dans chacun l'index de ses sièges : le plus complet de chaque match. Voir « Sièges ». |
 | `GET siege?salon=&message=` | Le fichier d'un siège, relu par le validateur ; 403 sans droit de lire, 404 si le message n'est pas un siège du bot. |
 | `POST publier-siege` | Corps `{ salon, fichier }` : le bot poste le siège s'il est plus complet que celui du salon, et supprime l'ancien. Voir « Sièges ». |
-| `GET diffusion?salon=` | Les fichiers d'un salon de diffusion que le membre et le bot peuvent lire : `{ serveurId, salonId, nom, fichiers }`. 403 `{ acces: false }` sinon ; 404 pour un salon hors de `SALONS_DIFFUSION`. Voir « Diffusion ». |
+| `GET diffusion?salon=&build=` | Les fichiers d'un salon de diffusion que le membre et le bot peuvent lire : `{ serveurId, salonId, nom, fichiers }`, plus `cle` quand `CLE_PANNEAU` est configurée et `build` donné. 403 `{ acces: false }` sinon ; 404 pour un salon hors de `SALONS_DIFFUSION`. Voir « Diffusion ». |
 | `GET brut?salon=&sig=` | Lecture interne d'un salon, signée, mise en cache par le CDN (voir « Cache »). |
 | `GET index-sieges?salon=&sig=`, `GET fichier-siege?salon=&message=&sig=` | Lectures internes de l'index et d'un fichier de siège, signées, mises en cache par le CDN (voir « Cache »). |
 | `GET salons-serveur?serveur=&sig=` | Lecture interne de la liste des salons d'un serveur, signée, mise en cache par le CDN (voir « Cache »). |
@@ -229,6 +229,13 @@ encore accès au salon**, et **quel est le dernier fichier déposé**
   membre télécharge le fichier dans Discord, avec ses propres droits. L'application bâtit le lien
   du message (`https://discord.com/channels/<serveur>/<salon>/<message>`) à partir des
   identifiants, et tire le numéro de version du nom du fichier : le service n'en sait rien.
+- **La clé de déchiffrement de la page** (`clePanneau`) : une application peut chiffrer sa page à
+  son build pour qu'elle ne serve qu'à un membre du salon. La réponse 200 porte alors `cle`, un
+  HMAC du secret `CLE_PANNEAU` lié au salon et au `build` que l'application dit (`&build=`). Rendue
+  dans la seule réponse 200, donc au seul membre qui lit le salon ; un ancien membre reçoit 403 et
+  n'a plus la clé. ⚠️ Sans `CLE_PANNEAU`, aucune clé n'est rendue (l'application sert sa page en
+  clair). **Changer `CLE_PANNEAU` rend illisible toute page déjà construite** : c'est pourquoi il
+  est distinct de `CLE_SESSION`, qui peut tourner sans casser les applications installées.
 - **Lecture directe, sans cache** : une lecture par démarrage de l'application, pour quelques
   membres. Comme pour une recommandation déposée à la main, le bot ne voit les pièces jointes des
   autres qu'avec l'intent « Message Content ».
@@ -332,9 +339,12 @@ L'app n'a ni cookie ni origine web
   `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_BOT_TOKEN` et
   `CLE_SESSION` (32 octets aléatoires en base64). Production : l'application
   Discord de production ; Preview et Development : l'application de test.
-  Facultative : `SALONS_DIFFUSION`, les identifiants des salons que sert la
+  Facultatives : `SALONS_DIFFUSION`, les identifiants des salons que sert la
   route `diffusion` (voir « Diffusion ») ; sans elle, la route ne sert aucun
-  salon.
+  salon. `CLE_PANNEAU` (32 octets aléatoires en base64), d'où la route tire la
+  clé de déchiffrement d'une page ; sans elle, aucune clé n'est rendue.
+  ⚠️ `CLE_PANNEAU` ne se change pas sans reconstruire les applications qui
+  l'utilisent : il est donc à part du coupe-circuit `CLE_SESSION`.
   ⚠️ **Les secrets de production ne vivent QUE dans l'environnement
   Production**, avec une `CLE_SESSION` qui leur est propre : le dépôt est
   public, et un aperçu exécute le code de sa branche — une PR venue d'un fork

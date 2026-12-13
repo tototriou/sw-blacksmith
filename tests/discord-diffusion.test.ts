@@ -2,7 +2,7 @@
 // route `diffusion` de routeur.ts) : les fichiers d'un salon, rendus au seul
 // membre qui peut le lire. Rejoué contre un Discord simulé ; données fabriquées.
 
-import { fichiersDiffuses, FICHIERS_MAX, type FichierDiffuse } from '../api/_source/service/diffusionSalon';
+import { clePanneau, fichiersDiffuses, FICHIERS_MAX, type FichierDiffuse } from '../api/_source/service/diffusionSalon';
 import { HISTORIQUE, VOIR_LE_SALON } from '../api/_source/service/droits';
 import type { MessageDiscord } from '../api/_source/service/recoSalon';
 import { creerRouteur, lireSalonsDiffusion, type Environnement } from '../api/_source/service/routeur';
@@ -44,8 +44,8 @@ export function testDiscordDiffusionFichiers() {
 
 const CLE: Cle = new Uint8Array(32).fill(6);
 const ORIGINE = 'https://sw-blacksmith.vercel.app';
-const requete = async (salon: string, u: string | null = 'U') =>
-  new Request(`${ORIGINE}/api/discord?chemin=diffusion&salon=${salon}`, {
+const requete = async (salon: string, u: string | null = 'U', build?: string) =>
+  new Request(`${ORIGINE}/api/discord?chemin=diffusion&salon=${salon}${build === undefined ? '' : `&build=${build}`}`, {
     headers: u === null ? {} : { cookie: `${COOKIE_SESSION}=${await sceller({ acces: 'a', renouvellement: 'r', expire: 1e12, fin: 1e12, utilisateur: { id: u, nom: 'Toto' } } satisfies Session, CLE)}` },
   });
 
@@ -132,4 +132,29 @@ export async function testDiscordDiffusionRoute() {
   autres.salons.push({ id: '1008', name: 'annonces', type: 5 }, { id: '1009', name: 'vocal', type: 2 });
   const r3 = creerRouteur({ env: ENV, recuperer: simulateur(autres), maintenant: () => heure, attendre: async () => {}, t: fr, lectureEnCache: false });
   egal([(await r3.traiter(await requete('1008'))).status, (await r3.traiter(await requete('1009'))).status], [200, 403], 'un salon d’annonces : lu ; un salon qui n’est pas de texte : refusé');
+}
+
+// La clé que la route rend pour déchiffrer la page d'une application : seulement
+// à un membre du salon, seulement si CLE_PANNEAU est configurée et le build dit.
+const CLE_P: Cle = new Uint8Array(32).fill(9);
+
+export async function testDiscordDiffusionCle() {
+  titre('Service Discord — diffusion : la clé de déchiffrement de la page');
+  const avecCle: Environnement = { ...ENV, clePanneau: CLE_P };
+  const r = creerRouteur({ env: avecCle, recuperer: simulateur(mondeDiffusion()), maintenant: () => 1_000_000, attendre: async () => {}, t: fr, lectureEnCache: false });
+  const corps = async (salon: string, u: string | null, build?: string) => (await r.traiter(await requete(salon, u, build))).json() as Promise<{ cle?: string }>;
+
+  const attendue = await clePanneau(CLE_P, SALON, '15000');
+  egal((await corps(SALON, 'U', '15000')).cle, attendue, 'un membre du salon, avec son build : la clé liée au salon et au build');
+  egal(await clePanneau(CLE_P, SALON, '15001') !== attendue, true, 'un autre build : une autre clé');
+  egal(await clePanneau(CLE_P, '1008', '15000') !== attendue, true, 'un autre salon : une autre clé');
+  egal((await corps(SALON, 'U')).cle, undefined, 'sans build demandé : pas de clé');
+  egal((await corps(SALON, 'U', '../x')).cle, undefined, 'un build mal formé : pas de clé');
+
+  // Qui n'a pas accès n'obtient pas la clé, même en demandant un build.
+  egal([(await r.traiter(await requete(SALON, 'L', '15000'))).status, (await corps(SALON, 'L', '15000')).cle], [403, undefined], 'sans le rôle : refusé, aucune clé');
+
+  // Sans CLE_PANNEAU configurée, la route ne rend jamais de clé.
+  const sansCle = creerRouteur({ env: ENV, recuperer: simulateur(mondeDiffusion()), maintenant: () => 1_000_000, attendre: async () => {}, t: fr, lectureEnCache: false });
+  egal(((await (await sansCle.traiter(await requete(SALON, 'U', '15000'))).json()) as { cle?: string }).cle, undefined, 'sans le secret, aucune clé même pour un membre');
 }

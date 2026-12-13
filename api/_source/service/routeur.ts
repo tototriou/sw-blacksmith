@@ -13,7 +13,7 @@ import { droitsMiseEnForme, droitsServeur, droitsSurSalon, estAdministrateur, re
 import type { Monster } from '../../../src/types';
 import type { Emojis } from '../speedtune/emojis';
 import { encadresCompteRendu, lireCompteRendu } from './compteRendu';
-import { fichiersDiffuses } from './diffusionSalon';
+import { clePanneau, fichiersDiffuses, FORME_BUILD } from './diffusionSalon';
 import { candidats, descriptionPublication, lireVersion, messagePublication, nomDeFichier, nomDuMembre, preparerPublication, sourceDuSalon, TAILLE_MAX, type MessageDiscord } from './recoSalon';
 import { entreesSieges, lireNomFichierSiege, meilleursSieges, messageSiege, nomFichierSiege, PAGES_MAX, PREFIXE_SALON_SIEGES, type EntreeSiege } from './siegeSalon';
 import { comparerCompletude, completude, lireFichierSiege, TAILLE_MAX_SIEGE, type FichierSiege } from '../../../src/lib/siegePublie';
@@ -57,6 +57,7 @@ export interface Environnement {
   cle: Cle; // CLE_SESSION
   contournement?: string; // VERCEL_AUTOMATION_BYPASS_SECRET : la lecture interne passe la protection des aperçus
   salonsDiffusion?: ReadonlySet<string>; // SALONS_DIFFUSION : les seuls salons que sert la route `diffusion`
+  clePanneau?: Cle; // CLE_PANNEAU : d'où la route `diffusion` tire la clé de déchiffrement d'une page (clePanneau)
 }
 
 // La variable `SALONS_DIFFUSION` : des identifiants de salon séparés par des
@@ -663,7 +664,14 @@ export function creerRouteur(d: Dependances) {
         const a = await acces(salonId, session.utilisateur.id, 'texte');
         if (!a || !a.utilisateur.lire || !a.bot.lire) return repondre(403, { acces: false });
         const messages = await discord.bot<MessageDiscord[]>(`/channels/${salonId}/messages?limit=100`);
-        return repondre(200, { serveurId: a.serveurId, salonId, nom: a.salon.name, fichiers: fichiersDiffuses(messages) });
+        // La clé qui déchiffre la page d'une application chiffrée au build : rendue
+        // ici, dans la seule réponse 200, donc au seul membre qui lit le salon.
+        // Seulement si `CLE_PANNEAU` est configurée et que l'application dit son
+        // build (`build=<versionCode>`). Sans l'un ou l'autre, pas de clé : une
+        // application à page en clair n'en a pas besoin.
+        const build = url.searchParams.get('build');
+        const cle = d.env.clePanneau && build && FORME_BUILD.test(build) ? await clePanneau(d.env.clePanneau, salonId, build) : undefined;
+        return repondre(200, { serveurId: a.serveurId, salonId, nom: a.salon.name, fichiers: fichiersDiffuses(messages), ...(cle ? { cle } : {}) });
       }
 
       if (route === 'POST publier') {
