@@ -54,6 +54,21 @@ Une erreur de réception des candidats ou de validation de leur nombre final
 termine la recherche et ses Workers, avec un état d'erreur visible. Une
 nouvelle recherche peut être lancée et arrêtée normalement.
 
+## Bouton « Arrêter » pendant le classement
+
+La recherche finie (plafond atteint, exploration épuisée ou arrêt), ses
+builds trouvés ne sont lisibles qu'une fois classés : le classeur scelle le
+flux, puis range tous les builds (index des clés, notes, arbre du
+classement) avant de publier le bilan
+([moteur/pipeline.md](../../03-developpeur/optimizer/moteur/pipeline.md)).
+Cette étape dure quelques secondes au-delà du million de builds. L'écran la
+montre (phase `classement` : « Recherche terminée : N builds trouvés.
+Classement en cours… ») dès que le Worker de recherche a rendu son résultat,
+et « Arrêter » y est **grisé** : il n'y a plus de recherche à arrêter, et
+interrompre le classement ne rendrait que moins de builds. Avant, l'écran
+restait sur la dernière ligne de l'appariement et « Arrêter » paraissait ne
+rien faire.
+
 ## Barre de progression
 
 Poste des messages de progression **entre** les points de passage internes,

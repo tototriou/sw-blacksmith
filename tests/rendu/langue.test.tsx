@@ -250,6 +250,9 @@ export function testRenduLangueOptimizerResultats() {
     <ProgressionRecherche status="running" progress={{ phase: 'pairing', explored: 1234, totalPairs: 5678, pct: 0.2 } as never} refusal={null} compteAffiche={{ compte: 42 }} />)));
   ok(progression.includes('1,234 / 5,678 combinations examined · 42 found'), 'progression : la phrase et les nombres de l’anglais');
   ok(progression.includes('Wait for the search to finish'), 'progression : l’invitation à attendre');
+  const classement = enAnglais(() => texteVisible(rendre(
+    <ProgressionRecherche status="running" progress={{ phase: 'classement', trouves: 14_000_000 }} refusal={null} compteAffiche={{ compte: 0 }} />)));
+  ok(classement.includes('Search finished: 14,000,000 builds found. Ranking…'), `classement : la ligne en anglais (${classement})`);
   const refus = enAnglais(() => texteVisible(rendre(
     <ProgressionRecherche status="refused" progress={null} refusal={{ motif: 'relique-pool-vide', vide: 'seuil' }} compteAffiche={{ compte: 0 }} />)));
   ok(refus.includes('No eligible relic: lower the minimum level.'), 'refus : la raison en anglais');

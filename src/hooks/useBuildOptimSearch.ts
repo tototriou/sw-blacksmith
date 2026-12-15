@@ -12,7 +12,11 @@ export type BuildOptimStatus = 'idle' | 'running' | 'done' | 'error' | 'refused'
 export interface HalfBuildProgress { scanned: number; total: number; pct: number }
 export type BuildOptimProgress =
   | { phase: 'building'; halves: { A: HalfBuildProgress | null; B: HalfBuildProgress | null } }
-  | { phase: 'pairing'; explored: number; found: number; pct: number; totalPairs: number };
+  | { phase: 'pairing'; explored: number; found: number; pct: number; totalPairs: number }
+  // La recherche est finie (son résultat est arrivé) ; le classeur range les
+  // builds trouvés avant de publier le bilan. Rien à arrêter : la recherche
+  // ne tourne plus, et le classement est ce qui rend les builds lisibles.
+  | { phase: 'classement'; trouves: number };
 /**
  * Le bilan d'une recherche finie, sans ses candidats : ils restent dans le
  * classeur. `nombre` : les builds trouvés par le moteur, gardés ou non (un
@@ -148,7 +152,8 @@ export function useBuildOptimSearch() {
             } else if (data.type === 'refus') {
               distant.pilote.liberer(); setRefusal({ motif: data.motif, vide: data.vide }); setProgress(null); setStatus('refused');
             } else if (data.type === 'error') echouer(new Error(data.message));
-            // Le bilan arrive dans la publication atomique du classeur.
+            // Le bilan arrive dans la publication atomique du classeur ; d'ici là, l'écran dit qu'il range.
+            else if (data.type === 'result' && !publicationRef.current?.bilan) setProgress({ phase: 'classement', trouves: data.nombre });
           };
           worker.onerror = (e) => { if (runIdRef.current === myRunId) echouer(e.message || e); };
           worker.onmessageerror = (e) => { if (runIdRef.current === myRunId) echouer(e); };

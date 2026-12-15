@@ -3669,6 +3669,7 @@ export const en: Dictionnaire = {
       importerLong: 'Import search settings',
       importer: 'Import',
       arreterAide: 'Stop the search and keep what has already been found',
+      arreterClassement: 'The search is over: the builds found are being ranked, there is nothing left to stop',
       arreter: 'Stop',
       objectifEtRechercher: 'Objective and Search',
     },
@@ -4074,6 +4075,7 @@ export const en: Dictionnaire = {
         examinees: (examinees: string, total: string, trouvees: string) =>
           `${examinees} / ${total} combinations examined · ${trouvees} found`,
         attendez: 'Wait for the search to finish to be sure to find your optimal build.',
+        classement: (trouves: string) => `Search finished: ${trouves} builds found. Ranking…`,
         echec: 'The search failed. Try again with less strict criteria.',
         refus: {
           seuil: 'No eligible relic: lower the minimum level.',

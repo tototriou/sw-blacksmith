@@ -439,11 +439,18 @@ export function testClassementBranchementApp() {
       return transport;
     };
     const transport = publier(1, ouverture.idDemande);
+    // La recherche finit avant que le classeur ait rangé ses builds : l'écran le dit.
+    ancienGestionnaire({ data: { type: 'result', nombre: f.candidats.length, ...BILAN } });
+    const auClassement = banc.rendre();
+    ok(auClassement.status === 'running' && isDeepStrictEqual(auClassement.progress, { phase: 'classement', trouves: f.candidats.length }) && auClassement.result === null,
+      `fin de la recherche, classement en cours : phase « classement » avec les builds trouvés, toujours en cours (${JSON.stringify(auClassement.progress)})`);
     // Aucun écran n'est monté : la recherche remonte seule dans App.
     banc.rendre(); fil.onmessage({ data: { type: 'publication', versionSchema: 1, publication: transport } });
     const pendantNavigation = banc.rendre();
     ok(pendantNavigation.status === 'done' && pendantNavigation.result?.nombre === f.candidats.length && !fil.termine,
       'navigation : la publication scellée remonte dans l’état applicatif, sans écran monté');
+    ancienGestionnaire({ data: { type: 'result', nombre: f.candidats.length, ...BILAN } });
+    ok(banc.rendre().status === 'done' && banc.rendre().progress === null, 'un résultat tardif, après le bilan publié, ne rouvre pas le classement');
     ok(plusLong(etatPage(pendantNavigation)) <= 20,
       `ce que reçoit l’écran (bilan, progression, instantané) ne porte aucun tableau de plus de vingt éléments (max ${plusLong(etatPage(pendantNavigation))})`);
     pendantNavigation.run(f.params, f.photo, f.vue);
