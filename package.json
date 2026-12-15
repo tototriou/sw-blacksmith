@@ -16,7 +16,7 @@
     "plugin-swex": "node scripts/construire-plugin-swex.mjs",
     "dev:api": "node scripts/construire-api.mjs && vercel dev",
     "preview": "vite preview",
-    "fetch-data": "node scripts/fetch-monsters.mjs && node scripts/fetch-skills.mjs && node scripts/link-collabs.mjs",
+    "fetch-data": "node scripts/fetch-monsters.mjs && node scripts/fetch-skills.mjs && node scripts/index-competences.mjs && node scripts/link-collabs.mjs",
     "fetch-skills": "node scripts/fetch-skills.mjs",
     "link-collabs": "node scripts/link-collabs.mjs",
     "prepare": "node scripts/installer-hooks.mjs --automatique",

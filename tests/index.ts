@@ -356,9 +356,12 @@ import testRelicExclusive, { testDepartageReliquePortee, testRelicClassementParM
 import testSetsIntangible from './sets-intangible.test';
 import testRuneTri from './rune-tri.test';
 import testMonstreTri from './monstre-tri.test';
+import testMonstreSections from './monstre-sections.test';
 import testMonstreFormes from './monstre-formes.test';
 import testCurationFormesJouables from './curation-formes-jouables.test';
 import testInventaireCompetences from './inventaire-competences.test';
+import testIndexCompetences from './index-competences.test';
+import testFiltresBestiaire from './filtres-bestiaire.test';
 import testDonneesAuxiliaires, { testDonneesFastPaceGeneration } from './donnees-auxiliaires.test';
 import testDegatsAutreForme from './degats-autre-forme.test';
 import testDegatsAttaquesAuxiliaires from './degats-attaques-auxiliaires.test';
@@ -503,7 +506,7 @@ import { testRenduMemoireOptimizerSelection, testRenduMemoireOptimizerIdentiteEn
   testRenduFiltresResultatsMemoire, testRenduFiltresResultatsCarteContexte, testRenduFiltresResultatsCartes,
   testRenduTelephoneFiltresResultatsCartes, testFiltresBranchementApp, testFiltresBranchementAppTelephone,
   testRenduFiltresResultatsMesure } from './rendu/optimizer-memoire.test';
-import { testRenduBestiaire, testRenduFicheFormes, testRenduMecaniques, testRenduNouveautes, testRenduParametres, testRenduBientot } from './rendu/ressources.test';
+import { testRenduBestiaire, testRenduFiltresAvances, testRenduFicheFormes, testRenduMecaniques, testRenduNouveautes, testRenduParametres, testRenduBientot } from './rendu/ressources.test';
 import { testAlignementVersion } from './alignement-version.test';
 import { testJournalAligne } from './journal-langues.test';
 import { testPartageLangues } from './partage-langues.test';
@@ -792,6 +795,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testRenduOptimizerEcranMessageImport', testRenduOptimizerEcranMessageImport],
   ['testRenduOptimizerEcranResultats', testRenduOptimizerEcranResultats],
   ['testRenduBestiaire', testRenduBestiaire],
+  ['testRenduFiltresAvances', testRenduFiltresAvances],
   ['testRenduFicheFormes', testRenduFicheFormes],
   ['testRenduMecaniques', testRenduMecaniques],
   ['testRenduNouveautes', testRenduNouveautes],
@@ -939,9 +943,12 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testSetsIntangible', testSetsIntangible],
   ['testRuneTri', testRuneTri],
   ['testMonstreTri', testMonstreTri],
+  ['testMonstreSections', testMonstreSections],
   ['testMonstreFormes', testMonstreFormes],
   ['testCurationFormesJouables', testCurationFormesJouables],
   ['testInventaireCompetences', testInventaireCompetences],
+  ['testIndexCompetences', testIndexCompetences],
+  ['testFiltresBestiaire', testFiltresBestiaire],
   ['testDonneesAuxiliaires', testDonneesAuxiliaires],
   ['testDonneesFastPaceGeneration', testDonneesFastPaceGeneration],
   ['testCouleursCourbes', testCouleursCourbes],
