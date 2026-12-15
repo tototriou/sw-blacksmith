@@ -29,6 +29,8 @@ export interface ObjectifEtActionsProps {
   exportBloque?: boolean;
   importFileRef: RefObject<HTMLInputElement>;
   importRecipe: (file: File) => void;
+  // La recherche est finie et le classeur range ses builds : « Arrêter » n'a plus rien à arrêter.
+  classementEnCours?: boolean;
   setStoppedManually: Dispatch<SetStateAction<boolean>>;
   stop: () => void;
 }
@@ -67,7 +69,7 @@ export function ResumeCombat({ resumeCombat, setSetupOuvert }: { resumeCombat: s
   );
 }
 
-export default function ObjectifEtActions({ objective, setObjective, setSetupOuvert, resumeCombat, handleSearch, selected, status, comboSets, exportRecipe, exportBloque = false, importFileRef, importRecipe, setStoppedManually, stop }: ObjectifEtActionsProps) {
+export default function ObjectifEtActions({ objective, setObjective, setSetupOuvert, resumeCombat, handleSearch, selected, status, comboSets, exportRecipe, exportBloque = false, importFileRef, importRecipe, setStoppedManually, stop, classementEnCours = false }: ObjectifEtActionsProps) {
   const a = useTraduction().optimizer.actions;
   const objectifs = useObjectifs();
   return (
@@ -176,7 +178,8 @@ export default function ObjectifEtActions({ objective, setObjective, setSetupOuv
             setStoppedManually(true);
             stop();
           }}
-          title={a.arreterAide}
+          disabled={classementEnCours}
+          title={classementEnCours ? a.arreterClassement : a.arreterAide}
           icone={<Square size={13} />}
           libelle={a.arreter}
         />

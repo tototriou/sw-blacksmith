@@ -3893,6 +3893,7 @@ export const fr = {
       importerLong: 'Importer les paramètres de recherche',
       importer: 'Importer',
       arreterAide: 'Arrêter la recherche et garder ce qui a déjà été trouvé',
+      arreterClassement: 'La recherche est finie : les builds trouvés se classent, il n’y a plus rien à arrêter',
       arreter: 'Arrêter',
       objectifEtRechercher: 'Objectif et Rechercher',
     },
@@ -4325,6 +4326,7 @@ export const fr = {
         examinees: (examinees: string, total: string, trouvees: string) =>
           `${examinees} / ${total} combinaisons examinées · ${trouvees} trouvée(s)`,
         attendez: 'Attendez la fin de la recherche pour être sûr de trouver votre build optimal.',
+        classement: (trouves: string) => `Recherche terminée : ${trouves} builds trouvés. Classement en cours…`,
         echec: 'La recherche a échoué. Réessaie avec des critères moins stricts.',
         // Le refus d'une recherche sans relique éligible, par code de `RelicVide`.
         refus: {

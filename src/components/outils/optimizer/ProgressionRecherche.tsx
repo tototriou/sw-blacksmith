@@ -97,6 +97,24 @@ export default function ProgressionRecherche({ status, progress, refusal, compte
         </div>
       )}
 
+      {/* La recherche est finie, son bilan pas encore publié : le classeur
+          range tous les builds trouvés (quelques secondes au million). La
+          barre reste pleine, la ligne dit ce qui se passe — sans elle,
+          l'écran restait sur « … combinaisons examinées » et « Arrêter »
+          semblait ne rien faire. */}
+      {status === 'running' && progress?.phase === 'classement' && (
+        <div>
+          {!compacte && (
+            <div className="h-2 w-full overflow-hidden rounded-full border border-border bg-panel2">
+              <div className="h-full w-full bg-accent" />
+            </div>
+          )}
+          <p className={`${compacte ? '' : 'mt-1 '}text-micro tabular-nums text-ink-dim`}>
+            {pr.classement(n(progress.trouves))}
+          </p>
+        </div>
+      )}
+
       {status === 'error' && (
         <p className="text-xs text-bad">{pr.echec}</p>
       )}

@@ -2378,7 +2378,7 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
   // Le compte du MOTEUR : le nombre du bilan à la fin, le compte de la
   // progression pendant l'appariement (non plafonné, contrairement à l'aperçu).
   const recus = instantane?.comptes.recus ?? 0;
-  const trouvesParLeMoteur = result ? result.nombre : progress?.phase === 'pairing' ? progress.found : recus;
+  const trouvesParLeMoteur = result ? result.nombre : progress?.phase === 'pairing' ? progress.found : progress?.phase === 'classement' ? progress.trouves : recus;
   // Le compte des TROUVÉES : trouvés par le moteur moins les écartés de la
   // résolution, mesurés comme reçus moins affichables (deux comptes de
   // l'instantané), jamais lus dans le cache de la file (voir
@@ -3913,6 +3913,7 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
         importRecipe={importRecipe}
         setStoppedManually={setStoppedManually}
         stop={stop}
+        classementEnCours={progress?.phase === 'classement'}
       />
 
       <MessageImportRecette message={importMsg} />

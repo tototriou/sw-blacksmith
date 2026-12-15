@@ -30,6 +30,8 @@ export default function ObjectifEtRechercherBureau({
   const a = useTraduction().optimizer.actions;
   const objectifs = useObjectifs();
   const enCours = status === 'running';
+  // La recherche est finie et le classeur range ses builds : « Arrêter » n'a plus rien à arrêter.
+  const classementEnCours = progression.progress?.phase === 'classement';
   const [arretActif, setArretActif] = useState(false);
   useEffect(() => {
     if (!enCours) return;
@@ -82,8 +84,8 @@ export default function ObjectifEtRechercherBureau({
           setStoppedManually(true);
           stop();
         }}
-        disabled={!enCours || !arretActif}
-        title={a.arreterAide}
+        disabled={!enCours || !arretActif || classementEnCours}
+        title={classementEnCours ? a.arreterClassement : a.arreterAide}
         icone={<Square size={14} fill="currentColor" />}
         libelle={a.arreter}
         className={`col-start-1 row-start-1 ${enCours ? '' : 'invisible'}`}
