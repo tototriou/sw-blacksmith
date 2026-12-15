@@ -54,6 +54,7 @@ export interface RequeteMoitie {
   otherHalfMaxSets: number[];
   jokerCredit: number;
   requiredPieces: number[];
+  sansBroken: boolean;
   base: BaseStats;
   objectiveKeys: StatKey[];
   cransEmboites: CranEmboite[];
@@ -74,7 +75,7 @@ export function requetesDeLaMoitie(prepared: PreparedSearch, half: 'A' | 'B', co
   const commun = {
     half, slotIdxs, distinctKeys: prepared.distinctKeys, constrainedKeys: prepared.constrainedKeys,
     retentionKeys: prepared.retentionKeys, minEntries: prepared.minEntries, requiredPieces: prepared.requiredPieces,
-    base: prepared.base, objectiveKeys: prepared.objectiveKeys, cransEmboites: [], combosOrderMode,
+    sansBroken: prepared.sansBroken, base: prepared.base, objectiveKeys: prepared.objectiveKeys, cransEmboites: [], combosOrderMode,
   };
   const propre: RequeteMoitie = {
     ...commun, rangPrereglage: 0, filtered: prepared.filtered, bucketCap: prepared.bucketCap, jokerCredit: prepared.jokerCredit,

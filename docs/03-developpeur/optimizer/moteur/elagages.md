@@ -457,6 +457,51 @@ porte la ligne 218, même si les PV ne sont pas une stat du sort.
   justes (`activeSets` ne compte qu'un joker), mais elle resterait
   inéquipable en jeu.
 
+### Interdire les broken sets
+
+Réglage avancé « Interdire les broken sets »
+([conditions-et-reglages.md § Réglages avancés](../../../02-app/optimizer/ecran/conditions-et-reglages.md#réglages-avancés)) :
+chacune des six runes appartient à une activation de set (`activeSets`,
+l'Intangible comprise quand elle complète le seul set incomplet). L'écran
+(`requirementSansSpeedTune`) et le CLI (`exigenceDeLaRecette`) le posent
+dans l'exigence par `avecInterdictionBroken`, seul producteur de
+`BuildRequirement.sansBroken`. La règle est **exacte**, jugée à
+l'appariement, jamais un filtre après coup ; quatre étages la portent :
+
+- **Pool** (`sansSetsImpossibles`, appelé par `mainStatFilteredBySlot`, au
+  même point amont que le verrou) : réduction sûre. Une rune sans set, ou
+  d'un set hors combo qui ne peut pas se compléter (plus de pièces que
+  d'emplacements libres, ou présent sur trop peu d'emplacements, Intangible
+  comptée), n'entre dans aucun build valide et sort du pool. Un set demandé
+  et l'Intangible restent.
+- **Dominance** : plus aucun set hors combo n'est interchangeable
+  (`contexteDominance`). Une rune d'un autre set qui en domine une pourrait
+  ne compléter aucun set : la retirer perdrait le seul build valide
+  (cas Will/Shield croisés de `tests/rune-optim-sans-broken.test.ts`). Entre
+  deux runes du même set, la dominance reste.
+- **Compartiments** (`clesDesCompartiments`) : `distinctKeys` compte les
+  sets demandés, puis tous les autres sets du pool filtré (`requiredPieces`
+  0 pour ceux-ci). Les comptes de deux compartiments décrivent alors tous
+  les sets des six runes, et `satisfiesSets` juge la règle exactement
+  (`sansPieceBroken`), pour l'appariement, `totalPairCount` et
+  `releverLignes` à la fois. Le code de compartiment de la construction en
+  colonnes passe d'un tableau dense à une table au-delà de 2 × 4⁷ codes.
+- **Construction** (`moitieSansBrokenMorte`, partagé par `buildBuckets` et
+  constructionRapide.ts) : un demi-build dont les pièces manquantes ne
+  tiennent pas dans l'autre moitié (3 emplacements, plus le joker de
+  celle-ci, et pas plus d'un set que l'autre moitié n'en porte, sauf par le
+  joker) n'entre dans aucun compartiment : aucune paire ne l'aurait ouvert.
+
+⚠️ **Rétention divisée** : avec des centaines de compartiments au lieu de
+quelques-uns, `bucketCap` plein chacun épuisait la mémoire (Extrême sans set
+demandé, compte réel de 4 426 runes). Sous ce réglage, `bucketCapFor`
+divise le plafond par `BUCKET_CAP_DIVISEUR_SANS_BROKEN` (100), pour chaque
+préréglage emboîté comme pour celui de la recherche. Mesuré sur 10 recettes
+de ce compte (200 000 candidats, diviseurs 1, 10, 30, 100) : à 100, le
+meilleur build trouvé est égal ou meilleur qu'aux autres diviseurs, en 1 à
+16 s en séquentiel, contre 1 à 10 s sans le réglage. `estimatePairBound`
+(outils de mesure) ne connaît pas le réglage.
+
 ### Élagage min/max, périmètre figé et exécution en générateur
 
 - **Élagage de faisabilité MIN et MAX, pas d'optimisation vers un seul
