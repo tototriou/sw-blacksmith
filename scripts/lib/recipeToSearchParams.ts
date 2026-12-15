@@ -6,7 +6,7 @@
 // runeBuildOptim.ts, pas d'une copie locale) pour qu'un script ne puisse
 // plus diverger silencieusement de l'écran.
 
-import { BuildCandidate, SearchParams, SlotFilterPresetKey, SLOT_FILTER_PRESETS, ARTIFACT_MAIN_VALUE, avecAurasConditions, type BuildRequirement } from '../../src/lib/runeBuildOptim';
+import { BuildCandidate, SearchParams, SlotFilterPresetKey, SLOT_FILTER_PRESETS, ARTIFACT_MAIN_VALUE, avecAurasConditions, avecInterdictionBroken, type BuildRequirement } from '../../src/lib/runeBuildOptim';
 import { exigenceSousSpeedTune } from '../../src/lib/contrainteSpeedTune';
 import { exigencePrecisionParSort, sortsPrecisionActifs } from '../../src/lib/precisionParSort';
 import { ExclusionSourceData, autoExcludedRuneIds, resolveExcludedRuneIds } from '../../src/lib/optimizerExclusion';
@@ -507,12 +507,15 @@ export function resolveObjectiveStats(recipe: OptimizerRecipe, loaded: LoadedMon
 const HARD_TIMEOUT_MS = 10 * 60 * 1000; // ⚠️ IDENTIQUE à HARD_TIMEOUT_MS (OptimizerSection.tsx).
 
 // L'exigence envoyée au moteur, comme l'écran (`requirementAvecAuras`) : les
-// auras, puis, sous une contrainte de speed tune, l'enveloppe de la zone
+// auras et l'interdiction des broken sets, puis, sous une contrainte de speed tune, l'enveloppe de la zone
 // (`exigenceSousSpeedTune`), puis la précision par sort
 // (`exigencePrecisionParSort`, sur `piecesType` : `piecesTypeDuCli`). Une zone
 // vide refuse la recherche, comme à l'écran.
 export function exigenceDeLaRecette(recipe: OptimizerRecipe, piecesType: readonly (ArtifactDetail | null)[]): BuildRequirement {
-  const avecAuras = avecAurasConditions(recipe.requirement, recipe.damageSetup ?? DEFAULT_DAMAGE_SETUP, recipe.compterAurasResPre ?? true);
+  const avecAuras = avecInterdictionBroken(
+    avecAurasConditions(recipe.requirement, recipe.damageSetup ?? DEFAULT_DAMAGE_SETUP, recipe.compterAurasResPre ?? true),
+    recipe.interdireBroken ?? false
+  );
   const sous = recipe.speedTune ? exigenceSousSpeedTune(avecAuras, recipe.speedTune) : avecAuras;
   if (!sous) throw new Error('Recette : la contrainte de speed tune ne laisse aucune vitesse (zone vide ou sets impossibles).');
   return exigencePrecisionParSort(sous, recipe.sortsPrecision ?? [], piecesType);
