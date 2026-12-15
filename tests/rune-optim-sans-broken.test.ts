@@ -95,6 +95,13 @@ export default function testRuneOptimSansBroken() {
   const exigence: BuildRequirement = { sets: ['swift'], minStats: {} };
   ok(avecInterdictionBroken(exigence, false) === exigence && !('sansBroken' in exigence), 'avecInterdictionBroken éteint : exigence rendue telle quelle');
   egal(avecInterdictionBroken(exigence, true).sansBroken, true, 'avecInterdictionBroken actif : sansBroken posé');
+  // Sets demandés sur les six emplacements : réglage éteint en silence.
+  for (const sets of [['violent', 'will'], ['will', 'shield', 'revenge'], ['will', 'will', 'will']]) {
+    const complet: BuildRequirement = { sets, minStats: { spd: 100 } };
+    ok(avecInterdictionBroken(complet, true) === complet, `avecInterdictionBroken, combo complet ${sets.join(' + ')} : exigence rendue telle quelle`);
+  }
+  egal(avecInterdictionBroken({ sets: ['violent'], minStats: {} }, true).sansBroken, true, 'avecInterdictionBroken, Violent seul : sansBroken posé');
+  egal(avecInterdictionBroken({ sets: ['will', 'shield'], minStats: {} }, true).sansBroken, true, 'avecInterdictionBroken, deux sets de 2 : sansBroken posé');
 
   // ── Recette : champ optionnel, lu par le CLI comme par l'écran ──
   {
@@ -106,6 +113,8 @@ export default function testRuneOptimSansBroken() {
     egal(active.interdireBroken, true, 'recette : `interdireBroken` relu');
     egal(exigenceDeLaRecette(active, []).sansBroken, true, 'CLI : `interdireBroken` devient `sansBroken` dans l’exigence du moteur');
     ok(parseOptimizerRecipe(JSON.stringify({ ...brut, interdireBroken: 'oui' }), fr).recipe === null, 'recette : une valeur non booléenne est refusée');
+    const combo = parseOptimizerRecipe(JSON.stringify({ ...brut, requirement: { ...brut.requirement, sets: ['violent', 'will'] }, interdireBroken: true }), fr).recipe!;
+    egal(exigenceDeLaRecette(combo, []).sansBroken, undefined, 'CLI, Violent + Will demandés : réglage éteint, recherche d’avant');
   }
 
   // ── Réduction de pool : seuls les sets qui peuvent se compléter ──
@@ -180,6 +189,24 @@ export default function testRuneOptimSansBroken() {
   });
   ok(comparesOptimum >= 10, `l'optimum est comparé sur au moins 10 scénarios complets (${comparesOptimum})`);
   ok(avecTable >= 1, `au moins un scénario dépasse l'index dense des compartiments (${avecTable})`);
+
+  // ── Combo complet : la recherche d'avant ne rend déjà aucun broken ──
+  // Ce qui justifie d'éteindre le réglage (`avecInterdictionBroken`) : les
+  // builds valides sans le réglage sont exactement ceux avec.
+  {
+    let combosNonVides = 0;
+    for (let s = 0; s < 6; s++) {
+      const sets = s % 2 === 0 ? ['violent', 'will'] : ['will', 'shield', 'swift'];
+      // Peu de sets et 6 runes par emplacement, pour que les combos se
+      // forment ; l'Intangible et un set hors combo restent dans le pool.
+      const pool = randomPool(mulberry32(4400 + s), 6, [...sets, 'despair', 'intangible']);
+      const normale = bruteForce(pool, { sets, minStats: {} });
+      const sansBroken = bruteForce(pool, { sets, minStats: {}, sansBroken: true });
+      egal([...normale.ids].sort(), [...sansBroken.ids].sort(), `combo complet ${sets.join(' + ')} (tirage ${s}) : mêmes builds valides avec ou sans le réglage`);
+      if (normale.ids.size > 0) combosNonVides++;
+    }
+    ok(combosNonVides >= 2, `combo complet : au moins deux tirages ont des builds valides (${combosNonVides})`);
+  }
 
   // ── Clés des compartiments ──
   {

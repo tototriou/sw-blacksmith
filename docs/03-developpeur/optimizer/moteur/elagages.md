@@ -465,7 +465,11 @@ chacune des six runes appartient à une activation de set (`activeSets`,
 l'Intangible comprise quand elle complète le seul set incomplet). L'écran
 (`requirementSansSpeedTune`) et le CLI (`exigenceDeLaRecette`) le posent
 dans l'exigence par `avecInterdictionBroken`, seul producteur de
-`BuildRequirement.sansBroken`. La règle est **exacte**, jugée à
+`BuildRequirement.sansBroken`. Quand les sets demandés prennent les six
+emplacements (`setsCost` ≥ 6 : 4 + 2, 2 + 2 + 2), `avecInterdictionBroken`
+rend l'exigence telle quelle : tout build valide y est déjà sans broken, et
+la recherche reste celle d'avant à l'identique (pool, dominance,
+compartiments, rétention). La règle est **exacte**, jugée à
 l'appariement, jamais un filtre après coup ; quatre étages la portent :
 
 - **Pool** (`sansSetsImpossibles`, appelé par `mainStatFilteredBySlot`, au
@@ -495,11 +499,13 @@ l'appariement, jamais un filtre après coup ; quatre étages la portent :
 ⚠️ **Rétention divisée** : avec des centaines de compartiments au lieu de
 quelques-uns, `bucketCap` plein chacun épuisait la mémoire (Extrême sans set
 demandé, compte réel de 4 426 runes). Sous ce réglage, `bucketCapFor`
-divise le plafond par `BUCKET_CAP_DIVISEUR_SANS_BROKEN` (100), pour chaque
-préréglage emboîté comme pour celui de la recherche. Mesuré sur 10 recettes
-de ce compte (200 000 candidats, diviseurs 1, 10, 30, 100) : à 100, le
-meilleur build trouvé est égal ou meilleur qu'aux autres diviseurs, en 1 à
-16 s en séquentiel, contre 1 à 10 s sans le réglage. `estimatePairBound`
+divise le plafond par `BUCKET_CAP_DIVISEUR_SANS_BROKEN` (25), pour chaque
+préréglage emboîté comme pour celui de la recherche. Mesuré sur ce compte,
+recherches non tronquées (Extrême, VIT ≥ 315) : de 10 à 100, le meilleur
+build est le même ; le nombre de builds valides trouvés baisse avec le
+diviseur (sans set demandé : 112 046 à 10, 104 757 à 25, 82 250 à 100) et
+le pic de mémoire du CLI monte quand il baisse (0,9 Go à 100, 1,6 Go à 25,
+2,3 Go à 10). 25 est le choix de l'utilisateur. `estimatePairBound`
 (outils de mesure) ne connaît pas le réglage.
 
 ### Élagage min/max, périmètre figé et exécution en générateur

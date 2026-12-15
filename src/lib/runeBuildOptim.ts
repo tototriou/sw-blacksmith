@@ -156,8 +156,13 @@ export function avecAurasConditions(requirement: BuildRequirement, setup: Damage
 // seul producteur de `BuildRequirement.sansBroken`, appelé par l'écran
 // (`requirementSansSpeedTune`) et le CLI (`exigenceDeLaRecette`). Éteint,
 // l'exigence est rendue telle quelle (champ absent, jamais `false`).
+// Des sets demandés qui prennent les six emplacements (4 + 2, 2 + 2 + 2) ne
+// laissent de place à aucune rune isolée : tout build valide est déjà sans
+// broken. Le réglage s'y éteint en silence, pour garder la recherche d'avant
+// à l'identique (pool, dominance, compartiments, rétention), décision de
+// l'utilisateur.
 export function avecInterdictionBroken(requirement: BuildRequirement, actif: boolean): BuildRequirement {
-  if (!actif) return requirement;
+  if (!actif || setsCost(requirement.sets) >= MAX_SET_PIECES) return requirement;
   return { ...requirement, sansBroken: true };
 }
 
@@ -1556,14 +1561,15 @@ export function bucketCapFor(slotFilterCap: number, sansBroken = false): number 
 // de quelques-uns ; à `bucketCap` plein chacun, la rétention d'une moitié
 // grandirait d'autant (mémoire épuisée au préréglage Extrême sans set
 // demandé). Chaque compartiment ne regroupe plus que des demi-builds de MÊMES
-// sets : il en garde moins. Calibré sur un compte réel de 4 426 runes, 200 000
-// candidats collectés, diviseurs 1, 10, 30 et 100 : à 100, le meilleur build
-// trouvé est égal ou meilleur qu'aux autres diviseurs sur les 10 recettes
-// mesurées (Moyen et Extrême, sans set, Swift, Violent, Will, avec ou sans
-// quatre minimums), en 1 à 16 s ; à 1, Extrême sans set épuise la mémoire.
+// sets : il en garde moins. Choix de l'utilisateur, mesuré sur un compte réel
+// de 4 426 runes, recherches non tronquées (Extrême, VIT ≥ 315) : de 10 à
+// 100, le meilleur build est le même ; le nombre de builds valides trouvés
+// baisse avec le diviseur (sans set : 112 046 à 10, 104 757 à 25, 82 250 à
+// 100), le pic de mémoire monte quand il baisse (CLI : 0,9 Go à 100, 1,6 Go
+// à 25, 2,3 Go à 10). À 1, Extrême sans set épuise la mémoire.
 // Les préréglages emboîtés restent emboîtés : chacun divise son propre
 // `bucketCap` (`cransEmboitesDe`).
-export const BUCKET_CAP_DIVISEUR_SANS_BROKEN = 100;
+export const BUCKET_CAP_DIVISEUR_SANS_BROKEN = 25;
 
 // ⚠️ Exportée pour le harnais de diagnostic (scripts/lib/diagnosticHarness.ts) :
 // il a besoin de reproduire le classement par stat de `filterSlot` pour
