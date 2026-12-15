@@ -107,13 +107,13 @@ export default async function testBureauSession() {
   egal(codeErreur(Object.assign(new Error('x'), { code: 'EBUSY' })), 'EBUSY', 'le bureau rend le code du système');
   egal(codeErreur(new Error('x')), null, 'sans code : `null`');
   // Le dossier SW Blacksmith inaccessible : « Sauvegarder sous… » échouerait
-  // pareil, le message renvoie vers les Paramètres.
+  // pareil, le message renvoie vers la section des Paramètres qui le porte.
   for (const code of ['ENOENT', 'EACCES', 'EROFS', 'ENOSPC', null]) {
     const m = messageEchecSession({ issue: 'echec', motif: 'dossier', code }, fr);
-    ok(m.includes('Paramètres › « Dossier SW Blacksmith »') && !m.includes('Sauvegarder sous'), `dossier inaccessible (${code ?? 'sans code'}) : la sortie est de choisir un autre dossier`);
+    ok(m.includes('Paramètres › Compte et données › « Dossier SW Blacksmith »') && !m.includes('Sauvegarder sous'), `dossier inaccessible (${code ?? 'sans code'}) : la sortie est de choisir un autre dossier`);
   }
   egal(messageEchecSession(ecriture('ENOSPC'), en), 'The disk is full.', 'en anglais : disque plein');
-  ok(messageEchecSession({ issue: 'echec', motif: 'dossier', code: 'EROFS' }, en).includes('Settings › “SW Blacksmith folder”'), 'en anglais : la sortie vers les Paramètres');
+  ok(messageEchecSession({ issue: 'echec', motif: 'dossier', code: 'EROFS' }, en).includes('Settings › Account and data › “SW Blacksmith folder”'), 'en anglais : la sortie vers les Paramètres');
 
   titre('bureau · les boîtes du système dans la langue de l’app');
   egal(Object.keys(TEXTES_BUREAU.en).sort(), Object.keys(TEXTES_BUREAU.fr).sort(), 'les mêmes textes dans chaque langue');
