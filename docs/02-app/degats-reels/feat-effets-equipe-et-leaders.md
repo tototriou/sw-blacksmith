@@ -117,18 +117,13 @@ décrit ci-dessous. Les **coupes sûres** de la recherche (dominance, faisabilit
 bornes rapides de l'appariement) et les diagnostics de faisabilité en
 tiennent compte : pour un minimum, le potentiel favorable — activations
 Tolerance/Accuracy possibles, set non demandé et Intangible compris, toggle
-actif —, pour un maximum, seul l'inévitable ; la dominance ne remplace pas
-une rune d'aura utile à la recherche (stat d'une condition ou de l'objectif)
-par celle d'un autre set. Une aura dont la stat
-entre dans l'effet unique d'une relique que la recherche peut équiper — stat
-de référence, lue au début du combat, ou stat améliorée — est utile au même
-titre : Fight peut faire franchir une tranche de Ténacité sur l'ATQ en
-« PV effectifs ». De même en « Dégâts réels »
-pour une aura dont la stat nourrit une ligne d'artéfact 218–221 qu'un
-artéfact équipable porte : Enhance avec la ligne 218 (PV), Determination
-avec la 220 (DEF), même hors de l'objectif. Un oracle exhaustif indépendant
-le vérifie, noté par la note de production de l'équipement complet, paire
-d'artéfacts comprise. Le
+actif —, pour un maximum, seul l'inévitable ; la dominance ne remplace
+jamais une rune d'un set d'aura qui peut se former par celle d'un autre
+set, que l'aura serve la recherche ou non : Fight peut faire franchir une
+tranche de Ténacité sur l'ATQ en « PV effectifs », Enhance nourrir la ligne
+d'artéfact 218 (PV) en « Dégâts réels », même hors de l'objectif. Un oracle
+exhaustif indépendant le vérifie, noté par la note de production de
+l'équipement complet, paire d'artéfacts comprise. Le
 pré-filtrage par emplacement et la rétention par compartiment restent
 **heuristiques** : ils ne valorisent pas l'aura propre et ne garantissent
 aucun optimum.

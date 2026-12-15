@@ -238,18 +238,13 @@ d'être jetés. Jamais recalculé ailleurs, seulement fusionné et mis en forme.
 L'écran (`src/components/outils/OptimizerSection.tsx`) appelle
 `diagnoseFeasibility` et `rankBlockingConditions` avec la base, les
 artéfacts de la recherche, `artifactBounds`, la relique de la fiche, le
-pool, les conditions avec auras et la mesure. Il ne leur passe ni
-`relicContext`, ni `objective`/`objectiveStats`, ni
-`statsLignesArtefactsEquipables`, que `handleSearch` passe à la recherche.
-Ce qui en découle, lu dans le code :
-
-- en mode `recherche` de la relique, leurs bornes relique (`relPctMax`,
-  `relPctMin`) sont le pourcentage de la relique portée, pas les bornes du
-  contexte relique avec lesquelles la recherche a élagué ;
-- la dominance de `rankBlockingConditions` juge comme sans objectif
-  (`contexteDominance` : toutes les stats), pas avec l'objectif de la
-  recherche, ni avec les stats des lignes 218–221 des artéfacts
-  équipables.
+pool, les conditions avec auras et la mesure. Il ne leur passe pas
+`relicContext`, que `handleSearch` passe à la recherche. Ce qui en découle,
+lu dans le code : en mode `recherche` de la relique, leurs bornes relique
+(`relPctMax`, `relPctMin`) sont le pourcentage de la relique portée, pas les
+bornes du contexte relique avec lesquelles la recherche a élagué. La
+dominance de `rankBlockingConditions`, elle, est celle de la recherche :
+elle ne dépend ni de l'objectif ni des artéfacts (`contexteDominance`).
 
 Le harnais leur passe les `SearchParams` complets de la recherche.
 

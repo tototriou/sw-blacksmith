@@ -331,9 +331,8 @@ import {
   testDominanceLignesQuatrePorteurs,
   testDominanceLignesJoker,
   testDominanceLignesLibre,
-  testDominanceLignesProducteurs,
-  testDominanceLignesWorkers,
 } from './rune-optim-dominance-lignes.test';
+import { testDominanceSetsFormables } from './rune-optim-dominance-sets-formables.test';
 import testRelicOptim from './relic-optim.test';
 import testRelicOracle, { testRelicOracleGroupesEffetUnique, testRelicOracleOptimumParScore } from './relic-oracle.test';
 import testRelicSearch from './relic-search.test';
@@ -1162,8 +1161,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testDominanceLignesQuatrePorteurs', testDominanceLignesQuatrePorteurs],
   ['testDominanceLignesJoker', testDominanceLignesJoker],
   ['testDominanceLignesLibre', testDominanceLignesLibre],
-  ['testDominanceLignesProducteurs', testDominanceLignesProducteurs],
-  ['testDominanceLignesWorkers', testDominanceLignesWorkers],
+  ['testDominanceSetsFormables', testDominanceSetsFormables],
   ['testRelicOptim', testRelicOptim],
   ['testRelicOracle', testRelicOracle],
   ['testRelicOracleGroupesEffetUnique', testRelicOracleGroupesEffetUnique],

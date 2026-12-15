@@ -35,7 +35,7 @@ import {
 } from '../../lib/artifactOptim';
 import { BoxItem } from '../../lib/applyAccount';
 import { regimeArtefacts, regimeEquipementDe, type RegimeArtefacts } from '../../lib/artifactEvaluation';
-import { evaluateursArtefactsFiche, parametresArtefactsFiche, piecesFigeesDe, sortesFigeesDe, statsLignesArtefactsEquipables } from '../../lib/artifactFiche';
+import { evaluateursArtefactsFiche, parametresArtefactsFiche, piecesFigeesDe, sortesFigeesDe } from '../../lib/artifactFiche';
 import {
   StatKey,
   runeEfficiency,
@@ -1858,10 +1858,6 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
       // ⚠️ La FAISABILITÉ se décide ici, plus sur `artifacts` — voir
       // `searchArtifactBounds` et SearchParams.artifactBounds.
       artifactBounds: searchArtifactBounds,
-      // Les lignes 218–221 de TOUTES les pièces que la file peut retenir, pas
-      // seulement de la représentative : la dominance protège les bonus de
-      // set qui les nourrissent. Même producteur que le CLI.
-      statsLignesArtefactsEquipables: artifactParams ? statsLignesArtefactsEquipables(artifactParams) : undefined,
       relic: selected.gear.relic,
       // ⚠️ **Troisième producteur de `relicContext`** (les deux autres : `recipeToSearchParams.ts` pour le CLI,
       // `buildCaseSearchParams` pour le harnais). L'intention vient d'UNE
