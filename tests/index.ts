@@ -263,6 +263,7 @@ import { testFluxCandidatsCompactOrdre, testFluxCandidatsCoupe, testFluxCandidat
   testFluxCandidatsRefusRecevoir, testFluxCandidatsRefusSceller, testFluxCandidatsRefusResultat, testFluxCandidatsLanceurCommun } from './flux-candidats.test';
 import { testClassementCreditsRelance, testClassementCadenceDifferee, testClassementVueSansAutreMessage, testClassementInstantaneBorne, testClassementMortInactive } from './classement-publication.test';
 import { testClassementAuFilDifferentiel, testClassementAuFilTravail } from './classement-au-fil.test';
+import { testArbreDUnCoup, testMagasinDepuisBlocs, testScelleLineaire } from './classement-scelle.test';
 import { testClassementNotesDeBaseGardees, testClassementNotesAuRepos } from './classement-notes-de-base.test';
 import { testClassementTempsMortApresLaFile } from './classement-temps-mort.test';
 import { testClassementApercuDifferentiel, testClassementApercuNonFinis, testClassementApercuSecondGeste, testClassementApercuPagePrioritaire,
@@ -1239,6 +1240,9 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testClassementMortInactive', testClassementMortInactive],
   ['testClassementAuFilDifferentiel', testClassementAuFilDifferentiel],
   ['testClassementAuFilTravail', testClassementAuFilTravail],
+  ['testMagasinDepuisBlocs', testMagasinDepuisBlocs],
+  ['testArbreDUnCoup', testArbreDUnCoup],
+  ['testScelleLineaire', testScelleLineaire],
   ['testClassementNotesDeBaseGardees', testClassementNotesDeBaseGardees],
   ['testClassementNotesAuRepos', testClassementNotesAuRepos],
   ['testClassementTempsMortApresLaFile', testClassementTempsMortApresLaFile],

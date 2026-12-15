@@ -11,6 +11,62 @@ function exiger(condition: boolean, raison: string): asserts condition {
 }
 
 const CHAMPS_LIGNE = ['key', 'label', 'base', 'bonus', 'total', 'suffix'];
+// Le mot de travail de `hacherIds`, partagé : l'empreinte est synchrone et ne le garde pas.
+const BITS_DU_HACHAGE = new DataView(new ArrayBuffer(8));
+// Les six identifiants triés d'une ligne, et ceux d'un groupe déjà connu : lus
+// et comparés sans tableau alloué par ligne.
+const IDS_DE_LA_LIGNE = new Float64Array(6);
+const IDS_DU_GROUPE = new Float64Array(6);
+// Le magasin rend la main au plus toutes les 64 lignes : une étape par ligne
+// coûtait plus que la ligne elle-même (lecture de l'horloge à chaque pas).
+const LIGNES_PAR_ETAPE = 64;
+
+/**
+ * Les identifiants distincts rencontrés, numérotés dans l'ordre d'arrivée :
+ * une table à adressage ouvert sur leurs deux mots, sans objet par clé (une
+ * `Map` de nombres hors des petits entiers en loge un par clé). `-0` et `0`
+ * sont le même identifiant, comme dans `hacherIds` et les comparaisons `===`.
+ */
+class TableDesIdentifiants {
+  private cles = new Float64Array(1024);
+  private numeros = new Int32Array(1024).fill(-1);
+  private parNumero: number[] = [];
+  private place(id: number): number {
+    const masque = this.cles.length - 1;
+    BITS_DU_HACHAGE.setFloat64(0, id === 0 ? 0 : id);
+    let h = Math.imul(BITS_DU_HACHAGE.getUint32(0) ^ Math.imul(BITS_DU_HACHAGE.getUint32(4), 0x9e3779b1), 0x85ebca6b);
+    h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16;
+    let p = h & masque;
+    while (this.numeros[p] !== -1 && this.cles[p] !== id) p = (p + 1) & masque;
+    return p;
+  }
+  ajouter(id: number): void {
+    if (2 * (this.parNumero.length + 1) > this.cles.length) {
+      const anciens = this.parNumero;
+      this.cles = new Float64Array(2 * this.cles.length);
+      this.numeros = new Int32Array(this.cles.length).fill(-1);
+      anciens.forEach((connu, numero) => { const q = this.place(connu); this.cles[q] = connu; this.numeros[q] = numero; });
+    }
+    const p = this.place(id);
+    if (this.numeros[p] !== -1) return;
+    this.cles[p] = id; this.numeros[p] = this.parNumero.length; this.parNumero.push(id);
+  }
+  /** Le numéro d'un identifiant déjà ajouté. */
+  numero(id: number): number { return this.numeros[this.place(id)]; }
+  /** Les identifiants, par numéro. */
+  identifiants(): readonly number[] { return this.parNumero; }
+}
+
+/** Les six identifiants de la ligne `i`, triés comme `idsTries` (croissants), dans `sortie`. */
+function trierSix(ids: readonly Float64Array[], i: number, sortie: Float64Array): Float64Array {
+  for (let j = 0; j < 6; j++) {
+    const v = ids[j][i];
+    let k = j;
+    while (k > 0 && sortie[k - 1] > v) { sortie[k] = sortie[k - 1]; k--; }
+    sortie[k] = v;
+  }
+  return sortie;
+}
 
 export const LIGNES_PAR_BLOC = 4096;
 export type GabaritCandidat = Omit<StatRow, 'total' | 'bonus'>;
@@ -35,8 +91,8 @@ export type SortieCandidats = BuildCandidate[] | ColonnesCandidats;
  * fait jamais descendre — sans lui, des identifiants petits (pool synthétique)
  * tombent sur quelques cases et la table devient quadratique.
  */
-export function hacherIds(ids: readonly number[]): number {
-  const bits = new DataView(new ArrayBuffer(8));
+export function hacherIds(ids: ArrayLike<number> & Iterable<number>): number {
+  const bits = BITS_DU_HACHAGE;
   let h = 2166136261;
   for (const id of ids) {
     bits.setFloat64(0, id === 0 ? 0 : id);
@@ -203,6 +259,8 @@ export class RecepteurCandidats {
     return this.publication;
   }
   get longueur(): number { return this.nombre; }
+  /** Les blocs reçus, dans l'ordre du flux : la source du magasin (`initialiserDepuisBlocs`), à lire sans les modifier. */
+  get blocsRecus(): readonly BlocCandidats[] { return this.blocs; }
   lire(i: number): BuildCandidate {
     if (!Number.isInteger(i) || i < 0 || i >= this.nombre) throw new Error('Ordinal de candidat absent');
     // Les derniers blocs peuvent être partiels : debut est l'adresse canonique.
@@ -246,6 +304,10 @@ export class CandidatsCompacts {
   private readonly suivants: Uint32Array;
   private readonly rangs: Uint32Array;
   private readonly hachage: Uint32Array;
+  // Pendant l'initialisation seulement : l'empreinte (`hacherIds`) de chaque
+  // case occupée de `hachage`, comparée avant les six identifiants du groupe
+  // qu'elle désigne — une lecture contiguë au lieu de six lectures dispersées.
+  private empreintes: Uint32Array | null = null;
   private readonly etats: Uint8Array;
   private readonly versions: Uint32Array;
   private readonly reliques: Uint32Array;
@@ -261,6 +323,8 @@ export class CandidatsCompacts {
   // confirmation et à l'ingestion d'un résultat noté.
   private lignesConfirmees = 0;
   private confirmationContredite = false;
+  // Le nombre de groupes, donc de rangs de clé (`rangCle` va de 0 à ce nombre exclu).
+  private chefsRanges = 0;
   private readonly inventaireReliques: RelicDetail[] = [];
   private readonly inventaireArtefacts: ArtifactDetail[] = [];
   private readonly indicesReliques = new Map<number, number>();
@@ -292,7 +356,7 @@ export class CandidatsCompacts {
 
   *initialiser(candidats: ArrayLike<BuildCandidate>): Generator<void> {
     const n = this.longueur;
-    const cles: { ligne: number; cle: string }[] = [];
+    this.empreintes = new Uint32Array(this.hachage.length);
     for (let i = 0; i < n; i++) {
       const c = candidats[i];
       exiger(Object.keys(c).length === 3 && c.runeIds.length === 6, 'Schéma du candidat');
@@ -302,23 +366,111 @@ export class CandidatsCompacts {
       for (let j = 0; j < 6; j++) this.ids[j][i] = c.runeIds[j];
       for (let j = 0; j < 8; j++) this.totaux[j][i] = c.stats[j].total;
       this.efficience[i] = c.effTotal;
-      const ids = this.idsTries(i);
-      const emplacement = this.emplacement(ids);
-      const groupe = this.hachage[emplacement];
-      if (groupe) {
-        this.groupes[i] = groupe;
-        this.suivants[i] = this.suivants[groupe - 1];
-        this.suivants[groupe - 1] = i + 1;
-      } else {
-        this.groupes[i] = i + 1;
-        this.hachage[emplacement] = i + 1;
-        cles.push({ ligne: i, cle: ids.join(',') });
-      }
-      yield;
+      this.grouper(i);
+      if (i % LIGNES_PAR_ETAPE === 0) yield;
     }
-    const ordre = yield* trierIndicesEtapes(Uint32Array.from({ length: cles.length }, (_, i) => i),
-      (a, b) => cles[a].cle < cles[b].cle ? -1 : cles[a].cle > cles[b].cle ? 1 : 0);
-    for (let rang = 0; rang < ordre.length; rang++) { this.rangs[cles[ordre[rang]].ligne] = rang; yield; }
+    yield* this.rangerCles();
+  }
+
+  /**
+   * Le même magasin que `initialiser`, lu dans les blocs reçus de la recherche
+   * (`RecepteurCandidats`) : colonnes recopiées d'un bloc à l'autre, sans
+   * matérialiser un candidat par ligne. Ce que `initialiser` vérifie ligne à
+   * ligne et que le bloc garantit déjà (schéma, nombres, bonus) se vérifie une
+   * fois par bloc ; seuls les identifiants se contrôlent un à un.
+   */
+  *initialiserDepuisBlocs(blocs: readonly BlocCandidats[]): Generator<void> {
+    const n = this.longueur;
+    this.empreintes = new Uint32Array(this.hachage.length);
+    let i = 0;
+    for (const b of blocs) {
+      if (i >= n) break;
+      exiger(b.debut === i, 'Plage de candidats non contiguë');
+      exiger(b.gabarits.length === 8 && this.gabarits.length === 8 && b.gabarits.every((g, j) => memeGabarit(g, this.gabarits[j])), 'Gabarit ou base incohérente');
+      const longueur = Math.min(b.longueur, n - i);
+      for (let j = 0; j < 6; j++) this.ids[j].set(b.ids[j].subarray(0, longueur), i);
+      for (let j = 0; j < 8; j++) this.totaux[j].set(b.totaux[j].subarray(0, longueur), i);
+      this.efficience.set(b.efficience.subarray(0, longueur), i);
+      for (const fin = i + longueur; i < fin; i++) {
+        for (let j = 0; j < 6; j++) exiger(Number.isSafeInteger(this.ids[j][i]), 'Identifiant atypique');
+        this.grouper(i);
+        if (i % LIGNES_PAR_ETAPE === 0) yield;
+      }
+    }
+    exiger(i === n, 'Candidats manquants');
+    yield* this.rangerCles();
+  }
+
+  /** La ligne `i` rejoint le groupe de ses six identifiants triés, ou en devient la première. */
+  private grouper(i: number): void {
+    const ids = trierSix(this.ids, i, IDS_DE_LA_LIGNE), empreinte = hacherIds(ids);
+    const emplacement = this.emplacement(ids, empreinte);
+    const groupe = this.hachage[emplacement];
+    if (groupe) {
+      this.groupes[i] = groupe;
+      this.suivants[i] = this.suivants[groupe - 1];
+      this.suivants[groupe - 1] = i + 1;
+    } else {
+      this.groupes[i] = i + 1;
+      this.hachage[emplacement] = i + 1;
+      if (this.empreintes) this.empreintes[emplacement] = empreinte;
+    }
+  }
+
+  /**
+   * Le rang de chaque groupe dans l'ordre de sa clé (`cle`, les six
+   * identifiants triés joints par des virgules), comparée par `<` : l'ordre
+   * des chaînes, sans les fabriquer. Les clés ont toutes six identifiants et
+   * la virgule passe avant tout chiffre : deux clés se comparent identifiant
+   * par identifiant, chacun dans l'ordre de son écriture décimale. Les
+   * identifiants distincts (quelques milliers, les runes du pool) se rangent
+   * une fois par leur chaîne ; chaque clé devient six rangs, triés par base,
+   * de la dernière position à la première.
+   */
+  private *rangerCles(): Generator<void> {
+    this.empreintes = null;
+    const n = this.longueur;
+    let m = 0;
+    for (let i = 0; i < n; i++) { if (this.groupes[i] === i + 1) m++; if (i % (LIGNES_PAR_ETAPE * 16) === 0) yield; }
+    const chefs = new Uint32Array(m);
+    for (let i = 0, k = 0; i < n; i++) { if (this.groupes[i] === i + 1) chefs[k++] = i; if (i % (LIGNES_PAR_ETAPE * 16) === 0) yield; }
+    this.chefsRanges = m;
+    const table = new TableDesIdentifiants();
+    for (let k = 0; k < m; k++) {
+      for (let j = 0; j < 6; j++) table.ajouter(this.ids[j][chefs[k]]);
+      if (k % LIGNES_PAR_ETAPE === 0) yield;
+    }
+    const ecritures = table.identifiants().map((id, numero) => ({ numero, texte: String(id) }))
+      .sort((a, b) => a.texte < b.texte ? -1 : a.texte > b.texte ? 1 : 0);
+    const rangDuNumero = new Uint32Array(ecritures.length);
+    ecritures.forEach(({ numero }, rang) => { rangDuNumero[numero] = rang; });
+    const Rangs = ecritures.length <= 0x10000 ? Uint16Array : Uint32Array;
+    const positions = Array.from({ length: 6 }, () => new Rangs(m));
+    for (let k = 0; k < m; k++) {
+      const ids = trierSix(this.ids, chefs[k], IDS_DE_LA_LIGNE);
+      for (let j = 0; j < 6; j++) positions[j][k] = rangDuNumero[table.numero(ids[j])];
+      if (k % LIGNES_PAR_ETAPE === 0) yield;
+    }
+    let ordre = new Uint32Array(m), suivant = new Uint32Array(m);
+    for (let k = 0; k < m; k++) ordre[k] = k;
+    yield;
+    const debuts = new Float64Array(ecritures.length + 1);
+    for (let j = 5; j >= 0; j--) {
+      const position = positions[j];
+      debuts.fill(0);
+      for (let k = 0; k < m; k++) { debuts[position[k] + 1]++; if (k % (LIGNES_PAR_ETAPE * 16) === 0) yield; }
+      for (let r = 1; r < debuts.length; r++) debuts[r] += debuts[r - 1];
+      for (let k = 0; k < m; k++) {
+        const x = ordre[k];
+        suivant[debuts[position[x]]++] = x;
+        if (k % (LIGNES_PAR_ETAPE * 16) === 0) yield;
+      }
+      [ordre, suivant] = [suivant, ordre];
+    }
+    for (let rang = 0; rang < m; rang++) {
+      this.rangs[chefs[ordre[rang]]] = rang;
+      if (rang % LIGNES_PAR_ETAPE === 0) yield;
+    }
   }
 
   private verifierStats(stats: readonly StatRow[]): void {
@@ -334,11 +486,14 @@ export class CandidatsCompacts {
 
   private idsTries(i: number): number[] { return this.ids.map((colonne) => colonne[i]).sort((a, b) => a - b); }
 
-  private emplacement(ids: readonly number[]): number {
-    let p = hacherIds(ids) & (this.hachage.length - 1);
+  private emplacement(ids: ArrayLike<number> & Iterable<number>, empreinte = hacherIds(ids)): number {
+    let p = empreinte & (this.hachage.length - 1);
     while (this.hachage[p]) {
-      const connus = this.idsTries(this.hachage[p] - 1);
-      if (connus.every((id, j) => id === ids[j])) break;
+      if (this.empreintes && this.empreintes[p] !== empreinte) { p = (p + 1) & (this.hachage.length - 1); continue; }
+      const connus = trierSix(this.ids, this.hachage[p] - 1, IDS_DU_GROUPE);
+      let memes = true;
+      for (let j = 0; j < 6 && memes; j++) memes = connus[j] === ids[j];
+      if (memes) break;
       p = (p + 1) & (this.hachage.length - 1);
     }
     return p;
@@ -352,6 +507,8 @@ export class CandidatsCompacts {
   }
 
   cle(i: number): string { return this.idsTries(i).join(','); }
+  /** Le nombre de groupes du magasin : `rangCle` va de 0 à ce nombre exclu. */
+  get nombreDeGroupes(): number { return this.chefsRanges; }
   groupe(i: number): number { return this.groupes[i] - 1; }
   rangCle(i: number): number { return this.rangs[this.groupes[i] - 1]; }
   version(i: number): number { return this.versions[this.groupes[i] - 1]; }
