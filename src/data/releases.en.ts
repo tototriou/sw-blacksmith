@@ -21,6 +21,8 @@ export const RELEASES_EN: Release[] = [
       { kind: 'fix', scope: 'Speed tuning', text: '/speedtune and “Add a counter” recognize monsters better on a phone screenshot.' },
       { kind: 'fix', scope: 'Speed tuning', text: 'A skill whose target the game picks (Kroa’s Breeze) no longer asks you to choose it.' },
       { kind: 'fix', scope: 'Speed tuning', text: 'Su, Claire, Bayek, Brandia, Anduril, Craka and Bailey no longer fill an ally’s bar; Ella now counts her own too.' },
+      { kind: 'feat', scope: 'Optimizer', text: 'In the desktop app, the build cap follows the machine’s memory: up to 20 million instead of one million.' },
+      { kind: 'fix', scope: 'Optimizer', text: 'A search that reaches its build cap no longer freezes the screen: the builds found are ranked much faster, the screen says so, and “Stop” is greyed out meanwhile.' },
     ],
   },
   {
