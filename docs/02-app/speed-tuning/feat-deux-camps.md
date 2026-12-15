@@ -147,6 +147,14 @@ compétences emploient le mot, aucune n'est parmi les 112. La règle garde l'ave
 ⚠️ Sans description (fiche incomplète), aucune condition ne peut être lue : le
 boost reste annoncé. On ne suppose pas une condition qu'on n'a pas vue.
 
+⚠️ **Limite connue : le coup critique.** La règle lit la tournure, pas la
+mécanique : « increases your Attack Bar by 30% **if** the attack lands as a
+Critical Hit » est écarté, « **On** Critical Hit, this attack will increase your
+Attack Bar by 30% » compte, une fois — le même sort des Inferno, avant et après
+leur second éveil. Le drapeau `surCritique` des données les réunirait ; compter
+ou non un gain sur critique reste une
+[question ouverte](../../05-feuille-de-route/questions-ouvertes.md).
+
 ### À barre égale, priorité fixée à l'ouverture
 
 Quand plusieurs monstres atteignent 100 % de barre au même tick, un seul prend

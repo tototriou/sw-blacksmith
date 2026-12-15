@@ -48,10 +48,11 @@ export async function preuvesExemplaireLecture(b: Banc, nom: string): Promise<[b
   const criteres = () => json(photoCriteres(b.etat(), { type: 'personnel' }));
   const avant = criteres(), listesAvant = json({ membres: b.listes().members, memoires: [...b.listes().memories], builds: b.listes().validated });
   verifier(bouton('Build validé').getAttribute('aria-pressed') === 'true', 'vue de départ : Build validé');
+  const origineVue = "Build d'origine";
   if (nom === 'equipement') {
     const envois: DemandeDeRecherche[] = [], restaurer = observerRechercheTest(envois);
     try {
-      for (const [index, choix] of ['Build validé', 'Build actuel', 'Box · 2'].entries()) {
+      for (const [index, choix] of ['Build validé', origineVue].entries()) {
         await b.geste(() => bouton(choix).click());
         await b.geste(() => bouton('Rechercher').click());
         await attendreDemandeTest(envois, index + 1);
@@ -62,11 +63,9 @@ export async function preuvesExemplaireLecture(b: Banc, nom: string): Promise<[b
           `${choix} : critères, membres, mémoires et builds inchangés`);
         await b.geste(() => b.etat().search.reset());
       }
-      await b.geste(() => bouton('Revenir').click());
-      verifier(bouton('Build actuel').getAttribute('aria-pressed') === 'true', 'Revenir retrouve la vue Build actuel précédant l’aperçu');
-      await b.geste(() => bouton('Box · 2').click());
+      verifier(!bouton('Voir aussi') && !bouton('Box · 2') && !bouton('Revenir'), 'ni puces de source ni aperçu d’un autre exemplaire');
       await b.geste(() => b.etat().choisirMembre('a', b.second));
-      verifier(!bouton('Revenir') && bouton('Build actuel').getAttribute('aria-pressed') === 'true', 'changement de membre : aperçu vidé, vue de départ du membre sans validation');
+      verifier(bouton(origineVue).getAttribute('aria-pressed') === 'true', 'changement de membre : vue de départ du membre sans validation');
     } finally { restaurer(); }
   } else {
     // Le résultat conserve les artéfacts et la relique fixes du lancement.
@@ -75,29 +74,29 @@ export async function preuvesExemplaireLecture(b: Banc, nom: string): Promise<[b
       stats: computeStats(ficheResultat), effTotal: 0 }], explored: 1, truncated: false, nearMissByCondition: [], globalNearMiss: null } };
     await b.geste(() => b.forcerRecherche(resultat));
     const cartes = () => [...document.querySelectorAll<HTMLElement>('[data-carte-resultat]')].filter(visible);
-    verifier(cartes().length === 1, 'résultat présent avant aperçu');
-    await b.geste(() => bouton('Box · 2').click());
-    verifier(cartes().length === 1 && criteres() === avant, 'aperçu : résultats et critères conservés');
+    verifier(cartes().length === 1, 'résultat présent avant de changer de vue');
+    await b.geste(() => bouton(origineVue).click());
+    verifier(cartes().length === 1 && criteres() === avant, `${origineVue} : résultats et critères conservés`);
     if (nom === 'comparaison') {
       await b.geste(() => bouton('Comparer').click());
       const deltas = [...cartes()[0].lastElementChild!.querySelectorAll('span.font-mono')].map(e => e.textContent?.trim());
-      const reference = computeStats(apercu);
+      const reference = computeStats(actuelle);
       const attendus = computeStats(ficheResultat).map((s, i) => {
         const delta = Math.round(s.total - reference[i].total);
         return `${delta > 0 ? '+' : ''}${delta.toLocaleString('fr-FR')}${s.suffix}`;
       });
       verifier(deltas.length === 8 && deltas.every((t, i) => t?.replace(/\s/g, '') === attendus[i].replace(/\s/g, '')),
-        'Comparer contre la fiche en aperçu : huit écarts exacts, artéfacts et relique de la référence compris');
-      await b.geste(() => bouton('Build actuel').click());
+        `Comparer contre ${origineVue} : huit écarts exacts, artéfacts et relique de la référence compris`);
+      await b.geste(() => bouton('Build validé').click());
       const autres = [...cartes()[0].lastElementChild!.querySelectorAll('span.font-mono')].map(e => e.textContent?.trim());
-      verifier(autres.some(t => t?.startsWith('+')), 'Comparer contre Build actuel : la référence change avec la fiche');
+      verifier(json(autres) !== json(deltas), 'Comparer contre Build validé : la référence change avec la fiche');
     } else {
       await b.geste(() => bouton('Valider ce build').click());
       const build = b.listes().validated.find(v => v.listId === 'a' && json(v.selector) === json(b.premier));
-      verifier(json(build?.runeIds) === json(apercu.runes.map(r => r.id)) && json(build?.artifactIds) === json(apercu.artifacts.map(a => a.id)) && build?.reliqueId === apercu.relic!.id,
-        'validation depuis aperçu : runes, artéfacts et relique affichés enregistrés pour le membre');
-      verifier(!bouton('Revenir') && bouton('Build validé').getAttribute('aria-pressed') === 'true', 'validation : aperçu quitté, vue Build validé');
-      verifier(json(b.listes().members) === json(JSON.parse(listesAvant).membres), 'validation depuis aperçu : aucun membre ajouté ni retiré');
+      verifier(json(build?.runeIds) === json(actuelle.runes.map(r => r.id)) && json(build?.artifactIds) === json(actuelle.artifacts.map(a => a.id)) && build?.reliqueId === actuelle.relic!.id,
+        `validation depuis ${origineVue} : runes, artéfacts et relique affichés enregistrés pour le membre`);
+      verifier(bouton('Build validé').getAttribute('aria-pressed') === 'true', 'validation : vue Build validé');
+      verifier(json(b.listes().members) === json(JSON.parse(listesAvant).membres), `validation depuis ${origineVue} : aucun membre ajouté ni retiré`);
     }
   }
   return preuves;

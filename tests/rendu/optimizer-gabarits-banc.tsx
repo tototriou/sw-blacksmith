@@ -10,7 +10,6 @@ import ObjectifEtRechercherBureau from '../../src/components/outils/optimizer/bu
 import PageBureau from '../../src/components/outils/optimizer/bureau/PageBureau';
 import { SetDeplieContext } from '../../src/components/outils/optimizer/bureau/setDeplie';
 import type { OngletBureau } from '../../src/lib/optimizerColonnes';
-import { SOURCE_OPTIONS } from '../../src/lib/optimizerExclusion';
 import { DEFAULT_DAMAGE_SETUP, type DamageSetup } from '../../src/lib/damage';
 
 // Banc de navigateur des boîtes de bureau dont le sens tient à un geste (liste
@@ -43,9 +42,7 @@ const rien = () => {};
 // « Exemplaire » sans monstre (la fiche vide, sans relique) et un « Valider ce
 // build » pleine largeur, comme celui de l'écran.
 function ExemplaireBanc() {
-  const ref = useRef<HTMLDivElement>(null);
-  return <ExemplaireBureau zoneDRef={ref} sourceOptions={SOURCE_OPTIONS.map((o) => ({ ...o, disabled: false }))} vuesExemplaire={null}
-    gearSource="box" pickSource={rien} allSourcesEmpty={false} zoneDOpen={false} zoneDList={null} validatedBadge={null}
+  return <ExemplaireBureau vuesExemplaire={null} validatedBadge={null}
     selected={null} selectionFiche={null} setSelectionFiche={rien} relicUsageById={{}} mesuresFiche={null}
     validateBuildButton={<button type="button" data-valider style={{ display: 'block', width: '100%', height: 32 }}>Valider ce build</button>} />;
 }

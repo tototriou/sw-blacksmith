@@ -9,26 +9,26 @@ import { useTraduction } from '../../../../hooks/useLangue';
 export const LARGEUR_MONSTRE = 392;
 
 export interface ListeDeTravailBureauProps {
-  // « Liste active » ▾ · « Importer une équipe » : `SelecteurListes` et
-  // `OptimizerImportButton`, tels quels.
+  // « Liste active » ▾ et, dessous, « Rechercher un monstre… » ; à leur
+  // droite, sur leurs deux rangées, « Importer une équipe ou un monstre avec
+  // ses runes » : `SelecteurListes` (`sousLaListe`, `action`),
+  // `MonsterSourcePicker` en mode bestiaire et `OptimizerImportButton`.
   listes: ReactNode;
-  // « Rechercher un monstre… » : `MonsterSourcePicker` en mode bestiaire, tel quel.
-  recherche: ReactNode;
   liste: MonstresDeLaListeProps;
 }
 
 // La liste de travail de « Monstre », au bureau : la recherche du monstre,
-// sans titre devant, sur TOUTE la largeur de la colonne (décision de
+// sans titre devant, à la largeur du sélecteur de listes (décision de
 // l'utilisateur : le monstre actif n'est plus affiché à côté, ni ailleurs ;
 // la carte du membre choisi et l'exemplaire le disent). Les membres prennent au
 // plus la hauteur que « Monstre » leur laisse (`HauteurListeContext`, mesurée
 // par `PageBureau`), puis défilent. Le téléphone garde « Monstre & équipement ».
-export default function ListeDeTravailBureau({ listes, recherche, liste }: ListeDeTravailBureauProps) {
+export default function ListeDeTravailBureau({ listes, liste }: ListeDeTravailBureauProps) {
   return (
     <section aria-label={useTraduction().optimizer.criteres.listeDeTravail}>
       {listes}
       <div className="mt-2">
-        <MonstresDeLaListe {...liste} enTete={<div className="min-w-0 flex-1">{recherche}</div>} />
+        <MonstresDeLaListe {...liste} bureau />
       </div>
     </section>
   );

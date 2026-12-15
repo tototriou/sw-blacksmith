@@ -175,7 +175,7 @@ export const DUREE_ATTENTION_MS = 3000;
  * Par où l'écran change le monstre optimisé :
  * - `liste` — un membre de la liste de travail (zone C) ;
  * - `bestiaire` — la recherche « Monstre à optimiser » (`pickSpecies`) ;
- * - `source` — une puce de source ou la désambiguïsation d'exemplaire (zone D) ;
+ * - `source` — un autre exemplaire choisi hors de la liste ;
  * - `recette` — l'import d'une recette ;
  * - `compte` — l'import d'un compte ;
  * - `rendu` — un simple rendu, premier montage compris.
@@ -200,9 +200,8 @@ export interface MonstreOptimise {
  * monstre optimisé change ce qui est « externe », mais l'app ne réécrit
  * jamais les nombres à la place de l'utilisateur.
  *
- * ⚠️ **Aucune autre voie** : ni le bestiaire, ni une puce de source ou la
- * zone D (la liste de travail
- * seulement), ni l'import d'une recette ou d'un compte, ni un simple rendu.
+ * ⚠️ **Aucune autre voie** : ni le bestiaire, ni un autre exemplaire choisi
+ * hors de la liste (la liste de travail seulement), ni l'import d'une recette ou d'un compte, ni un simple rendu.
  * Recliquer l'exemplaire déjà affiché ne rappelle rien.
  */
 export function doitRappeler(voie: VoieChangementMonstre, avant: MonstreOptimise, apres: MonstreOptimise): boolean {

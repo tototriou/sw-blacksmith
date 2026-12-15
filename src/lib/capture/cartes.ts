@@ -239,7 +239,14 @@ function contours(rects: Rect[]): Rect[] {
 
 const memeLigne = (a: Rect, b: Rect) => proches(a[1], b[1], 2 + 0.1 * a[2]) && proches(a[2], b[2], 2 + 0.1 * a[2]) && proches(a[3], b[3], 2 + 0.15 * a[3]);
 
-export interface CartesTrouvees { attaquants: Rect[]; defense: Rect[] }
+// `attaquants` et `defense` : le CONTOUR de chaque carte, où son portrait se
+// reconnaît. `vit` : pour chaque attaquant, le cadre où chercher sa pastille —
+// celui qui porte son nombre net, le contour ou son bord intérieur. ⚠️ Deux
+// rectangles, parce que la pastille se trouve DANS le cadre qu'on lui donne
+// (pastille.ts) : sur le contour d'un cadre bleu, sa recherche descend jusqu'au
+// liseré sombre du bas du cadre et le prend pour elle (relevé : la VIT 400 de
+// la carte du milieu, sur une capture de téléphone en 2340 × 1080).
+export interface CartesTrouvees { attaquants: Rect[]; defense: Rect[]; vit: Rect[] }
 
 // `vitFacultative` : faute de trois cartes portant une VIT, trois cartes de
 // même taille côte à côte font l'équipe. Pour l'APP (un counter de
@@ -268,27 +275,57 @@ function triosDe(rects: Rect[], garder: (t: Rect[]) => boolean): Rect[][] {
   return trios;
 }
 
-// Le trio retenu, ramené à une même taille (la médiane), et la défense : les
-// cadres de même taille, à droite, sur la même ligne ; sinon, si `symetrique`,
-// le symétrique des attaquants. ⚠️ Une capture recadrée sur les seuls
-// attaquants n'a pas de défense : le symétrique tomberait sur eux, ou hors de
-// l'image — aucune carte de défense alors.
-function cartesDuTrio(img: Image, tous: Rect[], trio: Rect[], symetrique: boolean): CartesTrouvees {
+// Le CONTOUR des cartes d'un trio : parmi les trios de cadres qui recouvrent
+// ses cartes une à une, celui dont les trois cadres sont, ensemble, les plus
+// grands. ⚠️ Les TROIS, et parmi TOUS les cadres : le trio qui porte les VIT
+// mêle des contours et des bords intérieurs (seule sa première carte y est
+// choisie pour sa taille, et un contour sans nombre net en est absent), et sa
+// taille médiane est alors celle d'un bord intérieur. Relevé : une capture de
+// téléphone en 2340 × 1080, cadres bleus de 172 pixels — un contour et deux
+// bords intérieurs (159 et 154) donnaient des cartes de 159 ; chaque portrait
+// perdait 10 pixels à droite, la défense aussi (elle suivait cette taille),
+// et leurs scores tombaient de 0,95 à 0,86. ⚠️ Pas plus de CONTOUR_MAX fois la
+// carte : un rectangle bien plus grand qui la contient (le bord d'une capture
+// posée dans une autre image) n'est pas son contour.
+const CONTOUR_MAX = 1.5; // en surface (un bord intérieur : un huitième de moins par côté, soit 1,3)
+const aire = ([, , l, h]: Rect) => l * h;
+const memeCarte = (r: Rect, carte: Rect) => recouvrement(r, carte) > 0.5 && aire(r) <= CONTOUR_MAX * aire(carte);
+function contourDuTrio(cadresVus: Rect[], trio: Rect[]): Rect[] {
+  const voisins = cadresVus.filter((r) => trio.some((carte) => memeCarte(r, carte)));
+  const aireTotale = (t: Rect[]) => t.reduce((somme, r) => somme + aire(r), 0);
+  return triosDe(voisins, (t) => t.every((r, k) => memeCarte(r, trio[k])))
+    .sort((p, q) => aireTotale(q) - aireTotale(p))[0] ?? trio;
+}
+
+// Trois cadres ramenés à une même taille (la médiane), chacun à sa place.
+function unifier(trio: Rect[]): Rect[] {
   const mediane = (v: number[]) => [...v].sort((a, b) => a - b)[1];
   const y = mediane(trio.map((r) => r[1])), cote = mediane(trio.map((r) => r[2])), hauteur = mediane(trio.map((r) => r[3]));
-  const attaquants = trio.map(([x]): Rect => [x, y, cote, hauteur]);
+  return trio.map(([x]): Rect => [x, y, cote, hauteur]);
+}
+
+// Les cartes du trio retenu : leur contour (`contourDuTrio`), le cadre où lire
+// chaque VIT (`porteurs` : le trio tel que les VIT l'ont désigné), et la
+// défense — les cadres de même taille, à droite, sur la même ligne, à LEUR
+// taille (un cadre doré fait deux ou trois pixels de moins qu'un cadre bleu) ;
+// sinon, si `symetrique`, le symétrique des attaquants. ⚠️ Une capture
+// recadrée sur les seuls attaquants n'a pas de défense : le symétrique
+// tomberait sur eux, ou hors de l'image — aucune carte de défense alors.
+function cartesDuTrio(img: Image, tous: Rect[], contour: Rect[], porteurs: Rect[], symetrique: boolean): CartesTrouvees {
+  const attaquants = unifier(contour), vit = unifier(porteurs);
+  const [, y, cote, hauteur] = attaquants[0];
   const pas = (attaquants[2][0] - attaquants[0][0]) / 2;
   const finAttaque = attaquants[2][0] + cote;
   const aDroite = contours(tous)
     .filter((r) => r[0] >= finAttaque && memeLigne(attaquants[0], r))
     .sort((p, q) => p[0] - q[0]);
-  if (aDroite.length >= 3) return { attaquants, defense: aDroite.slice(0, 3).map(([x]): Rect => [x, y, cote, hauteur]) };
-  if (!symetrique) return { attaquants, defense: [] };
+  if (aDroite.length >= 3) return { attaquants, vit, defense: unifier(aDroite.slice(0, 3)) };
+  if (!symetrique) return { attaquants, vit, defense: [] };
   const x0Defense = aDroite.length ? aDroite[0][0] : img.largeur - finAttaque;
   const defense: Rect[] = [0, 1, 2]
     .map((k): Rect => [x0Defense + k * pas, y, cote, hauteur])
     .filter(([x]) => x >= finAttaque + pas - cote && x + cote <= img.largeur);
-  return { attaquants, defense };
+  return { attaquants, vit, defense };
 }
 
 export function trouverCartes(img: Image, options: OptionsCartes = {}): CartesTrouvees | null {
@@ -322,17 +359,16 @@ export function trouverCartes(img: Image, options: OptionsCartes = {}): CartesTr
     if (!options.vitFacultative) return null;
     // Sans VIT : les plus grandes cartes, puis la ligne la plus haute, puis le
     // trio le plus à GAUCHE (six cartes alignées : l'offense, puis la défense
-    // à droite) ; pour ces mêmes cartes, le plus grand cadre (leur contour,
-    // comme plus bas).
+    // à droite) ; pour ces mêmes cartes, leur contour (`contourDuTrio`).
     const sansVit = triosDe(uniques, () => true).sort((p, q) => q[0][2] - p[0][2] || p[0][1] - q[0][1] || p[0][0] - q[0][0]);
     if (!sansVit.length) return null;
     const retenu = sansVit
       .filter((t) => t.every((r, k) => recouvrement(r, sansVit[0][k]) > 0.5))
       .sort((p, q) => q[0][2] * q[0][3] - p[0][2] * p[0][3])[0];
-    return cartesDuTrio(img, tous, retenu, false);
+    return cartesDuTrio(img, tous, contourDuTrio(uniques, retenu), retenu, false);
   }
   // ⚠️ Les nombres nets disent QUELLES cartes ; pour ces mêmes cartes, le
-  // plus grand cadre est leur contour (comme `contours`). Le portrait se
+  // trio dont la première a le plus grand cadre à pastille. Le portrait se
   // reconnaît sur la carte entière : sur son bord intérieur, plus petit d'un
   // huitième et décalé vers le bas, il sortait des découpes essayées
   // (relevé : une capture de téléphone réduite de moitié, dont le premier
@@ -341,9 +377,11 @@ export function trouverCartes(img: Image, options: OptionsCartes = {}): CartesTr
   const trio = trios
     .filter((t) => t.every((r, k) => recouvrement(r, trios[0][k]) > 0.5))
     .sort((p, q) => q[0][2] * q[0][3] - p[0][2] * p[0][3])[0];
-  // Une même taille pour les trois (la médiane), chacune à sa place ; la
-  // défense à droite, ou symétrique des attaquants (`cartesDuTrio`).
-  return cartesDuTrio(img, tous, trio, true);
+  // Ce trio dit où lire les VIT ; ses deux autres cartes n'y sont pas choisies
+  // pour leur taille. Le contour de chacune se cherche donc parmi tous les
+  // cadres (`contourDuTrio`) ; une même taille pour les trois, chacune à sa
+  // place ; la défense à droite, ou symétrique des attaquants (`cartesDuTrio`).
+  return cartesDuTrio(img, tous, contourDuTrio(uniques, trio), trio, true);
 }
 
 // Les cartes, à l'échelle de l'image, ou — faute de les y trouver sur une
@@ -363,7 +401,7 @@ export function trouverCartesAToutesEchelles(img: Image, options: OptionsCartes 
     if (cartes) {
       if (facteur === 1) return cartes;
       const agrandir = ([x, y, l, h]: Rect): Rect => [x * facteur, y * facteur, l * facteur, h * facteur];
-      return { attaquants: cartes.attaquants.map(agrandir), defense: cartes.defense.map(agrandir) };
+      return { attaquants: cartes.attaquants.map(agrandir), defense: cartes.defense.map(agrandir), vit: cartes.vit.map(agrandir) };
     }
     if (Math.max(courante.largeur, courante.hauteur) < COTE_REDUCTION_MIN) return null;
     courante = demiTaille(courante);

@@ -3,11 +3,9 @@ import MonsterAvatar from '../../MonsterAvatar';
 import OptimizerImportButton, { type ImportFenetreOptimizer } from '../OptimizerImportButton';
 import { ZoneCliquable } from '../../../ui';
 import { ChevronDown } from 'lucide-react';
-import Segmented from '../../../ui/Segmented';
 import MonsterGear, { type Selected } from '../../MonsterGear';
 import { type Monster, type GearSet } from '../../../types';
 import { type RefObject, type Dispatch, type SetStateAction, type ReactNode } from 'react';
-import { type ExclusionSource } from '../../../lib/optimizerExclusion';
 import { type ProducteurImportOptimizer, type RapportImportOptimizer } from '../../../lib/importEquipes';
 import { EMPTY_GEAR } from './constantes';
 import { useTraduction } from '../../../hooks/useLangue';
@@ -26,13 +24,7 @@ export interface MonstreEquipementTelephoneProps {
   zoneCOpen: boolean;
   eclatImport: boolean;
   listesTelephone: ReactNode;
-  sourceOptions: { label: string; disabled: boolean; key: ExclusionSource; }[];
   vuesExemplaire: ReactNode;
-  gearSource: ExclusionSource | null;
-  pickSource: (source: ExclusionSource) => void;
-  allSourcesEmpty: boolean;
-  zoneDOpen: boolean;
-  zoneDList: ReactNode;
   zoneCContent: ReactNode;
   validatedBadge: ReactNode;
   selectionFiche: Selected;
@@ -43,7 +35,7 @@ export interface MonstreEquipementTelephoneProps {
   validateBuildButton: ReactNode;
 }
 
-export default function MonstreEquipementTelephone({ allMonsters, pickSpecies, disponibiliteEspece, ligneMonstreTelephoneRef, selected, selectionAffichee, fenetreImport, importerDepuisEcran, rapportImport, setZoneCOpen, zoneCOpen, eclatImport, listesTelephone, sourceOptions, vuesExemplaire, gearSource, pickSource, allSourcesEmpty, zoneDOpen, zoneDList, zoneCContent, validatedBadge, selectionFiche, setSelectionFiche, relicUsageById, mesuresFiche, validateBuildButton }: MonstreEquipementTelephoneProps) {
+export default function MonstreEquipementTelephone({ allMonsters, pickSpecies, disponibiliteEspece, ligneMonstreTelephoneRef, selected, selectionAffichee, fenetreImport, importerDepuisEcran, rapportImport, setZoneCOpen, zoneCOpen, eclatImport, listesTelephone, vuesExemplaire, zoneCContent, validatedBadge, selectionFiche, setSelectionFiche, relicUsageById, mesuresFiche, validateBuildButton }: MonstreEquipementTelephoneProps) {
   const c = useTraduction().optimizer.criteres;
   return (
     <div className="space-y-3">
@@ -77,21 +69,11 @@ export default function MonstreEquipementTelephone({ allMonsters, pickSpecies, d
         )}
       </div>
 
-      {/* Bloc 2 — puces TOUJOURS visibles, zone D rattachée EN DESSOUS
-          en dépliement (`zoneDOpen`, EN LIGNE plutôt qu'en `Flottant` —
-          un panneau flottant se prête mal à un écran étroit). */}
+      {/* Bloc 2 — les vues « Build d'origine » / « Build validé », toujours
+          visibles. */}
       <div>
         <p className="label mb-1.5">{c.exemplaire}</p>
         {vuesExemplaire}
-        <p className="label mb-1.5 mt-2">{c.voirAussi}</p>
-        <Segmented
-          options={sourceOptions}
-          value={gearSource}
-          onChange={pickSource}
-          disabled={allSourcesEmpty}
-          size="lg"
-        />
-        {zoneDOpen && <div className="mt-2 rounded-lg border border-border-soft overflow-hidden">{zoneDList}</div>}
         {/* Les ajouts ne déplacent pas la puce qui les déclenche. */}
         {zoneCOpen && <div className="mt-3">{zoneCContent}</div>}
       </div>

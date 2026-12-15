@@ -601,8 +601,8 @@ toujours, superposés, l'absent invisible (`VISIBLE_AVEC_LE_TABLEAU`,
   les bornes, dernière rangée de l'en-tête, les onze valeurs de la fiche
   affichée dans « Exemplaire », sur fond `panel2`, au-dessus des builds épinglés
   (même fond, § Builds épinglés) et du premier build.
-  Son nom est celui de la vue, sur sa propre rangée : « Build actuel »,
-  « Build validé » ou « Aperçu » (`vueFiche`) ; dans la colonne du rang, il
+  Son nom est celui de la vue, sur sa propre rangée : « Build d'origine »
+  ou « Build validé » (`vueFiche`) ; dans la colonne du rang, il
   aurait élargi le tableau, dont le seuil est mesuré. ⚠️ **Les valeurs sont
   les références de « Comparer »** (`statsReference`, `refMetric`,
   `refEhpResultat`, `refDegatsResultat`, OptimizerSection.tsx), réunies par

@@ -37,7 +37,7 @@ import {
   simuler,
   vitessesRequises,
 } from './speedTune';
-import { effetAuChoix, KitVitesse, SortVitesse } from './speedTuneKit';
+import { cibleADesigner, effetAuChoix, KitVitesse, SortVitesse } from './speedTuneKit';
 import { PassifVitesse, pointsDeGain } from './speedTunePassif';
 
 // Un monstre de l'équipe, tel que l'écran le connaît.
@@ -127,7 +127,9 @@ export interface ResultatAuto {
   // moins un sort retenu ne touche qu'UN allié (`atbAllie` / `buffAllie`) et
   // personne ne lui a désigné de cible : l'analyse retombe alors sur « la barre
   // la plus basse », un défaut raisonnable — mais viser quelqu'un d'autre change
-  // le résultat, et ce choix-là n'appartient qu'au joueur.
+  // le résultat, et ce choix-là n'appartient qu'au joueur. ⚠️ Un sort dont le
+  // JEU choisit la cible (`cibleDuJeu`, Breeze) n'en fait pas partie : il n'y
+  // a rien à désigner, donc rien d'indécis.
   //
   // ⚠️ Le siège s'en sert pour ne PAS trancher (voir siegeStatut.ts). L'outil,
   // lui, l'ignore : on y désigne la cible, donc la question ne se pose plus.
@@ -579,17 +581,19 @@ function analyseEnDeuxPasses(
               rejoue: x.rejoue,
               // ⚠️ **La cible appartient au couple (tour, sort), pas au
               // monstre.** Un tour supplémentaire ne reprend PAS la cible du
-              // premier : enchaîner Breeze après un Rabbit's Agility visé sur
-              // soi aurait visé le lanceur une seconde fois, sans qu'on l'ait
-              // demandé. Chaque tour part du défaut et se désigne à part.
+              // premier : relancer un sort que l'on vise après un Rabbit's
+              // Agility visé sur soi aurait visé le lanceur une seconde fois,
+              // sans qu'on l'ait demandé. Chaque tour part du défaut et se
+              // désigne à part. Un sort dont le jeu choisit la cible
+              // (`cibleDuJeu`) la porte quand même : la simulation l'ignore.
               ciblesAllie: ciblesDesignees(cibleDuTour(n), x.ciblesMax),
             }
           : undefined;
       // Rien tant qu'aucun tour supplémentaire n'est désigné : le moteur
       // retombe alors sur `sort`, exactement comme avant.
-      // Un sort mono-cible SANS cible désignée : le verdict dépend alors d'un
-      // choix que l'app a fait à la place du joueur.
-      if ((sort?.effet.atbAllie || sort?.effet.buffAllie) && !ciblesDesignees(cible, sort.ciblesMax)) indecise = true;
+      // Un sort que le joueur vise, SANS cible désignée : le verdict dépend
+      // alors d'un choix que l'app a fait à la place du joueur.
+      if (sort && cibleADesigner(sort) && !ciblesDesignees(cible, sort.ciblesMax)) indecise = true;
       const dernier = derniereOccurrence(e);
       const sortsParTour =
         dernier > 1

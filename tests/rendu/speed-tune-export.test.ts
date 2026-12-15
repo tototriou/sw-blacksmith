@@ -104,7 +104,28 @@ async function verifierCiblesMultiplesApp(telephone: boolean) {
     for (const [condition, texte] of preuves) ok(condition, texte);
   } finally { await browser.close(); }
 }
+// Breeze (S1 de Kroa) : le jeu choisit la cible, l'ordre des sorts ne la propose pas dans le vrai App.
+async function verifierCibleDuJeuApp(telephone: boolean) {
+  titre('App · Breeze ne se vise pas, Gold Please! si · ' + (telephone ? 'téléphone' : 'bureau'));
+  const corpus = JSON.parse(readFileSync('public/data/monsters.json', 'utf8')) as { monsters: Monster[] };
+  const ids = [21015, 18311, 29012];
+  const cibles = {
+    monstres: ids.map(id => corpus.monsters.find(m => m.com2usId === id)!),
+    details: ids.map(id => JSON.parse(readFileSync('public/data/skills/' + id + '.json', 'utf8')) as DetailMonstre),
+    parcours: 'cibleDuJeu' as const,
+  };
+  const { browser, page } = await navigateurOptimizer(telephone, 'tests/rendu/speed-tune-export-app-banc.tsx');
+  try {
+    const preuves = await page.evaluate((cibles) => (globalThis as unknown as {
+      bancOptimizer: { scenario: (reset: { monstres: Monster[]; details: DetailMonstre[]; parcours: 'cibleDuJeu' }) => Promise<[boolean, string][]> };
+    }).bancOptimizer.scenario(cibles), cibles);
+    ok(preuves.length >= 6, 'vrai App monté avec les fiches de Kroa, Mihyang et Yeji and Sapsaree');
+    for (const [condition, texte] of preuves) ok(condition, texte);
+  } finally { await browser.close(); }
+}
 export const testRenduSpeedTuneCiblesMultiplesApp = () => verifierCiblesMultiplesApp(false);
 export const testRenduTelephoneSpeedTuneCiblesMultiplesApp = () => verifierCiblesMultiplesApp(true);
+export const testRenduSpeedTuneCibleDuJeuApp = () => verifierCibleDuJeuApp(false);
+export const testRenduTelephoneSpeedTuneCibleDuJeuApp = () => verifierCibleDuJeuApp(true);
 export const testRenduSpeedTuneResetAtbApp = () => verifierResetAtbApp(false);
 export const testRenduTelephoneSpeedTuneResetAtbApp = () => verifierResetAtbApp(true);

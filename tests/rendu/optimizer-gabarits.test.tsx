@@ -170,8 +170,9 @@ export function testRenduOptimizerGabaritsVue() {
   const remplie = liste.split('data-etat="remplie"')[1].split('data-etat=')[0];
   ok(texteVisible(remplie).includes('Équipe 1') && texteVisible(remplie).includes('Sans équipe'), 'liste remplie : une équipe et des membres sans équipe');
   ok(/placeholder="Rechercher un monstre/.test(remplie), 'liste : « Rechercher un monstre… » dans la carte de la liste');
-  ok(!/data-monstre-actif/.test(remplie) && /<div class="mb-1\.5 flex items-center gap-2"><div class="min-w-0 flex-1">[\s\S]*?placeholder="Rechercher un monstre/.test(remplie),
-    'liste : « Rechercher un monstre… » seul sur sa rangée, toute la largeur, sans le monstre actif à côté');
+  ok(!/data-monstre-actif/.test(remplie) && /<div class="col-start-1 row-start-3 mt-2 min-w-0">[\s\S]*?placeholder="Rechercher un monstre/.test(remplie)
+    && /class="col-start-2 row-start-2 flex row-span-2"/.test(remplie),
+    'liste : « Rechercher un monstre… » sous la liste active, à sa largeur, l’import sur les deux rangées à droite, sans le monstre actif à côté');
   ok(/data-liste-membres="" class="relative mt-1 space-y-1 overflow-y-auto "/.test(remplie) && !/max-h-\[308px\]/.test(remplie) && !/max-h-\[164px\]/.test(remplie),
     'liste au bureau : sans borne fixe, elle prend la hauteur que « Monstre » lui laisse, puis défile');
 
