@@ -200,6 +200,19 @@ toute réponse qui n'est pas un entier positif ; le hook de la recherche
 chaque demande au Worker de recherche (`DemandeDeRecherche.coeursPhysiques`),
 qui n'a pas accès au pont.
 
+
+## La mémoire de la machine
+
+Une recherche de runes garde ses builds jusqu'à un plafond : un million sur
+le site, où le navigateur ne dit pas sa mémoire. L'app lit la mémoire totale
+(`bureau/memoire.ts`, `os.totalmem()`, sans commande ni module natif) et la
+donne à la page à sa demande (`bureau:memoire-totale`, seulement à la page de
+sa fenêtre). Le Worker de recherche en tire le plafond
+(`avecPlafondDeLaMachine`, src/lib/plafondBuilds.ts) : un quart de la
+mémoire à 600 octets par build, au million inférieur, entre 1 et 20 millions
+([ADR plafond-de-builds.md](../../04-decisions/adr/plafond-de-builds.md)).
+Une lecture en échec, ou une réponse qui n'est pas un entier positif, garde
+le plafond du site.
 ## Discord
 
 La connexion à Discord des recommandations de siège

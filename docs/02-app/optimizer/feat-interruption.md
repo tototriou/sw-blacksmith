@@ -26,7 +26,9 @@ plus du plafond de candidats collectés :
 Les cas de troncature se distinguent dans le message affiché : un arrêt
 manuel dit « voici le meilleur trouvé jusque-là » (un choix assumé), un
 plafond atteint dit « resserre tes critères » (une limite subie). Le
-plafond de candidats collectés est d'un million de builds, tous gardés.
+plafond de candidats collectés est d'un million de builds, tous gardés,
+et plus dans l'application de bureau, selon la mémoire de la machine
+([bureau/](../bureau/README.md#la-mémoire-de-la-machine)).
 
 Un quatrième arrêt est subi : la **mémoire**. Si l'appareil refuse une
 allocation pendant le classement des résultats, la recherche s'arrête si

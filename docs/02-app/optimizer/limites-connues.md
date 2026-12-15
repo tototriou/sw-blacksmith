@@ -54,7 +54,10 @@ ici.
   candidats l'interrompt, la part non explorée peut contenir mieux que ce
   qui est affiché ([feat-interruption.md § Interruption — filet de temps, pré-filtrage et arrêt manuel](feat-interruption.md)).
 - **Le plafond de candidats collectés n'a pas de réglage.**
-  `MAX_COLLECTED` (1 000 000) s'applique toujours. Atteint, il arrête
+  `MAX_COLLECTED` (1 000 000) s'applique sur le site et le téléphone ;
+  l'application de bureau le tire de la mémoire de la machine (3 M pour
+  8 Go, 7 M pour 16 Go, jusqu'à 20 M,
+  [bureau/](../bureau/README.md#la-mémoire-de-la-machine)). Atteint, il arrête
   la recherche : le résultat est le meilleur des candidats collectés
   jusque-là, et l'écran dit « resserre tes critères pour un résultat
   exhaustif ». Sous le plafond, tous les builds trouvés sont gardés, jamais

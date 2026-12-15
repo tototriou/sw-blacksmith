@@ -3,7 +3,9 @@
 ## Décision
 
 Une recherche de runes garde **tous les builds valides qu'elle trouve**,
-jusqu'à **un million** (`MAX_COLLECTED`), en colonnes compactes dans le
+jusqu'à **un million** (`MAX_COLLECTED`) sur le site et le téléphone, et
+jusqu'au **plafond de la machine** dans l'application de bureau (§ Au
+bureau, selon la mémoire), en colonnes compactes dans le
 Worker de classement. Sous ce plafond, aucun build n'est écarté pour la
 place : jamais un top K, ni par critère ni global. Le plafond atteint, la
 recherche s'arrête, comme avant, et l'écran le dit.
@@ -13,6 +15,23 @@ classement, celui-ci s'arrête proprement, une seule fois par recherche :
 il garde ce qu'il a déjà classé, cesse de vérifier en fond, arrête la
 recherche si elle collecte encore, et l'écran annonce « Arrêt : mémoire »
 avec le nombre de builds gardés sur le nombre trouvé. Rien n'est retenté.
+
+### Au bureau, selon la mémoire
+
+Décision de l'utilisateur (2026-12-15). L'application de bureau lit la
+mémoire totale de la machine (`os.totalmem()`, bureau/memoire.ts), ce
+qu'aucun navigateur ne permet : le plafond y vaut un quart de cette mémoire
+divisé par 600 octets par build, au million inférieur, entre un million et
+vingt millions (`plafondDeBuilds`, src/lib/plafondBuilds.ts) : 3 M pour
+8 Go, 7 M pour 16 Go, 14 M pour 32 Go. Les 600 octets couvrent le pic d'un
+build gardé : 443 au classeur avec « Vérifier toutes les combinaisons
+trouvées », plus les 120 des blocs reçus jusqu'au scellé, arrondis pour la
+croissance des colonnes. Le classeur reste dans son Worker : un Worker de
+page de l'application alloue et remplit 8 Go de tableaux typés sans refus,
+et le classeur tient 295 octets par build de 1 à 7 millions, linéaire
+(mesures du 2026-12-15). Un plafond posé par l'appelant
+(`SearchParams.maxCollected` : mesures, diagnostics) reste le sien.
+L'arrêt sur la mémoire reste le filet.
 
 ## Raisons
 
@@ -52,8 +71,9 @@ avec le nombre de builds gardés sur le nombre trouvé. Rien n'est retenté.
 - **Un plafond levé sans borne** (possibilité écartée) : la mémoire croît
   avec chaque build gardé, sans limite.
 - **Un plafond choisi d'après l'appareil** (largeur d'écran, modèle)
-  (possibilité écartée) : aucun de ces signaux ne dit la mémoire
-  disponible.
+  (possibilité écartée sur le site et le téléphone) : aucun de ces signaux
+  ne dit la mémoire disponible. L'application de bureau, elle, lit la
+  mémoire de la machine (§ Au bureau, selon la mémoire).
 
 ## Conséquences
 

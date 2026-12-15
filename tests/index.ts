@@ -399,6 +399,7 @@ import {
 } from './plugin-swex.test';
 import testBureauSession from './bureau-session.test';
 import testBureauCoeurs from './bureau-coeurs.test';
+import testPlafondBuilds from './plafond-builds.test';
 import testBureauLancement from './bureau-lancement.test';
 import testBureauDiscord from './bureau-discord.test';
 import testSession from './session.test';
@@ -1399,6 +1400,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testBureauSwexDimension', testBureauSwexDimension],
   ['testBureauSession', async () => { await testBureauSession(); }],
   ['testBureauCoeurs', async () => { await testBureauCoeurs(); }],
+  ['testPlafondBuilds', async () => { await testPlafondBuilds(); }],
   ['testBureauLancement', testBureauLancement],
   ['testBureauDiscord', async () => { await testBureauDiscord(); }],
   ['testSession', testSession],

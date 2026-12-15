@@ -34,17 +34,20 @@ import { MessageVersAppariement } from './appariementRapide.worker';
 import { nombreDeTravailleurs, regimeAppariement } from './parallelPairing';
 import { EmetteurCandidats, lancerAppariement, PROGRESS_THROTTLE_MS } from './pairingDriver';
 import { prepareOrRefuse } from './prepareForSearch';
+import { avecPlafondDeLaMachine } from '../lib/plafondBuilds';
 
 // La demande d'une recherche : ses paramètres, et ce que la page sait de la
 // machine et que ce Worker ne peut pas lire lui-même — les cœurs physiques,
 // que seule l'application de bureau connaît (`coeursPhysiques`,
 // src/lib/bureau.ts), `null` ailleurs ; le nombre de Workers d'appariement en
-// dérive (`nombreDeTravailleurs`). ⚠️ Obligatoire : un constructeur qui
-// l'oublierait ne compile pas.
+// dérive (`nombreDeTravailleurs`) ; la mémoire totale, de même
+// (`memoireTotale`), d'où le plafond de builds (`plafondDeBuilds`). ⚠️
+// Obligatoires : un constructeur qui les oublierait ne compile pas.
 export interface DemandeDeRecherche {
   type: 'recherche';
   params: SearchParams;
   coeursPhysiques: number | null;
+  memoireTotale: number | null;
   classement?: { port: MessagePort; idRecherche: number };
 }
 export type WorkerRequest = DemandeDeRecherche | { stop: true } | { credit: true };
@@ -227,7 +230,9 @@ async function traiterMessage(e: MessageEvent<WorkerRequest>) {
     return;
   }
   stopped = false;
-  const { params, coeursPhysiques, classement } = e.data;
+  const { coeursPhysiques, memoireTotale, classement } = e.data;
+  // Au bureau, le plafond de builds suit la mémoire de la machine.
+  const params = avecPlafondDeLaMachine(e.data.params, memoireTotale);
   let sequence = 0;
   if (classement) {
     // Du classeur : un crédit par bloc reçu, ou l'arrêt sur sa mémoire, qui

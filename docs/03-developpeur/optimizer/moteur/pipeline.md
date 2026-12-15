@@ -852,7 +852,9 @@ recherche sans rien récupérer (§ Lancement).
 ### Arrêt sur la mémoire du classeur
 
 Le plafond `MAX_COLLECTED` vaut un million de builds, tous gardés en colonnes
-compactes (pourquoi, et ce qui est écarté :
+compactes ; au bureau, le Worker de recherche le remplace par celui de la
+machine (`avecPlafondDeLaMachine`, d'après `DemandeDeRecherche.memoireTotale`)
+(pourquoi, et ce qui est écarté :
 [ADR](../../../04-decisions/adr/plafond-de-builds.md)). Ce qui croît avec le
 nombre de builds vit dans le classeur : l'index (≈ 286 octets par build, plus
 le hachage des groupes ; `testPlafondCompactMillion` le compte au million),

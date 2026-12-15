@@ -1320,7 +1320,8 @@ function scorerPour(
 // arrête proprement (« arrêt : mémoire », `ArretMemoire` de
 // classementCompact.ts), sans relance. Décision et options écartées :
 // docs/04-decisions/adr/plafond-de-builds.md.
-// Surchargeable via SearchParams.maxCollected.
+// Surchargeable via SearchParams.maxCollected ; au bureau, le Worker de
+// recherche le remplace par le plafond de la machine (src/lib/plafondBuilds.ts).
 export const MAX_COLLECTED = 1_000_000;
 // Filet de sécurité indépendant de `maxCollected` : sur les scénarios
 // mesurés (500 à 5000 runes, scripts/benchmark-optim.ts), le pire cas était
