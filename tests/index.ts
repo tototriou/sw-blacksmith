@@ -379,7 +379,7 @@ import { testHistoriqueRunes } from './historique-runes.test';
 import { testCourbeChoix } from './courbe-choix.test';
 import { testUiTableauTri } from './ui-tableau.test';
 import { testRenduMarqueurDev } from './rendu/marqueur-dev.test';
-import { testRenduSiegeCompteRendu, testRenduSiegeEnDirect, testRenduSiegesDiscord, testRenduSiegeStatistiques, testRenduSiegeStatistiquesSite, testRenduTelephoneSiegeStatistiques } from './rendu/siege-statistiques.test';
+import { testRenduSiegeCompteRendu, testRenduSiegeFaceAFace, testRenduSiegeEnDirect, testRenduSiegesDiscord, testRenduSiegeStatistiques, testRenduSiegeStatistiquesSite, testRenduTelephoneSiegeStatistiques } from './rendu/siege-statistiques.test';
 import { testSiegeCompteRendu } from './siege-compte-rendu.test';
 import { testSiegePublie } from './siege-publie.test';
 import { testDiscordSiegesIndex, testDiscordSiegesRoutes } from './discord-sieges.test';
@@ -387,7 +387,7 @@ import { testDiscordCompteRenduMessages, testDiscordCompteRenduRoutes } from './
 import { testDiscordCategories } from './discord-categories.test';
 import { testSalonsDiscord } from './salons-discord.test';
 import { testRenduAjoutOffenseReco } from './rendu/ajout-offense-reco.test';
-import { testSiegeStatistiquesCarte, testSiegeStatistiquesCodes, testSiegeStatistiquesDebuts, testSiegeStatistiquesDirect, testSiegeStatistiquesEnDirect, testSiegeStatistiquesReconstitue, testSiegeStatistiquesParticipation, testSiegeStatistiquesFiltres, testSiegeStatistiquesEnsemble, testSiegeStatistiquesCumul, testSiegeStatistiquesDefensesCombats, testSiegeStatistiquesTableaux, testSiegeStatistiquesJournaux, testSiegeStatistiquesPlusieurs, testSiegeStatistiquesTroisGuildes, testSiegeStatistiquesMembre, testSiegeStatistiquesAnciensMembres, testSiegeStatistiquesWrGlissant } from './siege-statistiques.test';
+import { testSiegeStatistiquesCarte, testSiegeStatistiquesCodes, testSiegeStatistiquesDebuts, testSiegeStatistiquesDirect, testSiegeStatistiquesEnDirect, testSiegeStatistiquesReconstitue, testSiegeStatistiquesParticipation, testSiegeStatistiquesFiltres, testSiegeStatistiquesEnsemble, testSiegeStatistiquesCumul, testSiegeStatistiquesDefensesCombats, testSiegeStatistiquesTableaux, testSiegeStatistiquesJournaux, testSiegeStatistiquesPlusieurs, testSiegeStatistiquesTroisGuildes, testSiegeStatistiquesMembre, testSiegeStatistiquesAnciensMembres, testSiegeStatistiquesWrGlissant, testSiegeStatistiquesFaceAFace } from './siege-statistiques.test';
 import { testCompteDirect } from './compte-direct.test';
 import {
   testPluginSwexArchive,
@@ -445,7 +445,7 @@ import testMarque from './marque.test';
 import testSpeedTune, { testSpeedTuneDeck, testSpeedTuneChaine, testSpeedTuneKit, testSpeedTuneResetAtb, testSpeedTuneSequence, testSpeedTuneReference, testSpeedTunePassif, testSpeedTuneAuto, testSpeedTuneModele, testSpeedTuneCiblesMultiples, testSpeedTuneCibleDuJeu, testSpeedTuneAllieATort } from './speed-tune.test';
 import { testRenduSiegeDefense, testRenduSiegeOffense, testRenduSiegeEnTete, testRenduSiegeEdition, testRenduSiegeArtefactsDimension } from './rendu/siege.test';
 import { testRenduUiBouton, testRenduUiEtats, testRenduUiMenu, testRenduUiSelecteurMultiple, testRenduUiNotification, testRenduUiOnglets, testRenduPalette } from './rendu/ui.test';
-import { testRenduUiSelecteurTab, testRenduTelephoneUiSelecteurListe, testRenduUiSelecteurEtiquete, testRenduTelephoneUiSelecteurEtiquete, testRenduUiFlottantBoiteQuiDefile, testRenduUiSegmentedDeuxLignes } from './rendu/ui-flottants.test';
+import { testRenduUiSelecteurTab, testRenduTelephoneUiSelecteurListe, testRenduUiSelecteurEtiquete, testRenduTelephoneUiSelecteurEtiquete, testRenduUiFlottantBoiteQuiDefile, testRenduUiSegmentedDeuxLignes, testRenduUiModaleClicACote, testRenduTelephoneUiModaleClicACote, testRenduUiZoneImbriquee } from './rendu/ui-flottants.test';
 import { testPalette } from './palette.test';
 import { testLangueResolution, testLangueDictionnaires, testLangueFormats, testLangueReglage, testLangueTexteEnDur } from './langue.test';
 import { testRenduLangueReglage, testRenduLangueParametres, testRenduLangueApp, testRenduLangueFicheRune, testRenduLanguePagesPubliques, testRenduMecaniquesLangues, testRenduLangueRtaSiege, testRenduLangueCompte, testRenduLangueOptimizer, testRenduLangueOptimizerResultats, testRenduLangueSpeedTuning, testRenduLangueFusionRecos, testRenduLangueDegatsReels, testRenduLanguePhrasesDegats, testRenduLangueBureauControles } from './rendu/langue.test';
@@ -829,6 +829,9 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testRenduTelephoneUiSelecteurEtiquete', testRenduTelephoneUiSelecteurEtiquete],
   ['testRenduUiFlottantBoiteQuiDefile', testRenduUiFlottantBoiteQuiDefile],
   ['testRenduUiSegmentedDeuxLignes', testRenduUiSegmentedDeuxLignes],
+  ['testRenduUiModaleClicACote', testRenduUiModaleClicACote],
+  ['testRenduTelephoneUiModaleClicACote', testRenduTelephoneUiModaleClicACote],
+  ['testRenduUiZoneImbriquee', testRenduUiZoneImbriquee],
   ['testRenduUiNotification', testRenduUiNotification],
   ['testRenduUiOnglets', testRenduUiOnglets],
   ['testRenduPalette', testRenduPalette],
@@ -1368,6 +1371,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testSiegeStatistiquesMembre', testSiegeStatistiquesMembre],
   ['testSiegeStatistiquesAnciensMembres', testSiegeStatistiquesAnciensMembres],
   ['testSiegeStatistiquesWrGlissant', testSiegeStatistiquesWrGlissant],
+  ['testSiegeStatistiquesFaceAFace', testSiegeStatistiquesFaceAFace],
   ['testCompteDirect', testCompteDirect],
   ['testCourbeChoix', testCourbeChoix],
   ['testUiTableauTri', testUiTableauTri],
@@ -1377,6 +1381,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testRenduSiegeStatistiques', testRenduSiegeStatistiques],
   ['testRenduTelephoneSiegeStatistiques', testRenduTelephoneSiegeStatistiques],
   ['testRenduSiegeCompteRendu', testRenduSiegeCompteRendu],
+  ['testRenduSiegeFaceAFace', testRenduSiegeFaceAFace],
   ['testRenduSiegesDiscord', testRenduSiegesDiscord],
   ['testSiegeCompteRendu', testSiegeCompteRendu],
   ['testSiegePublie', testSiegePublie],
