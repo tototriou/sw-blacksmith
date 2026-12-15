@@ -35,7 +35,7 @@ export interface PosteEncadre {
 
 export interface Monde {
   roles: Role[];
-  salons: { id: string; name: string; type: number; position?: number; permission_overwrites?: Salon['permission_overwrites'] }[];
+  salons: { id: string; name: string; type: number; position?: number; parent_id?: string | null; permission_overwrites?: Salon['permission_overwrites'] }[];
   encadres?: PosteEncadre[];
   membres: Record<string, { roles: string[]; nick?: string | null; user: { id: string; username: string; global_name?: string | null } }>;
   messages: Record<string, MessageDiscord[]>;

@@ -57,8 +57,8 @@ Empaqueté par `electron-builder.yml`, publié au tag `v*` par `.github/workflow
 Code nettoyé par `scripts/lib/environnementElectron.mjs`). Côté page : `src/lib/bureau.ts` (`estBureau()`, couleurs du thème,
 mise à jour, cœurs physiques), `src/components/MiseAJourBureau.tsx` (la mise à jour dite par la notification),
 `src/components/MiseAJourPlugin.tsx` (le plugin SWEX à remplacer, dit par la notification),
-`src/components/BlocApplication.tsx` (bloc « Application » des Réglages : version, mise à jour à
-portée, dossier SW Exporter), `src/components/SuiviSwex.tsx` (applique l'export : tout après le
+`src/components/BlocApplication.tsx` (bloc « Application » des Réglages, en fin de la section
+Général des Paramètres : version, mise à jour à portée, dossier SW Exporter), `src/components/SuiviSwex.tsx` (applique l'export : tout après le
 choix d'un invocateur, « Mon compte » ensuite), `src/hooks/useCompteDirect.ts` +
 `src/lib/compteDirect.ts` (« Mon compte » en direct, objet par objet, et « Mettre à jour mon compte »),
 `src/components/account/InterrupteurDirect.tsx` (l'interrupteur « Direct » des vues de « Mon compte »),
@@ -67,7 +67,7 @@ par les Réglages et par `SidebarCompte`, dont la carte devient le menu des invo
 passent par la garde `GardeChangementCompte`), `src/components/ChangementCompteDialog.tsx`
 (« Sauvegarder ta session ? » avant un changement de compte), `src/hooks/useSessionEnCours.ts`
 (la session en cours, « Garder mes données » redit au bureau ; `useEtatSession` pour la ligne
-« Dossier SW Blacksmith » de `SettingsList`, bloc « Mes données »). Comportement :
+« Dossier SW Blacksmith » de `SettingsList`, bloc « Mes données » de la section Compte et données). Comportement :
 [bureau/](../02-app/bureau/README.md).
 
 **Plugin SWEX** (`plugin-swex/`, à la racine) : `plugin-swex/source/etatDirect.ts` (le compte tenu à jour, pur),

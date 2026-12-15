@@ -267,7 +267,7 @@ compact selon la hauteur (voir
 [set-et-principale.md](set-et-principale.md)).
 
 ⚠️ **Résultats en tableau** (réglage « Résultats de l'Optimizer » des
-Paramètres, [resultats.md](resultats.md#cartes-ou-tableau)) : la
+Paramètres › Général, [resultats.md](resultats.md#cartes-ou-tableau)) : la
 configuration la plus large qui laisse aux résultats les 687 px du tableau
 (661 de zone, plus contour, rembourrage et barre du panneau,
 `RESULTATS_TABLEAU`) : le groupe

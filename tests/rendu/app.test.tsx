@@ -250,10 +250,12 @@ export function testRenduAppLiensMorts() {
   // Meules et Gemmes : hors menu ([retrait #6]). Paramètres : le ⚙ y mène,
   // mais c'est un BOUTON — il ouvre et referme (§ « Le ⚙ ouvre ET referme »).
   // Onglets du bot : des boutons (`Onglets` de la librairie) qui posent l'adresse.
+  // L'ancienne section Application des Paramètres : plus aucun lien n'y mène.
   const horsLien = new Set([
     '#/compte/runes/meules',
     '#/compte/runes/gemmes',
     '#/parametres',
+    '#/parametres/application',
     '#/bot-discord/installation',
     '#/bot-discord/recommandations',
     '#/bot-discord/commandes',

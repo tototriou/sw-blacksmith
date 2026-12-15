@@ -36,10 +36,12 @@ const rendreBestiaire = () => {
   faussLocalStorage({});
   return rendre(<BestiaryPage monsters={MONSTRES} loadState="live" menuOuvert={false} onFermerMenu={rien} />);
 };
-const rendreParametres = (compte: string | null) => {
+// La page est rangée en sections : « Général » (apparence, calculs) et
+// « Données » (le compte, sa conservation, la session, la suppression).
+const rendreParametres = (compte: string | null, section: 'general' | 'donnees') => {
   faussLocalStorage({});
   return rendre(
-    <SettingsPage onClearData={rien} onSauvegarderSession={rien} onKeepAccount={rien} onImport={rien} accountExportedAt={null} accountName={compte} />,
+    <SettingsPage onClearData={rien} onSauvegarderSession={rien} onKeepAccount={rien} onImport={rien} accountExportedAt={null} accountName={compte} section={section} />,
   );
 };
 
@@ -215,15 +217,18 @@ export function testRenduNouveautes() {
 
 export function testRenduParametres() {
   titre('rendu · Paramètres');
-  const vide = rendreParametres(null);
-  const avec = rendreParametres('Tototriou');
+  const vide = rendreParametres(null, 'general');
+  const donnees = rendreParametres(null, 'donnees');
+  const avec = rendreParametres('Tototriou', 'donnees');
   const t = texteVisible(vide);
+  const td = texteVisible(donnees);
   const b = boutons(vide);
-  // ⚠️ « contient » au lieu de « commence par » — le titre
-  // « Paramètres » précède désormais l'introduction ; la suite ne change pas.
-  ok(t.includes('Ces réglages valent pour toute l\'application et restent sur cet appareil. Compte Aucun compte chargé Importer un JSON'), 'sans compte : « Aucun compte chargé », et l\'import');
-  ok(texteVisible(avec).includes('Compte chargé Tototriou Importer un JSON'), 'avec un compte : son nom');
-  ok(b.some((x) => x.texte === 'Importer un JSON' && x.title === 'Importer un export de compte SWEX (traité localement, rien n\'est envoyé)'), '« Importer un JSON », et ce qu\'il devient');
+  const bd = boutons(donnees);
+  ok(t.includes('Ces réglages valent pour toute l\'application et restent sur cet appareil.'), 'l\'introduction');
+  ok(td.includes('Compte Aucun compte chargé Importer un JSON'), 'Données, sans compte : « Aucun compte chargé », et l\'import');
+  ok(texteVisible(avec).includes('Compte chargé Tototriou Importer un JSON'), 'Données, avec un compte : son nom');
+  ok(bd.some((x) => x.texte === 'Importer un JSON' && x.title === 'Importer un export de compte SWEX (traité localement, rien n\'est envoyé)'), '« Importer un JSON », et ce qu\'il devient');
+  ok(!t.includes('Importer un JSON') && !t.includes('Tout supprimer'), 'Général : ni l\'import ni la suppression, qui vivent dans Données');
   for (const [texte, info, presse] of [
     ['Auto', 'Suit le thème de ton navigateur', true],
     // « Clair » ne nomme plus un thème : il y en a deux, et le réglage
@@ -236,17 +241,20 @@ export function testRenduParametres() {
     ['Score SW', 'Score affiché dans le jeu (stats secondaires uniquement)', false],
   ] as const) ok(b.some((x) => x.texte === texte && x.title === info && x.presse === presse), `« ${texte} », ce qu'il fait, son état`);
   const aria = valeurs(vide, 'aria-label');
-  for (const i of ['Afficher le total au-delà de 100 % pour Taux Crit, RES et Précision', 'Toujours ajouter en face mon monstre le plus rapide', 'Garder mes données sur cet appareil'])
-    ok(aria.includes(i), `interrupteur « ${i} »`);
+  for (const i of ['Afficher le total au-delà de 100 % pour Taux Crit, RES et Précision', 'Toujours ajouter en face mon monstre le plus rapide'])
+    ok(aria.includes(i), `Général : interrupteur « ${i} »`);
+  ok(valeurs(donnees, 'aria-label').includes('Garder mes données sur cet appareil'), 'Données : interrupteur « Garder mes données sur cet appareil »');
   ok(t.indexOf('Thème clair') > t.indexOf('Thème') && t.indexOf('Thème clair') < t.indexOf('Score'), '« Thème clair » suit « Thème »');
-  for (const intitule of ['Thème', 'Thème clair', 'Score', 'Overcap Taux Crit/RES/Précision', 'Adversaire de référence (speed tuning)', 'Garder mes données', 'Mes données'])
-    ok(t.includes(intitule), `réglage « ${intitule} »`);
-  ok(t.includes('Ces trois stats sont plafonnées à 100 % dans le jeu.') && t.includes('Sans ce réglage, il n\'est posé que si personne n\'est en face.') && t.includes('à éviter sur un ordinateur partagé.'), 'chaque réglage expliqué');
-  ok(b.some((x) => x.texte === 'Tout supprimer' && x.title === 'Efface la prépa RTA, les équipes de siège, les recommandations, les monstres perso et le compte importé'), '« Tout supprimer », et ce qu\'il efface');
-  ok(b.some((x) => x.texte === 'Sauvegarder' && x.title === 'Sauvegarder la session dans un fichier'), 'Session : « Sauvegarder », et ce qu\'il fait');
-  ok(t.includes('Session') && t.includes('Tout l’état de l’app dans un fichier, enregistré où tu veux : le compte, ton travail, les réglages et l’état des outils.'), 'Session : son intitulé et son texte d\'aide');
+  for (const intitule of ['Thème', 'Thème clair', 'Score', 'Overcap Taux Crit/RES/Précision', 'Adversaire de référence (speed tuning)'])
+    ok(t.includes(intitule), `Général : réglage « ${intitule} »`);
+  for (const intitule of ['Garder mes données', 'Mes données'])
+    ok(td.includes(intitule), `Données : réglage « ${intitule} »`);
+  ok(t.includes('Ces trois stats sont plafonnées à 100 % dans le jeu.') && t.includes('Sans ce réglage, il n\'est posé que si personne n\'est en face.') && td.includes('à éviter sur un ordinateur partagé.'), 'chaque réglage expliqué');
+  ok(bd.some((x) => x.texte === 'Tout supprimer' && x.title === 'Efface la prépa RTA, les équipes de siège, les recommandations, les monstres perso et le compte importé'), '« Tout supprimer », et ce qu\'il efface');
+  ok(bd.some((x) => x.texte === 'Sauvegarder' && x.title === 'Sauvegarder la session dans un fichier'), 'Session : « Sauvegarder », et ce qu\'il fait');
+  ok(td.includes('Session') && td.includes('Tout l’état de l’app dans un fichier, enregistré où tu veux : le compte, ton travail, les réglages et l’état des outils.'), 'Session : son intitulé et son texte d\'aide');
   faussLocalStorage({});
-  const sansAction = boutons(rendre(<SettingsPage onClearData={rien} onKeepAccount={rien} onImport={rien} accountExportedAt={null} accountName={null} />));
+  const sansAction = boutons(rendre(<SettingsPage onClearData={rien} onKeepAccount={rien} onImport={rien} accountExportedAt={null} accountName={null} section="donnees" />));
   ok(!sansAction.some((x) => x.texte === 'Sauvegarder'), 'Session : absente sans action de sauvegarde fournie');
 }
 

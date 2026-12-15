@@ -244,7 +244,7 @@ Rien n'est envoyé à un serveur. Aucune authentification.
 
 ## « Tout supprimer » — `clearAllData` dans [App.tsx](src/App.tsx)
 
-Le bouton est la dernière ligne du bloc « Mes données » des Paramètres
+Le bouton est la dernière ligne du bloc « Mes données » des Paramètres, section Compte et données
 ([compte-et-parametres.md](../feat-navigation/compte-et-parametres.md)). Il
 ouvre une confirmation dont le défaut est « Annuler », puis recharge la page.
 
