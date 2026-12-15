@@ -98,13 +98,11 @@ import {
   ExclusionSource,
   ExclusionSourceData,
   type OptimizerListMember,
-  SOURCE_OPTIONS,
   autoExcludedRuneIds,
   exemplaireSuivantEspece,
   exclusionCandidatesFor,
   exclusionSelectorKey,
   findValidatedBuild,
-  libellePuceSource,
   otherValidatedArtifactIds,
   otherValidatedRuneIds,
   runesManquantesDuBuild,
@@ -161,7 +159,6 @@ import PaginationResultats from './optimizer/PaginationResultats';
 import AvisRechercheTronquee from './optimizer/AvisRechercheTronquee';
 import ConfirmationsLiberation from './optimizer/ConfirmationsLiberation';
 import ReglagesAvancesContenu from './optimizer/ReglagesAvancesContenu';
-import ChoixExemplaire from './optimizer/ChoixExemplaire';
 import MonstresDeLaListe, { type MonstresDeLaListeProps } from './optimizer/MonstresDeLaListe';
 import SelecteurListes from './optimizer/SelecteurListes';
 import EnteteResultats from './optimizer/EnteteResultats';
@@ -265,16 +262,11 @@ interface Props {
 
 // Candidats de COMPTE pour une espèce précise, un tableau par source (Box/
 // RTA/Défenses siège/Offenses siège) — fonction MODULE (pas un Hook) : appelée
-// À LA FOIS depuis un `useMemo` (affichage courant, voir `candidatesBySource`
-// plus bas) et directement depuis les gestionnaires qui changent d'espèce
-// (recherche bestiaire, import de recette) pour résoudre l'exemplaire SANS
-// attendre le rendu suivant (`selectedId`/`speciesMonster` n'auraient pas
-// encore la nouvelle valeur dans le même appel). Sert deux choses : activer/
-// désactiver chaque puce (une espèce jamais possédée dans une source
-// précise désactive SA puce, voir
-// docs/02-app/optimizer/) et peupler la désambiguïsation
-// d'exemplaire (zone D, plusieurs candidats dans la même source — ex. 2
-// équipes de siège).
+// directement depuis les gestionnaires qui changent d'espèce (recherche
+// bestiaire, import de recette) pour résoudre l'exemplaire SANS attendre le
+// rendu suivant (`selectedId`/`speciesMonster` n'auraient pas encore la
+// nouvelle valeur dans le même appel), et pour la disponibilité d'une espèce
+// dans la recherche.
 // ⚠️ Box : `item.gear` truthy suffit (PAS `item.gear.runes.length>0`,
 // contrairement à `exclusionCandidatesFor`) — un monstre possédé mais
 // totalement nu reste une entrée Box valide (cas « construire un build
@@ -308,7 +300,7 @@ function speciesCandidatesBySource(
 // teams sans avoir mis à jour son json »). `null` dès que l'espèce est
 // possédée QUELQUE PART (même une seule source, même ambiguë) : ne
 // masque JAMAIS un exemplaire réel derrière un sélecteur `unowned` — la
-// désambiguïsation normale (zone D / clic sur une puce) garde la main.
+// désambiguïsation normale garde la main.
 // Factorisé : utilisé aux 3 points d'entrée qui choisissent une espèce
 // (recherche bestiaire, continuité au montage, import de recette).
 function unownedSelectorIfNoneOwned(monster: Monster, box: BoxItem[], exclusionData: ExclusionSourceData): ExclusionSelector | null {
@@ -322,7 +314,7 @@ function unownedSelectorIfNoneOwned(monster: Monster, box: BoxItem[], exclusionD
 // le compte et désigne bien l'espèce choisie ; sinon son remplaçant, par la
 // règle du choix d'une espèce — premier exemplaire Box, `unowned` si
 // l'espèce n'est possédée nulle part, `null` si elle l'est ailleurs qu'en Box
-// (à désambiguïser par une puce).
+// (à désambiguïser).
 export function exemplaireAuMontage(
   species: Monster,
   memorise: ExclusionSelector | null,
@@ -530,8 +522,8 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
 
   // L'ESPÈCE choisie par la recherche — nom, icône, stats de base, sorts,
   // indépendamment de toute source du compte. Le choix RÉEL de l'exemplaire
-  // (build précis dans Box/RTA/Défenses siège/Offenses siège) passe par les 4
-  // puces, plus bas (`selected`) — une espèce non possédée reste
+  // (build précis dans Box/RTA/Défenses siège/Offenses siège) est résolu
+  // plus bas (`selected`) — une espèce non possédée reste
   // sélectionnable ici (`selected` retombe alors sur ses stats de base 6★,
   // voir `monsterBaseStats`).
   const speciesMonster = selectedId ? (monsterById.get(selectedId) ?? null) : null;
@@ -947,24 +939,13 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
   }, [importCommun, box, siegeDefenseTeams, siegeOffenseTeams, rtaEntries, runes, artifacts, relics, allMonsters, exclusionData.monsterById,
     lists.lists, lists.activeListId, recommandations, textes]);
 
-  // Candidats de compte pour l'ESPÈCE COURANTE, un tableau par source —
-  // pilote À LA FOIS l'état actif/grisé/désactivé de chaque puce et le contenu de la désambiguïsation d'exemplaire (zone
-  // D, plus bas) une fois une puce cliquée. Voir `speciesCandidatesBySource`
-  // (fonction module, en tête de fichier) pour pourquoi ce n'est PAS un
-  // simple appel direct dans les gestionnaires qui changent d'espèce.
-  const candidatesBySource = useMemo(
-    () => speciesCandidatesBySource(speciesMonster?.com2usId ?? null, box, exclusionData),
-    [speciesMonster, box, exclusionData]
-  );
-
-  // L'exemplaire optimisé reste mémorisé entre les pages. Les puces ne
-  // changent que l'aperçu local, jamais cette sélection. `gearSource` et
+  // L'exemplaire optimisé reste mémorisé entre les pages. `gearSource` et
   // `sourceSelector` vivent dans `useOptimizerState` : ils survivent au
   // changement de page et entrent dans la sauvegarde de session ; jamais
   // dans la recette exportée ni les scripts CLI (une recette ne porte que
   // l'espèce).
   //
-  // ⚠️ Choix EXPLICITE de l'utilisateur (via `pickSource`, plus bas) pour
+  // ⚠️ Choix EXPLICITE de l'utilisateur (recherche, liste, import) pour
   // changer d'exemplaire ensuite ; l'exemplaire affiché au départ est le
   // premier de la box (`boxCandidates[0]`, PAS un « meilleur » deviné :
   // deviner un « meilleur » exemplaire est exactement ce que refusait
@@ -978,8 +959,7 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
   // la même règle, source Box. Le remplaçant vaut DÈS le premier rendu, puis
   // l'effet l'enregistre dans `useOptimizerState` : la fiche ne montre jamais
   // l'exemplaire périmé. Au montage seulement : pendant que l'écran est
-  // affiché, les gestes de l'utilisateur (zone D en attente d'un choix, qui
-  // laisse `sourceSelector` à `null`) et les imports suivent leurs chemins.
+  // affiché, les gestes de l'utilisateur et les imports suivent leurs chemins.
   const [remplacantAuMontage] = useState(() => {
     const species = selectedId ? monsterById.get(selectedId) : undefined;
     return species ? exemplaireAuMontage(species, selecteurMemorise, box, exclusionData) : undefined;
@@ -993,36 +973,6 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
   }, []);
   const avantEnregistrement = !montageEnregistre.current && remplacantAuMontage !== undefined;
   const sourceSelector: ExclusionSelector | null = avantEnregistrement ? remplacantAuMontage : selecteurMemorise;
-  const candidatsApercu = useMemo(() => Object.fromEntries(SOURCE_OPTIONS.map(o => [o.key,
-    candidatesBySource[o.key].filter(c => !sourceSelector || exclusionSelectorKey(c.selector) !== exclusionSelectorKey(sourceSelector)),
-  ])) as Record<ExclusionSource, ExclusionCandidate[]>, [candidatesBySource, sourceSelector]);
-  // Zone D — désambiguïsation d'exemplaire (plusieurs candidats dans la
-  // source active pour l'espèce choisie, ex. 2 équipes de siège) : un
-  // `Flottant` ouvert EXPLICITEMENT par un clic sur une puce (`pickSource`),
-  // jamais automatiquement — voir le rendu plus bas.
-  const [zoneDOpen, setZoneDOpen] = useState(false);
-  const [sourceApercu, setSourceApercu] = useState<ExclusionSource>('box');
-  const [apercu, setApercu] = useState<ExclusionSelector | null>(null);
-
-  // Une seule alternative : aperçu direct ; plusieurs : choix explicite.
-  // Recliquer la source regardée rend la vue qui précédait l'aperçu.
-  function pickSource(source: ExclusionSource) {
-    if (apercu?.source === source) {
-      setApercu(null);
-      setZoneDOpen(false);
-      return;
-    }
-    setSourceApercu(source);
-    const candidates = candidatsApercu[source];
-    if (candidates.length === 1) {
-      setApercu(candidates[0].selector);
-      setZoneDOpen(false);
-    } else if (candidates.length > 1) {
-      setZoneDOpen(true);
-    } else {
-      setZoneDOpen(false);
-    }
-  }
 
   // L'espèce ajoute son prochain exemplaire, sans rappeler les critères
   // d'un membre déjà présent. La disponibilité est revérifiée au geste.
@@ -1078,8 +1028,6 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
     setSelectedId(id);
     setGearSource(selector.source === 'unowned' ? 'box' : selector.source);
     setSourceSelector(selector);
-    setApercu(null);
-    setZoneDOpen(false);
     if (!lists.activeListId) setAddListPromptOpen('recherche');
     else inclureSelectionRecherche(selector, monster);
   }
@@ -1102,27 +1050,10 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
     }
   }
 
-  // Bureau uniquement : ferme la désambiguïsation d'exemplaire (zone D) au
-  // clic extérieur, comme HelpPopover.tsx. Au doigt, la zone D est un bloc INLINE (pas un `Flottant`), donc ce
-  // garde n'a rien à fermer par-dessus autre chose.
-  const zoneDRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!zoneDOpen) return;
-    const onDown = (e: MouseEvent) => {
-      if (zoneDRef.current && !zoneDRef.current.contains(e.target as Node)) setZoneDOpen(false);
-    };
-    document.addEventListener('mousedown', onDown);
-    return () => document.removeEventListener('mousedown', onDown);
-  }, [zoneDOpen]);
-
   // Mobile uniquement : la zone C (liste des
   // monstres à optimiser) est un dépliement REPLIÉ par défaut, rattaché
   // sous la barre de recherche — sur bureau, elle reste un encart FIXE
-  // toujours visible. La zone D, elle, n'a pas besoin
-  // d'un second état : `zoneDOpen` ci-dessus pilote déjà sa visibilité des
-  // deux côtés, seule sa PRÉSENTATION change (`Flottant` flottant vs bloc
-  // en ligne, voir le rendu plus bas). État déclaré plus haut : l'import
-  // l'ouvre.
+  // toujours visible. État déclaré plus haut : l'import l'ouvre.
 
   // Confirmation avant de libérer un build validé — demande explicite de
   // l'utilisateur. Porte la PAIRE (liste, sélecteur) à libérer (`null` =
@@ -1155,7 +1086,7 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
   const [equipeOuverte, setEquipeOuverte] = useState<{ listId: string; equipe: EquipeOptimizer | null } | null>(null);
 
   // L'exemplaire RÉELLEMENT optimisé — l'entrée choisie explicitement (ou
-  // résolue sans ambiguïté, voir `pickSource`/la revérification au montage
+  // résolue sans ambiguïté, voir `pickSpecies`/la revérification au montage
   // ci-dessus) via `sourceSelector`. ⚠️ Repli sur l'ESPÈCE SEULE (stats de
   // base 6★ niveau max, `monsterBaseStats`, sans rune ni artéfact) — deux
   // chemins DISTINCTS y mènent : `sourceSelector` porte un sélecteur
@@ -1164,7 +1095,7 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
   // RÉEL, ajoutable à une liste/validable comme un exemplaire) ; OU
   // `sourceSelector` reste `null` (repli tout en bas de ce `useMemo`) parce
   // que la source active propose PLUSIEURS candidats sans qu'un choix ait
-  // encore été fait (zone D ouverte) — possédée quelque part, juste pas
+  // encore été fait — possédée quelque part, juste pas
   // encore désambiguïsée. `null` UNIQUEMENT si aucune espèce n'est choisie
   // du tout (recherche vide).
   // Clé du sélecteur ACTIF — sert d'auto-exemption pour les runes validées
@@ -1187,8 +1118,6 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
   const [showRealGear, setShowRealGear] = useState(false);
   useEffect(() => {
     setShowRealGear(false);
-    setApercu(null);
-    setZoneDOpen(false);
   }, [ownSelectorKey, lists.activeListId, selectedId]);
 
   const selected = useMemo(() => {
@@ -1238,13 +1167,12 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
   // La recherche ne lit jamais cet état de vue : seuls fiche, Comparer et
   // Valider consomment l'équipement affiché.
   const selectionAffichee = useMemo(() => {
-    if (apercu) return resolveExclusionEntry(apercu, exclusionData) ?? selected;
     if (showRealGear && sourceSelector) return resolveExclusionEntry(sourceSelector, exclusionData) ?? selected;
     return selected;
-  }, [apercu, showRealGear, sourceSelector, exclusionData, selected]);
-  // La vue de la fiche, nommée comme ses deux choix (et l'aperçu, hors des deux) :
-  // le choix pressé dans « Exemplaire » et la ligne de la fiche du tableau.
-  const vueFiche: 'apercu' | 'valide' | 'actuel' = apercu ? 'apercu' : ownValidatedBuild && !showRealGear ? 'valide' : 'actuel';
+  }, [showRealGear, sourceSelector, exclusionData, selected]);
+  // La vue de la fiche, nommée comme ses deux choix : le choix pressé dans
+  // « Exemplaire » et la ligne de la fiche du tableau.
+  const vueFiche: 'valide' | 'actuel' = ownValidatedBuild && !showRealGear ? 'valide' : 'actuel';
 
   // Un réimport du compte remet les critères à zéro (`resetSearch('compte')`,
   // App.tsx) : le défaut de relique se repose ici — UNE fois par import. Le
@@ -1419,7 +1347,7 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
   // ⚠️ Ce `useMemo` doit rester le JUMEAU EXACT de `resolveArtifacts`
   // (scripts/lib/recipeToSearchParams.ts) — deux constructeurs pour un même
   // contrat, dont `tsc` ne verra jamais la divergence.
-  // ⚠️ **`selected.gear` suit l'EXEMPLAIRE choisi par les 4 puces**
+  // ⚠️ **`selected.gear` suit l'EXEMPLAIRE choisi**
   // (`sourceSelector` — Box/RTA/Défenses siège/Offenses siège), pas
   // forcément un build Box : RTA et un deck de siège peuvent porter des
   // artéfacts DIFFÉRENTS pour le MÊME monstre (presets de runage/artéfacts
@@ -2282,7 +2210,6 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
         setGearSource('box');
         const boxCandidates = speciesCandidatesBySource(match.com2usId, box, exclusionData).box;
         setSourceSelector(boxCandidates[0]?.selector ?? unownedSelectorIfNoneOwned(match, box, exclusionData));
-        setZoneDOpen(false);
         setSelectedId(String(match.id));
         // Défaut (même source que `pickSpecies`) seulement si la recette ne
         // porte pas le champ (`relicMainResolu` absent).
@@ -2426,7 +2353,7 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
   // l'autre, comme l'écart d'une carte).
   const afficherDepassementDesCartes = instantane?.vue.afficherDepassement ?? afficherDepassement;
   const ligneFiche = useMemo<LigneFiche | null>(() => statsReference ? {
-    libelle: vueFiche === 'apercu' ? os.apercuCourt : vueFiche === 'valide' ? os.buildValide : os.buildActuel,
+    libelle: vueFiche === 'valide' ? os.buildValide : os.buildOrigine,
     valeurs: valeursDeLaFiche({
       stats: statsReference,
       mesureTotale: refMetric != null && mesureDesCartes === metric ? refMetric : null,
@@ -2537,20 +2464,6 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
       + relicConditionFloor(key, base, relicMainChoice, selected?.gear.relic);
   }
 
-  // Puces avec disponibilité PAR OPTION — une
-  // source sans AUCUN candidat pour l'espèce courante voit SA puce
-  // désactivée (voir l'axe `disabled` ajouté à Segmented.tsx), le contrôle
-  // entier en plus si les 4 le sont (aucune source ne possède l'espèce).
-  // Dès deux exemplaires dans une source, sa puce le dit (« Box · 2 ») : c'est le seul signe qu'un clic dessus ouvre la zone D,
-  // y compris sur la puce déjà allumée. Le compte ne dépend que de l'espèce,
-  // jamais d'un clic : les puces, à largeur égale (`size="lg"`), ne bougent pas.
-  const sourceOptions = SOURCE_OPTIONS.map((o) => ({
-    ...o,
-    label: libellePuceSource(textes.optimizer.sources[o.key], candidatesBySource[o.key].length),
-    disabled: candidatsApercu[o.key].length === 0,
-  }));
-  const allSourcesEmpty = sourceOptions.every((o) => o.disabled);
-
   // Effectif par liste — affiché dans `OptimizerListPicker`, à côté
   // de chaque nom de liste.
   const memberCountsByList = useMemo(() => {
@@ -2558,22 +2471,6 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
     for (const m of lists.members) out[m.listId] = (out[m.listId] ?? 0) + 1;
     return out;
   }, [lists.members]);
-
-  // Contenu de la zone D (désambiguïsation d'exemplaire) — construit UNE fois :
-  // réutilisé tel quel dans le `Flottant` du bureau et le bloc en ligne du
-  // mobile (voir le rendu plus bas), qui ne diffèrent QUE par leur
-  // présentation (flottant vs en ligne), pas par leur contenu.
-  // La zone D choisit uniquement la fiche regardée.
-  function choisirExemplaireZoneD(c: ExclusionCandidate) {
-    setApercu(c.selector);
-    setZoneDOpen(false);
-  }
-  const zoneDList =
-    <ChoixExemplaire
-      candidatesBySource={candidatsApercu}
-      gearSource={sourceApercu}
-      choisirExemplaireZoneD={choisirExemplaireZoneD}
-    />;
 
   // Zone C — les monstres de la liste ACTIVE : chaque ligne porte
   // directement son état validé, une section séparée ailleurs dans l'écran
@@ -2615,13 +2512,10 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
       const relique = resolveExclusionEntry(selector, exclusionData)?.gear.relic;
       optimizer.poserCriteresAutomatiques((c) => ({ relicMainChoice: relicMainChoiceApresChangementExemplaire(c.relicMainChoice, relique, !autreEspece) }));
     }
-    // ⚠️ `unowned` n'est PAS une `ExclusionSource` (pas une des 4 puces) —
-    // `gearSource` reste sur sa dernière valeur réelle, la puce active se
-    // désallume de toute façon (`value={... || unowned ? null : gearSource}`).
+    // ⚠️ `unowned` n'est PAS une `ExclusionSource` : `gearSource` reste sur
+    // sa dernière valeur réelle.
     if (selector.source !== 'unowned') setGearSource(selector.source);
     setSourceSelector(selector);
-    setZoneDOpen(false);
-    setApercu(null);
   }
 
   // Au téléphone, la ligne du monstre choisi est observée : hors de l'écran,
@@ -2790,31 +2684,27 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
     avecControleSpeedTune(selectionAffichee!.gear, () => {
       lists.validateBuild(listId, selector, displayedRuneIds, displayedArtifactIds, selectionAffichee!.gear.relic?.id, selected!.monster.com2usId!);
       optimizer.capturerMembre(listId, selector);
-      setApercu(null);
       setShowRealGear(false);
     });
   }
 
-  // Les vues et l'aperçu partagent leurs contrôles entre les deux formats.
+  // Les vues partagent leurs contrôles entre les deux formats. La puce
+  // pressée dit seule quel équipement la fiche montre : le bandeau ne porte
+  // plus que les runes ou artéfacts validés absents du compte.
   const validatedBadge = <BandeauBuildValide
-    ownValidatedBuild={!apercu ? ownValidatedBuild : undefined}
-    showRealGear={showRealGear}
+    ownValidatedBuild={ownValidatedBuild}
     runesAbsentesValidees={runesAbsentesValidees}
     artefactsAbsentsValides={artefactsAbsentsValides}
   />;
   const vuesExemplaire = <Segmented
     size="lg"
     options={[
-      { key: 'actuel', label: os.buildActuel },
+      { key: 'actuel', label: os.buildOrigine },
       { key: 'valide', label: os.buildValide, disabled: !ownValidatedBuild, hint: !ownValidatedBuild ? os.aucunBuildValide : undefined },
     ]}
-    value={vueFiche === 'apercu' ? null : vueFiche}
-    onChange={vue => { setApercu(null); setZoneDOpen(false); setShowRealGear(vue === 'actuel'); }}
+    value={vueFiche}
+    onChange={vue => setShowRealGear(vue === 'actuel')}
   />;
-  const bandeauApercu = apercu && <div className="mb-2 flex items-center gap-2 rounded-lg bg-warn-soft px-2 py-1 text-micro text-warn">
-    <span className="min-w-0 flex-1">{os.apercu(selectionAffichee?.monster.name ?? '', textes.optimizer.sources[apercu.source])}</span>
-    <Bouton taille="sm" libelle={os.revenir} onClick={() => { setApercu(null); setZoneDOpen(false); }} />
-  </div>;
 
   // Même bouton que sur une carte de résultat (`BuildCandidateCard`), sous
   // la fiche cette fois — demande explicite : valider un runage déjà
@@ -2863,11 +2753,12 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
   );
 
   // Assemblage des cartes de réglage (composants d'`optimizer/`).
-  // ⚠️ La colonne d'action de la liste prend la largeur de son contenu : un
-  // seul bouton y tient (deux écrasaient la liste et la recherche).
+  // ⚠️ La colonne d'action de la liste a la largeur fixe du bouton d'import :
+  // un seul bouton y tient (deux écrasaient la liste et la recherche).
   const listesBureau = (
     <SelecteurListes
       action={<OptimizerImportButton enLigne fenetre={fenetreImport} onImporter={importerDepuisEcran} rapport={rapportImport} />}
+      sousLaListe={<MonsterSourcePicker mode="bestiary" candidates={allMonsters} onPick={pickSpecies} disponibilite={disponibiliteEspece} />}
       lists={lists}
       memberCounts={memberCountsByList}
       titreSection
@@ -2946,13 +2837,11 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
     // L'action partagée valide l'identité puis restaure la
     // mémoire ou la base complète, sans déclencher de guide.
     const criteres = optimizer.choisirMembre(m.listId, m.selector);
-    setZoneDOpen(false);
     // ⚠️ **Rappel des auras externes — ICI,
     // dans le geste de la liste de travail, et nulle part
     // ailleurs** : ni dans `resetSearch`, ni dans un effet sur
     // `selectedId` — l'import d'une recette ou d'un compte pose
-    // aussi le monstre, et le bestiaire, les puces de source et
-    // la zone D restent sans rappel. Autre espèce OU autre exemplaire de la
+    // aussi le monstre, et le bestiaire reste sans rappel. Autre espèce OU autre exemplaire de la
     // même espèce ; la décision lit la destination réellement
     // appliquée, jamais les auras du membre précédent.
     if (
@@ -3011,7 +2900,6 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
     if (intent === 'validate') {
       if (canValidateDisplayed) {
         lists.validateBuild(id, sourceSelector, displayedRuneIds, displayedArtifactIds, selectionAffichee!.gear.relic?.id, selected.monster.com2usId);
-        setApercu(null);
         setShowRealGear(false);
       }
     }
@@ -3186,7 +3074,7 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
       // VRAIES runes du compte, réservables comme n'importe quel
       // autre build validé). Absent uniquement si `sourceSelector`
       // est `null` (aucune espèce choisie, ou possédée ailleurs
-      // sans exemplaire encore désambiguïsé — zone D).
+      // sans exemplaire encore désambiguïsé).
       // ⚠️ Exige `sourceSelector` non nul ET une liste active (un build
       // validé appartient TOUJOURS à une liste, voir
       // ValidatedBuild). Valider ajoute aussi implicitement le
@@ -3585,15 +3473,8 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
   // « Exemplaire » et la fiche : dans « Monstre & équipement » au téléphone,
   // dans sa carte de la colonne de droite au bureau.
   const proprietesExemplaire: ExemplaireEtFicheProps = {
-    zoneDRef,
-    sourceOptions,
     vuesExemplaire,
-    gearSource: apercu && apercu.source !== 'unowned' ? apercu.source : null,
-    pickSource,
-    allSourcesEmpty,
-    zoneDOpen,
-    zoneDList,
-    validatedBadge: <>{bandeauApercu}{validatedBadge}</>,
+    validatedBadge,
     selected: selectionAffichee,
     selectionFiche,
     setSelectionFiche,
@@ -3618,7 +3499,6 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
         liste={
           <ListeDeTravailBureau
             listes={listesBureau}
-            recherche={<MonsterSourcePicker mode="bestiary" candidates={allMonsters} onPick={pickSpecies} disponibilite={disponibiliteEspece} />}
             liste={proprietesListe}
           />
         }
@@ -3813,15 +3693,9 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
             zoneCOpen={zoneCOpen}
             eclatImport={eclatImport}
             listesTelephone={listesTelephone}
-            sourceOptions={sourceOptions}
             vuesExemplaire={vuesExemplaire}
-            gearSource={apercu && apercu.source !== 'unowned' ? apercu.source : null}
-            pickSource={pickSource}
-            allSourcesEmpty={allSourcesEmpty}
-            zoneDOpen={zoneDOpen}
-            zoneDList={zoneDList}
             zoneCContent={zoneCContent}
-            validatedBadge={<>{bandeauApercu}{validatedBadge}</>}
+            validatedBadge={validatedBadge}
             selectionAffichee={selectionAffichee}
             selectionFiche={selectionFiche}
             setSelectionFiche={setSelectionFiche}

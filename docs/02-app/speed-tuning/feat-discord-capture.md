@@ -74,8 +74,9 @@ Voir aussi : README.md, feat-competences.md, feat-deux-camps.md,
 ### Une VIT mal lue : demandée — jamais un refus
 
 ⚠️ **Les monstres d'abord** : sans eux, l'écran n'est pas reconnu. Une VIT,
-elle, n'est jamais une raison de refuser, et la commande ne demande **jamais
-une capture plus grande** : la capture est celle que le joueur a.
+elle, n'est jamais une raison de refuser — ni mal lue, ni absente (« Une
+capture sans VIT », plus bas) —, et la commande ne demande **jamais une
+capture plus grande** : la capture est celle que le joueur a.
 
 - **VIT sûre** (règle de prudence, voir « La lecture de la capture ») :
   prise telle quelle.
@@ -92,6 +93,72 @@ toujours). Les VIT saisies (1 à 999) sont prises et le bouton disparaît ;
 une seule qui n'est pas une VIT, et rien n'est pris — un message que seul
 l'auteur voit le dit. Les boutons d'un message de la 2.4.6, un par monstre,
 ouvrent la même fenêtre.
+
+### Une capture sans VIT : la VIT des runes demandée
+
+⚠️ **Une capture dont les cartes ne portent pas de VIT n'est pas refusée** (un
+écran du jeu sans pastille, trois portraits recadrés…). La lecture se fait en
+deux temps
+([interactions.ts](../../../api/_source/speedtune/interactions.ts),
+`traiterCapture`) :
+
+1. d'abord **par les VIT** : les attaquants sont les cartes qui en portent —
+   la règle qui écarte la défense et la liste des monstres d'un écran entier ;
+2. faute de trois cartes qui en portent, **sans les exiger**
+   (`vitFacultative`, la lecture de l'app : trois cartes de même taille côte à
+   côte, les portraits départagent). Jamais dans l'autre ordre : une capture
+   avec VIT se lit toujours par ses VIT.
+
+Lue au second temps, l'équipe n'a aucune VIT : le message pose d'abord **une
+question** pour chacun de ses monstres. ⚠️ **Ce qui se demande est la VIT des
+RUNES** — le **+X vert** à côté de la VIT sur la fiche du monstre, hors combat
+(set Rapide compris) — **jamais la VIT totale ni la VIT de combat** : le joueur
+la lit telle quelle, sans calcul, et c'est la seule qu'il trouve facilement
+hors combat. Le texte de la question, le titre de la fenêtre, son en-tête,
+le libellé de chaque champ (« VIT des runes de … (+X) ») et son exemple (« Le
++X vert de sa fiche, ex. 156 — pas la VIT totale ») le répètent.
+
+- Un bouton, **« Saisir la VIT des runes (… , …) »**, ouvre une fenêtre
+  titrée « VIT des runes : le +X vert de la fiche ». ⚠️ **En tête, avant les
+  champs, un texte le dit en toutes lettres** (composant Text Display, type 10
+  — le titre est limité à 45 caractères) : le +X vert à côté de la VIT sur la
+  fiche, un exemple (« 104 **+156** → saisis 156 »), et **pas la VIT totale**,
+  celle que le joueur voit en premier. Puis un champ vide par monstre (rien à
+  proposer). Un « + » devant le nombre est accepté. Les autres fenêtres (VIT
+  mal lue, Effet aug. VIT) n'ont pas d'en-tête.
+- ⚠️ **Au-delà de 300, refusé** (message que seul l'auteur voit) : c'est une
+  VIT totale tapée par erreur — aucun runage n'y arrive (42 de principale,
+  des sous-stats meulées, le set Rapide : 260 environ). `RUNES_SAISIE_MAX`
+  d'[etat.ts](../../../api/_source/speedtune/etat.ts).
+- La **VIT de combat s'en déduit** (`combatDepuisRunes`
+  d'[analyse.ts](../../../api/_source/speedtune/analyse.ts)) : `combatSpeed`,
+  VIT de base, lead du premier monstre (filtré par élément) et tour de siège
+  (15 %) compris.
+- ⚠️ **Ici, le set Rapide se demande** — à l'inverse d'une VIT lue (plus bas).
+  Le +X porte le Rapide arrondi à part, le jeu le somme avec la tour et le lead
+  avant d'arrondir : la VIT de combat peut perdre **un point** en Rapide.
+  Mesuré sur toutes les VIT de base des monstres obtenables et tous les leads
+  de siège : 179 couples (VIT de base, lead) sur 456 ; sans lead, 845 monstres
+  sur 1 985. Un point décide d'un cut.
+- ⚠️ **Demandé pour toute l'équipe, toujours** — une règle, jamais une
+  exception par monstre (choix du mainteneur : un monstre questionné et pas
+  son voisin déroutait). Après la VIT des runes et avant les cumuls, **un seul
+  menu** à choix multiples, « Lesquels sont en set Rapide ? » : une option par
+  monstre, qui dit la VIT de combat qu'elle donne (« 288 VIT de combat en
+  Rapide (289 sans) », ou « … en Rapide ou non » quand c'est la même), et
+  « Aucun ». Au moins un choix (un menu vide ne revient pas au bot) ;
+  « Aucun » avec des monstres est ignoré. Les places choisies sont en Rapide,
+  les autres non (`combatsSelonRapide` pour les VIT affichées). Le choix est
+  rappelé dans « Précisé » (« Set Rapide : **Susano** », ou « aucun »).
+- Le résultat le dit en tête (« VIT de combat calculée depuis la VIT des
+  runes saisie… ») ; la question, une fois la saisie faite, rappelle chaque
+  VIT en « +X » ; la fiche affichée est la VIT des runes saisie, pas une
+  déduction. Le reste — cumuls, Effet aug. VIT, ordre de jeu, VIT à viser —
+  est celui d'une capture lue.
+- Dans l'état, le 5ᵉ champ d'un attaquant vaut `r` (VIT absente, runes à
+  saisir), puis `b` (runes saisies, portées par le champ de la VIT, set Rapide
+  non précisé), `s` (en Rapide) ou `n` (sans) ; le menu revient sous l'action
+  `w`, ses valeurs étant les places choisies (`x` : aucun). Les messages d'avant restent compris (`st3`).
 
 ### Ce que la capture ne montre pas : la question
 
@@ -119,7 +186,7 @@ Quand l'une compte, le message pose d'abord la question :
   sans relire les kits sur le site, dans les 3 s de Discord. Les menus d'un
   message de la 2.4.6 se comprennent encore.
 
-Le **set Rapide** ne se demande pas : il ne change rien à l'ordre, ni à qui
+Pour une **VIT lue** (ou saisie telle quelle), le **set Rapide** ne se demande pas : il ne change rien à l'ordre, ni à qui
 se fait cut, ni à la VIT de combat à viser (la VIT lue ou saisie est celle du
 combat, qui le contient). Il ne
 jouerait que sur la **VIT de fiche** (`base + runes`, le « +X » que le
@@ -152,7 +219,8 @@ puis remplacé par le résultat une fois tout précisé — les menus disparaiss
 Le message est en français si Discord l'est (`locale`), sinon en anglais ;
 aucune mention n'y est possible (`allowed_mentions` vide). Un refus dit
 pourquoi : pièce jointe qui n'est pas une image, trop lourde, écran non
-reconnu. Une VIT n'en est jamais la cause.
+reconnu (pas trois cartes côte à côte de monstres reconnus). Une VIT n'en est
+jamais la cause.
 
 ## La lecture de la capture
 
@@ -196,24 +264,39 @@ décodage du service reste côté `api/` :
      trois de même taille, sur une même ligne, côte à côte à pas régulier,
      dont au moins deux où la pastille porte un nombre net. Plusieurs trios :
      les nombres nets disent **quelles** cartes (celui aux trois nombres
-     nets, puis les plus grandes) ; pour ces mêmes cartes (le contour et le
-     bord intérieur), ⚠️ le plus grand cadre est retenu — le portrait se
-     reconnaît sur la carte entière, et le bord intérieur, plus petit d'un
-     huitième et décalé, sortait des découpes essayées (un monstre à 0,41 sur
-     une capture de téléphone réduite de moitié).
-  3. **La défense** : les cadres de même taille, à droite, sur la même ligne ;
-     sinon le symétrique des attaquants par rapport au centre ; une capture
-     recadrée sur les attaquants n'en a pas.
-  - ⚠️ **VIT facultative, pour l'app seulement** (`vitFacultative`) : faute de
+     nets, puis les plus grandes). ⚠️ **Deux rectangles par attaquant** : la
+     VIT se lit dans le cadre qui porte son nombre (`vit`), le portrait se
+     reconnaît sur le **contour** de la carte (`attaquants`). Le contour :
+     parmi **tous** les cadres, le trio qui recouvre ces cartes une à une et
+     dont les trois cadres sont, ensemble, les plus grands (sans dépasser
+     1,5 fois leur surface : le bord d'une capture posée dans une autre image
+     n'est pas un contour). Le trio qui porte les VIT ne suffit pas : seule
+     sa première carte y est choisie pour sa taille, et sur un téléphone
+     (coins arrondis) le contour ne se trouve que par la rangée, après le bord
+     intérieur — une capture en 2340 × 1080 donnait des cartes de 159 pixels
+     pour 172, chaque portrait perdait 10 pixels à droite et son score tombait
+     de 0,95 à 0,86. Le bord intérieur, plus petit d'un huitième et décalé,
+     sortait déjà des découpes essayées (un monstre à 0,41 sur une capture de
+     téléphone réduite de moitié). Et la pastille ne se cherche pas dans le
+     contour : sur un cadre bleu, sa recherche descend jusqu'au liseré sombre
+     du bas du cadre (la VIT 400 de la carte du milieu, sur la même capture).
+  3. **La défense** : les cadres de même taille, à droite, sur la même ligne,
+     à **leur** contour et à leur taille (un cadre doré fait deux ou trois
+     pixels de moins qu'un cadre bleu) ; sinon le symétrique des attaquants
+     par rapport au centre ; une capture recadrée sur les attaquants n'en a
+     pas.
+  - ⚠️ **VIT facultative** (`vitFacultative`) : faute de
     trois cartes portant une VIT, trois cartes de même taille côte à côte font
     l'équipe — la plus grande, puis la plus haute, puis la plus à gauche ;
-    six cartes alignées donnent l'offense puis la défense à sa droite. Aucune
+    six cartes alignées donnent l'offense puis la défense à sa droite, chaque
+    trio à son contour comme plus haut. Aucune
     défense n'est alors supposée par symétrie. Un counter de recommandation se
     lit ainsi sur trois portraits recadrés, sans pastille ; les portraits
     départagent ensuite (un trio qui n'est pas de monstres n'est pas
-    reconnu). Le bot ne l'active jamais : sa règle des VIT écarte la défense
-    et la liste des monstres d'un écran entier, et son speed tune a besoin
-    des VIT.
+    reconnu). Le bot ne l'active **qu'en second recours**, quand la lecture
+    par les VIT n'a pas trouvé l'équipe : sa règle des VIT écarte la défense
+    et la liste des monstres d'un écran entier. Il demande alors la VIT des
+    runes (« Une capture sans VIT », plus haut).
   4. ⚠️ **Une grande image sans équipe trouvée est relue réduite**
      (`trouverCartesAToutesEchelles`) : de moitié, puis de moitié encore,
      tant que son plus grand côté fait 1 200 pixels ; les cartes trouvées sont
@@ -354,6 +437,26 @@ reconstituée est exactement celle lue. Les kits sont lus sur le site lui-même
 (`/data/skills/<id>.json`, avec le secret de contournement sur un aperçu
 protégé).
 
+**Les sorts et leurs cibles se désignent, s'il y a lieu** : chaque attaquant
+peut porter un `choix` (`ChoixAttaquant`), que `analyserEquipe` traduit dans
+les choix de l'analyse (`OptionsAuto.choix`, ceux de l'« Ordre des sorts » de
+l'outil, [feat-ecran.md](feat-ecran.md)) :
+
+| Champ | Ce qu'il désigne | Absent |
+| --- | --- | --- |
+| `sort` | le sort de son tour, par son nom ; `''` : aucun sort qui touche la vitesse | le sort retenu du kit |
+| `sort2` | le sort de son tour rendu, quand celui de son tour le lui rend ; `''` : aucun | le meilleur sort restant du kit |
+| `cible` | l'allié visé par un sort « sur un allié » que le joueur vise : sa place dans l'équipe (lui-même compris), la même pour le tour et le tour rendu ; sans effet sur un sort dont le jeu choisit la cible (*Breeze*, voir [feat-competences.md](feat-competences.md)) | la barre la plus basse |
+| `atbChoisi` | les paliers d'un remplissage au choix (buffs retirés par Blade Fan), pour le sort de son tour | aucun palier |
+
+Un sort à taux de réussite ne se lance que désigné, et compte alors comme
+réussi. Un nom qui n'est pas dans le kit ne lance rien, une place hors de
+l'équipe est ignorée. Le résultat nomme les sorts réellement lancés (`sort`,
+et `sort2` pour le tour rendu) ; `sortsLances` les annonce sans calcul, pour
+qui laisse choisir. ⚠️ **Le bot ne désigne rien** : sans `choix`,
+le calcul est exactement celui d'avant. C'est l'overlay Android, qui appelle
+ce même calcul, qui les laisse choisir.
+
 ## Configurer l'essai
 
 1. Variable d'environnement Vercel (Preview) : `DISCORD_PUBLIC_KEY`, la clé
@@ -415,7 +518,9 @@ protégé).
   écrans recomposés.
 - Un monstre mal reconnu ne se corrige pas depuis Discord : il fausse le
   résultat, que le message signale comme incertain. Une VIT mal lue, elle,
-  est demandée.
+  est demandée ; absente, c'est la VIT des runes qui l'est.
+- **Capture sans VIT** : la VIT de combat déduite de la VIT des runes suppose
+  la tour de siège au maximum (15 %), comme tout le calcul.
 
 ## Vérifier
 
@@ -436,6 +541,9 @@ fenêtre PC avec et sans barre de titre, tablette 4:3, téléphone 20:9, cartes
 plus larges que hautes, attaquants seuls, attaquants à cadres dorés, bronze
 et gris, liste des monstres sous l'équipe, rangée de six cartes sans VIT, cartes
 plus grandes sans VIT au-dessus de l'équipe, capture de tout un écran 4K,
+cartes aux coins arrondis d'un téléphone (le contour de chaque carte rendu au
+pixel, la défense à sa propre taille, chaque VIT lue dans un cadre de sa
+carte ; de même sans VIT, pour trois et pour six cartes),
 capture trop réduite, une seule carte, écran vide ; chiffres de 7 à 9 pixels
 lus, de 2 non ; hypothèses départagées en entier, glyphe intrus écarté,
 nombre rendu par synthèse ; calcul
@@ -450,7 +558,26 @@ fenêtre, un champ par monstre buffé, au-delà de 60 % refusé en privé), aucu
 pied sous le résultat, capture collée (type annoncé absent ou quelconque) lue, capture
 WebP rendue en PNG par Discord, GIF non converti refusé,
 et message final devant un Discord simulé. `testCaptureSansVit` : trois cartes
-sans VIT refusées par le bot, lues par l'app, six cartes alignées en offense
+sans VIT non trouvées par la règle des VIT, lues sans elle, six cartes alignées en offense
 puis défense, un écran complet lu de même avec ou sans l'option.
+`testSpeedtuneSansVit` : la capture sans VIT au bot — l'état (`r`, `b`,
+au-delà de 300 refusé), la VIT de combat déduite des runes (même ordre et
+mêmes VIT à viser qu'une capture qui les aurait montrées), puis la route :
+question qui demande la VIT des runes et pas la VIT totale, un bouton, une
+fenêtre dont le titre et l'en-tête disent de saisir le +X de la fiche et pas la VIT totale, aux champs vides, VIT totale refusée en
+privé, « +156 » accepté, le set Rapide demandé à toute l'équipe d'un seul
+menu (Tarq compris, même si rien ne change pour lui), chaque option avec sa
+VIT, « Aucun », une place inconnue refusée, les questions habituelles (cumuls,
+Effet aug. VIT), et le résultat qui dit d'où viennent ses VIT et rappelle le
+set Rapide choisi.
+`testSpeedtuneChoixSorts` : les sorts et les cibles désignés (Mihyang, Kroa,
+Yeji and Sapsaree) — aucun choix ou un choix vide ne changent rien, une cible
+désignée pour *Gold Please!* change les VIT à viser, une cible désignée pour
+*Breeze* ne change rien (le jeu choisit), nommer les sorts retenus ne change
+rien, une place hors de l'équipe est ignorée, « aucun sort » pour le tour ou
+pour le tour rendu, un sort à taux de réussite lancé une fois désigné, un nom
+inconnu qui ne lance rien, les paliers de Blade Fan (bornés à trois, sans
+effet sans le sort), et `sortsLances` qui annonce les sorts que le résultat
+nomme.
 [tests/capture-counter.test.ts](../../../tests/capture-counter.test.ts) : la
 lecture devenue un deck de recommandation, et les corrections de l'aperçu.

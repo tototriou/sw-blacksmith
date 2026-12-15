@@ -20,7 +20,6 @@ import EstimationPool from '../../src/components/outils/optimizer/EstimationPool
 import ProgressionRecherche from '../../src/components/outils/optimizer/ProgressionRecherche';
 import { GABARITS } from '../../src/components/outils/optimizer/gabarits/registre';
 import { DEFAULT_DAMAGE_SETUP } from '../../src/lib/damage';
-import { SOURCE_OPTIONS } from '../../src/lib/optimizerExclusion';
 import type { UseOptimizerLists } from '../../src/hooks/useOptimizerLists';
 import { egal, ok, titre } from '../outils';
 import { bouton, rendre, texteVisible } from './outils-rendu';
@@ -117,12 +116,13 @@ function props(p: Partial<ObjectifEtRechercherBureauProps> = {}): ObjectifEtRech
 export function testRenduOptimizerGabaritsDroite() {
   titre('rendu · Optimizer — gabarits de bureau de la colonne de droite');
 
-  // Exemplaire : les quatre puces, la fiche, « Valider ce build ».
-  const exemplaire = rendre(<ExemplaireBureau zoneDRef={ref} sourceOptions={SOURCE_OPTIONS.map((o) => ({ ...o, disabled: o.key !== 'box' }))}
-    vuesExemplaire={null} gearSource="box" pickSource={rien} allSourcesEmpty={false} zoneDOpen={false} zoneDList={null}
+  // Exemplaire : la fiche et « Valider ce build », sans « Voir aussi » ni ses puces de source.
+  const exemplaire = rendre(<ExemplaireBureau
+    vuesExemplaire={null}
     validatedBadge={null} selected={null} selectionFiche={null} setSelectionFiche={rien} relicUsageById={{}} mesuresFiche={null} validateBuildButton={<button type="button">Valider ce build</button>} />);
-  ok(/aria-label="Exemplaire"/.test(exemplaire) && ['Box', 'RTA', 'Défenses siège', 'Offenses siège', 'Valider ce build'].every((n) => !!bouton(exemplaire, n)),
-    'exemplaire : une carte nommée, les quatre puces et « Valider ce build »');
+  ok(/aria-label="Exemplaire"/.test(exemplaire) && !!bouton(exemplaire, 'Valider ce build'), 'exemplaire : une carte nommée et « Valider ce build »');
+  ok(!texteVisible(exemplaire).includes('Voir aussi') && ['Box', 'RTA', 'Défenses siège', 'Offenses siège'].every((n) => !bouton(exemplaire, n)),
+    'exemplaire : ni « Voir aussi » ni puces de source');
 
   // Sous la fiche, en cartes : la mesure moyenne, les PV effectifs et les dégâts du runage affiché.
   const mesures = texteVisible(rendre(<MesuresDeLaFiche mesureTotale={6 * 112.5} metric="eff" pvEffectifs={79536.4} degats={{ total: 17726, partPvCible: 44.3 }} />))

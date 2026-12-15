@@ -10,7 +10,6 @@ const LARGEUR_EXEMPLAIRE = 366;
 import ResultatsBureau, { LARGEUR_RESULTATS_MIN, type AttenteResultats } from '../bureau/ResultatsBureau';
 import BandeauBuildValide from '../BandeauBuildValide';
 import BoutonValiderBuild from '../BoutonValiderBuild';
-import ChoixExemplaire from '../ChoixExemplaire';
 import MesuresDeLaFiche from '../MesuresDeLaFiche';
 import { runeEfficiency } from '../../../../lib/effects';
 import { aurasPropresDesRunes } from '../../../../lib/damage';
@@ -24,7 +23,7 @@ import PaginationResultats from '../PaginationResultats';
 import { exemplaireDuCompte } from './donnees';
 import type { ContexteGabarits, Gabarit } from './types';
 import type { Selected } from '../../../MonsterGear';
-import { exclusionCandidatesFor, libellePuceSource, SOURCE_OPTIONS, type ExclusionCandidate, type ExclusionSource, type ValidatedBuild } from '../../../../lib/optimizerExclusion';
+import { type ValidatedBuild } from '../../../../lib/optimizerExclusion';
 import { computeStats } from '../../../../lib/stats';
 import { useRuneMetric } from '../../../../hooks/useRuneMetric';
 import type { BilanRecherche, BuildOptimProgress, BuildOptimStatus } from '../../../../hooks/useBuildOptimSearch';
@@ -41,37 +40,18 @@ import type { RelicVide } from '../../../../lib/relicOptim';
 
 const rien = () => {};
 
-// Les exemplaires de l'espèce, par source : la règle de `speciesCandidatesBySource`
-// (OptimizerSection.tsx), reprise ici parce que la vue ne monte pas l'écran.
-function exemplairesParSource(ctx: ContexteGabarits, com2usId: number | null): Record<ExclusionSource, ExclusionCandidate[]> {
-  if (com2usId == null) return { box: [], rta: [], 'siege-defense': [], 'siege-offense': [] };
-  const autre = (s: ExclusionSource) => exclusionCandidatesFor(s, ctx.exclusionData, null, null, false).filter((c) => c.monster.com2usId === com2usId);
-  return {
-    box: ctx.box.filter((b) => b.gear && b.monster.com2usId === com2usId).map((b) => ({ selector: { source: 'box' as const, unitKey: b.key }, monster: b.monster, gear: b.gear! })),
-    rta: autre('rta'), 'siege-defense': autre('siege-defense'), 'siege-offense': autre('siege-offense'),
-  };
-}
-
 function ExemplaireGabarit({ ctx, mode }: { ctx: ContexteGabarits; mode: 'vide' | 'rempli' | 'valide' }) {
   const exemplaire = mode === 'vide' ? null : exemplaireDuCompte(ctx);
-  const candidats = exemplairesParSource(ctx, exemplaire?.monster.com2usId ?? null);
-  const options = SOURCE_OPTIONS.map((o) => ({ ...o, label: libellePuceSource(o.label, candidats[o.key].length), disabled: candidats[o.key].length === 0 }));
-  const [source, setSource] = useState<ExclusionSource>('box');
-  const [ouvert, setOuvert] = useState(false);
   const [selection, setSelection] = useState<Selected>(null);
   const [reel, setReel] = useState(false);
-  const zone = useRef<HTMLDivElement>(null);
   const valide: ValidatedBuild | undefined = mode === 'valide' && exemplaire
     ? { listId: 'gabarit', selector: { source: 'box', unitKey: exemplaire.unitKey }, runeIds: exemplaire.gear.runes.map((r) => r.id) }
     : undefined;
   return (
     <ExemplaireBureau
-      zoneDRef={zone} sourceOptions={options} gearSource={source}
-      vuesExemplaire={<Segmented options={[{ key: 'actuel', label: 'Build actuel' }, { key: 'valide', label: 'Build validé', disabled: !valide }]}
+      vuesExemplaire={<Segmented options={[{ key: 'actuel', label: "Build d'origine" }, { key: 'valide', label: 'Build validé', disabled: !valide }]}
         value={valide && !reel ? 'valide' : 'actuel'} onChange={v => setReel(v === 'actuel')} />}
-      pickSource={(s) => { setSource(s); setOuvert(candidats[s].length > 1); }} allSourcesEmpty={options.every((o) => o.disabled)}
-      zoneDOpen={ouvert} zoneDList={<ChoixExemplaire candidatesBySource={candidats} gearSource={source} choisirExemplaireZoneD={() => setOuvert(false)} />}
-      validatedBadge={<BandeauBuildValide ownValidatedBuild={valide} showRealGear={reel} runesAbsentesValidees={[]} artefactsAbsentsValides={[]} />}
+      validatedBadge={<BandeauBuildValide ownValidatedBuild={valide} runesAbsentesValidees={[]} artefactsAbsentsValides={[]} />}
       selected={exemplaire ? { monster: exemplaire.monster, gear: exemplaire.gear } : null} selectionFiche={selection} setSelectionFiche={setSelection}
       relicUsageById={{}}
       // La mesure et les PV effectifs de la fiche, sans sort résolu (la vue ne monte pas le combat).
@@ -211,10 +191,10 @@ export const GABARITS_DROITE: Gabarit[] = [
     telephone: 'ExemplaireEtFiche (partagé) repris tel quel ; le téléphone garde son bloc « Monstre & équipement ».',
     changements: [
       'Dans « Monstre », sous la liste de travail ; la fiche reste repliée au bureau.',
-      'Les puces Box / RTA / Défenses siège / Offenses siège quittent le voisinage de la recherche du monstre : elles sont dans cette carte.',
+      'Ni puces de source ni aperçu d’un autre exemplaire : un monstre et ses runes s’importent par « Importer une équipe ou un monstre avec ses runes ».',
     ],
     etats: [
-      { id: 'vide', nom: 'Aucun monstre : fiche vide, puces désactivées', rendu: (ctx) => <ExemplaireGabarit ctx={ctx} mode="vide" /> },
+      { id: 'vide', nom: 'Aucun monstre : fiche vide', rendu: (ctx) => <ExemplaireGabarit ctx={ctx} mode="vide" /> },
       { id: 'rempli', nom: 'Exemplaire du compte', rendu: (ctx) => <ExemplaireGabarit ctx={ctx} mode="rempli" /> },
       { id: 'valide', nom: 'Build validé affiché', rendu: (ctx) => <ExemplaireGabarit ctx={ctx} mode="valide" /> },
     ],

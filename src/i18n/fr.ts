@@ -14,6 +14,7 @@
 
 import { jeuFr } from './jeu/fr';
 import type { Langue } from './langue';
+import type { CleProportion } from '../lib/indexCompetences';
 
 // « A », « A et B », « A, B et C ».
 const listeFr = (x: readonly string[]) => (x.length > 1 ? `${x.slice(0, -1).join(', ')} et ${x[x.length - 1]}` : x[0] ?? '');
@@ -407,6 +408,62 @@ export const fr = {
     triEtoilesDesc: 'Étoiles ↓ puis nom',
     triEtoilesAsc: 'Étoiles ↑ puis nom',
     triNom: 'Nom (A→Z)',
+    // Le panneau des filtres avancés (`FiltresAvances.tsx`).
+    avances: {
+      bouton: 'Paramètres avancés',
+      boutonActifs: (n: number) => `Paramètres avancés (${n})`,
+      lead: 'Lead',
+      leadStat: 'Stat',
+      leadZone: 'Zone',
+      stats: 'Stats de base',
+      borneMin: (stat: string) => `${stat} minimum`,
+      borneMax: (stat: string) => `${stat} maximum`,
+      min: 'min',
+      max: 'max',
+      effets: 'Effets des compétences',
+      logiqueEt: 'Tous',
+      logiqueOu: 'Au moins un',
+      logiqueEtAide: 'Le monstre porte tous les effets choisis',
+      logiqueOuAide: 'Le monstre porte au moins un des effets choisis',
+      bonus: 'Effets bénéfiques',
+      malus: 'Effets néfastes',
+      autres: 'Autres effets',
+      details: 'Détails des compétences',
+      proportionnels: 'Dégâts proportionnels',
+      // Ce à quoi les dégâts sont proportionnels : `PROPORTION_DU_JETON`.
+      proportions: {
+        atk: 'ATQ',
+        def: 'DEF',
+        spd: 'VIT',
+        pvMax: 'PV max (soi-même)',
+        pvActuels: 'PV actuels (soi-même)',
+        pvRestantsPct: '% de PV restants (soi-même)',
+        pvPerdus: 'PV perdus (soi-même)',
+        niveau: 'Niveau (soi-même)',
+        pvMaxCible: 'PV max (cible)',
+        pvRestantsPctCible: '% de PV restants (cible)',
+        spdCible: 'VIT (cible)',
+        spdRelative: 'VIT comparée à la cible',
+        ennemisEnVie: 'Ennemis en vie',
+        alliesEnVie: 'Alliés en vie',
+        alliesSurvivants: 'Alliés survivants',
+        reserveSacrifice: 'Sacrifices accumulés',
+        partageVie: 'PV partagés',
+      } satisfies Record<CleProportion, string>,
+      zone: 'Attaque de zone',
+      passif: 'Compétence passive',
+      surCritique: 'Effet sur coup critique',
+      reinitialiser: 'Réinitialiser',
+      chargement: 'Chargement des compétences…',
+      indisponible: 'Les compétences n’ont pas pu être chargées : leurs filtres sont indisponibles.',
+    },
+  },
+
+  // Les sections de la box (Mon compte), par rareté
+  // naturelle : `monsterSections.ts`.
+  grilleMonstres: {
+    nat: (n: number) => `Nat ${n}★`,
+    reste: 'Le reste',
   },
 
   // La fiche d'un monstre (bestiaire, box, recherche de la palette).
@@ -620,7 +677,7 @@ export const fr = {
         speedtune: {
           nom: '/speedtune',
           resume:
-            "Joins une capture de l'écran de préparation d'un combat de siège : le bot lit tes trois monstres et leur VIT, et répond par l'ordre de jeu.",
+            "Joins une capture de l'écran de préparation d'un combat de siège : le bot lit tes trois monstres et leur VIT, et répond par l'ordre de jeu. Sans VIT sur la capture, il te demande celle de tes runes.",
           etapes: [
             {
               titre: 'Envoie la capture',
@@ -628,7 +685,7 @@ export const fr = {
             },
             {
               titre: 'Réponds à ses questions',
-              texte: "Quand un passif de vitesse qui se cumule ou l'Effet aug. VIT d'un artéfact compte, le bot le demande d'abord par un menu. Seul l'auteur de la commande peut répondre.",
+              texte: "Quand un passif de vitesse qui se cumule ou l'Effet aug. VIT d'un artéfact compte, le bot le demande d'abord par un menu. Si ta capture ne montre pas les VIT, il demande la VIT des runes de chaque monstre : le +X vert sur sa fiche, pas la VIT totale. Seul l'auteur de la commande peut répondre.",
             },
             {
               titre: 'Lis le résultat',
@@ -1425,8 +1482,8 @@ export const fr = {
     effacerFiltresAide: 'Revenir à tous les éléments et toutes les étoiles, sans Doublons ni 2A',
     effacerFiltres: 'Effacer les filtres',
     triSortie: 'Sortie',
-    triSortieAide: 'Par élément, puis les 2A d’abord et les familles par date de sortie',
-    triAlphaAide: 'Par élément, puis par nom',
+    triSortieAide: 'Dans chaque section, par élément, puis les 2A d’abord et les familles par date de sortie',
+    triAlphaAide: 'Dans chaque section, par élément, puis par nom',
     rechercher: 'Rechercher un monstre…',
     filtrer: 'Filtrer ma box',
     aucun: 'Aucun monstre ne correspond aux filtres.',
@@ -1851,6 +1908,9 @@ export const fr = {
     faisableAide: (n: number) => `Ne garder que les runes applicables avec tes ${n} meules et gemmes en réserve`,
     reserveImmemoriaux: 'Ta réserve ne contient que des immémoriaux, que le filtre voisin met de côté',
     choisirGrades: 'Choisir les grades de meules et gemmes',
+    gainReserve: 'Gain calculé avec ma réserve',
+    gainReserveAide:
+      'Calculer le potentiel et le gain avec les meules et gemmes que tu as maintenant, et non au max du grade',
     sansReserve: 'Aucune meule ni gemme dans les données chargées — réimporte ton compte',
     sansImmemoriaux: 'Sans les immémoriaux',
     sansImmemoriauxAide:
@@ -1900,6 +1960,8 @@ export const fr = {
       ' du plan est en réserve — en légendaire, une héroïque compte si elle améliore la rune. Le potentiel et le plan ne changent pas : la réserve ne décide que des runes gardées.',
     aideGrades:
       'Ses cases choisissent les meules et gemmes à utiliser, héroïques et/ou légendaires ; une seule cochée décide aussi du potentiel retenu.',
+    aideGainReserve:
+      '« Gain calculé avec ma réserve » base alors le potentiel sur ce que tu as maintenant : une stat sans meule en réserve n’est pas meulée, seule une gemme en réserve est posée, et une héroïque compte à sa valeur héroïque.',
     aideSansImmemoriaux: ': la même chose, sans toucher à tes gemmes et meules immémoriales.',
     aideUtilisees:
       ": seulement les runes posées sur un monstre d'un deck enregistré ou d'un preset RTA, selon les périmètres cochés.",
@@ -1910,6 +1972,7 @@ export const fr = {
       horsAntiques: ' · hors antiques',
       antiquesSeules: ' · antiques seules',
       faisables: ' · faisables avec ma réserve',
+      gainReserve: ' · gain calculé avec ma réserve',
       aucunGrade: 'aucun grade',
       sansImmemoriaux: ' · sans immémoriaux',
       utilisees: ' · utilisées',
@@ -3754,14 +3817,11 @@ export const fr = {
     },
     criteres: {
       titre: 'Critères de recherche',
-      aucunExemplaire: 'Aucun exemplaire.',
       estimation: (total: string, detail: string) =>
         `${total} runes gardées après pré-filtrage (pool par emplacement : ${detail})`,
       exclureMonstre: "Exclure les runes d'un monstre",
       deuxReglages: 'Deux réglages indépendants, qui se superposent.',
       exemplaire: 'Exemplaire',
-      voirAussi: 'Voir aussi',
-      choisirExemplaire: "Choisir l'exemplaire",
       monstreEquipement: 'Monstre & équipement',
       optionsRecherche: 'Options de recherche',
       setRecherche: 'Set de runes recherché',
@@ -4039,8 +4099,6 @@ export const fr = {
       dejaReservees: (n: number) => `${n > 1 ? 'Runes déjà réservées' : 'Rune déjà réservée'} dans cette liste :`,
       emplacement: (slot: number) => `emplacement ${slot}`,
       uneRune: 'une rune',
-      valideAffiche: "Build validé affiché — pas l'équipement réellement porté",
-      reelAffiche: 'Équipement réellement porté affiché',
       runesAbsentes: (n: number) =>
         `Build conservé : ${n} rune(s) absente(s) du compte. Seules les runes présentes sont affichées et réservées.`,
       artefactsAbsents: (n: number) =>
@@ -4126,12 +4184,9 @@ export const fr = {
           `Réglages importés (${monstre}), mais ce monstre est introuvable dans les données actuelles — choisis-en un manuellement.`,
       },
       autreMonstre: 'un autre monstre',
-      buildActuel: 'Build actuel',
+      buildOrigine: "Build d'origine",
       buildValide: 'Build validé',
-      apercuCourt: 'Aperçu',
       aucunBuildValide: 'Aucun build validé pour ce membre',
-      apercu: (monstre: string, source: string) => `Aperçu : ${monstre} · ${source}. Ce n'est pas l'exemplaire de la liste.`,
-      revenir: 'Revenir',
       conflit: (n: number, noms: string) =>
         `${n > 1 ? 'Runes déjà réservées' : 'Rune déjà réservée'} dans cette liste pour ${noms}`,
       vueVideBornes: (colonne: string, min: string, max: string) =>
@@ -4514,7 +4569,7 @@ export const fr = {
     },
     // « Importer une équipe » et le rapport d'un export vers l'Optimizer.
     importEquipe: {
-      importer: 'Importer une équipe',
+      importer: 'Importer une équipe ou un monstre avec ses runes',
       creee: 'Liste créée',
       aide: 'Ajouter à la liste active, ou créer une liste, depuis Mes équipes, les decks du jeu ou les recommandations.',
       aucuneSource: 'Rien à importer dans Mes équipes, les decks du jeu ou les recommandations.',
@@ -4562,6 +4617,9 @@ export const fr = {
       barreTous: (n: string) => `+${n} % barre des deux camps`,
       barreEquipe: (n: string) => `+${n} % barre équipe`,
       barreAllie: (n: string) => `+${n} % barre 1 allié`,
+      // Le jeu choisit l'allié : on ne le désigne pas, le libellé dit lequel.
+      barreAllieBasse: (n: string) => `+${n} % barre alliée la plus basse`,
+      barreAllieHaute: (n: string) => `+${n} % barre alliée la plus haute`,
       barreSoi: (n: string) => `+${n} % sa barre`,
       barreParRetrait: (n: string) => `+${n} % barre équipe par buff retiré`,
       barreJusqua: (max: number) => `jusqu'à +${max} % barre équipe`,

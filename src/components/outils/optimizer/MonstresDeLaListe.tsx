@@ -12,7 +12,7 @@ import MonsterAvatar from '../../MonsterAvatar';
 import IconeInterdite from '../../IconeInterdite';
 import { WHEEL_IMG } from '../../RuneWheel';
 import GameIcon from '../../GameIcon';
-import { useContext, type Dispatch, type ReactNode, type SetStateAction } from 'react';
+import { useContext, type Dispatch, type SetStateAction } from 'react';
 import { HauteurListeContext } from './bureau/hauteurListe';
 import { type EquipeOptimizer } from '../../../lib/optimizerMemberStorage';
 import { type UseOptimizerLists } from '../../../hooks/useOptimizerLists';
@@ -43,10 +43,9 @@ export interface MonstresDeLaListeProps {
   listHasValidated: boolean;
   setReleaseAllConfirm: Dispatch<SetStateAction<string | null>>;
   // Forme de bureau de la colonne « Monstre » (`bureau/ListeDeTravailBureau.tsx`),
-  // que le téléphone ne prend pas : la rangée qui ouvre la liste
-  // (« Rechercher un monstre… », le monstre actif), sans titre devant, pour
-  // laisser au champ toute la largeur (décision de l'utilisateur).
-  enTete?: ReactNode;
+  // que le téléphone ne prend pas : aucun titre ni carte autour de la liste ;
+  // « Rechercher un monstre… » est sous « Liste active » (`OptimizerListPicker`).
+  bureau?: boolean;
   // « Régler / Modifier le speed tune » sur une équipe : absent hors d'une
   // liste de siège (feat-speed-tune-depuis-optimizer.md).
   onSpeedTune?: (equipe: EquipeOptimizer) => void;
@@ -54,13 +53,13 @@ export interface MonstresDeLaListeProps {
   onEnregistrerEquipe?: (equipe: EquipeOptimizer) => void;
 }
 
-export default function MonstresDeLaListe({ activeList, activeMembers, setEquipeOuverte, lists, optimizer, exclusionData, artifacts, rapportZoneC, groupesMembres, runeById, artifactById, choisirMembreDeLaListe, membreChoisi, setReleaseConfirm, setReleaseArtifactsConfirm, setRemoveMemberConfirm, rappelAuras, listHasValidated, setReleaseAllConfirm, enTete, onSpeedTune, onEnregistrerEquipe }: MonstresDeLaListeProps) {
+export default function MonstresDeLaListe({ activeList, activeMembers, setEquipeOuverte, lists, optimizer, exclusionData, artifacts, rapportZoneC, groupesMembres, runeById, artifactById, choisirMembreDeLaListe, membreChoisi, setReleaseConfirm, setReleaseArtifactsConfirm, setRemoveMemberConfirm, rappelAuras, listHasValidated, setReleaseAllConfirm, bureau = false, onSpeedTune, onEnregistrerEquipe }: MonstresDeLaListeProps) {
   const textes = useTraduction();
   const jeu = textes.jeu;
   const o = textes.optimizer;
   const z = o.zoneC;
-  // Au téléphone, le titre nomme la liste et son compte ; au bureau
-  // (`enTete`), aucun titre : « Liste active » nomme la liste juste au-dessus.
+  // Au téléphone, le titre nomme la liste et son compte ; au bureau,
+  // aucun titre : « Liste active » nomme la liste juste au-dessus.
   const titre = (
     <>
       <p className="truncate text-[12px] font-semibold text-ink-dim">
@@ -69,20 +68,15 @@ export default function MonstresDeLaListe({ activeList, activeMembers, setEquipe
       {activeList && <span className="flex-none text-[11px] text-ink-dimmer">{activeMembers.length}</span>}
     </>
   );
-  // ⚠️ **Au bureau (`enTete`), pas de carte autour de la liste** : elle est
+  // ⚠️ **Au bureau, pas de carte autour de la liste** : elle est
   // une section du panneau de sa colonne (docs/02-app/optimizer/ecran/README.md,
   // « Panneaux et sections ») ; chaque monstre garde sa propre carte. Le
   // téléphone garde aussi la carte de la liste.
-  const bureau = enTete !== undefined;
   // Au bureau, la hauteur que « Monstre » laisse à la liste (`PageBureau`).
   const hauteurListe = useContext(HauteurListeContext);
   return (
     <div className={bureau ? 'relative' : 'rounded-lg border border-border-soft bg-panel2/60 p-2.5'}>
-      {enTete ? (
-        <div className="mb-1.5 flex items-center gap-2">{enTete}</div>
-      ) : (
-        <div className="mb-1.5 flex items-baseline justify-between gap-2">{titre}</div>
-      )}
+      {!bureau && <div className="mb-1.5 flex items-baseline justify-between gap-2">{titre}</div>}
 
       {/* Le rapport des critères se lit hors du flux, depuis une icône à place
           réservée au bout de la ligne d'annonce ; la liste garde la hauteur. */}
@@ -289,7 +283,7 @@ export default function MonstresDeLaListe({ activeList, activeMembers, setEquipe
           PageBureau.tsx) — deux régions liraient deux fois la même phrase.
           Au téléphone, il vit dans le dépliement de la zone C, ouvert au
           moment du clic. */}
-      {activeMembers.length > 0 && !enTete && (
+      {activeMembers.length > 0 && !bureau && (
         <p
           className={`mt-1 rounded-lg border border-warn bg-warn-soft px-2 py-1 text-xs font-semibold text-warn ${
             rappelAuras ? 'animate-[apparition_200ms_var(--ease-out)]' : 'invisible'
@@ -298,13 +292,13 @@ export default function MonstresDeLaListe({ activeList, activeMembers, setEquipe
           {o.auras.rappel}
         </p>
       )}
-      {/* Au bureau (`enTete`), le rappel sort du flux : aucune place n'est
+      {/* Au bureau, le rappel sort du flux : aucune place n'est
           réservée sous la liste, et il paraît en surimpression au bas de la
           carte (positionnée), DANS ses bords — la colonne des essentiels
           défile seule et rognerait un débordement. Fond `panel` plein : il
           reste lisible par-dessus les lignes. Sans événement de pointeur, il
           ne masque aucun bouton pendant ses 3 s. */}
-      {activeMembers.length > 0 && enTete && rappelAuras && (
+      {activeMembers.length > 0 && bureau && rappelAuras && (
         <p className="pointer-events-none absolute inset-x-2.5 bottom-2.5 z-10 animate-[apparition_200ms_var(--ease-out)] rounded-lg border border-warn bg-panel px-2 py-1 text-xs font-semibold text-warn">
           {o.auras.rappel}
         </p>

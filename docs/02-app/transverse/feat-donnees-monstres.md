@@ -62,6 +62,46 @@ RTA et Siège.
   vraisemblablement une moisson partielle). Sans lui, la PR est un diff JSON de
   milliers de lignes où personne ne voit qu'une collaboration est arrivée.
 
+### Index des compétences du bestiaire
+
+Les filtres de compétences du bestiaire (effets, dégâts proportionnels, zone,
+passif, effet sur critique) lisent **un seul fichier**,
+`public/data/competences-index.json`, et non les 3 000 fiches de
+`public/data/skills` (14 Mo). [index-competences.mjs](scripts/index-competences.mjs)
+le construit **sans réseau** à partir des fiches, après `fetch-skills`, dans
+`npm run fetch-data` comme dans le workflow mensuel.
+
+- ⚠️ **Ce que l'app retient, pas les champs bruts** :
+  - un sort **frappe** si l'app lui calcule des dégâts : actif avec un profil
+    de dégâts (`skillDamageProfile`, qui écarte soins et sorts sans attaque),
+    passif offensif (`monsterOffensivePassives`). Un soin proportionnel aux PV
+    (Synergy) n'est pas un dégât proportionnel aux PV ;
+  - ses **dégâts proportionnels** se lisent dans la formule retenue
+    (`formuleRetenueAvecOrigine`, qui prend le ratio de l'auxiliaire quand la
+    fiche est vide) : chaque grandeur `{…}` devient une clé
+    (`PROPORTION_DU_JETON`). ⚠️ **Soi-même ou la cible** : `{MAX HP}` et
+    `{Target MAX HP}` sont deux clés, jamais un seul « PV ». Deux jetons de même
+    sens partagent la leur (`{Living Ally %}`, `{Alive Allies %}` : les alliés
+    en vie) ;
+  - sa zone dans la portée retenue (`porteeRetenue`).
+- ⚠️ **Ne rien oublier** : le test échoue si une grandeur des formules
+  retenues n'a pas de clé — une régénération qui en apporte une nouvelle
+  demande sa clé, son rang (`ORDRE_PROPORTIONS`) et son libellé.
+- ⚠️ **SWARFARM contre la formule retenue** : le test compare, sort par sort,
+  les grandeurs retenues à celles que SWARFARM déclare (`scales_with`, celui
+  de l'auxiliaire quand la formule en vient) et échoue sur tout écart absent
+  de sa liste d'écarts connus (`ECARTS_CONNUS`, un par formule curée, avec sa
+  raison). Après un patch, un sort curé dont SWARFARM change la proportion
+  ressort donc de lui-même, au lieu de rester filtré sur l'ancienne version ;
+  un écart connu qui disparaît signale une curation peut-être devenue inutile.
+- Les effets sont ceux des compétences du monstre, pas de leurs auxiliaires :
+  ceux qu'affiche sa fiche.
+- Une ligne par effet et par monstre, pour une régénération lisible en revue ;
+  [index-competences.test.ts](tests/index-competences.test.ts) échoue si le
+  fichier ne suit plus les fiches.
+- Côté app, [indexCompetences.ts](src/lib/indexCompetences.ts) le charge **à la
+  demande** (une fois par session) et décode le profil d'un monstre.
+
 ### Option Fast Pace de l'Homunculus lumière
 
 La compétence *Fast Pace* (10243010) est fournie par l'API sans monstre associé.

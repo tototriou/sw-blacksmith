@@ -3,7 +3,7 @@ import { RotateCw, AlertTriangle, PackageCheck, Swords, Lock, Hammer, Gem, Chevr
 import { CraftLine, RuneDetail } from '../../types';
 import { formatRuneEffect, RUNE_EFFECT } from '../../lib/effects';
 import { useTraduction } from '../../hooks/useLangue';
-import { GemmeChoix, runePotential, RunePotential, runePlan } from '../../lib/runeOptim';
+import { GemmeChoix, PlafondsReserve, runePotential, RunePotential, runePlan } from '../../lib/runeOptim';
 import {
   PERIMETRES_UTILISES,
   PerimetreUtilise,
@@ -18,6 +18,7 @@ import {
   EtatReserve,
   etatsReserve,
   planEnReserve,
+  plafondsDeLaReserve,
   reserveDesGrades,
   scenarioDeLaReserve,
 } from '../../lib/crafts';
@@ -70,6 +71,9 @@ export interface OptimRow {
   rune: RuneDetail;
   pot: RunePotential;
   id: number;
+  // « Gain calculé avec ma réserve » : les tables bornées au sac qui ont donné `pot`,
+  // reprises par le plan pour qu'il chiffre la même chose. Absent = sans limite.
+  plafonds?: PlafondsReserve;
 }
 
 type SortMode = 'gainLegend' | 'gainHero' | 'effCur' | 'potHero' | 'potLegend';
@@ -112,6 +116,8 @@ interface ChoixCase {
   libelle: string;
   coche: boolean;
   basculer: () => void;
+  // Infobulle de la case (la vraie case est `sr-only` : elle vit sur l'enveloppe).
+  title?: string;
 }
 
 // FILTRE À CASES — un bouton qui allume le filtre, et des cases qui choisissent
@@ -145,6 +151,7 @@ function FiltreACases({
   libelleChoix,
   tous,
   choix,
+  option,
 }: {
   large: boolean;
   actif: boolean;
@@ -159,6 +166,9 @@ function FiltreACases({
   // choix sont nombreux et qu'on veut n'en garder qu'un.
   tous?: { coche: boolean; basculer: () => void };
   choix: ChoixCase[];
+  // Une case de RÉGLAGE après les choix, séparée d'un filet : elle ne choisit
+  // pas ce que le filtre garde, elle change ce qu'il calcule.
+  option?: ChoixCase;
 }) {
   const textes = useTraduction();
   const [ouvert, setOuvert] = useState(false);
@@ -186,6 +196,11 @@ function FiltreACases({
       {choix.map((c) => (
         <Case key={c.cle} checked={c.coche} disabled={grisees} onChange={c.basculer} libelle={c.libelle} />
       ))}
+      {option && (
+        <div className="mt-0.5 border-t border-border/40 pt-1.5" title={option.title}>
+          <Case checked={option.coche} disabled={grisees} onChange={option.basculer} libelle={option.libelle} />
+        </div>
+      )}
     </div>
   );
 
@@ -218,7 +233,7 @@ function FiltreACases({
             ouvert={visible}
             ancre={ancre}
             largeur={240}
-            hauteur={(choix.length + (tous ? 1 : 0)) * 26 + 32}
+            hauteur={(choix.length + (tous ? 1 : 0) + (option ? 1 : 0)) * 26 + 32 + (option ? 8 : 0)}
             rembourrage="md"
           >
             {cases(false)}
@@ -411,6 +426,12 @@ export default function RunesOptim({
     setPage(0);
   };
   const gradesCoches = GRADES_RESERVE.filter((g) => gradesReserve.has(g));
+  // « Gain calculé avec ma réserve » — case du flottant de « Faisable », décochée par défaut. Allumée,
+  // le potentiel, le gain et le plan sont calculés avec ce que le sac contient
+  // maintenant (`plafondsDeLaReserve`), et non plus au max du grade. ⚠️ Filtre
+  // allumé seulement, comme les grades : éteint, le calcul reste sans limite.
+  const [gainReserve, setGainReserve] = useStickyState('optim.gainReserve', false);
+  const calculReserve = verifie && gainReserve;
 
   // « Runes utilisées » — MÊME principe que « Faisable avec ma réserve » : un
   // filtre de plus, pas un onglet de plus. Un compte de 3 000 runes en fait
@@ -457,20 +478,23 @@ export default function RunesOptim({
 
   // Potentiel calculé une fois par import (linéaire, mémoïsé).
   //
-  // ⚠️ **La réserve n'entre pas dans le calcul** : potentiel, gemme et plan sont
-  // ceux d'un sac sans limite, filtre allumé ou non. Sous le filtre, seul
-  // `noDowngrade` change — on ne redescend jamais une meule déjà posée, une
-  // question de grade et pas de sac.
+  // ⚠️ **Par défaut, la réserve n'entre pas dans le calcul** : potentiel, gemme
+  // et plan sont ceux d'un sac sans limite, filtre allumé ou non. Sous le
+  // filtre, seul `noDowngrade` change — on ne redescend jamais une meule déjà
+  // posée, une question de grade et pas de sac. **« Gain calculé avec ma réserve »**
+  // est l'exception voulue : il borne les tables au sac (`plafonds`).
   const rows = useMemo(
     () =>
-      runes.map(
-        (rune, id): OptimRow => ({
+      runes.map((rune, id): OptimRow => {
+        const plafonds = calculReserve ? plafondsDeLaReserve(rune, stock) : undefined;
+        return {
           rune,
           id,
-          pot: runePotential(rune, withGem, metric, verifie, regemLibre, !regemLibre),
-        })
-      ),
-    [runes, withGem, metric, verifie, regemLibre]
+          plafonds,
+          pot: runePotential(rune, withGem, metric, verifie, regemLibre, !regemLibre, plafonds),
+        };
+      }),
+    [runes, withGem, metric, verifie, regemLibre, calculReserve, stock]
   );
 
   // Une rune est retenue dès qu'UNE ligne de son plan se pose avec la réserve,
@@ -481,7 +505,7 @@ export default function RunesOptim({
     const ok = new Set<number>();
     for (const r of rows) {
       const planDe = (choix?: GemmeChoix) =>
-        runePlan(r.rune, scenario, withGem, metric, true, regemLibre, !regemLibre, choix);
+        runePlan(r.rune, scenario, withGem, metric, true, regemLibre, !regemLibre, choix, r.plafonds);
       if (planEnReserve(planDe, r.rune, stock, metric).faisable) ok.add(r.id);
     }
     return ok;
@@ -545,7 +569,7 @@ export default function RunesOptim({
       convertirPalier(
         rows.map((r) => ({
           avant: potentielDuScenario(
-            runePotential(r.rune, withGem, avant, verifie, regemLibre, !regemLibre),
+            runePotential(r.rune, withGem, avant, verifie, regemLibre, !regemLibre, r.plafonds),
             scenario
           ),
           apres: potentielDuScenario(r.pot, scenario),
@@ -581,6 +605,19 @@ export default function RunesOptim({
     coche: gradesReserve.has(g),
     basculer: () => basculerGrade(g),
   }));
+  // « Gain calculé avec ma réserve » — sous les grades, dans le flottant de
+  // « Faisable » (choix du mainteneur). Inactive filtre éteint, comme les
+  // grades : elle borne le calcul au sac que le filtre a choisi.
+  const optionGainReserve: ChoixCase = {
+    cle: 'gainReserve',
+    libelle: o.gainReserve,
+    coche: gainReserve,
+    title: o.gainReserveAide,
+    basculer: () => {
+      setGainReserve((v) => !v);
+      setPage(0);
+    },
+  };
   // « Tous » en tête des marqueurs — jusqu'à neuf cases : n'en garder qu'une
   // se fait en décochant tout puis en cochant celle-là.
   const tousMarqueurs = choixMarqueurs.every((c) => !marqueursExclus.has(c.k));
@@ -692,7 +729,9 @@ export default function RunesOptim({
         libelle={o.faisable}
         libelleChoix={o.choisirGrades}
         choix={choixGrades}
+        option={optionGainReserve}
       />
+
 
       {/* ⚠️ Utile MÊME quand « Faisable » est éteint : le marquage vert/grisé
           des marteaux et des gemmes du plan lit la même réserve. Le bouton
@@ -904,7 +943,7 @@ export default function RunesOptim({
               </p>
               <p className="mt-2">
                 <span className="text-ink font-semibold">{o.faisable}</span> {o.aideFaisable}{' '}
-                <b className="text-ink">{o.aideFaisableGras}</b>{o.aideFaisableSuite} {o.aideGrades}{' '}
+                <b className="text-ink">{o.aideFaisableGras}</b>{o.aideFaisableSuite} {o.aideGrades} {o.aideGainReserve}{' '}
                 <span className="text-ink font-semibold">{o.sansImmemoriaux}</span> {o.aideSansImmemoriaux}
               </p>
               <p className="mt-2">
@@ -939,6 +978,7 @@ export default function RunesOptim({
           {verifie &&
             gradesCoches.length < GRADES_RESERVE.length &&
             ` (${gradesCoches.map((g) => nomGrade(textes.jeu, g)).join(', ') || o.resume.aucunGrade})`}
+          {calculReserve && o.resume.gainReserve}
           {verifie && sansImmemoriaux && o.resume.sansImmemoriaux}
           {filtreUtilisees && o.resume.utilisees}
           {filtreUtilisees &&
@@ -1133,6 +1173,7 @@ export const OptimTile = memo(function OptimTile({
           regemLibre={regemLibre}
           noDowngrade={noDowngrade}
           stock={stock}
+          plafonds={row.plafonds}
         />
         {onExclure && (
           <div className="mt-3 flex justify-end border-t border-border/40 pt-2">
@@ -1241,6 +1282,7 @@ export function OptimPlanBox({
   regemLibre = false,
   noDowngrade = false,
   stock = null,
+  plafonds,
 }: {
   rune: RuneDetail;
   scenario: 'hero' | 'legend';
@@ -1248,6 +1290,8 @@ export function OptimPlanBox({
   regemLibre?: boolean;
   noDowngrade?: boolean;
   stock?: CraftStock | null;
+  // « Gain calculé avec ma réserve » : le plan borné au sac, celui du chiffre de la tuile.
+  plafonds?: PlafondsReserve;
 }) {
   const textes = useTraduction();
   const jeu = textes.jeu;
@@ -1256,7 +1300,7 @@ export function OptimPlanBox({
   // Le plan affiché est CELUI du chiffre affiché : entier, réserve ou non. Le
   // marquage ci-dessous dit ce qui est en réserve.
   const planDe = (g?: GemmeChoix) =>
-    runePlan(rune, scenario, withGem, metric, noDowngrade, regemLibre, !regemLibre, g);
+    runePlan(rune, scenario, withGem, metric, noDowngrade, regemLibre, !regemLibre, g, plafonds);
   // ⚠️ **Plusieurs gemmes au même gain** (ATQ% et DEF% ont les mêmes tables) :
   // le joueur choisit celle qui va avec sa rune. Par défaut, celle qui est en
   // réserve (`planEnReserve`, la même règle que le filtre), sinon la première.

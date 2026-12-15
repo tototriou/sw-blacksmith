@@ -101,6 +101,7 @@ aide tout autant à passer devant lui. D'où `EffetSort`
 | `atbTous` | Ajoute des points de barre aux **deux camps**, lanceur compris |
 | `atbEquipe` | +% de barre à **tout son camp**, lui compris |
 | `atbAllie` | +% de barre à **UN** allié : celui dont la barre est la plus basse, ou à chacun des alliés désignés (`ciblesAllie`) |
+| `cibleDuJeu` | l'allié que **le jeu** choisit pour ce sort : la barre la plus basse (`barreBasse`) ou la plus haute (`barreHaute`) ; une cible désignée ne compte alors pas |
 | `atbSoi` | +% sur **sa** barre |
 | `atbEnnemi` / `atbEnnemiTous` | −% de barre à l'adverse (le plus avancé), ou à tous |
 | `buffEquipe` / `buffSoi` | +30 % de vitesse, à partir du tick **suivant** ; `buffEquipeSansSoi` exclut le lanceur |
@@ -128,12 +129,74 @@ aide tout autant à passer devant lui. D'où `EffetSort`
   Même règle pour le buff de vitesse et pour le **comptage des buffs d'équipe**
   (`buffsEquipe`, qui nourrit l'estimation des passifs à cumuls) : un effet
   **bénéfique** de zone va sur les alliés, que le lanceur en profite ou non.
+- ⚠️ **« Ni `aoe` ni `surSoi` » ment parfois** : SWARFARM range ainsi des gains
+  de barre que la prose ne donne **pas** à un allié. Le sort portait alors un
+  « sur : … », et l'analyse le lançait d'office pour donner à l'allié le plus en
+  retard une barre que le jeu ne lui donne pas (jusqu'à +100 % pour *Delicate
+  Whip*). `ATB_ALLIE_A_TORT_CONNUS` ([speedTuneKit.ts](src/lib/speedTuneKit.ts))
+  les rattrape **par identifiant de compétence** — une table d'exceptions aux
+  données, pas une liste blanche : la règle reste les drapeaux — après lecture
+  de la prose de toutes les compétences rangées « sur un allié » :
+
+  | Compétence | Monstres | La prose dit | Lu |
+  |---|---|---|---|
+  | *Aura of Dawn* (9707) | Brandia | « **your** Attack Bar increases by 10% per harmful effect granted on the enemy » | `atbSoi` 10 |
+  | *Thunder Smash* (2703) | Anduril | « On Critical Hit, this attack will increase **your** Attack Bar by 30% » | `atbSoi` 30 |
+  | *Shatter* (9016) | Craka | « **Your** Attack Bar will increase by 15% each when the attack lands as a Critical Hit » | `atbSoi` 15 |
+  | *Wise Owl Soul* (15414, 15434) | Ella | « increases **your and the target's** Attack Bar by 50% each » | `atbAllie` 50 **et** `atbSoi` 50 |
+  | *Delicate Whip* (6911) | Su | « increases **your** Attack Bar by the proportion of the enemy's HP lost by this attack » | rien |
+  | *Jet Attack* (15912) | Claire | « increases your Attack Bar by 50% and additionally increases **your** Attack Bar by up to 50% in proportion to the enemy's HP lost » | `atbSoi` 50, pas le surplus |
+  | *Elite Ambusher* (17306, 17309) | Bayek (eau, lumière) | « **Your** Attack Bar increases by the enemy's Attack Bar decreased » | rien pour son camp |
+  | *Lightning Flash* (12714) | Bailey | « **Chakram Dancer's** Attack Bar will increase by 20% each … while they attack together » | `atbSoi` 10, rien pour un allié |
+
+  Trois cas. La barre est celle du **lanceur**, et la fiche des autres éléments
+  de la famille le marque bien (`surSoi`) : le sort compte alors **comme eux**
+  (*Aura of Dawn* d'Elenoa, *Shatter* des autres Hell Lady, les quatre autres
+  *Smash* des Inferno). Le lanceur reçoit **en plus** de l'allié visé (*Wise Owl
+  Soul*, dont la fiche n'a qu'un effet). Ou il n'y a **rien à compter** : la
+  valeur dépend du combat (PV perdus, barre retirée à l'adverse — zéro, comme
+  tout gain qui attend quelque chose de l'adverse), ou l'allié n'est pas au
+  choix (*Lightning Flash*).
+  ⚠️ *Concentrated Attack* (Moria : « the ally's Attack Bar will be recovered by
+  30% », l'allié qui attaque avec elle) n'est **pas** dans la table : la prose
+  ne dit pas qui le jeu fait attaquer, la cible reste à désigner
+  ([question ouverte](../../05-feuille-de-route/questions-ouvertes.md)).
+  Un test balaie le corpus et échoue si un sort lu « sur un allié » n'a aucune
+  phrase de remplissage qui parle d'un allié ou d'une cible, ou si « your and
+  the target's » ne donne rien au lanceur (`testSpeedTuneAllieATort`) : un
+  **signal** pour lire la prose à la main, pas une règle de calcul.
 - ⚠️ **La cible se DÉSIGNE** (`ciblesAllie`) quand le sort laisse viser — « increases
   the Attack Bar of **the target ally** », le S3 de Sapsaree. La barre la plus
   basse n'est qu'un **défaut raisonnable**, pas une règle du jeu : l'ordre des
   sorts porte donc un « sur : … » à côté du sort, listant les alliés du lanceur.
   Il s'affiche dès que le sort porte `atbAllie` **ou** `buffAllie` : un sort qui
   ne fait que buffer vise lui aussi.
+- ⚠️ **Sauf quand le JEU choisit l'allié** (`cibleDuJeu`). *Breeze* dit « the
+  ally with the **lowest** Attack Bar » : le joueur ne vise pas, et laisser
+  désigner une cible faisait calculer un tour que le jeu ne joue pas. Pour un
+  tel sort, il n'y a pas de « sur : … » (`cibleADesigner`), une cible désignée
+  avant (écran, équipe enregistrée, plan, bot) est ignorée par la simulation, et
+  le libellé du sort dit qui le reçoit (« +15 % barre alliée la plus basse »).
+  Les drapeaux SWARFARM sont ceux d'un sort que l'on vise et la note libre de
+  l'effet n'est pas remplie partout : la liste est **curée par identifiant**
+  (`CIBLE_DU_JEU_CONNUES` de [speedTuneKit.ts](src/lib/speedTuneKit.ts)), après
+  lecture de la prose de toutes les compétences rangées « sur un allié » :
+
+  | Compétence | Monstres | Le jeu choisit |
+  |---|---|---|
+  | *Breeze* (11801 à 11805) | Remy, Racuni, Raviti, Dova, Kroa | la barre la plus **basse** |
+  | *Tactical Bomb* (17211) | Ezio | la barre la plus **haute** |
+  | *Launch Order* (17711) | Lionel | la barre la plus **haute** |
+
+  ⚠️ **Le lanceur est hors du compte, sauf s'il est seul dans son camp** : il
+  reçoit alors son propre sort. C'est une règle du jeu donnée par l'utilisateur
+  (2026-12-11), pas un relevé chiffré.
+  ⚠️ **Un sort dont le jeu choisit la cible selon les PV reste à désigner**
+  (*Attack!* de Chichi and Friends : « the ally with the lowest HP ratio » ;
+  *Judgment Storm*) : qui a le moins de PV dépend du combat, l'app ne le sait
+  pas. Un test balaie le corpus et échoue si une compétence rangée « sur un
+  allié » porte l'une des deux phrases sans être dans la table
+  (`testSpeedTuneCibleDuJeu`).
 - ⚠️ **UNE cible pour le sort, pas une par effet.** `atbAllie` et `buffAllie`
   sortent du même sort : ils sont résolus **une seule fois**, ensemble. Les
   résoudre séparément aurait rempli la barre de l'un et buffé l'autre.
@@ -164,7 +227,8 @@ aide tout autant à passer devant lui. D'où `EffetSort`
 - ⚠️ **Mais jamais PAR DÉFAUT** : sa barre vient de retomber à 0, il serait
   systématiquement « celui qui l'a la plus basse » et se rendrait à lui-même un
   boost dont personne ne compte. Se viser soi-même est un **geste**, pas le
-  défaut.
+  défaut. (Un sort dont le jeu choisit la cible suit sa propre règle : voir
+  « Sauf quand le JEU choisit l'allié ».)
 - ⚠️ **Un retrait de barre adverse ordinaire et un ralenti ne sont pas appliqués
   automatiquement** — voir « Ce qu'on retire à l'adverse » ci-dessous. Le moteur
   sait les jouer (`atbEnnemi`, `ralenti`, sur l'adverse le plus AVANCÉ, celui

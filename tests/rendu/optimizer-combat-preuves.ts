@@ -143,15 +143,22 @@ export async function preuvesLigneListe(b: Banc): Promise<[boolean, string][]> {
   const liste = boutonListeActive();
   const libelle = (texte: string) => [...document.querySelectorAll<HTMLParagraphElement>('p')].find(e => visible(e) && e.textContent === texte)!;
   const r = (e: Element) => e.getBoundingClientRect();
-  const memeLigne = (a: Element, c: Element) => Math.abs(r(a).top - r(c).top) < 1 && Math.abs(r(a).bottom - r(c).bottom) < 1;
   verifier(!!liste && liste.textContent === 'Alpha - Sans contenu' && ![...document.querySelectorAll('[aria-label="Contenu de la liste"]')].some(visible),
     'liste active : Nom - Sans contenu et aucun sélecteur de contenu sur la page');
   verifier(r(libelle('Liste active')).bottom <= r(liste).top, 'liste active : libellé au-dessus');
-  const importer = [...document.querySelectorAll<HTMLButtonElement>('button')].find(e => visible(e) && e.textContent?.trim() === 'Importer une équipe')!;
+  const importer = [...document.querySelectorAll<HTMLButtonElement>('button')].find(e => visible(e) && e.textContent?.trim() === 'Importer une équipe ou un monstre avec ses runes')!;
+  const recherche = [...document.querySelectorAll<HTMLInputElement>('input[placeholder="Rechercher un monstre…"]')].find(visible)!;
   verifier(telephone ? r(importer).bottom <= r(libelle('Liste active')).top || r(importer).top >= r(liste).bottom
-    : memeLigne(importer, liste) && r(liste).right <= r(importer).left,
-    telephone ? 'téléphone : « Importer une équipe » reste hors de la ligne des menus'
-      : `bureau : « Importer une équipe » au bout de la même ligne, même hauteur — ${JSON.stringify([r(importer).top, r(importer).height])}`);
+    : Math.abs(r(importer).top - r(liste).top) < 1 && r(liste).right <= r(importer).left,
+    telephone ? 'téléphone : l’import reste hors de la ligne des menus'
+      : `bureau : l’import au bout de la ligne de la liste, aligné sur son haut — ${JSON.stringify([r(importer).top, r(importer).height])}`);
+  if (!telephone) {
+    const champ = recherche.closest('div')!;
+    verifier(r(recherche).top >= r(liste).bottom && Math.abs(r(champ).right - r(liste).right) < 1.5 && r(champ).right <= r(importer).left,
+      `bureau : la recherche sous la liste, à sa largeur, à gauche de l’import — ${JSON.stringify([r(champ).right, r(liste).right])}`);
+    verifier(Math.abs(r(importer).bottom - r(champ).bottom) < 1.5 && r(importer).height > r(liste).height,
+      `bureau : l’import tient la hauteur de la liste et de la recherche — ${JSON.stringify([r(importer).bottom, r(champ).bottom])}`);
+  }
   verifier(document.documentElement.scrollWidth <= window.innerWidth, 'ligne contenue dans la largeur, sans défilement horizontal');
   return preuves;
 }

@@ -125,12 +125,12 @@ export function couleurDeGuilde(g: GuildeSiege, rang = 0, mienne: number | null 
 // suit sa propre table, une par carte.
 //  - saison : la carte du jeu comparée à l'état des bases au même instant
 //    (minuteries, propriétaires, défenses tombées, tours 4★, bases interdites),
-//    et à ce que la prise d'une tour a ouvert à l'attaque. ⚠️ Le premier
-//    territoire y porte 3 et 1 là où les autres portent 1 et 3 (rangs 1 et 3).
+//    et à ce que la prise d'une tour a ouvert à l'attaque. ⚠️ Le territoire
+//    JAUNE (à droite de l'écran) porte 3 et 1 là où les autres portent 1 et 3
+//    (rangs 1 et 3) : l'échange suit le côté de l'écran, pas la place de la
+//    guilde (relevé sur deux sièges, ma guilde en place 3 puis en place 2).
 //    Déduit : le rang 9, dernier numéro restant (2) ; ce qui n'est lu que dans
-//    un territoire, par les mêmes chemins dans les autres. SUPPOSÉ : que
-//    l'échange suive le territoire, pas le côté droit de l'écran (un seul siège
-//    de saison relevé, ma guilde en place 3).
+//    un territoire, par les mêmes chemins dans les autres.
 //  - tournoi : le journal des combats comparé aux bases relevées (cinq rangs), et
 //    l'ordre des tours d'un siège de tournoi publié, base après base, dans les deux
 //    territoires : les douze rangs, les cinq premiers confirmés.
@@ -139,14 +139,15 @@ const NUMERO_PAR_RANG: Record<CarteSiege, Partial<Record<number, number>>> = {
   saison: { 1: 1, 2: 9, 3: 3, 4: 4, 5: 5, 6: 6, 7: 8, 8: 7, 9: 2, 10: 10, 11: 12, 12: 11 },
   tournoi: { 1: 1, 2: 2, 3: 3, 4: 4, 5: 6, 6: 7, 7: 8, 8: 5, 9: 9, 10: 11, 11: 12, 12: 10 },
 };
-const ECHANGE_SAISON_BLOC_1: Partial<Record<number, number>> = { 1: 3, 3: 1 };
-export function tourDeBase(base: number, carte: CarteSiege | null): { position: number; numero: number | 'QG' | null } | null {
+const ECHANGE_SAISON_JAUNE: Partial<Record<number, number>> = { 1: 3, 3: 1 };
+// `mienne` : ma place dans le siège, qui dit quel territoire est le jaune.
+export function tourDeBase(base: number, carte: CarteSiege | null, mienne: number | null): { position: number; numero: number | 'QG' | null } | null {
   if (!Number.isInteger(base) || base < 1) return null;
   const position = Math.floor((base - 1) / BASES_PAR_GUILDE) + 1;
   const rang = (base - 1) % BASES_PAR_GUILDE;
   if (rang === 0) return { position, numero: 'QG' };
   if (carte === null) return { position, numero: null };
-  const echange = carte === 'saison' && position === 1 ? ECHANGE_SAISON_BLOC_1[rang] : undefined;
+  const echange = carte === 'saison' && couleurDeLaPlace(position, mienne, carte) === 'jaune' ? ECHANGE_SAISON_JAUNE[rang] : undefined;
   return { position, numero: echange ?? NUMERO_PAR_RANG[carte][rang] ?? null };
 }
 // La couleur d'un territoire (le bloc de bases d'une place), vue depuis ma

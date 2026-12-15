@@ -96,13 +96,16 @@ export function hypothesesVit(zone: Image | null, lu: NombreLu | null, gabarits:
 
 // `null` : les trois cartes des attaquants ne sont pas dans l'image.
 // `options.vitFacultative` : trois portraits sans VIT suffisent (l'app, pour
-// un counter ; jamais le bot — voir cartes.ts).
+// un counter ; le bot en second recours, pour une capture sans VIT — voir
+// cartes.ts).
 export function lireEcranPreparation(img: Image, banque: Banque, gabarits: Gabarits, options: OptionsCartes = {}): LectureEcran | null {
   const cartes = trouverCartesAToutesEchelles(img, options);
   if (!cartes) return null;
   const monstre = (rect: Rect): MonstreLu => ({ rect, portrait: banque.reconnaitre(variantes(img, rect)) });
-  const attaquant = (rect: Rect): AttaquantLu => {
-    const zone = zoneVitesse(img, rect);
+  // La VIT se lit dans le cadre qui porte son nombre (`cartes.vit`), le
+  // portrait sur le contour de la carte.
+  const attaquant = (rect: Rect, k: number): AttaquantLu => {
+    const zone = zoneVitesse(img, cartes.vit[k]);
     const lu = zone ? lireNombre(zone, gabarits) : null;
     const vitesse = plausible(lu);
     return { ...monstre(rect), vitesse, hypotheses: vitesse ? [vitesse.valeur] : hypothesesVit(zone, lu, gabarits) };

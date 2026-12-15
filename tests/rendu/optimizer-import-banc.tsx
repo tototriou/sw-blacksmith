@@ -101,13 +101,13 @@ export async function scenarioDisponibiliteMemoisee(): Promise<[boolean, string]
     // La fenêtre lit les sources sans rien proposer : un producteur ne tourne
     // qu'au geste d'import.
     preuves.push([appels.size === 0, 'rendu sans changement des sources, fenêtre fermée : aucun producteur appelé']);
-    await geste(() => bouton('Importer une équipe').click());
+    await geste(() => bouton('Importer une équipe ou un monstre avec ses runes').click());
     await geste(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
     preuves.push([appels.size === 0, 'ouverture et fermeture de la fenêtre : aucun producteur appelé']);
     await geste(() => changerSources({ ...data, rtaEntries: {} }));
     preuves.push([appels.size === 0, 'sources modifiées : aucun producteur appelé avant un import']);
     await changerDisponibiliteImport(false);
-    preuves.push([appels.size === 0 && bouton('Importer une équipe').disabled, 'nouvelles sources vides : bouton désactivé, sans producteur appelé']);
+    preuves.push([appels.size === 0 && bouton('Importer une équipe ou un monstre avec ses runes').disabled, 'nouvelles sources vides : bouton désactivé, sans producteur appelé']);
     return preuves;
   } finally { noms.forEach((nom, i) => Object.defineProperty(importsEquipes, nom, descripteurs[i])); }
 }
@@ -149,7 +149,7 @@ export async function scenario(nom: string): Promise<[boolean, string][]> {
     verifier(listes.activeListId === 'a' && photographierExistant(listes, idsAvant) === avant, 'refus : liste active et toutes les données intactes');
     verifier(photographierAffichage() === affichageAvant && etat.search.result === resultatAvant,
       'refus : sélection, propriétaire après réconciliation, critères et tous les résultats conservés');
-    await geste(() => bouton('Importer une équipe').click());
+    await geste(() => bouton('Importer une équipe ou un monstre avec ses runes').click());
     await geste(() => caseBloc('Défenses de siège')!.click());
     await geste(() => bouton('Nouvelle liste').click());
     verifier([...document.querySelectorAll('[aria-label="Rapport d’import"]')].some(e => visible(e)
@@ -256,21 +256,22 @@ globalThis.Worker = ClassementVideTest as unknown as typeof Worker;
     await geste(() => etat.importerEquipe(importerDefensesSiegeOptimizer));
     verifier(listes.lists[listes.lists.length - 1]?.name === 'Défenses de siège (2)' && listes.lists.length === 3, 'second import : nouvelle liste au nom suffixé');
   } else {
-    const ancre = bouton('Importer une équipe');
+    const ancre = bouton('Importer une équipe ou un monstre avec ses runes');
     const recherche = [...document.querySelectorAll<HTMLInputElement>('input[placeholder="Rechercher un monstre…"]')].find(visible)!;
-    // Bureau : la liste de travail ouvre les essentiels — « Liste active » et
-    // l'import en tête, puis la carte de la liste, dont la rangée du titre
-    // porte la recherche seule, sur toute la largeur : le monstre choisi n'est
-    // plus affiché à côté (décision de l'utilisateur). Téléphone : le monstre
-    // choisi entre sa recherche et les contrôles de liste.
+    // Bureau : la liste de travail ouvre les essentiels — « Liste active », la
+    // recherche dessous à sa largeur, l'import à leur droite sur les deux
+    // rangées ; le monstre choisi n'est plus affiché à côté (décision de
+    // l'utilisateur). Téléphone : le monstre choisi entre sa recherche et les
+    // contrôles de liste.
     const auBureau = innerWidth >= 1024;
     const surLaRangee = (e: Element) => position(e).y >= position(recherche).y
       && position(e).y + position(e).height <= position(recherche).y + position(recherche).height;
     const choisi = [...document.querySelectorAll('span')].find(e => visible(e) && e.textContent === 'Monstre 1' && (auBureau
       ? surLaRangee(e)
       : position(e).y >= position(recherche).y + position(recherche).height && position(e).y + position(e).height <= position(ancre).y));
-    verifier(auBureau ? !choisi && position(recherche).y >= position(ancre).y + position(ancre).height : !!choisi,
-      auBureau ? 'bureau : la recherche seule sur la rangée du titre de la liste, sous l’import, sans le monstre choisi à côté'
+    verifier(auBureau ? !choisi && position(recherche).x + position(recherche).width <= position(ancre).x
+      && Math.abs(position(recherche).y + position(recherche).height - (position(ancre).y + position(ancre).height)) < 1.5 : !!choisi,
+      auBureau ? 'bureau : la recherche à gauche de l’import, alignée sur son bas, sans le monstre choisi à côté'
         : 'le monstre choisi reste entre sa recherche et les contrôles de liste, sans bouton intercalé');
     const pliListe = bouton('Gérer mes listes');
     if (pliListe) await geste(() => pliListe.click());
@@ -278,9 +279,11 @@ globalThis.Worker = ClassementVideTest as unknown as typeof Worker;
     // Bureau : au bout de la ligne des menus ; téléphone : au-dessus de « Gérer mes listes ».
     verifier(pliListe ? position(ancre).y + position(ancre).height <= position(pliListe).y
       && position(pliListe).y + position(pliListe).height <= position(selecteurListe).y && position(selecteurListe).x === position(ancre).x
-      : position(selecteurListe).y === position(ancre).y && position(selecteurListe).height === position(ancre).height
-        && position(ancre).x > position(selecteurListe).x + position(selecteurListe).width,
-    pliListe ? 'téléphone : import au-dessus de « Gérer mes listes », puis les menus de liste' : 'bureau : import au bout de la ligne de la liste active, à sa hauteur');
+      : position(selecteurListe).y === position(ancre).y && position(ancre).height > position(selecteurListe).height
+        && position(ancre).x > position(selecteurListe).x + position(selecteurListe).width
+        && Math.abs(position(selecteurListe).width - position(recherche).width) < 1.5,
+    pliListe ? 'téléphone : import au-dessus de « Gérer mes listes », puis les menus de liste'
+      : 'bureau : import au bout de la ligne de la liste active, aligné sur son haut et plus haut qu’elle ; la recherche à la largeur de la liste');
     if (pliListe) await geste(() => pliListe.click());
     const avantDeselection = JSON.stringify(position(ancre));
     await geste(() => { etat.setSelectedId(null); etat.setSourceSelector(null); });

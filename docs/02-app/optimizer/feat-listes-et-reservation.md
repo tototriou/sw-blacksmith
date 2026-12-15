@@ -199,7 +199,7 @@ jeu, n'ont RIEN à voir l'un avec l'autre.
   par exemplaire (`exclusionSelectorKey`, Box = `box:<unitKey>`), deux
   exemplaires peuvent donc entrer dans la même liste. Chaque choix de
   l'espèce dans la recherche ajoute le **premier exemplaire absent de la
-  liste**, la Box d'abord, dans l'ordre de la zone D, et l'affiche
+  liste**, la Box d'abord, dans l'ordre du compte, et l'affiche
   (résultats affichés effacés, critères gardés, aucun rappel des auras
   externes — voir [ecran/recherche-du-monstre.md](ecran/recherche-du-monstre.md)) ;
   un choix, un exemplaire. Un membre venu d'un import (un deck de siège,
@@ -287,11 +287,12 @@ jeu, n'ont RIEN à voir l'un avec l'autre.
   monstre dans la MÊME liste exempte automatiquement SES PROPRES runes déjà
   validées (sans quoi la recherche se trouverait bloquée par ses propres
   runes réservées) ; les runes validées des AUTRES monstres de cette liste
-  restent, elles, indisponibles. ⚠️ **Le build validé se signale dans la
-  fiche** : dans la vue « Build validé », un bandeau (« Build validé
-  affiché — pas l'équipement réellement porté ») dit que ce qui est montré
-  n'est pas équipé en jeu, juste réservé. ⚠️ **La vue « Build actuel »
-  montre l'équipement RÉEL, sans quitter la liste** — sans elle, on ne
+  restent, elles, indisponibles. ⚠️ **Le build validé se signale par la
+  vue pressée** : la puce « Build validé » d'« Exemplaire » dit, seule, que
+  ce qui est montré n'est pas équipé en jeu, juste réservé (décision de
+  l'utilisateur : aucun texte au-dessus de la fiche ne le répète).
+  ⚠️ **La vue « Build d'origine » montre l'équipement RÉEL, sans quitter la
+  liste** — sans elle, on ne
   verrait plus le runage réellement porté tant qu'on est dans la liste ;
   elle ne change ni l'exemplaire ni ce qui est optimisé (voir
   [ecran/equipement-actuel.md](ecran/equipement-actuel.md)). Revenir sur ce
@@ -313,8 +314,8 @@ jeu, n'ont RIEN à voir l'un avec l'autre.
   boutons, donc sans rien déplacer de ce qui précède.
   - ⚠️ **La référence est la fiche affichée**, ce qui couvre tous les cas
     *sans les distinguer* : le build validé dans la vue « Build validé »,
-    l'équipement réel dans la vue « Build actuel », l'exemplaire regardé en
-    aperçu ([ecran/equipement-actuel.md](ecran/equipement-actuel.md)).
+    l'équipement réel dans la vue « Build d'origine »
+    ([ecran/equipement-actuel.md](ecran/equipement-actuel.md)).
     L'équipement affiché se résout une fois, pour la fiche ; la
     comparaison le reçoit, elle ne refait pas cette résolution.
   - Un seul build comparé à la fois : ils partagent la même référence, deux

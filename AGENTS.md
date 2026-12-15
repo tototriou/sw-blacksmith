@@ -147,7 +147,7 @@ npm run bureau:preuve          # la vérification de l'application de bureau
 | `src/hooks/useMonsters.ts`, `src/components/CreateMonster.tsx`, `src/components/MonsterAvatar.tsx`, `public/data/` | [transverse/feat-donnees-monstres.md](docs/02-app/transverse/feat-donnees-monstres.md) |
 | `src/hooks/useComboboxNav.ts`, une barre de recherche à suggestions | [transverse/feat-recherche-clavier.md](docs/02-app/transverse/feat-recherche-clavier.md) |
 | `src/i18n/`, `src/hooks/useLangue.ts`, `scripts/lib/regleTexteEnDur.mjs`, un texte affiché | [transverse/feat-langues.md](docs/02-app/transverse/feat-langues.md) |
-| `src/pages/BestiaryPage.tsx`, `src/components/MonsterGrid.tsx`, `src/components/FilterBar.tsx` | [bestiaire/](docs/02-app/bestiaire/README.md) |
+| `src/pages/BestiaryPage.tsx`, `src/components/MonsterGrid.tsx`, `src/components/MonsterCard.tsx`, `src/components/FilterBar.tsx`, `src/components/FiltresAvances.tsx`, `src/lib/filtresBestiaire.ts` | [bestiaire/](docs/02-app/bestiaire/README.md) |
 | `src/pages/MechanicsPage.tsx` | [mecaniques/](docs/02-app/mecaniques/README.md) |
 | `api/`, `vercel.json`, `scripts/construire-api.mjs` | [service-discord.md](docs/02-app/siege/feat-recommandations/service-discord.md) |
 | `api/interactions.mjs`, `src/lib/capture/`, `api/_source/capture/`, `api/_source/speedtune/`, `scripts/construire-banque-portraits.*`, `scripts/construire-gabarits-chiffres.*`, `scripts/enregistrer-commande-speedtune.mjs`, `scripts/televerser-emojis-monstres.mjs` | [feat-discord-capture.md](docs/02-app/speed-tuning/feat-discord-capture.md) |

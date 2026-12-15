@@ -9,7 +9,7 @@ import type { AccountView } from '../../src/App';
 import type { Monster } from '../../src/types';
 import { egal, faussLocalStorage, monstersJson, ok, titre } from '../outils';
 import { runesUtiliseesVides } from '../../src/lib/importAccount';
-import { auTelephone, boutons, rendre, texteVisible, valeurs } from './outils-rendu';
+import { auTelephone, boutons, fichesOuvertes, rendre, texteVisible, valeurs } from './outils-rendu';
 import { ARTEFACTS, BOX } from './compte.test';
 import { RUNES } from './runes.test';
 
@@ -54,7 +54,8 @@ export function testRenduTelephoneMonstres() {
   ok(t.includes('Filtrer ma box Élément Feu Eau Vent Lumière Ténèbres Nat 5★ 4★ 3★ 2★ Doublons 2A'), 'ses filtres : élément, Nat, Doublons, 2A');
   ok(valeurs(html, 'placeholder').includes('Rechercher un monstre…'), 'la recherche reste sur la page');
   ok(boutons(html).some((x) => x.texte === 'Sortie' && x.presse === true), 'le tri reste sur la page');
-  ok(t.endsWith('Velajuel Galleon Chasun Lushen Belladeon Veromos'), 'la box, dans l\'ordre « Sortie »');
+  egal(fichesOuvertes(html), ['Velajuel', 'Veromos', 'Galleon', 'Chasun', 'Lushen', 'Belladeon'], 'la box en sections, dans l\'ordre « Sortie »');
+  ok(t.endsWith('Le reste 1 monstre'), 'la dernière section, et son compte');
 }
 
 export function testRenduTelephoneArtefacts() {
@@ -98,7 +99,7 @@ export function testRenduTelephoneRunes() {
   // La v1.14.0 ajoute « Autoriser un regemme
   // différent » juste après le palier ; « Marqueurs » ne s'affiche que si le
   // compte en porte, ce qui n'est pas le cas de ces données.
-  ok(to.includes('Options d\'optimisation Palier % Autoriser un regemme différent Runes') && to.includes('Faisable avec ma réserve Héroïque (0) Légendaire (0) Sans les immémoriaux Runes utilisées'), 'Optimisation : palier, antiques, options — les grades de « Faisable » sous son bouton');
+  ok(to.includes('Options d\'optimisation Palier % Autoriser un regemme différent Runes') && to.includes('Faisable avec ma réserve Héroïque (0) Légendaire (0) Gain calculé avec ma réserve Sans les immémoriaux Runes utilisées'), 'Optimisation : palier, antiques, options — les grades de « Faisable » sous son bouton, puis, sous un filet, la case « Gain calculé avec ma réserve »');
   ok(to.includes('Gemme + meule Meule seule Sets'), 'Optimisation : le mode du potentiel en tête de la page, avant les filtres');
 
   const comparaison = texteVisible(rendreRunes('comparaison', true));

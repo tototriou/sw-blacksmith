@@ -107,6 +107,11 @@ Les scripts d'installation des dépendances sont approuvés un par un dans la cl
 l'avertissement de `npm ci` revient : relire le script, puis
 `npm install-scripts approve <paquet>` (jamais avec `--dry-run`, qui écrit quand même le fichier).
 
+Toute dépendance qu'un fichier du dépôt importe est déclarée dans `package.json`, même quand une
+autre l'apporte : `esbuild`, installé par Vite, l'est aussi dans les `devDependencies`, parce que
+des scripts et des tests l'importent. Pourquoi npm et non pnpm :
+[npm-plutot-que-pnpm.md](../04-decisions/adr/npm-plutot-que-pnpm.md).
+
 Avant d'ouvrir une pull request : `npx tsc --noEmit` (TypeScript strict), `npm run lint` (une
 erreur bloque, un avertissement s'affiche), `npm test` (calculs, intégration, rendu, outillage) et
 `npm run build`. À chaque commit, les hooks refusent une erreur ESLint dans le code indexé et un
@@ -151,6 +156,13 @@ Source de vérité du rendu : [03-developpeur/interface/](../03-developpeur/inte
 - `scripts/fetch-monsters.mjs`, `scripts/fetch-skills.mjs`, `scripts/link-collabs.mjs` —
   régénèrent les données depuis SWARFARM ; `.github/workflows/update-data.yml` les rafraîchit
   chaque mois.
+- `scripts/index-competences.mjs` — l'index des compétences du bestiaire
+  (`public/data/competences-index.json`), construit sans réseau à partir des fiches de
+  `public/data/skills`, avec la formule et la portée que retient `src/lib/damage.ts` ; lancé par
+  `npm run fetch-data` et par le workflow des données. Module : `scripts/lib/indexCompetences.ts` ;
+  lecture côté app : `src/lib/indexCompetences.ts` ; `tests/index-competences.test.ts` échoue si
+  le fichier ne suit plus les fiches, ou si une formule retenue s'écarte de `scales_with` hors
+  des écarts connus.
 - `scripts/inventaire-competences.mjs` — inventaire des compétences du corpus, lu comme l'app le
   lit (formule et portée retenues par `src/lib/damage.ts`, statut de calcul), avec la prose
   complète et des signaux de doute ; filtres et sortie `--json` : `--aide`. Module :
