@@ -18,6 +18,7 @@ export const RELEASES_EN: Release[] = [
       { kind: 'feat', scope: 'Bestiary', text: 'Advanced settings: “Playable only” and “Awakened forms” move there, with filters by leader skill, base stats, skill effects and skill details (damage proportional to MAX HP, to the target’s…, AoE, passive, effect on critical hit).' },
       { kind: 'fix', scope: 'Siege', text: 'Statistics: a captured yellow tower shows in its place on the map, whatever my guild’s position.' },
       { kind: 'feat', scope: 'Optimizer', text: '“Copy” simplified: “Original build” or “Validated build”; a monster is imported with its runes.' },
+      { kind: 'feat', scope: 'Optimizer', text: 'Desktop app: “Exhaustive” depth, from Extreme up, step by step, until a search with no heuristic elimination; a step cut by the build cap gives way to the last complete one.' },
       { kind: 'fix', scope: 'Speed tuning', text: '/speedtune and “Add a counter” recognize monsters better on a phone screenshot.' },
       { kind: 'fix', scope: 'Speed tuning', text: 'A skill whose target the game picks (Kroa’s Breeze) no longer asks you to choose it.' },
       { kind: 'fix', scope: 'Speed tuning', text: 'Su, Claire, Bayek, Brandia, Anduril, Craka and Bailey no longer fill an ally’s bar; Ella now counts her own too.' },

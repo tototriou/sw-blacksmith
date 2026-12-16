@@ -16,7 +16,7 @@ import { sortesFigeesDe } from '../../../../lib/artifactFiche';
 import type { ArtifactMainChoice, RelicUniqueChoice } from '../../../../hooks/useOptimizerState';
 import type { LigneVerrouillee } from '../../../../lib/artifactOptim';
 import type { AutoExclusionScope, ExclusionSelector } from '../../../../lib/optimizerExclusion';
-import type { SlotFilterPresetKey } from '../../../../lib/runeBuildOptim';
+import type { ProfondeurRecherche } from '../../../../lib/profondeurExhaustive';
 import type { AuraExterne } from '../../../../lib/aurasExternes';
 import type { DamageSetup } from '../../../../lib/damage';
 import { SIMULATION_RUNES_AUCUNE, type SimulationRunes } from '../../../../lib/runesMaxees';
@@ -117,7 +117,7 @@ function ExclusionGabarit({ ctx, initial }: { ctx: ContexteGabarits; initial: Re
   );
 }
 
-interface ReglagesAvances { prefiltrage?: SlotFilterPresetKey; simulation?: SimulationRunes; diagnostic?: boolean; toutes?: boolean; auras?: boolean }
+interface ReglagesAvances { prefiltrage?: ProfondeurRecherche; simulation?: SimulationRunes; diagnostic?: boolean; toutes?: boolean; auras?: boolean }
 function AvancesGabarit({ ctx, initial }: { ctx: ContexteGabarits; initial: ReglagesAvances }) {
   const o = ctx.optimizer;
   const [prefiltrage, setPrefiltrage] = useState(initial.prefiltrage ?? o.slotFilterPreset);

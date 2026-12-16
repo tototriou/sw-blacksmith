@@ -118,4 +118,9 @@ et la progression.
     (dans le bloc), sans place réservée : elle paraît sous
     le bouton qu'on vient de cliquer, jamais au-dessus. Pendant la
     préparation, une ligne par moitié (« Préparation — moitié A : x / y
-    runes »), avec sa barre au téléphone, sans barre au bureau.
+    runes »), avec sa barre au téléphone, sans barre au bureau. En
+    profondeur « Exhaustif » (application de bureau), une ligne de plus,
+    au-dessus, nomme le palier en cours, puis, à la fin, le palier atteint et
+    la raison, et invite à resserrer les critères quand le plafond de builds
+    ou la mémoire l'a coupée
+    ([feat-profondeur-exhaustive.md](../feat-profondeur-exhaustive.md)).

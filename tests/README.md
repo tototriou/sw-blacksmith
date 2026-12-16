@@ -172,6 +172,7 @@ déplacement rend l'état non atteint.
 | `guidage-set` | Options, puis Rechercher sans set : Critères et message d'erreur visibles |
 | `onglet-resultats` | Quatre onglets : Options, puis l'onglet Résultats, avec l'objectif et Rechercher |
 | `set-flottant` | Liste remplie, ouverture du coffre compact à la taille où il existe (1536 × 730) |
+| `reglages-avances-bureau` | Réglages avancés ouverts dans l'application de bureau : le cran « Exhaustif » en plus |
 
 Un état `appBureau` mesure l'écran tel que l'application de bureau le
 montre : la page reçoit avant son chargement un pont de bureau simulé

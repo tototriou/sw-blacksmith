@@ -577,6 +577,18 @@ export const ECRANS: Ecran[] = [
         },
       },
       {
+        // L'application de bureau ajoute le cran « Exhaustif » après Extrême : cinq
+        // crans dans le panneau du téléphone et dans la colonne de 314 px.
+        id: 'reglages-avances-bureau',
+        libelle: 'réglages avancés ouverts, dans l’application de bureau : profondeur « Exhaustif » en plus',
+        appBureau: true,
+        preparation: {
+          telephone: [{ cliquer: { role: 'button', nom: 'Filtres et actions de la page' } }],
+          ordinateur: [choisirReglage('Options', 'complements')],
+        },
+        atteint: [{ role: 'button', nom: 'Exhaustif' }, { role: 'switch', nom: 'Simuler max meules/gemmes antiques' }],
+      },
+      {
         // Les trois lignes de simulation activées, la ligne des runes normales
         // en Héro : le sélecteur de grade, entre le libellé et le « ? », ne
         // doit rien pousser hors de la colonne de 314 px ni du panneau.

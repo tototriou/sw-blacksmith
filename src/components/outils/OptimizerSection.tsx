@@ -54,9 +54,10 @@ import {
   aurasPropresParRunes,
   type SearchParams,
   RealDamageContext,
-  SLOT_FILTER_PRESETS,
   type BuildCandidate,
 } from '../../lib/runeBuildOptim';
+import { capDeProfondeur, profondeurPermise } from '../../lib/profondeurExhaustive';
+import { estBureau } from '../../lib/bureau';
 import { DetailMonstre, chargerDetail } from '../../lib/monsterSkills';
 import { rappelsBuffsDePassif } from '../../lib/buffsDePassif';
 import { monsterBaseStats } from '../../lib/stats';
@@ -841,7 +842,12 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
     setSlotFilterPreset(preset);
   }
 
-  const slotFilterCap = SLOT_FILTER_PRESETS.find((p) => p.key === slotFilterPreset)!.cap;
+  // « Exhaustif » n'existe que dans l'application de bureau : ailleurs, une
+  // profondeur « Exhaustif » venue d'une recette ou d'une session cherche en Moyen.
+  const profondeur = profondeurPermise(slotFilterPreset, estBureau());
+  // « Exhaustif » : le pré-filtrage de son dernier palier, ce que la recherche
+  // peut atteindre (estimation) ; le hook pose celui de chaque palier.
+  const slotFilterCap = capDeProfondeur(profondeur);
   // Filet de sécurité fixe, large, PAS un réglage utilisateur : le bouton
   // « Arrêter » reste le vrai moyen de reprendre la main. 10 min, pas 15 s :
   // une recherche légitimement longue (preset Extrême sur un gros compte,
@@ -1894,7 +1900,7 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
     // Le tableau demande ses onze valeurs dès la première vue, comme l'effet
     // de la vue plus bas (`colonnesCompletes`).
     run(params, photo, { tri: triDeDepart, sens: 'desc', bornes: bornesVue, metric, page: 1, afficherDepassement,
-      ...(formeResultats === 'tableau' ? { colonnesCompletes: true } : {}) });
+      ...(formeResultats === 'tableau' ? { colonnesCompletes: true } : {}) }, { exhaustif: profondeur === 'exhaustif' });
   }
 
   // Exporte la RECETTE de cette recherche (set, minimums, objectif,
@@ -1921,7 +1927,7 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
       damageSetup: { ...damageSetupPersonnel, summonerSkills: damageSetup.summonerSkills },
       compterAurasResPre,
       metric,
-      slotFilterPreset,
+      slotFilterPreset: profondeur,
       verifierToutesLesCombinaisons,
       simulationRunes,
       excludeUsedRunes,
@@ -2138,7 +2144,10 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
       // une erreur d'import (même tolérance que le monstre lui-même, plus bas).
       optimizer.poserCriteresAutomatiques({ damageSetup: recipe.damageSetup ?? DEFAULT_DAMAGE_SETUP,
         compterAurasResPre: recipe.compterAurasResPre ?? true });
-      setSlotFilterPreset(recipe.slotFilterPreset);
+      // « Exhaustif » hors de l'application de bureau : Moyen, et cela se dit.
+      const profondeurRecette = profondeurPermise(recipe.slotFilterPreset, estBureau());
+      const exhaustifRetire = profondeurRecette !== recipe.slotFilterPreset;
+      setSlotFilterPreset(profondeurRecette);
       // ⚠️ `?? false` : une recette exportée avant ce champ ne le porte pas
       // (`undefined`) — désactivé, le défaut, plutôt qu'une valeur non
       // booléenne propagée à l'état.
@@ -2193,13 +2202,14 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
         // La contrainte de speed tune de la recette sert au CLI : à l'écran,
         // elle vient du plan de l'équipe du membre, et cela se dit.
         + (recipe.speedTune ? ` ${os.recette.speedTuneIgnore}` : '')
+        + (exhaustifRetire ? ` ${os.recette.exhaustifBureau}` : '')
         // ⚠️ Ce que le parseur a CONVERTI (l'ancien mode critique « Moyenne »
         // → « Critique ») se dit aussi, mot pour mot
         // comme le CLI (`chargerRecette`) : jamais une conversion silencieuse.
         + (avertissements ?? []).map((a) => ` ${a}`).join('');
       // Un avertissement de conversion change le TON et la DURÉE du message :
       // token `warn`, sans effacement automatique (`messageImport.ts`).
-      const avecAvertissement = (avertissements ?? []).length > 0;
+      const avecAvertissement = (avertissements ?? []).length > 0 || exhaustifRetire;
       if (match) {
         // ⚠️ Une recette ne porte que l'ESPÈCE (`monsterCom2usId`), jamais un
         // exemplaire précis (voir le commentaire de `gearSource` plus haut) —
@@ -3632,7 +3642,7 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
             {...presentation}
             estimation={estimate ? <EstimationPool estimate={estimate} /> : null}
             messageImport={<MessageImportRecette message={importMsg} />}
-            progression={{ progress, refusal, compteAffiche }}
+            progression={{ progress, refusal, compteAffiche, exhaustif: search.exhaustif }}
             objective={objective}
             setObjective={setObjective}
             setSetupOuvert={setSetupOuvert}
@@ -3922,6 +3932,7 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
         progress={progress}
         refusal={refusal}
         compteAffiche={compteAffiche}
+        exhaustif={search.exhaustif}
       />
 
       {/* ⚠️ S'affiche AUSSI pendant la phase d'appariement, dès qu'au moins

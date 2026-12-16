@@ -263,6 +263,8 @@ import { testFluxCandidatsCompactOrdre, testFluxCandidatsCoupe, testFluxCandidat
   testFluxCandidatsRefusRecevoir, testFluxCandidatsRefusSceller, testFluxCandidatsRefusResultat, testFluxCandidatsLanceurCommun } from './flux-candidats.test';
 import { testClassementCreditsRelance, testClassementCadenceDifferee, testClassementVueSansAutreMessage, testClassementInstantaneBorne, testClassementMortInactive } from './classement-publication.test';
 import { testClassementAuFilDifferentiel, testClassementAuFilTravail } from './classement-au-fil.test';
+import { testProfondeurExhaustiveHook, testProfondeurExhaustiveRecette, testProfondeurExhaustiveRegle } from './profondeur-exhaustive.test';
+import { testRechercheSansHeuristiquePreFiltrage, testRechercheSansHeuristiqueRegle, testRechercheSansHeuristiqueRetention } from './recherche-sans-heuristique.test';
 import { testClassementNotesDeBaseGardees, testClassementNotesAuRepos } from './classement-notes-de-base.test';
 import { testClassementTempsMortApresLaFile } from './classement-temps-mort.test';
 import { testClassementApercuDifferentiel, testClassementApercuNonFinis, testClassementApercuSecondGeste, testClassementApercuPagePrioritaire,
@@ -490,7 +492,7 @@ import { testRenduOptimizerCarteResultatBureau, testRenduOptimizerCarteResultatT
 import { testRenduOptimizerComparerValidationBureau, testRenduOptimizerComparerValidationTelephone,
   testRenduOptimizerComparerValidationReliqueBureau, testRenduOptimizerComparerValidationReliqueTelephone } from './rendu/optimizer-comparer-validation.test';
 import { testRenduOptimizerNonRelanceBureau, testRenduOptimizerNonRelanceTelephone, testRenduOptimizerPageInterrompueBureau, testRenduOptimizerPageInterrompueTelephone } from './rendu/optimizer-non-relance.test';
-import { testRenduOptimizerReglagesAvancesContenu, testRenduOptimizerListeDeTravail, testRenduOptimizerResultatsEntete,
+import { testRenduOptimizerReglagesAvancesContenu, testRenduOptimizerProfondeurExhaustive, testRenduOptimizerListeDeTravail, testRenduOptimizerResultatsEntete,
   testRenduOptimizerResultatsCartes, testRenduOptimizerLigneFile } from './rendu/optimizer-ecran.test';
 import { testRenduOptimizerEcranReglagesAvances, testRenduTelephoneOptimizerEcranReglagesAvances, testRenduOptimizerEcranGuidage,
   testRenduTelephoneOptimizerEcranGuidage, testRenduOptimizerEcranRappel, testRenduTelephoneOptimizerEcranRappel,
@@ -785,6 +787,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testRenduTelephoneOptimizer', testRenduTelephoneOptimizer],
   ['testRenduOptimizerPrecisionParSort', testRenduOptimizerPrecisionParSort],
   ['testRenduOptimizerReglagesAvancesContenu', testRenduOptimizerReglagesAvancesContenu],
+  ['testRenduOptimizerProfondeurExhaustive', testRenduOptimizerProfondeurExhaustive],
   ['testRenduOptimizerListeDeTravail', testRenduOptimizerListeDeTravail],
   ['testRenduOptimizerResultatsEntete', testRenduOptimizerResultatsEntete],
   ['testRenduOptimizerResultatsCartes', testRenduOptimizerResultatsCartes],
@@ -1239,6 +1242,12 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testClassementMortInactive', testClassementMortInactive],
   ['testClassementAuFilDifferentiel', testClassementAuFilDifferentiel],
   ['testClassementAuFilTravail', testClassementAuFilTravail],
+  ['testProfondeurExhaustiveRegle', testProfondeurExhaustiveRegle],
+  ['testProfondeurExhaustiveRecette', testProfondeurExhaustiveRecette],
+  ['testProfondeurExhaustiveHook', async () => { await testProfondeurExhaustiveHook(); }],
+  ['testRechercheSansHeuristiqueRegle', testRechercheSansHeuristiqueRegle],
+  ['testRechercheSansHeuristiqueRetention', testRechercheSansHeuristiqueRetention],
+  ['testRechercheSansHeuristiquePreFiltrage', testRechercheSansHeuristiquePreFiltrage],
   ['testClassementNotesDeBaseGardees', testClassementNotesDeBaseGardees],
   ['testClassementNotesAuRepos', testClassementNotesAuRepos],
   ['testClassementTempsMortApresLaFile', testClassementTempsMortApresLaFile],

@@ -41,7 +41,7 @@
 // écart moyen 34,8 ids, MAX 172**, avec des cardinaux comme
 // `nouveau=3 / ancien=10` — ce qui n'est pas un départage de frontière mais
 // une règle de sélection différente. Cause identifiée dans le code : la
-// production a gagné l'**élagage SÛR `hasFreeSlots`** (à coût de sets complet,
+// production a gagné l'**élagage SÛR `filtreSurDuCombo`** (à coût de sets complet,
 // `pool` est filtré aux runes du combo avant tout score), que `filterSlotOld`
 // n'a jamais reçu. Les divergences mesurées sont donc dominées par une
 // fonctionnalité absente de la copie, pas par le tas contre le tri.

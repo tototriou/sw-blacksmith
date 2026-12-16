@@ -24,6 +24,12 @@ ici.
   ses demi-builds dans un autre ordre et peut rendre d'autres builds que le
   préréglage plus étroit :
   [03-developpeur/optimizer/moteur/elagages.md § Préréglages emboîtés](../../03-developpeur/optimizer/moteur/elagages.md#préréglages-emboîtés).
+  Sous le plafond de builds, ces autres builds peuvent être moins bons : la
+  profondeur « Exhaustif » s'arrête donc au premier palier coupé et montre le
+  palier complet d'avant ([feat-profondeur-exhaustive.md](feat-profondeur-exhaustive.md)).
+  Une recherche « sans heuristique » (`SearchResult.sansHeuristique`) n'a, elle,
+  rien écarté que les élagages sûrs : son optimum est garanti, avec la réserve
+  de la dominance ci-dessous.
 - **Plus il y a de conditions à la fois, plus le pré-filtrage les dilue.**
   `relevance` additionne une contribution par minimum posé : une rune utile
   à une partie seulement des conditions se classe d'autant plus bas qu'elles
@@ -121,7 +127,9 @@ ici.
   conditions » (`compterAurasResPre`). Ne sont pas exposés :
   `MAX_COLLECTED`, `BUCKET_CAP` et `combosOrderMode` ;
   `adaptiveTrancheWeighting` est retiré des paramètres et de l'état ;
-  `SearchParams.bucketCap` sert à la mesure, jamais à l'écran. Détail :
+  `SearchParams.bucketCap` sert à la mesure, et à l'écran au seul palier
+  « toutes les runes » de la profondeur « Exhaustif » (infini,
+  [feat-profondeur-exhaustive.md](feat-profondeur-exhaustive.md)). Détail :
   [ecran/conditions-et-reglages.md § Réglages avancés](ecran/conditions-et-reglages.md).
 - **L'estimation affichée avant de lancer est un ordre de grandeur**
   (`estimateSearchSpace`) : le produit des pools par emplacement après

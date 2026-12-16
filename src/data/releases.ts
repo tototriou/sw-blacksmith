@@ -79,6 +79,7 @@ export const RELEASES: Release[] = [
       { kind: 'feat', scope: 'Bestiaire', text: 'Paramètres avancés : « Jouables uniquement » et « Formes éveillées » y passent, avec les filtres par lead, par stats de base, par effets des compétences et par leurs détails (dégâts proportionnels aux PV max, à ceux de la cible…, zone, passif, effet sur critique).' },
       { kind: 'fix', scope: 'Siège', text: 'Statistiques : une tour jaune prise s’affiche à sa place sur la carte, quelle que soit la place de ma guilde.' },
       { kind: 'feat', scope: 'Optimizer', text: '« Exemplaire » simplifié : « Build d’origine » ou « Build validé » ; un monstre runé s’importe avec son runage.' },
+      { kind: 'feat', scope: 'Optimizer', text: 'Application de bureau : profondeur « Exhaustif », qui part d’Extrême et monte palier par palier jusqu’à une recherche sans élimination heuristique ; un palier coupé par le plafond de builds cède la place au dernier complet.' },
       { kind: 'fix', scope: 'Speed tuning', text: '/speedtune et « Ajouter un counter » reconnaissent mieux les monstres d’une capture de téléphone.' },
       { kind: 'fix', scope: 'Speed tuning', text: 'Un sort dont le jeu choisit la cible (Breeze de Kroa) ne propose plus de la désigner.' },
       { kind: 'fix', scope: 'Speed tuning', text: 'Su, Claire, Bayek, Brandia, Anduril, Craka et Bailey ne donnent plus de barre à un allié ; Ella compte aussi la sienne.' },

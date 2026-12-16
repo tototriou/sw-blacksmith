@@ -999,7 +999,10 @@ export async function testFluxCandidatsLanceurCommun() {
   titre('Flux candidats · CLI et harnais empruntent le lanceur de l’écran');
   const cliSource = readFileSync('scripts/optimizer-search.ts', 'utf8');
   ok(/import\s*\{\s*runSearchToCompletion\s*\}\s*from\s*['"]\.\/lib\/runSearch['"]/.test(cliSource)
-    && /result\s*=\s*await runSearchToCompletion\(params\)/.test(cliSource), 'entrée CLI : recherche attendue par le cœur instrumenté ci-dessous');
+    && /result\s*=\s*recipe\.slotFilterPreset === 'exhaustif' \? await rechercheExhaustive\(\) : await runSearchToCompletion\(params\)/.test(cliSource)
+    // Profondeur « Exhaustif » : chaque palier passe par le même lanceur.
+    && /async function rechercheExhaustive\(\)[\s\S]*?await runSearchToCompletion\(\{ \.\.\.params,/.test(cliSource),
+  'entrée CLI : recherche attendue par le cœur instrumenté ci-dessous, palier par palier en « Exhaustif »');
   let appels = 0;
   const paquet = await build({ stdin: { contents: "export { runSearchToCompletion } from './scripts/lib/runSearch'; export { executerHarnais } from './scripts/lib/diagnosticHarness';",
       resolveDir: process.cwd(), loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', write: false, external: ['esbuild'], logLevel: 'error',
@@ -1019,6 +1022,8 @@ export async function testFluxCandidatsLanceurCommun() {
   const resolue = resoudreConfig(profil);
   const cli = await module.exports.runSearchToCompletion(resolue.params);
   identiques(appels, 1, 'CLI : appel du lanceur commun, instrumenté sans changer son corps');
+  ok(typeof cli.sansHeuristique === 'boolean' && cli.poolsSurs?.length === 6,
+    'CLI : l’indicateur « sans heuristique » relevé sur ses moitiés construites, avec les runes sûres de chaque emplacement');
   const harnais = await module.exports.executerHarnais(profil);
   identiques(appels, 2, 'harnais : appel du même lanceur, y compris en parallèle');
   identiques(etat(cli), etat(harnais.brut), 'CLI et harnais : chaque candidat, rang, compte et quasi-succès');

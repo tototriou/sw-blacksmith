@@ -3632,6 +3632,10 @@ export const en: Dictionnaire = {
         libelle: 'Extreme',
         aide: 'The most thorough, but the longest — can take several minutes depending on the number of conditions.',
       },
+      exhaustif: {
+        libelle: 'Exhaustive',
+        aide: 'Starts at Extreme and widens the search step by step, until a search with no heuristic elimination at all (all runes, unlimited compartments, when your inventory allows it). If the build cap is reached first, the search stops and keeps its results: tighten the criteria then.',
+      },
     },
     criteres: {
       titre: 'Search criteria',
@@ -3975,6 +3979,7 @@ export const en: Dictionnaire = {
         autreCompteArtefacts: 'This recipe comes from another account: “As equipped” was switched to “Any”.',
         autreCompteRelique: 'This recipe comes from another account: “As equipped” (relic) was switched to “Any”.',
         speedTuneIgnore: 'The recipe’s speed tune constraint is not applied: on screen, it comes from the member’s team plan.',
+        exhaustifBureau: 'The “Exhaustive” depth only exists in the desktop app: the search runs at Medium.',
         importes: (monstre: string) => `Settings imported for ${monstre} — monster selected automatically.`,
         monstreIntrouvable: (monstre: string) =>
           `Settings imported (${monstre}), but this monster cannot be found in the current data — choose one manually.`,
@@ -4074,6 +4079,22 @@ export const en: Dictionnaire = {
         examinees: (examinees: string, total: string, trouvees: string) =>
           `${examinees} / ${total} combinations examined · ${trouvees} found`,
         attendez: 'Wait for the search to finish to be sure to find your optimal build.',
+        exhaustif: {
+          palier: (nom: string) => `Exhaustive search: ${nom} step`,
+          runesParEmplacement: (n: string) => `${n} runes per slot`,
+          toutesLesRunes: 'all runes, unlimited compartments',
+          complete: (nom: string) => `Exhaustive search: complete at the ${nom} step, with no heuristic elimination at all.`,
+          fin: (nom: string, raison: string) => `Exhaustive search: stopped at the ${nom} step, ${raison}.`,
+          garde: (coupe: string, raison: string, nom: string) => `Exhaustive search: ${raison} at the ${coupe} step; results of the ${nom} step, the last complete one.`,
+          resserrer: 'Tighten the criteria so the search can be exhaustive.',
+          raisons: {
+            plafond: 'build cap reached',
+            memoire: 'device memory reached',
+            temps: '10-minute safety limit reached',
+            arret: 'search stopped',
+            dernier: 'last step reached',
+          },
+        },
         echec: 'The search failed. Try again with less strict criteria.',
         refus: {
           seuil: 'No eligible relic: lower the minimum level.',

@@ -10,6 +10,7 @@ import {
   prepareSearch,
 } from '../../src/lib/runeBuildOptim';
 import { analyserEspace } from '../../src/lib/appariementRapide';
+import { sansHeuristiqueDe } from '../../src/lib/rechercheRunes';
 import { nombreDeTravailleurs, regimeAppariement } from '../../src/workers/parallelPairing';
 import { availableParallelism } from 'os';
 import { construireMoitiesEnParallele, ensureBuildHalfBundle } from './buildHalvesNode';
@@ -29,7 +30,7 @@ export async function runSearchToCompletion(params: SearchParams): Promise<Timed
   const tPrepared = performance.now();
   if (!prepared) {
     return {
-      candidates: [], explored: 0, truncated: false, nearMissByCondition: [], globalNearMiss: null,
+      candidates: [], explored: 0, truncated: false, nearMissByCondition: [], globalNearMiss: null, sansHeuristique: true,
       prepMs: tPrepared - t0, buildWallMs: 0, pairingMs: 0, totalMs: tPrepared - t0,
     };
   }
@@ -47,6 +48,8 @@ export async function runSearchToCompletion(params: SearchParams): Promise<Timed
 
   return {
     ...result,
+    sansHeuristique: sansHeuristiqueDe(prepared, bucketsA, bucketsB),
+    poolsSurs: prepared.poolsSurs,
     prepMs: tPrepared - t0,
     buildWallMs: tBuild - tPrepared,
     pairingMs: tEnd - tBuild,

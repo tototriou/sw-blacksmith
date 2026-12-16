@@ -75,7 +75,7 @@ et celles des tests, du harnais et des scripts de mesure :
 
 - **Constat** : quand le combo demandé coûte les six emplacements,
   `filterSlot` écarte toute rune qui n'est ni d'un set demandé ni une
-  Intangible (`hasFreeSlots`, `src/lib/runeBuildOptim.ts`) : un élagage
+  Intangible (`filtreSurDuCombo`, `src/lib/runeBuildOptim.ts`) : un élagage
   sûr, mais au dernier étage de `prepareSearch`, après
   `mainStatFilteredBySlot`, `pruneDominated` et `eliminateInfeasible`.
   `pruneDominated` compare chaque paire de runes d'un emplacement, et y

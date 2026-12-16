@@ -13,13 +13,14 @@
 // saisie) — un fichier qui stockait l'affiché obligerait quiconque le relit
 // à connaître la base du monstre pour le réinterpréter, une source d'erreur
 // de plus, pas de moins.
-import { BuildRequirement, Objective, SLOT_FILTER_PRESETS, SLOT_MAIN_OPTIONS } from './runeBuildOptim';
+import { BuildRequirement, Objective, SLOT_MAIN_OPTIONS } from './runeBuildOptim';
 import { DamageSetup, IGNORE_DEF_A_PARTIR_DU_COUP_PAR_ID, LEADER_SKILL_STATS, cibleSecondairePriseEnCharge, ignoreDefParCoupChoisi, rangsDeLaRegleIgnoreDef } from './damage';
 import { STATS_ADVERSAIRE, STATS_LEAD_ADVERSAIRE } from './saisieAdversaire';
 import { erreurAurasExternes } from './aurasExternes';
 import { AutoExclusionScope, ExclusionSelector } from './optimizerExclusion';
 import { ArtifactKind, RUNE_SETS } from '../types';
-import { ArtifactMainChoice, RelicMainChoice, RelicUniqueChoice, SlotFilterPresetKey } from '../hooks/useOptimizerState';
+import { ArtifactMainChoice, RelicMainChoice, RelicUniqueChoice } from '../hooks/useOptimizerState';
+import { PROFONDEURS_ACCEPTEES, type ProfondeurRecherche } from './profondeurExhaustive';
 import { LigneVerrouillee } from './artifactOptim';
 import { contrainteValide, type ContrainteSpeedTune } from './contrainteSpeedTune';
 import { RuneMetric } from '../hooks/useRuneMetric';
@@ -154,7 +155,8 @@ export interface OptimizerRecipe {
   damageSetup: DamageSetup;
   compterAurasResPre?: boolean;
   metric: RuneMetric;
-  slotFilterPreset: SlotFilterPresetKey;
+  // Un préréglage, ou `'exhaustif'` : les paliers de src/lib/profondeurExhaustive.ts.
+  slotFilterPreset: ProfondeurRecherche;
   // ⚠️ L'ancien `exhaustiveSearch` (« Rechercher jusqu'à épuisement
   // complet », retiré) n'est plus un champ : une recette qui le porte est
   // acceptée, et `parseOptimizerRecipe` le retire. Le filet de 10 minutes
@@ -258,7 +260,6 @@ const CRIT_MODE_SUPPRIME = 'moyenne';
 
 const OBJECTIFS_ACCEPTES = new Set(['efficience', 'ehp', 'vitesse', 'degats_reels', 'speed_nuker', 'degats']);
 const METRIQUES_ACCEPTEES = new Set(['eff', 'score']);
-const PRESETS_ACCEPTES = new Set<string>(SLOT_FILTER_PRESETS.map((p) => p.key));
 const SETS_ACCEPTES = new Set(RUNE_SETS.map((s) => s.key));
 const STATS_ACCEPTEES = new Set(['hp', 'atk', 'def', 'spd', 'cr', 'cd', 'res', 'acc']);
 const CHOIX_ARTEFACT_ACCEPTES = new Set<unknown>(['equipped', 'libre', 'none', 100, 101, 102]);
@@ -575,7 +576,7 @@ export function parseOptimizerRecipe(text: string, t: Dictionnaire): RecipeValid
   }
   if (!OBJECTIFS_ACCEPTES.has(String(d.objective))) return echec(erreur('objective', (a) => a.valeurInconnue));
   if (!METRIQUES_ACCEPTEES.has(String(d.metric))) return echec(erreur('metric', (a) => a.valeurInconnue));
-  if (!PRESETS_ACCEPTES.has(String(d.slotFilterPreset))) {
+  if (!PROFONDEURS_ACCEPTEES.has(String(d.slotFilterPreset))) {
     return echec(erreur('slotFilterPreset', (a) => a.valeurInconnue));
   }
 
