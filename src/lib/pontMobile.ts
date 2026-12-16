@@ -16,6 +16,12 @@ interface PluginFichiers {
   enregistrer: (options: { nom: string; texte: string }) => Promise<{ enregistre: boolean }>;
 }
 
+// La mise à jour de l'app (`MiseAJourPlugin.java`) : mêmes noms des deux côtés.
+interface PluginMiseAJour {
+  telecharger: () => Promise<unknown>;
+  installer: () => Promise<{ issue: 'installation' | 'autorisation' | 'absent' }>;
+}
+
 // Le réseau natif d'Android, hors de la WebView : le service Discord ne répond
 // pas à l'origine de la page de l'app. Un corps JSON arrive déjà lu par
 // Capacitor : il est réécrit en texte, comme le rendrait `fetch`.
@@ -32,6 +38,7 @@ const transportDiscord: TransportMobile = {
 
 export function creerPontMobile(): PontMobile {
   const fichiers = registerPlugin<PluginFichiers>('Fichiers');
+  const miseAJour = registerPlugin<PluginMiseAJour>('MiseAJour');
   return {
     mobile: true,
     fichiers: {
@@ -42,5 +49,9 @@ export function creerPontMobile(): PontMobile {
       style: (themeSombre) => SystemBars.setStyle({ style: themeSombre ? SystemBarsStyle.Dark : SystemBarsStyle.Light }),
     },
     discord: creerDiscordMobile(transportDiscord),
+    miseAJour: {
+      telecharger: async () => void (await miseAJour.telecharger()),
+      installer: async () => (await miseAJour.installer()).issue,
+    },
   };
 }

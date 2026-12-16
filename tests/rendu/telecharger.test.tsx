@@ -21,7 +21,7 @@ export function testRenduTelecharger() {
 
   ok(t.startsWith('Télécharger'), 'titre « Télécharger »');
   ok(t.includes('SW Blacksmith existe en application pour Windows, Linux et Android : la même boîte à outils, hors du navigateur.'), 'la phrase d\'introduction');
-  ok(/<ul class="[^"]*\bhidden\b[^"]*\blg:grid\b/.test(html), 'ce que l\'app de bureau apporte : à l\'ordinateur seulement (l\'app Android ne propose pas sa mise à jour)');
+  ok(/<ul class="[^"]*\bhidden\b[^"]*\blg:grid\b/.test(html), 'ce que l\'app de bureau apporte : à l\'ordinateur seulement');
   for (const s of ['Sa propre fenêtre', 'La mise à jour proposée', 'Local par défaut'])
     ok(t.includes(s), `ce que l'app apporte : « ${s} »`);
   ok(t.includes("C'est toi qui décides quand."), 'la mise à jour : c\'est lui qui décide');
@@ -47,7 +47,7 @@ export function testRenduTelecharger() {
   ok(android?.href === TELECHARGEMENTS.android && android.contenu.includes('data-logo="android"'), '« Télécharger pour Android » → l\'APK, avec le logo d\'Android');
   ok(/<div class="lg:hidden">[\s\S]*Télécharger pour Android/.test(html), '… au téléphone seulement');
   ok(t.includes("Android te demandera d'autoriser ton navigateur à installer des applications : accepte, puis ouvre le fichier téléchargé."), 'l\'installation, sans libellé de fabricant');
-  ok(t.includes('Pour la mettre à jour, télécharge la nouvelle version et installe-la par-dessus : tes données restent sur le téléphone.'), 'la mise à jour : par-dessus, sans perdre ses données');
+  ok(t.includes("L'application te propose ensuite ses mises à jour, et les installe par-dessus : tes données restent sur le téléphone."), 'la mise à jour : proposée par l\'app, sans perdre ses données');
   ok(t.includes("À l'ordinateur, l'application existe aussi pour Windows et Linux."), 'au téléphone : l\'ordinateur, en une ligne');
 
   const derniere = RELEASES.find((r) => r.version !== null) ?? RELEASES[0];

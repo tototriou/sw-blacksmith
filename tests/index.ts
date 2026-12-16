@@ -411,6 +411,7 @@ import testBureauLancement from './bureau-lancement.test';
 import testBureauDiscord from './bureau-discord.test';
 import testMobile from './mobile.test';
 import testDiscordMobile from './discord-mobile.test';
+import testMiseAJourMobile from './mise-a-jour-mobile.test';
 import testSession from './session.test';
 import { testAllerRetourSession, testChargementSession, testMessageEchecChargement, testRestaurerOptimizer } from './chargement-session.test';
 import { testOptimizerPointAllerRetourComplet, testOptimizerPointMemoireMemeGeste, testOptimizerPointLectureDefensive, testOptimizerPointSessionRelue,
@@ -1439,6 +1440,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testBureauDiscord', async () => { await testBureauDiscord(); }],
   ['testMobile', async () => { await testMobile(); }],
   ['testDiscordMobile', async () => { await testDiscordMobile(); }],
+  ['testMiseAJourMobile', async () => { await testMiseAJourMobile(); }],
   ['testSession', testSession],
   ['testStockage', async () => { await testStockage(); }],
   ['testPersistance', async () => { await testPersistance(); }],

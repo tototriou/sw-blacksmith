@@ -144,7 +144,7 @@ export default async function testDiscordMobile() {
     faussLocalStorage({ [CLE_SESSION_DISCORD_MOBILE]: 'S' });
     const { transport } = fauxTransport(() => reponse);
     const discord: PontDiscord = creerDiscordMobile(transport, S);
-    globales.swblacksmithMobile = { mobile: true, fichiers: { enregistrer: async () => 'annule' }, barres: { style: async () => {} }, discord };
+    globales.swblacksmithMobile = { mobile: true, fichiers: { enregistrer: async () => 'annule' }, barres: { style: async () => {} }, discord, miseAJour: { telecharger: async () => {}, installer: async () => 'installation' as const } };
     try {
       egal(discordBureau(), discord, 'dans l\'app Android : sa connexion');
       ok((await lireTout(recupererParLeBureau(discordBureau()!))).ok, 'la page lit les salons par le réseau natif, comme au bureau');

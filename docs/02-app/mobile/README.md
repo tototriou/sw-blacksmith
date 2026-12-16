@@ -92,6 +92,7 @@ site.
 | `fichiers.enregistrer(nom, texte)` | plugin `Fichiers`, `FichiersPlugin.java` | La boîte « Enregistrer sous » du système (`ACTION_CREATE_DOCUMENT`), puis l'écriture du texte dans le fichier choisi. Rend `enregistre` ou `annule` ; rejette si l'écriture échoue |
 | `barres.style(themeSombre)` | plugin `SystemBars` de Capacitor | Symboles clairs ou foncés dans les barres du système |
 | `discord` (le `PontDiscord` du bureau) | plugin `CapacitorHttp` de Capacitor | La connexion à Discord et les appels au service (voir « Discord ») |
+| `miseAJour.telecharger()`, `miseAJour.installer()` | plugin `MiseAJour`, `MiseAJourPlugin.java` | L'APK de la dernière release téléchargé dans le cache, puis l'installateur d'Android (voir « La mise à jour ») |
 
 - **Aucune permission de stockage** : l'app n'écrit que le fichier que
   l'utilisateur vient de désigner.
@@ -161,11 +162,35 @@ est celui que la page « Télécharger » donne
   double.
 - **Sans les secrets**, le job `android` échoue en le disant ; l'app de
   bureau est publiée quand même.
-- **La mise à jour** : l'app ne la propose pas ; le joueur télécharge la
-  nouvelle version depuis la page « Télécharger » (aussi dans l'app) et
-  l'installe par-dessus, sans perdre ses données.
 - Distribuée hors du Play Store : Android demande au joueur d'autoriser son
   navigateur à installer des applications.
+
+## La mise à jour
+
+L'app propose elle-même ses mises à jour, avec la notification du bureau
+(`MiseAJourBureau`, phases `EtatMiseAJour`) : `src/lib/miseAJourMobile.ts`
+côté page, `MiseAJourPlugin.java` côté natif.
+
+- **La recherche** : au lancement, une lecture de
+  `api.github.com/repos/tototriou/sw-blacksmith/releases/latest`, publique,
+  sans compte ni identifiant. Une version plus récente que celle de l'app
+  (`package.json`), publiée et portant déjà `SW-Blacksmith.apk`, s'annonce :
+  « Nouvelle version X disponible · Mettre à jour ». Brouillon, préversion
+  ou release sans APK (le job du tag tourne encore) : rien.
+- ⚠️ **L'utilisateur décide** : rien ne se télécharge sans « Mettre à
+  jour ». L'APK est alors téléchargé dans le cache de l'app (un fichier
+  partiel jusqu'au bout : jamais un APK tronqué), puis confié à
+  l'installateur d'Android par le `FileProvider` de l'app : « Mise à jour
+  prête · Installer », qui reste jusqu'à l'installation.
+- **La première fois**, Android fait autoriser SW Blacksmith à installer
+  des applications (`REQUEST_INSTALL_PACKAGES`, réglage ouvert par l'app) ;
+  revenu, l'utilisateur retouche « Installer ». Android demande ensuite
+  confirmation à chaque mise à jour : rien ne s'installe en silence.
+- ⚠️ **Une seule adresse**, écrite dans le code natif (`ADRESSE_APK`, égale
+  à celle de la page « Télécharger ») : la page n'en transmet aucune. Android
+  refuse un APK d'une autre clé ou d'un autre paquet.
+- Un APK vidé du cache par Android est retéléchargé ; un téléchargement en
+  échec propose « Réessayer ».
 
 ## Le projet Android
 
@@ -178,10 +203,11 @@ est celui que la page « Télécharger » donne
 - **Version** : celle de `package.json`, lue par `app/build.gradle` ;
   `versionCode`, l'entier qu'Android compare, en dérive (« 2.8.1 » donne
   20801).
-- **Une seule permission, le réseau** (`AndroidManifest.xml`), pour ce que la
-  page charge comme sur le site : les polices et les portraits des monstres.
-  Sans réseau, l'app s'ouvre et calcule ; les portraits et les polices
-  manquent.
+- **Deux permissions** (`AndroidManifest.xml`) : le réseau, pour ce que la
+  page charge comme sur le site (les polices et les portraits des monstres ;
+  sans réseau, l'app s'ouvre et calcule, les portraits et les polices
+  manquent), et `REQUEST_INSTALL_PACKAGES`, pour installer sa mise à jour
+  (voir « La mise à jour »).
 - ⚠️ **Rien ne part dans une sauvegarde** : `allowBackup="false"` et
   `res/xml/regles_extraction.xml` excluent l'app de la sauvegarde Google et du
   transfert d'un téléphone à l'autre. Rien ne quitte l'appareil sans un geste
@@ -216,11 +242,15 @@ est celui que la page « Télécharger » donne
 
 - `node tests/run.mjs testMobile` : le pont côté page, simulé puis réel
   jusqu'à la frontière du code natif ; les noms que le code Java attend ;
-  l'identité, la permission unique et les règles de sauvegarde du projet
+  l'identité, les deux permissions et les règles de sauvegarde du projet
   Android ; l'icône comparée au logo et au favicon ; les couleurs de l'écran
   de lancement tirées de la vraie feuille de jetons.
 - `node tests/run.mjs testRenduMobileTextes` : les textes de l'application,
   et la connexion à Discord qui passe par le pont sans quitter la page.
+- `node tests/run.mjs testMiseAJourMobile` : la version proposée, les
+  phases de la mise à jour sur un code natif simulé, la notification ;
+  `testMobile` lit le plugin natif (nom, adresse unique, issues, autorisation,
+  `FileProvider`) et les deux permissions.
 - `node tests/run.mjs testDiscordMobile` : la connexion à Discord sur un
   transport simulé (défi, code, routes, session en Bearer, renouvelée ou
   oubliée, conservation) ; `testMobile` la suit jusqu'à `CapacitorHttp`.
@@ -228,5 +258,5 @@ est celui que la page « Télécharger » donne
   sa clé lue dans l'environnement, son job de publication.
 - ⚠️ Aucune de ces vérifications ne tourne sur un téléphone : la boîte
   « Enregistrer sous », les barres du système, le bouton retour, l'écran de
-  lancement et le passage par le navigateur pour Discord ne s'éprouvent que
-  sur un appareil.
+  lancement, le passage par le navigateur pour Discord et l'installation de
+  la mise à jour ne s'éprouvent que sur un appareil.

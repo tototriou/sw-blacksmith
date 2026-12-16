@@ -552,7 +552,7 @@ export const en: Dictionnaire = {
     installerAndroid:
       'Android will ask you to allow your browser to install apps: accept, then open the downloaded file.',
     majAndroid:
-      'To update it, download the new version and install it over the old one: your data stays on the phone.',
+      'The app then offers its own updates and installs them over itself: your data stays on the phone.',
     auTelephone: 'On a computer, the app is also available for Windows and Linux.',
     surAndroid: 'On an Android phone:',
     apk: 'the APK',
@@ -1379,6 +1379,7 @@ export const en: Dictionnaire = {
     mettreAJour: 'Update',
     telechargement: 'Downloading…',
     redemarrer: 'Restart',
+    installer: 'Install',
     reessayer: 'Retry',
     aucune: 'New versions are checked at launch, then daily.',
     enRecherche: 'Checking for a new version…',

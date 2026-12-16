@@ -590,7 +590,7 @@ export const fr = {
     installerAndroid:
       "Android te demandera d'autoriser ton navigateur à installer des applications : accepte, puis ouvre le fichier téléchargé.",
     majAndroid:
-      "Pour la mettre à jour, télécharge la nouvelle version et installe-la par-dessus : tes données restent sur le téléphone.",
+      "L'application te propose ensuite ses mises à jour, et les installe par-dessus : tes données restent sur le téléphone.",
     auTelephone: "À l'ordinateur, l'application existe aussi pour Windows et Linux.",
     // À l'ordinateur, sous les boutons : suivi du lien vers l'APK (`apk`), qui finit la phrase.
     surAndroid: 'Sur un téléphone Android :',
@@ -1452,6 +1452,8 @@ export const fr = {
     mettreAJour: 'Mettre à jour',
     telechargement: 'Téléchargement…',
     redemarrer: 'Redémarrer',
+    // Application Android : la mise à jour téléchargée, confiée à l'installateur d'Android.
+    installer: 'Installer',
     reessayer: 'Réessayer',
     aucune: 'Les nouvelles versions sont cherchées au lancement, puis chaque jour.',
     enRecherche: "Recherche d'une nouvelle version…",

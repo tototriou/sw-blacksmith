@@ -16,8 +16,8 @@ Fichiers : [TelechargerPage.tsx](src/pages/TelechargerPage.tsx) ·
 
 - Titre « Télécharger », une phrase : l'app existe pour Windows, Linux et
   Android, la même boîte à outils hors du navigateur.
-- **Ce que l'app de bureau apporte**, à l'ordinateur seulement (l'app
-  Android ne propose pas sa mise à jour), trois cartes : sa propre fenêtre ; la mise à
+- **Ce que l'app de bureau apporte**, à l'ordinateur seulement, trois
+  cartes : sa propre fenêtre ; la mise à
   jour proposée — « c'est toi qui décides quand » ; « Local par
   défaut », comme le site : rien ne quitte la machine sans un geste de
   l'utilisateur.
@@ -33,9 +33,9 @@ Fichiers : [TelechargerPage.tsx](src/pages/TelechargerPage.tsx) ·
 - **Au téléphone, l'application Android** : « Télécharger pour Android »
   (bouton principal, logo d'Android), puis deux phrases — Android demande
   d'autoriser le navigateur à installer des applications (le geste, sans
-  libellé : ceux du réglage changent d'un fabricant à l'autre) ; la mise à
-  jour se fait en installant la nouvelle version par-dessus, sans perdre ses
-  données —, puis « À l'ordinateur, l'application existe aussi pour Windows
+  libellé : ceux du réglage changent d'un fabricant à l'autre) ; l'app
+  propose ensuite ses mises à jour et les installe par-dessus, sans perdre
+  ses données —, puis « À l'ordinateur, l'application existe aussi pour Windows
   et Linux. »
 - « Version proposée : vX.Y.Z » (la dernière **publiée** de
   `src/data/releases.ts`) et « Toutes les versions sur GitHub » (nouvel onglet).

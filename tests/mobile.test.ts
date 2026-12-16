@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import config from '../capacitor.config';
 import { couleursLancement, xmlCouleurs } from '../scripts/lib/couleursMobile.mjs';
 import { TRACES_LOGO } from '../src/components/Logo';
-import { selonSupport } from '../src/lib/bureau';
+import { selonSupport, TELECHARGEMENTS } from '../src/lib/bureau';
 import { enregistrerSurMobile, estMobile, installerPontMobile, tripletSombre, type PontMobile } from '../src/lib/mobile';
 import { telechargerTexte } from '../src/lib/telechargement';
 import { CLE_SESSION_DISCORD_MOBILE } from '../src/lib/discordMobile';
@@ -44,6 +44,7 @@ function fauxPont(issue: 'enregistre' | 'annule' | Error = 'enregistre') {
       etat: async () => null, connecter: async () => true, inviter: async () => true, annuler: async () => null, code: async () => null,
       appeler: async () => null,
     },
+    miseAJour: { telecharger: async () => {}, installer: async () => 'installation' as const },
   };
   return { pont, appels };
 }
@@ -112,6 +113,7 @@ export default async function testMobile() {
         { name: 'Fichiers', methods: [{ name: 'enregistrer', rtype: 'promise' }] },
         { name: 'SystemBars', methods: [{ name: 'setStyle', rtype: 'promise' }] },
         { name: 'CapacitorHttp', methods: [{ name: 'request', rtype: 'promise' }] },
+        { name: 'MiseAJour', methods: [{ name: 'telecharger', rtype: 'promise' }, { name: 'installer', rtype: 'promise' }] },
       ],
       nativePromise: async (plugin: string, methode: string, options: unknown) => {
         natifs.push([plugin, methode, options]);
@@ -155,6 +157,15 @@ export default async function testMobile() {
         ],
         'Discord : CapacitorHttp, vers le service de production, la session en Bearer'
       );
+
+      // La mise à jour : les deux méthodes du plugin, sans adresse venue de la page.
+      natifs.length = 0;
+      const maj = (await import('../src/lib/pontMobile')).creerPontMobile().miseAJour;
+      reponse = {};
+      await maj.telecharger();
+      reponse = { issue: 'autorisation' };
+      egal(await maj.installer(), 'autorisation', 'installer : l\'issue rendue par le code natif');
+      egal(natifs.map(([plugin, methode, options]) => [plugin, methode, JSON.stringify(options ?? {})]), [['MiseAJour', 'telecharger', '{}'], ['MiseAJour', 'installer', '{}']], 'mise à jour : MiseAJour.telecharger puis MiseAJour.installer, sans options');
     } finally {
       delete globales.swblacksmithMobile;
       delete globales.Capacitor;
@@ -196,7 +207,23 @@ export default async function testMobile() {
     egal((contenu.match(/<exclude /g) ?? []).length, 5, `${bloc} : les cinq domaines exclus`);
     ok(!contenu.includes('<include'), `${bloc} : rien d'inclus`);
   }
-  egal(manifeste.match(/<uses-permission[^>]*>/g), ['<uses-permission android:name="android.permission.INTERNET" />'], 'permission : le réseau, et rien d\'autre');
+  egal(manifeste.match(/<uses-permission[^>]*>/g), [
+    '<uses-permission android:name="android.permission.INTERNET" />',
+    '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />',
+  ], 'permissions : le réseau et l\'installation de la mise à jour, rien d\'autre');
+
+  titre('mobile · la mise à jour, côté natif');
+  const majJava = lire(JAVA, 'MiseAJourPlugin.java');
+  ok(majJava.includes('@CapacitorPlugin(name = "MiseAJour")'), 'plugin « MiseAJour »');
+  ok(/@PluginMethod\s+public void telecharger\(PluginCall call\)/.test(majJava) && /@PluginMethod\s+public void installer\(PluginCall call\)/.test(majJava), 'méthodes « telecharger » et « installer »');
+  egal(majJava.match(/ADRESSE_APK = "([^"]+)"/)?.[1], TELECHARGEMENTS.android, 'une seule adresse, écrite dans le code natif : l\'APK de la page « Télécharger »');
+  ok(!/call\.getString\(/.test(majJava), 'aucune adresse ni option reçue de la page');
+  for (const issue of ['installation', 'autorisation', 'absent']) ok(majJava.includes(`reponse.put("issue", "${issue}")`), `issue « ${issue} »`);
+  ok(majJava.includes('canRequestPackageInstalls()') && majJava.includes('ACTION_MANAGE_UNKNOWN_APP_SOURCES'), 'sans autorisation : le réglage d\'Android, pas d\'installation forcée');
+  ok(majJava.includes('.fileprovider"') && manifeste.includes('android:authorities="${applicationId}.fileprovider"') && lire(RESSOURCES, 'xml', 'file_paths.xml').includes('<cache-path'), 'l\'APK passe à l\'installateur par le FileProvider déclaré, depuis le cache');
+  ok(majJava.includes('partiel.renameTo(cible)'), 'jamais un APK tronqué à installer');
+  const activiteMaj = lire(JAVA, 'MainActivity.java');
+  ok(activiteMaj.indexOf('registerPlugin(MiseAJourPlugin.class);') >= 0 && activiteMaj.indexOf('registerPlugin(MiseAJourPlugin.class);') < activiteMaj.indexOf('super.onCreate(savedInstanceState);'), 'plugin déclaré avant la construction du pont');
 
   titre('mobile · icône et écran de lancement');
   const icone = lire(RESSOURCES, 'drawable', 'ic_lanceur_avant.xml');

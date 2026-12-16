@@ -30,6 +30,7 @@ const PONT: PontMobile = {
     },
     inviter: async () => true, annuler: async () => null, code: async () => null, appeler: async () => null,
   },
+  miseAJour: { telecharger: async () => {}, installer: async () => 'installation' as const },
 };
 
 // Le hook, rendu une fois : ce qu'il rend, et l'interrupteur « Discord activé ».

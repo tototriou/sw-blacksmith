@@ -15,6 +15,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         // Avant `super.onCreate`, qui construit le pont avec les plugins déclarés.
         registerPlugin(FichiersPlugin.class);
+        registerPlugin(MiseAJourPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
 

@@ -19,9 +19,9 @@ import { Bouton } from '../ui';
 // pour les autres distributions, est un lien de la ligne d'en dessous.
 // ⚠️ **Deux formats, deux contenus** (`lg:`) : à l'ordinateur, Windows et
 // Linux, l'APK en lien ; au téléphone, l'APK seul — ni un `.exe` ni un paquet
-// Linux ne s'y installent. Ce que l'app de bureau apporte (sa fenêtre, la
-// mise à jour proposée) ne se dit qu'à l'ordinateur : l'app Android ne
-// propose pas sa mise à jour.
+// Linux ne s'y installent. Ce que l'app de bureau apporte (sa fenêtre, sa
+// mise à jour) ne se dit qu'à l'ordinateur ; au téléphone, deux phrases
+// disent l'installation et la mise à jour de l'app Android.
 
 export default function TelechargerPage() {
   const t = useTraduction();
