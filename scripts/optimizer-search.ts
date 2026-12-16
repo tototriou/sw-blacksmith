@@ -464,7 +464,8 @@ async function rechercheExhaustive(): Promise<Awaited<ReturnType<typeof runSearc
     console.log(`Palier ${nom(palier)} : ${r.candidates.length} build(s), tronqué : ${r.truncated}, ` +
       `sans heuristique : ${r.sansHeuristique === true}, ${((maintenant - debutPalier) / 1000).toFixed(1)} s` +
       (r.poolsSurs ? ` — runes sûres ${r.poolsSurs.join('/')}, ${espaceDesMoities(r.poolsSurs)} demi-builds possibles` : ''));
-    const suite = suiteExhaustive({ palier, tronque: r.truncated, arrete: false, memoire: false, sansHeuristique: r.sansHeuristique === true,
+    const suite = suiteExhaustive({ palier, tronque: r.truncated, arrete: false, memoire: false,
+      depasse: r.trouves !== undefined && r.trouves > r.candidates.length, sansHeuristique: r.sansHeuristique === true,
       poolsSurs: r.poolsSurs ?? null, ecouleMs: maintenant - debut, filetMs });
     const resserrer = () => {
       if (etatExhaustif(palier, 'fin' in suite ? suite.fin : null).resserrer) console.log('Resserrer les critères pour que la recherche puisse être exhaustive.');

@@ -20,7 +20,7 @@ const EXTREME = SLOT_FILTER_PRESETS.find((p) => p.key === 'extreme')!.cap;
 const P600: Palier = { rang: 1, cap: 600, tout: false };
 const P1200: Palier = { rang: 2, cap: 1200, tout: false };
 const fini = (p: Partial<PalierTermine>): PalierTermine =>
-  ({ palier: PREMIER_PALIER, tronque: false, arrete: false, memoire: false, sansHeuristique: false, poolsSurs: null, ecouleMs: 1000, filetMs: FILET, ...p });
+  ({ palier: PREMIER_PALIER, tronque: false, arrete: false, memoire: false, depasse: false, sansHeuristique: false, poolsSurs: null, ecouleMs: 1000, filetMs: FILET, ...p });
 
 export function testProfondeurExhaustiveRegle() {
   titre('Optimizer · profondeur « Exhaustif » — paliers et règle d’arrêt');
@@ -47,6 +47,14 @@ export function testProfondeurExhaustiveRegle() {
   egal(suiteExhaustive(fini({ tronque: true })), { fin: 'plafond' }, 'Extrême saturé : la série s’arrête là, ses builds restent');
   egal(suiteExhaustive(fini({ tronque: true, sansHeuristique: true })), { fin: 'plafond' }, 'tronqué : jamais exhaustif, même sans heuristique');
   egal(suiteExhaustive(fini({ tronque: true, palier: P1200 })), { garde: true, fin: 'plafond' }, 'palier saturé : le palier complet gardé fait le résultat');
+  egal(suiteExhaustive(fini({ depasse: true })), { fin: 'plafond' }, 'Extrême au-delà du plafond : complet, ses meilleurs restent, la série s’arrête là');
+  egal(suiteExhaustive(fini({ depasse: true, palier: P1200, poolsSurs: [10, 10, 10, 10, 10, 10] })), { fin: 'plafond' },
+    'palier au-delà du plafond : il fait le résultat (pas de repli sur le gardé), aucun palier de plus');
+  egal(suiteExhaustive(fini({ depasse: true, sansHeuristique: true, palier: P1200 })), { fin: 'exhaustif' },
+    'au-delà du plafond mais sans heuristique : ses meilleurs sont ceux de la recherche exacte');
+  egal(suiteExhaustive(fini({ depasse: true, tronque: true, palier: P1200, ecouleMs: FILET })), { garde: true, fin: 'temps' },
+    'au-delà du plafond et coupé par le filet : le repli sur le gardé prime');
+  egal(etatExhaustif(P600, 'plafond').resserrer, true, 'au-delà du plafond : l’écran demande de resserrer les critères');
   egal(suiteExhaustive(fini({ memoire: true, tronque: true, palier: P1200 })), { garde: true, fin: 'memoire' }, 'arrêt sur la mémoire : même repli, raison nommée');
   egal(suiteExhaustive(fini({ tronque: true, palier: P1200, ecouleMs: FILET })), { garde: true, fin: 'temps' }, 'filet de temps écoulé : même repli');
   egal(suiteExhaustive(fini({ arrete: true, tronque: true, palier: P1200 })), { garde: true, fin: 'arret' }, '« Arrêter » : même repli');
@@ -118,11 +126,14 @@ export function testProfondeurExhaustiveHook() {
   const d = demandeClassementTest({ maxMs: FILET });
   // `n` builds : un palier coupé en a moins que le gardé, ce qui dit lequel fait le résultat.
   // `vue` : la dernière vue que l'écran a envoyée au classeur, dont la page publiée doit porter les versions.
-  const transport = (idRecherche: number, idDemande: number, tronque: boolean, n: number, sansHeuristique: boolean, poolsSurs: number[] | undefined, vue?: any) => {
+  // `plafond` : au-delà du plafond, le classeur ne garde que les meilleurs (`selectionner`, message `selection` du Worker de recherche).
+  const transport = (idRecherche: number, idDemande: number, tronque: boolean, n: number, sansHeuristique: boolean, poolsSurs: number[] | undefined, vue?: any,
+    plafond?: number) => {
     let t!: InstantaneClassement;
     const corps = new CorpsClassement({ publier: (p) => { t = p; }, resoudre: () => {}, incident: () => {} });
     corps.ouvrir(d.photo, idRecherche, d.vue, idDemande);
     if (vue) corps.changerVue(vue.vue, vue.idVue, vue.idDemande);
+    if (plafond !== undefined) corps.selectionner(idRecherche, plafond);
     const sortie = creerColonnesCandidats();
     for (const c of candidats.slice(0, n)) ajouterObjetCandidat(sortie, c);
     const bs = extraireBlocs(sortie); bs.forEach((b, i) => corps.ajouter(idRecherche, i, b));
@@ -137,12 +148,12 @@ export function testProfondeurExhaustiveHook() {
   // Le classeur à l'écran : le dernier vivant (un gardé est plus ancien que lui).
   const classeur = () => { const v = vivants('classement.worker'); return v[v.length - 1]; };
   // Ouvre le palier en attente chez le classeur, puis rend sa publication scellée.
-  const finirPalier = async (tronque: boolean, n = candidats.length, sansHeuristique = false, poolsSurs?: number[]) => {
+  const finirPalier = async (tronque: boolean, n = candidats.length, sansHeuristique = false, poolsSurs?: number[], plafond?: number) => {
     const c = classeur(), ouvertures = c.envoyes.filter((m: any) => m.type === 'ouvrir'), ouverture = ouvertures[ouvertures.length - 1];
     c.onmessage({ data: { type: 'ouverte', versionSchema: 1, idRecherche: ouverture.idRecherche, idDemande: ouverture.idDemande } });
     const demande = recherches()[recherches().length - 1].envoyes.find((m: any) => m.type === 'recherche');
     const vues = c.envoyes.filter((m: any) => m.type === 'vue' && m.idRecherche === ouverture.idRecherche);
-    const publication = transport(ouverture.idRecherche, ouverture.idDemande, tronque, n, sansHeuristique, poolsSurs, vues[vues.length - 1]);
+    const publication = transport(ouverture.idRecherche, ouverture.idDemande, tronque, n, sansHeuristique, poolsSurs, vues[vues.length - 1], plafond);
     c.onmessage({ data: { type: 'publication', versionSchema: 1, publication } });
     await Promise.resolve();
     return { params: demande.params as { slotFilterCap: number; maxMs: number; maxCollected?: number; bucketCap?: number }, publication, classeur: c };
@@ -225,6 +236,18 @@ export function testProfondeurExhaustiveHook() {
       const fs = banc.rendre();
       ok(fs.status === 'done' && fs.result?.nombre === 2 && isDeepStrictEqual(fs.exhaustif, etatExhaustif(PREMIER_PALIER, 'plafond')) && fs.exhaustif?.resserrer === true
         && recherches().length === avantSature + 1, `Extrême saturé : ses builds, aucun palier de plus, resserrer les critères (${JSON.stringify(fs.exhaustif)})`);
+
+      // Au-delà du plafond : 600 va au bout et garde ses meilleurs ; il fait le résultat, la série s'arrête là.
+      banc.rendre().run(d.params, d.photo, d.vue, { exhaustif: true });
+      const avantDepasse = recherches().length;
+      const extDepasse = await finirPalier(false);
+      const depasse = await finirPalier(false, candidats.length, false, [10, 10, 10, 10, 10, 10], 2);
+      const fd = banc.rendre();
+      ok(depasse.publication.depassement?.plafond === 2 && depasse.publication.depassement?.trouves === candidats.length,
+        `600 au-delà du plafond : le classeur garde 2 builds sur ${candidats.length} (${JSON.stringify(depasse.publication.depassement)})`);
+      ok(fd.status === 'done' && isDeepStrictEqual(fd.exhaustif, etatExhaustif(P600, 'plafond')) && fd.exhaustif?.resserrer === true
+        && recherches().length === avantDepasse + 2 && extDepasse.classeur.termine && classeur() === depasse.classeur,
+        `600 au-delà du plafond : ses meilleurs, pas de repli sur Extrême, aucun palier de plus, resserrer (${JSON.stringify(fd.exhaustif)})`);
 
       // « Arrêter » pendant 600 : Extrême, gardé, fait le résultat.
       banc.rendre().run(d.params, d.photo, d.vue, { exhaustif: true });

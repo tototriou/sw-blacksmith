@@ -31,6 +31,14 @@
 // plafond ou la mémoire, la recherche n'a pas pu être exhaustive : l'écran
 // demande de resserrer les critères (`EtatExhaustif.resserrer`).
 //
+// Au-delà du plafond de builds (`SearchParams.auDelaDuPlafond`), un palier
+// n'est plus coupé : il va au bout et ne garde que les meilleurs selon
+// l'objectif (`PalierTermine.depasse`). Il est complet, donc il fait le
+// résultat, mais un palier plus large trouverait encore plus de builds que le
+// plafond n'en garde : la série s'arrête là, comme saturée, et l'écran demande
+// de resserrer. Seul un palier sans heuristique reste « exhaustif » : ses
+// meilleurs sont ceux de la recherche exacte.
+//
 // Réservée à l'application de bureau (`profondeurPermise`) ; le CLI la déroule
 // aussi. Fonctions pures, partagées par l'écran (useBuildOptimSearch) et le
 // CLI (scripts/optimizer-search.ts) : la règle d'arrêt n'existe qu'ici.
@@ -119,6 +127,8 @@ export interface PalierTermine {
   arrete: boolean;
   /** Arrêt du classeur sur la mémoire. */
   memoire: boolean;
+  /** Plus de builds trouvés que le plafond n'en garde : seuls les meilleurs selon l'objectif restent (`auDelaDuPlafond`). */
+  depasse: boolean;
   /** Aucune heuristique n'a amputé ce palier (`SearchResult.sansHeuristique`) ; absent : inconnu, donc non. */
   sansHeuristique: boolean;
   /** Les runes sûres de chaque emplacement (`SearchResult.poolsSurs`), ou `null` : inconnues. */
@@ -149,6 +159,8 @@ export function suiteExhaustive(p: PalierTermine): SuiteExhaustive {
   // Complet et sans heuristique : le résultat exact, un palier de plus ne trouverait rien d'autre.
   // Le palier « toutes les runes » l'est par construction ; s'il ne le dit pas, rien au-delà.
   if (p.sansHeuristique) return { fin: 'exhaustif' };
+  // Complet mais au-delà du plafond : ses meilleurs font le résultat, et la recette est à resserrer.
+  if (p.depasse) return { fin: 'plafond' };
   if (p.palier.tout) return { fin: 'dernier' };
   const rang = p.palier.rang + 1;
   if (p.poolsSurs && espaceDesMoities(p.poolsSurs) <= ESPACE_TOUT_MAX) {

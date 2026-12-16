@@ -83,11 +83,20 @@ La règle est `suiteExhaustive`, la même à l'écran et au CLI :
 - **Extrême coupé**, qui n'a rien avant lui : la série s'arrête là et garde
   ses builds (règle de l'utilisateur : une recette peu contrainte ne perd pas
   ses résultats) ;
+- **un palier complet au-delà du plafond de builds** (`depasse`) : la
+  recherche ne s'arrête plus au plafond, elle va au bout et ne garde que les
+  meilleurs selon l'objectif (`auDelaDuPlafond`,
+  [plafond-de-builds.md](../../04-decisions/adr/plafond-de-builds.md)). Ce palier, complet, fait le
+  résultat (ses meilleurs viennent d'un espace plus large que ceux du palier
+  gardé) et la série s'arrête là, comme saturée : un palier plus large
+  trouverait encore plus de builds que le plafond n'en garde. S'il est aussi
+  sans heuristique, la recherche reste exhaustive : ses meilleurs sont ceux de
+  la recherche exacte ;
 - **le dernier palier qui double**, complet, ou un palier « toutes les
   runes » qui ne se dirait pas sans heuristique (jamais une boucle).
 
-Coupée par le plafond de builds ou par la mémoire, la recherche n'a pas pu être
-exhaustive : l'écran demande de **resserrer les critères**
+Coupée par le plafond de builds ou par la mémoire, ou arrêtée au-delà du plafond
+sans être sans heuristique, la recherche n'a pas pu être exhaustive : l'écran demande de **resserrer les critères**
 (`EtatExhaustif.resserrer`). Il n'y a pas de budget de temps propre aux
 paliers ; le filet de 10 minutes vaut pour l'ensemble, chaque palier reçoit ce
 qu'il en reste (`filetDuPalier`).
@@ -147,7 +156,7 @@ pré-filtrage du dernier (`capDeProfondeur`), et `chargerRecette` le signale.
 `tests/profondeur-exhaustive.test.ts` (règle, recette, CLI, source de l'écran,
 hook avec Workers simulés : paliers, palier gardé et rendu, plafond réduit, vue
 transmise, palier « toutes les runes », arrêt sans heuristique, Extrême saturé,
-« Arrêter ») ; `tests/recherche-sans-heuristique.test.ts` (l'indicateur contre
+palier au-delà du plafond, « Arrêter ») ; `tests/recherche-sans-heuristique.test.ts` (l'indicateur contre
 une référence exhaustive à rétention étroite et sans limite, les runes sûres
 et le pré-filtrage complet à 120 runes par emplacement, la source du Worker) ; `tests/rendu/optimizer-ecran.test.tsx`,
 `testRenduOptimizerProfondeurExhaustive` (cran au bureau seulement, lignes de

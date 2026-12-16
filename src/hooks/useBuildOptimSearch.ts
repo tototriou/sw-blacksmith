@@ -228,6 +228,7 @@ export function useBuildOptimSearch() {
     const a = paliersRef.current;
     if (!a || !p.bilan) return false;
     const suite = suiteExhaustive({ palier: a.palier, tronque: p.bilan.truncated, arrete: arretDemandeRef.current, memoire: p.arretMemoire != null,
+      depasse: p.depassement != null,
       sansHeuristique: p.bilan.sansHeuristique === true, poolsSurs: p.bilan.poolsSurs ?? null,
       ecouleMs: performance.now() - a.debut, filetMs: a.photo.recherche.maxMs ?? Infinity });
     const g = gardeRef.current;
