@@ -49,20 +49,27 @@ flowchart LR
 
 Détail : [transverse/feat-import-compte/](../02-app/transverse/feat-import-compte/README.md).
 
-## Le site et l'application de bureau
+## Le site et les applications
 
 ```mermaid
 flowchart LR
   Src["src/"] -->|"vite build"| Dist["dist/"]
   Dist -->|"main, à chaque fusion"| Site["site sur Vercel"]
   Dist --> Bureau["bureau/ (Electron)<br/>protocole app://swblacksmith/"]
+  Dist -->|"cap sync"| Mobile["mobile/android (Capacitor)<br/>WebView d'Android"]
+  Mobile -->|"Gradle"| Apk["APK de débogage"]
   Bureau -->|"electron-builder, au tag v*"| Installeurs["installeurs Windows et Linux<br/>(releases GitHub)"]
   Swex[("dossier SW Exporter")] -->|"bureau/swex.ts"| Bureau
 ```
 
-La même app sert les deux. Le code propre au bureau vit dans `bureau/`, hors de `src/` : il tourne
+La même app sert les trois. Le code propre au bureau vit dans `bureau/`, hors de `src/` : il tourne
 dans Node. Côté page, `src/lib/bureau.ts` (`estBureau()`) dit si l'on est au bureau. Détail :
 [bureau/](../02-app/bureau/README.md).
+
+Le code propre à l'application Android vit dans `mobile/android`, hors de `src/` : un projet
+Android que Capacitor remplit du build. Côté page, `src/lib/mobile.ts` (`estMobile()`) dit si l'on
+est dans l'application, et porte ce qu'elle fait autrement que le site. Détail :
+[mobile/](../02-app/mobile/README.md).
 
 Le plugin SWEX du dépôt, **`plugin-swex/`**, tient le compte à jour pendant la partie
 (`plugin-swex/source/etatDirect.ts` : le moteur, pur et testé), archive l'état du compte à chaque

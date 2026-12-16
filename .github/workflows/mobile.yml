@@ -1,0 +1,66 @@
+name: Application Android (APK de débogage)
+
+# Construit l'APK de débogage de l'application Android sur une pull request
+# qui la touche (docs/02-app/mobile/) : c'est la seule vérification que le
+# projet Android se compile, les tests ne lisent `mobile/android` que comme du
+# texte. L'APK reste en artefact du lancement, pour un essai sur un téléphone.
+#
+# ⚠️ Rien n'est signé pour être publié ni attaché à une release : l'APK porte
+# la clé de débogage de la machine de CI, différente à chaque lancement.
+
+on:
+  pull_request:
+    branches: [main, 'release/**']
+    paths:
+      - 'mobile/**'
+      - 'capacitor.config.ts'
+      - 'src/lib/mobile.ts'
+      - 'src/lib/pontMobile.ts'
+      - 'scripts/synchroniser-mobile.mjs'
+      - 'scripts/construire-mobile.mjs'
+      - 'scripts/lib/couleursMobile.mjs'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/mobile.yml'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+# Un nouveau commit poussé sur la PR annule la construction en cours.
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Node
+        uses: actions/setup-node@v7
+        with:
+          # ⚠️ Aligné sur `engines` de package.json (voir update-data.yml).
+          node-version: 24
+          cache: npm
+
+      - name: Dépendances
+        run: npm ci
+
+      # Le build du site, sa copie dans le projet Android, puis Gradle. Le SDK
+      # d'Android et le JDK 21 que demande Capacitor sont fournis par la machine
+      # de CI (`JAVA_HOME_21_X64`).
+      - name: APK
+        run: |
+          if [ -n "${JAVA_HOME_21_X64:-}" ]; then export JAVA_HOME="$JAVA_HOME_21_X64"; fi
+          npm run mobile:paquet
+
+      - name: Artefact
+        uses: actions/upload-artifact@v7
+        with:
+          name: sw-blacksmith-apk-debug
+          path: paquets/*.apk
+          if-no-files-found: error

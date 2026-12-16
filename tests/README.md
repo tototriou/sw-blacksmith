@@ -26,6 +26,7 @@ listant les noms disponibles, jamais en ne testant rien.
 | Rendu | [rendu/](rendu/) | un composant affiché avec `react-dom/server` : présence d'un bouton, d'un libellé, d'un état désactivé — le sens, jamais la forme ([rendu/outils-rendu.tsx](rendu/outils-rendu.tsx)) |
 | Outillage | hooks, renvois | les garde-fous du dépôt, dans des dépôts jetables |
 | Bureau | `bureau-*.test.ts` | les modules purs de l'application de bureau |
+| Android | `mobile.test.ts`, [rendu/mobile-textes.test.tsx](rendu/mobile-textes.test.tsx) | le pont de l'application Android côté page, et le projet `mobile/android` lu comme du texte (identité, permission, sauvegarde, icône) ; rien n'y tourne sur un téléphone |
 
 **Ce qui ne l'est pas** : un rendu serveur n'exécute ni effet ni
 gestionnaire d'évènement. Ce qui se passe *après* un clic ne se vérifie

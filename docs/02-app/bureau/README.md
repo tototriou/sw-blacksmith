@@ -119,7 +119,7 @@ français.
 ## Un seul code
 
 ⚠️ **Aucune fonctionnalité ne s'écrit deux fois**
-([pourquoi, et pourquoi Electron](../../04-decisions/adr/trois-plateformes-un-seul-code.md)).
+([pourquoi, et pourquoi Electron](../../04-decisions/adr/un-seul-code-pour-toutes-les-plateformes.md)).
 La fenêtre affiche le build Vite (`dist/`) tel quel ; seul ce que le
 navigateur ne sait pas faire est propre au bureau. Une ligne propre au bureau se lit derrière
 `estBureau()` (le préchargement a posé `swblacksmithBureau`) ; le site ne
