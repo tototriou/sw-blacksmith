@@ -25,8 +25,9 @@
 // `verifier()` confronte la note de l'oracle à celle de la production,
 // candidat par candidat (`scoreDuCandidat` en relique fixe, score du couple
 // retenu par la résolution en mode `recherche`). Le différentiel aléatoire
-// tire cette paire ; le différentiel CIBLÉ construit des scénarios où la
-// protection de l'effet unique, ou celle des lignes 218–221, porte l'optimum.
+// tire cette paire ; le différentiel CIBLÉ construit des scénarios où un set
+// porteur, que seul l'effet unique ou une ligne 218–221 rend utile, porte
+// l'optimum : la dominance doit le garder, comme tout set formable.
 
 import { egal, ok, titre } from './outils';
 import { DOMINANCE, HEURISTIQUES, premiereCoupe, setsSatisfaits } from './rune-optim-auras-coupes.test';
@@ -51,6 +52,8 @@ import {
   aurasPropresParRunes,
   avecAurasConditions,
   buildBuckets,
+  mainStatFilteredBySlot,
+  pruneDominated,
   objectiveScore,
   optionsDeClassement,
   prepareSearch,
@@ -59,7 +62,7 @@ import {
   totalPairCount,
 } from '../src/lib/runeBuildOptim';
 import { searchBuilds } from '../src/lib/rechercheRunes';
-import type { BuildCandidate, BuildRequirement, Objective, RealDamageContext, SearchParams, SearchResult } from '../src/lib/runeBuildOptim';
+import type { BuildCandidate, BuildRequirement, ContexteDominance, Objective, RealDamageContext, SearchParams, SearchResult } from '../src/lib/runeBuildOptim';
 import { prepareOrRefuse } from '../src/workers/prepareForSearch';
 import { drain } from '../scripts/lib/drain';
 import { mulberry32, randomPool, randomRune } from '../scripts/lib/randomPool';
@@ -135,8 +138,8 @@ function parametres(cas: Cas, extra: Partial<SearchParams> = {}): SearchParams {
   // Les stats privilégiées de « Dégâts réels » : celles du sort, comme l'écran.
   const objectiveStats = cas.sort ? damageRelevantStats(SORTS[cas.sort], [], setup) : undefined;
   // Heuristiques NON contraignantes : pré-filtrage et rétention plus larges
-  // que le pool, collecte et temps illimités en pratique. La paire est FIGÉE :
-  // `statsLignesArtefactsEquipables` reste absent, le moteur lit ses lignes.
+  // que le pool, collecte et temps illimités en pratique. La paire est FIGÉE
+  // (`artifacts`).
   return {
     base: BASE, artifacts: cas.paire ?? [], relic: cas.relique, relicContext, pool: cas.pool, requirement, metric: 'eff',
     objective: cas.objective, objectiveStats, maxMs: 120000, maxCollected: 1_000_000, slotFilterCap: 200, bucketCap: 100000, ...extra,
@@ -353,6 +356,16 @@ function apresDominance(p: SearchParams): number[] {
   let ids: number[] = [];
   prepareSearch(p, (etage, listes) => { if (etage === 'dominance') ids = listes.flat().map((r) => r.id).sort((a, b) => a - b); });
   return ids;
+}
+
+// La même dominance SANS la protection des sets formables : tout set hors
+// combo, Intangible exceptée, se compare à tout autre. Le témoin qui dit si
+// cette protection agit sur un scénario (des runes gardées par elle seule).
+function apresDominanceSansProtection(p: SearchParams): number[] {
+  const demandes = new Set(p.requirement.sets);
+  const contexte: ContexteDominance = { interchangeables: new Set(p.pool.map((r) => r.set).filter((x) => x !== 'intangible' && !demandes.has(x))) };
+  const plafonnees = new Set(Object.entries(p.requirement.maxStats ?? {}).filter(([, v]) => v != null && v > 0).map(([k]) => k as StatKey));
+  return mainStatFilteredBySlot(p.pool, p.requirement).flatMap((l) => pruneDominated(l, plafonnees, contexte)).map((r) => r.id).sort((a, b) => a - b);
 }
 
 // La stat de RÉFÉRENCE d'un type, en clé de fiche — table de FIXTURE, pour
@@ -583,7 +596,7 @@ export function testDominanceReliqueTemoins() {
   titre('Dominance · effet unique de la relique — témoins sans changement');
   const sans: Cas = { ...CAS_MINIMAL, nom: 'Témoin sans relique', relique: undefined };
   const reference = apresDominance(parametres(sans));
-  egal(reference, [1, 2, 3, 4, 5, 6], 'sans relique : Fight interchangeable avec Will, ses runes tombent à la dominance (comme avant)');
+  egal(reference, [1, 2, 3, 4, 5, 6, 105, 106], 'sans relique : Fight, formable, passe la dominance comme avec relique');
   verifier(sans, lancer(sans));
   const temoins: Cas[] = [
     { ...CAS_MINIMAL, nom: 'Témoin Régénération (type 16)', relique: relique(900, 16, 1000) },
@@ -737,8 +750,7 @@ export function testDominanceReliqueDifferentiel() {
     cas.critMode = CRIT_MODES[Math.floor(rng() * CRIT_MODES.length)];
     cas.nom += ` paire=${decrirePaire(cas.paire)} crit=${cas.critMode}`;
     const p = parametres(cas);
-    const sansRelique = apresDominance({ ...p, relic: undefined, relicContext: undefined });
-    if (sansRelique.join(',') !== apresDominance(p).join(',')) protectionActive++;
+    if (apresDominanceSansProtection(p).join(',') !== apresDominance(p).join(',')) protectionActive++;
     const v = lancer(cas, {}, 25);
     if (!verifier(cas, v)) echecs++;
     scenarios++;
@@ -747,7 +759,7 @@ export function testDominanceReliqueDifferentiel() {
     for (const [k, n] of v.motifs) motifs.set(k, (motifs.get(k) ?? 0) + n);
   }
   ok(scenarios >= 35, `différentiel : ${scenarios} scénarios sur 80 seeds (${recherche} en mode recherche), ${valides} builds valides à l'oracle`);
-  ok(protectionActive > 0, `différentiel : la relique change l'étage de dominance dans ${protectionActive} scénario(s)`);
+  ok(protectionActive > 0, `différentiel : la protection des sets formables change l'étage de dominance dans ${protectionActive} scénario(s)`);
   egal(echecs, 0, `différentiel : aucun scénario en échec — absents par motif : ${fmtMotifs(motifs)}`);
 }
 
@@ -778,8 +790,9 @@ export function testDominanceReliqueDifferentiel() {
 //    `setPieces − 1` clones et une Intangible (formable par le joker
 //    seulement), et chaque emplacement libre a son set neutre PROPRE, que
 //    ses vraies runes ne complètent jamais.
-// Critère : chaque mutation — `statsDeLEffetUnique` vidé,
-// `statsLuesParLesLignes` vidé — fait échouer au moins un scénario d'ici.
+// Critère : une dominance qui remplacerait un set formable par la rune d'un
+// autre set (`apresDominanceSansProtection`) fait échouer au moins un
+// scénario d'ici, par cible : les détecteurs.
 const NEUTRES = ['will', 'shield', 'revenge', 'nemesis', 'destroy', 'despair', 'vampire'];
 const STAT_PORTEUR: Record<string, StatKey> = { fight: 'atk', fatal: 'atk', determination: 'def', guard: 'def', enhance: 'hp', energy: 'hp', swift: 'spd' };
 // Porteur, ligne qui lit sa stat, et sorts dont l'objectif ne la lit pas.
@@ -977,7 +990,7 @@ export function testDominanceReliqueDifferentielCible() {
     viole(sc.joker !== cas.pool.some((r) => r.set === 'intangible'), 'Intangible contraire au tirage');
     // La protection agit : les clones passent la dominance avec elle, pas sans.
     const dom = apresDominance(p);
-    const sans = apresDominance(sc.cible === 'effet unique' ? { ...p, relic: undefined, relicContext: undefined } : { ...p, artifacts: [] });
+    const sans = apresDominanceSansProtection(p);
     const agit = sc.porteurIds.every((i) => dom.includes(i)) && !sc.porteurIds.every((i) => sans.includes(i));
     const v = lancer(cas, {}, 25);
     const tient = verifier(cas, v);

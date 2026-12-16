@@ -84,13 +84,11 @@ export interface OracleSearchRun {
  * Les groupes de reliques de l'oracle, un run chacun : même principale
  * `(code, valeur)` ET mêmes stats d'effet unique (`statsDeLEffetUnique`).
  *
- * ⚠️ La dominance d'un run protège les stats de l'effet
- * unique de SA relique (`reliquesEquipables(relic, undefined)` = la relique
- * posée) ; la rétention ignore la relique et la fusion renote tout. Ces stats
- * sont donc la seule chose qui, dans un run, distingue deux reliques de même
- * principale pour le moteur. Grouper sur la seule principale protégeait
- * l'effet de la première relique du groupe, puis notait les autres sur des
- * builds que la dominance avait pu perdre.
+ * ⚠️ La dominance des runes protégeait autrefois les stats de l'effet unique
+ * de la relique posée ; elle n'en dépend plus (`contexteDominance` : un set
+ * formable n'est jamais remplacé), la rétention ignore la relique et la
+ * fusion renote tout. Grouper aussi sur ces stats est donc plus fin que
+ * nécessaire : des runs en plus, jamais un build perdu.
  */
 function groupesOracle(relicContext: RelicContext): { principale: { code: number; value: number } | null; statsEffetUnique: StatKey[]; reliques: RelicDetail[] }[] {
   const statsDe = (r: RelicDetail) => [...statsDeLEffetUnique([r])].sort();

@@ -17,6 +17,12 @@ ici.
   compartiment (`buildBuckets`, `bucketCap` places par tranche). Une rune
   ou un demi-build écarté à ces étages n'est jamais revu. Mécanisme :
   [03-developpeur/optimizer/moteur/elagages.md § Pré-filtrage heuristique et compartiments](../../03-developpeur/optimizer/moteur/elagages.md#pré-filtrage-heuristique-et-compartiments).
+- **Un set d'offset n'est jamais retiré par les élagages sûrs**, même sans
+  effet utile à la recherche (une Juno en Despair + Revenge) : la dominance
+  ne remplace jamais un set qui peut se former par la rune d'un autre set.
+  Les deux étages heuristiques, eux, peuvent l'écarter : ses runes y
+  concourent sans priorité. Mécanisme :
+  [03-developpeur/optimizer/moteur/elagages.md § Élagages sûrs](../../03-developpeur/optimizer/moteur/elagages.md#élagages-sûrs).
 - **Un préréglage plus large ne perd rien d'un plus étroit, sur une
   recherche complète seulement.** Chaque préréglage ajoute à sa rétention
   celle des préréglages plus étroits (Bas ⊆ Moyen ⊆ Haut ⊆ Extrême) ; une
@@ -151,13 +157,11 @@ ici.
   commande, `--resoudre-tout` est la référence exacte. Rien ne le signale à
   l'écran :
   [ecran/resultats.md § Valeur d'objectif affichée sur les cartes](ecran/resultats.md).
-- **Les diagnostics de l'écran ne reçoivent pas tout le contexte de la
-  recherche** : ni `relicContext`, ni l'objectif, ni
-  `statsLignesArtefactsEquipables`. En mode relique « recherche », la
-  preuve d'impossibilité porte sur la relique portée, pas sur les bornes du
-  contexte relique avec lesquelles la recherche a élagué ; la dominance de
-  `rankBlockingConditions` juge sans objectif. Le harnais, lui, leur passe
-  les paramètres complets :
+- **Les diagnostics de l'écran ne reçoivent pas le contexte relique de la
+  recherche** (`relicContext`). En mode relique « recherche », la preuve
+  d'impossibilité porte sur la relique portée, pas sur les bornes du
+  contexte relique avec lesquelles la recherche a élagué. Le harnais, lui,
+  leur passe les paramètres complets :
   [03-developpeur/optimizer/moteur/diagnostics.md § Paramètres reçus par les diagnostics de l'écran](../../03-developpeur/optimizer/moteur/diagnostics.md#paramètres-reçus-par-les-diagnostics-de-lécran).
 - **`chercherPaires` avec `avecCoutDesVerrous` : seul
   `meilleurSansVerrous` est fiable.** Ce drapeau retire les lignes

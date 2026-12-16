@@ -19,6 +19,7 @@ Voir aussi : [index](README.md).
 | `testRetentionEmboitee` | `tests/retention-emboitee.test.ts` | les préréglages emboîtés : pool de chaque préréglage plus étroit inclus et égal à celui d'une recherche à ce préréglage (`cransEmboites`), emplacement par emplacement ; Bas ⊆ Moyen ⊆ Haut ⊆ Extrême en demi-builds, l'union égale au préréglage seul plus les manquants, compartiments, bornes, potentiel et ordre relatif inchangés, ajouts rangés ; progression en un compte ; traceur relu ; inclusion en builds valides sur le profil `complet-sensible` et sur des pools différents d'un préréglage à l'autre, ancien Moyen compris ; la construction en parallèle (`construireMoitiesEmboitees`, un fil par moitié et par préréglage, finis dans le désordre, et la coquille Node à 8 `worker_threads`) égale à la construction séparée, compartiment par compartiment et ordre compris, avec des ajouts de plusieurs préréglages à Haut et à Extrême, ordres `objective` et `potential` ; refus ; témoin qu'une seule passe dans l'ordre du pool large ne retient pas les mêmes demi-builds |
 | `testPrioriteStatsRetiree` | `tests/priorite-stats-retiree.test.ts` | `adaptiveTrancheWeighting` retiré : recettes et sessions historiques à vrai ou faux lues sans erreur ni avertissement, mêmes `SearchParams` au CLI et même état restauré que sans le champ, réexport sans la clé ; Haut ou Extrême ne change que `slotFilterCap` |
 | `testRuneOptimAurasCoupesMinimum`, `testRuneOptimAurasCoupesDiagnostics`, `testRuneOptimAurasCoupesRetention`, `testRuneOptimAurasCoupesBladeIntangible`, `testRuneOptimAurasCoupesDifferentiel`, `testRuneOptimAurasCoupesDominance` | `tests/rune-optim-auras-coupes.test.ts` | un oracle exhaustif indépendant des coupes sûres, auras propres au build comprises |
+| `testDominanceSetsFormables` | `tests/rune-optim-dominance-sets-formables.test.ts` | la dominance ne remplace jamais un set formable : pour chaque build valide qu'elle touche, un build valide qui reste a les mêmes sets complets et une fiche au moins égale sur les huit stats, quels que soient l'objectif et les sets demandés (oracle exhaustif, graines 7100 à 7159) |
 
 ## Référence exhaustive : le test différentiel
 
@@ -117,12 +118,27 @@ coupe par coupe (`eliminateInfeasible`, `bucketPairFeasibleMin`,
 `comboAFeasible`, `quickOkMin`) ; maximum, et auras non comptées dans les
 conditions (`compter: false`) ; diagnostics de faisabilité et quasi-succès ;
 rétention sous `bucketCap` 1, qui distingue une perte heuristique d'un faux
-rejet ; le témoin Blade non demandé et Intangible ; la dominance (auras,
-Blade, joker, et la dominance générique qui reste là où elle est sûre) ; un
-différentiel aléatoire sur soixante graines (6300 à 6359).
+rejet ; le témoin Blade non demandé et Intangible ; la dominance (sets
+formables gardés qu'ils servent la recherche ou non, Revenge et Shield
+complétés par le joker, et la dominance générique entre sets jamais
+formables) ; un différentiel aléatoire sur soixante graines (6300 à 6359).
 
 Limite : cet oracle ne note pas. Il compare un maximum par critère, sans
-sort, sans artéfact ni relique : il est aveugle à l'effet unique de la
-relique et aux lignes 218–221 (`:20-29`), que portent les [oracles notés](reliques-et-artefacts.md#vérification--oracle-noté-paire-tirée-et-différentiel-ciblé). Ne pas étendre `criteresUtiles` aux stats de l'effet
-unique ou des lignes : il recopierait la règle de `contexteDominance` qu'il
-contrôle, au lieu de la juger.
+sort, sans artéfact ni relique (`:20-24`) : l'effet unique de la relique et
+les lignes 218–221 sont portés par les [oracles notés](reliques-et-artefacts.md#vérification--oracle-noté-paire-tirée-et-différentiel-ciblé).
+
+## Oracle des sets formables
+
+`testDominanceSetsFormables`
+(`tests/rune-optim-dominance-sets-formables.test.ts`) juge la garantie qui
+rend sûr un tri après coup sur n'importe quelle stat et le choix d'un build
+par ses sets : pour chaque build valide du pool entier qui utilise une rune
+retirée par la dominance, un build valide du pool après dominance a les
+mêmes sets complets et une fiche au moins égale sur les huit stats.
+L'oracle énumère le produit des six emplacements et ne partage avec le
+moteur que `computeStats` et `activeSets` ; l'étage de dominance est lu par
+`prepareSearch` (observateur `onStage`). Pools tirés avec un clone par
+emplacement d'un autre set (mêmes stats ou une sous-propriété affaiblie),
+une Intangible une graine sur trois, des sets demandés et un objectif
+tirés. Témoin : une dominance qui remplace un set formable sans effet utile
+(l'ancienne règle) y perd des milliers de builds.

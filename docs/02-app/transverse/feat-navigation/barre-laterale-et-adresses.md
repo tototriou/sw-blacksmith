@@ -36,9 +36,9 @@ c'est un mode de jeu. Les inventaires et les outils sont des entrées
 DIRECTES : Monstres (une seule vue) et les deux outils mènent à leur page ;
 Runes et Artéfacts (plusieurs vues) ouvrent leur niveau, comme RTA et Siège.
 Toutes les destinations y sont — vérifié par `tests/rendu/app.test.tsx`. Les
-onglets mobiles ont cinq entrées : l'Arène n'y a pas la sienne, le panneau
-« Outils » porte un groupe « Arène » (ses trois sous-sections) et un groupe
-« Arène dimensionnelle » (ses trois sous-sections).
+onglets mobiles ont cinq entrées, sans l'accueil (le logo y mène) : RTA, Siège,
+Arène, Compte, Outils. L'onglet « Arène » porte les deux arènes, chacune en
+groupe ([barre-onglets.md](barre-onglets.md), « Les cinq onglets »).
 
 ## Adresses — ce que lit la barre d'adresse
 

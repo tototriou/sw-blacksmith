@@ -70,11 +70,12 @@
 //   prend le maximum.
 
 import { RuneDetail } from '../types';
-import { StatKey, runeEfficiency } from './effects';
+import { StatKey, runeEfficiency, setPieces } from './effects';
 import {
   Bucket,
   BuildBucketsContext,
   BuildingProgress,
+  moitieSansBrokenMorte,
   ordonnerCombos,
   runeContribution,
 } from './runeBuildOptim';
@@ -197,6 +198,10 @@ interface Noyau {
   seuil2: Int32Array;
   fourPiece: Uint8Array;
   hasFourPiece: boolean;
+  /** « Interdire les broken sets » : pièces de chaque set (`moitieSansBrokenMorte`), et ses deux autres arguments ; `null` sans le réglage. */
+  piecesSansBroken: Int32Array | null;
+  otherHalfMaxSets: number[];
+  jokerCredit: number;
   rescueIdxI2: Int32Array;
   /** Indices dans `trackedKeys` des stats contraintes (dédupliquées, dans l'ordre). */
   constr: Int32Array;
@@ -435,6 +440,7 @@ function preparerNoyau(
     cPct: [p[0].cPct, p[1].cPct, p[2].cPct] as Noyau['cPct'],
     cFlat: [p[0].cFlat, p[1].cFlat, p[2].cFlat] as Noyau['cFlat'],
     requiredPieces, seuil12, seuil2, fourPiece, hasFourPiece, rescueIdxI2: Int32Array.from(rescue),
+    piecesSansBroken: ctx.sansBroken ? Int32Array.from(distinctKeys.map(setPieces)) : null, otherHalfMaxSets, jokerCredit,
     constr, wcBase, wcPct, minIdx, minVal, hasCombined, retIdx, sliceCount, caps, codesLarges,
   };
   return { ...noyau, elagage: elaguer ? preparerElagage(noyau) : null };
@@ -459,8 +465,8 @@ interface CompartimentEnCours {
 
 interface Etat {
   noyau: Noyau;
-  /** Code de compartiment → indice dans `compartiments` (−1 : absent). */
-  parCode: Int32Array;
+  /** Code de compartiment → indice dans `compartiments` (−1 : absent). Voir `nouvelIndexDesCodes`. */
+  parCode: IndexDesCodes;
   compartiments: CompartimentEnCours[];
   sp: Float64Array;
   sf: Float64Array;
@@ -498,7 +504,7 @@ function nouvelEtat(noyau: Noyau, emettre: boolean, compte: CompteConstruction |
     aAbsLigne: new Float64Array(noyau.sliceCount),
     compte,
     noyau,
-    parCode: new Int32Array(2 * 4 ** D).fill(-1),
+    parCode: nouvelIndexDesCodes(D),
     compartiments: [],
     sp: new Float64Array(T),
     sf: new Float64Array(T),
@@ -510,6 +516,31 @@ function nouvelEtat(noyau: Noyau, emettre: boolean, compte: CompteConstruction |
     emis: new Int32Array(emettre ? 1024 : 0),
     nEmis: 0,
   };
+}
+
+// L'index des codes de compartiment : un tableau dense de `2 × 4^D` cases
+// tant qu'il reste petit (les sets demandés : D ≤ 3), une table sinon. Sous
+// « Interdire les broken sets », D compte tous les sets du pool
+// (`clesDesCompartiments`) et le tableau dense ne tiendrait plus en mémoire ;
+// le code, lui, reste un entier exact (4^D × 2 < 2^53 jusqu'à D = 25).
+// `dense` tant que le tableau reste petit, `table` sinon (jamais les deux).
+interface IndexDesCodes {
+  dense: Int32Array | null;
+  table: Map<number, number> | null;
+}
+const TAILLE_DENSE_MAX = 1 << 16;
+function nouvelIndexDesCodes(D: number): IndexDesCodes {
+  const taille = 2 * 4 ** D;
+  if (taille <= TAILLE_DENSE_MAX) return { dense: new Int32Array(taille).fill(-1), table: null };
+  if (!Number.isSafeInteger(taille)) throw new Error(`constructionRapide : ${D} sets dépassent le code entier exact des compartiments.`);
+  return { dense: null, table: new Map() };
+}
+function lireCode(index: IndexDesCodes, code: number): number {
+  return index.dense ? index.dense[code] : (index.table!.get(code) ?? -1);
+}
+function ecrireCode(index: IndexDesCodes, code: number, i: number): void {
+  if (index.dense) index.dense[code] = i;
+  else index.table!.set(code, i);
 }
 
 function codeCompartiment(counts: Int32Array, D: number, jokers: number): number {
@@ -531,7 +562,7 @@ function decoderCompartiment(code: number, D: number): { counts: Int32Array; jok
 function compartimentDe(etat: Etat, counts: Int32Array, jokers: number, premier: number): CompartimentEnCours {
   const { noyau } = etat;
   const code = codeCompartiment(counts, noyau.D, jokers);
-  const i = etat.parCode[code];
+  const i = lireCode(etat.parCode, code);
   if (i >= 0) return etat.compartiments[i];
   const C = noyau.constr.length;
   const b: CompartimentEnCours = {
@@ -545,7 +576,7 @@ function compartimentDe(etat: Etat, counts: Int32Array, jokers: number, premier:
     premierPct: new Float64Array(C).fill(Infinity),
     premierFlat: new Float64Array(C).fill(Infinity),
   };
-  etat.parCode[code] = etat.compartiments.length;
+  ecrireCode(etat.parCode, code, etat.compartiments.length);
   etat.compartiments.push(b);
   return b;
 }
@@ -631,6 +662,7 @@ function parcourirR0(etat: Etat, idx0: number): void {
         counts[k] = have01[k] + (set2[idx2] === k ? 1 : 0);
         if (requiredPieces[k] > 3 && counts[k] === 0 && jokers === 0) mort = true;
       }
+      if (!mort && noyau.piecesSansBroken) mort = moitieSansBrokenMorte(counts, jokers, noyau.piecesSansBroken, noyau.otherHalfMaxSets, noyau.jokerCredit);
       if (mort) continue;
 
       const c2 = idx2 * T;
@@ -754,9 +786,10 @@ function candidatsDeLaLigne(
       countsClasse[d] = have01[d] + (s2 === d ? 1 : 0);
       if (requiredPieces[d] > 3 && countsClasse[d] === 0 && jokers === 0) mort = true;
     }
+    if (!mort && noyau.piecesSansBroken) mort = moitieSansBrokenMorte(countsClasse, jokers, noyau.piecesSansBroken, noyau.otherHalfMaxSets, noyau.jokerCredit);
     if (mort) continue;
     parcourus += membres.length;
-    const ib = etat.parCode[codeCompartiment(countsClasse, D, jokers)];
+    const ib = lireCode(etat.parCode, codeCompartiment(countsClasse, D, jokers));
     let toute = ib < 0;
     const b = toute ? null : etat.compartiments[ib];
     if (b) {
@@ -940,8 +973,8 @@ export function construireTranche(entree: EntreeTranche): ResultatTranche {
 
 /** Les champs de la préparation que lit la construction, en objet sérialisable (sans `totalOf`, ni traceur). */
 export function contexteDe(prepared: ContexteConstruction): ContexteConstruction {
-  const { filtered, distinctKeys, constrainedKeys, retentionKeys, minEntries, bucketCap, jokerCredit, requiredPieces, base, objectiveKeys } = prepared;
-  return { filtered, distinctKeys, constrainedKeys, retentionKeys, minEntries, bucketCap, jokerCredit, requiredPieces, base, objectiveKeys };
+  const { filtered, distinctKeys, constrainedKeys, retentionKeys, minEntries, bucketCap, jokerCredit, requiredPieces, sansBroken, base, objectiveKeys } = prepared;
+  return { filtered, distinctKeys, constrainedKeys, retentionKeys, minEntries, bucketCap, jokerCredit, requiredPieces, sansBroken, base, objectiveKeys };
 }
 
 /** Répartit les runes du premier emplacement en `nb` tranches entrelacées (i ≡ w mod nb), chacune croissante. */
@@ -1009,7 +1042,7 @@ export function fusionnerTranches(
       sp[t] = cPct[0][idx0 * T + t] + cPct[1][idx1 * T + t] + cPct[2][idx2 * T + t];
       sf[t] = cFlat[0][idx0 * T + t] + cFlat[1][idx1 * T + t] + cFlat[2][idx2 * T + t];
     }
-    const i = etat.parCode[codeCompartiment(counts, D, jokers)];
+    const i = lireCode(etat.parCode, codeCompartiment(counts, D, jokers));
     if (i < 0) throw new Error('constructionRapide : triplet émis hors des compartiments déclarés par les tranches.');
     const b = etat.compartiments[i];
     calculerScores(etat, (eff[0][idx0] + eff[1][idx1] + eff[2][idx2]) / 1000);
@@ -1023,7 +1056,7 @@ export function fusionnerTranches(
   const C = constr.length;
   for (const t of tranches) {
     for (const tc of t.compartiments) {
-      const b = etat.compartiments[etat.parCode[tc.code]];
+      const b = etat.compartiments[lireCode(etat.parCode, tc.code)];
       for (let c = 0; c < C; c++) {
         if (tc.maxPct[c] > b.maxPct[c]) b.maxPct[c] = tc.maxPct[c];
         if (tc.maxFlat[c] > b.maxFlat[c]) b.maxFlat[c] = tc.maxFlat[c];

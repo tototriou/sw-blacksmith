@@ -753,11 +753,29 @@ export const ECRANS: Ecran[] = [
       },
     ],
   },
-  ouverture('speed-tuning', 'Speed tuning', '#/outils/speed-tuning', [
-    ...MOTIFS_OUTILS,
-    'src/lib/speedTune*',
-    'src/hooks/useSpeedTune',
-  ]),
+  {
+    id: 'speed-tuning',
+    libelle: 'Speed tuning',
+    hash: '#/outils/speed-tuning',
+    motifs: [...MOTIFS_OUTILS, 'src/lib/speedTune*', 'src/hooks/useSpeedTune'],
+    etats: [
+      DEFAUT,
+      {
+        // Sans monstre, l'écran ne montre ni l'ordre des sorts, ni l'analyse,
+        // ni les trois tableaux : ce sont eux qui débordaient au téléphone.
+        id: 'equipe', libelle: 'deux alliés et un adversaire : ordre des sorts, analyse et tableaux',
+        preparation: [
+          { saisir: { role: 'combobox', nom: 'Ajouter un monstre à ton équipe…' }, texte: 'Vanessa' },
+          { cliquer: { role: 'option', nom: 'Vanessa fire Vanessa SPD 101' } },
+          { saisir: { role: 'combobox', nom: 'Ajouter un monstre à ton équipe…' }, texte: 'Cassie' },
+          { cliquer: { role: 'option', nom: 'Cassie dark Cassie SPD 102' } },
+          { saisir: { role: 'combobox', nom: 'Ajouter un monstre adverse…' }, texte: 'Chasun' },
+          { cliquer: { role: 'option', nom: 'Chasun wind Chasun SPD 101' } },
+        ],
+        atteint: [bouton('Analyser'), bouton('Retirer Chasun')],
+      },
+    ],
+  },
   ouverture('rta', 'RTA — Ma prépa', '#/rta', MOTIFS_RTA),
   ouverture('rta-ami', 'RTA — Ami', '#/rta/ami', MOTIFS_RTA),
   ouverture('siege-defense', 'Siège — Decks de défense', '#/siege/defense', MOTIFS_SIEGE, ['#/siege']),
@@ -1076,7 +1094,26 @@ export const ECRANS: Ecran[] = [
     'src/components/SettingsMenu',
     'src/components/AccountImportControl',
   ]),
-  ouverture('arene', 'Arène', '#/arene/defense', ['src/pages/ArenePage', 'src/components/siege/SiegeBoard', 'src/components/siege/SiegeTeam']),
+  {
+    id: 'arene', libelle: 'Arène', hash: '#/arene/defense',
+    motifs: ['src/pages/ArenePage', 'src/components/siege/SiegeBoard', 'src/components/siege/SiegeTeam'],
+    etats: [
+      DEFAUT,
+      // L'onglet du bas « Arène » fait choisir l'arène : le panneau de
+      // navigation à deux temps, sur ses deux groupes.
+      {
+        id: 'onglet', libelle: 'panneau de l’onglet du bas',
+        preparation: {
+          telephone: [{ cliquer: bouton('Arène') }],
+          ordinateur: { nonExerce: 'la barre d’onglets n’existe qu’au format téléphone' },
+        },
+        atteint: {
+          telephone: [{ role: 'dialog', nom: 'Arène' }, bouton('Arène dimensionnelle')],
+          ordinateur: [],
+        },
+      },
+    ],
+  },
   ouverture('arene-dimensionnelle', 'Arène dimensionnelle', '#/arene-dimensionnelle/defense', ['src/pages/ArenePage']),
 ];
 
