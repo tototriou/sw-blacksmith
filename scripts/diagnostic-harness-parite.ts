@@ -44,12 +44,10 @@ import {
   mainStatFilteredBySlot,
   pruneDominated,
   relicPctBonus,
-  reliquesEquipables,
-  statsLuesParLesLignes,
 } from '../src/lib/runeBuildOptim';
 import { DEFAULT_DAMAGE_SETUP } from '../src/lib/damage';
 import { buildOptimizerRecipe } from '../src/lib/optimizerRecipe';
-import { BaseStats, RelicDetail, RuneDetail } from '../src/types';
+import { BaseStats, RuneDetail } from '../src/types';
 import { CASES, loadCase } from './lib/perfShared';
 import { loadDeckMonster } from './lib/deckMonster';
 import { executerHarnaisResolu } from './lib/diagnosticHarness';
@@ -81,13 +79,7 @@ function pipelineHistorique(
   // pour orienter son top-K par stat. Le figer faisait apparaître un écart
   // d'une rune sur le cas Ciri (objectif `ehp`) qui ne venait PAS de la
   // correction mesurée — un faux positif produit par l'oracle lui-même.
-  objective: Parameters<typeof filterSlot>[5],
-  // Les reliques équipables de la recherche du HARNAIS : la
-  // dominance protège l'effet unique de chacune.
-  reliques: readonly RelicDetail[],
-  // Les stats des lignes 218–221 de la recherche du HARNAIS,
-  // même provenance que `reliques`.
-  lignes: ReadonlySet<StatKey>
+  objective: Parameters<typeof filterSlot>[5]
 ): EtatsHistoriques {
   const step1 = mainStatFilteredBySlot(pool, requirement);
 
@@ -95,10 +87,10 @@ function pipelineHistorique(
     .map((k) => ({ k, max: requirement.maxStats?.[k] }))
     .filter((e): e is { k: StatKey; max: number } => e.max != null && e.max > 0);
   const maxKeys = new Set(maxEntries.map((e) => e.k));
-  // La dominance de production, avec le contexte que la recette du harnais
-  // lui donne (toggle RES/PRE actif, objectif du cas, reliques équipables,
-  // lignes 218–221) : cet étage doit rester IDENTIQUE entre les deux chemins.
-  const dominance = contexteDominance(avecAurasConditions(requirement, DEFAULT_DAMAGE_SETUP, true), step1.flat(), objective, undefined, reliques, lignes);
+  // La dominance de production, avec l'exigence que la recette du harnais
+  // lui donne (toggle RES/PRE actif) : cet étage doit rester IDENTIQUE entre
+  // les deux chemins.
+  const dominance = contexteDominance(avecAurasConditions(requirement, DEFAULT_DAMAGE_SETUP, true), step1.flat());
   const step2 = step1.map((list) => pruneDominated(list, maxKeys, dominance));
 
   const minEntries = statKeys
@@ -175,17 +167,8 @@ async function comparerCas(index: number): Promise<boolean> {
   let ancien;
   let nouveau;
   try {
-    // ⚠️ Les reliques équipables viennent de la configuration que le harnais
-    // RÉSOUT (recette → `recipeToSearchParams` : `equipped` si le monstre
-    // porte une relique, sinon `recherche` sur l'inventaire) — la même
-    // résolution que celle qu'il exécute, sinon l'étage `dominance` diverge
-    // entre les deux chemins. `executerHarnais` = cette résolution
-    // puis `executerHarnaisResolu`.
-    const resolue = resoudreConfig(config);
-    ancien = pipelineHistorique(allRunes, gear.base, requirement, statKeys, gear.artifacts, gear.relic, cap, c.objective,
-      reliquesEquipables(resolue.params.relic, resolue.params.relicContext),
-      statsLuesParLesLignes(resolue.params.objective, resolue.params.artifacts, resolue.params.statsLignesArtefactsEquipables));
-    nouveau = await executerHarnaisResolu(resolue, config);
+    ancien = pipelineHistorique(allRunes, gear.base, requirement, statKeys, gear.artifacts, gear.relic, cap, c.objective);
+    nouveau = await executerHarnaisResolu(resoudreConfig(config), config);
   } finally {
     unlinkSync(chemin);
   }

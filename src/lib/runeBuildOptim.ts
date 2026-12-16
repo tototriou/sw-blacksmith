@@ -50,7 +50,7 @@ import { missingSets } from './recoMatch';
 import { OptimMetric } from './runeOptim';
 // Le canal exclusive — `relicExclusive.ts` ne dépend que de
 // `effects`/`stats`/`damage`, jamais de ce module : aucun cycle.
-import { APPORT_NEUTRE, ApportExclusive, apportExclusive, facteurTenacite, statsAvecApport, statsDeLEffetUnique } from './relicExclusive';
+import { APPORT_NEUTRE, ApportExclusive, apportExclusive, facteurTenacite, statsAvecApport } from './relicExclusive';
 // ⚠️ Type SEUL : `relicQueue.ts` importe ce module à l'exécution — un import
 // de valeur fermerait le cycle.
 import type { EtatRelique } from './relicQueue';
@@ -72,15 +72,12 @@ import {
   aurasPropresDesRunes,
   aurasPropresDesSetsActifs,
   artifactDamageProfile,
-  statsDesLignesBrutes,
   nombreAura,
   pointsAuraResPre,
   pointsAuraResPrePropres,
   MonsterWideDamageModifiers,
   PassifOffensifProfile,
   PreparationReglage,
-  STAT_DE_L_AURA,
-  SetAura,
   SkillDamageProfile,
   computeTotalDamage,
 } from './damage';
@@ -270,19 +267,6 @@ export interface SearchParams {
      */
     possibles: Record<string, number>[];
   };
-  /**
-   * Les stats lues par les lignes 218–221 des artéfacts que la résolution
-   * peut équiper, AU-DELÀ de `artifacts` — produit par
-   * `statsLignesArtefactsEquipables` (artifactFiche.ts), que l'écran et le CLI
-   * appellent. Lu par la dominance seulement, en
-   * « Dégâts réels » (`statsLuesParLesLignes`).
-   *
-   * ⚠️ Le moteur l'UNIT TOUJOURS avec les lignes de `artifacts` : absent, il
-   * reste juste pour une paire FIGÉE (scripts, harnais, tests), jamais pour
-   * une paire résolue par build en « Libre », où une pièce autre que la
-   * représentative peut porter la ligne.
-   */
-  statsLignesArtefactsEquipables?: StatKey[];
   // La relique PORTÉE — reste ce paramètre-là même quand une relique est
   // cherchée (une candidate le REMPLACE au moment de la
   // résolution exacte — jamais un cumul avec lui).
@@ -1814,95 +1798,40 @@ export function filterSlot(
 
 // Deux runes du MÊME set sont toujours interchangeables (pièce pour pièce, y
 // compris deux jokers) : aucun compte de pièces ne change. Entre deux sets
-// DIFFÉRENTS, la dominance reste générique pour les sets hors combo, sauf
-// quand le remplacement peut changer un résultat qui compte — faux rejets
-// prouvés par l'oracle de `rune-optim-auras-coupes.test.ts` :
-//  - un set à bonus de fiche (Blade…) ou une aura qui peut réellement se
-//    FORMER — assez d'emplacements distincts portant ce set, un joker
-//    compris, dans la limite des emplacements libres — et dont la stat est
-//    UTILE : une condition min/max (pour une aura, seulement RES/PRE et
-//    toggle actif — PV/ATQ/DEF n'entrent dans aucune condition), une stat
-//    de l'objectif, ou une stat dont dépend l'effet unique d'une relique que
-//    la recherche peut équiper (`reliquesEquipables`) : sa stat de référence
-//    ou la stat qu'il améliore (en « PV effectifs », Fight fait
-//    franchir une tranche de Ténacité·ATQ alors que l'ATQ n'est pas lue), ou,
-//    en « Dégâts réels », une stat que lit une ligne 218–221 d'un artéfact
-//    que la recherche peut équiper (`statsLuesParLesLignes` —
-//    Energy nourrit la ligne 218 alors que les PV sont hors de l'objectif) ;
-//    « Efficience » (ou aucun objectif) maximise TOUTES les
-//    stats. Règles : le Taux Crit ne compte
-//    que sous un minimum de Taux Crit, jamais par l'objectif (la réserve
-//    « même en mode Moyenne » est sans objet depuis la suppression de ce
-//    mode) ; un Focus sans
-//    condition PRE ne protège rien en « Dégâts réels » ; en « Efficience »,
-//    Endure ou Blade formables restent, Violent ou Revenge s'élaguent ;
-//  - un set qui peut être COMPLET avec ses seules vraies runes compte encore
-//    pour le joker dès qu'une Intangible est disponible : l'Intangible ne
-//    complète un set que s'il est le seul incomplet (`activeSets`). Rage +
-//    Intangible + Will + Will est valide ; Will remplacé par Violent laisse
-//    trois sets incomplets. Un set qui ne peut jamais être complet reste
-//    incomplet dans tout build : le remplacer ne change rien au joker.
+// DIFFÉRENTS, seuls se comparent les sets hors combo qui ne peuvent JAMAIS se
+// former : trop peu d'emplacements distincts portent ce set, une Intangible
+// comprise, ou il demande plus de pièces qu'il ne reste d'emplacements libres
+// (`sansSetsImpossibles` applique la même règle). Incomplet dans tout build,
+// un tel set n'apporte ni bonus, ni aura, ni activation, et ne change rien au
+// joker : l'Intangible ne complète que le SEUL set incomplet (`activeSets`),
+// et un build qui en porte un n'est jamais dans ce cas pour un autre set.
+// Remplacer sa rune par celle d'un autre set jamais formable ne change donc
+// que des stats, que `isDominated` compare toutes.
+// Un set qui PEUT se former n'est jamais interchangeable, même quand son
+// effet ne sert pas la recherche (Despair + Revenge sur un monstre que la
+// recherche juge à l'ATQ) : le joueur peut vouloir ce build-là, à stats
+// légèrement moindres (décision de l'utilisateur, 2026-12-15). La règle
+// couvre d'elle-même les bonus de fiche, les auras, l'effet unique d'une
+// relique, les lignes d'artéfact 218–221 et le joker.
+// Mesuré sur un vrai compte : avec une Intangible dans le pool, la règle du
+// joker protégeait déjà chaque set formable (pool identique) ; sans
+// Intangible, 5 à 15 % de runes de plus passent la dominance, même meilleur
+// build sur cinq recettes non saturées.
 // Les sets demandés et l'Intangible ne se comparent qu'entre eux.
-// ⚠️ Conséquence assumée : l'optimum n'est garanti que pour les conditions,
-// l'objectif (effet unique de la relique et lignes 218–221 compris) et
-// l'efficience — un tri après coup sur une AUTRE
-// stat peut manquer un build qu'un bonus de set inutile à la recherche aurait
-// porté.
+// Garantie : pour un build valide qui utilise une rune retirée, le build où
+// sa dominante la remplace reste valide, avec les mêmes sets complets et des
+// stats au moins égales. Un tri après coup sur n'importe quelle stat, ou un
+// filtre sur les sets, ne perd donc rien à la dominance ; la rétention, elle,
+// reste heuristique.
 export interface ContexteDominance {
-  // Sets hors combo dont une rune peut être remplacée par une rune d'un autre
-  // set de la liste sans changer aucune stat utile ni la validité du build.
+  // Sets hors combo jamais formables, dont une rune peut être remplacée par
+  // une rune d'un autre set de la liste sans changer les sets complets.
   interchangeables: ReadonlySet<string>;
-}
-
-/**
- * Les reliques que CETTE recherche peut équiper — celles dont la dominance
- * protège l'effet unique :
- * - relique fixe (`off`, `equipped`, contexte absent) : `SearchParams.relic`,
- *   la relique que le moteur applique ;
- * - mode `recherche` : tout `RelicContext.eligibles`, qu'aucune dominance de
- *   reliques ne réduit (elle n'est pas appelée en production) — un
- *   sur-ensemble sûr de celle que la résolution retiendra.
- */
-export function reliquesEquipables(relic: RelicDetail | undefined, relicContext: RelicContext | undefined): readonly RelicDetail[] {
-  if (relicContext?.mode === 'recherche') return relicContext.eligibles;
-  return relic ? [relic] : [];
-}
-
-/**
- * Les stats que lisent les lignes 218–221 des artéfacts que CETTE recherche
- * peut équiper — celles dont la dominance protège les bonus de set
- * : les lignes de la paire `artifacts`, TOUJOURS, unies au
- * champ `statsLignesArtefactsEquipables` (les autres pièces que la résolution
- * peut retenir en « Libre ») ; un sur-ensemble sûr.
- *
- * Seulement en « Dégâts réels », le seul score de recherche qui lit ces
- * lignes (`ajoutArtefactBrut`). `damageRelevantStats` ne change pas : la
- * rétention garde sa règle (les artéfacts récoltent les
- * stats du build, ils n'en font pas chercher d'autres).
- */
-export function statsLuesParLesLignes(
-  objective: Objective | undefined,
-  artifacts: ArtifactDetail[],
-  statsLignesArtefactsEquipables: readonly StatKey[] | undefined
-): ReadonlySet<StatKey> {
-  if (objective !== 'degats_reels') return new Set();
-  return new Set([...statsDesLignesBrutes(artifactDamageProfile(artifacts)), ...(statsLignesArtefactsEquipables ?? [])]);
 }
 
 // `runes` : le pool APRÈS statistique principale imposée et verrous — les
 // runes que la dominance compare, et les seules qui peuvent former un set.
-// `reliques` : OBLIGATOIRE (`reliquesEquipables`), pour que `tsc` signale
-// tout appelant qui n'en dirait rien — un étage de dominance calculé sans
-// elles diverge en silence de la production. `lignes` de même
-// (`statsLuesParLesLignes`).
-export function contexteDominance(
-  requirement: BuildRequirement,
-  runes: RuneDetail[],
-  objective: Objective | undefined,
-  objectiveStats: StatKey[] | undefined,
-  reliques: readonly RelicDetail[],
-  lignes: ReadonlySet<StatKey>
-): ContexteDominance {
+export function contexteDominance(requirement: BuildRequirement, runes: RuneDetail[]): ContexteDominance {
   const libres = Math.max(0, MAX_SET_PIECES - setsCost(requirement.sets));
   const demandes = new Set(requirement.sets);
   const joker = runes.some((r) => r.set === INTANGIBLE_SET) ? 1 : 0;
@@ -1912,38 +1841,13 @@ export function contexteDominance(
     if (!slots) emplacements.set(r.set, (slots = new Set()));
     slots.add(r.slot);
   }
-  const conditions = new Set<string>(
-    [...Object.entries(requirement.minStats), ...Object.entries(requirement.maxStats ?? {})]
-      .filter(([, v]) => v != null && v > 0)
-      .map(([k]) => k)
-  );
-  const toutesStats = objective === undefined || objective === 'efficience';
-  const objectif = new Set<string>(objectiveKeysOf(objective, objectiveStats));
-  // Aucune restriction par objectif : la seule règle est « une relique
-  // équipable dont l'effet unique chiffré dépend de cette stat ».
-  const exclusive = statsDeLEffetUnique(reliques);
-  const effetUtile = (set: string): boolean => {
-    const bonus = SET_STAT_BONUS[set];
-    if (bonus) return toutesStats || conditions.has(bonus.stat) || objectif.has(bonus.stat) || exclusive.has(bonus.stat) || lignes.has(bonus.stat);
-    if (!(set in STAT_DE_L_AURA)) return false;
-    const stat = STAT_DE_L_AURA[set as SetAura];
-    const enCondition = (stat === 'res' || stat === 'acc') && requirement.auraResPre?.compter === true && conditions.has(stat);
-    return toutesStats || enCondition || objectif.has(stat) || exclusive.has(stat) || lignes.has(stat);
-  };
+  // Sous « Interdire les broken sets », `sansSetsImpossibles` n'a laissé au
+  // pool que des sets formables : aucun n'est interchangeable.
   const interchangeables = new Set<string>();
-  // « Interdire les broken sets » : un set hors combo n'est plus jamais
-  // interchangeable. Le pool ne garde que des sets qui peuvent se compléter
-  // (`sansSetsImpossibles`), et la rune d'un autre set qui en domine une
-  // pourrait ne pas en compléter : la retirer perdrait le seul build valide.
-  if (requirement.sansBroken) return { interchangeables };
   for (const [set, slots] of emplacements) {
     if (set === INTANGIBLE_SET || demandes.has(set)) continue;
-    const pieces = setPieces(set);
-    const formable = Math.min(slots.size + joker, libres) >= pieces;
-    const completReel = Math.min(slots.size, libres) >= pieces;
-    const protegeBonus = formable && effetUtile(set);
-    const protegeJoker = joker === 1 && completReel;
-    if (!protegeBonus && !protegeJoker) interchangeables.add(set);
+    const formable = Math.min(slots.size + joker, libres) >= setPieces(set);
+    if (!formable) interchangeables.add(set);
   }
   return { interchangeables };
 }
@@ -3750,24 +3654,15 @@ export function poolMinSlotSafe(
   relic: RelicDetail | undefined,
   pool: RuneDetail[],
   requirement: BuildRequirement,
-  // L'objectif de la recherche : la dominance protège les bonus de set
-  // utiles à ses stats (`contexteDominance`) — le même que `prepareSearch`,
-  // sinon le diagnostic élaguerait autrement que la recherche.
-  objective: Objective | undefined,
-  objectiveStats: StatKey[] | undefined,
   artifactBounds?: SearchParams['artifactBounds'],
   // Même borne relique que la recherche — les trois consommateurs
   // reçoivent le même contexte, sinon le diagnostic prouverait une
   // impossibilité sur une borne plus étroite que celle qui a élagué.
-  relicContext?: RelicContext,
-  // Même protection des lignes 218–221 que la recherche ;
-  // absent, celles de `artifacts` seules — juste pour une paire figée.
-  statsLignesArtefactsEquipables?: StatKey[]
+  relicContext?: RelicContext
 ): number {
   const ctx = deriveMinMaxContext(base, artifacts, relic, requirement, pool, artifactBounds, relicContext);
   let bySlot = mainStatFilteredBySlot(pool, requirement);
-  const dominance = contexteDominance(requirement, bySlot.flat(), objective, objectiveStats, reliquesEquipables(relic, relicContext),
-    statsLuesParLesLignes(objective, artifacts, statsLignesArtefactsEquipables));
+  const dominance = contexteDominance(requirement, bySlot.flat());
   bySlot = bySlot.map((list) => pruneDominated(list, ctx.maxKeys, dominance));
   bySlot = eliminateInfeasible(
     bySlot,
@@ -3791,7 +3686,7 @@ export function rankBlockingConditions(params: SearchParams): BlockingConditions
   if (ctx.minEntries.length === 0 && ctx.maxEntries.length === 0) return { baselineMinSlot: 0, impacts: [] };
 
   function poolMinSlot(req: BuildRequirement): number {
-    return poolMinSlotSafe(base, artifacts, relic, pool, req, params.objective, params.objectiveStats, params.artifactBounds, params.relicContext, params.statsLignesArtefactsEquipables);
+    return poolMinSlotSafe(base, artifacts, relic, pool, req, params.artifactBounds, params.relicContext);
   }
 
   // Borne pour la recherche côté MAXIMUM : le plus grand total qu'un pool
@@ -4207,8 +4102,7 @@ export function prepareSearch(
   let bySlot = mainStatFilteredBySlot(pool, requirement);
   onStage?.('mainstat', bySlot);
   tracerEtage('mainstat', bySlot);
-  const dominance = contexteDominance(requirement, bySlot.flat(), params.objective, params.objectiveStats, reliquesEquipables(relic, relicContext),
-    statsLuesParLesLignes(params.objective, params.artifacts, params.statsLignesArtefactsEquipables));
+  const dominance = contexteDominance(requirement, bySlot.flat());
   bySlot = bySlot.map((list) => pruneDominated(list, maxKeys, dominance));
   onStage?.('dominance', bySlot);
   tracerEtage('dominance', bySlot);
