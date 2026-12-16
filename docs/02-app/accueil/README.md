@@ -21,8 +21,9 @@ Fichiers :
 - **Trois actions** : « Importer mon compte » (le bouton plein de la page, il
   ouvre le sélecteur de fichier), « Rejoindre le Discord » (au logo de
   Discord, `LIEN_DISCORD` de `src/marque.ts`, **nouvel onglet**) et
-  « Application Windows et Linux » (lien vers [Télécharger](../telecharger/),
-  **site seulement** — `estBureau()`).
+  « Application Windows et Linux » à l'ordinateur, « Application Android » au
+  téléphone (lien vers [Télécharger](../telecharger/), **site seulement** —
+  `estApplication()` : ni dans l'app de bureau, ni dans l'app Android).
   ⚠️ **Sur une ligne quand elle les tient, sinon une par ligne — jamais deux
   puis une** (choix du mainteneur) : bascule par la largeur de la colonne
   (requête de conteneur `@[640px]`), pas par `flex-wrap`.
@@ -99,7 +100,8 @@ Puis **les autres outils, en pastilles** (tuile ronde à la teinte, titre), dans
 l'ordre de la navigation : Prépa d'un ami, Défenses et offenses, Arène, Arène
 dimensionnelle, Analyse de runes, Analyse d'artéfacts, Mes équipes, Bestiaire, Bot Discord,
 Mécaniques, SW Exporter en direct ([sw-exporter/](../sw-exporter/), le plugin
-SWEX — site et app de bureau), Application de bureau (**site seulement**).
+SWEX — site et app de bureau), Application de bureau à l'ordinateur et
+Application Android au téléphone (**site seulement**).
 
 ### 5. « Rejoins la communauté » — compacte
 

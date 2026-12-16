@@ -27,7 +27,8 @@ RESSOURCES   Bestiaire  Bot Discord  Mécaniques  Nouveautés  SW Exporter  Tél
 bureau, qui s'en sert. Voir [sw-exporter/](../../sw-exporter/).
 
 « Télécharger » n'existe que sur le
-**site** : `RESOURCES` d'App.tsx l'omet dans l'app de bureau (`estBureau()`),
+**site** : `RESOURCES` d'App.tsx l'omet dans l'app de bureau et dans l'app
+Android (`estApplication()`),
 et la barre latérale, le panneau mobile, la palette et le titre, qui en
 dérivent tous, le perdent d'un coup. Voir [telecharger/](../../telecharger/).
 
@@ -57,7 +58,7 @@ l'adresse et en déduit la page et ses sous-niveaux.
 | `#/bestiary`, `#/mecaniques`, `#/releases`, `#/sw-exporter` | une page chacune |
 | `#/parametres/general`, `/donnees`, `/discord` | Paramètres, une section chacune, les mêmes sur le site et dans l'app de bureau ; une section inconnue, dont l'ancienne `/application`, mène à Général. `#/parametres` seul : la liste des sections au téléphone, Général au bureau ([compte-et-parametres.md](compte-et-parametres.md#page-paramètres)) |
 | `#/bot-discord/installation`, `/recommandations`, `/commandes` | Bot Discord, un onglet chacune ; `#/bot-discord` mène à l'installation |
-| `#/telecharger` | Télécharger — **site seulement** ; dans l'app de bureau, l'accueil |
+| `#/telecharger` | Télécharger — **site seulement** ; dans l'app de bureau et dans l'app Android, l'accueil |
 
 - ⚠️ **Une adresse tronquée mène au défaut de sa section**, jamais à un écran
   vide : `#/siege` → Défense, `#/arene` et `#/arene-dimensionnelle` → Défense, `#/compte` → Monstres, `#/compte/runes` et

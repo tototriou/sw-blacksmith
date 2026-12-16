@@ -36,7 +36,7 @@ import { journal, libelleVersion } from '../data/releases';
 import { useLangue, useTraduction } from '../hooks/useLangue';
 import { Bouton } from '../ui';
 import { LIEN_DISCORD, NOM_APP } from '../marque';
-import { estBureau, selonSupport } from '../lib/bureau';
+import { estApplication, selonSupport } from '../lib/bureau';
 import { LogoDiscord } from '../components/IconesSystemes';
 import { CLASSE_NOM, SymboleLogo } from '../components/Logo';
 import { ExempleOptimizer, ExempleRecos, ExempleRta, ExempleSpeed, type ParCom2us } from '../components/accueil/ExemplesAccueil';
@@ -165,9 +165,15 @@ export default function HomePage({ stats, onImport, monstres = [] }: Props) {
           <div className="flex flex-col items-stretch gap-2.5 @[640px]:flex-row @[640px]:items-center">
             <Bouton ton="accent" fond="plein" taille="lg" icone={<Download size={17} />} libelle={a.importerMonCompte} onClick={importer} />
             <Bouton taille="lg" href={LIEN_DISCORD} nouvelOnglet icone={<LogoDiscord size={17} />} libelle={a.rejoindreDiscord} data-discord-heros />
-            {/* L'application de bureau : sur le SITE seulement. */}
-            {!estBureau() && (
-              <Bouton href="#/telecharger" fond="vide" trait="aucun" icone={<IconeTelecharger size={15} />} libelle={v.application} />
+            {/* Les applications : sur le SITE seulement. Au téléphone, celle
+                qu'on peut y installer (Android) ; à l'ordinateur, Windows et
+                Linux — deux boutons plutôt qu'un libellé court, pour que le
+                nom lu par un lecteur d'écran soit celui qu'on voit. */}
+            {!estApplication() && (
+              <>
+                <Bouton href="#/telecharger" fond="vide" trait="aucun" icone={<IconeTelecharger size={15} />} libelle={v.applicationAndroid} className="lg:hidden" />
+                <Bouton href="#/telecharger" fond="vide" trait="aucun" icone={<IconeTelecharger size={15} />} libelle={v.application} className="max-lg:hidden" />
+              </>
             )}
           </div>
           </div>
@@ -222,7 +228,12 @@ export default function HomePage({ stats, onImport, monstres = [] }: Props) {
           <PastilleOutil href="#/bot-discord" icon={IconeBotDiscord} accent={COULEUR_SECTION['bot-discord']} titre={a.cartes.botDiscord.titre} />
           <PastilleOutil href="#/mecaniques" icon={IconeMecaniques} accent={COULEUR_SECTION.mecaniques} titre={a.cartes.mecaniques.titre} />
           <PastilleOutil href="#/sw-exporter" icon={IconeSwex} accent={COULEUR_SECTION['sw-exporter']} titre={a.cartes.swExporter.titre} />
-          {!estBureau() && <PastilleOutil href="#/telecharger" icon={IconeTelecharger} accent={COULEUR_SECTION.telecharger} titre={a.application.titre} />}
+          {!estApplication() && (
+            <>
+              <PastilleOutil href="#/telecharger" icon={IconeTelecharger} accent={COULEUR_SECTION.telecharger} titre={a.application.titreAndroid} classe="lg:hidden" />
+              <PastilleOutil href="#/telecharger" icon={IconeTelecharger} accent={COULEUR_SECTION.telecharger} titre={a.application.titre} classe="max-lg:hidden" />
+            </>
+          )}
         </nav>
       </motion.section>
 
@@ -359,12 +370,12 @@ function Vitrine({
 }
 
 // Un autre outil, en pastille : la tuile ronde et le titre.
-function PastilleOutil({ href, icon: Icon, accent, titre, attenue }: { href: string; icon: Icone; accent: string; titre: string; attenue?: boolean }) {
+function PastilleOutil({ href, icon: Icon, accent, titre, attenue, classe = '' }: { href: string; icon: Icone; accent: string; titre: string; attenue?: boolean; classe?: string }) {
   return (
     <a
       href={href}
       className={`inline-flex items-center gap-2 rounded-full border border-border-soft bg-panel py-1.5 pl-1.5 pr-4 text-sm font-semibold text-ink
-                  transition-colors hoverable:border-border hoverable:bg-panel2 ${attenue ? 'opacity-70' : ''}`}
+                  transition-colors hoverable:border-border hoverable:bg-panel2 ${attenue ? 'opacity-70' : ''} ${classe}`}
     >
       <Tuile icon={Icon} accent={accent} ronde />
       {titre}
