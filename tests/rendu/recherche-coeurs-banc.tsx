@@ -26,7 +26,7 @@ async function geste(action: () => void) {
 
 // Le pont que pose le préchargement du bureau, réduit à ce que lit le hook.
 // `undefined` : le site, sans pont.
-type Pont = { bureau: true; plateforme: string; coeursPhysiques: () => Promise<unknown> } | undefined;
+type Pont = { bureau: true; plateforme: string; coeursPhysiques: () => Promise<unknown>; memoireTotale?: () => Promise<unknown> } | undefined;
 
 async function demandeAvec(pont: Pont): Promise<{ demandes: DemandeDeRecherche[]; params: SearchParams }> {
   const g = globalThis as unknown as { swblacksmithBureau?: Pont; Worker: unknown };
@@ -60,13 +60,14 @@ async function demandeAvec(pont: Pont): Promise<{ demandes: DemandeDeRecherche[]
 
 export async function scenario(): Promise<Preuves> {
   const preuves: Preuves = [];
-  const constater = async (cas: string, pont: Pont, attendu: number | null) => {
+  const constater = async (cas: string, pont: Pont, attendu: number | null, memoireAttendue: number | null = null) => {
     const { demandes, params } = await demandeAvec(pont);
     const d = demandes[0];
     preuves.push([demandes.length === 1 && d?.type === 'recherche' && d.params !== params
       && JSON.stringify(d.params) === JSON.stringify(params),
       `${cas} : une demande de recherche, qui porte la copie figée des paramètres passés à run (${demandes.length} demande(s))`]);
     preuves.push([d?.coeursPhysiques === attendu, `${cas} : cœurs physiques de la demande = ${JSON.stringify(attendu)} (reçu ${JSON.stringify(d?.coeursPhysiques)})`]);
+    preuves.push([d?.memoireTotale === memoireAttendue, `${cas} : mémoire totale de la demande = ${JSON.stringify(memoireAttendue)} (reçu ${JSON.stringify(d?.memoireTotale)})`]);
   };
   await constater('site, sans pont', undefined, null);
   await constater('bureau, 8 cœurs lus', { bureau: true, plateforme: 'win32', coeursPhysiques: async () => 8 }, 8);
@@ -74,5 +75,11 @@ export async function scenario(): Promise<Preuves> {
   await constater('bureau, réponse illisible', { bureau: true, plateforme: 'win32', coeursPhysiques: async () => '8' }, null);
   await constater('bureau, réponse non entière', { bureau: true, plateforme: 'win32', coeursPhysiques: async () => 7.5 }, null);
   await constater('bureau, demande rejetée', { bureau: true, plateforme: 'win32', coeursPhysiques: () => Promise.reject(new Error('canal absent')) }, null);
+  // La mémoire de la machine, d'où le Worker tire le plafond de builds
+  // (`avecPlafondDeLaMachine`) : les paramètres restent la copie figée.
+  const Go = 1024 ** 3;
+  await constater('bureau, 16 Go lus', { bureau: true, plateforme: 'win32', coeursPhysiques: async () => 8, memoireTotale: async () => 16 * Go }, 8, 16 * Go);
+  await constater('bureau, mémoire illisible', { bureau: true, plateforme: 'linux', coeursPhysiques: async () => 8, memoireTotale: async () => '16' }, 8, null);
+  await constater('bureau, mémoire rejetée', { bureau: true, plateforme: 'win32', coeursPhysiques: async () => 8, memoireTotale: () => Promise.reject(new Error('canal absent')) }, 8, null);
   return preuves;
 }

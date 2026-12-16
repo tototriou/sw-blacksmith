@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { MAX_COLLECTED, type SearchParams, type SearchResult } from '../lib/runeBuildOptim';
 import type { RelicContext, RelicVide } from '../lib/relicOptim';
-import { coeursPhysiques } from '../lib/bureau';
+import { coeursPhysiques, memoireTotale } from '../lib/bureau';
 import type { ContexteResultat } from '../lib/contexteResultat';
 import type { InstantaneClassement, VueClassement } from '../lib/classementCompact';
 import { ClassementDistant, type ReponseClassement } from '../workers/classementDistant';
@@ -13,7 +13,11 @@ export type BuildOptimStatus = 'idle' | 'running' | 'done' | 'error' | 'refused'
 export interface HalfBuildProgress { scanned: number; total: number; pct: number }
 export type BuildOptimProgress =
   | { phase: 'building'; halves: { A: HalfBuildProgress | null; B: HalfBuildProgress | null } }
-  | { phase: 'pairing'; explored: number; found: number; pct: number; totalPairs: number };
+  | { phase: 'pairing'; explored: number; found: number; pct: number; totalPairs: number }
+  // La recherche est finie (son résultat est arrivé) ; le classeur range les
+  // builds trouvés avant de publier le bilan. Rien à arrêter : la recherche
+  // ne tourne plus, et le classement est ce qui rend les builds lisibles.
+  | { phase: 'classement'; trouves: number };
 /**
  * Le bilan d'une recherche finie, sans ses candidats : ils restent dans le
  * classeur. `nombre` : les builds trouvés par le moteur, gardés ou non (un
@@ -62,9 +66,11 @@ export function useBuildOptimSearch() {
   // Appelé au bilan d'une recherche : vrai si un palier de plus part à sa place.
   const poursuivrePaliersRef = useRef<((p: InstantaneClassement) => boolean) | null>(null);
   const coeursPhysiquesRef = useRef<number | null>(null);
+  const memoireTotaleRef = useRef<number | null>(null);
   useEffect(() => {
     let actif = true;
     void coeursPhysiques().then((n) => { if (actif) coeursPhysiquesRef.current = n; });
+    void memoireTotale().then((n) => { if (actif) memoireTotaleRef.current = n; });
     return () => { actif = false; };
   }, []);
   const terminerRecherche = useCallback(() => {
@@ -188,13 +194,15 @@ export function useBuildOptimSearch() {
               paliersRef.current = null; setExhaustif(null); oublierGarde();
               distant.pilote.liberer(); setRefusal({ motif: data.motif, vide: data.vide }); setProgress(null); setStatus('refused');
             } else if (data.type === 'error') echouer(new Error(data.message));
-            // Le bilan arrive dans la publication atomique du classeur.
+            // Le bilan arrive dans la publication atomique du classeur ; d'ici là, l'écran dit qu'il range.
+            else if (data.type === 'result' && !publicationRef.current?.bilan) setProgress({ phase: 'classement', trouves: data.nombre });
           };
           worker.onerror = (e) => { if (runIdRef.current === myRunId) echouer(e.message || e); };
           worker.onmessageerror = (e) => { if (runIdRef.current === myRunId) echouer(e); };
           const canal = new MessageChannel();
           distant.worker.postMessage({ type: 'portRecherche', idRecherche, port: canal.port1 }, [canal.port1]);
           const demande: DemandeDeRecherche = { type: 'recherche', params, coeursPhysiques: coeursPhysiquesRef.current,
+            memoireTotale: memoireTotaleRef.current,
             classement: { port: canal.port2, idRecherche } };
           worker.postMessage(demande, [canal.port2]);
           if (arretDemandeRef.current) worker.postMessage({ stop: true });

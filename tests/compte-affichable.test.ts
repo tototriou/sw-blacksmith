@@ -97,8 +97,8 @@ export function testCompteAffichable() {
   titre('Compte affiché — l’écran lit cette fonction');
 
   const ecran = readFileSync('src/components/outils/OptimizerSection.tsx', 'utf8');
-  ok(/const trouvesParLeMoteur = result \? result\.nombre : progress\?\.phase === 'pairing' \? progress\.found : recus;/.test(ecran),
-    'écran : le compte du moteur (bilan, ou `progress.found` pendant l’appariement)');
+  ok(/const plafondGarde = instantane\?\.depassement\?\.plafond \?\? Infinity;\s*const trouvesParLeMoteur = result \? result\.nombre : Math\.min\(plafondGarde,\s*progress\?\.phase === 'pairing' \? progress\.found : progress\?\.phase === 'classement' \? progress\.trouves : recus\);/.test(ecran),
+    'écran : le compte du moteur (bilan, `progress.found` pendant l’appariement, le compte scellé pendant le classement), au plus les builds gardés au-delà du plafond');
   ok(/const compteAffiche = compteAffichable\(\{\s*trouves: trouvesParLeMoteur,\s*recus,\s*affichables: instantane\?\.comptes\.affichables \?\? 0,\s*modeRecherche: relicContextRecherche\?\.mode === 'recherche',\s*\}, textes\)/.test(ecran),
     'écran : `compteAffiche` part du moteur et des deux comptes de l’instantané (reçus, affichables)');
   egal((ecran.match(/compteAffichable\(/g) ?? []).length, 1, 'écran : un seul appel à `compteAffichable`');

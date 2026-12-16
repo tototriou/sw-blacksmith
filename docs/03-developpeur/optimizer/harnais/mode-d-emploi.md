@@ -286,7 +286,11 @@ Après l'appariement, `evaluerCompletude`
 `INCOHÉRENT — incomplet, motif NON déductible`.
 
 - **Deux motifs seulement** (`MotifTroncature`, `src/lib/runeBuildOptim.ts`) :
-  le plafond de candidats est global dans les deux régimes.
+  le plafond de candidats est global dans les deux régimes. Le harnais ne
+  pose pas `auDelaDuPlafond` : il s'arrête au plafond, là où l'écran et le
+  CLI continuent et gardent les meilleurs selon l'objectif
+  ([pipeline.md § Au-delà du plafond, les meilleurs selon l'objectif](../moteur/pipeline.md#au-delà-du-plafond-les-meilleurs-selon-lobjectif)) :
+  au-delà du plafond, ses candidats ne sont pas ceux de l'écran.
 - **Le motif se DÉDUIT**, dans les deux régimes : l'appariement teste le
   temps AVANT de collecter un candidat et le plafond APRÈS ; tronquée au
   plafond atteint, c'est le plafond, sinon le temps. Exact en parallèle aussi,

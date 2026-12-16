@@ -73,7 +73,8 @@ import { MAX_COLLECTED, NearMiss, RechercheRefusee, candidateMetricTotal, scoreD
 import { etatReliqueDuBuild } from '../src/lib/relicQueue';
 import { SIMULATION_RUNES_AUCUNE, empreinteSimulation } from '../src/lib/runesMaxees';
 import { cleBuild } from '../src/lib/artifactQueue';
-import { LIGNES_IMPRIMEES, classerCommeLEcran } from './lib/classementCli';
+import { LIGNES_IMPRIMEES, classerCommeLEcran, contexteDeResultatCli } from './lib/classementCli';
+import { noteDuLancement } from '../src/lib/classementCompact';
 import { autoExcludedRuneIds, resolveExcludedRuneIds } from '../src/lib/optimizerExclusion';
 import { fr } from '../src/i18n/fr';
 import { PREMIER_PALIER, espaceDesMoities, etatExhaustif, filetDuPalier, parametresDuPalier, plafondDuPalier, suiteExhaustive, type Palier } from '../src/lib/profondeurExhaustive';
@@ -439,20 +440,26 @@ if (recipe.objective === 'degats_reels') {
   }
 }
 
+const realDamage = buildRealDamageContext(recipe, loaded.com2usId, params.artifacts);
 console.log('\nRecherche en cours (chemin de prod complet, séquentiel — peut prendre plusieurs minutes)…');
+
+// Comme l'écran : au-delà du plafond, la recherche continue et garde les
+// meilleurs selon l'objectif lancé, notés comme le classeur les note.
+const paramsRecherche = { ...params, auDelaDuPlafond: true };
+const noter = noteDuLancement(contexteDeResultatCli(recipe, loaded, paramsRecherche, realDamage));
 
 // Profondeur « Exhaustif » : les paliers de l'écran, par la même règle d'arrêt
 // (`suiteExhaustive`). Le dernier palier complet est gardé pendant le suivant, qui
 // reçoit le reste du plafond de builds (`plafondDuPalier`), et fait le
 // résultat si celui-ci est coupé. Pas de mémoire ni d'« Arrêter » au CLI.
 async function rechercheExhaustive(): Promise<Awaited<ReturnType<typeof runSearchToCompletion>>> {
-  const debut = performance.now(), filetMs = params.maxMs ?? Infinity;
+  const debut = performance.now(), filetMs = paramsRecherche.maxMs ?? Infinity;
   const nom = (p: Palier) => (p.tout ? `toutes les runes (${p.cap} par emplacement, compartiments sans limite)` : `${p.cap} runes par emplacement`);
   let garde: { palier: Palier; resultat: Awaited<ReturnType<typeof runSearchToCompletion>> } | null = null;
   for (let palier = PREMIER_PALIER; ; ) {
     const debutPalier = performance.now();
-    const r = await runSearchToCompletion({ ...params, ...parametresDuPalier(palier), maxMs: filetDuPalier(debutPalier - debut, filetMs),
-      ...(garde ? { maxCollected: plafondDuPalier(params.maxCollected ?? MAX_COLLECTED, garde.resultat.candidates.length) } : {}) });
+    const r = await runSearchToCompletion({ ...paramsRecherche, ...parametresDuPalier(palier), maxMs: filetDuPalier(debutPalier - debut, filetMs),
+      ...(garde ? { maxCollected: plafondDuPalier(paramsRecherche.maxCollected ?? MAX_COLLECTED, garde.resultat.candidates.length) } : {}) }, { noter });
     const maintenant = performance.now();
     console.log(`Palier ${nom(palier)} : ${r.candidates.length} build(s), tronqué : ${r.truncated}, ` +
       `sans heuristique : ${r.sansHeuristique === true}, ${((maintenant - debutPalier) / 1000).toFixed(1)} s` +
@@ -480,7 +487,7 @@ async function rechercheExhaustive(): Promise<Awaited<ReturnType<typeof runSearc
 }
 let result: Awaited<ReturnType<typeof runSearchToCompletion>>;
 try {
-  result = recipe.slotFilterPreset === 'exhaustif' ? await rechercheExhaustive() : await runSearchToCompletion(params);
+  result = recipe.slotFilterPreset === 'exhaustif' ? await rechercheExhaustive() : await runSearchToCompletion(paramsRecherche, { noter });
 } catch (e) {
   // Refus NOMMÉ du moteur (pool de reliques vide en mode recherche) :
   // imprimé tel quel, jamais présenté comme « 0 build ».
@@ -497,13 +504,15 @@ console.log(
     `prep ${result.prepMs.toFixed(0)}ms · construction ${result.buildWallMs.toFixed(0)}ms · ` +
     `appariement ${result.pairingMs.toFixed(0)}ms · total ${(result.totalMs / 1000).toFixed(1)}s`
 );
+if (result.trouves !== undefined && result.trouves > result.candidates.length) {
+  console.log(`Plafond dépassé : les ${result.candidates.length.toLocaleString('fr-FR')} meilleurs selon l'objectif, gardés sur ${result.trouves.toLocaleString('fr-FR')} trouvés.`);
+}
 // ⚠️ **Trier AVANT d'afficher.** `result.candidates` sort dans l'ordre de
 // collecte de l'appariement, pas classé par l'objectif : ce script affichait
 // jusqu'ici 20 candidats ARBITRAIRES en les présentant comme des résultats.
 // Un diagnostic s'y est laissé prendre et a conclu à tort que le moteur
 // manquait un build meilleur — il était là, au rang 6. `sortCandidates` est
 // la même porte que l'écran, pour qu'ils ne puissent plus diverger.
-const realDamage = buildRealDamageContext(recipe, loaded.com2usId, params.artifacts);
 if (recipe.objective === 'degats_reels' && !realDamage) {
   console.warn(`⚠️ Aucun sort calculable pour ${loaded.monsterName} — le classement reste dans l'ordre de collecte.`);
 }

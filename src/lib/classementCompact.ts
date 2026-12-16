@@ -10,6 +10,7 @@ import { ResolutionDistante, repliSurErreur, type PortsResolutionDistante } from
 import { CorpsResolution, type MessageVersResolution, type ReponseResolution, type EntreesResolutionSerialisables } from '../workers/resolutionBody';
 import type { SearchResult } from './runeBuildOptim';
 import { triDesResultats, type ColonneResultat } from './colonnesResultats';
+import { SelectionDesMeilleurs, type NoterSelection } from './selectionMeilleurs';
 import { SENS_PAR_DEFAUT, signeTri, type SensTri } from './tri';
 import { CATEGORIE_LIGNE, NOMBRE_CATEGORIES, SANS_FILTRE, colonneDisponible, copierBornes, dansLaVue, estColonneDeStat, etatDesBornes, filtreDesLignes,
   valeurAffichee, valeurAfficheeDEfficience, valeurAfficheeDeStat,
@@ -82,19 +83,34 @@ function* notesDeCollecteEtapes(candidats: ArrayLike<BuildCandidate>, critere: S
   return { notes, calculable, nonFini, nulles };
 }
 
+/**
+ * La note de base de l'objectif lancé, dans le sens de l'ordre du fond :
+ * celle qui choisit les builds gardés au-delà du plafond
+ * (`SelectionDesMeilleurs`), au classeur comme au CLI.
+ */
+export function noteDuLancement(contexte: ContexteResultat): NoterSelection {
+  const critere = triDesResultats(contexte.recherche.objective ?? 'efficience');
+  const options = optionsDuContexte(contexte, null, contexte.recherche.metric);
+  return (c) => noteDansLeSens(scoreDuCandidat(c, critere, options), SENS_PAR_DEFAUT);
+}
+
 /** L'ordre de base de ces notes : tri stable décroissant, ou les tris natifs sous une note non finie. */
 function* rangerNotesEtapes({ notes, calculable, nonFini }: NotesDeCritere, compte?: CompteOrdreDeBase, connues?: NotesConnues): Generator<void, Uint32Array> {
   const n = notes.length;
-  const ordre = Uint32Array.from({ length: n }, (_, i) => i);
+  // Rangé au fil des blocs sur ces mêmes notes, toutes finies : le même ordre stable, sans rien allouer.
+  if (calculable && !nonFini && connues?.ordre && connues.nombre === n && connues.ordre.length === n) return connues.ordre;
+  const ordre = new Uint32Array(n);
+  for (let i = 0; i < n; i++) ordre[i] = i;
   if (!calculable) return ordre;
   if (nonFini) return Uint32Array.from(Array.from(ordre).sort((a, b) => notes[b] - notes[a]));
-  // Rangé au fil des blocs sur ces mêmes notes, toutes finies : le même ordre stable.
-  if (connues?.ordre && connues.nombre === n && connues.ordre.length === n) return connues.ordre;
   return yield* trierIndicesEtapes(ordre, (a, b) => { if (compte) compte.comparaisons++; return notes[b] - notes[a]; });
 }
 
 /** Une plage triée couvre des ordinaux contigus ; les plages fusionnent comme un compteur binaire. */
 const PLAGE_AU_FIL = 4096;
+
+/** Les lignes reçues que le classeur lit : tout le flux, ou les meilleures au-delà du plafond. */
+type FluxLu = Pick<RecepteurCandidats, 'longueur' | 'lire'>;
 
 /**
  * Les notes de base d'un critère, et leur ordre, préparés pendant la recherche
@@ -117,9 +133,9 @@ class OrdreAuFil {
   private abandonne = false;
 
   constructor(readonly cle: string, private readonly critere: StatKey | Objective, private readonly options: OptionsDeClassement,
-    private readonly flux: RecepteurCandidats, private readonly compte: CompteOrdreDeBase, private readonly sens: SensTri = SENS_PAR_DEFAUT) {}
+    private readonly flux: FluxLu, private readonly compte: CompteOrdreDeBase, private readonly sens: SensTri = SENS_PAR_DEFAUT) {}
 
-  /** Un pas : une note, ou au plus 64 lignes triées ou fusionnées ; faux quand tout le reçu est traité. */
+  /** Un pas : au plus 16 notes, ou au plus 64 lignes triées ou fusionnées ; faux quand tout le reçu est traité. */
   avancer(): boolean {
     if (this.abandonne) return false;
     this.enCours ??= this.travailler();
@@ -136,28 +152,39 @@ class OrdreAuFil {
     this.compte.comparaisons++;
     return this.valeurs[b] - this.valeurs[a];
   }
+  /**
+   * Une plage pleine se range avant de noter la suite : quand les blocs
+   * arrivent plus vite que les notes, le rangement ne s'accumule pas pour le
+   * scellé, qui n'a plus que la dernière plage et les fusions qui restent. Au
+   * scellé (`final`), le reste se range par plages de même taille, fusionnées
+   * comme un compteur binaire, puis toutes de droite à gauche.
+   */
   private *travailler(): Generator<void> {
     for (;;) {
-      if (this.nombre < this.flux.longueur) {
-        const i = this.nombre;
-        if (i === this.valeurs.length) { const plus = new Float64Array(2 * i); plus.set(this.valeurs); this.valeurs = plus; }
-        const note = noteDansLeSens(scoreDuCandidat(this.flux.lire(i), this.critere, this.options), this.sens);
-        this.compte.notes++;
-        this.valeurs[i] = note ?? 0;
-        if (note === null) this.nulles++; else if (!Number.isFinite(note)) this.nonFinies++;
-        this.nombre++;
+      const reste = this.nombre - this.rangees, toutNote = this.nombre === this.flux.longueur;
+      if (!this.nulles && !this.nonFinies && (reste >= PLAGE_AU_FIL || (this.final && toutNote && reste > 0))) {
+        const debut = this.rangees, longueur = Math.min(reste, PLAGE_AU_FIL), plage = new Uint32Array(longueur);
+        for (let k = 0; k < longueur; k++) plage[k] = debut + k;
+        const ordre = yield* trierIndicesEtapes(plage, (a, b) => this.comparer(a, b));
+        this.rangees = debut + longueur;
+        this.plages.push({ ordre, niveau: 0 });
+        const toutRange = this.final && toutNote && this.rangees === this.nombre;
+        while (this.plages.length > 1 && (toutRange || this.plages[this.plages.length - 2].niveau === this.plages[this.plages.length - 1].niveau)) yield* this.fusionner();
+        continue;
+      }
+      if (!toutNote) {
+        for (let lot = 0; lot < 16 && this.nombre < this.flux.longueur; lot++) {
+          const i = this.nombre;
+          if (i === this.valeurs.length) { const plus = new Float64Array(2 * i); plus.set(this.valeurs); this.valeurs = plus; }
+          const note = noteDansLeSens(scoreDuCandidat(this.flux.lire(i), this.critere, this.options), this.sens);
+          this.compte.notes++;
+          this.valeurs[i] = note ?? 0;
+          if (note === null) this.nulles++; else if (!Number.isFinite(note)) this.nonFinies++;
+          this.nombre++;
+        }
         yield; continue;
       }
       if (this.nulles || this.nonFinies) return;
-      const reste = this.nombre - this.rangees;
-      if (reste >= PLAGE_AU_FIL || (this.final && reste > 0)) {
-        const debut = this.rangees, longueur = this.final ? reste : PLAGE_AU_FIL;
-        const ordre = yield* trierIndicesEtapes(Uint32Array.from({ length: longueur }, (_, k) => debut + k), (a, b) => this.comparer(a, b));
-        this.rangees = debut + longueur;
-        this.plages.push({ ordre, niveau: 0 });
-        while (this.plages.length > 1 && (this.final || this.plages[this.plages.length - 2].niveau === this.plages[this.plages.length - 1].niveau)) yield* this.fusionner();
-        continue;
-      }
       if (this.final && this.plages.length > 1) { yield* this.fusionner(); continue; }
       return;
     }
@@ -189,6 +216,50 @@ class OrdreAuFil {
     const ordre = this.nulles || this.nonFinies ? null : n === 0 ? new Uint32Array(0) : this.plages.length === 1 && this.plages[0].ordre.length === n ? this.plages[0].ordre : null;
     return { ...connues, ordre };
   }
+}
+
+/**
+ * Tri stable par fusions ascendantes, comme `trierIndicesEtapes`, qui recopie
+ * d'un bloc deux moitiés déjà dans l'ordre : une suite presque triée (l'ordre
+ * de base d'une vue qui suit ses notes) ne coûte qu'une comparaison par
+ * fusion, au lieu d'une par ligne. Rend la main toutes les 1024 lignes
+ * traitées environ.
+ */
+function* trierPresqueTrieEtapes(ordre: Uint32Array, comparer: (a: number, b: number) => number): Generator<void, Uint32Array> {
+  const n = ordre.length;
+  let source: Uint32Array = ordre, destination: Uint32Array = new Uint32Array(n), travail = 0;
+  for (let largeur = 1; largeur < n; largeur *= 2) {
+    for (let debut = 0; debut < n; debut += 2 * largeur) {
+      const milieu = Math.min(debut + largeur, n), fin = Math.min(debut + 2 * largeur, n);
+      if (milieu >= fin || comparer(source[milieu - 1], source[milieu]) <= 0) {
+        if (fin - debut > 64) destination.set(source.subarray(debut, fin), debut);
+        else for (let i = debut; i < fin; i++) destination[i] = source[i];
+      } else {
+        let a = debut, b = milieu;
+        for (let i = debut; i < fin; i++) {
+          destination[i] = a < milieu && (b === fin || comparer(source[a], source[b]) <= 0) ? source[a++] : source[b++];
+          if (++travail >= 1024) { travail = 0; yield; }
+        }
+        continue;
+      }
+      travail += fin - debut;
+      if (travail >= 1024) { travail = 0; yield; }
+    }
+    [source, destination] = [destination, source];
+  }
+  return source;
+}
+
+/** Deux suites rangées par `comparer`, fusionnées ; à égalité, la gauche d'abord. */
+function* fusionnerEtapes(gauche: Uint32Array, droite: Uint32Array, comparer: (a: number, b: number) => number): Generator<void, Uint32Array> {
+  if (!droite.length) return gauche;
+  const sortie = new Uint32Array(gauche.length + droite.length);
+  let g = 0, d = 0;
+  for (let k = 0; k < sortie.length; k++) {
+    sortie[k] = g < gauche.length && (d === droite.length || comparer(gauche[g], droite[d]) <= 0) ? gauche[g++] : droite[d++];
+    if ((k & 1023) === 0) yield;
+  }
+  return sortie;
 }
 
 /** AVL par ordinal ; les liens codent ordinal + 1, jamais un objet par nœud. */
@@ -276,6 +347,30 @@ class OrdreCompact {
     this.racine = retirer(this.racine);
   }
   vider(): void { this.racine = 0; }
+  /**
+   * L'arbre de ces ordinaux, déjà rangés par le comparateur : équilibré, le
+   * milieu de chaque plage pour racine. Le même ordre que leurs insertions une
+   * à une sous un comparateur qui ordonne totalement ces lignes.
+   */
+  *construireEtapes(tries: Uint32Array): Generator<void> {
+    this.racine = yield* this.sousArbreEtapes(tries, 0, tries.length - 1);
+  }
+  private *sousArbreEtapes(tries: Uint32Array, debut: number, fin: number): Generator<void, number> {
+    if (fin - debut < 1024) { const racine = this.sousArbre(tries, debut, fin); yield; return racine; }
+    const milieu = (debut + fin) >>> 1, noeud = tries[milieu] + 1;
+    this.gauche[noeud] = yield* this.sousArbreEtapes(tries, debut, milieu - 1);
+    this.droite[noeud] = yield* this.sousArbreEtapes(tries, milieu + 1, fin);
+    this.actualiser(noeud);
+    return noeud;
+  }
+  private sousArbre(tries: Uint32Array, debut: number, fin: number): number {
+    if (debut > fin) return 0;
+    const milieu = (debut + fin) >>> 1, noeud = tries[milieu] + 1;
+    this.gauche[noeud] = this.sousArbre(tries, debut, milieu - 1);
+    this.droite[noeud] = this.sousArbre(tries, milieu + 1, fin);
+    this.actualiser(noeud);
+    return noeud;
+  }
   comptes(): { total: number; confirmes: number; potentiels: number } {
     return { total: this.totaux[this.racine], confirmes: this.confirmes[this.racine], potentiels: this.potentiels[this.racine] };
   }
@@ -340,6 +435,8 @@ export class ClassementCompact {
   private publicationCourante = new WeakSet<ReadonlyMap<string, ResultatArtefacts>>();
   private ordreBase: Uint32Array;
   private readonly rangBase: Uint32Array;
+  // `ordreBase` et `rangBase` décrivent une permutation complète : faux pendant leur remplacement, et avant le premier en différé.
+  private ordreBaseComplet: boolean;
   // La catégorie de chaque ligne sous les bornes de la vue (`CATEGORIE_LIGNE`,
   // NON_JUGEE avant sa première notation) et l'état qu'elle avait alors : les
   // comptes par état et catégorie se tiennent sans parcours.
@@ -372,6 +469,7 @@ export class ClassementCompact {
     this.ordreBase = ordreBase ?? (differe ? new Uint32Array(base.length) : Uint32Array.from({ length: base.length }, (_, i) => i));
     this.rangBase = new Uint32Array(base.length);
     if (!differe) this.ordreBase.forEach((i, rang) => { this.rangBase[i] = rang; });
+    this.ordreBaseComplet = !differe;
     this.ordre = new OrdreCompact(base.length, (a, b) => this.comparer(a, b), (i) => this.magasin.etat(i) === 1);
   }
   private comparer(a: number, b: number): number {
@@ -478,14 +576,19 @@ export class ClassementCompact {
       // Les catégories ne changent pas : elles restent fiables pendant toute la renotation.
       this.categoriesFiables = true;
       this.travail.complet = true; this.ordre.vider(); this.nonFinis = 0;
-      for (let i = 0; i < this.magasin.longueur; i++) { this.noter(i, score, base, false); yield; }
+      for (let i = 0; i < this.magasin.longueur; i++) { this.noter(i, score, base, false); if ((i & 63) === 0) yield; }
     } else if (complet) {
       // Un magasin déjà rattrapé sur ce cache se réingère à l'identique : il reste lisible pendant la passe.
       if (!this.magasinDuCache(cache, journal)) this.ingestionEnCours = true;
       this.travail.complet = true; this.ordre.vider(); this.nonFinis = 0;
       this.categories.fill(NON_JUGEE); this.compteurs.fill(0); this.versionVue++;
-      for (const g of this.magasin.chefs()) { this.magasin.ingerer(g, cache.get(this.magasin.cle(g))); yield; }
-      for (let i = 0; i < this.magasin.longueur; i++) { this.noter(i, score, base); yield; }
+      const parGroupe = this.resultatsParGroupe(cache);
+      let pas = 0;
+      for (const g of this.magasin.chefs()) {
+        this.magasin.ingerer(g, parGroupe ? parGroupe.get(g) : cache.get(this.magasin.cle(g)));
+        if ((pas++ & 63) === 0) yield;
+      }
+      for (let i = 0; i < this.magasin.longueur; i++) { this.noter(i, score, base); if ((i & 63) === 0) yield; }
     } else if (consecutif) {
       this.ingestionEnCours = true;
       // Retirer sous les anciennes clés avant toute ingestion de groupe.
@@ -511,8 +614,7 @@ export class ClassementCompact {
     if (this.nonFinis) {
       this.rangerReference(); this.travail.repliNonFini = true;
     } else if (complet || etaitNonFini || autreFiltre) {
-      this.ordre.vider();
-      for (let i = 0; i < this.magasin.longueur; i++) { if (this.membre(i)) this.ordre.inserer(i); yield; }
+      yield* this.reconstruireOrdreEtapes();
     } else if (consecutif) {
       for (const c of journal.changements) {
         const g = this.magasin.groupeDeCle(c.cle);
@@ -525,6 +627,103 @@ export class ClassementCompact {
     this.magasinIngere = { cache, generation: journal?.generation, version: journal?.version ?? 0, taille: cache.size };
     this.notesFiables = true;
   }
+  /**
+   * Les résultats du cache rangés par groupe du magasin, quand le cache est
+   * petit devant lui (au scellé : la page déjà vérifiée) : chaque entrée se lit
+   * une fois, au lieu d'une clé fabriquée et cherchée par groupe. Le même
+   * résultat que `cache.get(magasin.cle(g))` : une clé du cache ne désigne un
+   * groupe que si elle s'écrit exactement comme la sienne (`groupeDeCle`).
+   * Sinon (`null`), la recherche par clé, groupe par groupe.
+   */
+  private resultatsParGroupe(cache: ReadonlyMap<string, ResultatArtefacts>): Map<number, ResultatArtefacts> | null {
+    if (cache.size > this.magasin.longueur / 8) return null;
+    const parGroupe = new Map<number, ResultatArtefacts>();
+    for (const [cle, resultat] of cache) {
+      const g = this.magasin.groupeDeCle(cle);
+      if (g !== undefined) parGroupe.set(g, resultat);
+    }
+    return parGroupe;
+  }
+  /**
+   * L'arbre de la vue refait sur tous ses membres. Sous un ordre total
+   * (membres tous notés ou aucun, `rangBase` complet), l'ordre des insertions
+   * une à une ne change rien : les membres se rangent, puis l'arbre se bâtit
+   * d'un coup. Sinon, `comparer` ne départage pas toujours de la même façon
+   * (une ligne sans note face à une notée) : insertions une à une, dans
+   * l'ordre des lignes, comme avant.
+   *
+   * Le rangement suit `comparer` : note décroissante, relique, clé, rang de
+   * base. Une ligne non vérifiée a sa note de base et pas de relique : prises
+   * dans l'ordre de base (notes de base décroissantes, puis rang de base),
+   * les non vérifiées n'ont plus qu'à se départager par clé à note égale, ce
+   * que deux tris par comptage font en temps linéaire (`departagerParCle`),
+   * même sous des milliers d'égalités (une VIT entière). Les vérifiées, peu
+   * nombreuses au scellé, se rangent par `comparer` et se fusionnent aux
+   * autres. Un ordre de base qui ne suit pas les notes de l'index (critère
+   * d'une autre vue) : tout se range par `comparer`, d'une suite presque
+   * triée.
+   */
+  private *reconstruireOrdreEtapes(): Generator<void> {
+    this.ordre.vider();
+    const n = this.magasin.longueur;
+    if (!this.ordreBaseComplet) { yield* this.insererUneAUneEtapes(); return; }
+    const nonVerifiees = new Uint32Array(n), verifiees: number[] = [];
+    let m = 0, notes = 0, suitLesNotes = true;
+    for (let k = 0; k < n; k++) {
+      const i = this.ordreBase[k];
+      if (this.membre(i)) {
+        notes += this.notesPresentes[i];
+        if (this.magasin.etat(i) === 0) {
+          if (m > 0 && this.notes[i] > this.notes[nonVerifiees[m - 1]]) suitLesNotes = false;
+          nonVerifiees[m++] = i;
+        } else verifiees.push(i);
+      }
+      if ((k & 1023) === 0) yield;
+    }
+    const membres = m + verifiees.length;
+    if (notes !== 0 && notes !== membres) { yield* this.insererUneAUneEtapes(); return; }
+    const comparer = (a: number, b: number) => this.comparer(a, b);
+    let tries: Uint32Array;
+    if (suitLesNotes) {
+      const rangees = yield* this.departagerParCleEtapes(nonVerifiees.subarray(0, m));
+      const autres = yield* trierPresqueTrieEtapes(Uint32Array.from(verifiees), comparer);
+      tries = yield* fusionnerEtapes(rangees, autres, comparer);
+    } else {
+      const tous = new Uint32Array(membres);
+      tous.set(nonVerifiees.subarray(0, m)); tous.set(verifiees, m);
+      tries = yield* trierPresqueTrieEtapes(tous, comparer);
+    }
+    yield* this.ordre.construireEtapes(tries);
+  }
+  private *insererUneAUneEtapes(): Generator<void> {
+    for (let i = 0; i < this.magasin.longueur; i++) { if (this.membre(i)) this.ordre.inserer(i); if ((i & 63) === 0) yield; }
+  }
+  /**
+   * Des lignes non vérifiées dans l'ordre de base, leurs notes décroissantes :
+   * à note égale, par clé puis rang de base. Un tri par comptage sur la clé
+   * (lignes prises dans l'ordre de base, donc rang de base croissant à clé
+   * égale), puis un tri par comptage stable sur la plage de note égale.
+   */
+  private *departagerParCleEtapes(lignes: Uint32Array): Generator<void, Uint32Array> {
+    const m = lignes.length, magasin = this.magasin;
+    const plageDe = new Uint32Array(magasin.longueur);
+    let plages = 0;
+    for (let k = 0; k < m; k++) {
+      if (k > 0 && this.notes[lignes[k]] !== this.notes[lignes[k - 1]]) plages++;
+      plageDe[lignes[k]] = plages;
+      if ((k & 4095) === 0) yield;
+    }
+    const parCle = new Uint32Array(m), debutsCle = new Uint32Array(magasin.nombreDeGroupes + 1);
+    for (let k = 0; k < m; k++) { debutsCle[magasin.rangCle(lignes[k]) + 1]++; if ((k & 4095) === 0) yield; }
+    for (let r = 1; r < debutsCle.length; r++) debutsCle[r] += debutsCle[r - 1];
+    for (let k = 0; k < m; k++) { const i = lignes[k]; parCle[debutsCle[magasin.rangCle(i)]++] = i; if ((k & 4095) === 0) yield; }
+    const sortie = new Uint32Array(m), debutsPlage = new Uint32Array(plages + 2);
+    for (let k = 0; k < m; k++) { debutsPlage[plageDe[parCle[k]] + 1]++; if ((k & 4095) === 0) yield; }
+    for (let r = 1; r < debutsPlage.length; r++) debutsPlage[r] += debutsPlage[r - 1];
+    for (let k = 0; k < m; k++) { const i = parCle[k]; sortie[debutsPlage[plageDe[i]]++] = i; if ((k & 4095) === 0) yield; }
+    return sortie;
+  }
+
   /** Le magasin porte exactement ce cache : ingéré par la dernière actualisation terminée, ou rattrapé depuis. */
   private magasinDuCache(cache: ReadonlyMap<string, ResultatArtefacts>, journal: JournalResolution | undefined): boolean {
     const m = this.magasinIngere;
@@ -738,9 +937,10 @@ export class ClassementCompact {
   }
   *definirOrdreBaseEtapes(ordre: Uint32Array): Generator<void> {
     // `rangBase` départage l'arbre : jusqu'à la prochaine actualisation, il ne vaut plus.
-    this.notesFiables = false;
+    this.notesFiables = false; this.ordreBaseComplet = false;
     this.ordreBase = ordre;
     for (let rang = 0; rang < ordre.length; rang++) { this.rangBase[ordre[rang]] = rang; if ((rang & 63) === 0) yield; }
+    this.ordreBaseComplet = ordre.length === this.magasin.longueur;
     this.contexte = Symbol('ordre de base remplacé');
   }
 }
@@ -865,6 +1065,8 @@ export interface InstantaneClassement {
   incident: string | null;
   /** L'arrêt sur une allocation refusée dans le classeur, s'il a eu lieu. */
   arretMemoire: ArretMemoire | null;
+  /** Le plafond dépassé : le classeur ne garde que les meilleurs. */
+  depassement: DepassementDuPlafond | null;
   bilan: Omit<SearchResult, 'candidates'> | null;
 }
 /**
@@ -875,6 +1077,13 @@ export interface InstantaneClassement {
  * encore après l'arrêt, ils se comptent sans être gardés).
  */
 export interface ArretMemoire { gardes: number; trouves: number }
+/**
+ * « Plafond dépassé » : la recherche a trouvé plus de builds (`trouves`) que
+ * le plafond (`plafond`) ; le classeur en garde les `plafond` meilleurs selon
+ * l'objectif lancé (`SelectionDesMeilleurs`). Pendant la recherche comme
+ * après : seuls ces builds se trient, se filtrent et se vérifient.
+ */
+export interface DepassementDuPlafond { plafond: number; trouves: number }
 /**
  * Une allocation refusée par le moteur JavaScript (`RangeError: Array buffer
  * allocation failed` dans V8), distincte d'une longueur invalide, qui est un
@@ -924,7 +1133,10 @@ function compteurSuivant(n: number): number {
 
 /** Corps partagé par le Worker et Node : aucune API de plateforme ni de React. */
 export class CorpsClassement {
-  private flux = new RecepteurCandidats(0);
+  private flux: RecepteurCandidats | SelectionDesMeilleurs = new RecepteurCandidats(0);
+  // Au-delà du plafond (`selectionner`) : le flux ne garde que les meilleurs,
+  // et ses ordinaux changent à chaque réduction (`generation`).
+  private selection: SelectionDesMeilleurs | null = null;
   private lots: BlocCandidats[] = [];
   private plages: { debut: number; longueur: number }[] = [];
   private nombreCible = 0;
@@ -1042,7 +1254,7 @@ export class CorpsClassement {
     this.signature = signature;
     this.abandonnerReponses();
     this.tache = null; this.nombreCible = 0; this.plages = [];
-    this.contexte = contexte; this.vue = null; this.flux = new RecepteurCandidats(0); this.lots = [];
+    this.contexte = contexte; this.vue = null; this.flux = new RecepteurCandidats(0); this.selection = null; this.lots = [];
     this.index = null; this.fileExhaustive = null; this.base = new Uint32Array(); this.fondPropre = null; this.bilan = null; this.collecteScellee = false;
     this.auFil = []; this.auFilEnAttente = false; this.travail.notes = 0; this.travail.comparaisons = 0;
     this.ordresDeBase = { index: null, entrees: [] }; this.apercu = null; this.repos = null; this.reposAbandonnes = new Set(); this.fileAuRepos = false;
@@ -1069,8 +1281,39 @@ export class CorpsClassement {
     return vue.tri === this.triDuLancement() && vue.metric === this.contexte?.recherche.metric && sensDe(vue) === SENS_PAR_DEFAUT;
   }
   private courant(idRecherche: number) { return this.contexte !== null && idRecherche === this.versions.idRecherche; }
-  /** Ce que le moteur a envoyé : le flux reçu, ou, après un arrêt sur la mémoire, le compte qui suit l'arrêt (blocs comptés sans être gardés). */
+  /**
+   * Ce que le classeur gardera : le flux reçu, ou, après un arrêt sur la
+   * mémoire, le compte qui suit l'arrêt (blocs comptés sans être gardés).
+   * Au-delà du plafond, les lignes gardées seulement : les pages ne
+   * promettent rien au-delà.
+   */
   private get trouves(): number { return this.memoire?.trouves ?? this.flux.longueur; }
+  /** Ce que le moteur a envoyé, gardé ou non : le compte que le scellé vérifie. */
+  private get recusDuMoteur(): number { return this.memoire?.trouves ?? this.selection?.trouves ?? this.flux.longueur; }
+  /**
+   * Garder les `plafond` meilleurs builds selon l'objectif lancé, avec sa note
+   * de base (celle de l'ordre du fond) : la recherche ne s'arrête plus au
+   * plafond. Avant le premier bloc.
+   */
+  selectionner(idRecherche: number, plafond: number): void {
+    if (!this.courant(idRecherche)) return;
+    if (this.plages.length || this.selection) throw new Error('Sélection posée après le premier bloc');
+    this.flux = this.selection = new SelectionDesMeilleurs(plafond, noteDuLancement(this.contexte!));
+  }
+  /**
+   * Une réduction a retiré des lignes : les ordinaux ne désignent plus les
+   * mêmes builds. Notes au fil et aperçu se refont sur les lignes gardées ;
+   * le cache, lui, se lit par clé de build et reste.
+   */
+  private apresReduction(reclasser: boolean): void {
+    this.auFil = []; this.auFilEnAttente = this.flux.longueur > 0;
+    this.apercu = null; this.repos = null; this.fondPropre = null; this.base = new Uint32Array(); this.curseurConfirmation = null;
+    this.index?.invalider(); this.index = null; this.tache = null;
+    this.nombreCible = Math.min(this.nombreCible, this.flux.longueur);
+    if (reclasser && this.nombreCible > 0) this.trierBase();
+    this.versions.revisionDonnees = compteurSuivant(this.versions.revisionDonnees);
+    this.sale = true;
+  }
   private criteresDeBase(): CritereDeBase[] {
     if (!this.contexte || !this.vue) return [];
     const lance: CritereDeBase = [this.triDuLancement(), this.contexte.recherche.metric, SENS_PAR_DEFAUT];
@@ -1178,7 +1421,14 @@ export class CorpsClassement {
       this.sale = true;
       return;
     }
-    if (this.collecteScellee && !this.lots.length) {
+    if (this.selection) {
+      // Au-delà du plafond, les blocs ne se gardent pas tels quels : un bloc retransmis se reconnaît à sa plage.
+      const plage = this.plages[sequence];
+      if (plage) {
+        if (plage.debut !== bloc.debut || plage.longueur !== bloc.longueur) throw new Error('Lot retransmis avec un contenu différent');
+        return;
+      }
+    } else if (this.collecteScellee && !this.lots.length) {
       const plage = this.plages[sequence];
       if (!plage || plage.debut !== bloc.debut || plage.longueur !== bloc.longueur || bloc.schema !== 1
         || bloc.ids.length !== 6 || bloc.totaux.length !== 8 || bloc.gabarits.length !== 8
@@ -1202,9 +1452,12 @@ export class CorpsClassement {
         || colonnes(bloc).some((c, j) => c.length !== colonnes(connu)[j].length || c.some((v, i) => !Object.is(v, colonnes(connu)[j][i])))) throw new Error('Lot retransmis avec un contenu différent');
       return;
     }
-    if (this.collecteScellee || sequence !== this.lots.length) throw new Error('Séquence de candidats manquante ou flux scellé');
-    this.flux.recevoir([bloc]); this.lots.push(bloc); this.plages.push({ debut: bloc.debut, longueur: bloc.longueur }); this.versions.revisionDonnees = compteurSuivant(this.versions.revisionDonnees);
+    if (this.collecteScellee || sequence !== this.plages.length) throw new Error('Séquence de candidats manquante ou flux scellé');
+    const generation = this.selection?.generation;
+    this.flux.recevoir([bloc]); if (!this.selection) this.lots.push(bloc);
+    this.plages.push({ debut: bloc.debut, longueur: bloc.longueur }); this.versions.revisionDonnees = compteurSuivant(this.versions.revisionDonnees);
     this.auFilEnAttente = true;
+    if (this.selection && this.selection.generation !== generation) this.apresReduction(true);
   }
   activer(idRecherche: number): void {
     if (!this.courant(idRecherche)) return;
@@ -1218,12 +1471,16 @@ export class CorpsClassement {
     if (!this.courant(idRecherche)) return;
     if (derniereSequence !== this.plages.length - 1) throw new Error('Scellement de séquence incomplet');
     if (this.collecteScellee) {
-      if (nombre !== this.trouves || JSON.stringify(bilan) !== JSON.stringify(this.bilan)) throw new Error('Scellement retransmis incohérent');
+      if (nombre !== this.recusDuMoteur || JSON.stringify(bilan) !== JSON.stringify(this.bilan)) throw new Error('Scellement retransmis incohérent');
       return;
     }
     // Après un arrêt sur la mémoire, le flux ne reçoit plus rien : le compte des trouvés est celui de l'arrêt.
-    if (!this.memoire) this.flux.scellerColonnes(nombre);
-    else if (nombre !== this.memoire.trouves) throw new Error('Scellement incomplet ou répété');
+    if (!this.memoire) {
+      // Au-delà du plafond, la dernière réduction ramène au plafond ; `activer` reclasse ensuite tout.
+      const generation = this.selection?.generation;
+      this.flux.scellerColonnes(nombre);
+      if (this.selection && this.selection.generation !== generation) this.apresReduction(false);
+    } else if (nombre !== this.memoire.trouves) throw new Error('Scellement incomplet ou répété');
     this.bilan = bilan; this.collecteScellee = true;
     // L'appariement est fini : tout le pool résout.
     this.pilote.activerVoies(Infinity);
@@ -1426,7 +1683,7 @@ export class CorpsClassement {
     if (!index || neuf) {
       const source = candidatsParIndice(this.nombreCible, (i) => this.flux.lire(i));
       index = new ClassementCompact(source, undefined, true);
-      yield* index.magasin.initialiser(source);
+      yield* index.magasin.initialiserDepuisBlocs(this.flux.blocsRecus);
     }
     const indexTrie = index;
     const source = candidatsParIndice(index.magasin.longueur, (i) => indexTrie.magasin.candidat(i, false));
@@ -1698,7 +1955,7 @@ export class CorpsClassement {
     this.tache = null; this.auFil = []; this.auFilEnAttente = false; this.repos = null; this.apercu = null;
     this.abandonnerReponses(); this.fileExhaustive = null;
     const gardes = this.index?.magasin.longueur ?? 0;
-    this.memoire = { gardes, trouves: this.flux.longueur };
+    this.memoire = { gardes, trouves: this.recusDuMoteur };
     this.nombreCible = gardes;
     // L'index gardé se reclasse sur lui-même (aucune ligne ajoutée) ; les blocs au-delà sont rendus.
     if (this.index) this.trierBase();
@@ -1712,7 +1969,7 @@ export class CorpsClassement {
     this.publicationForcee = false;
     this.collecteScellee = false;
     this.tache = null; this.nombreCible = 0; this.plages = []; this.reponsesEnAttente = [];
-    this.contexte = null; this.vue = null; this.index = null; this.fileExhaustive = null; this.flux.liberer(); this.lots = [];
+    this.contexte = null; this.vue = null; this.index = null; this.fileExhaustive = null; this.flux.liberer(); this.selection = null; this.lots = [];
     this.auFil = []; this.auFilEnAttente = false;
     this.ordresDeBase = { index: null, entrees: [] }; this.apercu = null; this.repos = null; this.reposAbandonnes = new Set(); this.fileAuRepos = false;
     this.cache.clear(); this.generationCache = compteurSuivant(this.generationCache); this.entrees = null; this.sale = false;
@@ -1811,7 +2068,11 @@ export class CorpsClassement {
       comptes: { recus, affichables: recus - ecartes, resolus: confirmees + ecartes, confirmees, avecFile },
       filtre: this.filtrePublie(parCategorie, total, confirmes, avecFile, recus),
       page: { premierRang: debut + 1, cartes, placesEnAttente: places }, enAttente, incident: this.incident,
-      arretMemoire: this.memoire ? { ...this.memoire } : null, bilan: this.bilan };
+      arretMemoire: this.memoire ? { ...this.memoire } : null,
+      // Après un arrêt sur la mémoire, son avis dit seul ce qui est gardé sur ce qui est trouvé.
+      depassement: !this.memoire && this.selection && this.selection.trouves > this.selection.plafond
+        ? { plafond: this.selection.plafond, trouves: this.selection.trouves } : null,
+      bilan: this.bilan };
   }
   private filtrePublie(parCategorie: number[][], total: number, confirmes: number, avecFile: boolean, recus: number): FiltrePublie {
     const [nonVerifies, confirmees, ecartes] = parCategorie.map((ligne) => ligne.reduce((s, n) => s + n, 0));

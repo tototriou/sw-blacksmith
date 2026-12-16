@@ -473,7 +473,16 @@ reconstruction fait cette même soustraction, sans nouvel arrondi. Les
 identifiants bruts ne passent jamais en `Int32`, les valeurs en `Float32`.
 Les doublons partagent l'équipement, jamais leur identité de ligne ni leurs
 stats collectées. Le hachage vérifie les six identifiants triés en cas de
-collision ; les rangs de clés utilisent les chaînes jointes exactes.
+collision ; une empreinte par case, gardée le temps de l'initialisation,
+écarte les collisions sans retrier les identifiants du chef. Les rangs de
+clés suivent l'ordre des chaînes jointes exactes sans les construire : les
+clés ont toutes six identifiants et la virgule précède les chiffres, donc
+cet ordre est celui des six identifiants comparés un à un par leur
+`String`. Chaque identifiant distinct reçoit son rang dans cet ordre, puis
+un tri par dénombrement, position par position de la sixième à la
+première, range les chefs (`rangerCles`). Au scellé, le magasin se bâtit
+directement depuis les colonnes des blocs reçus (`initialiserDepuisBlocs`),
+sans repasser par des objets.
 
 `classementCompact.ts` conserve l'ordre dans un AVL en colonnes typées.
 Une différence retire les anciennes clés, ingère les nouveaux équipements,
@@ -482,6 +491,23 @@ contexte ou critère différent invalide toutes les notes. Un rejet sort de
 l'index sans supprimer la ligne. Les comptes de sous-arbre permettent une
 sélection par rang sans balayage total. Initialisation : O(N log N) ;
 différence : O(Δ log N), doublons compris ; page : O(log N + taille).
+
+**Arbre bâti d'un coup.** Quand l'ordre de base est complet et que toutes
+les lignes ont une note (ou aucune), le comparateur de l'arbre est un ordre
+total : son parcours infixe est l'unique ordre trié, et un arbre équilibré
+bâti depuis cet ordre (le milieu de chaque plage en racine,
+`OrdreCompact.construireEtapes`) est celui que donneraient les insertions
+une à une. La reconstruction complète (`reconstruireOrdreEtapes`) trie donc
+les membres puis bâtit l'arbre. Les lignes non résolues gardent leur note
+de base et n'ont pas de relique : prises dans l'ordre de base (notes
+décroissantes), elles ne se départagent qu'à note égale, par clé puis
+position, ce que font deux tris par dénombrement stables
+(`departagerParCleEtapes`) ; les lignes résolues se trient par le
+comparateur, puis les deux suites fusionnent. Des notes présentes pour une
+partie des lignes seulement, ou un ordre de base incomplet, gardent les
+insertions une à une. Au million de builds, cela fait passer le classement
+d'après la saturation de plus de dix secondes à quelques secondes
+(`testScelleLineaire` borne les comparaisons à moins de 2 N).
 
 Le cache propriétaire (`cacheResolutionCompact.ts`) garde aussi les stats,
 indices de pièces et états en colonnes. Son journal identifie génération,

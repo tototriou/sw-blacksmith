@@ -3,7 +3,9 @@ import { CorpsResolution, type MessageVersResolution, type ReponseResolution } f
 import type { ReponseClassement } from '../src/workers/classementDistant';
 import { ajouterObjetCandidat, creerColonnesCandidats, extraireBlocs } from '../src/lib/candidatsCompacts';
 import type { BuildCandidate } from '../src/lib/runeBuildOptim';
-import { fixtureClassementCombat } from './classement-fixture';
+import { demandeClassementTest, fixtureClassementCombat } from './classement-fixture';
+import { fluxDeLignes } from './selection-meilleurs.test';
+import { mulberry32 } from '../scripts/lib/randomPool';
 import { verifierInstantane } from './classement-distant.test';
 import { monterRecherche } from './flux-candidats.test';
 import { egal, ok, titre } from './outils';
@@ -164,6 +166,40 @@ export async function testClassementVueSansAutreMessage() {
     ok(demandes.filter((m) => m.type === 'resoudre').length >= 2 && !journalDuClasseur.some(({ r }) => r.type === 'erreur'), 'aucune erreur du classeur');
     envoyer({ type: 'liberer', versionSchema: 1, idRecherche: id, idDemande: 99 });
     ok(journalDuClasseur.some(({ r }) => r.type === 'liberee'), 'classeur libéré');
+  } finally {
+    resolveur.port2.close(); flux.port2.close();
+    if (ancien === undefined) delete g.self; else g.self = ancien;
+  }
+}
+
+/**
+ * Le message « selection » que le Worker de recherche poste avant son premier
+ * bloc (`SearchParams.auDelaDuPlafond`), sur le vrai Worker de classement :
+ * il garde les meilleurs au-delà du plafond, et l'instantané le dit.
+ */
+export async function testClassementSelectionVraiWorker() {
+  titre('Classeur — « selection » avant le premier bloc : le vrai Worker garde les meilleurs au-delà du plafond');
+  const g = globalThis as { self?: unknown }, ancien = g.self;
+  const soi = soiDuClasseur ??= { postMessage: (r) => journalDuClasseur.push({ r, t: performance.now() }), onmessage: null };
+  g.self = soi; journalDuClasseur = [];
+  const resolveur = new MessageChannel(), flux = new MessageChannel();
+  try {
+    await import('../src/workers/classement.worker');
+    const envoyer = (m: unknown) => soi.onmessage!({ data: m });
+    resolveur.port2.onmessage = () => {};
+    envoyer({ type: 'portResolution', port: resolveur.port1 });
+    const { photo, vue } = demandeClassementTest({}, false, false), id = ++generationDuClasseur, n = 3000, plafond = 200;
+    envoyer({ type: 'ouvrir', versionSchema: 1, idRecherche: id, idDemande: 1, contexte: structuredClone(photo), vue });
+    envoyer({ type: 'portRecherche', idRecherche: id, port: flux.port1 });
+    const blocs = fluxDeLignes(n, mulberry32(5), [500]);
+    flux.port2.postMessage({ type: 'selection', idRecherche: id, plafond });
+    blocs.forEach((bloc, sequence) => flux.port2.postMessage({ type: 'candidats', idRecherche: id, sequence, bloc }));
+    flux.port2.postMessage({ type: 'sceller', idRecherche: id, nombre: n, derniereSequence: blocs.length - 1, bilan: BILAN });
+    const publications = () => journalDuClasseur.flatMap(({ r }) => r.type === 'publication' ? [r.publication] : []);
+    const scellee = await attendre(() => publications().find((p) => p.bilan !== null), 3000);
+    egal([scellee?.depassement, scellee?.comptes.recus], [{ plafond, trouves: n }, plafond], `scellé : ${plafond} builds gardés sur ${n} trouvés, et le dépassement publié`);
+    ok(!journalDuClasseur.some(({ r }) => r.type === 'erreur'), 'aucune erreur du classeur');
+    envoyer({ type: 'liberer', versionSchema: 1, idRecherche: id, idDemande: 99 });
   } finally {
     resolveur.port2.close(); flux.port2.close();
     if (ancien === undefined) delete g.self; else g.self = ancien;

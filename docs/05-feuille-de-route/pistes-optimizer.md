@@ -144,17 +144,21 @@ et celles des tests, du harnais et des scripts de mesure :
   de lever le caractère heuristique du pré-filtrage, un chantier bien plus
   large.
 
-### Ce que garde une recherche arrêtée par le plafond de candidats
+### Seuil de la sélection remonté à l'appariement
 
-- **Constat** : `MAX_COLLECTED` atteint, la recherche s'arrête, et les
-  candidats gardés sont les premiers collectés dans l'ordre d'exploration
-  (compartiments par potentiel, `combosOrderMode`), pas forcément les meilleurs
-  ([02-app/optimizer/limites-connues.md § Recherche des runes — le meilleur trouvé, pas l'optimum prouvé](../02-app/optimizer/limites-connues.md#recherche-des-runes--le-meilleur-trouvé-pas-loptimum-prouvé)).
-  Le joueur ne lit que le haut de ce classement.
-- **Idée** : un ordre de collecte qui fasse arriver les meilleurs d'abord :
-  une piste de pertinence, pas de vitesse.
-- **Bloque** : jamais explorée. Se juge sur la qualité sous saturation,
-  jamais sur les comptes ([03-developpeur/optimizer/moteur/artefacts.md § Mesurer un changement des bornes](../03-developpeur/optimizer/moteur/artefacts.md#mesurer-un-changement-des-bornes)).
+- **Constat** : au-delà du plafond, l'écran et le CLI ne gardent que les
+  meilleurs builds selon l'objectif lancé (`SelectionDesMeilleurs`,
+  [03-developpeur/optimizer/moteur/pipeline.md § Au-delà du plafond, les meilleurs selon l'objectif](../03-developpeur/optimizer/moteur/pipeline.md#au-delà-du-plafond-les-meilleurs-selon-lobjectif)),
+  mais l'appariement valide et transmet encore chaque build trouvé, même
+  ceux que le seuil de la sélection écartera ; une recherche qui dépasse le
+  plafond dure jusqu'à l'épuisement.
+- **Idée** : renvoyer le seuil aux Workers d'appariement, pour écarter un
+  build avant sa transmission, puis sauter les paires de compartiments dont
+  la meilleure note possible reste sous le seuil.
+- **Bloque** : la note de base de « Dégâts réels » demande le contexte de
+  dégâts dans chaque Worker d'appariement, et une borne de note par paire
+  n'existe pas (piste du *Branch & Bound* ci-dessus). À mesurer d'abord :
+  la part du temps passée à valider et transmettre des builds sous le seuil.
 
 ### Calcul sur GPU, en flottants 64 bits, dans l'application de bureau
 

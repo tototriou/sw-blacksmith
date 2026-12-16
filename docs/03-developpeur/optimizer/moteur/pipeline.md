@@ -71,7 +71,8 @@ départ (`startedAt`), puis appelle `prepareOrRefuse`
 - `prepared` — la `PreparedSearch`, que partagent les deux moitiés et
   l'appariement.
 
-`prepareSearch` fixe les plafonds (`maxCollected`, défaut `MAX_COLLECTED` ;
+`prepareSearch` fixe les plafonds (`maxCollected`, défaut `MAX_COLLECTED`,
+l'infini quand l'appelant garde les meilleurs au-delà, `auDelaDuPlafond` ;
 `maxMs`, défaut `DEFAULT_MAX_MS` ; taille du pré-filtrage `slotFilterCap`,
 défaut `MAX_PER_SLOT_MATCH`), pose son propre `startedAt`, dérive les bornes
 des conditions minimum et maximum (`deriveMinMaxContext`) et les stats
@@ -354,7 +355,10 @@ quasi-succès par condition ni le global ne peuvent s'améliorer ;
 
 La collecte s'arrête au plafond `maxCollected`. Trois arrêts seulement : le
 temps, le plafond de candidats, l'épuisement de l'espace ; aucun plafond de
-paires. Le résultat (`SearchResult`) porte les candidats dans l'ordre de
+paires. Au-delà du plafond (`SearchParams.auDelaDuPlafond`, l'écran et le
+CLI), `PreparedSearch.maxCollected` vaut l'infini : il ne reste que le temps,
+l'arrêt et l'épuisement, et le consommateur du flux garde les meilleurs
+(§ Au-delà du plafond, les meilleurs selon l'objectif). Le résultat (`SearchResult`) porte les candidats dans l'ordre de
 leur découverte, `explored`, `truncated`, le quasi-succès, et la trace de
 diagnostic si elle a été demandée (`traceur`). Détail des tests :
 [elagages.md § Élagage sûr — faisabilité](elagages.md) et
@@ -808,7 +812,8 @@ est la tranche du classement. Détail de l'écran :
 ## Interruption
 
 Une recherche s'arrête avant d'avoir tout examiné par le filet de temps, par
-le plafond de candidats ou par l'arrêt manuel. Valeurs, réglages et
+le plafond de candidats (sauf quand l'appelant garde les meilleurs au-delà)
+ou par l'arrêt manuel. Valeurs, réglages et
 messages : [02-app/optimizer/feat-interruption.md § Interruption — filet de temps, pré-filtrage et arrêt manuel](../../../02-app/optimizer/feat-interruption.md#interruption--filet-de-temps-pré-filtrage-et-arrêt-manuel).
 
 Le filet de temps, `maxMs` (défaut `DEFAULT_MAX_MS`), court depuis
@@ -852,7 +857,9 @@ recherche sans rien récupérer (§ Lancement).
 ### Arrêt sur la mémoire du classeur
 
 Le plafond `MAX_COLLECTED` vaut un million de builds, tous gardés en colonnes
-compactes (pourquoi, et ce qui est écarté :
+compactes ; au bureau, le Worker de recherche le remplace par celui de la
+machine (`avecPlafondDeLaMachine`, d'après `DemandeDeRecherche.memoireTotale`)
+(pourquoi, et ce qui est écarté :
 [ADR](../../../04-decisions/adr/plafond-de-builds.md)). Ce qui croît avec le
 nombre de builds vit dans le classeur : l'index (≈ 286 octets par build, plus
 le hachage des groupes ; `testPlafondCompactMillion` le compte au million),
@@ -886,3 +893,45 @@ sera jamais reçu) et « Aucune combinaison… » ne s'affiche pas. L'arrêt vau
 pour une recherche ; une seconde panne pendant la même recherche n'est pas
 reprise (propriétaire perdu). Rien ne devine la mémoire de l'appareil. Un
 onglet tué par le système pour manque de mémoire n'a pas de reprise.
+
+### Au-delà du plafond, les meilleurs selon l'objectif
+
+L'écran (`handleSearch`) et le CLI (`optimizer-search.ts`) posent
+`SearchParams.auDelaDuPlafond` : l'appariement ne s'arrête plus au plafond,
+et le consommateur du flux en garde les `maxCollected` meilleurs
+(`SelectionDesMeilleurs`, src/lib/selectionMeilleurs.ts ; pourquoi :
+[ADR](../../../04-decisions/adr/plafond-de-builds.md)). Sans ce drapeau
+(harnais, mesures, scripts de diagnostic, tests), la recherche s'arrête au
+plafond, comme avant.
+
+- **Le Worker de recherche** poste au classeur
+  `{ type: 'selection', plafond }` avant son premier bloc, le plafond de la
+  machine au bureau compris. Sans classeur (aucun appelant de l'écran), il
+  retire le drapeau : personne ne garderait les meilleurs.
+- **Le classeur** (`CorpsClassement.selectionner`) remplace son flux par une
+  `SelectionDesMeilleurs` notée par `noteDuLancement` : la note de base de
+  l'objectif lancé, celle de l'ordre du fond (paire d'artéfacts
+  représentative, avant vérification). Chaque build est noté à son arrivée,
+  une fois. Le flux grandit jusqu'à `plafond + lot` (lot : un huitième du
+  plafond), puis se réduit aux `plafond` meilleurs par (note décroissante,
+  ordre d'arrivée), dans leur ordre d'arrivée ; la note du dernier gardé
+  devient le seuil, qu'un build reçu ensuite doit dépasser strictement. Le
+  résultat scellé est exactement les `plafond` premiers de tout le flux dans
+  cet ordre, quel que soit le lot (`testSelectionMeilleursDifferentiel`).
+  Une note absente ou `NaN` passe après toutes les autres.
+- **Une réduction change les ordinaux** : le classeur abandonne sa tâche,
+  son index, son aperçu et ses ordres au fil (`apresReduction`), puis
+  reclasse sur les lignes gardées ; le cache des vérifiés, lu par clé de
+  build, reste. Il ne garde pas les blocs reçus tels quels : un bloc
+  retransmis se reconnaît à sa plage.
+- **L'instantané** porte `depassement` (`plafond`, `trouves`) dès que la
+  recherche a trouvé plus que le plafond, pendant la collecte comme après ;
+  les comptes de la page sont ceux des builds gardés. Après un arrêt sur la
+  mémoire, seul `arretMemoire` le dit.
+- **Le CLI** (`runSearchToCompletion(params, { noter })`) tient la même
+  sélection en réception d'`apparierNode`, notée par la même
+  `noteDuLancement` ; `TimedSearchResult.trouves` compte tout le trouvé.
+
+La mémoire du classeur reste bornée par le plafond : `plafond + lot` lignes
+au plus, plus un bloc. Le temps d'une recherche qui dépasse le plafond n'est
+plus borné que par l'épuisement, le filet de temps et « Arrêter ».

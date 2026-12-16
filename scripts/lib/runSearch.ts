@@ -15,15 +15,25 @@ import { nombreDeTravailleurs, regimeAppariement } from '../../src/workers/paral
 import { availableParallelism } from 'os';
 import { construireMoitiesEnParallele, ensureBuildHalfBundle } from './buildHalvesNode';
 import { apparierNode, assurerBundleAppariementRapide } from './appariementRapideNode';
+import { MAX_COLLECTED } from '../../src/lib/runeBuildOptim';
+import { SelectionDesMeilleurs, type NoterSelection } from '../../src/lib/selectionMeilleurs';
 
 export interface TimedSearchResult extends SearchResult {
+  /** Au-delà du plafond : tout ce que la recherche a trouvé, dont `candidates` garde les meilleurs. */
+  trouves?: number;
   prepMs: number;
   buildWallMs: number;
   pairingMs: number;
   totalMs: number;
 }
 
-export async function runSearchToCompletion(params: SearchParams): Promise<TimedSearchResult> {
+/**
+ * `noter` : au-delà du plafond (`params.auDelaDuPlafond`), la note de
+ * l'objectif lancé qui choisit les builds gardés (`noteDuLancement`, la même
+ * que le classeur de l'écran). Obligatoire dans ce cas.
+ */
+export async function runSearchToCompletion(params: SearchParams, options: { noter?: NoterSelection } = {}): Promise<TimedSearchResult> {
+  if (params.auDelaDuPlafond && !options.noter) throw new Error('Au-delà du plafond, le CLI doit savoir noter les builds pour garder les meilleurs');
   const [bundleMoities, cheminBundle] = await Promise.all([ensureBuildHalfBundle(), assurerBundleAppariementRapide()]);
   const t0 = performance.now();
   const prepared = prepareSearch(params);
@@ -41,15 +51,17 @@ export async function runSearchToCompletion(params: SearchParams): Promise<Timed
   // Comme le Worker de recherche : relevé, contrat et encodage une fois, repris par l'appariement.
   const espace = analyserEspace(prepared, bucketsA, bucketsB);
   const totalPaires = espace.releve.total;
+  const selection = params.auDelaDuPlafond ? new SelectionDesMeilleurs(params.maxCollected ?? MAX_COLLECTED, options.noter!) : undefined;
   const { resultat: result } = await apparierNode({ params, prepared, bucketsA, bucketsB, totalPaires, espace,
     regime: regimeAppariement(totalPaires, espace.motifContrat),
-    travailleurs: nombreDeTravailleurs(availableParallelism(), null), startedAt: prepared.startedAt, cheminBundle });
+    travailleurs: nombreDeTravailleurs(availableParallelism(), null), startedAt: prepared.startedAt, cheminBundle, selection });
   const tEnd = performance.now();
 
   return {
     ...result,
     sansHeuristique: sansHeuristiqueDe(prepared, bucketsA, bucketsB),
     poolsSurs: prepared.poolsSurs,
+    ...(selection ? { trouves: selection.trouves } : {}),
     prepMs: tPrepared - t0,
     buildWallMs: tBuild - tPrepared,
     pairingMs: tEnd - tBuild,

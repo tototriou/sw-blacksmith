@@ -3897,6 +3897,7 @@ export const fr = {
       importerLong: 'Importer les paramètres de recherche',
       importer: 'Importer',
       arreterAide: 'Arrêter la recherche et garder ce qui a déjà été trouvé',
+      arreterClassement: 'La recherche est finie : les builds trouvés se classent, il n’y a plus rien à arrêter',
       arreter: 'Arrêter',
       objectifEtRechercher: 'Objectif et Rechercher',
     },
@@ -4361,6 +4362,7 @@ export const fr = {
             dernier: 'dernier palier atteint',
           },
         },
+        classement: (trouves: string) => `Recherche terminée : ${trouves} builds trouvés. Classement en cours…`,
         echec: 'La recherche a échoué. Réessaie avec des critères moins stricts.',
         // Le refus d'une recherche sans relique éligible, par code de `RelicVide`.
         refus: {
@@ -4374,6 +4376,8 @@ export const fr = {
       troncature: {
         memoire: (gardes: string, trouves: string) =>
           `Arrêt : mémoire — ${gardes} builds gardés sur ${trouves} trouvés. Resserre tes critères pour un résultat complet.`,
+        depasse: (gardes: string, trouves: string) =>
+          `Plafond dépassé : les ${gardes} meilleurs builds selon l'objectif, gardés sur ${trouves} trouvés. Un autre tri ou une borne ne voit que ceux-là.`,
         arretee: (n: string) => `Recherche arrêtée après examen de ${n} combinaisons — voici le meilleur trouvé jusque-là.`,
         interrompue: (n: string) =>
           `Recherche interrompue après examen de ${n} combinaisons — resserre tes critères pour un résultat exhaustif.`,

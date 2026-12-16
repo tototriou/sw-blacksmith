@@ -164,8 +164,9 @@ Ce document décrit les conditions, l'inventaire et les réglages avancés.
    Bas…), le moteur ajoutant à sa rétention celle des préréglages plus
    étroits
    ([elagages.md § Préréglages emboîtés](../../../03-developpeur/optimizer/moteur/elagages.md#préréglages-emboîtés)) ;
-   arrêtée par le filet de temps ou le plafond de candidats, elle peut
-   rendre d'autres builds. **« Exhaustif »**, cinquième cran après Extrême,
+   arrêtée par le filet de temps, ou au-delà du plafond de builds (où elle
+   ne garde que les meilleurs selon l'objectif), elle peut rendre d'autres
+   builds. **« Exhaustif »**, cinquième cran après Extrême,
    **dans l'application de bureau seulement** (`profondeursOffertes`, aux deux
    formats de sa fenêtre), part d'Extrême et double le pré-filtrage à chaque
    palier jusqu'à une recherche sans élimination heuristique ; un palier
