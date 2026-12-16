@@ -127,6 +127,13 @@ export interface Etat {
   tailles?: string[];
   /** Optimizer en tableau : la page choisit sa configuration pour lui laisser la place. */
   tableau?: true;
+  /**
+   * L'écran tel que l'application de bureau le montre (ce qu'elle seule
+   * propose, sa barre de fenêtre) : la page reçoit, avant son chargement, un
+   * pont de bureau simulé (`PONT_BUREAU_SIMULE`, run.mjs), sans processus
+   * principal derrière.
+   */
+  appBureau?: true;
 }
 
 export interface Ecran {

@@ -173,6 +173,11 @@ déplacement rend l'état non atteint.
 | `onglet-resultats` | Quatre onglets : Options, puis l'onglet Résultats, avec l'objectif et Rechercher |
 | `set-flottant` | Liste remplie, ouverture du coffre compact à la taille où il existe (1536 × 730) |
 
+Un état `appBureau` mesure l'écran tel que l'application de bureau le
+montre : la page reçoit avant son chargement un pont de bureau simulé
+(`PONT_BUREAU_SIMULE`, [banc/run.mjs](banc/run.mjs) : Windows, sans processus
+principal), qui lui donne sa barre de fenêtre et ce qu'elle seule propose.
+
 Les états de départ, de réglages avancés et de modale « Dégâts réels »
 restent exercés aux deux formats. Le téléphone garde « Gérer mes listes »
 et son panneau « Options ».
