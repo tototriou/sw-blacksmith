@@ -449,6 +449,7 @@ import { testRecoDiscordEtat, testRecoDiscordRecevoir, testRecoDiscordSynchro, t
 import { testRenduRecoDiscordStockage } from './rendu/reco-discord-stockage.test';
 import { testProvenancesRecos, testClientDiscord } from './provenances-recos.test';
 import { testRenduRecosDiscordPage, testRenduRecosDiscordComposants } from './rendu/recos-discord.test';
+import { testRenduRecosPublierDansFormats } from './rendu/recos-publier-formats.test';
 import testSiegePartage from './siege-partage.test';
 import testMarque from './marque.test';
 import testSpeedTune, { testSpeedTuneDeck, testSpeedTuneChaine, testSpeedTuneKit, testSpeedTuneResetAtb, testSpeedTuneSequence, testSpeedTuneReference, testSpeedTunePassif, testSpeedTuneAuto, testSpeedTuneModele, testSpeedTuneCiblesMultiples, testSpeedTuneCibleDuJeu, testSpeedTuneAllieATort } from './speed-tune.test';
@@ -700,6 +701,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testClientDiscord', testClientDiscord],
   ['testRenduRecosDiscordPage', testRenduRecosDiscordPage],
   ['testRenduRecosDiscordComposants', testRenduRecosDiscordComposants],
+  ['testRenduRecosPublierDansFormats', testRenduRecosPublierDansFormats],
   ['testRecoFusionCorrespondance', testRecoFusionCorrespondance],
   ['testRecoFusionDecks', testRecoFusionDecks],
   ['testRecoFusionChef', testRecoFusionChef],

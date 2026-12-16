@@ -561,9 +561,13 @@ export default function RecoCard({
               libelle={editing ? textes.equipeSiege.terminerEdition : cr.editer}
               className={ICONE_ACTION}
             />
-            {/* « Publier dans… » au DOIGT : une icône du groupe ; à la souris,
-                le bouton à libellé près d'« Analyser » (plus bas). Toujours
-                affiché, désactivé avec sa raison. */}
+            {/* « Publier dans… » au DOIGT ou sous `lg` : une icône du groupe ;
+                sinon, le bouton à libellé (plus haut). Toujours affiché,
+                désactivé avec sa raison.
+                ⚠️ Masquée EXACTEMENT là où le bouton à libellé s'affiche
+                (`lg` ET pointeur non tactile), pas par un simple `lg:hidden` :
+                une tablette en paysage est à la fois tactile et large, et
+                n'avait plus ni l'un ni l'autre. */}
             {publierDans && !editing && (
               <BoutonIcone
                 onClick={publierDans.onClick}
@@ -571,7 +575,7 @@ export default function RecoCard({
                 taille="serre"
                 icone={<Send size={13} />}
                 libelle={publierDans.raison ?? td.publierDans}
-                className={`lg:hidden ${ICONE_ACTION}`}
+                className={`lg:[@media_not_all_and_(pointer:coarse)]:hidden ${ICONE_ACTION}`}
               />
             )}
             {/* ⋯ : l'export en fichier, puis Supprimer — ou, pour une

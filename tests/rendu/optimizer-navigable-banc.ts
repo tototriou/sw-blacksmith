@@ -35,15 +35,29 @@ const CHROMIUM_PREINSTALLE = '/opt/pw-browsers/chromium';
  * JavaScript disparaissent, le stockage de l'origine reste), puis le banc
  * réinjecté comme au premier chargement.
  */
-export async function navigateurOptimizer(telephone = false, entreeBanc = 'tests/rendu/optimizer-memoire-banc.tsx'): Promise<{ browser: Browser; page: Page; recharger: () => Promise<void> }> {
-  const requireLocal = createRequire(resolve('package.json'));
-  const { chromium } = requireLocal('playwright') as typeof import('playwright');
+/** La feuille de l'app, construite par Tailwind avec la configuration du dépôt (une fois par processus). */
+export async function feuilleApp(): Promise<string> {
   if (cssConstruit === undefined) {
+    const requireLocal = createRequire(resolve('package.json'));
     const postcss = requireLocal('postcss') as typeof import('postcss').default;
     const tailwind = requireLocal('tailwindcss') as (options: { config: string }) => import('postcss').Plugin;
     cssConstruit = (await postcss([tailwind({ config: resolve('tailwind.config.js') })])
       .process(readFileSync('src/index.css', 'utf8'), { from: resolve('src/index.css') })).css;
   }
+  return cssConstruit;
+}
+
+/** Chromium sans tête, ou celui du conteneur quand Playwright n'a pas le sien. */
+export async function lancerChromium(): Promise<Browser> {
+  const { chromium } = createRequire(resolve('package.json'))('playwright') as typeof import('playwright');
+  return chromium.launch({ headless: true }).catch((err) => {
+    if (!existsSync(CHROMIUM_PREINSTALLE)) throw err;
+    return chromium.launch({ headless: true, executablePath: CHROMIUM_PREINSTALLE });
+  });
+}
+
+export async function navigateurOptimizer(telephone = false, entreeBanc = 'tests/rendu/optimizer-memoire-banc.tsx'): Promise<{ browser: Browser; page: Page; recharger: () => Promise<void> }> {
+  const feuille = await feuilleApp();
   cssPolices ??= declarerPolices();
   const modules: { code: string; liens: Record<string, number> }[] = [];
   const ids = new Map<string, number>();
@@ -102,10 +116,7 @@ export async function navigateurOptimizer(telephone = false, entreeBanc = 'tests
       charger(${entree});`;
   }
   const entree = ajouter(resolve(entreeBanc));
-  const browser = await chromium.launch({ headless: true }).catch((err) => {
-    if (!existsSync(CHROMIUM_PREINSTALLE)) throw err;
-    return chromium.launch({ headless: true, executablePath: CHROMIUM_PREINSTALLE });
-  });
+  const browser = await lancerChromium();
   try {
     // ⚠️ `locale` : l'app suit la langue du navigateur (« Auto »), et ces
     // vérifications cherchent des libellés français. Sans elle, un Chromium en
@@ -137,7 +148,7 @@ export async function navigateurOptimizer(telephone = false, entreeBanc = 'tests
     // Les polices chargées AVANT tout rendu : une mesure prise pendant leur
     // chargement lirait celle de repli.
     const styler = async () => {
-      await page.addStyleTag({ content: cssConstruit });
+      await page.addStyleTag({ content: feuille });
       await page.addStyleTag({ content: cssPolices });
       const absentes = await page.evaluate(async (polices) => (await Promise.all(polices.flatMap(({ famille, graisses }) =>
         graisses.map(async (g) => (await document.fonts.load(`${g} 16px "${famille}"`)).length ? null : `${famille} ${g}`)))).filter(Boolean), POLICES);
