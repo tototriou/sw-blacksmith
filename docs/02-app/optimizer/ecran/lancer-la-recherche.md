@@ -71,6 +71,11 @@ et la progression.
     il ne repart pas à l'export suivant. L'ancien `exhaustiveSearch` est
     accepté et retiré de même ; le CLI applique toujours le filet de 10
     minutes.
+    « Interdire les broken sets » voyage dans le champ optionnel booléen
+    `interdireBroken` (toute autre forme refusée avec son chemin) ; absent
+    d'une recette antérieure = broken sets autorisés, à l'écran
+    (`importRecipe`) comme au CLI (`exigenceDeLaRecette`), qui l'ajoute à sa
+    ligne de résumé.
     Les sorts de la précision par sort voyagent dans le champ optionnel
     `sortsPrecision` (liste parmi 1, 2 et 3, toute autre valeur refusée avec
     son chemin), omis sans sort coché ; absent d'une recette antérieure =

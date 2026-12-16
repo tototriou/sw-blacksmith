@@ -26,6 +26,7 @@ const MEULES = 'Simuler max meules/gemmes';
 const MEULES_ANTIQUES = 'Simuler max meules/gemmes antiques';
 // Retiré de l'écran, comme « Prioriser… » ci-dessous.
 const EPUISEMENT = "Rechercher jusqu'à épuisement complet";
+const SANS_BROKEN = 'Interdire les broken sets';
 const DIAGNOSTIC = 'Diagnostic approfondi sur 0 résultat';
 // Retiré de l'écran : ne doit plus apparaître dans aucun format.
 const PRIORISER = 'Prioriser les stats les plus difficiles';
@@ -64,10 +65,10 @@ export function testRenduOptimizerReglagesAvancesContenu() {
   const telephone = options(MONSTRE);
   const aidesFixes = [...telephone.matchAll(/<div class="flex-none"><div class="relative"><button\b[^>]*aria-label="([^"]+)"/g)].map((m) => decoder(m[1]));
   ok(aidesFixes.includes(COMPTER), 'panneau « Options » : l’aide des auras garde sa largeur, seul le libellé peut rétrécir');
-  egal(noms(telephone), [PLUS15, MEULES, MEULES_ANTIQUES, DIAGNOSTIC, VERIFIER, COMPTER],
-    'panneau « Options » : les interrupteurs, les trois lignes de simulation en tête, l’interrupteur des auras en dernier');
+  egal(noms(telephone), [PLUS15, MEULES, MEULES_ANTIQUES, SANS_BROKEN, DIAGNOSTIC, VERIFIER, COMPTER],
+    'panneau « Options » : les interrupteurs, les trois lignes de simulation en tête, puis les broken sets, l’interrupteur des auras en dernier');
   const sansFile = options({ ...MONSTRE, optimiserArtefacts: false });
-  egal(noms(sansFile), [PLUS15, MEULES, MEULES_ANTIQUES, DIAGNOSTIC, COMPTER],
+  egal(noms(sansFile), [PLUS15, MEULES, MEULES_ANTIQUES, SANS_BROKEN, DIAGNOSTIC, COMPTER],
     'sans optimisation d’artéfacts : « Vérifier toutes… » masqué, l’interrupteur des auras rendu sans condition, en dernier');
 
   const etat = (html: string, nom: string) => interrupteurs(html, ANCRE).find((x) => x.nom === nom)?.coche;
@@ -75,6 +76,9 @@ export function testRenduOptimizerReglagesAvancesContenu() {
     'l’interrupteur des auras affiche `compterAurasResPre`');
   ok(etat(telephone, VERIFIER) === false && etat(options({ ...MONSTRE, verifierToutesLesCombinaisons: true }), VERIFIER) === true,
     '« Vérifier toutes… » affiche `verifierToutesLesCombinaisons`');
+  ok(etat(telephone, SANS_BROKEN) === false && etat(options({ ...MONSTRE, interdireBroken: true }), SANS_BROKEN) === true,
+    '« Interdire les broken sets » : désactivé par défaut, affiche `interdireBroken`');
+  ok(boutons(telephone).some((b) => b.ariaLabel === SANS_BROKEN), '« Interdire les broken sets » a son aide');
   const simulation = { plus15: true, meules: { actif: false, grade: 'hero' }, meulesAntiques: { actif: true, grade: 'legend' } };
   const simule = options({ ...MONSTRE, simulationRunes: simulation });
   egal([PLUS15, MEULES, MEULES_ANTIQUES].map((n) => etat(telephone, n)), [false, false, false], 'les trois lignes de simulation : désactivées par défaut');
@@ -126,7 +130,8 @@ export function testRenduOptimizerProfondeurExhaustive() {
       diagnoseBlockingEnabled={false} setDiagnoseBlockingEnabled={() => {}} optimiserArtefacts verifierToutesLesCombinaisons={false}
       setVerifierToutesLesCombinaisons={() => {}} simulationRunes={{ plus15: false, meules: { actif: false, grade: 'legend' }, meulesAntiques: { actif: false, grade: 'legend' } }}
       setSimulationRunes={() => {}} interrupteurResPrePanneauRef={{ current: null }} interrupteurResPreBureauRef={{ current: null }}
-      attentionResPre={null} compterAurasResPre setCompterAurasResPre={() => {}} bureau={bureau} />);
+      attentionResPre={null} compterAurasResPre setCompterAurasResPre={() => {}} interdireBroken={false} setInterdireBroken={() => {}}
+      bureau={bureau} />);
   const g = globalThis as { swblacksmithBureau?: unknown };
   const avant = g.swblacksmithBureau;
   try {

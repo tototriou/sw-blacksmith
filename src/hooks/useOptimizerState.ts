@@ -301,6 +301,13 @@ export interface OptimizerState {
   // (`OptimizerRecipe.simulationRunes`).
   simulationRunes: SimulationRunes;
   setSimulationRunes: Dispatch<SetStateAction<SimulationRunes>>;
+  // « Interdire les broken sets » — désactivé par défaut : activé, chacune
+  // des six runes appartient à un set complet (`avecInterdictionBroken`,
+  // runeBuildOptim.ts). Un RÉGLAGE AVANCÉ de la recherche : `resetSearch` ne
+  // le remet pas à zéro, et il n'agit qu'au clic sur « Rechercher ». Gardé
+  // dans la recette (`OptimizerRecipe.interdireBroken`) et la session.
+  interdireBroken: boolean;
+  setInterdireBroken: Dispatch<SetStateAction<boolean>>;
   sortBy: OptimizerSortKey;
   setSortBy: Dispatch<SetStateAction<OptimizerSortKey>>;
   // Le sens du tri des résultats et leurs filtres d'affichage (une borne
@@ -474,6 +481,7 @@ export function useOptimizerState(contexte?: ContexteMembresOptimizer): Optimize
   const [excludedSelectors, setExcludedSelectors] = useState<ExclusionSelector[]>([]);
   const [verifierToutesLesCombinaisons, setVerifierToutesLesCombinaisons] = useState(false);
   const [simulationRunes, setSimulationRunes] = useState<SimulationRunes>(SIMULATION_RUNES_AUCUNE);
+  const [interdireBroken, setInterdireBroken] = useState(false);
   const [sortBy, setSortBy] = useState<OptimizerSortKey>(base.sortBy);
   const [sensTri, setSensTri] = useState<SensTri>(base.sensTri);
   const [bornesResultats, setBornesResultats] = useState<BornesResultats>(base.bornesResultats);
@@ -951,6 +959,8 @@ export function useOptimizerState(contexte?: ContexteMembresOptimizer): Optimize
     setVerifierToutesLesCombinaisons,
     simulationRunes,
     setSimulationRunes,
+    interdireBroken,
+    setInterdireBroken,
     sortBy,
     setSortBy: saisie('sortBy', setSortBy),
     sensTri,

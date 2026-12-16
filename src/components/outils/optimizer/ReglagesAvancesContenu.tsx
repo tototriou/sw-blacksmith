@@ -21,6 +21,8 @@ export interface ReglagesAvancesContenuProps {
   setVerifierToutesLesCombinaisons: Dispatch<SetStateAction<boolean>>;
   simulationRunes: SimulationRunes;
   setSimulationRunes: Dispatch<SetStateAction<SimulationRunes>>;
+  interdireBroken: boolean;
+  setInterdireBroken: Dispatch<SetStateAction<boolean>>;
   interrupteurResPrePanneauRef: RefObject<HTMLDivElement>;
   interrupteurResPreBureauRef: RefObject<HTMLDivElement>;
   attentionResPre: number | null;
@@ -119,7 +121,7 @@ function LigneMeules({ bureau, antiques, valeur, onChange }: {
   );
 }
 
-export default function ReglagesAvancesContenu({ slotFilterPreset, handleSlotFilterPresetChange, dansPanneau, estimate, diagnoseBlockingEnabled, setDiagnoseBlockingEnabled, optimiserArtefacts, verifierToutesLesCombinaisons, setVerifierToutesLesCombinaisons, simulationRunes, setSimulationRunes, interrupteurResPrePanneauRef, interrupteurResPreBureauRef, attentionResPre, compterAurasResPre, setCompterAurasResPre, bureau = false }: ReglagesAvancesContenuProps) {
+export default function ReglagesAvancesContenu({ slotFilterPreset, handleSlotFilterPresetChange, dansPanneau, estimate, diagnoseBlockingEnabled, setDiagnoseBlockingEnabled, optimiserArtefacts, verifierToutesLesCombinaisons, setVerifierToutesLesCombinaisons, simulationRunes, setSimulationRunes, interdireBroken, setInterdireBroken, interrupteurResPrePanneauRef, interrupteurResPreBureauRef, attentionResPre, compterAurasResPre, setCompterAurasResPre, bureau = false }: ReglagesAvancesContenuProps) {
   // ⚠️ **Au bureau, deux sections sans boîte**, empilées sous un trait fin
   // (`SECTIONS`, bureau/panneau.ts) : la colonne « Aura, exclusion, avancés »
   // est un panneau, et une boîte de plus y ferait la mosaïque que le trait
@@ -213,6 +215,35 @@ export default function ReglagesAvancesContenu({ slotFilterPreset, handleSlotFil
         valeur={simulationRunes.meulesAntiques}
         onChange={(meulesAntiques) => setSimulationRunes((s) => ({ ...s, meulesAntiques }))}
       />
+
+      {/* « Interdire les broken sets » : désactivé par défaut, lu au clic
+          sur « Rechercher » (`avecInterdictionBroken`). Rendu sans
+          condition, sous les simulations : comme elles, il change ce que la
+          recherche peut proposer. */}
+      <div className="flex items-center justify-between gap-2 py-3">
+        <LibelleEtAide
+          bureau={bureau}
+          libelle={r.sansBroken}
+          interrupteur={
+            <Interrupteur
+              actif={interdireBroken}
+              onChange={setInterdireBroken}
+              aria-label={r.sansBroken}
+            />
+          }
+          aide={
+          <HelpPopover title={r.sansBroken}>
+            {r.sansBrokenAide.debut}<b className="text-ink">{r.sansBrokenAide.complet}</b>{r.sansBrokenAide.fin}
+            <br />
+            <br />
+            {r.sansBrokenAide.exemples}
+            <br />
+            <br />
+            {r.sansBrokenAide.intangible}
+          </HelpPopover>
+          }
+        />
+      </div>
 
       <div className="flex items-center justify-between gap-2 py-3">
         <LibelleEtAide

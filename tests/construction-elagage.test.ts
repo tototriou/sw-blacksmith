@@ -177,7 +177,7 @@ function bordDuPlafond(tranche: 'pv' | 'combinee'): { divergence: string | null;
   const e = rune(5, 3, [{ code: 8, value: 500 }, { code: 10, value: 500 }]);
   const ctx: BuildBucketsContext = {
     filtered: [[r0], [s1a, s1b], [b, e], [r0], [s1a], [b]],
-    distinctKeys: [], requiredPieces: [], jokerCredit: 0, bucketCap: 1,
+    distinctKeys: [], requiredPieces: [], jokerCredit: 0, sansBroken: false, bucketCap: 1,
     constrainedKeys: tranche === 'pv' ? [] : ['hp'],
     retentionKeys: tranche === 'pv' ? ['hp'] : [],
     minEntries: tranche === 'pv' ? [] : [{ k: 'hp', min: 1 }],
