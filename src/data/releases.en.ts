@@ -11,13 +11,14 @@ export const RELEASES_EN: Release[] = [
   {
     version: '2.8.0',
     date: '2026-12-16',
-    title: 'The Optimizer goes further on desktop, your box at a glance',
+    title: 'The Android app, and the Optimizer goes further on desktop',
     highlights: [
+      'Android app: SW Blacksmith installs on your phone, Discord sign-in included.',
       'Optimizer: on desktop, up to 20 million builds, the best kept beyond that, and the “Exhaustive” depth.',
       'My account: your whole box at a glance, without pages.',
-      'Siege: a fight opens as “Offense vs defense”.',
     ],
     changes: [
+      { kind: 'feat', scope: 'Application', text: 'SW Blacksmith is now an Android app, downloadable from the “Download” page, with Discord sign-in.' },
       { kind: 'feat', scope: 'My account', text: 'My box: the whole box without pages, scroll-only nat5 Light/Dark, nat5, nat4 Light/Dark, nat4, then the rest.' },
       { kind: 'feat', scope: 'Bestiary', text: 'Monsters as portraits, more of them on screen.' },
       { kind: 'feat', scope: 'Bestiary', text: 'Advanced settings: “Playable only” and “Awakened forms” move there, with filters by leader skill, base stats, skill effects and skill details (damage proportional to MAX HP, to the target’s…, AoE, passive, effect on critical hit).' },

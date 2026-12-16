@@ -72,13 +72,14 @@ export const RELEASES: Release[] = [
   {
     version: '2.8.0',
     date: '2026-12-16',
-    title: 'L’Optimizer va plus loin au bureau, ta box d’un coup d’œil',
+    title: 'L’application Android, et l’Optimizer va plus loin au bureau',
     highlights: [
+      'Application Android : SW Blacksmith s’installe sur ton téléphone, connexion à Discord comprise.',
       'Optimizer : au bureau, jusqu’à 20 millions de builds, les meilleurs gardés au-delà, et la profondeur « Exhaustif ».',
       'Mon compte : toute ta box d’un coup d’œil, sans page.',
-      'Siège : un combat s’ouvre en « Offense contre défense ».',
     ],
     changes: [
+      { kind: 'feat', scope: 'Application', text: 'SW Blacksmith existe en application Android, à télécharger depuis la page « Télécharger », avec la connexion à Discord.' },
       { kind: 'feat', scope: 'Mon compte', text: 'Ma box : toute la box sans page, nat5 Lumière/Ténèbres de parchemin, nat5, nat4 Lumière/Ténèbres, nat4, puis le reste.' },
       { kind: 'feat', scope: 'Bestiaire', text: 'Les monstres en portraits, plus nombreux à l’écran.' },
       { kind: 'feat', scope: 'Bestiaire', text: 'Paramètres avancés : « Jouables uniquement » et « Formes éveillées » y passent, avec les filtres par lead, par stats de base, par effets des compétences et par leurs détails (dégâts proportionnels aux PV max, à ceux de la cible…, zone, passif, effet sur critique).' },
