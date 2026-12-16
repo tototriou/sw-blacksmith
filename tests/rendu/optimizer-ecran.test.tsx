@@ -130,7 +130,8 @@ export function testRenduOptimizerProfondeurExhaustive() {
       diagnoseBlockingEnabled={false} setDiagnoseBlockingEnabled={() => {}} optimiserArtefacts verifierToutesLesCombinaisons={false}
       setVerifierToutesLesCombinaisons={() => {}} simulationRunes={{ plus15: false, meules: { actif: false, grade: 'legend' }, meulesAntiques: { actif: false, grade: 'legend' } }}
       setSimulationRunes={() => {}} interrupteurResPrePanneauRef={{ current: null }} interrupteurResPreBureauRef={{ current: null }}
-      attentionResPre={null} compterAurasResPre setCompterAurasResPre={() => {}} interdireBroken={false} setInterdireBroken={() => {}} bureau={bureau} />);
+      attentionResPre={null} compterAurasResPre setCompterAurasResPre={() => {}} interdireBroken={false} setInterdireBroken={() => {}}
+      bureau={bureau} />);
   const g = globalThis as { swblacksmithBureau?: unknown };
   const avant = g.swblacksmithBureau;
   try {

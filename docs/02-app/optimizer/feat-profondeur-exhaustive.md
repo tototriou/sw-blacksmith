@@ -31,7 +31,8 @@ chaque moitié, `SearchResult.poolsSurs`) :
 - **au-delà** : le pré-filtrage double à chaque palier (600, 1 200, 2 400…
   jusqu'à 38 400, `CAP_MAX`), la rétention avec lui (`bucketCapFor` : chaque
   tranche d'un compartiment garde 22 500 demi-builds à 300, 45 000 à 600,
-  90 000 à 1 200).
+  90 000 à 1 200 ; 25 fois moins sous « Interdire les broken sets »,
+  [elagages.md § Interdire les broken sets](../../03-developpeur/optimizer/moteur/elagages.md#interdire-les-broken-sets)).
 
 Mesures sur un export réel (CLI, plafond d'un million, efficience, VIT ≥ 320) :
 après les élagages sûrs, 94 à 215 runes par emplacement, déjà toutes gardées
