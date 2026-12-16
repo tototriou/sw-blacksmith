@@ -6,7 +6,8 @@
 // runeBuildOptim.ts, pas d'une copie locale) pour qu'un script ne puisse
 // plus diverger silencieusement de l'écran.
 
-import { BuildCandidate, SearchParams, SlotFilterPresetKey, SLOT_FILTER_PRESETS, ARTIFACT_MAIN_VALUE, avecAurasConditions, type BuildRequirement } from '../../src/lib/runeBuildOptim';
+import { BuildCandidate, SearchParams, ARTIFACT_MAIN_VALUE, avecAurasConditions, avecInterdictionBroken, type BuildRequirement } from '../../src/lib/runeBuildOptim';
+import { capDeProfondeur, estProfondeur, type ProfondeurRecherche } from '../../src/lib/profondeurExhaustive';
 import { exigenceSousSpeedTune } from '../../src/lib/contrainteSpeedTune';
 import { exigencePrecisionParSort, sortsPrecisionActifs } from '../../src/lib/precisionParSort';
 import { ExclusionSourceData, autoExcludedRuneIds, resolveExcludedRuneIds } from '../../src/lib/optimizerExclusion';
@@ -38,7 +39,7 @@ import {
 import { computeStats } from '../../src/lib/stats';
 import { bornesArtefacts, candidatsParSorte, paireRepresentative, type ArtifactSearchParams, type BornesArtefacts } from '../../src/lib/artifactOptim';
 import { regimeArtefacts, regimeEquipementDe, type DegatsContext } from '../../src/lib/artifactEvaluation';
-import { AUCUN_ARTEFACT_RESERVE, evaluateursArtefactsFiche, parametresArtefactsFiche, statsLignesArtefactsEquipables } from '../../src/lib/artifactFiche';
+import { AUCUN_ARTEFACT_RESERVE, evaluateursArtefactsFiche, parametresArtefactsFiche } from '../../src/lib/artifactFiche';
 import { type EntreeResolution, entreeResolutionDuBuild, nouveauxCachesResolution, resoudreEquipementDuBuild } from '../../src/lib/relicQueue';
 import { resoudreEquipementDuBuildRapide } from '../../src/lib/resolutionRapide';
 import type { ResultatArtefacts } from '../../src/lib/artifactQueue';
@@ -50,10 +51,11 @@ import { PorteurArtefact } from '../../src/lib/artifacts';
 import { LoadedMonster } from './loadMonster';
 import { loadMonsterSkills } from './skillsData';
 
-export function resolveSlotFilterCap(preset: SlotFilterPresetKey): number {
-  const found = SLOT_FILTER_PRESETS.find((p) => p.key === preset);
-  if (!found) throw new Error(`Préréglage de pré-filtrage inconnu : ${preset}`);
-  return found.cap;
+// « Exhaustif » rend le pré-filtrage de son dernier palier, comme l'estimation de
+// l'écran ; seul optimizer-search.ts déroule les paliers (`suiteExhaustive`).
+export function resolveSlotFilterCap(preset: ProfondeurRecherche): number {
+  if (!estProfondeur(preset)) throw new Error(`Préréglage de pré-filtrage inconnu : ${String(preset)}`);
+  return capDeProfondeur(preset);
 }
 
 /**
@@ -397,25 +399,6 @@ export function resolveArtifactBounds(
   return bornesArtefacts(params, avecMinimum, avecMaximum);
 }
 
-/**
- * Les stats lues par les lignes 218–221 des artéfacts que la résolution peut
- * équiper — `SearchParams.statsLignesArtefactsEquipables`, par le producteur
- * de l'écran (`statsLignesArtefactsEquipables`, artifactFiche.ts), sur le même contexte de paires
- * (`artefactsDuCli`).
- *
- * ⚠️ Écart documenté : sans liste de travail, aucun artéfact réservé — l'union
- * du CLI peut être plus large que celle de l'écran, jamais plus étroite.
- *
- * `undefined` sous `ignoreArtifacts` : la paire est FIGÉE sur les pièces
- * portées (`resolveArtifacts`), que le moteur lit déjà dans
- * `SearchParams.artifacts` ; et quand l'espèce est introuvable.
- */
-export function resolveStatsLignesArtefacts(recipe: OptimizerRecipe, loaded: LoadedMonster): StatKey[] | undefined {
-  if (recipe.ignoreArtifacts) return undefined;
-  const a = artefactsDuCli(recipe, loaded);
-  return a ? statsLignesArtefactsEquipables(a.params) : undefined;
-}
-
 // Même logique que `pool` (OptimizerSection.tsx) : `excludeUsedRunes` coché
 // → exclut les runes déjà utilisées dans `recipe.excludeUsedScope` (RTA/
 // Défenses siège/Box, un seul à la fois — voir `autoExcludedRuneIds`) ;
@@ -507,12 +490,15 @@ export function resolveObjectiveStats(recipe: OptimizerRecipe, loaded: LoadedMon
 const HARD_TIMEOUT_MS = 10 * 60 * 1000; // ⚠️ IDENTIQUE à HARD_TIMEOUT_MS (OptimizerSection.tsx).
 
 // L'exigence envoyée au moteur, comme l'écran (`requirementAvecAuras`) : les
-// auras, puis, sous une contrainte de speed tune, l'enveloppe de la zone
+// auras et l'interdiction des broken sets, puis, sous une contrainte de speed tune, l'enveloppe de la zone
 // (`exigenceSousSpeedTune`), puis la précision par sort
 // (`exigencePrecisionParSort`, sur `piecesType` : `piecesTypeDuCli`). Une zone
 // vide refuse la recherche, comme à l'écran.
 export function exigenceDeLaRecette(recipe: OptimizerRecipe, piecesType: readonly (ArtifactDetail | null)[]): BuildRequirement {
-  const avecAuras = avecAurasConditions(recipe.requirement, recipe.damageSetup ?? DEFAULT_DAMAGE_SETUP, recipe.compterAurasResPre ?? true);
+  const avecAuras = avecInterdictionBroken(
+    avecAurasConditions(recipe.requirement, recipe.damageSetup ?? DEFAULT_DAMAGE_SETUP, recipe.compterAurasResPre ?? true),
+    recipe.interdireBroken ?? false
+  );
   const sous = recipe.speedTune ? exigenceSousSpeedTune(avecAuras, recipe.speedTune) : avecAuras;
   if (!sous) throw new Error('Recette : la contrainte de speed tune ne laisse aucune vitesse (zone vide ou sets impossibles).');
   return exigencePrecisionParSort(sous, recipe.sortsPrecision ?? [], piecesType);
@@ -543,7 +529,6 @@ export function recipeToSearchParams(
     artifactBounds: resolveArtifactBounds(recipe, loaded),
     // Le pendant de l'écran (`handleSearch`) : les lignes 218–221 que la
     // dominance protège au-delà de la paire représentative.
-    statsLignesArtefactsEquipables: resolveStatsLignesArtefacts(recipe, loaded),
     relic: loaded.gear.relic,
     // ⚠️ **Deuxième des trois producteurs de `relicContext`** (les
     // autres : `buildCaseSearchParams` de perfShared.ts, et l'écran). L'intention

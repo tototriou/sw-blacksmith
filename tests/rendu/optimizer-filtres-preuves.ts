@@ -298,7 +298,7 @@ export async function preuvesFiltresBranchement(b: BancEcran & { fiche: () => Ge
       const cellules = (ligne: Element | null) => [...(ligne?.querySelectorAll('td[data-colonne-tableau]') ?? [])].map((td) => td.textContent?.trim() ?? '');
       const ligneFiche = cellules(document.querySelector('[data-tableau-resultats] [data-ligne-fiche]'));
       const ligneBuild = cellules(document.querySelector('[data-tableau-resultats] tbody tr'));
-      preuves.push([texteDe('[data-ligne-fiche-titre]') === 'Build actuel' && ligneFiche.length === 11 && json(ligneFiche) === json(ligneBuild),
+      preuves.push([texteDe('[data-ligne-fiche-titre]') === "Build d'origine" && ligneFiche.length === 11 && json(ligneFiche) === json(ligneBuild),
         `bureau, tableau : ligne « ${texteDe('[data-ligne-fiche-titre]')} » de la fiche, mêmes valeurs que le build identique (${ligneFiche.join(' | ')})`]);
       // Rebasculé sans relancer : le choix ne bouge pas (une photographie du lancement).
       await b.geste(() => interrupteurNomme(EXCLURE)!.click());

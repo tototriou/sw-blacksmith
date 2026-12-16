@@ -164,8 +164,16 @@ Ce document décrit les conditions, l'inventaire et les réglages avancés.
    Bas…), le moteur ajoutant à sa rétention celle des préréglages plus
    étroits
    ([elagages.md § Préréglages emboîtés](../../../03-developpeur/optimizer/moteur/elagages.md#préréglages-emboîtés)) ;
-   arrêtée par le filet de temps ou le plafond de candidats, elle peut
-   rendre d'autres builds.
+   arrêtée par le filet de temps, ou au-delà du plafond de builds (où elle
+   ne garde que les meilleurs selon l'objectif), elle peut rendre d'autres
+   builds. **« Exhaustif »**, cinquième cran après Extrême,
+   **dans l'application de bureau seulement** (`profondeursOffertes`, aux deux
+   formats de sa fenêtre), part d'Extrême et double le pré-filtrage à chaque
+   palier jusqu'à une recherche sans élimination heuristique ; un palier
+   coupé cède la place au dernier complet, Extrême coupé garde ses builds, et
+   un palier qui dépasse le plafond de builds clôt la série avec ses meilleurs ;
+   sur le site, une valeur « Exhaustif » reçue se montre et cherche en Moyen
+   ([feat-profondeur-exhaustive.md](../feat-profondeur-exhaustive.md)).
    ⚠️ **Au doigt, dans le panneau « Options »** (bouton de la barre de nav,
    voir App.tsx/`pageAPanneau` — même patron que la Liste et l'Optimisation
    de runes de « Mon compte », voir RunesOptim.tsx), **sous** « Exclusion de
@@ -230,6 +238,26 @@ Ce document décrit les conditions, l'inventaire et les réglages avancés.
      la session ; l'ancien interrupteur unique « Simuler +15 et max
      meules/gemmes » (`simulerRunesMaxees`) s'y relit comme les trois
      lignes activées, en Légend.
+   - **« Interdire les broken sets »**, désactivé par défaut, sous les
+     trois lignes de simulation et rendu sans condition : activé, chacune
+     des six runes appartient à un set complet. Swift + Will est autorisé,
+     Swift avec deux runes isolées ne l'est pas ; Will + Shield + Revenge
+     est autorisé, Will + Shield avec deux runes isolées ne l'est pas.
+     Quatre Will comptent pour deux sets complets ; six Swift sont refusés
+     (deux pièces en trop) ; une Intangible est acceptée quand elle
+     complète un set. La règle vaut aussi sans set demandé (4+2 ou 2+2+2).
+     Quand les sets demandés prennent les six emplacements (4 + 2,
+     2 + 2 + 2), tout build valide est déjà sans broken : le réglage s'y
+     éteint en silence et la recherche reste celle d'avant, à l'identique
+     (décision de l'utilisateur).
+     Son aide donne ces exemples et prévient que la recherche peut être un
+     peu plus lente. Lu au clic sur « Rechercher » (`avecInterdictionBroken`,
+     au même étage que les auras : l'estimation et les diagnostics voient la
+     même exigence) ; réglage global (`criteresOptimizer.ts`), gardé par
+     `resetSearch`, dans la session et dans la recette (champ optionnel
+     `interdireBroken`, voir lancer-la-recherche.md § Lancer la recherche).
+     Le moteur :
+     [elagages.md § Interdire les broken sets](../../../03-developpeur/optimizer/moteur/elagages.md#interdire-les-broken-sets).
    - ⚠️ **Pas de « Rechercher jusqu'à épuisement complet »** : le réglage,
      qui retirait le filet de temps de 10 minutes, est retiré (décision de
      l'utilisateur, 2026-11-23). Mesuré sur un compte réel au préréglage

@@ -250,10 +250,12 @@ export function testRenduAppLiensMorts() {
   // Meules et Gemmes : hors menu ([retrait #6]). Paramètres : le ⚙ y mène,
   // mais c'est un BOUTON — il ouvre et referme (§ « Le ⚙ ouvre ET referme »).
   // Onglets du bot : des boutons (`Onglets` de la librairie) qui posent l'adresse.
+  // L'ancienne section Application des Paramètres : plus aucun lien n'y mène.
   const horsLien = new Set([
     '#/compte/runes/meules',
     '#/compte/runes/gemmes',
     '#/parametres',
+    '#/parametres/application',
     '#/bot-discord/installation',
     '#/bot-discord/recommandations',
     '#/bot-discord/commandes',
@@ -269,7 +271,10 @@ export function testRenduAppMobile() {
   for (const hash of ['#/', '#/siege/defense', '#/compte/runes/liste']) {
     const html = rendreApp(hash);
     const onglets = texteVisible(ongletsMobiles(html));
-    egal(onglets.split(' ').filter((m) => ['Accueil', 'RTA', 'Siège', 'Compte', 'Outils'].includes(m)), ['Accueil', 'RTA', 'Siège', 'Compte', 'Outils'], `${hash} : les cinq onglets, dans l'ordre`);
+    egal(onglets.split(' '), ['RTA', 'Siège', 'Arène', 'Compte', 'Outils'], `${hash} : les cinq onglets, dans l'ordre, sans « Accueil »`);
+    // L'accueil passe par le logo de la barre du haut : aucun onglet n'y mène.
+    egal(valeurs(ongletsMobiles(html), 'href'), [], `${hash} : aucun onglet n'est un lien, chacun ouvre le choix de sa page`);
+    ok(/<a href="#\/" aria-label="Accueil" class="cible-tactile[^"]*lg:hidden"/.test(html), `${hash} : le logo de la barre du haut mène à l'accueil, nommé, sur une zone de toucher agrandie`);
   }
   ok(/aria-label="Filtres et actions de la page"/.test(rendreApp('#/siege/defense')), 'bouton « Options » du panneau d\'actions mobile');
   for (const hash of ['#/compte/equipes', '#/compte/equipes/liste']) {

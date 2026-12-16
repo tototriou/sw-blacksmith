@@ -88,6 +88,12 @@ export type Etape =
   | { largeurOptimizer: number }
   /** Remplacer le texte d'un champ. */
   | { saisir: Cible; texte: string }
+  /**
+   * Choisir l'option `option` (son libellé) d'un `<select>` (`Selecteur`).
+   * ⚠️ Pas de clic sur une entrée de la liste ouverte : au téléphone, la
+   * liste est celle du système, que le Chromium sans tête ne dessine pas.
+   */
+  | { choisir: Cible; option: string }
   /** Faire défiler jusqu'à la cible pour que la capture montre ce qui est mesuré. */
   | { montrer: Cible }
   /**
@@ -121,6 +127,13 @@ export interface Etat {
   tailles?: string[];
   /** Optimizer en tableau : la page choisit sa configuration pour lui laisser la place. */
   tableau?: true;
+  /**
+   * L'écran tel que l'application de bureau le montre (ce qu'elle seule
+   * propose, sa barre de fenêtre) : la page reçoit, avant son chargement, un
+   * pont de bureau simulé (`PONT_BUREAU_SIMULE`, run.mjs), sans processus
+   * principal derrière.
+   */
+  appBureau?: true;
 }
 
 export interface Ecran {
@@ -209,6 +222,9 @@ const MOTIFS_COMPTE = [
   'src/lib/runeSort',
   'src/lib/runeOptim',
   'src/lib/monsterSort',
+  'src/lib/monsterSections',
+  'src/components/MonsterGrid',
+  'src/components/MonsterCard',
   'src/lib/crafts',
 ];
 const MOTIFS_OUTILS = ['src/pages/OutilsPage', 'src/components/outils/'];
@@ -237,8 +253,7 @@ const OPT_LISTE: Etape[] = [
   { cliquer: bouton('Aucune liste — choisir ou créer') },
   { cliquer: bouton('Nouvelle liste…') },
   { saisir: { role: 'textbox', nom: 'Nom de la liste' }, texte: 'Banc Optimizer' },
-  { cliquer: { role: 'combobox', nom: 'Contenu de la liste' } },
-  { cliquer: { role: 'option', nom: 'Arène', dans: '[role="listbox"][aria-label="Contenu de la liste"]' } },
+  { choisir: { role: 'combobox', nom: 'Contenu de la liste' }, option: 'Arène' },
   { cliquer: bouton('Créer') },
   { saisir: { role: 'combobox', nom: 'Rechercher un monstre…' }, texte: 'Vanessa' },
   { cliquer: { role: 'option', nom: 'Vanessa fire Vanessa' } },
@@ -251,8 +266,8 @@ const IMPORT_ADVERSAIRE: Etape[] = [
   { cliquer: { role: 'option', nom: 'Chasun wind Chasun SPD 101' } },
 ];
 // La même liste en contenu Guilde : le speed tune s'y règle depuis l'équipe.
-const OPT_LISTE_GUILDE: Etape[] = OPT_LISTE.map((e) => ('cliquer' in e && e.cliquer.nom === 'Arène'
-  ? { cliquer: { ...e.cliquer, nom: 'Guilde' } } : e));
+const OPT_LISTE_GUILDE: Etape[] = OPT_LISTE.map((e) => ('choisir' in e && e.option === 'Arène'
+  ? { ...e, option: 'Guilde' } : e));
 const OPT_SPEED_TUNE: Etape[] = [
   { cliquer: bouton('Lier une équipe') },
   { cliquer: { role: 'texte', nom: 'Vanessa', dans: '[role="dialog"]' } },
@@ -436,8 +451,7 @@ const EQ_SOURCES: Cible = { role: 'dialog', nom: 'Importer' };
 // contenus », puis la case de la défense et « Importer ». L'import ouvre
 // l'onglet de l'équipe et dit ce qu'il a créé, dans une modale qu'on ferme.
 const EQ_TOUS_CONTENUS: Etape[] = [
-  { cliquer: { role: 'combobox', nom: 'Contenu' } },
-  { cliquer: repere('[role="listbox"][aria-label="Contenu"] [role="option"]:has-text("Tous les contenus")') },
+  { choisir: { role: 'combobox', nom: 'Contenu' }, option: 'Tous les contenus' },
 ];
 const EQ_IMPORTER: Etape = { cliquer: bouton('Importer') };
 const EQ_SOURCE_DEFENSE: Etape[] = [...EQ_TOUS_CONTENUS, { cliquer: repere('[role="dialog"] label:has-text("Défense 1")') }, EQ_IMPORTER];
@@ -475,8 +489,7 @@ const EQ_RENOMMER: Etape[] = [
 // grille : l'en-tête du groupe au-dessus de sa carte.
 const EQ_GROUPER: Etape[] = [
   { cliquer: EQ_CARTE },
-  { cliquer: { role: 'combobox', nom: 'Groupe' } },
-  { cliquer: { role: 'option', nom: 'Nouveau groupe…', dans: '[role="listbox"][aria-label="Groupe"]' } },
+  { choisir: { role: 'combobox', nom: 'Groupe' }, option: 'Nouveau groupe…' },
   { cliquer: repere('[role="dialog"] button:has-text("Créer")') },
   { cliquer: bouton('Toutes les équipes') },
 ];
@@ -544,7 +557,7 @@ export const ECRANS: Ecran[] = [
         id: 'import',
         libelle: 'fenêtre d’import ouverte : Mes équipes, decks du jeu, recommandations ; liste active ou nouvelle liste',
         tailles: ['telephone', 'ordinateur'],
-        preparation: { telephone: [{ cliquer: bouton('Importer une équipe') }], ordinateur: [{ cliquer: bouton('Importer une équipe') }] },
+        preparation: { telephone: [{ cliquer: bouton('Importer une équipe ou un monstre avec ses runes') }], ordinateur: [{ cliquer: bouton('Importer une équipe ou un monstre avec ses runes') }] },
         atteint: [{ role: 'dialog', nom: 'Importer' }, bouton('Nouvelle liste')],
       },
       {
@@ -562,6 +575,18 @@ export const ECRANS: Ecran[] = [
           telephone: [{ role: 'dialog', nom: 'Options de recherche' }, { role: 'switch', nom: 'Simuler max meules/gemmes antiques' }],
           ordinateur: [{ role: 'switch', nom: 'Simuler +15' }, { role: 'switch', nom: 'Simuler max meules/gemmes antiques' }],
         },
+      },
+      {
+        // L'application de bureau ajoute le cran « Exhaustif » après Extrême : cinq
+        // crans dans le panneau du téléphone et dans la colonne de 314 px.
+        id: 'reglages-avances-bureau',
+        libelle: 'réglages avancés ouverts, dans l’application de bureau : profondeur « Exhaustif » en plus',
+        appBureau: true,
+        preparation: {
+          telephone: [{ cliquer: { role: 'button', nom: 'Filtres et actions de la page' } }],
+          ordinateur: [choisirReglage('Options', 'complements')],
+        },
+        atteint: [{ role: 'button', nom: 'Exhaustif' }, { role: 'switch', nom: 'Simuler max meules/gemmes antiques' }],
       },
       {
         // Les trois lignes de simulation activées, la ligne des runes normales
@@ -747,11 +772,29 @@ export const ECRANS: Ecran[] = [
       },
     ],
   },
-  ouverture('speed-tuning', 'Speed tuning', '#/outils/speed-tuning', [
-    ...MOTIFS_OUTILS,
-    'src/lib/speedTune*',
-    'src/hooks/useSpeedTune',
-  ]),
+  {
+    id: 'speed-tuning',
+    libelle: 'Speed tuning',
+    hash: '#/outils/speed-tuning',
+    motifs: [...MOTIFS_OUTILS, 'src/lib/speedTune*', 'src/hooks/useSpeedTune'],
+    etats: [
+      DEFAUT,
+      {
+        // Sans monstre, l'écran ne montre ni l'ordre des sorts, ni l'analyse,
+        // ni les trois tableaux : ce sont eux qui débordaient au téléphone.
+        id: 'equipe', libelle: 'deux alliés et un adversaire : ordre des sorts, analyse et tableaux',
+        preparation: [
+          { saisir: { role: 'combobox', nom: 'Ajouter un monstre à ton équipe…' }, texte: 'Vanessa' },
+          { cliquer: { role: 'option', nom: 'Vanessa fire Vanessa SPD 101' } },
+          { saisir: { role: 'combobox', nom: 'Ajouter un monstre à ton équipe…' }, texte: 'Cassie' },
+          { cliquer: { role: 'option', nom: 'Cassie dark Cassie SPD 102' } },
+          { saisir: { role: 'combobox', nom: 'Ajouter un monstre adverse…' }, texte: 'Chasun' },
+          { cliquer: { role: 'option', nom: 'Chasun wind Chasun SPD 101' } },
+        ],
+        atteint: [bouton('Analyser'), bouton('Retirer Chasun')],
+      },
+    ],
+  },
   ouverture('rta', 'RTA — Ma prépa', '#/rta', MOTIFS_RTA),
   ouverture('rta-ami', 'RTA — Ami', '#/rta/ami', MOTIFS_RTA),
   ouverture('siege-defense', 'Siège — Decks de défense', '#/siege/defense', MOTIFS_SIEGE, ['#/siege']),
@@ -1052,6 +1095,9 @@ export const ECRANS: Ecran[] = [
     'src/components/FilterBar',
     'src/components/SearchBar',
     'src/components/MonsterDetailDialog',
+    'src/components/MonsterCard',
+    'src/components/FiltresAvances',
+    'src/lib/filtresBestiaire',
     'src/components/account/Pager',
   ]),
   ouverture('mecaniques', 'Mécaniques', '#/mecaniques', ['src/pages/MechanicsPage']),
@@ -1063,10 +1109,30 @@ export const ECRANS: Ecran[] = [
   ]),
   ouverture('parametres', 'Paramètres', '#/parametres', [
     'src/pages/SettingsPage',
+    'src/lib/sectionsParametres',
     'src/components/SettingsMenu',
     'src/components/AccountImportControl',
   ]),
-  ouverture('arene', 'Arène', '#/arene/defense', ['src/pages/ArenePage', 'src/components/siege/SiegeBoard', 'src/components/siege/SiegeTeam']),
+  {
+    id: 'arene', libelle: 'Arène', hash: '#/arene/defense',
+    motifs: ['src/pages/ArenePage', 'src/components/siege/SiegeBoard', 'src/components/siege/SiegeTeam'],
+    etats: [
+      DEFAUT,
+      // L'onglet du bas « Arène » fait choisir l'arène : le panneau de
+      // navigation à deux temps, sur ses deux groupes.
+      {
+        id: 'onglet', libelle: 'panneau de l’onglet du bas',
+        preparation: {
+          telephone: [{ cliquer: bouton('Arène') }],
+          ordinateur: { nonExerce: 'la barre d’onglets n’existe qu’au format téléphone' },
+        },
+        atteint: {
+          telephone: [{ role: 'dialog', nom: 'Arène' }, bouton('Arène dimensionnelle')],
+          ordinateur: [],
+        },
+      },
+    ],
+  },
   ouverture('arene-dimensionnelle', 'Arène dimensionnelle', '#/arene-dimensionnelle/defense', ['src/pages/ArenePage']),
 ];
 

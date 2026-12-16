@@ -1,6 +1,6 @@
 // Ce que la PAGE sait de l'application de bureau (docs/02-app/bureau/ ; un
 // seul code pour le site et l'application :
-// docs/04-decisions/adr/trois-plateformes-un-seul-code.md).
+// docs/04-decisions/adr/un-seul-code-pour-toutes-les-plateformes.md).
 //
 // ⚠️ **Sur le site, tout ceci est inerte** : `estBureau()` y vaut `false`, et
 // rien n'est posé ni écouté. Le site ne change pas.
@@ -8,6 +8,8 @@
 import type { Dictionnaire } from '../i18n/fr';
 import type { ErreurSession } from './session';
 import type { RelevesSiege } from './siegeStatistiques';
+import { discordMobile, estMobile, natifMiseAJour } from './mobile';
+import { creerMiseAJourMobile, RELEASE_RECENTE, type MiseAJourMobile } from './miseAJourMobile';
 
 // L'objet exposé par le préchargement (bureau/preload.ts), seul pont vers le
 // processus principal.
@@ -17,6 +19,7 @@ interface PontBureau {
   couleurs: (c: { fond: string; barre: string; symboles: string }) => void;
   langue: (langue: string) => void;
   coeursPhysiques: () => Promise<unknown>;
+  memoireTotale: () => Promise<unknown>;
   miseAJour: {
     etat: () => Promise<EtatMiseAJour | null>;
     surChangement: (rappel: (etat: EtatMiseAJour) => void) => () => void;
@@ -87,9 +90,10 @@ export interface PontDiscord {
   appeler: (chemin: string, methode: string, corps?: string) => Promise<{ statut: number; corps: string } | null>;
 }
 
-// Le pont Discord, ou `null` sur le site (qui appelle le service lui-même).
+// Le pont Discord des applications — bureau, ou Android (src/lib/discordMobile.ts,
+// même contrat) —, ou `null` sur le site (qui appelle le service lui-même).
 export function discordBureau(): PontDiscord | null {
-  return pont()?.discord ?? null;
+  return pont()?.discord ?? discordMobile();
 }
 
 // Le `fetch` de la page vers le service, dans l'application de bureau : par
@@ -300,12 +304,30 @@ export async function coeursPhysiques(): Promise<number | null> {
   }
 }
 
+// La mémoire totale de la machine, en octets, que seule l'application de
+// bureau sait lire (bureau/memoire.ts) : la recherche en dérive son plafond de
+// builds (`plafondDeBuilds`, src/lib/plafondBuilds.ts). `null` sur le site,
+// pour une version de l'app sans le canal, quand la demande échoue, ou pour
+// une réponse qui n'est pas un entier positif. Ne rejette jamais.
+export async function memoireTotale(): Promise<number | null> {
+  const p = pont();
+  if (!p) return null;
+  try {
+    const n = await p.memoireTotale();
+    return typeof n === 'number' && Number.isSafeInteger(n) && n > 0 ? n : null;
+  } catch {
+    return null;
+  }
+}
+
 // Un texte qui parle du NAVIGATEUR (« dans ton navigateur », « en fermant
-// l'onglet ») est faux dans l'app de bureau : `site` partout, `app`
-// dans l'app. ⚠️ Le site ne change pas — on ne réécrit
-// jamais le texte du site pour qu'il convienne aux deux.
-export function selonSupport<T>(site: T, app: T): T {
-  return estBureau() ? app : site;
+// l'onglet ») est faux dans une application : `site` partout, `app`
+// dans l'app de bureau comme dans l'app Android. `mobile` : pour l'app
+// Android, quand le texte du bureau parle d'une machine ou d'un ordinateur.
+// ⚠️ Le site ne change pas — on ne réécrit
+// jamais le texte du site pour qu'il convienne à tous.
+export function selonSupport<T>(site: T, app: T, mobile: T = app): T {
+  return estBureau() ? app : estMobile() ? mobile : site;
 }
 
 // Les installeurs de la dernière version publiée, que l'accueil du SITE
@@ -318,14 +340,39 @@ export const TELECHARGEMENTS = {
   windows: `${DEPOT}/releases/latest/download/SW-Blacksmith-Setup.exe`,
   linux: `${DEPOT}/releases/latest/download/SW-Blacksmith.deb`,
   linuxAppImage: `${DEPOT}/releases/latest/download/SW-Blacksmith.AppImage`,
+  // L'application Android : l'APK signé que le job `android` de bureau.yml attache
+  // à la release, sous ce nom sans version (scripts/construire-mobile.mjs).
+  android: `${DEPOT}/releases/latest/download/SW-Blacksmith.apk`,
 } as const;
+
+// L'application Android : sa mise à jour, cherchée une fois au premier suivi
+// (src/lib/miseAJourMobile.ts). `null` ailleurs.
+let miseAJourAndroid: MiseAJourMobile | null = null;
+function miseAJourMobile(): MiseAJourMobile | null {
+  const natif = natifMiseAJour();
+  if (!natif) return null;
+  if (!miseAJourAndroid) {
+    miseAJourAndroid = creerMiseAJourMobile({
+      installee: __APP_VERSION__,
+      lire: async () => {
+        const r = await fetch(RELEASE_RECENTE, { headers: { Accept: 'application/vnd.github+json' } });
+        if (!r.ok) throw new Error(`GitHub : ${r.status}`);
+        return r.json();
+      },
+      natif,
+    });
+    miseAJourAndroid.rechercher();
+  }
+  return miseAJourAndroid;
+}
 
 // `rappel` reçoit l'état de la mise à jour — celui qui existe déjà au
 // chargement de la page, puis chaque changement. Rend de quoi se désabonner.
+// Application Android : la même suite de phases, jusqu'à « disponible ».
 // Sur le site : rien.
 export function suivreMiseAJour(rappel: (etat: EtatMiseAJour) => void): () => void {
   const p = pont();
-  if (!p) return () => {};
+  if (!p) return miseAJourMobile()?.suivre(rappel) ?? (() => {});
   let actif = true;
   // Un changement reçu avant la réponse de `etat()` est plus récent : elle
   // ne l'écrase pas (une phase déjà passée reviendrait à l'écran).
@@ -345,17 +392,25 @@ export function suivreMiseAJour(rappel: (etat: EtatMiseAJour) => void): () => vo
 
 // « Rechercher » (Réglages) : cherche une nouvelle version maintenant.
 export function rechercherMiseAJour() {
-  pont()?.miseAJour.rechercher();
+  const p = pont();
+  if (p) p.miseAJour.rechercher();
+  else miseAJourMobile()?.rechercher();
 }
 
-// « Mettre à jour » : télécharge la version proposée (en fond).
+// « Mettre à jour » : télécharge la version proposée (en fond) ; dans
+// l'application Android, puis ouvre l'installateur d'Android.
 export function telechargerMiseAJour() {
-  pont()?.miseAJour.telecharger();
+  const p = pont();
+  if (p) p.miseAJour.telecharger();
+  else miseAJourMobile()?.telecharger();
 }
 
 // « Redémarrer » : installe la mise à jour téléchargée et relance l'app.
+// Application Android : « Installer », l'installateur d'Android sur l'APK téléchargé.
 export function redemarrerPourMettreAJour() {
-  pont()?.miseAJour.redemarrer();
+  const p = pont();
+  if (p) p.miseAJour.redemarrer();
+  else miseAJourMobile()?.installer();
 }
 
 // `"27 26 25"` (forme des jetons de `index.css`) → `#1b1a19` ; `null` si ce

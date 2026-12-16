@@ -7,6 +7,7 @@ import { MotionConfig } from 'framer-motion';
 import './index.css';
 import { surveillerDebordement } from './lib/detecteurDebordement';
 import { habillerBureau, sessionBureau } from './lib/bureau';
+import { habillerMobile, installerPontMobile } from './lib/mobile';
 import { lireSession } from './lib/session';
 import { appliquerSession } from './lib/chargementSession';
 
@@ -22,6 +23,11 @@ surveillerDebordement();
 // n'est donc importée qu'ensuite. Les imports ci-dessus n'en entraînent
 // aucun. Sur le site, `sessionBureau()` est nul : l'app s'importe aussitôt.
 async function demarrer() {
+  // Dans l'application Android seulement : le pont vers le code natif
+  // (src/lib/mobile.ts), avant l'import de l'app, qui lit `estMobile()` au
+  // chargement de ses modules. Sur le site, ne fait rien.
+  await installerPontMobile();
+
   const aCharger = await sessionBureau()?.aCharger().catch(() => null);
   if (aCharger) {
     const lecture = lireSession(aCharger.texte);
@@ -32,6 +38,8 @@ async function demarrer() {
   // du thème (src/lib/bureau.ts) — après la session, qui peut en changer le
   // thème. Sur le site, ne fait rien.
   habillerBureau();
+  // De même dans l'application Android : les barres du système.
+  habillerMobile();
 
   const { default: App } = await import('./App');
   // En développement seulement : le cadre « DEV », et le titre de la fenêtre (la

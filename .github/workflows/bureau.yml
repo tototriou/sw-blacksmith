@@ -1,8 +1,10 @@
-name: Application de bureau (installeurs)
+name: Applications de bureau et Android (installeurs, APK)
 
 # Construit l'installeur Windows et les paquets Linux (`.deb` et AppImage) de
 # la version taguée, puis les attache à la release GitHub du tag, avec les
 # `latest*.yml` que lit la mise à jour automatique (docs/02-app/bureau/).
+# Le job `android` y ajoute l'APK signé de l'application Android
+# (`SW-Blacksmith.apk`, docs/02-app/mobile/).
 #
 # ⚠️ **Les fichiers s'attachent par `gh`, pas par electron-builder**
 # (`--publish always`). Celui-ci vise la release `v` + la version de
@@ -95,8 +97,76 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  # L'APK de publication de l'application Android, signé par la clé des secrets
+  # `ANDROID_CLE` (le fichier .jks en base64) et `ANDROID_CLE_MOT_DE_PASSE`
+  # (celui du fichier et de la clé `swblacksmith`). Sans eux, le job échoue en
+  # le disant ; l'app de bureau est publiée quand même (`publier`).
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Node
+        uses: actions/setup-node@v7
+        with:
+          # ⚠️ Aligné sur `engines` de package.json (voir update-data.yml).
+          node-version: 24
+          cache: npm
+
+      - name: Dépendances
+        run: npm ci
+
+      # Même règle que l'app de bureau : la version de l'APK est celle du tag.
+      - name: Version du tag
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          ACTUELLE="$(node -p "require('./package.json').version")"
+          if [ "$VERSION" != "$ACTUELLE" ]; then
+            echo "::warning::package.json dit $ACTUELLE, le tag $TAG : l'APK prend $VERSION."
+            npm version "$VERSION" --no-git-tag-version
+          fi
+
+      # La clé ne touche le disque que le temps du job, hors du dépôt.
+      - name: Clé de signature
+        env:
+          ANDROID_CLE: ${{ secrets.ANDROID_CLE }}
+          ANDROID_CLE_MOT_DE_PASSE: ${{ secrets.ANDROID_CLE_MOT_DE_PASSE }}
+        run: |
+          set -euo pipefail
+          if [ -z "$ANDROID_CLE" ] || [ -z "$ANDROID_CLE_MOT_DE_PASSE" ]; then
+            echo "::error::Secrets ANDROID_CLE et ANDROID_CLE_MOT_DE_PASSE absents : pas d'APK publié (docs/02-app/mobile/, « Publier l'APK »)."
+            exit 1
+          fi
+          echo "$ANDROID_CLE" | base64 --decode > "$RUNNER_TEMP/swblacksmith.jks"
+          echo "ANDROID_CLE_FICHIER=$RUNNER_TEMP/swblacksmith.jks" >> "$GITHUB_ENV"
+
+      # Le build du site, sa copie dans le projet Android, puis Gradle. Le JDK 21
+      # que demande Capacitor est fourni par la machine de CI (`JAVA_HOME_21_X64`).
+      - name: APK
+        env:
+          ANDROID_CLE_MOT_DE_PASSE: ${{ secrets.ANDROID_CLE_MOT_DE_PASSE }}
+        run: |
+          if [ -n "${JAVA_HOME_21_X64:-}" ]; then export JAVA_HOME="$JAVA_HOME_21_X64"; fi
+          npm run mobile:publication
+
+      - name: Garder l'APK pour la publication
+        uses: actions/upload-artifact@v7
+        with:
+          name: paquets-android
+          path: paquets/SW-Blacksmith.apk
+          if-no-files-found: error
+          retention-days: 1
+
   publier:
-    needs: construire
+    needs: [construire, android]
+    # L'app de bureau part même si l'APK manque (secrets absents) : le job
+    # `android`, rouge, le signale.
+    if: ${{ !cancelled() && needs.construire.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - name: Récupérer les fichiers
@@ -119,7 +189,7 @@ jobs:
           else
             echo "Pas de release $TAG : brouillon créé."
             gh release create "$TAG" --draft --verify-tag --title "$TAG" \
-              --notes "Brouillon créé par l'action « Application de bureau » : titre et notes à rédiger avant publication."
+              --notes "Brouillon créé par l'action « Applications de bureau et Android » : titre et notes à rédiger avant publication."
           fi
           # `--clobber` : une relance remplace les fichiers d'une exécution
           # précédente au lieu d'échouer.

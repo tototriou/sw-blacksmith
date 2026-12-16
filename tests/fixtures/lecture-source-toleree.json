@@ -7,6 +7,13 @@
   ],
   "entrees": [
     {
+      "fichier": "tests/mobile.test.ts",
+      "cible": "src/index.css",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Le générateur des couleurs de l’écran de lancement (scripts/lib/couleursMobile.mjs) est éprouvé sur la vraie feuille de jetons, son entrée au build : un jeton renommé doit échouer ici, pas à la construction de l’APK."
+    },
+    {
       "fichier": "tests/classement-cession.test.ts",
       "cible": "src/workers/classement.worker.ts",
       "occurrences": 1,
@@ -35,6 +42,20 @@
       "justification": "Garde de neutralité du producteur de données partagé entre navigateur et Node ; son comportement est également testé par import."
     },
     {
+      "fichier": "tests/recherche-sans-heuristique.test.ts",
+      "cible": "src/workers/runeBuildOptim.worker.ts",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Garde du relevé de l’indicateur « sans heuristique » par le Worker de recherche, que Node n’exécute pas ; le calcul (rétention pleine, pré-filtrage complet) et le moteur synchrone sont testés par import, contre une référence exhaustive."
+    },
+    {
+      "fichier": "tests/profondeur-exhaustive.test.ts",
+      "cible": "src/components/outils/OptimizerSection.tsx",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Garde du branchement de la profondeur par paliers dans l’écran (profondeur permise hors du bureau pour la recherche, l’estimation, l’export et l’import) ; la règle, la recette, le CLI, le hook et le cran aux deux formats sont testés par import et par rendu."
+    },
+    {
       "fichier": "tests/precision-par-sort.test.ts",
       "cible": "src/components/outils/OptimizerSection.tsx",
       "occurrences": 1,
@@ -47,6 +68,13 @@
       "occurrences": 1,
       "statut": "exception",
       "justification": "Motif de sélection de l’écran Optimizer quand ses seuils de conteneur changent ; aucune lecture de source."
+    },
+    {
+      "fichier": "tests/banc/ecrans.ts",
+      "cible": "src/lib/sectionsParametres",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Motif de sélection de l’écran Paramètres quand ses sections changent ; aucune lecture de source."
     },
     {
       "fichier": "tests/artefact-file.test.ts",
@@ -351,8 +379,37 @@
     {
       "fichier": "tests/banc/ecrans.ts",
       "cible": "src/components/MonsterGrid",
+      "occurrences": 2,
+      "statut": "exception",
+      "justification": "Motifs de sélection du Bestiaire et de Mon compte, qui rendent leurs blocs de tuiles par ce composant ; aucune lecture de source."
+    },
+    {
+      "fichier": "tests/banc/ecrans.ts",
+      "cible": "src/components/MonsterCard",
+      "occurrences": 2,
+      "statut": "exception",
+      "justification": "Motifs de sélection du Bestiaire et de Mon compte, qui partagent cette tuile ; aucune lecture de source."
+    },
+    {
+      "fichier": "tests/banc/ecrans.ts",
+      "cible": "src/components/FiltresAvances",
       "occurrences": 1,
-      "statut": "stock"
+      "statut": "exception",
+      "justification": "Motif de sélection de l’écran Bestiaire, dont les paramètres avancés vivent dans ce composant ; aucune lecture de source."
+    },
+    {
+      "fichier": "tests/banc/ecrans.ts",
+      "cible": "src/lib/filtresBestiaire",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Motif de sélection de l’écran Bestiaire, dont les paramètres avancés se calculent ici ; aucune lecture de source."
+    },
+    {
+      "fichier": "tests/banc/ecrans.ts",
+      "cible": "src/lib/monsterSections",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Motif de sélection de l’écran Mon compte, dont la box se découpe par ces sections ; aucune lecture de source."
     },
     {
       "fichier": "tests/banc/ecrans.ts",
@@ -1237,12 +1294,6 @@
       "statut": "stock"
     },
     {
-      "fichier": "tests/rune-optim-dominance-lignes.test.ts",
-      "cible": "src/components/outils/OptimizerSection.tsx",
-      "occurrences": 1,
-      "statut": "stock"
-    },
-    {
       "fichier": "tests/selection.test.ts",
       "cible": "src/",
       "occurrences": 1,
@@ -1392,6 +1443,13 @@
       "occurrences": 1,
       "statut": "exception",
       "justification": "Garde du setter de l'écran qui repasse chaque écriture du réglage par avecTotauxAdversaire ; le calcul des totaux est testé par import (saisie-adversaire.test.ts)."
+    },
+    {
+      "fichier": "tests/plafond-builds.test.ts",
+      "cible": "src/workers/runeBuildOptim.worker.ts",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Garde du branchement du plafond de la machine dans le Worker de recherche, que Node ne lance pas ; la règle elle-même (avecPlafondDeLaMachine) est testée par import, et la mémoire jusqu'à la demande sur le vrai hook (tests/rendu/recherche-coeurs.test.ts)."
     }
   ]
 }

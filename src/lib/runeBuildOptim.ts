@@ -50,7 +50,7 @@ import { missingSets } from './recoMatch';
 import { OptimMetric } from './runeOptim';
 // Le canal exclusive — `relicExclusive.ts` ne dépend que de
 // `effects`/`stats`/`damage`, jamais de ce module : aucun cycle.
-import { APPORT_NEUTRE, ApportExclusive, apportExclusive, facteurTenacite, statsAvecApport, statsDeLEffetUnique } from './relicExclusive';
+import { APPORT_NEUTRE, ApportExclusive, apportExclusive, facteurTenacite, statsAvecApport } from './relicExclusive';
 // ⚠️ Type SEUL : `relicQueue.ts` importe ce module à l'exécution — un import
 // de valeur fermerait le cycle.
 import type { EtatRelique } from './relicQueue';
@@ -72,15 +72,12 @@ import {
   aurasPropresDesRunes,
   aurasPropresDesSetsActifs,
   artifactDamageProfile,
-  statsDesLignesBrutes,
   nombreAura,
   pointsAuraResPre,
   pointsAuraResPrePropres,
   MonsterWideDamageModifiers,
   PassifOffensifProfile,
   PreparationReglage,
-  STAT_DE_L_AURA,
-  SetAura,
   SkillDamageProfile,
   computeTotalDamage,
 } from './damage';
@@ -139,10 +136,52 @@ export interface BuildRequirement {
   // C'est le comportement voulu : mieux vaut zéro build qu'un build qui
   // ignore silencieusement le verrou posé.
   lockedRunes?: Partial<Record<number, number>>;
+  // « Interdire les broken sets » : dérivé au lancement par
+  // `avecInterdictionBroken`, seul producteur ; absent d'une recette (le
+  // réglage y est `OptimizerRecipe.interdireBroken`). Vrai : chacune des six
+  // runes appartient à une activation de set (`activeSets`, Intangible
+  // comprise quand elle complète un set) — 4 Swift + 2 Will oui, 4 Swift +
+  // 1 Will + 1 Shield non, 6 Swift non. Absent = comportement d'avant.
+  sansBroken?: boolean;
 }
 
 export function avecAurasConditions(requirement: BuildRequirement, setup: DamageSetup, compter: boolean): BuildRequirement {
   return { ...requirement, auraResPre: { ...pointsAuraResPre(setup, compter), compter } };
+}
+
+// L'interrupteur « Interdire les broken sets » vers l'exigence du moteur :
+// seul producteur de `BuildRequirement.sansBroken`, appelé par l'écran
+// (`requirementSansSpeedTune`) et le CLI (`exigenceDeLaRecette`). Éteint,
+// l'exigence est rendue telle quelle (champ absent, jamais `false`).
+// Des sets demandés qui prennent les six emplacements (4 + 2, 2 + 2 + 2) ne
+// laissent de place à aucune rune isolée : tout build valide est déjà sans
+// broken. Le réglage s'y éteint en silence, pour garder la recherche d'avant
+// à l'identique (pool, dominance, compartiments, rétention), décision de
+// l'utilisateur.
+export function avecInterdictionBroken(requirement: BuildRequirement, actif: boolean): BuildRequirement {
+  if (!actif || setsCost(requirement.sets) >= MAX_SET_PIECES) return requirement;
+  return { ...requirement, sansBroken: true };
+}
+
+// Les six runes forment-elles uniquement des sets complets ? Même règle que
+// `activeSets` (un seul joker, qui ne complète que le SEUL set incomplet),
+// écrite sur des comptes : `counts[i]` pièces du set `keys[i]`, `jokers`
+// runes Intangible. Vrai si aucune pièce ne reste hors d'une activation.
+export function sansPieceBroken(keys: readonly string[], counts: (i: number) => number, jokers: number): boolean {
+  if (jokers > 1) return false;
+  let partiels = 0;
+  let manque = 0;
+  for (let i = 0; i < keys.length; i++) {
+    const n = counts(i);
+    if (n === 0) continue;
+    const p = setPieces(keys[i]);
+    const reste = n % p;
+    if (reste > 0) {
+      partiels++;
+      manque = p - reste;
+    }
+  }
+  return jokers === 0 ? partiels === 0 : partiels === 1 && manque === 1;
 }
 
 // Le total d'une stat tel que le lisent les conditions min/max. `total` vient
@@ -228,19 +267,6 @@ export interface SearchParams {
      */
     possibles: Record<string, number>[];
   };
-  /**
-   * Les stats lues par les lignes 218–221 des artéfacts que la résolution
-   * peut équiper, AU-DELÀ de `artifacts` — produit par
-   * `statsLignesArtefactsEquipables` (artifactFiche.ts), que l'écran et le CLI
-   * appellent. Lu par la dominance seulement, en
-   * « Dégâts réels » (`statsLuesParLesLignes`).
-   *
-   * ⚠️ Le moteur l'UNIT TOUJOURS avec les lignes de `artifacts` : absent, il
-   * reste juste pour une paire FIGÉE (scripts, harnais, tests), jamais pour
-   * une paire résolue par build en « Libre », où une pièce autre que la
-   * représentative peut porter la ligne.
-   */
-  statsLignesArtefactsEquipables?: StatKey[];
   // La relique PORTÉE — reste ce paramètre-là même quand une relique est
   // cherchée (une candidate le REMPLACE au moment de la
   // résolution exacte — jamais un cumul avec lui).
@@ -269,6 +295,18 @@ export interface SearchParams {
   requirement: BuildRequirement;
   metric: OptimMetric;
   maxCollected?: number; // plafond de candidats retenus avant arrêt (défaut MAX_COLLECTED)
+  /**
+   * Garder les meilleurs au-delà du plafond : l'appariement ne s'arrête plus
+   * à `maxCollected` (`PreparedSearch.maxCollected` vaut alors l'infini) ; le
+   * CONSOMMATEUR du flux en garde les `maxCollected` meilleurs selon
+   * l'objectif lancé (`SelectionDesMeilleurs`, selectionMeilleurs.ts : le
+   * classeur de l'écran, le CLI).
+   *
+   * ⚠️ Posé seulement par un appelant qui tient cette sélection : sans elle,
+   * les candidats d'une recherche lâche grandissent sans borne. Absent
+   * (tests, harnais, scripts), la recherche s'arrête au plafond, comme avant.
+   */
+  auDelaDuPlafond?: boolean;
   maxMs?: number; // budget de TEMPS écoulé, en ms (défaut DEFAULT_MAX_MS)
   slotFilterCap?: number; // candidats retenus par slot et par paquet (défaut MAX_PER_SLOT_MATCH/FILL)
   // ⚠️ Surcharge de BUCKET_CAP (voir sa constante pour le défaut courant,
@@ -592,6 +630,28 @@ export interface SearchResult<C = BuildCandidate[]> {
   // construit un `SearchResult` sans trace n'a rien à dire, ce n'est pas un
   // oubli à faire échouer par `tsc`.
   traceur?: TraceCandidat;
+  /**
+   * Vrai : aucune heuristique n'a amputé la recherche — le pré-filtrage a
+   * gardé toutes les runes de chaque emplacement que les élagages sûrs
+   * laissaient (`PreparedSearch.preFiltrageComplet`), et aucun compartiment
+   * de la rétention n'a atteint `bucketCap` (`retentionPleine`, rechercheRunes.ts).
+   * Non tronquée, une telle recherche a donc parcouru tous les builds valides
+   * que les élagages sûrs laissent : l'optimum y est, avec la réserve de la
+   * dominance (conditions, objectif, efficience ; voir `ContexteDominance`).
+   * Faux, ou absent (un chemin qui ne le relève pas, une recherche arrêtée
+   * pendant la construction) : rien n'est promis. Ne dit rien de la
+   * troncature, qui se lit à côté (`truncated`). Lu par la profondeur
+   * « Exhaustif » (src/lib/profondeurExhaustive.ts).
+   * Optionnel à dessein : son absence se lit « non », jamais à tort « oui ».
+   */
+  sansHeuristique?: boolean;
+  /**
+   * Les runes de chaque emplacement après les seuls élagages sûrs
+   * (`PreparedSearch.poolsSurs`), relevées avec `sansHeuristique` : ce qu'une
+   * recherche sans pré-filtrage verrait. La profondeur « Exhaustif » en
+   * déduit l'espace des demi-builds (`espaceDesMoities`). Absent : inconnu.
+   */
+  poolsSurs?: readonly number[];
 }
 
 // Objectifs : choisis AVANT de lancer la recherche (OptimizerSection.tsx),
@@ -1320,7 +1380,10 @@ function scorerPour(
 // arrête proprement (« arrêt : mémoire », `ArretMemoire` de
 // classementCompact.ts), sans relance. Décision et options écartées :
 // docs/04-decisions/adr/plafond-de-builds.md.
-// Surchargeable via SearchParams.maxCollected.
+// Surchargeable via SearchParams.maxCollected ; au bureau, le Worker de
+// recherche le remplace par le plafond de la machine (src/lib/plafondBuilds.ts).
+// Au-delà, l'écran et le CLI ne s'arrêtent plus : ils gardent les meilleurs
+// selon l'objectif lancé (`SearchParams.auDelaDuPlafond`, selectionMeilleurs.ts).
 export const MAX_COLLECTED = 1_000_000;
 // Filet de sécurité indépendant de `maxCollected` : sur les scénarios
 // mesurés (500 à 5000 runes, scripts/benchmark-optim.ts), le pire cas était
@@ -1509,9 +1572,25 @@ const BUCKET_CAP_REFERENCE_SLOT_FILTER_CAP = MAX_PER_SLOT_MATCH;
 // que surcharger `slotFilterCap` déplace AUSSI `bucketCap`. Recopier la
 // formule ailleurs la laisserait diverger de celle-ci en silence, ce qui est
 // exactement le piège que ce harnais existe pour supprimer.
-export function bucketCapFor(slotFilterCap: number): number {
-  return Math.round(BUCKET_CAP * (slotFilterCap / BUCKET_CAP_REFERENCE_SLOT_FILTER_CAP));
+export function bucketCapFor(slotFilterCap: number, sansBroken = false): number {
+  const cap = Math.round(BUCKET_CAP * (slotFilterCap / BUCKET_CAP_REFERENCE_SLOT_FILTER_CAP));
+  return sansBroken ? Math.max(1, Math.round(cap / BUCKET_CAP_DIVISEUR_SANS_BROKEN)) : cap;
 }
+
+// « Interdire les broken sets » : les compartiments comptent tous les sets du
+// pool (`clesDesCompartiments`), soit des centaines de compartiments au lieu
+// de quelques-uns ; à `bucketCap` plein chacun, la rétention d'une moitié
+// grandirait d'autant (mémoire épuisée au préréglage Extrême sans set
+// demandé). Chaque compartiment ne regroupe plus que des demi-builds de MÊMES
+// sets : il en garde moins. Choix de l'utilisateur, mesuré sur un compte réel
+// de 4 426 runes, recherches non tronquées (Extrême, VIT ≥ 315) : de 10 à
+// 100, le meilleur build est le même ; le nombre de builds valides trouvés
+// baisse avec le diviseur (sans set : 112 046 à 10, 104 757 à 25, 82 250 à
+// 100), le pic de mémoire monte quand il baisse (CLI : 0,9 Go à 100, 1,6 Go
+// à 25, 2,3 Go à 10). À 1, Extrême sans set épuise la mémoire.
+// Les préréglages emboîtés restent emboîtés : chacun divise son propre
+// `bucketCap` (`cransEmboitesDe`).
+export const BUCKET_CAP_DIVISEUR_SANS_BROKEN = 25;
 
 // ⚠️ Exportée pour le harnais de diagnostic (scripts/lib/diagnosticHarness.ts) :
 // il a besoin de reproduire le classement par stat de `filterSlot` pour
@@ -1644,6 +1723,19 @@ export function relevance(rune: RuneDetail, requirement: BuildRequirement, base:
 const FILTER_SLOT_WIDENING_THRESHOLD = 4;
 const FILTER_SLOT_WIDENING_PER_CONDITION = 20;
 
+/**
+ * La part SÛRE de `filterSlot` : à coût complet (`setsCost(requirement.sets)
+ * === MAX_SET_PIECES`), les seules runes du combo ou Intangible ; sinon le
+ * pool entier (voir le commentaire de l'élagage sûr dans `filterSlot`). Ce
+ * qu'elle garde, le pré-filtrage le garde au moins en partie ; l'écart entre
+ * les deux est ce que l'heuristique a écarté (`PreparedSearch.preFiltrageComplet`).
+ */
+export function filtreSurDuCombo(candidates: RuneDetail[], requirement: BuildRequirement): RuneDetail[] {
+  if (setsCost(requirement.sets) < MAX_SET_PIECES) return candidates;
+  const requiredKeys = new Set(requirement.sets);
+  return candidates.filter((r) => requiredKeys.has(r.set) || r.set === 'intangible');
+}
+
 export function filterSlot(
   candidates: RuneDetail[],
   requirement: BuildRequirement,
@@ -1679,9 +1771,8 @@ export function filterSlot(
   // SEUL) : la réserve garantie hors combo plus bas reste alors
   // nécessaire — voir son propre commentaire, motif ORIGINAL de son
   // ajout, qui ne s'applique qu'à ce cas-là.
-  const hasFreeSlots = setsCost(requirement.sets) < MAX_SET_PIECES;
-  const isRelevantToCombo = (r: RuneDetail): boolean => requiredKeys.has(r.set) || r.set === 'intangible';
-  const pool = hasFreeSlots ? candidates : candidates.filter(isRelevantToCombo);
+  // (`filtreSurDuCombo`, partagé avec le relevé de `preFiltrageComplet`.)
+  const pool = filtreSurDuCombo(candidates, requirement);
   const scored = pool
     .map((r) => ({ r, s: relevance(r, requirement, base) }))
     .sort((a, b) => b.s - a.s);
@@ -1707,7 +1798,7 @@ export function filterSlot(
   // tout-un-set, même quand le combo demandé n'en réclame qu'une partie des
   // pièces (ex. un set 4 pièces sur 6 emplacements). Signalé sur un compte
   // réel (voir docs/02-app/optimizer/ § Recherche des runes — le meilleur trouvé, pas l'optimum prouvé).
-  // ⚠️ Motif ci-dessus SANS OBJET à coût complet (`!hasFreeSlots`) : `pool`
+  // ⚠️ Motif ci-dessus SANS OBJET à coût complet (aucun emplacement libre) : `pool`
   // a déjà exclu toute rune hors combo plus haut, `offSet` est alors
   // structurellement vide — pas une branche morte à retirer, juste un
   // no-op cohérent avec l'élagage déjà appliqué en amont.
@@ -1756,95 +1847,40 @@ export function filterSlot(
 
 // Deux runes du MÊME set sont toujours interchangeables (pièce pour pièce, y
 // compris deux jokers) : aucun compte de pièces ne change. Entre deux sets
-// DIFFÉRENTS, la dominance reste générique pour les sets hors combo, sauf
-// quand le remplacement peut changer un résultat qui compte — faux rejets
-// prouvés par l'oracle de `rune-optim-auras-coupes.test.ts` :
-//  - un set à bonus de fiche (Blade…) ou une aura qui peut réellement se
-//    FORMER — assez d'emplacements distincts portant ce set, un joker
-//    compris, dans la limite des emplacements libres — et dont la stat est
-//    UTILE : une condition min/max (pour une aura, seulement RES/PRE et
-//    toggle actif — PV/ATQ/DEF n'entrent dans aucune condition), une stat
-//    de l'objectif, ou une stat dont dépend l'effet unique d'une relique que
-//    la recherche peut équiper (`reliquesEquipables`) : sa stat de référence
-//    ou la stat qu'il améliore (en « PV effectifs », Fight fait
-//    franchir une tranche de Ténacité·ATQ alors que l'ATQ n'est pas lue), ou,
-//    en « Dégâts réels », une stat que lit une ligne 218–221 d'un artéfact
-//    que la recherche peut équiper (`statsLuesParLesLignes` —
-//    Energy nourrit la ligne 218 alors que les PV sont hors de l'objectif) ;
-//    « Efficience » (ou aucun objectif) maximise TOUTES les
-//    stats. Règles : le Taux Crit ne compte
-//    que sous un minimum de Taux Crit, jamais par l'objectif (la réserve
-//    « même en mode Moyenne » est sans objet depuis la suppression de ce
-//    mode) ; un Focus sans
-//    condition PRE ne protège rien en « Dégâts réels » ; en « Efficience »,
-//    Endure ou Blade formables restent, Violent ou Revenge s'élaguent ;
-//  - un set qui peut être COMPLET avec ses seules vraies runes compte encore
-//    pour le joker dès qu'une Intangible est disponible : l'Intangible ne
-//    complète un set que s'il est le seul incomplet (`activeSets`). Rage +
-//    Intangible + Will + Will est valide ; Will remplacé par Violent laisse
-//    trois sets incomplets. Un set qui ne peut jamais être complet reste
-//    incomplet dans tout build : le remplacer ne change rien au joker.
+// DIFFÉRENTS, seuls se comparent les sets hors combo qui ne peuvent JAMAIS se
+// former : trop peu d'emplacements distincts portent ce set, une Intangible
+// comprise, ou il demande plus de pièces qu'il ne reste d'emplacements libres
+// (`sansSetsImpossibles` applique la même règle). Incomplet dans tout build,
+// un tel set n'apporte ni bonus, ni aura, ni activation, et ne change rien au
+// joker : l'Intangible ne complète que le SEUL set incomplet (`activeSets`),
+// et un build qui en porte un n'est jamais dans ce cas pour un autre set.
+// Remplacer sa rune par celle d'un autre set jamais formable ne change donc
+// que des stats, que `isDominated` compare toutes.
+// Un set qui PEUT se former n'est jamais interchangeable, même quand son
+// effet ne sert pas la recherche (Despair + Revenge sur un monstre que la
+// recherche juge à l'ATQ) : le joueur peut vouloir ce build-là, à stats
+// légèrement moindres (décision de l'utilisateur, 2026-12-15). La règle
+// couvre d'elle-même les bonus de fiche, les auras, l'effet unique d'une
+// relique, les lignes d'artéfact 218–221 et le joker.
+// Mesuré sur un vrai compte : avec une Intangible dans le pool, la règle du
+// joker protégeait déjà chaque set formable (pool identique) ; sans
+// Intangible, 5 à 15 % de runes de plus passent la dominance, même meilleur
+// build sur cinq recettes non saturées.
 // Les sets demandés et l'Intangible ne se comparent qu'entre eux.
-// ⚠️ Conséquence assumée : l'optimum n'est garanti que pour les conditions,
-// l'objectif (effet unique de la relique et lignes 218–221 compris) et
-// l'efficience — un tri après coup sur une AUTRE
-// stat peut manquer un build qu'un bonus de set inutile à la recherche aurait
-// porté.
+// Garantie : pour un build valide qui utilise une rune retirée, le build où
+// sa dominante la remplace reste valide, avec les mêmes sets complets et des
+// stats au moins égales. Un tri après coup sur n'importe quelle stat, ou un
+// filtre sur les sets, ne perd donc rien à la dominance ; la rétention, elle,
+// reste heuristique.
 export interface ContexteDominance {
-  // Sets hors combo dont une rune peut être remplacée par une rune d'un autre
-  // set de la liste sans changer aucune stat utile ni la validité du build.
+  // Sets hors combo jamais formables, dont une rune peut être remplacée par
+  // une rune d'un autre set de la liste sans changer les sets complets.
   interchangeables: ReadonlySet<string>;
-}
-
-/**
- * Les reliques que CETTE recherche peut équiper — celles dont la dominance
- * protège l'effet unique :
- * - relique fixe (`off`, `equipped`, contexte absent) : `SearchParams.relic`,
- *   la relique que le moteur applique ;
- * - mode `recherche` : tout `RelicContext.eligibles`, qu'aucune dominance de
- *   reliques ne réduit (elle n'est pas appelée en production) — un
- *   sur-ensemble sûr de celle que la résolution retiendra.
- */
-export function reliquesEquipables(relic: RelicDetail | undefined, relicContext: RelicContext | undefined): readonly RelicDetail[] {
-  if (relicContext?.mode === 'recherche') return relicContext.eligibles;
-  return relic ? [relic] : [];
-}
-
-/**
- * Les stats que lisent les lignes 218–221 des artéfacts que CETTE recherche
- * peut équiper — celles dont la dominance protège les bonus de set
- * : les lignes de la paire `artifacts`, TOUJOURS, unies au
- * champ `statsLignesArtefactsEquipables` (les autres pièces que la résolution
- * peut retenir en « Libre ») ; un sur-ensemble sûr.
- *
- * Seulement en « Dégâts réels », le seul score de recherche qui lit ces
- * lignes (`ajoutArtefactBrut`). `damageRelevantStats` ne change pas : la
- * rétention garde sa règle (les artéfacts récoltent les
- * stats du build, ils n'en font pas chercher d'autres).
- */
-export function statsLuesParLesLignes(
-  objective: Objective | undefined,
-  artifacts: ArtifactDetail[],
-  statsLignesArtefactsEquipables: readonly StatKey[] | undefined
-): ReadonlySet<StatKey> {
-  if (objective !== 'degats_reels') return new Set();
-  return new Set([...statsDesLignesBrutes(artifactDamageProfile(artifacts)), ...(statsLignesArtefactsEquipables ?? [])]);
 }
 
 // `runes` : le pool APRÈS statistique principale imposée et verrous — les
 // runes que la dominance compare, et les seules qui peuvent former un set.
-// `reliques` : OBLIGATOIRE (`reliquesEquipables`), pour que `tsc` signale
-// tout appelant qui n'en dirait rien — un étage de dominance calculé sans
-// elles diverge en silence de la production. `lignes` de même
-// (`statsLuesParLesLignes`).
-export function contexteDominance(
-  requirement: BuildRequirement,
-  runes: RuneDetail[],
-  objective: Objective | undefined,
-  objectiveStats: StatKey[] | undefined,
-  reliques: readonly RelicDetail[],
-  lignes: ReadonlySet<StatKey>
-): ContexteDominance {
+export function contexteDominance(requirement: BuildRequirement, runes: RuneDetail[]): ContexteDominance {
   const libres = Math.max(0, MAX_SET_PIECES - setsCost(requirement.sets));
   const demandes = new Set(requirement.sets);
   const joker = runes.some((r) => r.set === INTANGIBLE_SET) ? 1 : 0;
@@ -1854,33 +1890,13 @@ export function contexteDominance(
     if (!slots) emplacements.set(r.set, (slots = new Set()));
     slots.add(r.slot);
   }
-  const conditions = new Set<string>(
-    [...Object.entries(requirement.minStats), ...Object.entries(requirement.maxStats ?? {})]
-      .filter(([, v]) => v != null && v > 0)
-      .map(([k]) => k)
-  );
-  const toutesStats = objective === undefined || objective === 'efficience';
-  const objectif = new Set<string>(objectiveKeysOf(objective, objectiveStats));
-  // Aucune restriction par objectif : la seule règle est « une relique
-  // équipable dont l'effet unique chiffré dépend de cette stat ».
-  const exclusive = statsDeLEffetUnique(reliques);
-  const effetUtile = (set: string): boolean => {
-    const bonus = SET_STAT_BONUS[set];
-    if (bonus) return toutesStats || conditions.has(bonus.stat) || objectif.has(bonus.stat) || exclusive.has(bonus.stat) || lignes.has(bonus.stat);
-    if (!(set in STAT_DE_L_AURA)) return false;
-    const stat = STAT_DE_L_AURA[set as SetAura];
-    const enCondition = (stat === 'res' || stat === 'acc') && requirement.auraResPre?.compter === true && conditions.has(stat);
-    return toutesStats || enCondition || objectif.has(stat) || exclusive.has(stat) || lignes.has(stat);
-  };
+  // Sous « Interdire les broken sets », `sansSetsImpossibles` n'a laissé au
+  // pool que des sets formables : aucun n'est interchangeable.
   const interchangeables = new Set<string>();
   for (const [set, slots] of emplacements) {
     if (set === INTANGIBLE_SET || demandes.has(set)) continue;
-    const pieces = setPieces(set);
-    const formable = Math.min(slots.size + joker, libres) >= pieces;
-    const completReel = Math.min(slots.size, libres) >= pieces;
-    const protegeBonus = formable && effetUtile(set);
-    const protegeJoker = joker === 1 && completReel;
-    if (!protegeBonus && !protegeJoker) interchangeables.add(set);
+    const formable = Math.min(slots.size + joker, libres) >= setPieces(set);
+    if (!formable) interchangeables.add(set);
   }
   return { interchangeables };
 }
@@ -2383,6 +2399,51 @@ export function heapPush<T>(heap: ScoredEntry<T>[], entry: ScoredEntry<T>, cap: 
 // compter 1, quel que soit le nombre réel de candidats de ce set dans ce
 // slot. Même principe que `computeSlotMaxBounds` pour les stats, appliqué
 // aux comptes de sets.
+// Les sets dont les compartiments comptent les pièces : les sets demandés,
+// dans leur ordre, et, sous « Interdire les broken sets », TOUS les autres
+// sets présents dans le pool filtré (Intangible exceptée : elle se compte
+// en `jokers`), triés par clé. Sans cela, deux demi-builds aux runes hors
+// combo de sets différents tomberaient dans le même compartiment, et la
+// paire ne dirait pas si ces runes forment un set complet. Une clé ajoutée
+// n'exige aucune pièce (`requiredPieces` 0) : elle ne fait que séparer les
+// compartiments, pour que `satisfiesSets` juge la règle EXACTEMENT. À coût
+// complet, le pool ne garde que les sets demandés et l'Intangible
+// (`filterSlot`) : rien ne s'ajoute.
+export function clesDesCompartiments(requirement: BuildRequirement, filtered: readonly RuneDetail[][]): string[] {
+  const demandes = Array.from(new Set(requirement.sets));
+  if (!requirement.sansBroken) return demandes;
+  const autres = new Set<string>();
+  for (const list of filtered) {
+    for (const r of list) if (r.set !== INTANGIBLE_SET && !demandes.includes(r.set)) autres.add(r.set);
+  }
+  return [...demandes, ...[...autres].sort()];
+}
+
+// « Interdire les broken sets » : un demi-build est MORT quand aucune autre
+// moitié ne peut compléter ses sets entamés. Élagage SÛR (condition
+// nécessaire) : les pièces qui manquent (`(−n) mod pièces`, set par set)
+// tiennent dans les 3 emplacements de l'autre moitié plus le joker de
+// celle-ci, et ce que l'autre moitié ne peut pas fournir d'un set
+// (`otherHalfMaxSets`, emplacements qui en ont) ne dépasse pas le seul joker
+// du build (`jokerCredit`). Partagé par `buildBuckets` et la construction en
+// colonnes (constructionRapide.ts), au même point que `demiBuildMort` : un
+// demi-build mort n'entre dans aucun compartiment, comme aucune paire ne
+// l'aurait ouvert (`satisfiesSets`).
+export function moitieSansBrokenMorte(
+  counts: ArrayLike<number>, jokers: number, pieces: ArrayLike<number>, otherHalfMaxSets: readonly number[], jokerCredit: number
+): boolean {
+  let manque = 0;
+  let horsAutre = 0;
+  for (let k = 0; k < pieces.length; k++) {
+    const reste = counts[k] % pieces[k];
+    if (reste === 0) continue;
+    const m = pieces[k] - reste;
+    manque += m;
+    if (m > otherHalfMaxSets[k]) horsAutre += m - otherHalfMaxSets[k];
+  }
+  return manque > 3 + jokers || horsAutre > jokerCredit;
+}
+
 export function maxSetCountsForSlots(filtered: RuneDetail[][], slotIdxs: readonly number[], distinctKeys: string[]): number[] {
   return distinctKeys.map((key) => slotIdxs.reduce((n, i) => n + (filtered[i].some((r) => r.set === key) ? 1 : 0), 0));
 }
@@ -2559,6 +2620,11 @@ export interface BuildBucketsContext {
   bucketCap: number;
   jokerCredit: number;
   requiredPieces: number[];
+  // « Interdire les broken sets » (`BuildRequirement.sansBroken`) : la
+  // construction écarte les demi-builds morts (`moitieSansBrokenMorte`).
+  // OBLIGATOIRE, pour que `tsc` signale un chemin de construction qui
+  // l'oublierait et garderait des demi-builds que l'autre ne garde pas.
+  sansBroken: boolean;
   // ⚠️ Nécessaire à `retentionScore`/`combinedRetentionScore` (pondération
   // pct/flat, voir `weightedContribution`) — sans lui, ces deux
   // fonctions mélangeraient les deux échelles. Propagé à TOUS les chemins
@@ -2624,6 +2690,7 @@ export function* buildBuckets(
   combosOrderMode: 'potential' | 'relevance' | 'combined' | 'objective' = 'objective'
 ): Generator<BuildingProgress, Bucket[], void> {
   const { filtered, distinctKeys, constrainedKeys, retentionKeys, minEntries, bucketCap, jokerCredit, requiredPieces, base } = ctx;
+  const piecesSansBroken = ctx.sansBroken ? distinctKeys.map(setPieces) : null;
   const [i0, i1, i2] = slotIdxs;
   // Diagnostic (voir `SearchParams.traceur`) : la moitié traceuse, repérée
   // par ses INDICES dans les trois pools filtrés — un entier à comparer par
@@ -2814,6 +2881,7 @@ export function* buildBuckets(
             break;
           }
         }
+        if (!demiBuildMort && piecesSansBroken) demiBuildMort = moitieSansBrokenMorte(counts, jokers, piecesSansBroken, otherHalfMaxSets, jokerCredit);
         if (demiBuildMort) {
           if (tr012 && traceMoitie) traceMoitie.coupee = 'demiBuildMort';
           continue;
@@ -3021,6 +3089,11 @@ export function satisfiesSets(
   distinctKeys: string[],
   requirement: BuildRequirement
 ): boolean {
+  // « Interdire les broken sets » : EXACT ici, pas optimiste — sous ce
+  // réglage, `distinctKeys` compte TOUS les sets du pool filtré
+  // (`clesDesCompartiments`), donc les comptes des deux compartiments
+  // décrivent entièrement les sets des six runes.
+  if (requirement.sansBroken && !sansPieceBroken(distinctKeys, (i) => countsA[i] + countsB[i], jokersA + jokersB)) return false;
   if (requirement.sets.length === 0) return true;
   const synthetic: string[] = [];
   for (let i = 0; i < distinctKeys.length; i++) {
@@ -3182,7 +3255,32 @@ export function mainStatFilteredBySlot(pool: RuneDetail[], requirement: BuildReq
     if (allowed && allowed.length > 0 && !allowed.includes(r.main.code)) continue;
     bySlot[r.slot - 1].push(r);
   }
-  return bySlot;
+  return requirement.sansBroken ? sansSetsImpossibles(bySlot, requirement) : bySlot;
+}
+
+// « Interdire les broken sets » : réduction de pool SÛRE, au même point
+// amont que le verrou (tous les chemins la voient). Une rune ne peut entrer
+// dans un build sans pièce broken que si son set peut s'y compléter : une
+// rune sans set n'a jamais d'activation ; un set hors combo de `p` pièces
+// demande `p` emplacements libres (6 − coût du combo) et des runes de ce set
+// sur `p` emplacements distincts, l'Intangible pouvant en tenir un. Un set
+// demandé et l'Intangible restent toujours : la règle exacte se juge à
+// l'appariement (`satisfiesSets`).
+function sansSetsImpossibles(bySlot: RuneDetail[][], requirement: BuildRequirement): RuneDetail[][] {
+  const libres = Math.max(0, MAX_SET_PIECES - setsCost(requirement.sets));
+  const demandes = new Set(requirement.sets);
+  const joker = bySlot.some((list) => list.some((r) => r.set === INTANGIBLE_SET)) ? 1 : 0;
+  const emplacements = new Map<string, number>();
+  for (const list of bySlot) {
+    for (const set of new Set(list.map((r) => r.set))) emplacements.set(set, (emplacements.get(set) ?? 0) + 1);
+  }
+  const possible = (set: string): boolean => {
+    if (!set) return false;
+    if (set === INTANGIBLE_SET || demandes.has(set)) return true;
+    const pieces = setPieces(set);
+    return pieces <= libres && (emplacements.get(set) ?? 0) + joker >= pieces;
+  };
+  return bySlot.map((list) => list.filter((r) => possible(r.set)));
 }
 
 // Pool par slot, après la contrainte de statistique principale PUIS le
@@ -3605,24 +3703,15 @@ export function poolMinSlotSafe(
   relic: RelicDetail | undefined,
   pool: RuneDetail[],
   requirement: BuildRequirement,
-  // L'objectif de la recherche : la dominance protège les bonus de set
-  // utiles à ses stats (`contexteDominance`) — le même que `prepareSearch`,
-  // sinon le diagnostic élaguerait autrement que la recherche.
-  objective: Objective | undefined,
-  objectiveStats: StatKey[] | undefined,
   artifactBounds?: SearchParams['artifactBounds'],
   // Même borne relique que la recherche — les trois consommateurs
   // reçoivent le même contexte, sinon le diagnostic prouverait une
   // impossibilité sur une borne plus étroite que celle qui a élagué.
-  relicContext?: RelicContext,
-  // Même protection des lignes 218–221 que la recherche ;
-  // absent, celles de `artifacts` seules — juste pour une paire figée.
-  statsLignesArtefactsEquipables?: StatKey[]
+  relicContext?: RelicContext
 ): number {
   const ctx = deriveMinMaxContext(base, artifacts, relic, requirement, pool, artifactBounds, relicContext);
   let bySlot = mainStatFilteredBySlot(pool, requirement);
-  const dominance = contexteDominance(requirement, bySlot.flat(), objective, objectiveStats, reliquesEquipables(relic, relicContext),
-    statsLuesParLesLignes(objective, artifacts, statsLignesArtefactsEquipables));
+  const dominance = contexteDominance(requirement, bySlot.flat());
   bySlot = bySlot.map((list) => pruneDominated(list, ctx.maxKeys, dominance));
   bySlot = eliminateInfeasible(
     bySlot,
@@ -3646,7 +3735,7 @@ export function rankBlockingConditions(params: SearchParams): BlockingConditions
   if (ctx.minEntries.length === 0 && ctx.maxEntries.length === 0) return { baselineMinSlot: 0, impacts: [] };
 
   function poolMinSlot(req: BuildRequirement): number {
-    return poolMinSlotSafe(base, artifacts, relic, pool, req, params.objective, params.objectiveStats, params.artifactBounds, params.relicContext, params.statsLignesArtefactsEquipables);
+    return poolMinSlotSafe(base, artifacts, relic, pool, req, params.artifactBounds, params.relicContext);
   }
 
   // Borne pour la recherche côté MAXIMUM : le plus grand total qu'un pool
@@ -3832,6 +3921,8 @@ export interface PreparedSearch {
   relicContext?: RelicContext;
   requirement: BuildRequirement;
   metric: OptimMetric;
+  // Le plafond de candidats qui arrête l'appariement : l'infini quand le
+  // consommateur garde les meilleurs au-delà (`SearchParams.auDelaDuPlafond`).
   maxCollected: number;
   maxMs: number;
   startedAt: number;
@@ -3867,6 +3958,9 @@ export interface PreparedSearch {
   filtered: RuneDetail[][];
   requiredPieces: number[];
   jokerCredit: number;
+  // `requirement.sansBroken` à plat, pour les contextes de construction
+  // (`BuildBucketsContext`), qui ne portent pas l'exigence.
+  sansBroken: boolean;
   maxSetsForA: number[];
   maxSetsForB: number[];
   bucketCap: number;
@@ -3874,6 +3968,14 @@ export interface PreparedSearch {
   // rétention s'ajoute à la sienne (préréglages emboîtés : `construireMoitie`,
   // retentionEmboitee.ts). Vide pour Bas ou en deçà.
   cransEmboites: CranEmboite[];
+  // Le nombre de runes de chaque emplacement que les élagages sûrs laissent
+  // (principale imposée, dominance, faisabilité, `filtreSurDuCombo`), avant
+  // le pré-filtrage heuristique.
+  poolsSurs: number[];
+  // Vrai si le pré-filtrage heuristique (`filterSlot`) n'a écarté aucune rune :
+  // chaque emplacement garde ses `poolsSurs`. Une moitié de
+  // `SearchResult.sansHeuristique`, l'autre étant la rétention.
+  preFiltrageComplet: boolean;
 }
 
 /**
@@ -3931,7 +4033,7 @@ function cransEmboitesDe(
     crans.push({
       slotFilterCap: preset.cap,
       indices,
-      bucketCap: bucketCapFor(preset.cap),
+      bucketCap: bucketCapFor(preset.cap, requirement.sansBroken === true),
       jokerCredit: anyJokerAvailable(pool) ? 1 : 0,
       maxSetsForA: maxSetCountsForSlots(pool, [3, 4, 5], distinctKeys),
       maxSetsForB: maxSetCountsForSlots(pool, [0, 1, 2], distinctKeys),
@@ -3995,7 +4097,8 @@ export function prepareSearch(
   // Pool de reliques vide en mode recherche : refus nommé, AVANT toute
   // construction. Voir `RechercheRefusee`.
   if (relicContext?.mode === 'recherche' && relicContext.vide) throw new RechercheRefusee(relicContext.vide);
-  const maxCollected = params.maxCollected ?? MAX_COLLECTED;
+  // Au-delà du plafond, seuls le temps, l'arrêt et l'épuisement arrêtent l'appariement.
+  const maxCollected = params.auDelaDuPlafond ? Infinity : params.maxCollected ?? MAX_COLLECTED;
   const maxMs = params.maxMs ?? DEFAULT_MAX_MS;
   const slotCap = params.slotFilterCap ?? MAX_PER_SLOT_MATCH;
   const startedAt = Date.now();
@@ -4021,8 +4124,6 @@ export function prepareSearch(
   // (« Efficience ») — voir objectiveRetentionScore, qui retombe alors sur
   // relevanceScore.
   const objectiveKeys: StatKey[] = objectiveKeysOf(params.objective, params.objectiveStats);
-
-  const distinctKeys = Array.from(new Set(requirement.sets));
 
   // ⚠️ Contrainte de statistique principale (slots 2/4/6 seulement), PUIS
   // deux élagages SÛRS (jamais un faux rejet — voir leurs en-têtes plus haut
@@ -4061,8 +4162,7 @@ export function prepareSearch(
   let bySlot = mainStatFilteredBySlot(pool, requirement);
   onStage?.('mainstat', bySlot);
   tracerEtage('mainstat', bySlot);
-  const dominance = contexteDominance(requirement, bySlot.flat(), params.objective, params.objectiveStats, reliquesEquipables(relic, relicContext),
-    statsLuesParLesLignes(params.objective, params.artifacts, params.statsLignesArtefactsEquipables));
+  const dominance = contexteDominance(requirement, bySlot.flat());
   bySlot = bySlot.map((list) => pruneDominated(list, maxKeys, dominance));
   onStage?.('dominance', bySlot);
   tracerEtage('dominance', bySlot);
@@ -4070,6 +4170,9 @@ export function prepareSearch(
   onStage?.('feasibility', bySlot);
   tracerEtage('feasibility', bySlot);
   const filtered = bySlot.map((list) => filterSlot(list, requirement, base, slotCap, slotCap, params.objective, params.objectiveStats));
+  // `filterSlot` garde un sous-ensemble de `filtreSurDuCombo` : même taille, mêmes runes.
+  const poolsSurs = bySlot.map((list) => filtreSurDuCombo(list, requirement).length);
+  const preFiltrageComplet = filtered.every((list, i) => list.length === poolsSurs[i]);
   onStage?.('filterslot', filtered);
   tracerEtage('filterslot', filtered);
   if (traceur) {
@@ -4085,6 +4188,7 @@ export function prepareSearch(
     return null;
   }
 
+  const distinctKeys = clesDesCompartiments(requirement, filtered);
   // ⚠️ Nombre RÉEL de pièces exigées par set demandé (pas simplement
   // `setPieces(key)` : `requirement.sets` peut répéter une clé — ex.
   // `['fight','fight']` = 2× Fight = 4 pièces au total, pas 2).
@@ -4092,8 +4196,12 @@ export function prepareSearch(
   const jokerCredit = anyJokerAvailable(filtered) ? 1 : 0;
   const maxSetsForA = maxSetCountsForSlots(filtered, [3, 4, 5], distinctKeys);
   const maxSetsForB = maxSetCountsForSlots(filtered, [0, 1, 2], distinctKeys);
-  const bucketCap = params.bucketCap ?? bucketCapFor(slotCap);
-  const cransEmboites = cransEmboitesDe(bySlot, filtered, slotCap, requirement, base, params.objective, params.objectiveStats, distinctKeys);
+  const bucketCap = params.bucketCap ?? bucketCapFor(slotCap, requirement.sansBroken === true);
+  // Rétention sans limite (palier « toutes les runes » d'« Exhaustif ») : elle
+  // garde déjà tout ce qu'un préréglage plus étroit retiendrait, l'union
+  // n'ajouterait rien.
+  const cransEmboites = bucketCap === Infinity ? []
+    : cransEmboitesDe(bySlot, filtered, slotCap, requirement, base, params.objective, params.objectiveStats, distinctKeys);
 
   return {
     base, artifacts, relic, relicContext, requirement, metric,
@@ -4101,7 +4209,7 @@ export function prepareSearch(
     minEntries, maxEntries, constrainedKeys, retentionKeys, objectiveKeys, distinctKeys,
     guaranteed, guaranteedMin, artFlatMax, artFlatMin, artPossibles, artFlatFige, relPctMax, relPctMin, relicRelache, reliquesRepresentatives, totalOf,
     traceur,
-    filtered, requiredPieces, jokerCredit, maxSetsForA, maxSetsForB, bucketCap, cransEmboites,
+    filtered, requiredPieces, jokerCredit, sansBroken: requirement.sansBroken === true, maxSetsForA, maxSetsForB, bucketCap, cransEmboites, poolsSurs, preFiltrageComplet,
   };
 }
 

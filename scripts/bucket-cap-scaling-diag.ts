@@ -62,7 +62,7 @@
 //     demi-builds aux QUATRE préréglages du cas Vitesse (3/5, 3/5, 3/5, 4/5).
 // Le cas « Dégâts » reste conforme (3/3 dès `moyen`). Le moteur a bougé
 // depuis la calibration (rétention par tranches, `filterSlot` top-K par tas,
-// élagage `hasFreeSlots`, défaut `combosOrderMode`) et les 5 demi-builds de
+// élagage `filtreSurDuCombo`, défaut `combosOrderMode`) et les 5 demi-builds de
 // référence ont été relevés AVANT. ⚠️ Ils ne sont donc PLUS une vérité
 // terrain : les recalibrer est un chantier à part, pas un préalable à ce
 // constat — une grandeur périmée est un résultat écrit, pas un travail

@@ -16,6 +16,7 @@ import {
   etatsReserve,
   planEnReserve,
   planFaisable,
+  plafondsDeLaReserve,
   GRADE_SCENARIO,
   GRADES_RESERVE,
   reserveDesGrades,
@@ -725,4 +726,79 @@ export function testReserveDesGrades() {
   const sacHero = [ligne({ grade: 4 })];
   ok(juger(tous, sacHero, 'legend').faisable, 'les deux cochés, trié en légendaire : la meule héroïque compte');
   ok(!juger(new Set([5]), sacHero, 'legend').faisable, '« Légendaire » seul : la meule héroïque n’est plus dans le sac');
+}
+
+// « Gain calculé avec ma réserve » : le potentiel, le gain et le plan calculés avec ce
+// que le sac contient maintenant, et non plus au max du grade. Le calcul reste
+// celui de `best` ; seules ses tables sont bornées au sac (`plafondsDeLaReserve`).
+export function testGainAvecReserve() {
+  titre('« Gain calculé avec ma réserve » : le calcul borné au sac');
+  // VIT et ATQ% meulables, sans meule ; Tx et Dgts critiques ne se meulent pas.
+  const rune: RuneDetail = {
+    id: 34,
+    slot: 2,
+    set: 'violent',
+    rank: 6,
+    rarity: 5,
+    level: 15,
+    main: { code: 8, value: 42 },
+    subs: [
+      { code: 8, value: 5, grind: 0 },
+      { code: 4, value: 6, grind: 0 },
+      { code: 9, value: 7 },
+      { code: 10, value: 8 },
+    ],
+  };
+  const meule = (stat: number, grade: number, l: Partial<CraftLine> = {}) => ({ kind: 'grind' as const, stat, grade, ...l });
+  const gemme = (stat: number, grade: number) => ({ kind: 'gem' as const, stat, grade });
+  const borne = (r: RuneDetail, lignes: Partial<CraftLine>[], withGem = false, regem = false) => {
+    const plafonds = plafondsDeLaReserve(r, stock(lignes));
+    return {
+      plafonds,
+      pot: runePotential(r, withGem, 'eff', true, regem, !regem, plafonds),
+      plan: (s: 'hero' | 'legend') => runePlan(r, s, withGem, 'eff', true, regem, !regem, undefined, plafonds),
+    };
+  };
+  const sansLimite = runePotential(rune, false, 'eff', true);
+
+  // Seule la meule VIT légendaire : la VIT monte de +5, l'ATQ% ne bouge pas.
+  const vit = borne(rune, [meule(8, 5)]);
+  egal(vit.plafonds.legend.meule, { 8: 5 }, 'plafonds légendaires : la seule meule en réserve, à son max');
+  egal(vit.plafonds.hero.meule, { 8: 4 }, 'plafonds héroïques : la légendaire sert, au max héroïque (grade ≥ scénario)');
+  egal(vit.plan('legend').subs.map((s) => s.grind), [5, 0, 0, 0], 'le plan ne meule que la VIT');
+  ok(vit.pot.legendGain > 0 && vit.pot.legendGain < sansLimite.legendGain, 'le gain est réel, et plus petit que le gain sans limite');
+  egal(vit.pot.legendEff, vit.plan('legend').targetEff, 'la tuile et le plan chiffrent la même chose');
+
+  // Meule héroïque seulement, plan légendaire : elle compte, à sa valeur héroïque.
+  egal(borne(rune, [meule(8, 4)]).plan('legend').subs[0].grind, 4, 'plan légendaire, meule héroïque : +4, pas +5');
+
+  // Sac complet : le même chiffre que sans limite.
+  const tout = borne(rune, [meule(8, 5), meule(4, 5)]);
+  egal(tout.pot.legendEff, sansLimite.legendEff, 'tout en réserve : le potentiel sans limite');
+  egal(tout.pot.heroEff, sansLimite.heroEff, '… en héroïque aussi');
+
+  // Sac vide, ou consommables d'un autre set : aucun gain.
+  egal(borne(rune, []).pot.legendGain, 0, 'sac vide : aucun gain');
+  egal(borne(rune, [meule(8, 5, { setKey: 'swift' })]).pot.legendGain, 0, 'meule d’un autre set : aucun gain');
+  ok(borne(rune, [meule(8, 5, { setKey: null })]).pot.legendGain > 0, 'meule immémoriale : elle sert sur tous les sets');
+  egal(borne({ ...rune, rank: 16 }, [meule(8, 5)]).pot.legendGain, 0, 'rune antique : la meule normale ne s’y pose pas');
+
+  // Jamais à la baisse : une VIT déjà meulée +5, une meule héroïque (+4) en réserve.
+  const meulee: RuneDetail = { ...rune, subs: rune.subs.map((s) => (s.code === 8 ? { ...s, value: 10, grind: 5 } : s)) };
+  const sansPerte = borne(meulee, [meule(8, 4)]);
+  egal(sansPerte.pot.legendGain, 0, 'meule héroïque sur une VIT à +5 : aucun gain, jamais négatif');
+  egal(sansPerte.plan('legend').subs[0].grind, 5, 'le plan garde la meule légendaire posée');
+
+  // La gemme : seule une gemme en réserve est posée, à la valeur de son grade.
+  const vierge: RuneDetail = { ...rune, subs: [{ code: 9, value: 6 }, { code: 11, value: 7 }, { code: 12, value: 8 }, { code: 10, value: 5 }] };
+  const def = borne(vierge, [gemme(6, 5)], true, true);
+  egal(def.pot.legendGem, 6, 'regemme libre, seule la DEF% en réserve : c’est elle qui est posée');
+  const ligneDef = def.plan('legend').subs.find((s) => s.isGem)!;
+  ok(ligneDef.base === 13 && ligneDef.grind === 0, 'gemme légendaire à 13, sans meule DEF% en réserve : rien derrière');
+  const defHero = borne(vierge, [gemme(6, 4), meule(6, 5)], true, true).plan('legend').subs.find((s) => s.isGem)!;
+  ok(defHero.base === 11 && defHero.grind === 10, 'gemme héroïque (11) puis la meule légendaire en réserve (+10)');
+  egal(borne(vierge, [], true, true).pot.legendGem, null, 'aucune gemme en réserve : aucune gemme posée');
+
+  // Le filtre suit : un plan borné au sac est faisable dès qu'il apporte quelque chose.
+  ok(planFaisable(vit.plan('legend'), rune, stock([meule(8, 5)]), 'eff'), 'le plan borné est faisable avec ce sac');
 }

@@ -33,29 +33,6 @@ et celles des tests, du harnais et des scripts de mesure :
   La variante elle-même est écartée
   ([03-developpeur/optimizer/moteur/elagages.md § Variantes écartées ou gardées en réserve](../03-developpeur/optimizer/moteur/elagages.md#variantes-écartées-ou-gardées-en-réserve)).
 
-### Dominance « avec marge » entre sets différents
-
-- **Constat** : deux runes de sets différents ne se comparent que si les
-  deux sets sont interchangeables (`isSetComparable`,
-  [03-developpeur/optimizer/moteur/elagages.md § Élagages sûrs](../03-developpeur/optimizer/moteur/elagages.md#élagages-sûrs)). Une rune d'un
-  set protégé n'est donc jamais éliminée par une rune d'un autre set, même
-  meilleure sur chaque stat d'une marge supérieure au bonus du set. La
-  prudence coûte de la vitesse (plus de runes survivent), jamais le
-  résultat.
-- **Idée** : B élimine A, dont le set S est protégé, si B égale ou dépasse A
-  partout et dépasse A d'au moins le bonus de S sur la stat de ce bonus.
-- **Bloque** : les pièges à traiter avant tout code — l'Intangible ne
-  complète un set que s'il est le seul incomplet, et retirer une pièce peut
-  changer le set qu'elle complète ; une marge par set dans la bonne unité
-  (Energy et Guard, 15 % de la stat de base ; Fatal, 35 % d'ATQ sur une
-  seule rune ; Swift, 25 % de la VIT de base contre une VIT de rune en
-  points ; Blade, 12 de Taux Crit ; auras, 8 % de la base et points de RES
-  ou de PRE) ; une rune B qui ajoute un set incomplet ; les sets demandés,
-  jamais comparés. Gain incertain : « meilleure partout, plus une marge »
-  est rare sur un vrai inventaire. Avant de l'ouvrir : un oracle exhaustif
-  noté par la note de production (skill `algo-verify`) et une mesure du
-  gain sur des comptes réels (skill `optimizer-perf-testing`).
-
 ### Borne des sets comptée par emplacement distinct
 
 - **Constat** : `additionalSetActivationHeadroom` et `auraResPreHeadroom`
@@ -75,7 +52,7 @@ et celles des tests, du harnais et des scripts de mesure :
 
 - **Constat** : quand le combo demandé coûte les six emplacements,
   `filterSlot` écarte toute rune qui n'est ni d'un set demandé ni une
-  Intangible (`hasFreeSlots`, `src/lib/runeBuildOptim.ts`) : un élagage
+  Intangible (`filtreSurDuCombo`, `src/lib/runeBuildOptim.ts`) : un élagage
   sûr, mais au dernier étage de `prepareSearch`, après
   `mainStatFilteredBySlot`, `pruneDominated` et `eliminateInfeasible`.
   `pruneDominated` compare chaque paire de runes d'un emplacement, et y
@@ -167,17 +144,21 @@ et celles des tests, du harnais et des scripts de mesure :
   de lever le caractère heuristique du pré-filtrage, un chantier bien plus
   large.
 
-### Ce que garde une recherche arrêtée par le plafond de candidats
+### Seuil de la sélection remonté à l'appariement
 
-- **Constat** : `MAX_COLLECTED` atteint, la recherche s'arrête, et les
-  candidats gardés sont les premiers collectés dans l'ordre d'exploration
-  (compartiments par potentiel, `combosOrderMode`), pas forcément les meilleurs
-  ([02-app/optimizer/limites-connues.md § Recherche des runes — le meilleur trouvé, pas l'optimum prouvé](../02-app/optimizer/limites-connues.md#recherche-des-runes--le-meilleur-trouvé-pas-loptimum-prouvé)).
-  Le joueur ne lit que le haut de ce classement.
-- **Idée** : un ordre de collecte qui fasse arriver les meilleurs d'abord :
-  une piste de pertinence, pas de vitesse.
-- **Bloque** : jamais explorée. Se juge sur la qualité sous saturation,
-  jamais sur les comptes ([03-developpeur/optimizer/moteur/artefacts.md § Mesurer un changement des bornes](../03-developpeur/optimizer/moteur/artefacts.md#mesurer-un-changement-des-bornes)).
+- **Constat** : au-delà du plafond, l'écran et le CLI ne gardent que les
+  meilleurs builds selon l'objectif lancé (`SelectionDesMeilleurs`,
+  [03-developpeur/optimizer/moteur/pipeline.md § Au-delà du plafond, les meilleurs selon l'objectif](../03-developpeur/optimizer/moteur/pipeline.md#au-delà-du-plafond-les-meilleurs-selon-lobjectif)),
+  mais l'appariement valide et transmet encore chaque build trouvé, même
+  ceux que le seuil de la sélection écartera ; une recherche qui dépasse le
+  plafond dure jusqu'à l'épuisement.
+- **Idée** : renvoyer le seuil aux Workers d'appariement, pour écarter un
+  build avant sa transmission, puis sauter les paires de compartiments dont
+  la meilleure note possible reste sous le seuil.
+- **Bloque** : la note de base de « Dégâts réels » demande le contexte de
+  dégâts dans chaque Worker d'appariement, et une borne de note par paire
+  n'existe pas (piste du *Branch & Bound* ci-dessus). À mesurer d'abord :
+  la part du temps passée à valider et transmettre des builds sous le seuil.
 
 ### Calcul sur GPU, en flottants 64 bits, dans l'application de bureau
 
@@ -198,7 +179,7 @@ de bureau seulement.
 - **Bloque** : aucun besoin prouvé ; le calcul 64 bits sur GPU n'est pas
   garanti par WebGPU (extension optionnelle selon le matériel, à vérifier)
   et un module natif est écarté pour garder un seul code
-  ([04-decisions/adr/trois-plateformes-un-seul-code.md](../04-decisions/adr/trois-plateformes-un-seul-code.md)) ;
+  ([04-decisions/adr/un-seul-code-pour-toutes-les-plateformes.md](../04-decisions/adr/un-seul-code-pour-toutes-les-plateformes.md)) ;
   toute la vérification serait à refaire contre le calcul CPU.
 
 ### Appariement sur GPU
@@ -460,9 +441,8 @@ Les pistes du calcul des dégâts réels sont dans [pistes-degats-reels.md](pist
 ### Diagnostics de l'écran avec les paramètres de la recherche
 
 - **Constat** : l'écran appelle `diagnoseFeasibility` et
-  `rankBlockingConditions` sans `relicContext`, sans objectif et sans
-  `statsLignesArtefactsEquipables` : en mode relique « recherche », la
-  preuve d'impossibilité porte sur la relique portée
+  `rankBlockingConditions` sans `relicContext` : en mode relique
+  « recherche », la preuve d'impossibilité porte sur la relique portée
   ([03-developpeur/optimizer/moteur/diagnostics.md § Paramètres reçus par les diagnostics de l'écran](../03-developpeur/optimizer/moteur/diagnostics.md#paramètres-reçus-par-les-diagnostics-de-lécran)).
   Le harnais leur passe les paramètres complets.
 - **Idée** : leur passer les `SearchParams` de la recherche, comme le

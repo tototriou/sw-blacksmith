@@ -26,6 +26,7 @@ listant les noms disponibles, jamais en ne testant rien.
 | Rendu | [rendu/](rendu/) | un composant affiché avec `react-dom/server` : présence d'un bouton, d'un libellé, d'un état désactivé — le sens, jamais la forme ([rendu/outils-rendu.tsx](rendu/outils-rendu.tsx)) |
 | Outillage | hooks, renvois | les garde-fous du dépôt, dans des dépôts jetables |
 | Bureau | `bureau-*.test.ts` | les modules purs de l'application de bureau |
+| Android | `mobile.test.ts`, [rendu/mobile-textes.test.tsx](rendu/mobile-textes.test.tsx) | le pont de l'application Android côté page, et le projet `mobile/android` lu comme du texte (identité, permission, sauvegarde, icône) ; rien n'y tourne sur un téléphone |
 
 **Ce qui ne l'est pas** : un rendu serveur n'exécute ni effet ni
 gestionnaire d'évènement. Ce qui se passe *après* un clic ne se vérifie
@@ -172,6 +173,12 @@ déplacement rend l'état non atteint.
 | `guidage-set` | Options, puis Rechercher sans set : Critères et message d'erreur visibles |
 | `onglet-resultats` | Quatre onglets : Options, puis l'onglet Résultats, avec l'objectif et Rechercher |
 | `set-flottant` | Liste remplie, ouverture du coffre compact à la taille où il existe (1536 × 730) |
+| `reglages-avances-bureau` | Réglages avancés ouverts dans l'application de bureau : le cran « Exhaustif » en plus |
+
+Un état `appBureau` mesure l'écran tel que l'application de bureau le
+montre : la page reçoit avant son chargement un pont de bureau simulé
+(`PONT_BUREAU_SIMULE`, [banc/run.mjs](banc/run.mjs) : Windows, sans processus
+principal), qui lui donne sa barre de fenêtre et ce qu'elle seule propose.
 
 Les états de départ, de réglages avancés et de modale « Dégâts réels »
 restent exercés aux deux formats. Le téléphone garde « Gérer mes listes »

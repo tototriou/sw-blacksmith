@@ -1,5 +1,6 @@
 import Segmented from '../../../ui/Segmented';
-import { SLOT_FILTER_PRESETS, type SlotFilterPresetKey } from '../../../lib/runeBuildOptim';
+import { profondeurPermise, profondeursOffertes, type ProfondeurRecherche } from '../../../lib/profondeurExhaustive';
+import { estBureau } from '../../../lib/bureau';
 import { formatBig } from '../../../lib/formatBig';
 import HelpPopover from '../../HelpPopover';
 import { Interrupteur } from '../../../ui';
@@ -9,8 +10,8 @@ import { useTraduction } from '../../../hooks/useLangue';
 import type { GradeMeules, SimulationMeules, SimulationRunes } from '../../../lib/runesMaxees';
 
 export interface ReglagesAvancesContenuProps {
-  slotFilterPreset: SlotFilterPresetKey;
-  handleSlotFilterPresetChange: (preset: SlotFilterPresetKey) => void;
+  slotFilterPreset: ProfondeurRecherche;
+  handleSlotFilterPresetChange: (preset: ProfondeurRecherche) => void;
   dansPanneau: boolean;
   estimate: { perSlot: number[]; product: number; } | null;
   diagnoseBlockingEnabled: boolean;
@@ -20,6 +21,8 @@ export interface ReglagesAvancesContenuProps {
   setVerifierToutesLesCombinaisons: Dispatch<SetStateAction<boolean>>;
   simulationRunes: SimulationRunes;
   setSimulationRunes: Dispatch<SetStateAction<SimulationRunes>>;
+  interdireBroken: boolean;
+  setInterdireBroken: Dispatch<SetStateAction<boolean>>;
   interrupteurResPrePanneauRef: RefObject<HTMLDivElement>;
   interrupteurResPreBureauRef: RefObject<HTMLDivElement>;
   attentionResPre: number | null;
@@ -118,7 +121,7 @@ function LigneMeules({ bureau, antiques, valeur, onChange }: {
   );
 }
 
-export default function ReglagesAvancesContenu({ slotFilterPreset, handleSlotFilterPresetChange, dansPanneau, estimate, diagnoseBlockingEnabled, setDiagnoseBlockingEnabled, optimiserArtefacts, verifierToutesLesCombinaisons, setVerifierToutesLesCombinaisons, simulationRunes, setSimulationRunes, interrupteurResPrePanneauRef, interrupteurResPreBureauRef, attentionResPre, compterAurasResPre, setCompterAurasResPre, bureau = false }: ReglagesAvancesContenuProps) {
+export default function ReglagesAvancesContenu({ slotFilterPreset, handleSlotFilterPresetChange, dansPanneau, estimate, diagnoseBlockingEnabled, setDiagnoseBlockingEnabled, optimiserArtefacts, verifierToutesLesCombinaisons, setVerifierToutesLesCombinaisons, simulationRunes, setSimulationRunes, interdireBroken, setInterdireBroken, interrupteurResPrePanneauRef, interrupteurResPreBureauRef, attentionResPre, compterAurasResPre, setCompterAurasResPre, bureau = false }: ReglagesAvancesContenuProps) {
   // ⚠️ **Au bureau, deux sections sans boîte**, empilées sous un trait fin
   // (`SECTIONS`, bureau/panneau.ts) : la colonne « Aura, exclusion, avancés »
   // est un panneau, et une boîte de plus y ferait la mosaïque que le trait
@@ -127,6 +130,11 @@ export default function ReglagesAvancesContenu({ slotFilterPreset, handleSlotFil
   const o = useTraduction().optimizer;
   const r = o.avances;
   const boite = bureau ? '' : 'rounded-lg border border-border-soft bg-panel2 px-2 py-1.5';
+  // « Exhaustif » : dans l'application de bureau seulement, aux deux formats de
+  // sa fenêtre ; ailleurs, une valeur « Exhaustif » reçue se montre en Moyen, ce que
+  // la recherche fait (`profondeurPermise`).
+  const appBureau = estBureau();
+  const profondeur = profondeurPermise(slotFilterPreset, appBureau);
   return (
     <div className={bureau ? SECTIONS : 'grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-3'}>
     {/* ⚠️ Mêmes classes de boîte que les trois groupes d'« État de mon
@@ -139,8 +147,9 @@ export default function ReglagesAvancesContenu({ slotFilterPreset, handleSlotFil
       <p className="text-[11.5px] text-ink-dim mb-1">{r.profondeur}</p>
       <div className="flex flex-wrap items-center gap-2">
         <Segmented
-          options={SLOT_FILTER_PRESETS.map((p) => ({ key: p.key, label: o.prereglages[p.key].libelle, hint: o.prereglages[p.key].aide }))}
-          value={slotFilterPreset}
+          // « Exhaustif » après Extrême, d'où il part (src/lib/profondeurExhaustive.ts).
+          options={profondeursOffertes(appBureau).map((k) => ({ key: k, label: o.prereglages[k].libelle, hint: o.prereglages[k].aide }))}
+          value={profondeur}
           onChange={handleSlotFilterPresetChange}
           // Dans le panneau « Options » : pleine largeur, comme les autres
           // contrôles du tiroir. En ligne au bureau : serré à son contenu.
@@ -155,7 +164,7 @@ export default function ReglagesAvancesContenu({ slotFilterPreset, handleSlotFil
         )}
       </div>
       <p className="mt-1 text-micro text-warn max-w-[280px]">
-        ⚠️ {o.prereglages[slotFilterPreset].aide}
+        ⚠️ {o.prereglages[profondeur].aide}
       </p>
     </div>
 
@@ -206,6 +215,35 @@ export default function ReglagesAvancesContenu({ slotFilterPreset, handleSlotFil
         valeur={simulationRunes.meulesAntiques}
         onChange={(meulesAntiques) => setSimulationRunes((s) => ({ ...s, meulesAntiques }))}
       />
+
+      {/* « Interdire les broken sets » : désactivé par défaut, lu au clic
+          sur « Rechercher » (`avecInterdictionBroken`). Rendu sans
+          condition, sous les simulations : comme elles, il change ce que la
+          recherche peut proposer. */}
+      <div className="flex items-center justify-between gap-2 py-3">
+        <LibelleEtAide
+          bureau={bureau}
+          libelle={r.sansBroken}
+          interrupteur={
+            <Interrupteur
+              actif={interdireBroken}
+              onChange={setInterdireBroken}
+              aria-label={r.sansBroken}
+            />
+          }
+          aide={
+          <HelpPopover title={r.sansBroken}>
+            {r.sansBrokenAide.debut}<b className="text-ink">{r.sansBrokenAide.complet}</b>{r.sansBrokenAide.fin}
+            <br />
+            <br />
+            {r.sansBrokenAide.exemples}
+            <br />
+            <br />
+            {r.sansBrokenAide.intangible}
+          </HelpPopover>
+          }
+        />
+      </div>
 
       <div className="flex items-center justify-between gap-2 py-3">
         <LibelleEtAide

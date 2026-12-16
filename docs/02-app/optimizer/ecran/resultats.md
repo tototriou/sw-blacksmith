@@ -552,7 +552,7 @@ formats). Les libellés et unités viennent de `filtresAffichage.ts` ;
 
 Au bureau, les deux formes au choix (décision de l'utilisateur), par le
 réglage **« Résultats de l'Optimizer » : `Cartes` / `Tableau`, dans les
-Paramètres** ([compte-et-parametres.md](../../transverse/feat-navigation/compte-et-parametres.md)),
+Paramètres › Général** ([compte-et-parametres.md](../../transverse/feat-navigation/compte-et-parametres.md)),
 mémorisé comme un réglage : `useFormeResultats`, clé
 `swblacksmith-optimizer-resultats-forme-v1`, écrite même sans l'accord de
 conservation (persistance.md, « Un seul interrupteur »). **Le téléphone
@@ -601,8 +601,8 @@ toujours, superposés, l'absent invisible (`VISIBLE_AVEC_LE_TABLEAU`,
   les bornes, dernière rangée de l'en-tête, les onze valeurs de la fiche
   affichée dans « Exemplaire », sur fond `panel2`, au-dessus des builds épinglés
   (même fond, § Builds épinglés) et du premier build.
-  Son nom est celui de la vue, sur sa propre rangée : « Build actuel »,
-  « Build validé » ou « Aperçu » (`vueFiche`) ; dans la colonne du rang, il
+  Son nom est celui de la vue, sur sa propre rangée : « Build d'origine »
+  ou « Build validé » (`vueFiche`) ; dans la colonne du rang, il
   aurait élargi le tableau, dont le seuil est mesuré. ⚠️ **Les valeurs sont
   les références de « Comparer »** (`statsReference`, `refMetric`,
   `refEhpResultat`, `refDegatsResultat`, OptimizerSection.tsx), réunies par

@@ -47,6 +47,19 @@ const COMPTE_EXEMPLE = join(DEPOT_BANC, 'tests', 'fixtures', 'compte-banc.json')
 // code 2, jamais en attente sans fin.
 const DELAI_CONSTRUCTION_MS = 180000;
 const DELAI_FERMETURE_NAVIGATEUR_MS = 15000;
+// Le pont de l'application de bureau, simulé pour un état `appBureau` : ce
+// que la page lit au démarrage (`estBureau`, `habillerBureau`, bureau.ts),
+// sans processus principal derrière. Windows, la plateforme de l'utilisateur.
+// Tout le reste du pont (mise à jour, SW Exporter, session, Discord…) répond
+// « rien » : un appel rend une promesse de `null`, un abonnement (`sur…`) une
+// désinscription ; jamais `then`, pour qu'aucun `await` ne l'attende.
+const PONT_BUREAU_SIMULE = () => {
+  const rien = new Proxy(() => Promise.resolve(null), {
+    get: (_, nom) => (typeof nom !== 'string' || nom === 'then' ? undefined : nom.startsWith('sur') ? () => () => {} : rien),
+  });
+  const pont = { bureau: true, plateforme: 'win32', version: '0.0.0', couleurs: () => {}, langue: () => {}, coeursPhysiques: () => Promise.resolve(null) };
+  globalThis.swblacksmithBureau = new Proxy(pont, { get: (cible, nom) => (nom in cible || typeof nom !== 'string' || nom === 'then' ? cible[nom] : rien) });
+};
 
 const AIDE = `Banc d'affichage — rien ne déborde, aux deux formats.
 
@@ -509,6 +522,7 @@ async function principal(etat) {
         const { contexte, messages } = await ouvrirContexte(navigateur, taille, { etatStockage: stockages[format], garderTextes });
         try {
           const page = await contexte.newPage();
+          if (st.appBureau) await page.addInitScript(PONT_BUREAU_SIMULE);
           await page.goto(`${base}/${ecran.hash}`, { waitUntil: 'networkidle' });
           try {
             // L'état part de la page posée, compte chargé : un écran mesuré

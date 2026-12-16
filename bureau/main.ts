@@ -16,6 +16,7 @@ import { brancherNavigation } from './navigation';
 import { brancherSession } from './session';
 import { brancherSwex } from './swex';
 import { brancherCoeurs } from './coeurs';
+import { brancherMemoire } from './memoire';
 import { brancherDiscord } from './discord';
 import { adresseService } from './discordPur';
 import { SCHEMA, URL_ACCUEIL, cheminDuFichier } from './protocole';
@@ -178,6 +179,9 @@ function creerFenetre(preuve: TemoinsPreuve | undefined): BrowserWindow {
   // Les cœurs physiques, que le navigateur ne connaît pas : le nombre de
   // Workers de la recherche de runes en dérive.
   brancherCoeurs(fenetre);
+  // La mémoire de la machine, que le navigateur ne dit pas : le plafond de
+  // builds de la recherche de runes en dérive.
+  brancherMemoire(fenetre);
 
   void fenetre.loadURL(URL_DEV ?? URL_ACCUEIL);
   return fenetre;

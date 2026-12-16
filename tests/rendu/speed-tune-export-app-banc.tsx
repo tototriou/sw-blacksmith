@@ -76,8 +76,31 @@ async function parcoursCibles(verifier: (v: boolean, m: string) => void) {
   verifier(recoit('Rina') && recoit('Lushen'), 'l’analyse relancée écrit +50 % de barre à chacun des deux alliés désignés');
 }
 
+// Breeze (S1 de Kroa) va à la barre alliée la plus basse : le jeu choisit, donc
+// l'ordre des sorts ne propose pas de « sur » et le libellé du sort dit qui le
+// reçoit. Gold Please! (S3 de Yeji and Sapsaree, « the target ally ») garde le sien.
+async function parcoursCibleDuJeu(verifier: (v: boolean, m: string) => void) {
+  await ouvrirParPalette('Kroa', false);
+  await geste(() => bouton(modale()!, 'Analyser')!.click());
+  await patienter(() => !!bouton(modale()!, "Owl's Hoot") && !!bouton(modale()!, 'Gold Please!'));
+  const cible = (nom: string) => modale()!.querySelector<HTMLSelectElement>(`[aria-label="Allié visé par le sort de ${nom}"]`);
+  verifier(!!bouton(modale()!, 'Gold Please!') && !!cible('Yeji and Sapsaree'), 'Gold Please! retenu pour Yeji and Sapsaree : sa cible se désigne');
+  verifier(!!bouton(modale()!, "Owl's Hoot"), 'l’analyse retient Owl’s Hoot pour Kroa');
+  if (!bouton(modale()!, "Owl's Hoot")) return;
+  await geste(() => bouton(modale()!, "Owl's Hoot")!.click());
+  const option = [...document.querySelectorAll<HTMLButtonElement>('[role="listbox"][aria-label="Sort lancé par Kroa"] [role="option"]')]
+    .find(b => b.textContent?.includes('Breeze'));
+  verifier(!!option?.textContent?.includes('+15 % barre alliée la plus basse'), 'le menu de Kroa dit où va Breeze : la barre alliée la plus basse');
+  if (!option) return;
+  await geste(() => option.click());
+  await patienter(() => !!bouton(modale()!, 'Breeze'));
+  verifier(!!bouton(modale()!, 'Breeze')?.title.includes('+15 % barre alliée la plus basse'), 'Breeze choisi pour Kroa : son libellé dit la cible');
+  verifier(!cible('Kroa'), 'Breeze : aucun « sur », le jeu choisit la cible');
+  verifier(!!cible('Yeji and Sapsaree'), 'Gold Please! garde son « sur »');
+}
+
 export async function scenario(
-  reset?: { monstres: Monster[]; details: DetailMonstre[]; parcours?: 'reset' | 'cibles' }
+  reset?: { monstres: Monster[]; details: DetailMonstre[]; parcours?: 'reset' | 'cibles' | 'cibleDuJeu' }
 ): Promise<[boolean, string][]> {
   const preuves: [boolean, string][] = [], verifier = (v: boolean, m: string) => preuves.push([v, m]);
   if (reset) {
@@ -104,9 +127,13 @@ export async function scenario(
   const racine = createRoot(document.getElementById('racine')!);
   try {
     await geste(() => racine.render(<App />));
-    await attendre(() => [...document.querySelectorAll('button')].some(b => b.textContent?.trim() === 'Importer une équipe'));
+    await attendre(() => [...document.querySelectorAll('button')].some(b => b.textContent?.trim() === 'Importer une équipe ou un monstre avec ses runes'));
     if (reset?.parcours === 'cibles') {
       await parcoursCibles(verifier);
+      return preuves;
+    }
+    if (reset?.parcours === 'cibleDuJeu') {
+      await parcoursCibleDuJeu(verifier);
       return preuves;
     }
     if (reset) {
@@ -177,14 +204,14 @@ export async function scenario(
       } finally { monstres.forEach((m, i) => { m.com2usId = identites[i]; }); }
     }
     await geste(() => modale()?.querySelector<HTMLButtonElement>('[aria-label="Fermer"]')?.click());
-    await geste(() => bouton(document.body, 'Importer une équipe')!.click());
+    await geste(() => bouton(document.body, 'Importer une équipe ou un monstre avec ses runes')!.click());
     const offense = caseEquipe('Offense 1');
     if (!offense) throw new Error('Offense de siège absente de la fenêtre d’import de l’Optimizer.');
     await geste(() => offense.click());
     await geste(() => bouton(document.body, 'Nouvelle liste')!.click());
     verifier(!rapport(), 'import par la fenêtre d’import : aucune modale globale');
     // Réussi, l'import referme la fenêtre ; le rapport se relit en la rouvrant.
-    await geste(() => bouton(document.body, 'Importer une équipe')!.click());
+    await geste(() => bouton(document.body, 'Importer une équipe ou un monstre avec ses runes')!.click());
     verifier(document.querySelector<HTMLElement>('[aria-label="Rapport d’import"]')?.innerText.includes('3 monstre(s), 1 équipe(s)') ?? false,
       'import par la fenêtre d’import : rapport interne lu à l’écran');
   } finally {

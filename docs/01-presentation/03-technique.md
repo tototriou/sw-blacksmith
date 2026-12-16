@@ -18,6 +18,7 @@ commits, vérifications) sont dans [AGENTS.md](../../AGENTS.md) et
 | Déploiement du site | Vercel (preset Vite, sortie `dist`, projet `sw-blacksmith`) : déploiement automatique sur `main`, preview par branche |
 | Service | une fonction Vercel sans état, `api/discord.mjs`, à Paris : la synchronisation Discord des recommandations ([service-discord.md](../02-app/siege/feat-recommandations/service-discord.md)). Prototype : `api/interactions.mjs`, la commande `/speedtune` qui lit une capture ([feat-discord-capture.md](../02-app/speed-tuning/feat-discord-capture.md)), avec `pngjs`, `jpeg-js` (décodage en JavaScript pur, empaquetable) et `@vercel/functions` (`waitUntil`) |
 | Application de bureau | Electron, voir ci-dessous |
+| Application Android | Capacitor 9 (`@capacitor/core`, `@capacitor/cli`, `@capacitor/android`), voir ci-dessous |
 
 Développer sur une version de Node et vérifier sur une autre laisse passer des écarts d'API — c'est
 déjà arrivé (`navigator` en lecture seule sous Node ≥ 22).
@@ -45,6 +46,8 @@ Code dans **`bureau/`** (hors de `src/` : il tourne dans Node) :
   `dossier-swblacksmith.json`) ;
 - `coeurs.ts` + `coeursPur.ts` (nombre de cœurs physiques, lu par une commande du système et
   donné à la page : le nombre de Workers de la recherche de runes en dérive) ;
+- `memoire.ts` (mémoire totale de la machine, donnée à la page : le plafond de builds de la
+  recherche de runes en dérive) ;
 - `discord.ts` + `discordPur.ts` (connexion à Discord : code collé, session gardée par le
   processus principal et chiffrée dans `discord.json`, appels au service relayés pour la page) ;
 - `textes.ts` (textes des boîtes du système, dans la langue que la page envoie, pur) ;
@@ -57,8 +60,8 @@ Empaqueté par `electron-builder.yml`, publié au tag `v*` par `.github/workflow
 Code nettoyé par `scripts/lib/environnementElectron.mjs`). Côté page : `src/lib/bureau.ts` (`estBureau()`, couleurs du thème,
 mise à jour, cœurs physiques), `src/components/MiseAJourBureau.tsx` (la mise à jour dite par la notification),
 `src/components/MiseAJourPlugin.tsx` (le plugin SWEX à remplacer, dit par la notification),
-`src/components/BlocApplication.tsx` (bloc « Application » des Réglages : version, mise à jour à
-portée, dossier SW Exporter), `src/components/SuiviSwex.tsx` (applique l'export : tout après le
+`src/components/BlocApplication.tsx` (bloc « Application » des Réglages, en fin de la section
+Général des Paramètres : version, mise à jour à portée, dossier SW Exporter), `src/components/SuiviSwex.tsx` (applique l'export : tout après le
 choix d'un invocateur, « Mon compte » ensuite), `src/hooks/useCompteDirect.ts` +
 `src/lib/compteDirect.ts` (« Mon compte » en direct, objet par objet, et « Mettre à jour mon compte »),
 `src/components/account/InterrupteurDirect.tsx` (l'interrupteur « Direct » des vues de « Mon compte »),
@@ -67,7 +70,7 @@ par les Réglages et par `SidebarCompte`, dont la carte devient le menu des invo
 passent par la garde `GardeChangementCompte`), `src/components/ChangementCompteDialog.tsx`
 (« Sauvegarder ta session ? » avant un changement de compte), `src/hooks/useSessionEnCours.ts`
 (la session en cours, « Garder mes données » redit au bureau ; `useEtatSession` pour la ligne
-« Dossier SW Blacksmith » de `SettingsList`, bloc « Mes données »). Comportement :
+« Dossier SW Blacksmith » de `SettingsList`, bloc « Mes données » de la section Compte et données). Comportement :
 [bureau/](../02-app/bureau/README.md).
 
 **Plugin SWEX** (`plugin-swex/`, à la racine) : `plugin-swex/source/etatDirect.ts` (le compte tenu à jour, pur),
@@ -77,6 +80,24 @@ par session), `plugin-swex/source/fichiers.ts` (noms, dossier par invocateur, é
 `dist/plugin-swex/SWBlacksmithLive.js` (émis par Vite, `pluginSwex` de `vite.config.ts` ; seul :
 `npm run plugin-swex`), téléchargeable depuis `src/pages/SwExporterPage.tsx`. Comportement :
 [feat-swex-direct.md](../02-app/bureau/feat-swex-direct.md).
+
+### Application Android
+
+Le projet Android vit dans **`mobile/android`** (hors de `src/`), créé par Capacitor et configuré
+par `capacitor.config.ts`, à la racine : `MainActivity.java` (la coquille, le bouton retour),
+`FichiersPlugin.java` (la boîte « Enregistrer sous »), `MiseAJourPlugin.java` (la mise à jour de
+l'app : l'APK téléchargé, puis l'installateur), `AndroidManifest.xml` (le réseau et l'installation de
+la mise à jour, aucune sauvegarde), ses ressources (icône, écran de lancement). `scripts/synchroniser-mobile.mjs` y copie
+le build et y écrit les couleurs de l'écran de lancement, tirées de `src/index.css`
+(`scripts/lib/couleursMobile.mjs`) ; `scripts/construire-mobile.mjs` lance Gradle et range l'APK
+dans le dossier `paquets` ; `.github/workflows/mobile.yml` le construit sur une pull request qui touche
+l'application, et le job `android` de `.github/workflows/bureau.yml` construit l'APK signé au tag,
+attaché à la release (`SW-Blacksmith.apk`). Côté page : `src/lib/mobile.ts` (`estMobile()`, l'enregistrement d'un fichier
+exporté, les barres du système), `src/lib/discordMobile.ts` (la connexion à Discord, par le réseau
+natif ; ce qu'elle partage avec le bureau : `src/lib/discordConnexion.ts`), `src/lib/miseAJourMobile.ts`
+(la mise à jour proposée, lue dans les releases GitHub) et `src/lib/pontMobile.ts`, seul fichier qui importe
+`@capacitor/core`, chargé dans l'application seulement. Comportement :
+[mobile/](../02-app/mobile/README.md).
 
 ## Commandes
 
@@ -99,6 +120,9 @@ npm run bureau:preuve  # l'app se contrôle elle-même, captures + resultats.jso
                        # --conservation : les données survivent à la fermeture ; --swex : le dossier SW Exporter
                        # et le direct du plugin SWEX)
 npm run bureau:paquet  # l'installeur de la plateforme courante dans paquets/ (electron-builder.yml)
+npm run mobile:synchroniser  # le build copié dans le projet Android (mobile/android), prêt pour Android Studio
+npm run mobile:paquet  # l'APK de débogage de l'application Android dans paquets/ (JDK 21 et SDK d'Android)
+npm run mobile:publication  # l'APK signé à publier, paquets/SW-Blacksmith.apk (la clé par l'environnement ; la CI du tag)
 ```
 
 Les scripts d'installation des dépendances sont approuvés un par un dans la clé `allowScripts` du
@@ -106,6 +130,11 @@ Les scripts d'installation des dépendances sont approuvés un par un dans la cl
 `electron-winstaller`, à leur version exacte. Après une montée de version de l'un d'eux,
 l'avertissement de `npm ci` revient : relire le script, puis
 `npm install-scripts approve <paquet>` (jamais avec `--dry-run`, qui écrit quand même le fichier).
+
+Toute dépendance qu'un fichier du dépôt importe est déclarée dans `package.json`, même quand une
+autre l'apporte : `esbuild`, installé par Vite, l'est aussi dans les `devDependencies`, parce que
+des scripts et des tests l'importent. Pourquoi npm et non pnpm :
+[npm-plutot-que-pnpm.md](../04-decisions/adr/npm-plutot-que-pnpm.md).
 
 Avant d'ouvrir une pull request : `npx tsc --noEmit` (TypeScript strict), `npm run lint` (une
 erreur bloque, un avertissement s'affiche), `npm test` (calculs, intégration, rendu, outillage) et
@@ -151,6 +180,13 @@ Source de vérité du rendu : [03-developpeur/interface/](../03-developpeur/inte
 - `scripts/fetch-monsters.mjs`, `scripts/fetch-skills.mjs`, `scripts/link-collabs.mjs` —
   régénèrent les données depuis SWARFARM ; `.github/workflows/update-data.yml` les rafraîchit
   chaque mois.
+- `scripts/index-competences.mjs` — l'index des compétences du bestiaire
+  (`public/data/competences-index.json`), construit sans réseau à partir des fiches de
+  `public/data/skills`, avec la formule et la portée que retient `src/lib/damage.ts` ; lancé par
+  `npm run fetch-data` et par le workflow des données. Module : `scripts/lib/indexCompetences.ts` ;
+  lecture côté app : `src/lib/indexCompetences.ts` ; `tests/index-competences.test.ts` échoue si
+  le fichier ne suit plus les fiches, ou si une formule retenue s'écarte de `scales_with` hors
+  des écarts connus.
 - `scripts/inventaire-competences.mjs` — inventaire des compétences du corpus, lu comme l'app le
   lit (formule et portée retenues par `src/lib/damage.ts`, statut de calcul), avec la prose
   complète et des signaux de doute ; filtres et sortie `--json` : `--aide`. Module :

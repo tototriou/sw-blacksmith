@@ -27,7 +27,7 @@ un `Segmented` à trois choix.
   affichée (`NOM_LANGUE`), précédés de leur drapeau — la France, le Royaume-Uni pour l'anglais
   ([DrapeauLangue.tsx](../../../src/components/DrapeauLangue.tsx)) ; « Auto » n'en a pas. Le drapeau
   est un SVG à ses propres couleurs, pas un émoji, que Windows affiche en lettres (« FR »). L'infobulle d'« Auto » dit « ton navigateur » sur le site et « ton
-  système » dans l'application de bureau (`selonSupport`).
+  système » dans l'application de bureau et dans l'application Android (`selonSupport`).
 - La palette Ctrl K propose aussi « Langue : Français » et « Langue : English », avec leur drapeau.
 - **`<html lang>`** suit la langue affichée : lecteurs d'écran, césure et correcteur du navigateur
   la lisent.

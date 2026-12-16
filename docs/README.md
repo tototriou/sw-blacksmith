@@ -13,7 +13,7 @@
 | Section | Contenu |
 | --- | --- |
 | [01-presentation/](01-presentation/README.md) | Vue d'ensemble pour un nouveau venu : ce que fait l'app, son architecture, sa technique — ordre de lecture numéroté |
-| [02-app/](02-app/README.md) | Une fiche par page ou outil de l'app, ses fonctionnalités `feat-*.md` ; le dossier `transverse` pour ce qui sert plusieurs pages, `bureau` pour l'application de bureau |
+| [02-app/](02-app/README.md) | Une fiche par page ou outil de l'app, ses fonctionnalités `feat-*.md` ; le dossier `transverse` pour ce qui sert plusieurs pages, `bureau` pour l'application de bureau, `mobile` pour l'application Android |
 | [03-developpeur/](03-developpeur/README.md) | Travailler sur le dépôt : conventions, qualité du code et hooks, tests, interface (design, librairie UI), deep-dives techniques |
 | [04-decisions/](04-decisions/README.md) | Pourquoi c'est comme ça : les décisions structurantes (ADR) |
 | [05-feuille-de-route/](05-feuille-de-route/README.md) | Ce qui reste à faire d'important : pistes futures, dette, questions ouvertes |

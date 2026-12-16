@@ -71,6 +71,11 @@ et la progression.
     il ne repart pas à l'export suivant. L'ancien `exhaustiveSearch` est
     accepté et retiré de même ; le CLI applique toujours le filet de 10
     minutes.
+    « Interdire les broken sets » voyage dans le champ optionnel booléen
+    `interdireBroken` (toute autre forme refusée avec son chemin) ; absent
+    d'une recette antérieure = broken sets autorisés, à l'écran
+    (`importRecipe`) comme au CLI (`exigenceDeLaRecette`), qui l'ajoute à sa
+    ligne de résumé.
     Les sorts de la précision par sort voyagent dans le champ optionnel
     `sortsPrecision` (liste parmi 1, 2 et 3, toute autre valeur refusée avec
     son chemin), omis sans sort coché ; absent d'une recette antérieure =
@@ -118,4 +123,16 @@ et la progression.
     (dans le bloc), sans place réservée : elle paraît sous
     le bouton qu'on vient de cliquer, jamais au-dessus. Pendant la
     préparation, une ligne par moitié (« Préparation — moitié A : x / y
-    runes »), avec sa barre au téléphone, sans barre au bureau.
+    runes »), avec sa barre au téléphone, sans barre au bureau. En
+    profondeur « Exhaustif » (application de bureau), une ligne de plus,
+    au-dessus, nomme le palier en cours, puis, à la fin, le palier atteint et
+    la raison, et invite à resserrer les critères quand le plafond de builds
+    ou la mémoire l'a coupée
+    ([feat-profondeur-exhaustive.md](../feat-profondeur-exhaustive.md)). Quand la
+    recherche est finie mais que ses builds se classent encore (quelques
+    secondes au-delà du million, phase `classement` de `useBuildOptimSearch`),
+    une seule ligne : « Recherche terminée : N builds trouvés. Classement en
+    cours… », sous une barre pleine au téléphone, sans barre au bureau ; et
+    « Arrêter » reste à sa place mais grisé, son infobulle dit qu'il n'y a
+    plus rien à arrêter (la recherche ne tourne plus ; voir
+    ../feat-interruption.md § Bouton « Arrêter » pendant le classement).

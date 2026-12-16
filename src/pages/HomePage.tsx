@@ -155,7 +155,7 @@ export default function HomePage({ stats, onImport, monstres = [] }: Props) {
           <p className="mt-3 max-w-lg font-display text-[clamp(18px,2.4vw,26px)] leading-tight tracking-wide text-ink">{a.accroche}</p>
           <p className="mt-3 max-w-xl text-base leading-relaxed text-ink-dim">
             {a.promesse}
-            <b className="text-ink">{selonSupport(a.promesseNavigateur, a.promesseMachine)}</b>
+            <b className="text-ink">{selonSupport(a.promesseNavigateur, a.promesseMachine, a.promesseAppareil)}</b>
             {a.promesseFin}
           </p>
           {/* ⚠️ Les boutons sur UNE ligne quand elle les tient, sinon un par

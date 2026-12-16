@@ -1,4 +1,4 @@
-// Le nombre de cœurs physiques, du pont de l'application de bureau jusqu'à la
+// Le nombre de cœurs physiques et la mémoire, du pont de l'application de bureau jusqu'à la
 // demande que le vrai hook de recherche poste au Worker
 // (src/hooks/useBuildOptimSearch.ts) — au navigateur, parce que le hook lit
 // le pont dans un effet, que le rendu serveur n'exécute pas.

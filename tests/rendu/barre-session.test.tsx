@@ -82,7 +82,8 @@ export function testRenduBarreSession() {
   ok(!bouton(htmlSite, 'Sauvegarder la session (Ctrl+S)'), 'site : pas d’icône « Sauvegarder » au téléphone');
   ok(!bouton(htmlSite, 'Sauvegarder sous…'), 'site : pas de « Sauvegarder sous… »');
   ok(bouton(htmlSite, 'Se déconnecter') !== undefined, 'site : « Se déconnecter » reste');
-  const parametresSite = rendreApp('#/parametres');
+  // La ligne « Session » est dans la section « Compte et données ».
+  const parametresSite = rendreApp('#/parametres/donnees');
   ok(
     !boutons(parametresSite).some((b) => b.texte === 'Sauvegarder') &&
       !texteVisible(parametresSite).includes('Tout l’état de l’app dans un fichier'),
@@ -98,7 +99,7 @@ export function testRenduBarreSession() {
     ok(!bouton(html, 'Se déconnecter'), 'app : pas de « Se déconnecter »');
     ok(bouton(html, 'Sauvegarder')?.title === 'Sauvegarder la session dans un fichier (Ctrl+S)', 'app, aucune session en cours : l’infobulle ne nomme rien');
     ok(bouton(html, 'Charger…') !== undefined && bouton(html, 'Charger une session (Ctrl+O)') !== undefined, 'app : « Charger… » dans la barre, aux deux formats');
-    const reglagesApp = boutons(rendreApp('#/parametres'));
+    const reglagesApp = boutons(rendreApp('#/parametres/donnees'));
     ok(reglagesApp.some((b) => b.texte === 'Sauvegarder'), 'app : la ligne « Session » des Paramètres');
     ok(reglagesApp.some((b) => b.texte === 'Charger…'), 'app : « Charger… » sur la ligne « Session »');
   } finally {

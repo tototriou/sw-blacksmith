@@ -8,7 +8,7 @@ import { egal, ok, titre } from '../outils';
 
 const BANC = 'tests/rendu/ui-flottants-banc.tsx';
 
-async function ouvrir(telephone: boolean, nom: 'selecteur' | 'boite' | 'segmented') {
+async function ouvrir(telephone: boolean, nom: 'selecteur' | 'selecteur-etiquete' | 'boite' | 'segmented' | 'modale' | 'zone') {
   const banc = await navigateurOptimizer(telephone, BANC);
   await banc.page.evaluate((n) => (globalThis as unknown as { bancOptimizer: { monter: (n: string) => void } }).bancOptimizer.monter(n), nom);
   return banc;
@@ -55,22 +55,90 @@ export async function testRenduUiSelecteurTab() {
   } finally { await browser.close(); }
 }
 
+// Au doigt, le navigateur mobile ouvre sa roue ou sa feuille même quand
+// l'appui est annulé : le `Selecteur` laisse donc la liste au système, sans
+// ouvrir la sienne par-dessus. Le Chromium sans tête ne dessine pas la liste
+// native : on vérifie qu'aucune liste de la charte ne s'ouvre et qu'aucun
+// événement du `<select>` n'est annulé.
+const guetterAnnulations = (page: Page) => page.evaluate(() => {
+  const w = globalThis as unknown as { annules: string[] };
+  w.annules = [];
+  const select = document.querySelector('select')!;
+  for (const type of ['pointerdown', 'mousedown', 'click', 'keydown']) {
+    window.addEventListener(type, (e) => {
+      if (e.target === select && e.defaultPrevented) w.annules.push(type);
+    });
+  }
+});
+const lireAnnulations = (page: Page) => page.evaluate(() => (globalThis as unknown as { annules: string[] }).annules.splice(0));
+
 export async function testRenduTelephoneUiSelecteurListe() {
-  titre('rendu · src/ui — Selecteur : liste de la charte au doigt, téléphone');
+  titre('rendu · src/ui — Selecteur : liste native au doigt, téléphone');
   const { browser, page } = await ouvrir(true, 'selecteur');
   try {
+    await guetterAnnulations(page);
     const p = await centre(page, 'select');
     await page.touchscreen.tap(p.x, p.y);
-    // L'apparition (`popover`, 150 ms) part d'une échelle de 0,96 : les
-    // hauteurs se lisent une fois la surface posée.
     await page.waitForTimeout(300);
-    const e = await lireListe(page);
-    ok(e.ouverte && e.coucheSuperieure, 'toucher : la liste de la charte s\'ouvre (pas la roue du système)');
-    ok(e.hauteurs.length === 4 && e.hauteurs.every((h) => h === 40), `au doigt, entrées de 40 px (${e.hauteurs.join(', ')})`);
-    const delta = await centre(page, '[role="option"]:has-text("Delta")');
-    await page.touchscreen.tap(delta.x, delta.y);
-    const apres = await lireListe(page);
-    ok(!apres.ouverte && apres.valeur === 'd', 'toucher une entrée la choisit et ferme la liste');
+    ok(!(await lireListe(page)).ouverte, 'toucher : la liste de la charte ne s\'ouvre pas, seule la liste du système');
+    egal((await lireAnnulations(page)).join(), '', 'aucun événement du <select> n\'est annulé : la liste native s\'ouvre');
+    await page.keyboard.press('ArrowDown');
+    ok(!(await lireListe(page)).ouverte, 'au clavier sur un écran tactile, la liste native aussi');
+  } finally { await browser.close(); }
+}
+
+// Le `Selecteur` rangé dans un `<label>` (fenêtre « Nouvelle liste » de
+// l'Optimizer, et une douzaine d'autres écrans). Un clic que l'étiquette
+// renvoie au `<select>` sans être annulé ouvre la liste NATIVE de Chrome —
+// que le Chromium sans tête ne dessine pas : on guette donc ce clic renvoyé,
+// et s'il a été annulé.
+async function selecteurEtiquete() {
+  const { browser, page } = await ouvrir(false, 'selecteur-etiquete');
+  try {
+    await page.evaluate(() => {
+      const w = globalThis as unknown as { renvois: string[] };
+      w.renvois = [];
+      const select = document.querySelector('select')!;
+      // À la fenêtre, après le gestionnaire de React posé sur la racine.
+      window.addEventListener('click', (e) => {
+        if (e.target === select) w.renvois.push(e.defaultPrevented ? 'annulé' : 'natif');
+      });
+    });
+    const renvois = () => page.evaluate(() => (globalThis as unknown as { renvois: string[] }).renvois.splice(0));
+    const toucher = async (selecteur: string) => {
+      const p = await centre(page, selecteur);
+      await page.mouse.click(p.x, p.y);
+      await page.waitForTimeout(300);
+    };
+    await toucher('select');
+    ok((await lireListe(page)).ouverte, 'le sélecteur ouvre la liste de la charte');
+    await renvois();
+    await toucher('[role="option"]:has-text("Alpha")');
+    let e = await lireListe(page);
+    ok(!e.ouverte && e.valeur === 'a', 'choisir une entrée pose la valeur et ferme la liste');
+    egal((await renvois()).join(), '', 'le choix n\'est pas renvoyé au <select> par l\'étiquette (sans quoi Chrome rouvre sa liste native)');
+    await toucher('[data-intitule]');
+    e = await lireListe(page);
+    ok(e.ouverte && e.coucheSuperieure, 'toucher l\'intitulé ouvre la liste de la charte');
+    egal((await renvois()).join(), 'annulé', 'le clic renvoyé par l\'étiquette est annulé : pas de liste native');
+  } finally { await browser.close(); }
+}
+
+export async function testRenduUiSelecteurEtiquete() {
+  titre('rendu · src/ui — Selecteur dans un label : pas de liste native après le choix, bureau');
+  await selecteurEtiquete();
+}
+
+export async function testRenduTelephoneUiSelecteurEtiquete() {
+  titre('rendu · src/ui — Selecteur dans un label : liste native seule, téléphone');
+  const { browser, page } = await ouvrir(true, 'selecteur-etiquete');
+  try {
+    await guetterAnnulations(page);
+    const p = await centre(page, '[data-intitule]');
+    await page.touchscreen.tap(p.x, p.y);
+    await page.waitForTimeout(300);
+    ok(!(await lireListe(page)).ouverte, 'toucher l\'intitulé n\'ouvre pas la liste de la charte');
+    egal((await lireAnnulations(page)).join(), '', 'le clic renvoyé au <select> n\'est pas annulé : la liste native s\'ouvre');
   } finally { await browser.close(); }
 }
 
@@ -124,5 +192,65 @@ export async function testRenduUiSegmentedDeuxLignes() {
     await page.getByRole('button', { name: 'Offenses siège' }).last().click();
     egal((await lire(300)).map((c) => c.hauteur), hauteurs, 'un clic sur un cran ne change ni la forme ni la hauteur');
     egal((await lire(600)).map((c) => c.hauteur), large.map((c) => c.hauteur), 'ni celles du contrôle où tout tient');
+  } finally { await browser.close(); }
+}
+
+// La `Modale` ne se ferme au clic à côté que si l'appui ET le relâché sont sur le
+// fond : un texte sélectionné en glissant hors de la boîte ne la ferme plus.
+const modaleOuverte = (page: Page) => page.evaluate(() => !!document.querySelector('[role="dialog"]'));
+
+export async function testRenduUiModaleClicACote() {
+  titre('rendu · src/ui — Modale : le clic à côté ferme, un glisser qui sort de la boîte non');
+  const { browser, page } = await ouvrir(false, 'modale');
+  try {
+    const corps = await centre(page, '[data-corps]');
+    await page.mouse.move(corps.x, corps.y);
+    await page.mouse.down();
+    await page.mouse.move(5, 5, { steps: 5 });
+    await page.mouse.up();
+    ok(await modaleOuverte(page), 'appui dans la boîte, relâché sur le fond : la modale reste ouverte');
+    await page.mouse.move(5, 5);
+    await page.mouse.down();
+    await page.mouse.move(corps.x, corps.y, { steps: 5 });
+    await page.mouse.up();
+    ok(await modaleOuverte(page), 'appui sur le fond, relâché dans la boîte : la modale reste ouverte');
+    await page.mouse.click(corps.x, corps.y);
+    ok(await modaleOuverte(page), 'un clic dans la boîte : ouverte');
+    await page.mouse.click(5, 5);
+    ok(!(await modaleOuverte(page)), 'un clic sur le fond : la modale se ferme');
+  } finally { await browser.close(); }
+}
+
+export async function testRenduTelephoneUiModaleClicACote() {
+  titre('rendu · src/ui — Modale au doigt : toucher la boîte la garde, toucher le fond la ferme');
+  const { browser, page } = await ouvrir(true, 'modale');
+  try {
+    const corps = await centre(page, '[data-corps]');
+    await page.touchscreen.tap(corps.x, corps.y);
+    ok(await modaleOuverte(page), 'toucher la boîte : ouverte');
+    await page.touchscreen.tap(5, 5);
+    ok(!(await modaleOuverte(page)), 'toucher le fond : la modale se ferme');
+  } finally { await browser.close(); }
+}
+
+// Une `ZoneCliquable` imbriquée laisse au bouton posé en elle son clic et ses
+// touches ; le reste de la carte reste la zone, à la souris comme au clavier.
+export async function testRenduUiZoneImbriquee() {
+  titre('rendu · src/ui — ZoneCliquable imbriquée : un bouton dedans garde son geste');
+  const { browser, page } = await ouvrir(false, 'zone');
+  try {
+    const gestes = () => page.evaluate(() => document.querySelector('[data-gestes]')!.textContent);
+    await page.click('[data-texte]');
+    egal(await gestes(), 'carte', 'un clic sur le corps de la carte : la carte');
+    await page.click('[data-bouton]');
+    egal(await gestes(), 'carte,bouton', 'un clic sur le bouton : le bouton seul');
+    await page.focus('[data-bouton]');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press(' ');
+    egal(await gestes(), 'carte,bouton,bouton,bouton', 'Entrée et Espace sur le bouton : le bouton seul, jamais la carte');
+    await page.focus('[data-carte]');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press(' ');
+    egal(await gestes(), 'carte,bouton,bouton,bouton,carte,carte', 'Entrée et Espace sur la carte : la carte');
   } finally { await browser.close(); }
 }

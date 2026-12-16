@@ -14,14 +14,25 @@ import { MAINSTAT_MAX, SUBSTAT_MAX, SCORE_MAX, runeEfficiency, runeScore } from 
 // exemple entre un ATQ plat et un ATQ%.
 export type OptimMetric = 'eff' | 'score';
 
-// ⚠️ **Le calcul ignore la réserve.** Potentiel, gemme choisie et plan sont
-// ceux d'une réserve sans limite ; le filtre « Faisable avec ma réserve » ne
-// fait que garder les runes dont tout le plan est en réserve (`planFaisable`
-// dans crafts.ts). Un plan restreint à la réserve changeait le chiffre et la
-// gemme proposée selon le sac : une rune passait pour moins bonne qu'elle
-// n'est, et le plan affiché n'était plus celui qu'on viserait.
+// ⚠️ **Par défaut, le calcul ignore la réserve.** Potentiel, gemme choisie et
+// plan sont ceux d'une réserve sans limite ; le filtre « Faisable avec ma
+// réserve » ne fait que garder les runes dont une ligne du plan est en réserve
+// (`planFaisable` dans crafts.ts). Le chiffre est celui de la rune, pas du sac.
+//
+// L'option « Gain calculé avec ma réserve » pose l'autre question — « que gagne-t-elle
+// avec ce que j'ai, maintenant ? » — en passant des `PlafondsReserve` : les
+// tables de max réduites à ce que le sac contient (`plafondsDeLaReserve` dans
+// crafts.ts). Le calcul reste le même, seules ses tables changent.
 
 type Tbl = Record<number, number>;
+
+// Plafonds de meule (valeur ajoutée) et de gemme (base) par code de stat, pour
+// un scénario. Une stat absente = rien en réserve pour elle.
+export interface Plafonds {
+  meule: Tbl;
+  gemme: Tbl;
+}
+export type PlafondsReserve = Record<'hero' | 'legend', Plafonds>;
 
 // Grind max (valeur ajoutée) par code de substat. RES/Préci/TC/DCC non grindables.
 const GRIND_HERO: Tbl = { 1: 450, 2: 7, 3: 22, 4: 7, 5: 22, 6: 7, 8: 4 };
@@ -36,7 +47,9 @@ const GEM_HERO_ANC: Tbl = { 2: 13, 4: 13, 6: 13, 8: 9, 1: 480, 3: 34, 5: 34 };
 const GEM_LEGEND_ANC: Tbl = { 2: 15, 4: 15, 6: 15, 8: 11, 1: 640, 3: 44, 5: 44 };
 
 // Stats gemmables candidates (% d'abord, flats ensuite ; on maximise l'efficience).
+// Ce sont aussi les stats meulables.
 const GEM_STATS = [2, 4, 6, 8, 1, 3, 5];
+export const STATS_TRAVAILLABLES: readonly number[] = GEM_STATS;
 
 // Le plafond d'une meule (valeur ajoutée) et d'une gemme (base avant meule),
 // héroïque ou légendaire, tables antiques pour une rune antique : les mêmes
@@ -277,33 +290,47 @@ function best(
   return { eff: bestEff, gemSlot: retenue?.slot ?? -1, gemCode: retenue?.code ?? null, gemmes };
 }
 
+// Les tables d'un scénario : celles du grade, ou les plafonds de la réserve.
+function tables(anc: boolean, scenario: 'hero' | 'legend', plafonds?: PlafondsReserve): { G: Tbl; M: Tbl } {
+  if (plafonds) return { G: plafonds[scenario].meule, M: plafonds[scenario].gemme };
+  if (scenario === 'hero') return { G: anc ? GRIND_HERO_ANC : GRIND_HERO, M: anc ? GEM_HERO_ANC : GEM_HERO };
+  return { G: anc ? GRIND_LEGEND_ANC : GRIND_LEGEND, M: anc ? GEM_LEGEND_ANC : GEM_LEGEND };
+}
+
+// `plafonds` : calcul borné à la réserve (voir `PlafondsReserve`). ⚠️ Il
+// impose `noDowngrade` : une meule héroïque en réserve ne reprend jamais à la
+// baisse une meule légendaire déjà posée — on calcule ce qu'on peut POSER.
 export function runePotential(
   rune: RuneDetail,
   withGem = true,
   metric: OptimMetric = 'eff',
   noDowngrade = false,
   regemLibre = false,
-  gemmeExistanteSeule = false
+  gemmeExistanteSeule = false,
+  plafonds?: PlafondsReserve
 ): RunePotential {
   const anc = rune.rank > 10;
   const eff = metric === 'eff' ? runeEfficiency(rune) : runeScore(rune);
+  const th = tables(anc, 'hero', plafonds);
+  const tl = tables(anc, 'legend', plafonds);
+  const sansPerte = noDowngrade || !!plafonds;
   const h = best(
     rune,
-    anc ? GRIND_HERO_ANC : GRIND_HERO,
-    anc ? GEM_HERO_ANC : GEM_HERO,
+    th.G,
+    th.M,
     withGem,
     metric,
-    noDowngrade,
+    sansPerte,
     regemLibre,
     gemmeExistanteSeule
   );
   const l = best(
     rune,
-    anc ? GRIND_LEGEND_ANC : GRIND_LEGEND,
-    anc ? GEM_LEGEND_ANC : GEM_LEGEND,
+    tl.G,
+    tl.M,
     withGem,
     metric,
-    noDowngrade,
+    sansPerte,
     regemLibre,
     gemmeExistanteSeule
   );
@@ -352,6 +379,8 @@ export interface RunePlan {
 // Reconstruit le plan concret (gemme + grinds) pour un scénario donné.
 // `choix` : une des `gemmes` au même gain, à la place de la première — ignoré
 // s'il n'en fait pas partie (le gain annoncé ne bouge jamais).
+// `plafonds` : plan borné à la réserve, comme `runePotential`. Une stat dont
+// la meule manque n'y est pas meulable (`grindable` faux) : rien à y poser.
 export function runePlan(
   rune: RuneDetail,
   scenario: 'hero' | 'legend',
@@ -360,14 +389,15 @@ export function runePlan(
   noDowngrade = false,
   regemLibre = false,
   gemmeExistanteSeule = false,
-  choix?: GemmeChoix
+  choix?: GemmeChoix,
+  plafonds?: PlafondsReserve
 ): RunePlan {
   const anc = rune.rank > 10;
-  const G =
-    scenario === 'hero' ? (anc ? GRIND_HERO_ANC : GRIND_HERO) : anc ? GRIND_LEGEND_ANC : GRIND_LEGEND;
-  const M = scenario === 'hero' ? (anc ? GEM_HERO_ANC : GEM_HERO) : anc ? GEM_LEGEND_ANC : GEM_LEGEND;
+  const { G, M } = tables(anc, scenario, plafonds);
+  // Même règle que `runePotential` : borné à la réserve, on ne reprend rien.
+  const sansPerte = noDowngrade || !!plafonds;
 
-  const b = best(rune, G, M, withGem, metric, noDowngrade, regemLibre, gemmeExistanteSeule);
+  const b = best(rune, G, M, withGem, metric, sansPerte, regemLibre, gemmeExistanteSeule);
   const gemme = (choix && b.gemmes.find((g) => g.slot === choix.slot && g.code === choix.code)) ?? b.gemmes[0];
   const subs: PlanSub[] = rune.subs.map((s, j) => {
     const curGrind = s.grind ?? 0;
@@ -395,7 +425,7 @@ export function runePlan(
     // potentiel annoncé au-dessus.
     const grindable = G[s.code] != null;
     const cible = grindable ? G[s.code] : curGrind;
-    const grind = noDowngrade ? Math.max(curGrind, cible) : cible;
+    const grind = sansPerte ? Math.max(curGrind, cible) : cible;
     return {
       code: s.code,
       fromCode: s.code,

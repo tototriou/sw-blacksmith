@@ -163,9 +163,8 @@
    ⚠️ **Sa place est réservée** : le message occupe la même case de grille
    que l'en-tête (libellé, aide, total), invisible le reste du temps ; la
    case a donc déjà la hauteur du plus haut des deux et rien ne bouge quand
-   il paraît. ⚠️ **Aucune autre voie** : ni le bestiaire, ni une puce de
-   source ou la zone D (le rappel reste limité à la liste de
-   travail), ni l'import d'une recette ou d'un compte, ni un simple rendu ;
+   il paraît. ⚠️ **Aucune autre voie** : ni le bestiaire (le rappel reste
+   limité à la liste de travail), ni l'import d'une recette ou d'un compte, ni un simple rendu ;
    recliquer l'exemplaire affiché ne rappelle rien. La décision est la
    fonction pure `doitRappeler` (`src/lib/aurasExternes.ts`), appelée dans
    le seul `onClick` d'un membre de la zone C — jamais dans `resetSearch`

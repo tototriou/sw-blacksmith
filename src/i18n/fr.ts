@@ -14,6 +14,7 @@
 
 import { jeuFr } from './jeu/fr';
 import type { Langue } from './langue';
+import type { CleProportion } from '../lib/indexCompetences';
 
 // « A », « A et B », « A, B et C ».
 const listeFr = (x: readonly string[]) => (x.length > 1 ? `${x.slice(0, -1).join(', ')} et ${x[x.length - 1]}` : x[0] ?? '');
@@ -253,6 +254,8 @@ export const fr = {
       'Recommandé : sans ça, tout est perdu en fermant l’onglet — prépa RTA, équipes de siège, recommandations et compte. Tout reste dans ton navigateur, sur cet appareil : à éviter sur un ordinateur partagé.',
     garderAideBureau:
       'Recommandé : sans ça, tout est perdu en fermant l’application — prépa RTA, équipes de siège, recommandations et compte. Tout reste sur cette machine : à éviter sur un ordinateur partagé.',
+    garderAideMobile:
+      'Recommandé : sans ça, tout est perdu en fermant l’application — prépa RTA, équipes de siège, recommandations et compte. Tout reste sur cet appareil.',
     garderIndisponible:
       "Ton navigateur n'autorise pas le stockage (navigation privée ?). L'import reste valable le temps de la session.",
     garderInterrupteur: 'Garder mes données sur cet appareil',
@@ -271,6 +274,46 @@ export const fr = {
     toutSupprimer: 'Tout supprimer',
     toutSupprimerAide:
       'Efface la prépa RTA, les équipes de siège, les recommandations, les monstres perso et le compte importé',
+    // La page rangée en sections (`#/parametres/<section>`).
+    sectionsAria: 'Sections des paramètres',
+    sections: { general: 'Général', donnees: 'Compte et données', discord: 'Discord' },
+    // Au téléphone, la ligne de chaque section dans la liste, sous son nom.
+    resumeGeneral: 'Langue, thème, score, overcap',
+    donneesGardees: 'données gardées',
+    donneesNonGardees: 'données non gardées',
+    blocApparence: 'Apparence',
+    blocCalculs: 'Calculs et affichage',
+    discord: {
+      blocCompte: 'Compte Discord',
+      connecteComme: (nom: string) => `Connecté en tant que ${nom}`,
+      horsConnexion: 'Connecte-toi pour voir les salons de tes serveurs où le bot est présent.',
+      lecture: 'Lecture des salons…',
+      echec: 'Discord ne répond pas : réessaie dans un instant.',
+      actualiser: 'Actualiser',
+      blocSalons: 'Salons',
+      salonsAide:
+        'Les favoris passent en tête et sont choisis d’office quand tu publies une recommandation, un compte rendu ou un siège. Les salons masqués ne sont plus proposés, mais restent lus.',
+      recherche: 'Chercher un salon ou un serveur',
+      filtres: { tous: 'Tous', favoris: 'Favoris', masques: 'Masqués' },
+      aucun: 'Aucun salon ne correspond.',
+      aucunServeur: 'Aucun serveur commun avec le bot. Installe-le depuis la page Bot Discord.',
+      usages: { recos: 'Recommandations', sieges: 'Sièges' },
+      lectureSeule: 'Lecture seule',
+      masque: 'Masqué',
+      favori: (salon: string) => `Mettre #${salon} en favori`,
+      retirerFavori: (salon: string) => `Retirer #${salon} des favoris`,
+      masquer: (salon: string) => `Masquer #${salon} des listes de publication`,
+      afficher: (salon: string) => `Réafficher #${salon}`,
+      proposerServeur: (serveur: string) => `Proposer les salons de ${serveur} quand tu publies`,
+      serveurMasque: 'Serveur masqué : aucun de ses salons n’est proposé.',
+      nSalons: (n: number) => `${n} salon${n > 1 ? 's' : ''}`,
+      masquee: 'Masquée',
+      masquerCategorie: (categorie: string) => `Masquer la catégorie ${categorie} des listes de publication`,
+      afficherCategorie: (categorie: string) => `Réafficher la catégorie ${categorie}`,
+      toutReafficher: 'Tout réafficher',
+      resume: (favoris: number, masques: number) =>
+        `${favoris} favori${favoris > 1 ? 's' : ''} · ${masques} masqué${masques > 1 ? 's' : ''}`,
+    },
   },
 
   // La date de l'export chargé, sous « Garder mes données ».
@@ -286,6 +329,7 @@ export const fr = {
     promesse: 'Runes, RTA, siège, analyse de compte. Importe ton export SWEX et tout est calculé ',
     promesseNavigateur: 'dans ton navigateur',
     promesseMachine: 'sur ta machine',
+    promesseAppareil: 'sur ton appareil',
     promesseFin: '.',
     // Le serveur Discord de l'app : un bouton dans le héros, une carte en bas.
     rejoindreDiscord: 'Rejoindre le Discord',
@@ -407,6 +451,62 @@ export const fr = {
     triEtoilesDesc: 'Étoiles ↓ puis nom',
     triEtoilesAsc: 'Étoiles ↑ puis nom',
     triNom: 'Nom (A→Z)',
+    // Le panneau des filtres avancés (`FiltresAvances.tsx`).
+    avances: {
+      bouton: 'Paramètres avancés',
+      boutonActifs: (n: number) => `Paramètres avancés (${n})`,
+      lead: 'Lead',
+      leadStat: 'Stat',
+      leadZone: 'Zone',
+      stats: 'Stats de base',
+      borneMin: (stat: string) => `${stat} minimum`,
+      borneMax: (stat: string) => `${stat} maximum`,
+      min: 'min',
+      max: 'max',
+      effets: 'Effets des compétences',
+      logiqueEt: 'Tous',
+      logiqueOu: 'Au moins un',
+      logiqueEtAide: 'Le monstre porte tous les effets choisis',
+      logiqueOuAide: 'Le monstre porte au moins un des effets choisis',
+      bonus: 'Effets bénéfiques',
+      malus: 'Effets néfastes',
+      autres: 'Autres effets',
+      details: 'Détails des compétences',
+      proportionnels: 'Dégâts proportionnels',
+      // Ce à quoi les dégâts sont proportionnels : `PROPORTION_DU_JETON`.
+      proportions: {
+        atk: 'ATQ',
+        def: 'DEF',
+        spd: 'VIT',
+        pvMax: 'PV max (soi-même)',
+        pvActuels: 'PV actuels (soi-même)',
+        pvRestantsPct: '% de PV restants (soi-même)',
+        pvPerdus: 'PV perdus (soi-même)',
+        niveau: 'Niveau (soi-même)',
+        pvMaxCible: 'PV max (cible)',
+        pvRestantsPctCible: '% de PV restants (cible)',
+        spdCible: 'VIT (cible)',
+        spdRelative: 'VIT comparée à la cible',
+        ennemisEnVie: 'Ennemis en vie',
+        alliesEnVie: 'Alliés en vie',
+        alliesSurvivants: 'Alliés survivants',
+        reserveSacrifice: 'Sacrifices accumulés',
+        partageVie: 'PV partagés',
+      } satisfies Record<CleProportion, string>,
+      zone: 'Attaque de zone',
+      passif: 'Compétence passive',
+      surCritique: 'Effet sur coup critique',
+      reinitialiser: 'Réinitialiser',
+      chargement: 'Chargement des compétences…',
+      indisponible: 'Les compétences n’ont pas pu être chargées : leurs filtres sont indisponibles.',
+    },
+  },
+
+  // Les sections de la box (Mon compte), par rareté
+  // naturelle : `monsterSections.ts`.
+  grilleMonstres: {
+    nat: (n: number) => `Nat ${n}★`,
+    reste: 'Le reste',
   },
 
   // La fiche d'un monstre (bestiaire, box, recherche de la palette).
@@ -468,7 +568,7 @@ export const fr = {
   telecharger: {
     titre: 'Télécharger',
     intro: (app: string) =>
-      `${app} existe en application de bureau pour Windows et Linux : la même boîte à outils, dans sa propre fenêtre.`,
+      `${app} existe en application pour Windows, Linux et Android : la même boîte à outils, hors du navigateur.`,
     atouts: [
       { titre: 'Sa propre fenêtre', texte: "Hors du navigateur, à la taille que tu lui donnes, lancée comme n'importe quel logiciel." },
       { titre: 'La mise à jour proposée', texte: "À chaque nouvelle version, l'application te propose de se mettre à jour. C'est toi qui décides quand." },
@@ -483,7 +583,18 @@ export const fr = {
     // Suivi du lien vers l'AppImage (`appImage`), qui finit la phrase.
     paquetLinux: "Le .deb s'installe sur Debian, Ubuntu et leurs dérivées. Pour une autre distribution :",
     appImage: "l'AppImage",
-    auTelephone: 'À installer depuis un ordinateur Windows ou Linux.',
+    // Au téléphone : l'APK de l'application Android, à la place des boutons du bureau.
+    android: 'Télécharger pour Android',
+    // ⚠️ Les mots d'Android pour ce réglage changent selon le fabricant : la phrase
+    // dit le geste sans citer de libellé.
+    installerAndroid:
+      "Android te demandera d'autoriser ton navigateur à installer des applications : accepte, puis ouvre le fichier téléchargé.",
+    majAndroid:
+      "L'application te propose ensuite ses mises à jour, et les installe par-dessus : tes données restent sur le téléphone.",
+    auTelephone: "À l'ordinateur, l'application existe aussi pour Windows et Linux.",
+    // À l'ordinateur, sous les boutons : suivi du lien vers l'APK (`apk`), qui finit la phrase.
+    surAndroid: 'Sur un téléphone Android :',
+    apk: "l'APK",
     versionProposee: (version: string) => `Version proposée : ${version}`,
     toutesLesVersions: 'Toutes les versions sur GitHub',
   },
@@ -620,7 +731,7 @@ export const fr = {
         speedtune: {
           nom: '/speedtune',
           resume:
-            "Joins une capture de l'écran de préparation d'un combat de siège : le bot lit tes trois monstres et leur VIT, et répond par l'ordre de jeu.",
+            "Joins une capture de l'écran de préparation d'un combat de siège : le bot lit tes trois monstres et leur VIT, et répond par l'ordre de jeu. Sans VIT sur la capture, il te demande celle de tes runes.",
           etapes: [
             {
               titre: 'Envoie la capture',
@@ -628,7 +739,7 @@ export const fr = {
             },
             {
               titre: 'Réponds à ses questions',
-              texte: "Quand un passif de vitesse qui se cumule ou l'Effet aug. VIT d'un artéfact compte, le bot le demande d'abord par un menu. Seul l'auteur de la commande peut répondre.",
+              texte: "Quand un passif de vitesse qui se cumule ou l'Effet aug. VIT d'un artéfact compte, le bot le demande d'abord par un menu. Si ta capture ne montre pas les VIT, il demande la VIT des runes de chaque monstre : le +X vert sur sa fiche, pas la VIT totale. Seul l'auteur de la commande peut répondre.",
             },
             {
               titre: 'Lis le résultat',
@@ -716,7 +827,7 @@ export const fr = {
       {
         titre: 'Lier l’application au plugin SWEX',
         texte:
-          "Dans l'application de bureau : Paramètres › Application › Dossier SW Exporter › « Choisir… », puis sélectionne le dossier « Summoners War Exporter Files » lui-même, pas son sous-dossier « plugins ». L'application lit alors ce que le plugin y enregistre.",
+          "Dans l'application de bureau : Paramètres › Général › Dossier SW Exporter › « Choisir… », puis sélectionne le dossier « Summoners War Exporter Files » lui-même, pas son sous-dossier « plugins ». L'application lit alors ce que le plugin y enregistre.",
       },
       {
         titre: 'Choisis ton invocateur',
@@ -758,7 +869,7 @@ export const fr = {
     notifPluginAncien: 'Nouvelle version du plugin SW Blacksmith Live disponible',
     notifPluginAction: 'Mettre à jour',
     sansDossier:
-      "Le plugin et le direct ne marchent qu'une fois le dossier SW Exporter et ton invocateur choisis : Paramètres › Application › Dossier SW Exporter (étapes 6 et 7 ci-dessous).",
+      "Le plugin et le direct ne marchent qu'une fois le dossier SW Exporter et ton invocateur choisis : Paramètres › Général › Dossier SW Exporter (étapes 6 et 7 ci-dessous).",
     telechargerDernier: 'Télécharger la dernière version',
     session: (heure: string) => `Session en direct · dernière action à ${heure}`,
     sansSession: 'Aucune session en direct : connecte-toi au jeu, SW Exporter ouvert avec le plugin.',
@@ -1187,6 +1298,28 @@ export const fr = {
     defensesTenues: (tenus: number, n: number) => `En défense : ${tenus} ${tenus > 1 ? 'gagnés' : 'gagné'} sur ${n > 1 ? `${n} combats` : `${n} combat`}`,
     wrValeur: (pourcent: string) => `WR ${pourcent} %`,
     defensesDepuisCombats: 'D’après les combats du siège : chaque équipe en défense, ses combats gagnés sur les combats subis. Monstres connus si le journal du combat a été ouvert en jeu.',
+    // Un combat cliqué : la même offense contre la même défense (SiegeFaceAFace.tsx).
+    faceAFace: {
+      ouvrir: 'Voir cette offense contre cette défense',
+      inconnu: 'Une équipe de ce combat n’a pas été vue en jeu : rien à comparer.',
+      titre: 'Offense contre défense',
+      ongletsAria: 'Ce que la fenêtre compare',
+      onglets: { duel: 'Offense et défense', offense: 'Cette offense', defense: 'Cette défense' },
+      aides: {
+        duel: 'Les attaques de la guilde avec ces trois monstres contre ces trois-là, dans n’importe quel ordre, quel que soit le défenseur.',
+        offense: 'Les attaques de la guilde avec ces trois monstres, dans n’importe quel ordre, contre n’importe quelle défense.',
+        defense: 'Les attaques de la guilde contre ces trois monstres, dans n’importe quel ordre, avec n’importe quelle offense.',
+      },
+      nImporteLaquelle: 'N’importe quelle équipe',
+      touteLaGuilde: 'Toute la guilde',
+      sesCombats: 'Ses combats seulement',
+      attaquantInconnu: 'L’attaquant de ce combat n’est pas connu : ses combats ne se distinguent pas des autres.',
+      portee: { siege: 'Ce siège', tous: 'Tous les sièges' },
+      unSeulSiege: 'Un seul siège relevé',
+      guilde: 'La guilde',
+      wr: 'WR',
+      combats: (n: number) => `Les combats (${n})`,
+    },
     // Un combat gagné, ajouté à une recommandation (AjoutOffenseReco.tsx).
     ajoutReco: {
       bouton: 'Ajouter à une recommandation',
@@ -1319,6 +1452,8 @@ export const fr = {
     mettreAJour: 'Mettre à jour',
     telechargement: 'Téléchargement…',
     redemarrer: 'Redémarrer',
+    // Application Android : la mise à jour téléchargée, confiée à l'installateur d'Android.
+    installer: 'Installer',
     reessayer: 'Réessayer',
     aucune: 'Les nouvelles versions sont cherchées au lancement, puis chaque jour.',
     enRecherche: "Recherche d'une nouvelle version…",
@@ -1403,8 +1538,8 @@ export const fr = {
     effacerFiltresAide: 'Revenir à tous les éléments et toutes les étoiles, sans Doublons ni 2A',
     effacerFiltres: 'Effacer les filtres',
     triSortie: 'Sortie',
-    triSortieAide: 'Par élément, puis les 2A d’abord et les familles par date de sortie',
-    triAlphaAide: 'Par élément, puis par nom',
+    triSortieAide: 'Dans chaque section, par élément, puis les 2A d’abord et les familles par date de sortie',
+    triAlphaAide: 'Dans chaque section, par élément, puis par nom',
     rechercher: 'Rechercher un monstre…',
     filtrer: 'Filtrer ma box',
     aucun: 'Aucun monstre ne correspond aux filtres.',
@@ -1576,7 +1711,7 @@ export const fr = {
     historiqueAucuneDate: 'Aucune date',
     historiqueChargement: "Lecture de l'historique…",
     historiqueIndisponible:
-      "Aucun historique : choisis l'invocateur à suivre dans Paramètres › Application, sous « Dossier SW Exporter », avec le plugin SW Blacksmith Live installé.",
+      "Aucun historique : choisis l'invocateur à suivre dans Paramètres › Général, sous « Dossier SW Exporter », avec le plugin SW Blacksmith Live installé.",
     historiqueVide: "L'historique commence à ta prochaine connexion au jeu avec le plugin SW Blacksmith Live.",
     historiqueAide1: 'Un état par connexion au jeu, tiré de l’archive du plugin SW Blacksmith Live.',
     historiqueAideGras: "Efficience et score sont recalculés avec la formule d'aujourd'hui",
@@ -1829,6 +1964,9 @@ export const fr = {
     faisableAide: (n: number) => `Ne garder que les runes applicables avec tes ${n} meules et gemmes en réserve`,
     reserveImmemoriaux: 'Ta réserve ne contient que des immémoriaux, que le filtre voisin met de côté',
     choisirGrades: 'Choisir les grades de meules et gemmes',
+    gainReserve: 'Gain calculé avec ma réserve',
+    gainReserveAide:
+      'Calculer le potentiel et le gain avec les meules et gemmes que tu as maintenant, et non au max du grade',
     sansReserve: 'Aucune meule ni gemme dans les données chargées — réimporte ton compte',
     sansImmemoriaux: 'Sans les immémoriaux',
     sansImmemoriauxAide:
@@ -1878,6 +2016,8 @@ export const fr = {
       ' du plan est en réserve — en légendaire, une héroïque compte si elle améliore la rune. Le potentiel et le plan ne changent pas : la réserve ne décide que des runes gardées.',
     aideGrades:
       'Ses cases choisissent les meules et gemmes à utiliser, héroïques et/ou légendaires ; une seule cochée décide aussi du potentiel retenu.',
+    aideGainReserve:
+      '« Gain calculé avec ma réserve » base alors le potentiel sur ce que tu as maintenant : une stat sans meule en réserve n’est pas meulée, seule une gemme en réserve est posée, et une héroïque compte à sa valeur héroïque.',
     aideSansImmemoriaux: ': la même chose, sans toucher à tes gemmes et meules immémoriales.',
     aideUtilisees:
       ": seulement les runes posées sur un monstre d'un deck enregistré ou d'un preset RTA, selon les périmètres cochés.",
@@ -1888,6 +2028,7 @@ export const fr = {
       horsAntiques: ' · hors antiques',
       antiquesSeules: ' · antiques seules',
       faisables: ' · faisables avec ma réserve',
+      gainReserve: ' · gain calculé avec ma réserve',
       aucunGrade: 'aucun grade',
       sansImmemoriaux: ' · sans immémoriaux',
       utilisees: ' · utilisées',
@@ -2024,7 +2165,7 @@ export const fr = {
       lectureSeule: 'Ce disque est en lecture seule.',
       autre: (code: string | null) => `L’écriture a échoué${code ? ` (${code})` : ''}.`,
       dossier: (raison: string) =>
-        `Le dossier SW Blacksmith ne peut pas recevoir la session : ${raison}. Choisis-en un autre dans Paramètres › « Dossier SW Blacksmith ».`,
+        `Le dossier SW Blacksmith ne peut pas recevoir la session : ${raison}. Choisis-en un autre dans Paramètres › Compte et données › « Dossier SW Blacksmith ».`,
       raisonDisquePlein: 'le disque est plein',
       raisonLectureSeule: 'ce disque est en lecture seule',
       raisonRefus: 'il refuse l’écriture',
@@ -2058,6 +2199,9 @@ export const fr = {
     localAvant: 'Tout reste',
     localGras: 'dans ton navigateur',
     localApres: ", sur cet ordinateur. Rien n'est envoyé nulle part, et rien n'est partagé.",
+    // Dans l'application Android : ni navigateur, ni ordinateur.
+    localGrasAppareil: 'sur cet appareil',
+    localApresAppareil: ". Rien n'est envoyé nulle part, et rien n'est partagé.",
     nePlusMontrer: 'Ne plus me montrer pendant cette session',
   },
 
@@ -2081,6 +2225,7 @@ export const fr = {
   piedDePage: {
     localNavigateur: 'Toutes tes données restent en local dans ton navigateur.',
     localMachine: 'Toutes tes données restent en local, sur ta machine.',
+    localAppareil: 'Toutes tes données restent en local, sur ton appareil.',
     source: 'Données et images © Com2uS · Source :',
     nonOfficiel: 'Projet non officiel, sans affiliation avec Com2uS.',
     code: (app: string) => `Le code de ${app} sur GitHub`,
@@ -3106,10 +3251,10 @@ export const fr = {
       sansDemande: 'Cette connexion a été abandonnée : rouvre la page pour la relancer.',
       indisponible: 'Discord ne répond pas : réessaie dans un instant.',
     },
-    // Site : le retour d'une connexion demandée par l'application de bureau.
+    // Site : le retour d'une connexion demandée par une application (bureau, Android).
     codeSite: {
-      titre: "Connexion de l'application de bureau",
-      texte: "Copie ce code et colle-le dans SW Blacksmith, sur ton ordinateur. Il vaut 10 minutes, et ne sert qu'à l'application qui l'a demandé.",
+      titre: "Connexion de l'application",
+      texte: "Copie ce code et colle-le dans l'application SW Blacksmith qui l'a demandé, sur ton ordinateur ou ton téléphone. Il vaut 10 minutes, et ne sert qu'à elle.",
       avertissement: "Ne donne ce code à personne : il ouvre ta connexion Discord. Si tu n'as pas lancé cette connexion depuis ton application SW Blacksmith, ferme cette page.",
       champ: 'Code de connexion',
       copier: 'Copier le code',
@@ -3199,8 +3344,8 @@ export const fr = {
       expiree: 'Ta session Discord a expiré : reconnecte-toi.',
       refus: 'Connexion à Discord annulée.',
       erreur: 'La connexion à Discord a échoué : réessaie.',
-      refusBureau: "Connexion de l'application de bureau annulée.",
-      erreurBureau: "La connexion de l'application de bureau a échoué : relance-la depuis l'application.",
+      refusBureau: "Connexion de l'application annulée.",
+      erreurBureau: "La connexion de l'application a échoué : relance-la depuis l'application.",
       detachee: (nom: string) => `« ${nom} » détachée : elle est maintenant sur cet appareil.`,
       deconnecte: 'Déconnecté de Discord.',
       fusionnee: 'Fusion appliquée : relis la recommandation, puis publie-la.',
@@ -3717,7 +3862,7 @@ export const fr = {
     },
     // Les objectifs de recherche, par clé d'`Objective`.
     objectifs: { efficience: 'Efficience', degats_reels: 'Dégâts réels', ehp: 'PV effectifs', vitesse: 'Vitesse' },
-    // Les préréglages de profondeur, par clé de `SlotFilterPresetKey`.
+    // Les profondeurs de recherche, par clé de `ProfondeurRecherche` (les préréglages et « Exhaustif »).
     prereglages: {
       bas: { libelle: 'Bas', aide: 'Rapide, mais peut manquer des runes si tu en as beaucoup au même emplacement.' },
       moyen: { libelle: 'Moyen', aide: 'Un bon équilibre entre rapidité et exhaustivité — le choix par défaut.' },
@@ -3729,17 +3874,18 @@ export const fr = {
         libelle: 'Extrême',
         aide: 'Le plus complet, mais le plus long — peut prendre plusieurs minutes selon le nombre de conditions demandées.',
       },
+      exhaustif: {
+        libelle: 'Exhaustif',
+        aide: 'Part d’Extrême et élargit la recherche palier par palier, jusqu’à une recherche sans aucune élimination heuristique (toutes les runes, compartiments sans limite, quand ton inventaire le permet). Si le plafond de builds est atteint avant, la recherche s’arrête en gardant ses résultats : resserre alors les critères.',
+      },
     },
     criteres: {
       titre: 'Critères de recherche',
-      aucunExemplaire: 'Aucun exemplaire.',
       estimation: (total: string, detail: string) =>
         `${total} runes gardées après pré-filtrage (pool par emplacement : ${detail})`,
       exclureMonstre: "Exclure les runes d'un monstre",
       deuxReglages: 'Deux réglages indépendants, qui se superposent.',
       exemplaire: 'Exemplaire',
-      voirAussi: 'Voir aussi',
-      choisirExemplaire: "Choisir l'exemplaire",
       monstreEquipement: 'Monstre & équipement',
       optionsRecherche: 'Options de recherche',
       setRecherche: 'Set de runes recherché',
@@ -3771,6 +3917,7 @@ export const fr = {
       importerLong: 'Importer les paramètres de recherche',
       importer: 'Importer',
       arreterAide: 'Arrêter la recherche et garder ce qui a déjà été trouvé',
+      arreterClassement: 'La recherche est finie : les builds trouvés se classent, il n’y a plus rien à arrêter',
       arreter: 'Arrêter',
       objectifEtRechercher: 'Objectif et Rechercher',
     },
@@ -3872,6 +4019,16 @@ export const fr = {
       },
       simulationCouleur:
         'Dans le détail d’une rune des résultats, ce qui a été simulé est en violet. Le réglage vaut pour la prochaine recherche : les résultats affichés ne changent pas.',
+      // « Broken » : le terme de la communauté, déjà celui des builds rapides.
+      sansBroken: 'Interdire les broken sets',
+      sansBrokenAide: {
+        debut: 'Activé, chacune des six runes appartient à un ',
+        complet: 'set complet',
+        fin: ' : aucune rune isolée ne complète le build.',
+        exemples:
+          'Rapide + Volonté est autorisé, Rapide avec deux runes isolées ne l’est pas. Volonté + Protection + Vengeance est autorisé, Volonté + Protection avec deux runes isolées ne l’est pas. Quatre Volonté comptent pour deux sets complets.',
+        intangible: 'Une rune Intangible est acceptée quand elle complète un set. La recherche peut être un peu plus lente avec ce réglage.',
+      },
       diagnostic: 'Diagnostic approfondi sur 0 résultat',
       diagnosticAide:
         'Après une recherche à 0 résultat, identifie quelle condition posée libère le plus de candidats si on la retire — ',
@@ -4017,8 +4174,6 @@ export const fr = {
       dejaReservees: (n: number) => `${n > 1 ? 'Runes déjà réservées' : 'Rune déjà réservée'} dans cette liste :`,
       emplacement: (slot: number) => `emplacement ${slot}`,
       uneRune: 'une rune',
-      valideAffiche: "Build validé affiché — pas l'équipement réellement porté",
-      reelAffiche: 'Équipement réellement porté affiché',
       runesAbsentes: (n: number) =>
         `Build conservé : ${n} rune(s) absente(s) du compte. Seules les runes présentes sont affichées et réservées.`,
       artefactsAbsents: (n: number) =>
@@ -4099,17 +4254,15 @@ export const fr = {
         autreCompteArtefacts: "Cette recette vient d'un autre compte : « Comme équipé » est passé sur « Libre ».",
         autreCompteRelique: "Cette recette vient d'un autre compte : « Comme équipée » est passé sur « Libre ».",
         speedTuneIgnore: 'La contrainte de speed tune de la recette n’est pas reprise : à l’écran, elle vient du plan de l’équipe du membre.',
+        exhaustifBureau: 'La profondeur « Exhaustif » n’existe que dans l’application de bureau : la recherche se fait en Moyen.',
         importes: (monstre: string) => `Réglages importés pour ${monstre} — monstre sélectionné automatiquement.`,
         monstreIntrouvable: (monstre: string) =>
           `Réglages importés (${monstre}), mais ce monstre est introuvable dans les données actuelles — choisis-en un manuellement.`,
       },
       autreMonstre: 'un autre monstre',
-      buildActuel: 'Build actuel',
+      buildOrigine: "Build d'origine",
       buildValide: 'Build validé',
-      apercuCourt: 'Aperçu',
       aucunBuildValide: 'Aucun build validé pour ce membre',
-      apercu: (monstre: string, source: string) => `Aperçu : ${monstre} · ${source}. Ce n'est pas l'exemplaire de la liste.`,
-      revenir: 'Revenir',
       conflit: (n: number, noms: string) =>
         `${n > 1 ? 'Runes déjà réservées' : 'Rune déjà réservée'} dans cette liste pour ${noms}`,
       vueVideBornes: (colonne: string, min: string, max: string) =>
@@ -4208,6 +4361,28 @@ export const fr = {
         examinees: (examinees: string, total: string, trouvees: string) =>
           `${examinees} / ${total} combinaisons examinées · ${trouvees} trouvée(s)`,
         attendez: 'Attendez la fin de la recherche pour être sûr de trouver votre build optimal.',
+        // Profondeur « Exhaustif » (src/lib/profondeurExhaustive.ts) : le palier en cours, puis la raison de l'arrêt.
+        exhaustif: {
+          palier: (nom: string) => `Recherche exhaustive : palier ${nom}`,
+          // Un palier au-delà d'Extrême se nomme par son pré-filtrage.
+          runesParEmplacement: (n: string) => `${n} runes par emplacement`,
+          // Le palier qui garde toutes les runes et tous les demi-builds (compartiments sans limite).
+          toutesLesRunes: 'toutes les runes, compartiments sans limite',
+          complete: (nom: string) => `Recherche exhaustive : complète au palier ${nom}, sans aucune élimination heuristique.`,
+          fin: (nom: string, raison: string) => `Recherche exhaustive : arrêtée au palier ${nom}, ${raison}.`,
+          // Un palier coupé : le palier complet d'avant, gardé pendant qu'il tournait, fait le résultat.
+          garde: (coupe: string, raison: string, nom: string) => `Recherche exhaustive : ${raison} au palier ${coupe} ; résultats du palier ${nom}, le dernier complet.`,
+          // Plafond de builds ou mémoire : la recette est trop peu contrainte.
+          resserrer: 'Resserre les critères pour que la recherche puisse être exhaustive.',
+          raisons: {
+            plafond: 'plafond de builds atteint',
+            memoire: 'mémoire de l’appareil atteinte',
+            temps: 'filet de 10 minutes écoulé',
+            arret: 'recherche arrêtée',
+            dernier: 'dernier palier atteint',
+          },
+        },
+        classement: (trouves: string) => `Recherche terminée : ${trouves} builds trouvés. Classement en cours…`,
         echec: 'La recherche a échoué. Réessaie avec des critères moins stricts.',
         // Le refus d'une recherche sans relique éligible, par code de `RelicVide`.
         refus: {
@@ -4221,6 +4396,8 @@ export const fr = {
       troncature: {
         memoire: (gardes: string, trouves: string) =>
           `Arrêt : mémoire — ${gardes} builds gardés sur ${trouves} trouvés. Resserre tes critères pour un résultat complet.`,
+        depasse: (gardes: string, trouves: string) =>
+          `Plafond dépassé : les ${gardes} meilleurs builds selon l'objectif, gardés sur ${trouves} trouvés. Un autre tri ou une borne ne voit que ceux-là.`,
         arretee: (n: string) => `Recherche arrêtée après examen de ${n} combinaisons — voici le meilleur trouvé jusque-là.`,
         interrompue: (n: string) =>
           `Recherche interrompue après examen de ${n} combinaisons — resserre tes critères pour un résultat exhaustif.`,
@@ -4492,7 +4669,7 @@ export const fr = {
     },
     // « Importer une équipe » et le rapport d'un export vers l'Optimizer.
     importEquipe: {
-      importer: 'Importer une équipe',
+      importer: 'Importer une équipe ou un monstre avec ses runes',
       creee: 'Liste créée',
       aide: 'Ajouter à la liste active, ou créer une liste, depuis Mes équipes, les decks du jeu ou les recommandations.',
       aucuneSource: 'Rien à importer dans Mes équipes, les decks du jeu ou les recommandations.',
@@ -4540,6 +4717,9 @@ export const fr = {
       barreTous: (n: string) => `+${n} % barre des deux camps`,
       barreEquipe: (n: string) => `+${n} % barre équipe`,
       barreAllie: (n: string) => `+${n} % barre 1 allié`,
+      // Le jeu choisit l'allié : on ne le désigne pas, le libellé dit lequel.
+      barreAllieBasse: (n: string) => `+${n} % barre alliée la plus basse`,
+      barreAllieHaute: (n: string) => `+${n} % barre alliée la plus haute`,
       barreSoi: (n: string) => `+${n} % sa barre`,
       barreParRetrait: (n: string) => `+${n} % barre équipe par buff retiré`,
       barreJusqua: (max: number) => `jusqu'à +${max} % barre équipe`,
@@ -4626,6 +4806,9 @@ export const fr = {
       cible: 'Cible',
       touteEquipe: 'Toute ton équipe',
       toutEnFace: 'Tout en face',
+      // Les mêmes lignes dans la colonne étroite du format mobile, sous l'icône du camp.
+      equipeCourt: 'Équipe',
+      enFaceCourt: 'En face',
       buffClic: (cible: string) => `${cible} — buff +30 %`,
       valeur: (cible: string) => `${cible} — valeur`,
     },

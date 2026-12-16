@@ -241,6 +241,8 @@ export const en: Dictionnaire = {
       'Recommended: without it, everything is lost when you close the tab — RTA prep, siege teams, recommendations and account. Everything stays in your browser, on this device: avoid it on a shared computer.',
     garderAideBureau:
       'Recommended: without it, everything is lost when you close the application — RTA prep, siege teams, recommendations and account. Everything stays on this machine: avoid it on a shared computer.',
+    garderAideMobile:
+      'Recommended: without it, everything is lost when you close the application — RTA prep, siege teams, recommendations and account. Everything stays on this device.',
     garderIndisponible:
       'Your browser does not allow storage (private browsing?). The import stays valid for the session.',
     garderInterrupteur: 'Keep my data on this device',
@@ -259,6 +261,44 @@ export const en: Dictionnaire = {
     toutSupprimer: 'Delete everything',
     toutSupprimerAide:
       'Erases the RTA prep, the siege teams, the recommendations, the custom monsters and the imported account',
+    sectionsAria: 'Settings sections',
+    sections: { general: 'General', donnees: 'Account and data', discord: 'Discord' },
+    resumeGeneral: 'Language, theme, score, overcap',
+    donneesGardees: 'data kept',
+    donneesNonGardees: 'data not kept',
+    blocApparence: 'Appearance',
+    blocCalculs: 'Calculations and display',
+    discord: {
+      blocCompte: 'Discord account',
+      connecteComme: (nom: string) => `Signed in as ${nom}`,
+      horsConnexion: 'Sign in to see the channels of your servers where the bot is present.',
+      lecture: 'Reading the channels…',
+      echec: 'Discord is not answering: try again in a moment.',
+      actualiser: 'Refresh',
+      blocSalons: 'Channels',
+      salonsAide:
+        'Favorites come first and are picked for you when you publish a recommendation, a report or a siege. Hidden channels are no longer offered, but are still read.',
+      recherche: 'Search a channel or a server',
+      filtres: { tous: 'All', favoris: 'Favorites', masques: 'Hidden' },
+      aucun: 'No channel matches.',
+      aucunServeur: 'No server shared with the bot. Install it from the Discord Bot page.',
+      usages: { recos: 'Recommendations', sieges: 'Sieges' },
+      lectureSeule: 'Read only',
+      masque: 'Hidden',
+      favori: (salon: string) => `Add #${salon} to favorites`,
+      retirerFavori: (salon: string) => `Remove #${salon} from favorites`,
+      masquer: (salon: string) => `Hide #${salon} from the publishing lists`,
+      afficher: (salon: string) => `Show #${salon} again`,
+      proposerServeur: (serveur: string) => `Offer the channels of ${serveur} when you publish`,
+      serveurMasque: 'Hidden server: none of its channels is offered.',
+      nSalons: (n: number) => `${n} channel${n > 1 ? 's' : ''}`,
+      masquee: 'Hidden',
+      masquerCategorie: (categorie: string) => `Hide the ${categorie} category from the publishing lists`,
+      afficherCategorie: (categorie: string) => `Show the ${categorie} category again`,
+      toutReafficher: 'Show all again',
+      resume: (favoris: number, masques: number) =>
+        `${favoris} favorite${favoris > 1 ? 's' : ''} · ${masques} hidden`,
+    },
   },
 
   fraicheur: {
@@ -272,6 +312,7 @@ export const en: Dictionnaire = {
     promesse: 'Runes, RTA, siege, account analysis. Import your SWEX export and everything is computed ',
     promesseNavigateur: 'in your browser',
     promesseMachine: 'on your machine',
+    promesseAppareil: 'on your device',
     promesseFin: '.',
     rejoindreDiscord: 'Join the Discord',
     carteDiscord: {
@@ -385,6 +426,58 @@ export const en: Dictionnaire = {
     triEtoilesDesc: 'Stars ↓ then name',
     triEtoilesAsc: 'Stars ↑ then name',
     triNom: 'Name (A→Z)',
+    avances: {
+      bouton: 'Advanced settings',
+      boutonActifs: (n: number) => `Advanced settings (${n})`,
+      lead: 'Leader skill',
+      leadStat: 'Stat',
+      leadZone: 'Area',
+      stats: 'Base stats',
+      borneMin: (stat: string) => `Minimum ${stat}`,
+      borneMax: (stat: string) => `Maximum ${stat}`,
+      min: 'min',
+      max: 'max',
+      effets: 'Skill effects',
+      logiqueEt: 'All',
+      logiqueOu: 'Any',
+      logiqueEtAide: 'The monster has every chosen effect',
+      logiqueOuAide: 'The monster has at least one of the chosen effects',
+      bonus: 'Beneficial effects',
+      malus: 'Harmful effects',
+      autres: 'Other effects',
+      details: 'Skill details',
+      proportionnels: 'Damage proportional to',
+      proportions: {
+        atk: 'ATK',
+        def: 'DEF',
+        spd: 'SPD',
+        pvMax: 'MAX HP (self)',
+        pvActuels: 'Current HP (self)',
+        pvRestantsPct: 'Remaining HP % (self)',
+        pvPerdus: 'Lost HP (self)',
+        niveau: 'Level (self)',
+        pvMaxCible: 'MAX HP (target)',
+        pvRestantsPctCible: 'Remaining HP % (target)',
+        spdCible: 'SPD (target)',
+        spdRelative: 'SPD compared to the target',
+        ennemisEnVie: 'Enemies alive',
+        alliesEnVie: 'Allies alive',
+        alliesSurvivants: 'Surviving allies',
+        reserveSacrifice: 'Sacrifice gathered',
+        partageVie: 'Shared HP',
+      },
+      zone: 'AoE attack',
+      passif: 'Passive skill',
+      surCritique: 'Effect on critical hit',
+      reinitialiser: 'Reset',
+      chargement: 'Loading skills…',
+      indisponible: 'Skills could not be loaded: their filters are unavailable.',
+    },
+  },
+
+  grilleMonstres: {
+    nat: (n: number) => `Nat ${n}★`,
+    reste: 'Everything else',
   },
 
   ficheMonstre: {
@@ -443,7 +536,7 @@ export const en: Dictionnaire = {
   telecharger: {
     titre: 'Download',
     intro: (app: string) =>
-      `${app} is also a desktop app for Windows and Linux: the same toolbox, in its own window.`,
+      `${app} is also an app for Windows, Linux and Android: the same toolbox, outside the browser.`,
     atouts: [
       { titre: 'Its own window', texte: 'Outside the browser, at the size you give it, launched like any other program.' },
       { titre: 'Updates offered', texte: 'With each new version, the app offers to update itself. You decide when.' },
@@ -455,7 +548,14 @@ export const en: Dictionnaire = {
       'Windows may show “Windows protected your PC”: click “More info”, then “Run anyway”.',
     paquetLinux: 'The .deb installs on Debian, Ubuntu and their derivatives. For another distribution:',
     appImage: 'the AppImage',
-    auTelephone: 'Install it from a Windows or Linux computer.',
+    android: 'Download for Android',
+    installerAndroid:
+      'Android will ask you to allow your browser to install apps: accept, then open the downloaded file.',
+    majAndroid:
+      'The app then offers its own updates and installs them over itself: your data stays on the phone.',
+    auTelephone: 'On a computer, the app is also available for Windows and Linux.',
+    surAndroid: 'On an Android phone:',
+    apk: 'the APK',
     versionProposee: (version: string) => `Version offered: ${version}`,
     toutesLesVersions: 'All versions on GitHub',
   },
@@ -589,7 +689,7 @@ export const en: Dictionnaire = {
         speedtune: {
           nom: '/speedtune',
           resume:
-            'Attach a screenshot of a siege battle’s preparation screen: the bot reads your three monsters and their SPD, and answers with the turn order.',
+            'Attach a screenshot of a siege battle’s preparation screen: the bot reads your three monsters and their SPD, and answers with the turn order. If the screenshot shows no SPD, it asks for your rune SPD.',
           etapes: [
             {
               titre: 'Send the screenshot',
@@ -597,7 +697,7 @@ export const en: Dictionnaire = {
             },
             {
               titre: 'Answer its questions',
-              texte: 'When a stacking speed passive or an artifact’s SPD Increasing Effect matters, the bot asks for it first with a menu. Only the command’s author can answer.',
+              texte: 'When a stacking speed passive or an artifact’s SPD Increasing Effect matters, the bot asks for it first with a menu. If your screenshot shows no SPD, it asks for each monster’s rune SPD: the green +X on its stats, not the total SPD. Only the command’s author can answer.',
             },
             {
               titre: 'Read the result',
@@ -682,7 +782,7 @@ export const en: Dictionnaire = {
       {
         titre: 'Link the app to the SWEX plugin',
         texte:
-          'In the desktop app: Settings › Application › SW Exporter folder › “Choose…”, then select the “Summoners War Exporter Files” folder itself, not its “plugins” subfolder. The app then reads what the plugin records there.',
+          'In the desktop app: Settings › General › SW Exporter folder › “Choose…”, then select the “Summoners War Exporter Files” folder itself, not its “plugins” subfolder. The app then reads what the plugin records there.',
       },
       {
         titre: 'Choose your summoner',
@@ -722,7 +822,7 @@ export const en: Dictionnaire = {
     notifPluginAncien: 'New SW Blacksmith Live plugin version available',
     notifPluginAction: 'Update',
     sansDossier:
-      'The plugin and live only work once the SW Exporter folder and your summoner are chosen: Settings › Application › SW Exporter folder (steps 6 and 7 below).',
+      'The plugin and live only work once the SW Exporter folder and your summoner are chosen: Settings › General › SW Exporter folder (steps 6 and 7 below).',
     telechargerDernier: 'Download the latest version',
     session: (heure: string) => `Live session · last action at ${heure}`,
     sansSession: 'No live session: log in to the game with SW Exporter open and the plugin installed.',
@@ -1134,6 +1234,27 @@ export const en: Dictionnaire = {
     defensesTenues: (tenus: number, n: number) => `On defense: ${tenus} won out of ${n === 1 ? `${n} battle` : `${n} battles`}`,
     wrValeur: (pourcent: string) => `WR ${pourcent}%`,
     defensesDepuisCombats: 'From the siege battles: each defense team, its battles won out of battles taken. Monsters known when the battle log was opened in game.',
+    faceAFace: {
+      ouvrir: 'See this offense against this defense',
+      inconnu: 'A team of this battle was not seen in game: nothing to compare.',
+      titre: 'Offense vs defense',
+      ongletsAria: 'What the window compares',
+      onglets: { duel: 'Offense and defense', offense: 'This offense', defense: 'This defense' },
+      aides: {
+        duel: 'The guild’s attacks with these three monsters against those three, in any order, whoever the defender.',
+        offense: 'The guild’s attacks with these three monsters, in any order, against any defense.',
+        defense: 'The guild’s attacks against these three monsters, in any order, with any offense.',
+      },
+      nImporteLaquelle: 'Any team',
+      touteLaGuilde: 'Whole guild',
+      sesCombats: 'Their battles only',
+      attaquantInconnu: 'The attacker of this battle is unknown: their battles cannot be told apart from others.',
+      portee: { siege: 'This siege', tous: 'All sieges' },
+      unSeulSiege: 'Only one siege recorded',
+      guilde: 'The guild',
+      wr: 'WR',
+      combats: (n: number) => `Battles (${n})`,
+    },
     ajoutReco: {
       bouton: 'Add to a recommendation',
       raisons: {
@@ -1258,6 +1379,7 @@ export const en: Dictionnaire = {
     mettreAJour: 'Update',
     telechargement: 'Downloading…',
     redemarrer: 'Restart',
+    installer: 'Install',
     reessayer: 'Retry',
     aucune: 'New versions are checked at launch, then daily.',
     enRecherche: 'Checking for a new version…',
@@ -1335,8 +1457,8 @@ export const en: Dictionnaire = {
     effacerFiltresAide: 'Back to all elements and all stars, without Duplicates or 2A',
     effacerFiltres: 'Clear filters',
     triSortie: 'Release',
-    triSortieAide: 'By element, then 2A first and families by release date',
-    triAlphaAide: 'By element, then by name',
+    triSortieAide: 'In each section, by element, then 2A first and families by release date',
+    triAlphaAide: 'In each section, by element, then by name',
     rechercher: 'Search a monster…',
     filtrer: 'Filter my box',
     aucun: 'No monster matches the filters.',
@@ -1502,7 +1624,7 @@ export const en: Dictionnaire = {
     historiqueAucuneDate: 'No date',
     historiqueChargement: 'Reading the history…',
     historiqueIndisponible:
-      'No history: choose the summoner to follow in Settings › Application, under “SW Exporter folder”, with the SW Blacksmith Live plugin installed.',
+      'No history: choose the summoner to follow in Settings › General, under “SW Exporter folder”, with the SW Blacksmith Live plugin installed.',
     historiqueVide: 'The history starts at your next login to the game with the SW Blacksmith Live plugin.',
     historiqueAide1: 'One state per login to the game, taken from the SW Blacksmith Live plugin’s archive.',
     historiqueAideGras: 'Efficiency and score are recomputed with today’s formula',
@@ -1744,6 +1866,9 @@ export const en: Dictionnaire = {
     faisableAide: (n: number) => `Keep only the runes you can improve with your ${n} grindstones and gems in stock`,
     reserveImmemoriaux: 'Your stock only holds immemorial items, which the next filter sets aside',
     choisirGrades: 'Choose the grades of grindstones and gems',
+    gainReserve: 'Gain computed with my stock',
+    gainReserveAide:
+      'Compute the potential and gain with the grindstones and gems you own right now, not at the grade max',
     sansReserve: 'No grindstone or gem in the loaded data — import your account again',
     sansImmemoriaux: 'Without immemorial',
     sansImmemoriauxAide: 'Keep your immemorial gems and grindstones aside: they fit every set, they cannot be replaced',
@@ -1791,6 +1916,8 @@ export const en: Dictionnaire = {
       ' of their plan in stock — for Legend, a Hero one counts if it improves the rune. Potential and plan stay the same: the stock only decides which runes are kept.',
     aideGrades:
       'Its boxes choose the grindstones and gems to use, Hero and/or Legend; a single one checked also decides which potential is kept.',
+    aideGainReserve:
+      '“Gain computed with my stock” then bases the potential on what you own right now: a stat with no grindstone in stock is not ground, only a gem in stock is applied, and a Hero one counts at its Hero value.',
     aideSansImmemoriaux: ': the same, without touching your immemorial gems and grindstones.',
     aideUtilisees: ': only the runes worn by a monster of a saved deck or an RTA preset, according to the checked scopes.',
     aideMarqueurs: ': only the runes of the checked markers.',
@@ -1800,6 +1927,7 @@ export const en: Dictionnaire = {
       horsAntiques: ' · without ancient',
       antiquesSeules: ' · ancient only',
       faisables: ' · doable with my stock',
+      gainReserve: ' · gain computed with my stock',
       aucunGrade: 'no grade',
       sansImmemoriaux: ' · without immemorial',
       utilisees: ' · used',
@@ -1928,7 +2056,7 @@ export const en: Dictionnaire = {
       lectureSeule: 'This disk is read-only.',
       autre: (code: string | null) => `Writing failed${code ? ` (${code})` : ''}.`,
       dossier: (raison: string) =>
-        `The SW Blacksmith folder can’t receive the session: ${raison}. Choose another one in Settings › “SW Blacksmith folder”.`,
+        `The SW Blacksmith folder can’t receive the session: ${raison}. Choose another one in Settings › Account and data › “SW Blacksmith folder”.`,
       raisonDisquePlein: 'the disk is full',
       raisonLectureSeule: 'the disk is read-only',
       raisonRefus: 'it refuses writing',
@@ -1961,6 +2089,8 @@ export const en: Dictionnaire = {
     localAvant: 'Everything stays',
     localGras: 'in your browser',
     localApres: ', on this computer. Nothing is sent anywhere, and nothing is shared.',
+    localGrasAppareil: 'on this device',
+    localApresAppareil: '. Nothing is sent anywhere, and nothing is shared.',
     nePlusMontrer: 'Do not show again during this session',
   },
 
@@ -1981,6 +2111,7 @@ export const en: Dictionnaire = {
   piedDePage: {
     localNavigateur: 'All your data stays local, in your browser.',
     localMachine: 'All your data stays local, on your machine.',
+    localAppareil: 'All your data stays local, on your device.',
     source: 'Data and images © Com2uS · Source:',
     nonOfficiel: 'Unofficial project, not affiliated with Com2uS.',
     code: (app: string) => `The code of ${app} on GitHub`,
@@ -2938,8 +3069,8 @@ export const en: Dictionnaire = {
       indisponible: 'Discord isn’t responding: try again in a moment.',
     },
     codeSite: {
-      titre: 'Desktop app sign-in',
-      texte: 'Copy this code and paste it into SW Blacksmith on your computer. It is valid for 10 minutes, and only works for the app that asked for it.',
+      titre: 'App sign-in',
+      texte: 'Copy this code and paste it into the SW Blacksmith app that asked for it, on your computer or phone. It is valid for 10 minutes, and only works for that app.',
       avertissement: 'Never give this code to anyone: it opens your Discord connection. If you did not start this sign-in from your SW Blacksmith app, close this page.',
       champ: 'Sign-in code',
       copier: 'Copy the code',
@@ -3029,8 +3160,8 @@ export const en: Dictionnaire = {
       expiree: 'Your Discord session expired: sign in again.',
       refus: 'Discord sign-in cancelled.',
       erreur: 'Discord sign-in failed: try again.',
-      refusBureau: 'Desktop app sign-in cancelled.',
-      erreurBureau: 'Desktop app sign-in failed: restart it from the app.',
+      refusBureau: 'App sign-in cancelled.',
+      erreurBureau: 'App sign-in failed: restart it from the app.',
       detachee: (nom: string) => `“${nom}” detached: it is now on this device.`,
       deconnecte: 'Signed out of Discord.',
       fusionnee: 'Merge applied: review the recommendation, then publish it.',
@@ -3515,16 +3646,17 @@ export const en: Dictionnaire = {
         libelle: 'Extreme',
         aide: 'The most thorough, but the longest — can take several minutes depending on the number of conditions.',
       },
+      exhaustif: {
+        libelle: 'Exhaustive',
+        aide: 'Starts at Extreme and widens the search step by step, until a search with no heuristic elimination at all (all runes, unlimited compartments, when your inventory allows it). If the build cap is reached first, the search stops and keeps its results: tighten the criteria then.',
+      },
     },
     criteres: {
       titre: 'Search criteria',
-      aucunExemplaire: 'No copy.',
       estimation: (total: string, detail: string) => `${total} runes kept after pre-filtering (pool per slot: ${detail})`,
       exclureMonstre: 'Exclude a monster’s runes',
       deuxReglages: 'Two independent settings, which add up.',
       exemplaire: 'Copy',
-      voirAussi: 'See also',
-      choisirExemplaire: 'Choose the copy',
       monstreEquipement: 'Monster & gear',
       optionsRecherche: 'Search options',
       setRecherche: 'Searched rune set',
@@ -3555,6 +3687,7 @@ export const en: Dictionnaire = {
       importerLong: 'Import search settings',
       importer: 'Import',
       arreterAide: 'Stop the search and keep what has already been found',
+      arreterClassement: 'The search is over: the builds found are being ranked, there is nothing left to stop',
       arreter: 'Stop',
       objectifEtRechercher: 'Objective and Search',
     },
@@ -3653,6 +3786,15 @@ export const en: Dictionnaire = {
       },
       simulationCouleur:
         'In the detail of a result rune, what was simulated is shown in purple. The setting applies to the next search: the results shown do not change.',
+      sansBroken: 'Forbid broken sets',
+      sansBrokenAide: {
+        debut: 'On, each of the six runes belongs to a ',
+        complet: 'complete set',
+        fin: ': no stray rune fills the build.',
+        exemples:
+          'Swift + Will is allowed, Swift with two stray runes is not. Will + Shield + Revenge is allowed, Will + Shield with two stray runes is not. Four Will runes count as two complete sets.',
+        intangible: 'An Intangible rune is accepted when it completes a set. The search can be a little slower with this setting.',
+      },
       diagnostic: 'In-depth diagnosis on 0 results',
       diagnosticAide: 'After a search with 0 results, identifies which set condition frees the most candidates when removed — ',
       diagnosticIndice: 'a hint, not a proof',
@@ -3789,8 +3931,6 @@ export const en: Dictionnaire = {
       dejaReservees: (n: number) => `${n > 1 ? 'Runes already reserved' : 'Rune already reserved'} in this list:`,
       emplacement: (slot: number) => `slot ${slot}`,
       uneRune: 'a rune',
-      valideAffiche: 'Validated build shown — not the gear actually worn',
-      reelAffiche: 'Gear actually worn shown',
       runesAbsentes: (n: number) =>
         `Build kept: ${n} rune(s) missing from the account. Only the runes present are shown and reserved.`,
       artefactsAbsents: (n: number) =>
@@ -3863,17 +4003,15 @@ export const en: Dictionnaire = {
         autreCompteArtefacts: 'This recipe comes from another account: “As equipped” was switched to “Any”.',
         autreCompteRelique: 'This recipe comes from another account: “As equipped” (relic) was switched to “Any”.',
         speedTuneIgnore: 'The recipe’s speed tune constraint is not applied: on screen, it comes from the member’s team plan.',
+        exhaustifBureau: 'The “Exhaustive” depth only exists in the desktop app: the search runs at Medium.',
         importes: (monstre: string) => `Settings imported for ${monstre} — monster selected automatically.`,
         monstreIntrouvable: (monstre: string) =>
           `Settings imported (${monstre}), but this monster cannot be found in the current data — choose one manually.`,
       },
       autreMonstre: 'another monster',
-      buildActuel: 'Current build',
+      buildOrigine: 'Original build',
       buildValide: 'Validated build',
-      apercuCourt: 'Preview',
       aucunBuildValide: 'No validated build for this member',
-      apercu: (monstre: string, source: string) => `Preview: ${monstre} · ${source}. This is not the list’s copy.`,
-      revenir: 'Go back',
       conflit: (n: number, noms: string) => `${n > 1 ? 'Runes already reserved' : 'Rune already reserved'} in this list for ${noms}`,
       vueVideBornes: (colonne: string, min: string, max: string) =>
         `Empty view: the minimum of ${colonne} (${min}) exceeds its maximum (${max}).`,
@@ -3965,6 +4103,23 @@ export const en: Dictionnaire = {
         examinees: (examinees: string, total: string, trouvees: string) =>
           `${examinees} / ${total} combinations examined · ${trouvees} found`,
         attendez: 'Wait for the search to finish to be sure to find your optimal build.',
+        exhaustif: {
+          palier: (nom: string) => `Exhaustive search: ${nom} step`,
+          runesParEmplacement: (n: string) => `${n} runes per slot`,
+          toutesLesRunes: 'all runes, unlimited compartments',
+          complete: (nom: string) => `Exhaustive search: complete at the ${nom} step, with no heuristic elimination at all.`,
+          fin: (nom: string, raison: string) => `Exhaustive search: stopped at the ${nom} step, ${raison}.`,
+          garde: (coupe: string, raison: string, nom: string) => `Exhaustive search: ${raison} at the ${coupe} step; results of the ${nom} step, the last complete one.`,
+          resserrer: 'Tighten the criteria so the search can be exhaustive.',
+          raisons: {
+            plafond: 'build cap reached',
+            memoire: 'device memory reached',
+            temps: '10-minute safety limit reached',
+            arret: 'search stopped',
+            dernier: 'last step reached',
+          },
+        },
+        classement: (trouves: string) => `Search finished: ${trouves} builds found. Ranking…`,
         echec: 'The search failed. Try again with less strict criteria.',
         refus: {
           seuil: 'No eligible relic: lower the minimum level.',
@@ -3977,6 +4132,8 @@ export const en: Dictionnaire = {
       troncature: {
         memoire: (gardes: string, trouves: string) =>
           `Stopped: memory — ${gardes} builds kept out of ${trouves} found. Narrow your criteria for a complete result.`,
+        depasse: (gardes: string, trouves: string) =>
+          `Cap exceeded: the ${gardes} best builds for the objective, kept out of ${trouves} found. Another sort or a bound only sees these.`,
         arretee: (n: string) => `Search stopped after examining ${n} combinations — here is the best found so far.`,
         interrompue: (n: string) => `Search interrupted after examining ${n} combinations — narrow your criteria for an exhaustive result.`,
       },
@@ -4230,7 +4387,7 @@ export const en: Dictionnaire = {
       },
     },
     importEquipe: {
-      importer: 'Import a team',
+      importer: 'Import a team or a monster with its runes',
       creee: 'List created',
       aide: 'Add to the active list, or create a list, from My teams, the game decks or the recommendations.',
       aucuneSource: 'Nothing to import in My teams, the game decks or the recommendations.',
@@ -4275,6 +4432,8 @@ export const en: Dictionnaire = {
       barreTous: (n: string) => `+${n}% bar for both sides`,
       barreEquipe: (n: string) => `+${n}% team bar`,
       barreAllie: (n: string) => `+${n}% bar for 1 ally`,
+      barreAllieBasse: (n: string) => `+${n}% bar for the ally with the lowest bar`,
+      barreAllieHaute: (n: string) => `+${n}% bar for the ally with the highest bar`,
       barreSoi: (n: string) => `+${n}% own bar`,
       barreParRetrait: (n: string) => `+${n}% team bar per buff removed`,
       barreJusqua: (max: number) => `up to +${max}% team bar`,
@@ -4359,6 +4518,8 @@ export const en: Dictionnaire = {
       cible: 'Target',
       touteEquipe: 'Your whole team',
       toutEnFace: 'Whole opponent',
+      equipeCourt: 'Team',
+      enFaceCourt: 'Opponent',
       buffClic: (cible: string) => `${cible} — +30% buff`,
       valeur: (cible: string) => `${cible} — value`,
     },

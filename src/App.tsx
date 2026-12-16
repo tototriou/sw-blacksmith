@@ -48,6 +48,7 @@ import ReleasesPage from './pages/ReleasesPage';
 import TelechargerPage from './pages/TelechargerPage';
 import BotDiscordPage from './pages/BotDiscordPage';
 import { ongletBotValide, type OngletBot } from './lib/botDiscord';
+import { sectionParametresValide, type SectionParametres } from './lib/sectionsParametres';
 import SwExporterPage from './pages/SwExporterPage';
 import AccountPage from './pages/AccountPage';
 import OutilsPage from './pages/OutilsPage';
@@ -302,6 +303,9 @@ export function parseHash(hash: string = window.location.hash): {
   accountView: AccountView;
   toolSub: ToolSub;
   ongletBot: OngletBot;
+  // `null` : `#/parametres` sans section — Général au bureau, la liste des
+  // sections au téléphone.
+  sectionParametres: SectionParametres | null;
 } {
   const h = hash.replace(/^#\/?/, '');
   const base = {
@@ -312,6 +316,7 @@ export function parseHash(hash: string = window.location.hash): {
     accountView: 'resume' as AccountView,
     toolSub: 'optimizer' as ToolSub,
     ongletBot: 'installation' as OngletBot,
+    sectionParametres: null as SectionParametres | null,
   };
   if (h === 'rta' || h.startsWith('rta/')) {
     const [, sub] = h.split('/');
@@ -349,6 +354,7 @@ export function parseHash(hash: string = window.location.hash): {
       accountView: (vue as AccountView) || 'resume',
       toolSub: 'optimizer',
       ongletBot: 'installation',
+      sectionParametres: null,
     };
   }
   if (h === 'outils' || h.startsWith('outils/')) {
@@ -367,7 +373,12 @@ export function parseHash(hash: string = window.location.hash): {
     return { route: 'bot-discord', ...base, ongletBot: ongletBotValide(onglet) };
   }
   if (h === 'sw-exporter') return { route: 'sw-exporter', ...base };
-  if (h === 'parametres') return { route: 'parametres', ...base };
+  // `#/parametres` : aucune section choisie (voir `sectionParametres`) ; une
+  // section inconnue mène à « Général ».
+  if (h === 'parametres' || h.startsWith('parametres/')) {
+    const [, section] = h.split('/');
+    return { route: 'parametres', ...base, sectionParametres: section ? sectionParametresValide(section) : null };
+  }
   if (h === 'siege' || h.startsWith('siege/')) {
     const siegeTab: SiegeTab =
       h === 'siege/offense'
@@ -685,7 +696,7 @@ function Application() {
   // on compare les runes — et rien ne disait lequel était affiché.
   const [accountName, setAccountName] = useState<string | null>(null);
 
-  const [{ route, rtaSub, siegeTab, areneTab, accountSub, accountView, toolSub, ongletBot }, setNav] = useState(parseHash);
+  const [{ route, rtaSub, siegeTab, areneTab, accountSub, accountView, toolSub, ongletBot, sectionParametres }, setNav] = useState(parseHash);
 
   // Écran d'où l'on vient, pour que le bouton ⚙ RAMÈNE là où on était.
   //
@@ -752,7 +763,7 @@ function Application() {
   // milliers de tuiles à montrer — chaque rangée de filtre leur prend un écran de
   // résultats. **Avoir des filtres ne suffit donc pas : il faut aussi que la page
   // ait de quoi remplir la place qu'ils libèrent.**
-  const pageAPanneau = aPanneau({ route, rtaSub, siegeTab, areneTab, accountSub, accountView, toolSub, ongletBot });
+  const pageAPanneau = aPanneau({ route, rtaSub, siegeTab, areneTab, accountSub, accountView, toolSub, ongletBot, sectionParametres });
 
   // Écran partagé : le panneau d'actions d'un volet ÉTROIT, qui a pris la mise
   // en page de téléphone de sa page (voir VoletEcran). Un par volet : celui du
@@ -2170,8 +2181,13 @@ function Application() {
     });
 
   // ⚠️ CINQ onglets mobiles au maximum — au-delà, les cibles passent sous 44 px.
-  // Les quatre premiers sont les destinations de travail ; « Compte » ouvre la
-  // section dont dépendent toutes les autres.
+  // Ce sont les cinq sections où l'on travaille : les trois de « Jouer », le
+  // compte dont dépendent toutes les autres, les outils.
+  //
+  // ⚠️ **Pas d'onglet « Accueil »** (le mainteneur, 2026-12-12) : le logo de la
+  // barre du haut y mène déjà, et sa place revient à l'Arène. Sur l'accueil,
+  // les ressources et les paramètres, aucun onglet n'est donc allumé — ces
+  // pages ne sont dans aucune des cinq sections.
   //
   // ⚠️ **Un onglet qui a des SOUS-SECTIONS les fait choisir** (`ouvre`) au lieu
   // de mener droit à l'une d'elles — voir MobileNavSheet. « Siège » ouvrait la
@@ -2180,29 +2196,27 @@ function Application() {
   // page, une par écran, invisibles tant qu'on n'y était pas. C'est la règle de
   // la barre latérale portée au tactile : on choisit d'abord OÙ.
   //
-  // ⚠️ « Outils » compte désormais PLUSIEURS sous-sections (Optimizer, Speed
-  // tuning) : il OUVRE leur choix comme Siège et Compte, au lieu de mener droit
-  // à l'une d'elles. (Tant qu'il n'y en avait qu'une, il restait un simple lien
-  // — un panneau pour un seul choix n'ajoutait qu'un geste.)
+  // ⚠️ **Un onglet n'ouvre que SA section.** « Outils » portait aussi les deux
+  // arènes, faute d'onglet pour elles : huit entrées à la suite, dont deux
+  // « Défense » et deux « Offense » que rien ne distinguait.
   const ongletsMobile: OngletMobile[] = [
-    { key: 'home', label: nomNav('accueil'), hash: '#/', icon: <IconeAccueil size={17} color={COULEUR_SECTION.home} />, actif: route === 'home' },
     { key: 'rta', label: nomNav('rta'), ouvre: sectionRta.titre, icon: <IconeRta size={17} color={COULEUR_SECTION.rta} />, actif: route === 'rta' },
     { key: 'siege', label: nomNav('siege'), ouvre: sectionSiege.titre, icon: <IconeSiege size={17} color={COULEUR_SECTION.siege} />, actif: route === 'siege' },
+    { key: 'arene', label: nomNav('arene'), ouvre: sectionArene.titre, icon: <IconeArene size={17} color={COULEUR_SECTION.arene} />, actif: route === 'arene' || route === 'arene-dimensionnelle' },
     { key: 'compte', label: nomNav('compte'), ouvre: sectionCompte.titre, icon: <IconeCompte size={17} color={COULEUR_SECTION.compte} />, actif: route === 'compte' },
-    { key: 'outils', label: nomNav('outils'), ouvre: sectionOutils.titre, icon: <IconeOutils size={17} color={COULEUR_SECTION.outils} />, actif: route === 'outils' || route === 'bestiary' || route === 'mecaniques' || route === 'releases' || route === 'telecharger' || route === 'bot-discord' || route === 'sw-exporter' || route === 'arene' || route === 'arene-dimensionnelle' },
+    { key: 'outils', label: nomNav('outils'), ouvre: sectionOutils.titre, icon: <IconeOutils size={17} color={COULEUR_SECTION.outils} />, actif: route === 'outils' },
   ];
 
   // La section dont on choisit la sous-section, sur téléphone.
   // ⚠️ Son TITRE, jamais son objet : un objet mémorisé se fige à l'instant du
   // clic et son surlignage reste en arrière de la navigation — la barre
   // latérale a déjà payé cette leçon (voir Sidebar, `ouverte`).
-  // ⚠️ L'Arène n'a pas d'onglet du bas : comme avant elle, elle vit sous
-  // « Outils », dont le panneau porte un groupe « Arène » — ses trois
-  // sous-sections — et un groupe « Arène dimensionnelle » — les deux siennes.
-  const sectionOutilsMobile: SidebarSection = {
-    ...sectionOutils,
+  // ⚠️ L'onglet « Arène » porte les DEUX arènes, chacune en groupe : on choisit
+  // l'arène, puis sa page, comme l'inventaire puis sa vue sur « Compte ». Au
+  // bureau ce sont deux entrées de « Jouer » ; la barre n'a que cinq places.
+  const sectionAreneMobile: SidebarSection = {
+    ...sectionArene,
     groupes: [
-      ...sectionOutils.groupes,
       {
         titre: nomNav('arene'),
         icone: <IconeArene size={17} color={COULEUR_SECTION.arene} />,
@@ -2222,7 +2236,7 @@ function Application() {
     ],
   };
   const sectionMobile =
-    [sectionRta, sectionSiege, sectionCompte, sectionOutilsMobile].find((s) => s.titre === navMobileOuverte) ??
+    [sectionRta, sectionSiege, sectionAreneMobile, sectionCompte, sectionOutils].find((s) => s.titre === navMobileOuverte) ??
     null;
 
   // La page d'une adresse. ⚠️ Appelée UNE fois en pleine page, une fois PAR
@@ -2417,6 +2431,8 @@ function Application() {
         onImport={importAccount}
         accountExportedAt={accountExportedAt}
         accountName={accountName}
+        section={n.sectionParametres}
+        recos={recos}
       />
     ) : (
       <HomePage
@@ -2439,7 +2455,7 @@ function Application() {
   // fil : il montre le sélecteur de page.
   const vide = coteVide(volets);
   const navDuCote = (cote: Cote) =>
-    cote === volets.actif ? { route, rtaSub, siegeTab, areneTab, accountSub, accountView, toolSub, ongletBot } : navAutre;  // Le sélecteur d'un volet vide : les pages de la palette Ctrl K, sans celle
+    cote === volets.actif ? { route, rtaSub, siegeTab, areneTab, accountSub, accountView, toolSub, ongletBot, sectionParametres } : navAutre;  // Le sélecteur d'un volet vide : les pages de la palette Ctrl K, sans celle
   // déjà affichée à côté. Choisir une page navigue, et la navigation remplit
   // le volet vide (src/lib/volets.ts).
   const groupesPagesVolet = (saisie: string) =>
@@ -2619,8 +2635,11 @@ function Application() {
           /* ⚠️ Le LOGO SEUL, et seulement sous `lg` — au-dessus, la barre
              latérale porte déjà l'identité. La zone a porté l'import et les
              réglages : trois éléments qui poussaient le titre centré en absolu
-             SOUS eux, et le bouton ⚙ chevauchait « RTA ». */
-          <a href="#/" className="flex items-center gap-2 lg:hidden">
+             SOUS eux, et le bouton ⚙ chevauchait « RTA ».
+             ⚠️ C'est le SEUL chemin vers l'accueil au téléphone (plus d'onglet
+             du bas) : il porte donc un nom, et sa zone de toucher atteint
+             44 px sans que le dessin de 24 px bouge (`cible-tactile`). */
+          <a href="#/" aria-label={nomNav('accueil')} className="cible-tactile flex items-center gap-2 lg:hidden">
             {/* Le symbole en composant (rebranding R2), plus le favicon : ses
                 couleurs suivent le thème, le favicon a un fond fixe. */}
             <SymboleLogo className="h-6 w-6" />
@@ -2710,7 +2729,7 @@ function Application() {
             libelleSeparateur={textes.donnees.redimensionner}
           />
         ) : (
-          pageDe({ route, rtaSub, siegeTab, areneTab, accountSub, accountView, toolSub, ongletBot })
+          pageDe({ route, rtaSub, siegeTab, areneTab, accountSub, accountView, toolSub, ongletBot, sectionParametres })
         )}
 
         {/* ⚠️ **Le pied de page de la toile : UNE rangée** (rebranding R4 —
@@ -2746,7 +2765,7 @@ function Application() {
               ne doivent pas rivaliser avec le contenu (5.26 au pire). */}
           <div className="space-y-1 text-center text-ink-dimmer max-lg:order-last">
             <p>
-              {selonSupport(textes.piedDePage.localNavigateur, textes.piedDePage.localMachine)}
+              {selonSupport(textes.piedDePage.localNavigateur, textes.piedDePage.localMachine, textes.piedDePage.localAppareil)}
             </p>
             <p>
               {textes.piedDePage.source}{' '}

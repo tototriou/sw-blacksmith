@@ -267,8 +267,9 @@ export function territoiresEnDirect(s: SiegeReleve, etat: EtatDirect | null = s.
   const combats = new Map(etat.combats.map((c) => [c.deck, c]));
   const marques = new Map(etat.marques.map((m) => [m.deck, m.joueurs]));
   const parPosition = new Map<number, TourEnDirect[]>();
+  const mienne = s.guildes.find((g) => g.mienne)?.position ?? null;
   for (const tour of etat.tours) {
-    const lue = tourDeBase(tour.base, carte);
+    const lue = tourDeBase(tour.base, carte, mienne);
     if (!lue) continue;
     const defenses = tour.decks.map((deck): DefenseDirecte => {
       const c = combats.get(deck);
@@ -295,7 +296,6 @@ export function territoiresEnDirect(s: SiegeReleve, etat: EtatDirect | null = s.
     });
   }
   const rang = (n: TourEnDirect['numero']) => (n === 'QG' ? 0 : (n ?? 99));
-  const mienne = s.guildes.find((g) => g.mienne)?.position ?? null;
   return [...parPosition]
     .map(([position, tours]) => ({ position, tours: tours.sort((a, b) => rang(a.numero) - rang(b.numero) || a.base - b.base) }))
     .sort((a, b) => Number(b.position === mienne) - Number(a.position === mienne) || a.position - b.position);

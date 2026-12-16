@@ -54,7 +54,7 @@ export default function SiegeCarte({
   onOuvrir: (base: number) => void;
 }) {
   const d = useTraduction().siegeStats.direct;
-  const lue = visee === null ? null : tourDeBase(visee, carte);
+  const lue = visee === null ? null : tourDeBase(visee, carte, maPosition(siege));
   const couleurVisee = lue && couleurDePosition(lue.position, maPosition(siege), carte);
   const cible = lue && couleurVisee ? pointDeTour(carte, couleurVisee, lue.numero) : null;
   // La carte défile chez elle jusqu'à la tour ; la page, jamais.

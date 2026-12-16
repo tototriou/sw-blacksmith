@@ -231,6 +231,27 @@ function relirePresenceTraceur(traceur: TraceCandidat, half: 'A' | 'B', buckets:
 }
 
 /**
+ * Vrai si la rétention a pu écarter un demi-build : un compartiment de la
+ * moitié construite (union des préréglages emboîtés comprise) atteint
+ * `bucketCap`. Chaque demi-build entre dans TOUTES les tranches de son
+ * compartiment (`parcourirR0`, `buildBuckets`), et une tranche ne s'élague
+ * qu'une fois toutes pleines : tant qu'aucune n'est pleine, chacune garde tout
+ * ce qui est arrivé, et le compartiment en a moins que `bucketCap`. L'union
+ * n'y change rien : un préréglage plus étroit ne construit qu'une partie de ce
+ * que construit celui de la recherche. Un compartiment rempli pile à
+ * `bucketCap` sans éviction compte comme plein : faux « oui » impossible.
+ */
+export function retentionPleine(compartiments: readonly Compartiment[], bucketCap: number): boolean {
+  const cap = Math.max(0, Math.ceil(bucketCap));
+  return compartiments.some((c) => c.combos.length >= cap);
+}
+
+/** `SearchResult.sansHeuristique` d'une recherche dont les deux moitiés sont construites. */
+export function sansHeuristiqueDe(prepared: Pick<PreparedSearch, 'preFiltrageComplet' | 'bucketCap'>, bucketsA: readonly Compartiment[], bucketsB: readonly Compartiment[]): boolean {
+  return prepared.preFiltrageComplet && !retentionPleine(bucketsA, prepared.bucketCap) && !retentionPleine(bucketsB, prepared.bucketCap);
+}
+
+/**
  * Cœur du moteur, sous forme de GÉNÉRATEUR : un point de passage à chaque
  * rune du premier emplacement d'une moitié pendant la construction, puis
  * toutes les `CHECKPOINT_EVERY` paires à l'appariement. `searchBuilds` le
@@ -243,8 +264,10 @@ export function* searchBuildsSteps(params: SearchParams): Generator<BuildingProg
   // disparaître précisément quand l'instrumentation sert le plus.
   let traceurRejet: TraceCandidat | undefined;
   const prepared = prepareSearch(params, undefined, (t) => { traceurRejet = t; });
+  // Un emplacement vide après les élagages sûrs : aucun build n'existe, la
+  // réponse vide est exacte (`filterSlot` ne vide jamais un pool non vide).
   if (!prepared) {
-    return { candidates: [], explored: 0, truncated: false, nearMissByCondition: [], globalNearMiss: null, ...(traceurRejet ? { traceur: traceurRejet } : {}) };
+    return { candidates: [], explored: 0, truncated: false, nearMissByCondition: [], globalNearMiss: null, sansHeuristique: true, ...(traceurRejet ? { traceur: traceurRejet } : {}) };
   }
   const bucketsA = yield* construireMoitieTypee(
     'A', [0, 1, 2], prepared, prepared.maxSetsForA, params.combosOrderMode
@@ -252,7 +275,8 @@ export function* searchBuildsSteps(params: SearchParams): Generator<BuildingProg
   const bucketsB = yield* construireMoitieTypee(
     'B', [3, 4, 5], prepared, prepared.maxSetsForB, params.combosOrderMode
   );
-  return yield* apparier(prepared, bucketsA, bucketsB);
+  const resultat = yield* apparier(prepared, bucketsA, bucketsB);
+  return { ...resultat, sansHeuristique: sansHeuristiqueDe(prepared, bucketsA, bucketsB), poolsSurs: prepared.poolsSurs };
 }
 
 /** Le générateur drainé jusqu'au bout, en un appel synchrone. */

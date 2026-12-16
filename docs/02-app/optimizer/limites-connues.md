@@ -17,6 +17,12 @@ ici.
   compartiment (`buildBuckets`, `bucketCap` places par tranche). Une rune
   ou un demi-build écarté à ces étages n'est jamais revu. Mécanisme :
   [03-developpeur/optimizer/moteur/elagages.md § Pré-filtrage heuristique et compartiments](../../03-developpeur/optimizer/moteur/elagages.md#pré-filtrage-heuristique-et-compartiments).
+- **Un set d'offset n'est jamais retiré par les élagages sûrs**, même sans
+  effet utile à la recherche (une Juno en Despair + Revenge) : la dominance
+  ne remplace jamais un set qui peut se former par la rune d'un autre set.
+  Les deux étages heuristiques, eux, peuvent l'écarter : ses runes y
+  concourent sans priorité. Mécanisme :
+  [03-developpeur/optimizer/moteur/elagages.md § Élagages sûrs](../../03-developpeur/optimizer/moteur/elagages.md#élagages-sûrs).
 - **Un préréglage plus large ne perd rien d'un plus étroit, sur une
   recherche complète seulement.** Chaque préréglage ajoute à sa rétention
   celle des préréglages plus étroits (Bas ⊆ Moyen ⊆ Haut ⊆ Extrême) ; une
@@ -24,6 +30,12 @@ ici.
   ses demi-builds dans un autre ordre et peut rendre d'autres builds que le
   préréglage plus étroit :
   [03-developpeur/optimizer/moteur/elagages.md § Préréglages emboîtés](../../03-developpeur/optimizer/moteur/elagages.md#préréglages-emboîtés).
+  Sous le plafond de builds, ces autres builds peuvent être moins bons : la
+  profondeur « Exhaustif » s'arrête donc au premier palier coupé et montre le
+  palier complet d'avant ([feat-profondeur-exhaustive.md](feat-profondeur-exhaustive.md)).
+  Une recherche « sans heuristique » (`SearchResult.sansHeuristique`) n'a, elle,
+  rien écarté que les élagages sûrs : son optimum est garanti, avec la réserve
+  de la dominance ci-dessous.
 - **Plus il y a de conditions à la fois, plus le pré-filtrage les dilue.**
   `relevance` additionne une contribution par minimum posé : une rune utile
   à une partie seulement des conditions se classe d'autant plus bas qu'elles
@@ -54,11 +66,18 @@ ici.
   candidats l'interrompt, la part non explorée peut contenir mieux que ce
   qui est affiché ([feat-interruption.md § Interruption — filet de temps, pré-filtrage et arrêt manuel](feat-interruption.md)).
 - **Le plafond de candidats collectés n'a pas de réglage.**
-  `MAX_COLLECTED` (1 000 000) s'applique toujours. Atteint, il arrête
-  la recherche : le résultat est le meilleur des candidats collectés
-  jusque-là, et l'écran dit « resserre tes critères pour un résultat
-  exhaustif ». Sous le plafond, tous les builds trouvés sont gardés, jamais
-  un top K : [ADR](../../04-decisions/adr/plafond-de-builds.md).
+  `MAX_COLLECTED` (1 000 000) s'applique sur le site et le téléphone ;
+  l'application de bureau le tire de la mémoire de la machine (3 M pour
+  8 Go, 7 M pour 16 Go, jusqu'à 20 M,
+  [bureau/](../bureau/README.md#la-mémoire-de-la-machine)). Sous le plafond,
+  tous les builds trouvés sont gardés, jamais un top K. Au-delà, la
+  recherche continue jusqu'à son terme et ne garde que les meilleurs selon
+  l'objectif lancé, autant que le plafond ; l'écran dit « Plafond dépassé :
+  les N meilleurs builds selon l'objectif, gardés sur M trouvés ». Un autre
+  tri, une borne posée après coup ou « Vérifier toutes les combinaisons
+  trouvées » ne voient que ceux-là, et une recherche qui dépasse le plafond
+  dure jusqu'à l'épuisement, le filet de temps ou « Arrêter » :
+  [ADR](../../04-decisions/adr/plafond-de-builds.md).
 - **La mémoire peut arrêter une recherche avant le plafond.** Au million,
   les résultats occupent environ 281 Mio (443 Mio avec « Vérifier toutes
   les combinaisons trouvées »), plus 114 Mio le temps de construire le
@@ -74,6 +93,13 @@ ici.
   (page gardée, « Classement interrompu »). Un appareil qui manque de mémoire peut aussi
   fermer l'onglet sans que l'app puisse l'en empêcher : ce cas-là n'a pas
   de reprise.
+- **La construction des moitiés n'a pas de garde-fou mémoire.** Seul le
+  classement en a un. Les compartiments grandissent avec la rétention : la
+  profondeur « Exhaustif » double la sienne à chaque palier, et son palier
+  « toutes les runes » n'en a pas
+  ([feat-profondeur-exhaustive.md](feat-profondeur-exhaustive.md)). Le
+  seuil de 6 millions de demi-builds borne ce dernier (2,6 Go au pic sur un
+  export réel) ; les doublements restent exposés sur un très gros compte.
 - **Aucun bonus de set ne pèse au pré-filtrage ni à la rétention.** Une
   rune y vaut par sa principale, son innée et ses sous-propriétés
   (`runeContribution`), plus, pour RES et PRÉ, la part EXTERNE d'aura
@@ -121,7 +147,9 @@ ici.
   conditions » (`compterAurasResPre`). Ne sont pas exposés :
   `MAX_COLLECTED`, `BUCKET_CAP` et `combosOrderMode` ;
   `adaptiveTrancheWeighting` est retiré des paramètres et de l'état ;
-  `SearchParams.bucketCap` sert à la mesure, jamais à l'écran. Détail :
+  `SearchParams.bucketCap` sert à la mesure, et à l'écran au seul palier
+  « toutes les runes » de la profondeur « Exhaustif » (infini,
+  [feat-profondeur-exhaustive.md](feat-profondeur-exhaustive.md)). Détail :
   [ecran/conditions-et-reglages.md § Réglages avancés](ecran/conditions-et-reglages.md).
 - **L'estimation affichée avant de lancer est un ordre de grandeur**
   (`estimateSearchSpace`) : le produit des pools par emplacement après
@@ -144,13 +172,11 @@ ici.
   commande, `--resoudre-tout` est la référence exacte. Rien ne le signale à
   l'écran :
   [ecran/resultats.md § Valeur d'objectif affichée sur les cartes](ecran/resultats.md).
-- **Les diagnostics de l'écran ne reçoivent pas tout le contexte de la
-  recherche** : ni `relicContext`, ni l'objectif, ni
-  `statsLignesArtefactsEquipables`. En mode relique « recherche », la
-  preuve d'impossibilité porte sur la relique portée, pas sur les bornes du
-  contexte relique avec lesquelles la recherche a élagué ; la dominance de
-  `rankBlockingConditions` juge sans objectif. Le harnais, lui, leur passe
-  les paramètres complets :
+- **Les diagnostics de l'écran ne reçoivent pas le contexte relique de la
+  recherche** (`relicContext`). En mode relique « recherche », la preuve
+  d'impossibilité porte sur la relique portée, pas sur les bornes du
+  contexte relique avec lesquelles la recherche a élagué. Le harnais, lui,
+  leur passe les paramètres complets :
   [03-developpeur/optimizer/moteur/diagnostics.md § Paramètres reçus par les diagnostics de l'écran](../../03-developpeur/optimizer/moteur/diagnostics.md#paramètres-reçus-par-les-diagnostics-de-lécran).
 - **`chercherPaires` avec `avecCoutDesVerrous` : seul
   `meilleurSansVerrous` est fiable.** Ce drapeau retire les lignes

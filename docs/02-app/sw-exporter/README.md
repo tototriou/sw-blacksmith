@@ -65,7 +65,7 @@ Fichiers : [SwExporterPage.tsx](src/pages/SwExporterPage.tsx) ·
      guilde s'y coupe) ;
   5. se connecter au jeu : SWEX écrit l'export du compte, le plugin commence
      à suivre ;
-  6. lier l'application au plugin SWEX : Paramètres › Application › Dossier
+  6. lier l'application au plugin SWEX : Paramètres › Général › Dossier
      SW Exporter › « Choisir… », sur « Summoners War Exporter Files »
      lui-même, pas `plugins` ;
   7. choisir l'invocateur juste en dessous ; une liste vide renvoie à

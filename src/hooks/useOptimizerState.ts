@@ -4,6 +4,7 @@ import { avecTotauxAdversaire } from '../lib/saisieAdversaire';
 import { useTraduction } from './useLangue';
 import { StatKey } from '../lib/effects';
 import { Objective, SlotFilterPresetKey } from '../lib/runeBuildOptim';
+import type { ProfondeurRecherche } from '../lib/profondeurExhaustive';
 import { bornesAvecMesure, type ColonneResultat } from '../lib/colonnesResultats';
 import type { BornesResultats } from '../lib/filtresResultats';
 import type { SensTri } from '../lib/tri';
@@ -26,7 +27,7 @@ import type { BuildEpingle, EpinglesParMembre } from '../lib/epinglesOptimizer';
 import { SIMULATION_RUNES_AUCUNE, type SimulationRunes } from '../lib/runesMaxees';
 
 
-export type { SlotFilterPresetKey };
+export type { SlotFilterPresetKey, ProfondeurRecherche };
 // API historique conservée pour l'écran, les recettes et les scripts.
 export { DEFAULT_RELIC_MAIN_CHOICE, relicMainChoiceApresChangementExemplaire, criteresApresChangementEspece, baseCompleteCriteres } from '../lib/criteresOptimizer';
 // Le tri des résultats : une de leurs onze colonnes. L'objectif de recherche
@@ -300,6 +301,13 @@ export interface OptimizerState {
   // (`OptimizerRecipe.simulationRunes`).
   simulationRunes: SimulationRunes;
   setSimulationRunes: Dispatch<SetStateAction<SimulationRunes>>;
+  // « Interdire les broken sets » — désactivé par défaut : activé, chacune
+  // des six runes appartient à un set complet (`avecInterdictionBroken`,
+  // runeBuildOptim.ts). Un RÉGLAGE AVANCÉ de la recherche : `resetSearch` ne
+  // le remet pas à zéro, et il n'agit qu'au clic sur « Rechercher ». Gardé
+  // dans la recette (`OptimizerRecipe.interdireBroken`) et la session.
+  interdireBroken: boolean;
+  setInterdireBroken: Dispatch<SetStateAction<boolean>>;
   sortBy: OptimizerSortKey;
   setSortBy: Dispatch<SetStateAction<OptimizerSortKey>>;
   // Le sens du tri des résultats et leurs filtres d'affichage (une borne
@@ -320,8 +328,9 @@ export interface OptimizerState {
   // (OptimizerSection.tsx) ou de mesure (ci-dessous, dans le même rendu).
   resultsPage: number;
   setResultsPage: Dispatch<SetStateAction<number>>;
-  slotFilterPreset: SlotFilterPresetKey;
-  setSlotFilterPreset: Dispatch<SetStateAction<SlotFilterPresetKey>>;
+  // Un préréglage de `SLOT_FILTER_PRESETS`, ou « Exhaustif » (src/lib/profondeurExhaustive.ts).
+  slotFilterPreset: ProfondeurRecherche;
+  setSlotFilterPreset: Dispatch<SetStateAction<ProfondeurRecherche>>;
   // Palier 2 du diagnostic « 0 résultat » (voir `rankBlockingConditions` dans
   // runeBuildOptim.ts) : pour chaque condition posée, cherche par dichotomie
   // DE COMBIEN la desserrer suffit à faire grandir le pool le plus
@@ -472,6 +481,7 @@ export function useOptimizerState(contexte?: ContexteMembresOptimizer): Optimize
   const [excludedSelectors, setExcludedSelectors] = useState<ExclusionSelector[]>([]);
   const [verifierToutesLesCombinaisons, setVerifierToutesLesCombinaisons] = useState(false);
   const [simulationRunes, setSimulationRunes] = useState<SimulationRunes>(SIMULATION_RUNES_AUCUNE);
+  const [interdireBroken, setInterdireBroken] = useState(false);
   const [sortBy, setSortBy] = useState<OptimizerSortKey>(base.sortBy);
   const [sensTri, setSensTri] = useState<SensTri>(base.sensTri);
   const [bornesResultats, setBornesResultats] = useState<BornesResultats>(base.bornesResultats);
@@ -496,7 +506,7 @@ export function useOptimizerState(contexte?: ContexteMembresOptimizer): Optimize
     const fixees = bornesAvecMesure(bornesResultats, mesureDeLaPage);
     if (fixees !== bornesResultats) setBornesResultats(fixees);
   }
-  const [slotFilterPreset, setSlotFilterPreset] = useState<SlotFilterPresetKey>('moyen');
+  const [slotFilterPreset, setSlotFilterPreset] = useState<ProfondeurRecherche>('moyen');
   const [diagnoseBlockingEnabled, setDiagnoseBlockingEnabled] = useState(false);
   const [stoppedManually, setStoppedManually] = useState(false);
   const [openDetailKey, setOpenDetailKey] = useState<string | null>(null);
@@ -949,6 +959,8 @@ export function useOptimizerState(contexte?: ContexteMembresOptimizer): Optimize
     setVerifierToutesLesCombinaisons,
     simulationRunes,
     setSimulationRunes,
+    interdireBroken,
+    setInterdireBroken,
     sortBy,
     setSortBy: saisie('sortBy', setSortBy),
     sensTri,

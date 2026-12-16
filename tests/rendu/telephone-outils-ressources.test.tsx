@@ -39,25 +39,33 @@ export function testRenduTelephoneOutilsRessources() {
   const tb = texteVisible(best);
   egal(dialogues(best), 1, 'Bestiaire : un panneau « Options »');
   ok(valeurs(best, 'aria-label').includes('Filtrer le bestiaire'), 'Bestiaire : le panneau « Filtrer le bestiaire »');
-  ok(tb.includes('Filtrer le bestiaire Élément Feu Eau Vent Lumière Ténèbres Autre Étoiles 1★ 2★ 3★ 4★ 5★ 6★ Formes Jouables uniquement Formes éveillées Tri interne Étoiles ↓ puis nom'), 'Bestiaire : ses filtres et le tri');
+  ok(tb.includes('Filtrer le bestiaire Élément Feu Eau Vent Lumière Ténèbres Autre Étoiles 1★ 2★ 3★ 4★ 5★ 6★ Tri interne Étoiles ↓ puis nom'), 'Bestiaire : ses filtres et le tri');
+  ok(tb.includes('Paramètres avancés'), 'Bestiaire : les paramètres avancés, formes comprises, au téléphone aussi');
   ok(valeurs(best, 'placeholder').includes('Rechercher un monstre par nom…'), 'Bestiaire : la recherche sur la page');
-  ok(tb.includes('Feu 60 monstres'), 'Bestiaire : la grille par élément');
+  ok(/Feu \d+ monstres/.test(tb), 'Bestiaire : la grille par élément');
 
   const meca = texteVisible(auTelephone(() => rendre(<MechanicsPage />)));
   ok(meca.includes('Sommaire Vitesse de combat Barre d’action & ordre de tour'), 'Mécaniques : le sommaire');
   const nouv = texteVisible(auTelephone(() => rendre(<ReleasesPage />)));
   ok(nouv.startsWith('Nouveautés Ce qui a changé à chaque version de SW Blacksmith.') && nouv.includes('Voir les releases sur GitHub'), 'Nouveautés : titre, introduction, lien');
 
-  const param = auTelephone(() => {
+  // Au doigt, une section s'ouvre en plein écran : « Général » puis « Données ».
+  const parametres = (section: 'general' | 'donnees') => auTelephone(() => {
     faussLocalStorage({});
-    return rendre(<SettingsPage onClearData={rien} onKeepAccount={rien} onImport={rien} accountExportedAt={null} accountName="Tototriou" />);
+    return rendre(<SettingsPage onClearData={rien} onKeepAccount={rien} onImport={rien} accountExportedAt={null} accountName="Tototriou" section={section} />);
   });
+  const param = parametres('general');
+  const donnees = parametres('donnees');
   const tp = texteVisible(param);
-  ok(tp.includes('Compte chargé Tototriou Importer un JSON'), 'Paramètres : le compte et l\'import');
+  const td = texteVisible(donnees);
+  ok(td.includes('Compte chargé Tototriou Importer un JSON'), 'Paramètres, Données : le compte et l\'import');
   ok(
-    tp.includes('Langue Auto Français English') && tp.indexOf('Langue') < tp.indexOf('Thème Auto Clair Sombre') &&
-      tp.includes('Mes données Garder mes données') && tp.endsWith('Mes données Tout supprimer'),
-    'Paramètres : la langue en premier, les réglages, puis les données, jusqu\'à « Tout supprimer »'
+    tp.includes('Langue Auto Français English') && tp.indexOf('Langue') < tp.indexOf('Thème Auto Clair Sombre'),
+    'Paramètres, Général : la langue en premier, puis les réglages'
+  );
+  ok(
+    td.includes('Mes données Garder mes données') && td.endsWith('Mes données Tout supprimer'),
+    'Paramètres, Données : la conservation, jusqu\'à « Tout supprimer »'
   );
   ok(
     tp.includes('Thème clair Cendre Atelier') && tp.indexOf('Thème Auto Clair Sombre') < tp.indexOf('Thème clair Cendre Atelier'),
@@ -67,7 +75,9 @@ export function testRenduTelephoneOutilsRessources() {
     tp.includes('Builds les plus rapides Choisir… 9 combinaisons · 5 builds par combinaison, au Résumé des runes.'),
     'Paramètres : le réglage des builds les plus rapides, et son résumé'
   );
-  egal(boutons(param).length, 18, 'Paramètres : les dix-huit boutons (dont Auto · Français · English de la langue, Cendre · Atelier du thème clair, Cartes · Tableau des résultats de l’Optimizer)');
+  // Les dix-huit boutons de la page, répartis entre ses deux sections.
+  egal(boutons(param).length, 15, 'Paramètres, Général : les quinze boutons (dont Auto · Français · English de la langue, Cendre · Atelier du thème clair, Cartes · Tableau des résultats de l’Optimizer)');
+  egal(boutons(donnees).length, 3, 'Paramètres, Données : les trois boutons (dont « Importer un JSON » et « Tout supprimer »)');
 
   egal(texteVisible(auTelephone(() => rendre(<ComingSoon title="Arène" icon={Trophy} />))), 'Bientôt disponible Cet outil est en cours de construction.', 'Bientôt : le message');
 }

@@ -49,20 +49,27 @@ flowchart LR
 
 Détail : [transverse/feat-import-compte/](../02-app/transverse/feat-import-compte/README.md).
 
-## Le site et l'application de bureau
+## Le site et les applications
 
 ```mermaid
 flowchart LR
   Src["src/"] -->|"vite build"| Dist["dist/"]
   Dist -->|"main, à chaque fusion"| Site["site sur Vercel"]
   Dist --> Bureau["bureau/ (Electron)<br/>protocole app://swblacksmith/"]
+  Dist -->|"cap sync"| Mobile["mobile/android (Capacitor)<br/>WebView d'Android"]
+  Mobile -->|"Gradle"| Apk["APK de débogage"]
   Bureau -->|"electron-builder, au tag v*"| Installeurs["installeurs Windows et Linux<br/>(releases GitHub)"]
   Swex[("dossier SW Exporter")] -->|"bureau/swex.ts"| Bureau
 ```
 
-La même app sert les deux. Le code propre au bureau vit dans `bureau/`, hors de `src/` : il tourne
+La même app sert les trois. Le code propre au bureau vit dans `bureau/`, hors de `src/` : il tourne
 dans Node. Côté page, `src/lib/bureau.ts` (`estBureau()`) dit si l'on est au bureau. Détail :
 [bureau/](../02-app/bureau/README.md).
+
+Le code propre à l'application Android vit dans `mobile/android`, hors de `src/` : un projet
+Android que Capacitor remplit du build. Côté page, `src/lib/mobile.ts` (`estMobile()`) dit si l'on
+est dans l'application, et porte ce qu'elle fait autrement que le site. Détail :
+[mobile/](../02-app/mobile/README.md).
 
 Le plugin SWEX du dépôt, **`plugin-swex/`**, tient le compte à jour pendant la partie
 (`plugin-swex/source/etatDirect.ts` : le moteur, pur et testé), archive l'état du compte à chaque
@@ -140,8 +147,8 @@ tous les autres dans n'importe quelle analyse de dépendances.
 | **Siège** | `#/siege/defense`, `/offense`, `/recommandations`, `/statistiques` | `src/pages/SiegePage.tsx` | tout `src/components/siege/` | [siege/](../02-app/siege/README.md) |
 | **Mon compte** | `#/compte`, `/runes`, `/artefacts`, `/objectifs`, `/equipes` | `src/pages/AccountPage.tsx` ; « Objectifs » et « Mes équipes » : `ObjectifsSection` et `EquipesSection`, rendues par `App.tsx` avant elle | tout `src/components/account/` | [compte/](../02-app/compte/README.md) |
 | **Outils** | `#/outils/optimizer`, `/speed-tuning` | `src/pages/OutilsPage.tsx` | tout `src/components/outils/` | [outils/](../02-app/outils/README.md), [optimizer/](../02-app/optimizer/README.md), [speed-tuning/](../02-app/speed-tuning/README.md), [degats-reels/](../02-app/degats-reels/README.md) |
-| Bestiaire | `#/bestiary` | `src/pages/BestiaryPage.tsx` | `MonsterGrid`, `FilterBar`, `SearchBar`, `MonsterDetailDialog`, `Pager` | [bestiaire/](../02-app/bestiaire/README.md) |
-| Paramètres | `#/parametres` | `src/pages/SettingsPage.tsx` | `SettingsMenu`, `AccountImportControl` | [feat-navigation/compte-et-parametres.md](../02-app/transverse/feat-navigation/compte-et-parametres.md) |
+| Bestiaire | `#/bestiary` | `src/pages/BestiaryPage.tsx` | `MonsterGrid` (un bloc de tuiles), `MonsterCard` (la tuile), `FilterBar`, `FiltresAvances` (les paramètres avancés), `SearchBar`, `MonsterDetailDialog`, `Pager` | [bestiaire/](../02-app/bestiaire/README.md) |
+| Paramètres | `#/parametres`, `/general`, `/donnees`, `/discord` | `src/pages/SettingsPage.tsx` ; les sections : `src/lib/sectionsParametres.ts` | `SettingsMenu`, `AccountImportControl`, `BlocApplication` (bureau) ; Discord : `src/components/parametres/ParametresDiscord.tsx`, `src/lib/salonsDiscord.ts`, `src/hooks/useReglagesDiscord.ts` | [feat-navigation/compte-et-parametres.md](../02-app/transverse/feat-navigation/compte-et-parametres.md), [parametres-discord.md](../02-app/transverse/feat-navigation/parametres-discord.md) |
 | Mécaniques | `#/mecaniques` | `src/pages/MechanicsPage.tsx` | `src/i18n/articles/mecaniques.*.tsx` (l'article, un par langue), `src/components/mecaniques/blocs.tsx` | [mecaniques/](../02-app/mecaniques/README.md) |
 | Nouveautés | `#/releases` | `src/pages/ReleasesPage.tsx` | `src/data/releases.ts`, `src/data/releases.en.ts` (un journal par langue) | [nouveautes/](../02-app/nouveautes/README.md) |
 | Bot Discord | `#/bot-discord` | `src/pages/BotDiscordPage.tsx` | `src/lib/botDiscord.ts` (captures, étapes), `public/bot-discord/` (les captures), `inviterLeBot` de `DialoguesDiscord.tsx` | [bot-discord/](../02-app/bot-discord/README.md) |
@@ -176,7 +183,9 @@ Hooks : `useRtaState`, `useRtaCategories`, `useRtaBackup`, `useRuneMetric`, `use
 et `SiegeVueMembre.tsx` pour un membre, leurs pièces de graphe `SiegeGraphes.tsx`, le comparatif des
 guildes d'un siège `SiegeComparatif.tsx`, l'onglet « Carte » `SiegeEnDirect.tsx` (la carte
 `SiegeCarte.tsx`, la frise `SiegeFrise.tsx`, le journal `SiegeJournal.tsx` ; une tour et un joueur :
-`SiegeTour.tsx` ; un combat, ici et dans le détail : `SiegeCombat.tsx`), l'ajout d'un combat gagné à une recommandation
+`SiegeTour.tsx` ; un combat, ici et dans le détail : `SiegeCombat.tsx`), une offense contre une
+défense (trois onglets : les deux, l'offense seule, la défense seule), ouverte d'un combat du détail
+`SiegeFaceAFace.tsx`, l'ajout d'un combat gagné à une recommandation
 `AjoutOffenseReco.tsx`, le compte rendu d'un membre `SiegeCompteRendu.tsx` — hook
 `useComptesRendusSiege`, lib `compteRenduSiege` ; les sièges sur Discord : la source et l'état de
 Discord `SiegeSourcesDiscord.tsx`, la publication `SiegePublication.tsx` — hook `useSiegesDiscord`,
@@ -236,7 +245,7 @@ Les cartes de la grille des réglages du téléphone vivent dans `src/components
 une par fichier, sans état propre : `OptimizerSection` garde l'état et la logique et les leur
 passe par props. « Monstre & équipement » (`MonstreEquipement`, avec
 `MonstreEquipementTelephone`, `BandeauBuildValide`, `BoutonValiderBuild` ; la liste de travail
-`MonstresDeLaListe` — zone C —, le choix de l'exemplaire `ChoixExemplaire` — zone D —, le
+`MonstresDeLaListe` — zone C —, le
 sélecteur de listes `SelecteurListes`), « Critères de recherche » (`CriteresRecherche` :
 `SetDeRunes`, `StatPrincipaleImposee`, `Conditions`), « Artéfacts et relique »
 (`ArtefactsEtReliques`, `MeilleursArtefacts`, `Relique`), `CarteEtatMonstre`, l'estimation
@@ -297,7 +306,7 @@ d'une liste depuis sa fenêtre (`creerListeDepuisDialogue`) restent calculés pa
 Autour de la liste, dans le même dossier : `OptimizerBackupBar` (point de sauvegarde des listes :
 sauvegarder, reprendre), `OptimizerCreateListDialog` (création d'une liste et choix de son contenu
 Guilde / Donjon / Arène / Autre), `OptimizerEquipeDialog` (édition des membres et du leader d'une équipe
-de la liste), `OptimizerImportButton` (« Importer une équipe » : la fenêtre d'import commune, sur Mes équipes,
+de la liste), `OptimizerImportButton` (« Importer une équipe ou un monstre avec ses runes » : la fenêtre d'import commune, sur Mes équipes,
 les decks du jeu et les recommandations, vers la liste active ou une nouvelle liste), `OptimizerImportRapport` (modale du rapport d'un import,
 montée par `App`), `OptimizerLeadInactif` (l'icône ⚠ qui dit pourquoi le lead d'un membre ne
 s'applique pas).
@@ -399,8 +408,8 @@ Fonctions **pures**, testables sans rendu. C'est ici que va toute logique, jamai
 | --- | --- |
 | Vitesse & stats | `speed.ts` (source de vérité), `stats.ts` |
 | Speed tuning | `speedTune.ts` (moteur de ticks), `speedTuneLignes.ts` (modèle de l'écran), `speedTuneAuto.ts` (analyse partagée outil/siège), `speedTuneKit.ts` + `speedTunePassif.ts` (lecture des kits), `speedTuneDeck.ts` (import d'un deck), `siegeStatut.ts` (statut d'une équipe de siège) |
-| Runes | `runeOptim.ts`, `runeCourbes.ts` (les trois distributions de l'onglet Courbes), `runesMaxees.ts` (inventaire maxé des lignes « Simuler +15 » et « Simuler max meules/gemmes »), `runeBuildOptim.ts` (moteur, référence), `rechercheRunes.ts` (orchestration : `searchBuilds`, `construireMoitie`, `apparier`), `constructionRapide.ts`, `appariementRapide.ts` et `validationRapide.ts` (noyaux sur tableaux typés), `retentionEmboitee.ts` (union des rétentions des préréglages emboîtés) et `constructionEmboitee.ts` (un Worker de construction par moitié et par préréglage), `appariementRapideParallele.ts` (appariement parallèle) et `travailleurAppariement.ts` (ce que fait chacun de ses Workers), `runeSort.ts`, `runeCurveShare.ts` |
-| Résultats Optimizer | `contexteResultat.ts` (photographie pure partagée Node), `candidatsCompacts.ts` (stockage), `classementCompact.ts` (index et corps propriétaire), `cacheResolutionCompact.ts` (cache typé), `cession.ts` (cession entre deux tranches), `colonnesResultats.ts` (les onze colonnes des résultats, et la lecture d'un objectif ou d'un tri enregistré comme colonne), `filtresResultats.ts` (bornes min/max par colonne : validation, valeur comparée, catégorie de chaque ligne), `valeursAffichees.ts` (ce qu'une carte de résultat écrit d'une valeur, en nombre : la moyenne par rune et ses chiffres, l'entier des PV effectifs et des dégâts), `filtresAffichage.ts` (ce que l'écran écrit des onze colonnes : libellés, unités, résumé des bornes, ligne de comptes), `epinglesOptimizer.ts` (les builds épinglés : dix au plus par membre, ordre et numéros, libération) ; `classement.worker.ts` et `classementDistant.ts` (transport, versions et instantané de la page) ; `useBuildOptimSearch` garde les Workers vivants pendant la navigation et reçoit l'instantané de la vue |
+| Runes | `runeOptim.ts`, `runeCourbes.ts` (les trois distributions de l'onglet Courbes), `runesMaxees.ts` (inventaire maxé des lignes « Simuler +15 » et « Simuler max meules/gemmes »), `runeBuildOptim.ts` (moteur, référence), `rechercheRunes.ts` (orchestration : `searchBuilds`, `construireMoitie`, `apparier`), `constructionRapide.ts`, `appariementRapide.ts` et `validationRapide.ts` (noyaux sur tableaux typés), `retentionEmboitee.ts` (union des rétentions des préréglages emboîtés) et `constructionEmboitee.ts` (un Worker de construction par moitié et par préréglage), `profondeurExhaustive.ts` (la profondeur « Exhaustif » : paliers, règle d'arrêt, palier gardé, réservée au bureau ; partagé par l'écran et le CLI), `appariementRapideParallele.ts` (appariement parallèle) et `travailleurAppariement.ts` (ce que fait chacun de ses Workers), `runeSort.ts`, `runeCurveShare.ts` |
+| Résultats Optimizer | `contexteResultat.ts` (photographie pure partagée Node), `plafondBuilds.ts` (plafond de builds gardés : un million, au bureau selon la mémoire de la machine), `selectionMeilleurs.ts` (au-delà du plafond, les meilleurs builds selon l'objectif lancé, au classeur et au CLI), `candidatsCompacts.ts` (stockage), `classementCompact.ts` (index et corps propriétaire), `cacheResolutionCompact.ts` (cache typé), `cession.ts` (cession entre deux tranches), `colonnesResultats.ts` (les onze colonnes des résultats, et la lecture d'un objectif ou d'un tri enregistré comme colonne), `filtresResultats.ts` (bornes min/max par colonne : validation, valeur comparée, catégorie de chaque ligne), `valeursAffichees.ts` (ce qu'une carte de résultat écrit d'une valeur, en nombre : la moyenne par rune et ses chiffres, l'entier des PV effectifs et des dégâts), `filtresAffichage.ts` (ce que l'écran écrit des onze colonnes : libellés, unités, résumé des bornes, ligne de comptes), `epinglesOptimizer.ts` (les builds épinglés : dix au plus par membre, ordre et numéros, libération) ; `classement.worker.ts` et `classementDistant.ts` (transport, versions et instantané de la page) ; `useBuildOptimSearch` garde les Workers vivants pendant la navigation et reçoit l'instantané de la vue |
 | Reliques | `relicOptim.ts` (choix de la meilleure relique pour un build, pertinence et dominance structurelle) ; `relicQueue.ts` (résolution EXACTE de l'équipement d'un build — paire d'artéfacts ET relique, ensemble — la partie pure de la file du classeur, et l'état de la relique d'un candidat pour l'écran) ; `resolutionRapide.ts` (la résolution de l'app, appelée par `relicQueue.ts` : elle ne note que les paires faisables) ; `resolutionExhaustive.ts` (la même résolution, toutes les paires notées : référence des tests et diagnostic d'un build rejeté, à la demande) |
 | Tri | `tri.ts` (le SENS d'un tri, partagé par toutes les listes) |
 | Graphes | `zoomGraphe.ts` (la fenêtre visible d'un axe : zoom autour d'un point, déplacement, bornes ; graduations rondes), lu par `src/hooks/useZoomGraphe.ts` |
@@ -408,7 +417,7 @@ Fonctions **pures**, testables sans rendu. C'est ici que va toute logique, jamai
 | Dégâts réels | `damage.ts`, `saisieAdversaire.ts` (l'adversaire saisi en parties, qui écrit ses totaux) ([degats-reels/](../02-app/degats-reels/README.md)) |
 | Import de compte | `importAccount.ts` (parse SWEX, decks enregistrés compris), `journalSwex.ts` (journal complet de SWEX : la box de l'arène dimensionnelle), `compteDirect.ts` (« Mon compte » en direct : le fichier live du plugin SWEX converti objet par objet par les fonctions de l'import), `applyAccount.ts` (→ états), `suiviExport.ts` (un nouvel export du compte suivi sur une page pleine), `accountStore.ts` (IndexedDB), `accountViews.ts` |
 | Mes équipes | `equipesEnregistrees.ts` (modèle, comparaison au compte, opérations), `equipesStore.ts` (IndexedDB `swblacksmith-equipes`), `equipesFichier.ts` (format `swblacksmith/equipes`), `sourcesEquipesEnregistrees.ts` (sources d'équipement et d'import), `importEquipesEnregistrees.ts` (export vers l'Optimizer et mise à jour au retour), `fenetreImport.ts` (filtres, sélection et produits de la fenêtre d'import commune) |
-| Monstres | `monsterForms.ts`, `monsterSkills.ts`, `monsterSort.ts`, `collabPairs.ts` |
+| Monstres | `monsterForms.ts`, `monsterSkills.ts`, `monsterSort.ts`, `monsterSections.ts` (les sections de la box : nat5 Lumière/Ténèbres de parchemin, nat5, nat4 Lumière/Ténèbres, nat4, le reste), `indexCompetences.ts` (l'index des compétences que filtre le bestiaire, chargé à la demande), `filtresBestiaire.ts` (les paramètres avancés du bestiaire), `collabPairs.ts` |
 | Siège / statistiques | `siegeStatistiques.ts` (les sièges tirés des fichiers de guilde du plugin SWEX : combats, défenses, résultat, saison, bilan par joueur), `siegeDirect.ts` (les combats vus par la suite des cartes du siège, entre deux ouvertures du journal), `siegeEnDirect.ts` (un siège en direct ou à une heure passée : scores, tours, journal, récapitulatif), `siegeReconstitue.ts` (un siège reconstitué d'après ses combats quand sa carte n'a pas été vue), `siegeCarte.ts` (la place des tours et leurs chemins sur les cartes du siège), `siegePublie.ts` (le fichier d'un siège publié sur Discord : sa relecture méfiante, sa complétude, les relevés d'un salon) |
 | Siège / recos | `recoMatch.ts`, `recoSearch.ts`, `recoShare.ts`, `recoFromSiege.ts`, `ajoutOffenseReco.ts` (un combat gagné des statistiques ou une équipe de Mes équipes ajoutés à une recommandation), `recoModifies.ts` (« Modifiés » : les decks d'une recommandation de salon pas encore publiés), `recoDefenses.ts`, `recoOrdre.ts` (l'ordre de tour d'un deck), `recoRunage.ts` (le runage d'une offense contre une défense visée : la base et ses ajustements), `recosMasquees.ts` (les recommandations masquées : une reco, un salon, un serveur — hook `useRecosMasquees`), `recoFusion.ts` (import qui fusionne dans la recommandation qu'il complète), `pagesRecos.ts` (pagination des decks, des listes et de la vue Défenses), `src/lib/capture/` (lecture d'une capture de siège : `counterDepuisCapture.ts`, `lectureNavigateur.ts`, lue dans `src/workers/lectureCapture.worker.ts`), `ownedBuilds.ts`, `annulerEdition.ts` (« Annuler les modifications » d'une reco ou d'un deck en édition), `reinsererA.ts` (« Annuler » une suppression : l'élément revient à sa place, équipes et recos) |
 | Optimizer — listes et équipes | `optimizerMemberStorage.ts` (stockage indépendant des membres, de leurs identités et des équipes ; contenu de liste), `equipesOptimizer.ts` (équipes, lead effectif d'un membre selon le contenu), `criteresOptimizer.ts` (classement des champs en critères personnels du membre ou globaux), `optimizerCriteriaOwner.ts` (à quel membre appartiennent les critères affichés), `optimizerRattachement.ts` (re-rattachement des membres et revérification au réimport du compte), `optimizerBackup.ts` (point de sauvegarde des listes), `optimizerListNames.ts` (premier nom « Liste N » libre), `combatListeOptimizer.ts` + `competencesInvocateur.ts` (le contenu de la liste décide des compétences d'invocateur ; lecture commune de ce réglage) |

@@ -12,7 +12,7 @@ L'import part de quatre endroits, et c'est **toujours le même traitement**
 - la **carte du compte** en tête de la barre latérale (« Importer un compte »,
   [SidebarCompte.tsx](src/components/SidebarCompte.tsx)) ;
 - la **palette** : l'action « Importer mon compte » ;
-- la page **Paramètres** : le bouton **« Importer un JSON »**
+- la page **Paramètres**, section Compte et données : le bouton **« Importer un JSON »**
   ([AccountImportControl.tsx](src/components/AccountImportControl.tsx)).
 
 Chaque geste ouvre le sélecteur de fichier ; le fichier choisi **remplace le
@@ -65,7 +65,7 @@ erreur) : « Import : N monstres 6★ · N monstres RTA · N défenses · N atta
 
 ### Le dossier SW Exporter — l'app de bureau seulement
 
-Dans l'**application de bureau**, le bloc « Application » des Réglages laisse choisir le **dossier SW
+Dans l'**application de bureau**, le bloc « Application » des Réglages (en fin de Paramètres › Général) laisse choisir le **dossier SW
 Exporter** et l'**invocateur** à suivre (ses exports `<nom>-<id>.json` à la
 racine) — l'invocateur aussi depuis la **carte du compte** de la barre
 latérale, qui devient alors un menu.

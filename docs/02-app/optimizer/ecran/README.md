@@ -62,10 +62,11 @@ le quatrième onglet du groupe (voir
 colonnes, ni bandeau ni phrase d'introduction.
 
 1. **« Monstre »**, toujours à l'écran, place de 392 px (panneau de 384, sa barre de défilement comprise) :
-   la liste de travail (« Liste active », « Importer une équipe », puis la
-   liste, sans carte (voir « Panneaux et sections »), qu'ouvrent, sans
-   titre, « Rechercher un monstre… » et le monstre actif) ; puis « Exemplaire » :
-   ses deux vues, ses puces d'aperçu et la fiche
+   la liste de travail (« Liste active » et, dessous, « Rechercher un
+   monstre… », à droite desquels « Importer une équipe ou un monstre avec ses
+   runes » tient les deux rangées, puis la liste, sans carte (voir
+   « Panneaux et sections ») ni titre) ; puis « Exemplaire » :
+   ses deux vues et la fiche
    ([equipement-actuel.md](equipement-actuel.md)). ⚠️ **La fiche y est
    dépliée, à la façon des cartes de résultat** (décision de l'utilisateur) :
    panneau de statistiques resserré, artéfacts et roue à sa droite, relique
@@ -215,7 +216,8 @@ toute la largeur de la colonne.
 ⚠️ **L'ordre d'usage commande la mise en page :**
 
 1. choisir le monstre : dans la liste de travail, par « Rechercher un
-   monstre… » (qui l'ajoute à la liste) ou par « Importer une équipe » ;
+   monstre… » (qui l'ajoute à la liste) ou par « Importer une équipe ou un
+   monstre avec ses runes » ;
 2. choisir l'objectif de recherche, au début ou juste avant de lancer ;
 3. poser les conditions : set de runes, conditions minimales (parfois
    maximales), statistiques principales imposées ;
@@ -265,7 +267,7 @@ compact selon la hauteur (voir
 [set-et-principale.md](set-et-principale.md)).
 
 ⚠️ **Résultats en tableau** (réglage « Résultats de l'Optimizer » des
-Paramètres, [resultats.md](resultats.md#cartes-ou-tableau)) : la
+Paramètres › Général, [resultats.md](resultats.md#cartes-ou-tableau)) : la
 configuration la plus large qui laisse aux résultats les 687 px du tableau
 (661 de zone, plus contour, rembourrage et barre du panneau,
 `RESULTATS_TABLEAU`) : le groupe
@@ -502,7 +504,8 @@ protège la cible du clic, pas ce qui est dessous.
 La progression y est **compacte** : sans barre, la ligne « N / M
 combinaisons examinées · K trouvée(s) » et la phrase « Attendez la fin de la
 recherche pour être sûr de trouver votre build optimal. » ; la préparation
-(une ligne par moitié), l'échec et le refus nommé au même endroit. Le
+(une ligne par moitié), le classement des builds trouvés une fois la
+recherche finie (« Arrêter » grisé), l'échec et le refus nommé au même endroit. Le
 téléphone garde sa barre ([lancer-la-recherche.md](lancer-la-recherche.md)).
 
 **Une seule forme**, à la largeur de sa colonne (≈ 138 px de haut au repos,

@@ -113,35 +113,10 @@ export async function preuvesRechercheOptimizer(b: Banc, nom: string): Promise<[
         'création sans exemplaire : liste créée et active avec nom et contenu');
       capture({ source: 'rta', monsterId: '1' }, undefined);
     }
-    await b.geste(() => b.etat().setMinStats({ spd: 321 }));
-    const etatAvant = JSON.stringify({ criteres: photoCriteres(b.etat(), { type: 'personnel' }),
-      source: b.etat().sourceSelector, gearSource: b.etat().gearSource, membres: b.listes().members, memoires: [...b.listes().memories] });
-    const libelle = 'Défenses siège';
-    const ancre = bouton(libelle), avantAncre = ancre.getBoundingClientRect();
-    await b.geste(() => bouton(libelle).click());
-    if (nom === 'desambiguise') {
-      verifier(membres().length === 1 && egal(b.etat().sourceSelector, { source: 'rta', monsterId: '1' }), 'puce ambiguë : membre optimisé conservé');
-      const ligne = [...document.querySelectorAll<HTMLButtonElement>('button')].find(e => visible(e)
-        && e.textContent?.includes('Premier') && e.textContent.includes('Équipe 2'))!;
-      await b.geste(() => ligne.click());
-    }
-    verifier(JSON.stringify({ criteres: photoCriteres(b.etat(), { type: 'personnel' }), source: b.etat().sourceSelector,
-      gearSource: b.etat().gearSource, membres: b.listes().members, memoires: [...b.listes().memories] }) === etatAvant,
-      'aperçu par puce ou zone D : critères, membre, sources et mémoires inchangés');
-    verifier(document.body.textContent?.includes("Ce n'est pas l'exemplaire de la liste.") === true, 'aperçu annoncé avec Revenir');
-    const apresAncre = ancre.getBoundingClientRect();
-    verifier(Math.abs(avantAncre.x - apresAncre.x) < 1 && Math.abs(avantAncre.y - apresAncre.y) < 1,
-      `aperçu : la puce cliquée reste en place (${avantAncre.y} → ${apresAncre.y})`);
-    await b.geste(() => bouton(libelle).click());
-    verifier(![...document.querySelectorAll('button')].some(e => visible(e) && e.textContent?.trim() === 'Revenir'), 'recliquer la puce allumée revient à la vue précédente');
-    // Après annulation, une source seule ne doit pas inventer une liste.
-    await b.geste(() => { b.listes().setActiveListId(null); b.etat().effacerProprietaireCriteres(); });
-    await rechercher(b);
-    await b.geste(() => bouton('Annuler').click());
-    const total = b.listes().members.length;
-    await b.geste(() => bouton('RTA').click());
-    verifier(b.listes().activeListId === null && b.listes().members.length === total && b.etat().proprietaireCriteres === null,
-      'sans liste après annulation : choix de source sans ajout ni création implicite');
+    // « Exemplaire » n'a plus de puces de source ni d'aperçu : un autre
+    // exemplaire se regarde ou se reprend par l'import.
+    verifier(['Box', 'RTA', 'Défenses siège', 'Offenses siège', 'Voir aussi', 'Revenir'].every(n => ![...document.querySelectorAll('button')]
+      .some(e => visible(e) && e.textContent?.trim() === n)), 'ni puces de source ni aperçu dans « Exemplaire »');
   } else if (nom === 'non-possede' || nom === 'sans-liste-box') {
     const nonPossede = nom === 'non-possede';
     if (nonPossede) await b.geste(() => b.changerBox(b.data().box.filter(m => m.monster.com2usId !== 10102)));

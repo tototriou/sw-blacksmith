@@ -66,7 +66,7 @@ function releves(args: string[]): Record<string, number[][]> {
     const cartes = trouverCartes(img);
     if (!cartes) throw new Error(`${args[i]} : les trois cadres des attaquants ne sont pas trouvés`);
     attendus.forEach((texte, k) => {
-      const zone = zoneVitesse(img, cartes.attaquants[k]);
+      const zone = zoneVitesse(img, cartes.vit[k]);
       const m = zone && masqueClair(zone);
       const gs = m ? glyphesDuNombre(m) : [];
       if (!m || gs.length !== texte.length) throw new Error(`${args[i]} : la pastille de la carte ${k + 1} ne donne pas les chiffres de « ${texte} »`);

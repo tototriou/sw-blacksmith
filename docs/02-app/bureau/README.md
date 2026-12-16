@@ -119,7 +119,7 @@ français.
 ## Un seul code
 
 ⚠️ **Aucune fonctionnalité ne s'écrit deux fois**
-([pourquoi, et pourquoi Electron](../../04-decisions/adr/trois-plateformes-un-seul-code.md)).
+([pourquoi, et pourquoi Electron](../../04-decisions/adr/un-seul-code-pour-toutes-les-plateformes.md)).
 La fenêtre affiche le build Vite (`dist/`) tel quel ; seul ce que le
 navigateur ne sait pas faire est propre au bureau. Une ligne propre au bureau se lit derrière
 `estBureau()` (le préchargement a posé `swblacksmithBureau`) ; le site ne
@@ -128,8 +128,8 @@ change pas. Ce qui en dépend aujourd'hui :
 | Sur le site | Dans l'app |
 |-------------|-----------|
 | Page « Télécharger », son entrée sous Ressources, le bouton et la carte de l'accueil ([telecharger/](../telecharger/)) | absents ; `#/telecharger` mène à l'accueil |
-| — | bloc « Application » des Réglages : version, mise à jour, dossier SW Exporter |
-| — | ligne « Dossier SW Blacksmith » du bloc « Mes données » ([transverse/](../transverse/) (sauvegarde de session)) |
+| — | bloc « Application » des Réglages, en fin de Paramètres › Général : version, mise à jour, dossier SW Exporter |
+| — | ligne « Dossier SW Blacksmith » du bloc « Mes données », Paramètres › Compte et données ([transverse/](../transverse/) (sauvegarde de session)) |
 | « Se déconnecter », barre du haut (ordinateur) | absent : sans compte ni ordinateur partagé, il n'a pas de sens ; « Sauvegarder sous… » à sa place, « Tout supprimer » (Paramètres) reste le moyen de tout effacer |
 | — | la sauvegarde de session : « Sauvegarder » (barre du haut aux deux formats, ligne « Session » des Paramètres, palette, Ctrl+S) réécrit la session en cours ; « Sauvegarder sous… » dans la barre du haut et la palette ([transverse/](../transverse/) (sauvegarde de session)) |
 | Textes qui parlent du navigateur (« dans ton navigateur », « en fermant l'onglet », « ta prochaine visite », thème « Auto », « un autre navigateur ») | leur variante : « sur ta machine », « en fermant l'application »… (`selonSupport(site, app)`) |
@@ -200,11 +200,28 @@ toute réponse qui n'est pas un entier positif ; le hook de la recherche
 chaque demande au Worker de recherche (`DemandeDeRecherche.coeursPhysiques`),
 qui n'a pas accès au pont.
 
+
+## La mémoire de la machine
+
+Une recherche de runes garde tous ses builds jusqu'à un plafond, puis les
+meilleurs selon l'objectif : un million sur le site, où le navigateur ne dit
+pas sa mémoire. L'app lit la mémoire totale
+(`bureau/memoire.ts`, `os.totalmem()`, sans commande ni module natif) et la
+donne à la page à sa demande (`bureau:memoire-totale`, seulement à la page de
+sa fenêtre). Le Worker de recherche en tire le plafond
+(`avecPlafondDeLaMachine`, src/lib/plafondBuilds.ts) : un quart de la
+mémoire à 600 octets par build, au million inférieur, entre 1 et 20 millions
+([ADR plafond-de-builds.md](../../04-decisions/adr/plafond-de-builds.md)).
+Une lecture en échec, ou une réponse qui n'est pas un entier positif, garde
+le plafond du site.
 ## Discord
 
 La connexion à Discord des recommandations de siège
 ([synchronisation-discord.md](../siege/feat-recommandations/synchronisation-discord.md)).
-`bureau/discord.ts` (branchement), `bureau/discordPur.ts` (pur, testé). Le
+`bureau/discord.ts` (branchement), `bureau/discordPur.ts` (pur, testé), qui
+réexporte ce qu'il partage avec l'application Android
+(`src/lib/discordConnexion.ts` : adresses, code collé, routes, bornes ; voir
+[mobile/](../mobile/README.md#discord)). Le
 côté du service : [service-discord.md § Application de bureau](../siege/feat-recommandations/service-discord.md#application-de-bureau).
 
 - **La connexion** : « Se connecter à Discord », puis « Continuer vers
@@ -428,7 +445,8 @@ de SWEX n'est nécessaire.
 ## La publication
 
 Au **tag `v*`**, `.github/workflows/bureau.yml` construit l'installeur
-Windows, le `.deb` et l'AppImage, puis les attache à la release du tag
+Windows, le `.deb` et l'AppImage (et l'APK de l'application Android, job
+`android` : [mobile/](../mobile/README.md#publier-lapk)), puis les attache à la release du tag
 **par `gh`**, avec `latest.yml` et `latest-linux.yml` (qui liste les deux
 paquets Linux) —
 ajoutés à une release déjà rédigée (titre et notes intacts), ou dans un
@@ -480,8 +498,11 @@ notification), `BlocApplication` (Réglages).
 ## Le bloc « Application » des Réglages
 
 `src/components/BlocApplication.tsx`, en dernier dans la liste des
-réglages (`SettingsList` : menu ⚙ et page Paramètres), **dans l'app
-seulement** (`estBureau()`) : sur le site, le bloc n'existe pas. Chaque
+réglages (`SettingsList`) : en fin du menu ⚙, et en fin de la section
+**Général** de la page Paramètres (`#/parametres/general`) — deux lignes ne
+valent pas une section à elles seules ; l'ancienne adresse
+`#/parametres/application` mène à Général. **Dans l'app seulement**
+(`estBureau()`) : sur le site, le bloc n'existe pas. Chaque
 rangée a toujours une ligne de texte dessous (hauteur constante), et ses
 boutons restent affichés, désactivés quand il n'y a rien à faire.
 

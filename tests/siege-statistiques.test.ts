@@ -44,6 +44,10 @@ import {
   historiqueDesSieges,
   equipesJouees,
   equipesQuiNousBattent,
+  FACE_A_FACE_PAR_PAGE,
+  faceAFace,
+  faceAFaceConnu,
+  filtrerGroupes,
   estEvenementSiege,
   FILTRE_VIDE,
   filtreActif,
@@ -64,6 +68,8 @@ import {
   type SiegeReleve,
 } from '../src/lib/siegeStatistiques';
 import { cheminsDeLaCarte, HAUTEUR_CARTE, LARGEUR_CARTE, pointDeTour } from '../src/lib/siegeCarte';
+import { idCanoniqueCollab } from '../src/lib/monsterForms';
+import { INCONNU } from '../src/lib/siegeDirect';
 import { attaquesRestantes, heuresDesChangements, dernierChangement, avancerLecture, aUneCarte, bilansDesGuildes, combatDeLEvenement, combatsEnCours, defensesMarquees, enPause, etatA, evenementsDuSiege, filtrerEvenements, recapDesJoueurs, reculer, scoreALHeure, secondesHorsPause, territoiresEnDirect } from '../src/lib/siegeEnDirect';
 import { dernierMontrable, pointsParMinute, siegeMontrable, VICTOIRES_POUR_PRENDRE } from '../src/lib/siegeReconstitue';
 import { egal, ok, titre } from './outils';
@@ -741,20 +747,28 @@ export function testSiegeStatistiquesFiltres() {
   egal([1, 2, 3].map((p) => couleurDePosition(p, 3, 'saison')), ['jaune', 'rouge', 'bleue'], 'les territoires des tours aussi : le mien en bleu');
   egal([couleurDeGuilde(g(null, true), 2), couleurDeGuilde(g(null), 1)], ['bleue', 'rouge'], 'place inconnue : ma guilde en bleu, les autres dans l’ordre de la carte');
   // Saison : la carte du jeu comparée à l'état des bases au même instant.
-  const numeros = (bases: number[]) => bases.map((b) => tourDeBase(b, 'saison')?.numero);
+  const numeros = (bases: number[], mienne = 3) => bases.map((b) => tourDeBase(b, 'saison', mienne)?.numero);
   egal(numeros([33, 35, 34, 29, 38]), [6, 7, 8, 9, 12], 'relevé en jeu : mon territoire (place 3), par les minuteries des tours en construction');
   egal(numeros([16, 20, 17, 19, 22, 24, 26, 25]), [9, 6, 3, 5, 7, 10, 11, 12], 'relevé en jeu : le territoire rouge (place 2)');
   egal(numeros([3, 13, 12, 11, 7, 9, 8, 2, 5]), [9, 11, 12, 10, 6, 7, 8, 3, 4], 'relevé en jeu : le territoire jaune (place 1) — le rang 1 y est la tour 3');
-  for (const bloc of [0, 1, 2])
-    egal(
-      numeros(Array.from({ length: 12 }, (_, i) => bloc * 13 + i + 2)).sort((a, b) => Number(a) - Number(b)),
-      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
-      `saison, territoire ${bloc + 1} : les douze numéros, chacun une fois`
-    );
-  egal(numeros([4, 17, 30]), [1, 3, 3], 'le premier territoire porte 1 au rang 3, les autres 3');
+  egal(numeros([28, 30]), [1, 3], 'le territoire bleu (place 3) : 1 et 3 dans l’ordre des rangs');
+  // Un second siège, ma guilde en place 2 : le jaune est la place 3, le rouge la place 1.
+  egal(numeros([28, 30], 2), [3, 1], 'relevé en jeu (ma guilde en place 2) : la base 28, prise, est la tour jaune 3 — l’échange suit le jaune, pas la place 1');
+  egal(numeros([2, 4], 2), [1, 3], 'ma guilde en place 2 : le territoire rouge (place 1) n’échange pas');
+  for (const mienne of [1, 2, 3])
+    for (const bloc of [0, 1, 2])
+      egal(
+        numeros(
+          Array.from({ length: 12 }, (_, i) => bloc * 13 + i + 2),
+          mienne
+        ).sort((a, b) => Number(a) - Number(b)),
+        [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+        `saison, ma place ${mienne}, territoire ${bloc + 1} : les douze numéros, chacun une fois`
+      );
+  egal(numeros([4, 17, 30]), [1, 3, 3], 'le territoire jaune porte 1 au rang 3, les autres 3');
   // Tournoi : le journal des combats du siège relevé, comparé aux bases relevées.
   egal(
-    [18, 23, 25, 9, 10, 13].map((b) => tourDeBase(b, 'tournoi')),
+    [18, 23, 25, 9, 10, 13].map((b) => tourDeBase(b, 'tournoi', 1)),
     [
       { position: 2, numero: 4 },
       { position: 2, numero: 9 },
@@ -766,7 +780,7 @@ export function testSiegeStatistiquesFiltres() {
     'relevé en jeu, en tournoi : bases 18, 23, 25 = tours rouges 4, 9, 12 ; bases 9, 10, 13 = tours bleues 5, 9, 10 — le numéro n’est PAS le rang de la base'
   );
   egal(
-    [1, 14, 27].map((b) => tourDeBase(b, 'saison')),
+    [1, 14, 27].map((b) => tourDeBase(b, 'saison', 3)),
     [
       { position: 1, numero: 'QG' },
       { position: 2, numero: 'QG' },
@@ -774,9 +788,9 @@ export function testSiegeStatistiquesFiltres() {
     ],
     'les bases par blocs de 13, un par position, QG en tête (établi sur les sièges relevés)'
   );
-  egal([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((r) => tourDeBase(14 + r, 'tournoi')?.numero), [1, 2, 3, 4, 6, 7, 8, 5, 9, 11, 12, 10], 'le tournoi : les douze numéros, dans l’ordre des bases');
-  egal([tourDeBase(5, null), tourDeBase(1, null)], [{ position: 1, numero: null }, { position: 1, numero: 'QG' }], 'carte inconnue : pas de numéro, sauf le QG');
-  egal([tourDeBase(0, 'saison'), tourDeBase(1.5, 'saison')], [null, null], 'une base invalide n’a pas de tour');
+  egal([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((r) => tourDeBase(14 + r, 'tournoi', 1)?.numero), [1, 2, 3, 4, 6, 7, 8, 5, 9, 11, 12, 10], 'le tournoi : les douze numéros, dans l’ordre des bases');
+  egal([tourDeBase(5, null, 1), tourDeBase(1, null, 1)], [{ position: 1, numero: null }, { position: 1, numero: 'QG' }], 'carte inconnue : pas de numéro, sauf le QG');
+  egal([tourDeBase(0, 'saison', 3), tourDeBase(1.5, 'saison', 3)], [null, null], 'une base invalide n’a pas de tour');
   egal([couleurDePosition(2), couleurDePosition(4)], ['rouge', null], 'la couleur d’un territoire ; au-delà de trois, aucune');
 
   // Les guildes nommées à côté des joueurs : la place dans CE siège d'abord.
@@ -1153,6 +1167,75 @@ export function testSiegeStatistiquesMembre() {
     'en saison : les deux autres guildes, dans l’ordre de la carte'
   );
   egal(bornesDesValeurs([55, null, 72]), { bas: 50, haut: 80 }, 'l’échelle de sa courbe, centrée sur ses WR');
+}
+
+export function testSiegeStatistiquesFaceAFace() {
+  titre('siège · statistiques — le face-à-face d’un combat : même offense, même défense');
+  const combat = (t: number, attaquant: number, gAtt: number, victoire: boolean | null, monstres: AttaqueSiege['monstres']): AttaqueSiege => ({
+    t, attaquant, guildeAttaquante: gAtt, defenseur: gAtt === NOUS ? ENNEMI : MOI, guildeDefense: gAtt === NOUS ? EUX : NOUS, victoire, base: null, monstres, points: null, tour: null,
+  });
+  const A = combat(10, MOI, NOUS, true, { attaque: [1, 2, 3], defense: [7, 8, 9] });
+  const B = combat(20, ALLIE, NOUS, false, { attaque: [3, 1, 2], defense: [9, 7, 8] });
+  const C = combat(30, MOI, NOUS, true, { attaque: [1, 2, 3], defense: [7, 8, 10] });
+  const D = combat(40, ENNEMI, EUX, true, { attaque: [1, 2, 3], defense: [7, 8, 9] });
+  const E = combat(50, MOI, NOUS, true, null);
+  const G = combat(60, MOI, NOUS, true, { attaque: [], defense: [7, 8, 9] });
+  const F = combat(5, MOI, NOUS, null, { attaque: [2, 3, 1], defense: [7, 8, 9] });
+  const base = releverSieges(MOI, [carte(2026110302, 2026110302000049, 10_000), resume(2026110302, 2026110302000049, 10_100)]).sieges[0];
+  const s1 = { ...base, matchId: 1, attaques: [A, B, C, D, E, G] };
+  const s2 = { ...base, matchId: 2, attaques: [F] };
+
+  const ff = faceAFace([s1, s2], A, NOUS);
+  egal(
+    ff?.combats.map((g) => [g.siege.matchId, g.attaques]),
+    [[1, [B, A]], [2, [F]]],
+    'les combats identiques, siège par siège, du plus récent au plus ancien : les trois monstres dans n’importe quel ordre, quel que soit le défenseur'
+  );
+  egal(ff?.guilde, { n: 3, victoires: 1, defaites: 1, taux: 50 }, 'la guilde : le taux sur les seuls résultats connus');
+  egal(ff?.joueur, { n: 2, victoires: 1, defaites: 0, taux: 100 }, 'le joueur : les combats de l’attaquant du combat ouvert');
+  ok(!ff?.combats.some((g) => g.attaques.includes(C)), 'une autre défense n’est pas le même face-à-face');
+  ok(!ff?.combats.some((g) => g.attaques.includes(D)), 'les attaques des autres guildes n’y entrent pas');
+  egal(faceAFace([s1], A, NOUS)?.guilde.n, 2, '« Ce siège » : ses combats seulement');
+  egal(faceAFace([s1, s2], B, NOUS)?.joueur, { n: 1, victoires: 0, defaites: 1, taux: 0 }, 'ouvert depuis le combat d’un autre membre : ses chiffres à lui');
+  egal(faceAFace([s1, s2], E, NOUS), null, 'un combat aux monstres inconnus : rien à comparer');
+  ok(!faceAFaceConnu(G) && !faceAFaceConnu(E) && faceAFaceConnu(A), 'une équipe inconnue (le journal ne donne que la défense) : pas de face-à-face');
+  ok(FACE_A_FACE_PAR_PAGE < COMBATS_PAR_PAGE, 'la fenêtre se lit par pages plus courtes que le détail');
+
+  // Une collaboration et sa version SW sont le même monstre : 11 est la collab
+  // de 1 en attaque, 17 celle de 7 en défense.
+  const H = combat(70, ALLIE, NOUS, true, { attaque: [11, 2, 3], defense: [17, 8, 9] });
+  const s3 = { ...base, matchId: 3, attaques: [H] };
+  const jumeaux = new Map([[1, 11], [11, 1], [7, 17], [17, 7]]);
+  const canonique = (id: number) => idCanoniqueCollab(id, jumeaux.get(id));
+  egal(faceAFace([s1, s3], A, NOUS, canonique)?.combats.map((g) => g.attaques), [[B, A], [H]], 'une collaboration jouée à la place de sa version SW, des deux côtés : le même face-à-face');
+  egal(faceAFace([s3], H, NOUS, canonique)?.guilde.n, 1, 'ouvert depuis le combat de la collaboration : il se retrouve');
+  egal(faceAFace([s1, s3], A, NOUS)?.guilde.n, 2, 'sans la règle des collaborations : deux monstres distincts');
+
+  // Les deux autres onglets : la même offense contre toute défense, toute
+  // offense contre la même défense.
+  const id = (x: number) => x;
+  const offense = faceAFace([s1, s2], A, NOUS, id, 'offense');
+  egal(offense?.combats.map((g) => g.attaques), [[C, B, A], [F]], 'cette offense : contre toute défense (C), jamais celles des autres guildes (D)');
+  egal([offense?.guilde, offense?.joueur], [{ n: 4, victoires: 2, defaites: 1, taux: (100 * 2) / 3 }, { n: 3, victoires: 2, defaites: 0, taux: 100 }], 'cette offense : la guilde et le joueur');
+  const defense = faceAFace([s1, s2], A, NOUS, id, 'defense');
+  egal(defense?.combats.map((g) => g.attaques), [[G, B, A], [F]], 'cette défense : avec toute offense, même jamais vue (G), jamais une autre défense (C)');
+  egal(defense?.guilde, { n: 4, victoires: 2, defaites: 1, taux: (100 * 2) / 3 }, 'cette défense : le bilan de la guilde');
+  egal(faceAFace([s1, s3], A, NOUS, canonique, 'defense')?.combats.map((g) => g.attaques), [[G, B, A], [H]], 'cette défense : sa collaboration en défense est la même défense');
+  egal(faceAFace([s1, s2], A, NOUS, id, 'duel')?.guilde.n, 3, 'le face-à-face lui-même reste l’angle par défaut');
+
+  // Le filtre gagnés / perdus de la fenêtre, sur des combats rangés par siège.
+  const groupes = faceAFace([s1, s2], A, NOUS)!.combats;
+  egal(filtrerGroupes(groupes, { ...FILTRE_VIDE, resultat: 'defaites' }).map((g) => [g.siege.matchId, g.attaques]), [[1, [B]]], 'les défaites seules ; un siège sans aucune n’a plus de groupe');
+  egal(filtrerGroupes(groupes, FILTRE_VIDE), groupes, 'sans filtre : tous les groupes');
+  egal(filtrerGroupes(groupes, FILTRE_VIDE, MOI).map((g) => [g.siege.matchId, g.attaques]), [[1, [A]], [2, [F]]], 'le membre : ses combats seulement');
+  egal(filtrerGroupes(groupes, { ...FILTRE_VIDE, resultat: 'defaites' }, ALLIE).map((g) => [g.siege.matchId, g.attaques]), [[1, [B]]], 'le membre et le résultat se cumulent ; un siège sans aucun de ses combats n’a plus de groupe');
+  egal(filtrerGroupes(groupes, { ...FILTRE_VIDE, resultat: 'defaites' }, MOI), [], 'aucun combat ne passe : aucun groupe');
+
+  // Un combat dont l'attaquant est inconnu : pas de chiffres « joueur » — ils
+  // mêleraient tous les attaquants inconnus.
+  const sansAttaquant = combat(80, INCONNU, NOUS, false, { attaque: [1, 2, 3], defense: [7, 8, 9] });
+  const avecInconnu = faceAFace([{ ...s1, attaques: [...s1.attaques, sansAttaquant] }], sansAttaquant, NOUS);
+  egal([avecInconnu?.guilde.n, avecInconnu?.joueur], [3, null], 'attaquant inconnu : la guilde le compte, le joueur n’a pas de chiffres');
 }
 
 // Deux sièges entre lesquels deux joueurs ont changé de camp : l'allié est

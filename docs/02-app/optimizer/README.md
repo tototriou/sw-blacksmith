@@ -62,6 +62,7 @@ partagés avec `MonsterGear.tsx` (RTA/Siège/« Équipement actuel »), voir
 | `src/lib/speedTuneDepuisPlan.ts`, `src/hooks/useSpeedTuneDepuisOptimizer.ts`, le speed tune d'une équipe réglé en modale depuis l'Optimizer | [feat-speed-tune-depuis-optimizer.md](feat-speed-tune-depuis-optimizer.md) |
 | `src/lib/optimizerExclusion.ts`, `src/components/outils/RuneExclusionPicker.tsx`, `src/components/outils/ExclusionCandidateRow.tsx` | [feat-exclusion.md](feat-exclusion.md) |
 | `src/hooks/useBuildOptimSearch.ts`, le filet de temps, la barre de progression, l'arrêt | [feat-interruption.md](feat-interruption.md) |
+| `src/lib/profondeurExhaustive.ts`, la profondeur « Exhaustif » (paliers, recherche sans heuristique, palier gardé), ses lignes de progression | [feat-profondeur-exhaustive.md](feat-profondeur-exhaustive.md) |
 | `src/lib/runeBuildOptim.ts`, `src/lib/artifactOptim.ts`, les `relic…` de `src/lib/`, `src/workers/` | [03-developpeur/optimizer/](../../03-developpeur/optimizer/README.md) |
 | on ne sait pas encore quoi lire | [routage-par-tache.md](routage-par-tache.md) |
 
@@ -92,5 +93,6 @@ moteur et sa vérification vivent côté développeur :
 - [Précision minimale par sort : la ligne de précision de l'artéfact de type comptée pour S1 à S3](feat-precision-par-sort.md)
 - [Exclusion des runes déjà portées ailleurs](feat-exclusion.md)
 - [Interruption — filet de temps, pré-filtrage et arrêt manuel](feat-interruption.md)
+- [Profondeur « Exhaustif » — la recherche sans élimination heuristique](feat-profondeur-exhaustive.md)
 - **Algorithme** (le chemin d'une recherche, les élagages, le choix des artéfacts, la vérification) — [03-developpeur/optimizer/](../../03-developpeur/optimizer/)
 - [Limites connues](limites-connues.md)

@@ -152,8 +152,8 @@ export function useDiscord(recos: RecosSynchronisees, recupererInjecte?: Recuper
       window.location.assign(retour === 'statistiques' ? URL_CONNEXION_STATISTIQUES : URL_CONNEXION);
       return;
     }
-    // Bureau : le navigateur du système s'ouvre ; « Discord activé » ne
-    // s'allume qu'avec le code accepté.
+    // Applications (bureau, Android) : le navigateur du système s'ouvre ;
+    // « Discord activé » ne s'allume qu'avec le code accepté.
     void pont.connecter().then((ok) => {
       if (ok) setEtat((e) => ({ ...e, statut: 'code' }));
     });

@@ -100,6 +100,14 @@ grand si l'écran est large », ce qui redevient un raisonnement sur la largeur.
 Aucun rendu supplémentaire, aucun état. C'est la réponse à « le même élément,
 d'une taille ou d'un écart différent ».
 
+⚠️ **Deux dessins d'un même geste se masquent par des conditions
+complémentaires, jamais par deux axes différents.** Un bouton masqué par
+`compact:hidden max-lg:hidden` (pointeur OU largeur) et son icône par
+`lg:hidden` (largeur seule) laissaient la tablette en paysage, tactile et
+large, sans l'un ni l'autre. L'icône porte la condition exacte du bouton :
+`lg:[@media_not_all_and_(pointer:coarse)]:hidden` (« Publier dans… » d'une
+recommandation, `RecoCard.tsx`).
+
 ### 2. `useMediaQuery(COMPACT)` ou `(SOUS_LG)` — quand une VALEUR change
 
 Pour ce que le CSS ne peut pas exprimer : la taille d'un dessin calculée en

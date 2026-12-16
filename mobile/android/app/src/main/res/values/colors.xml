@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Le fond de l'icône : celui du favicon (public/favicon.svg), qui ne suit pas le thème.
+     Les couleurs de l'écran de lancement, elles, sont tirées de src/index.css à la
+     synchronisation (scripts/synchroniser-mobile.mjs écrit couleurs_lancement.xml, non suivi). -->
+<resources>
+    <color name="lanceur_fond">#FF1B1A19</color>
+</resources>
