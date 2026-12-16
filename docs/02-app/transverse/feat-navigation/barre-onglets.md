@@ -13,6 +13,19 @@ Partie de [Navigation](README.md).
   pouce autorise.
 - ⚠️ **`env(safe-area-inset-bottom)`** : sans lui, la barre passe sous la barre
   de geste des iPhone récents et le dernier onglet devient intouchable.
+- ⚠️ **Elle s'efface pendant la saisie** (`useClavierOuvert`) : fixée en bas, le
+  navigateur la recolle au-dessus du clavier, par-dessus le formulaire qu'on
+  remplit. Aucun événement ne dit « clavier ouvert » : on le lit sur la fenêtre
+  visuelle, que le clavier rétrécit.
+  - ⚠️ **La hauteur se compare à largeur égale** (`clavierDeploye`). Un clavier
+    ne retire que de la hauteur. Une page qui déborde en largeur agrandit la
+    fenêtre de mise en page dans les deux sens (un téléphone de 360 × 780 en
+    annonce 456 × 988 pour un contenu de 456 px), un zoom rétrécit la fenêtre
+    visuelle dans les deux sens : lue sur la hauteur seule, la barre
+    disparaissait de toute page plus large que l'écran — le speed tuning, tant
+    qu'une de ses cards débordait
+    ([feat-ecran.md](../../speed-tuning/feat-ecran.md)). Le rapport des hauteurs
+    est donc divisé par celui des largeurs.
 
 ### ⚠️ Un onglet à sous-sections les FAIT CHOISIR — [MobileNavSheet.tsx](src/components/MobileNavSheet.tsx)
 

@@ -23,6 +23,30 @@ import { useEffect, useState } from 'react';
 // clavier occupe toujours au moins un quart de l'écran, la marge est donc large.
 const SEUIL = 0.85;
 
+// Les deux fenêtres, visuelle (`visualViewport`) et de mise en page (`window`).
+export interface FenetresMesurees {
+  hauteurVisuelle: number;
+  largeurVisuelle: number;
+  hauteurPage: number;
+  largeurPage: number;
+}
+
+// Le clavier est-il déployé, d'après les deux fenêtres ?
+//
+// ⚠️ **La hauteur se compare À LARGEUR ÉGALE.** Un clavier ne retire que de la
+// hauteur. Une page qui déborde en largeur, elle, agrandit la fenêtre de mise
+// en page dans LES DEUX sens (un téléphone de 360 × 780 annonce 456 × 988 pour
+// un contenu de 456 px), et un zoom rétrécit la fenêtre visuelle dans les deux
+// sens : la hauteur seule y lisait un clavier, et la barre d'onglets
+// disparaissait de la page tant que le débordement durait. On divise donc le
+// rapport des hauteurs par celui des largeurs — il ne reste que ce que la
+// hauteur a perdu de plus que la largeur.
+export function clavierDeploye({ hauteurVisuelle, largeurVisuelle, hauteurPage, largeurPage }: FenetresMesurees): boolean {
+  // Une mesure nulle ne dit rien : on répond « fermé », comme sans mesure.
+  if (!(hauteurVisuelle > 0 && largeurVisuelle > 0 && hauteurPage > 0 && largeurPage > 0)) return false;
+  return hauteurVisuelle / hauteurPage / (largeurVisuelle / largeurPage) < SEUIL;
+}
+
 export function useClavierOuvert(): boolean {
   const [ouvert, setOuvert] = useState(false);
 
@@ -35,7 +59,14 @@ export function useClavierOuvert(): boolean {
     if (!vv) return;
 
     const mesurer = () => {
-      setOuvert(vv.height / window.innerHeight < SEUIL);
+      setOuvert(
+        clavierDeploye({
+          hauteurVisuelle: vv.height,
+          largeurVisuelle: vv.width,
+          hauteurPage: window.innerHeight,
+          largeurPage: window.innerWidth,
+        })
+      );
     };
     mesurer();
 
