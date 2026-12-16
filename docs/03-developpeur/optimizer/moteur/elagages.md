@@ -48,8 +48,9 @@ en garder le résultat passe par un canal différent, coopératif :
   auras **propres** au build, Intangible, effet unique de la relique et
   lignes d'artéfact 218–221 compris. Des oracles exhaustifs indépendants le
   vérifient : `tests/rune-optim-auras-coupes.test.ts`,
-  `tests/rune-optim-dominance-relique.test.ts` et
-  `tests/rune-optim-dominance-lignes.test.ts` (auras : voir
+  `tests/rune-optim-dominance-relique.test.ts`,
+  `tests/rune-optim-dominance-lignes.test.ts` et
+  `tests/rune-optim-dominance-sets-formables.test.ts` (auras : voir
   [02-app/degats-reels/feat-effets-equipe-et-leaders.md § Sets d'aura d'équipe — modèle](../../../02-app/degats-reels/feat-effets-equipe-et-leaders.md#sets-daura-déquipe--modèle)).
 - **Dominance** (`pruneDominated`, `isDominated`) : une rune A est retirée
   quand une rune B du **même** emplacement l'égale ou la dépasse sur le
@@ -64,98 +65,43 @@ en garder le résultat passe par un canal différent, coopératif :
     l'Intangible ne se compare qu'à lui-même, sinon une rune aux stats
     brutes meilleures mais inutile au combo prendrait la place d'une pièce
     essentielle. Entre deux sets hors combo différents, la comparaison n'a
-    lieu que si tous deux sont **interchangeables**. `contexteDominance`
-    les calcule une fois par recherche, sur le pool après statistique
-    principale et verrous. Un set hors combo n'est **pas** interchangeable
-    dans deux cas :
-    - **son effet est utile et peut se former** : un set à bonus de fiche
-      (`SET_STAT_BONUS`, Blade…) ou un set d'aura (`STAT_DE_L_AURA`) que des
-      emplacements **distincts** du pool portent en nombre suffisant, une
-      Intangible comprise, dans la limite des emplacements libres, et dont
-      la stat compte pour la recherche. Elle compte si une condition
-      minimum ou maximum porte sur elle (pour une aura, seulement RES ou
-      PRE, interrupteur des auras RES/PRE activé), si c'est une stat de
-      l'objectif (`objectiveKeysOf`), une stat dont dépend l'effet unique
-      d'une relique que la recherche peut équiper (`statsDeLEffetUnique`,
-      `src/lib/relicExclusive.ts` : sa stat de référence ou la stat qu'il
-      améliore, sans restriction par objectif), ou, en « Dégâts réels », une
-      stat lue par une ligne d'artéfact 218–221
-      ([elagages.md § Dominance — lignes d'artéfact 218–221](elagages.md)).
-      En « Efficience », ou sans objectif, toutes les stats comptent ;
-    - **il compte pour le joker** : dès qu'une Intangible est disponible,
-      un set qui peut être complet avec ses seules vraies runes
-      (emplacements distincts, dans la limite des emplacements libres).
-      L'Intangible ne complète un set que s'il est le seul incomplet
-      (`activeSets`, `src/lib/effects.ts`) : Rage + Intangible + Will + Will
-      est valide, mais remplacer un Will par un Violent laisse trois sets
-      incomplets, et Rage n'est plus complété.
-
-    Un set qui ne peut jamais être complet, ni former un effet utile, reste
-    interchangeable : incomplet dans tout build, il n'empêche ni ne permet
-    rien au joker.
-  - **Les reliques que la recherche peut équiper** se dérivent du contexte
-    relique (`reliquesEquipables`) : la relique fixe (`SearchParams.relic`)
-    hors mode `recherche`, tout `relicContext.eligibles` en mode
-    `recherche` — les candidates mêmes que la résolution parcourt
-    (`resoudreEquipementDuBuild`), donc un sur-ensemble sûr de celle
-    qu'elle retiendra. Aucune dominance de reliques ne les réduit avant :
-    `relicDominates` n'est appelée que par les tests.
-  - **Le Taux Crit** n'est pas une stat de l'objectif « Dégâts réels »
-    (`damageRelevantStats`, `src/lib/damage.ts`), sauf pour un passif dont
-    les dégâts en dépendent (`bonusDegatsSelonCr`) : il est plafonné à
-    100 % en jeu, et ni « Critique » ni « Non critique » ne le lisent. Il
-    ne protège donc un set que par les autres voies : une condition posée
-    sur lui, l'effet unique d'une relique, ou « Efficience ». Ainsi, en « Dégâts réels » avec des minimums d'ATQ, de
-    Taux Crit et de Dgts Crit, une Blade dominée reste et un Focus dominé
-    part ; en « Efficience », Endure ou Blade formables restent, Violent ou
-    Revenge partent, sauf si le joker les protège. En « PV effectifs » avec
-    une relique Ténacité sur l'ATQ, un Fight reste : son aura peut faire
-    franchir une tranche de l'effet unique.
-  - ⚠️ **Ce que la garantie couvre** : l'optimum n'est garanti que pour les
-    conditions, l'objectif (effet unique de la relique et lignes 218–221
-    compris) et l'efficience. Un tri après coup sur une autre stat peut
-    manquer un build qu'un bonus de set inutile à la recherche aurait
-    porté. La rétention (`filterSlot`, `retentionKeys`), elle, reste
-    aveugle aux stats de l'effet unique et des lignes 218–221, comme à
-    toute stat hors objectif : heuristique, jamais garantie.
+    lieu que si tous deux sont **interchangeables** : ni l'un ni l'autre ne
+    peut **se former**. `contexteDominance` les calcule une fois par
+    recherche, sur le pool après statistique principale et verrous. Un set
+    se forme quand des emplacements **distincts** du pool le portent en
+    nombre suffisant, une Intangible comprise, dans la limite des
+    emplacements libres (la règle de `sansSetsImpossibles`).
+    - **Un set qui peut se former n'est jamais remplacé** par la rune d'un
+      autre set, que son effet serve la recherche ou non : un joueur peut
+      vouloir une Juno en Despair + Revenge à stats un peu moindres qu'en
+      Despair + Will (décision de l'utilisateur, 2026-12-15). La règle
+      couvre d'elle-même les bonus de fiche, les auras, l'effet unique d'une
+      relique, les lignes d'artéfact 218–221 et le joker.
+    - **Un set qui ne peut jamais se former** reste incomplet dans tout
+      build : il n'apporte ni bonus ni aura, et ne change rien au joker,
+      puisque l'Intangible ne complète que le **seul** set incomplet
+      (`activeSets`, `src/lib/effects.ts`). Le remplacer par la rune d'un
+      autre set jamais formable ne change que des stats, que la dominance
+      compare toutes.
+    - **Mesuré** sur un vrai compte (2026-12-15), contre la règle
+      précédente, qui ne protégeait qu'un set à effet utile à la recherche
+      ou complet par ses seules runes en présence d'une Intangible : avec
+      une Intangible dans le pool, pool après dominance identique ; sans
+      Intangible, 5 à 15 % de runes de plus passent la dominance, même
+      meilleur build sur cinq recettes non saturées, temps dans le bruit.
+  - **Ce que la garantie couvre** : pour tout build valide qui utilise une
+    rune retirée, le build où sa dominante la remplace reste valide, avec
+    les mêmes sets complets et une fiche au moins égale sur les huit stats.
+    Un tri après coup sur n'importe quelle stat, ou le choix d'un build par
+    ses sets, ne perd donc rien à la dominance
+    (`tests/rune-optim-dominance-sets-formables.test.ts`). La rétention
+    (`filterSlot`, `retentionKeys`), elle, reste heuristique.
   - ⚠️ **Sur une stat plafonnée** (un maximum est demandé dessus), « plus »
     n'est plus sans risque : cela peut faire dépasser le plafond. Seule
     l'égalité stricte y est sûre à comparer.
   - **Garde-fou de coût** : la comparaison est quadratique ; au-delà de
     `DOMINANCE_MAX_POOL` (2000) runes sur un emplacement, `pruneDominated`
     renonce à cet élagage plutôt que de ralentir la recherche.
-
-### Dominance — lignes d'artéfact 218–221
-
-En « Dégâts réels », une stat lue par une ligne d'artéfact 218–221 (dégâts
-supplémentaires en proportion des PV, de l'ATQ, de la DEF ou de la VIT) est
-utile à la dominance au même titre qu'une stat de l'objectif : le score de
-recherche la lit (`ajoutArtefactBrut`, `src/lib/damage.ts`), alors que
-`damageRelevantStats` l'exclut de la rétention. Ainsi, un Energy reste face
-à un Will aux mêmes stats dès qu'un artéfact que la recherche peut équiper
-porte la ligne 218, même si les PV ne sont pas une stat du sort.
-
-- Les stats protégées se dérivent de `statsLuesParLesLignes` : les lignes
-  de la paire `SearchParams.artifacts`, toujours, unies au champ
-  `SearchParams.statsLignesArtefactsEquipables` ; rien hors « Dégâts
-  réels ». Les reliques équipables et ces stats sont des arguments
-  obligatoires de `contexteDominance`.
-- Le champ est produit par `statsLignesArtefactsEquipables`
-  (`src/lib/artifactFiche.ts`) : l'union des lignes des candidats de
-  `candidatsParSorte` des deux sortes, la vue complète, avant élagage et
-  sans verrous, dont la résolution ne tire qu'une partie — un sur-ensemble
-  sûr. L'écran l'appelle dans `handleSearch` sur `artifactParams` ; le CLI
-  dans `resolveStatsLignesArtefacts` sur `artefactsDuCli`, sans liste de
-  travail donc sans réservation : son union peut être plus large que celle
-  de l'écran, jamais plus étroite.
-- Absent (`ignoreArtifacts` au CLI, scripts, harnais), le champ laisse la
-  dominance juste pour une paire figée, jamais pour une paire résolue par
-  build en « Libre », où une pièce autre que la représentative peut porter
-  la ligne.
-- Ces lignes ne changent ni le pré-filtrage ni la rétention : un artéfact
-  récolte les stats que le build possède déjà, il n'en fait pas chercher
-  d'autres
-  ([02-app/degats-reels/feat-artefacts-et-degats-bruts.md § Dégâts supplémentaires proportionnels à une stat (218-221)](../../../02-app/degats-reels/feat-artefacts-et-degats-bruts.md#dégâts-supplémentaires-proportionnels-à-une-stat-218-221)).
 
 ### Élagage sûr — faisabilité
 
@@ -479,6 +425,58 @@ porte la ligne 218, même si les PV ne sont pas une stat du sort.
   justes (`activeSets` ne compte qu'un joker), mais elle resterait
   inéquipable en jeu.
 
+### Interdire les broken sets
+
+Réglage avancé « Interdire les broken sets »
+([conditions-et-reglages.md § Réglages avancés](../../../02-app/optimizer/ecran/conditions-et-reglages.md#réglages-avancés)) :
+chacune des six runes appartient à une activation de set (`activeSets`,
+l'Intangible comprise quand elle complète le seul set incomplet). L'écran
+(`requirementSansSpeedTune`) et le CLI (`exigenceDeLaRecette`) le posent
+dans l'exigence par `avecInterdictionBroken`, seul producteur de
+`BuildRequirement.sansBroken`. Quand les sets demandés prennent les six
+emplacements (`setsCost` ≥ 6 : 4 + 2, 2 + 2 + 2), `avecInterdictionBroken`
+rend l'exigence telle quelle : tout build valide y est déjà sans broken, et
+la recherche reste celle d'avant à l'identique (pool, dominance,
+compartiments, rétention). La règle est **exacte**, jugée à
+l'appariement, jamais un filtre après coup ; quatre étages la portent :
+
+- **Pool** (`sansSetsImpossibles`, appelé par `mainStatFilteredBySlot`, au
+  même point amont que le verrou) : réduction sûre. Une rune sans set, ou
+  d'un set hors combo qui ne peut pas se compléter (plus de pièces que
+  d'emplacements libres, ou présent sur trop peu d'emplacements, Intangible
+  comptée), n'entre dans aucun build valide et sort du pool. Un set demandé
+  et l'Intangible restent.
+- **Dominance** : le pool ne gardant que des sets formables, aucun set
+  hors combo n'est interchangeable (`contexteDominance`, la règle de la
+  recherche normale). Une rune d'un autre set qui en domine une pourrait ne
+  compléter aucun set : la retirer perdrait le seul build valide (cas
+  Will/Shield croisés de `tests/rune-optim-sans-broken.test.ts`). Entre
+  deux runes du même set, la dominance reste.
+- **Compartiments** (`clesDesCompartiments`) : `distinctKeys` compte les
+  sets demandés, puis tous les autres sets du pool filtré (`requiredPieces`
+  0 pour ceux-ci). Les comptes de deux compartiments décrivent alors tous
+  les sets des six runes, et `satisfiesSets` juge la règle exactement
+  (`sansPieceBroken`), pour l'appariement, `totalPairCount` et
+  `releverLignes` à la fois. Le code de compartiment de la construction en
+  colonnes passe d'un tableau dense à une table au-delà de 2 × 4⁷ codes.
+- **Construction** (`moitieSansBrokenMorte`, partagé par `buildBuckets` et
+  constructionRapide.ts) : un demi-build dont les pièces manquantes ne
+  tiennent pas dans l'autre moitié (3 emplacements, plus le joker de
+  celle-ci, et pas plus d'un set que l'autre moitié n'en porte, sauf par le
+  joker) n'entre dans aucun compartiment : aucune paire ne l'aurait ouvert.
+
+⚠️ **Rétention divisée** : avec des centaines de compartiments au lieu de
+quelques-uns, `bucketCap` plein chacun épuisait la mémoire (Extrême sans set
+demandé, compte réel de 4 426 runes). Sous ce réglage, `bucketCapFor`
+divise le plafond par `BUCKET_CAP_DIVISEUR_SANS_BROKEN` (25), pour chaque
+préréglage emboîté comme pour celui de la recherche. Mesuré sur ce compte,
+recherches non tronquées (Extrême, VIT ≥ 315) : de 10 à 100, le meilleur
+build est le même ; le nombre de builds valides trouvés baisse avec le
+diviseur (sans set demandé : 112 046 à 10, 104 757 à 25, 82 250 à 100) et
+le pic de mémoire du CLI monte quand il baisse (0,9 Go à 100, 1,6 Go à 25,
+2,3 Go à 10). 25 est le choix de l'utilisateur. `estimatePairBound`
+(outils de mesure) ne connaît pas le réglage.
+
 ### Élagage min/max, périmètre figé et exécution en générateur
 
 - **Élagage de faisabilité MIN et MAX, pas d'optimisation vers un seul
@@ -553,6 +551,15 @@ n'est pas en production. Les pistes encore ouvertes sont dans
   croît bien plus vite que linéairement avec le nombre de stats suivies,
   au point de ne pas finir à sept. Le prototype est resté dans le code,
   inutilisé ([05-feuille-de-route/pistes-optimizer.md § Prototypes de `buildBuckets`](../../../05-feuille-de-route/pistes-optimizer.md#prototypes-de-buildbuckets)).
+- Ne pas éliminer un set formable par une rune d'un autre set meilleure
+  d'au moins le bonus du set (« dominance avec marge ») : le joueur peut
+  vouloir le build qui porte ce set, à stats moindres (décision de
+  l'utilisateur, 2026-12-15, § Élagages sûrs).
+- Ne pas faire dépendre la dominance de l'utilité d'un set pour la
+  recherche (conditions, objectif, effet unique de la relique, lignes
+  218–221) : c'était la règle jusqu'au 2026-12-15, elle perdait les builds
+  à set d'offset qu'un tri après coup ou le joueur pouvaient préférer, et
+  la protection de tout set formable ne coûte rien de mesurable.
 - Ne pas rendre la dominance directionnelle sur une stat qui n'a qu'un
   maximum (y tenir « moins » pour « mieux ») : un tri après coup par cette
   stat cherche les valeurs proches du plafond, pas les plus basses ; seule

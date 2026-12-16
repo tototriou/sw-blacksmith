@@ -21,8 +21,6 @@ import {
   BuildRequirement,
   mainStatFilteredBySlot,
   contexteDominance,
-  reliquesEquipables,
-  statsLuesParLesLignes,
   pruneDominated,
   eliminateInfeasible,
   guaranteedSetBonus,
@@ -40,7 +38,7 @@ const args = parseDeckMonsterArgs(process.argv.slice(2), USAGE);
 const statKeysArg = args.rest[0] ?? 'atk,cr,cd';
 const statKeys = statKeysArg.split(',').map((s) => s.trim()) as StatKey[];
 const objectiveArg = args.rest[1] ?? 'degats';
-const { objective, objectiveStats } = resolveObjectifCli(objectiveArg);
+const { objective } = resolveObjectifCli(objectiveArg);
 // ⚠️ Défaut à 80 (preset « Moyen », le vrai défaut de l'app) — PAS 300
 // (« Extrême ») comme les premières versions de ce script : un utilisateur
 // réel qui n'a pas touché au pré-filtrage tourne à 80, pas 300.
@@ -62,11 +60,7 @@ const base: BaseStats = gear.base;
 
 const maxKeys = new Set<StatKey>();
 const step1 = mainStatFilteredBySlot(allRunes, requirement);
-// Relique FIXE : la portée, la même que `relPct` ci-dessous — ce script n'a
-// pas de contexte relique. Paire FIXE de même, la portée
-// (`artFlat`) : ses seules lignes 218–221.
-const step2 = step1.map((l) => pruneDominated(l, maxKeys, contexteDominance(requirement, step1.flat(), objective, objectiveStats, reliquesEquipables(gear.relic, undefined),
-  statsLuesParLesLignes(objective, gear.artifacts, undefined))));
+const step2 = step1.map((l) => pruneDominated(l, maxKeys, contexteDominance(requirement, step1.flat())));
 const guaranteed = guaranteedSetBonus(requirement, base);
 const artFlat = artifactFlatBonus(gear.artifacts);
 const relPct = relicPctBonus(gear.relic);

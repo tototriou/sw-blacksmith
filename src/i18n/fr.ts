@@ -3998,6 +3998,16 @@ export const fr = {
       },
       simulationCouleur:
         'Dans le détail d’une rune des résultats, ce qui a été simulé est en violet. Le réglage vaut pour la prochaine recherche : les résultats affichés ne changent pas.',
+      // « Broken » : le terme de la communauté, déjà celui des builds rapides.
+      sansBroken: 'Interdire les broken sets',
+      sansBrokenAide: {
+        debut: 'Activé, chacune des six runes appartient à un ',
+        complet: 'set complet',
+        fin: ' : aucune rune isolée ne complète le build.',
+        exemples:
+          'Rapide + Volonté est autorisé, Rapide avec deux runes isolées ne l’est pas. Volonté + Protection + Vengeance est autorisé, Volonté + Protection avec deux runes isolées ne l’est pas. Quatre Volonté comptent pour deux sets complets.',
+        intangible: 'Une rune Intangible est acceptée quand elle complète un set. La recherche peut être un peu plus lente avec ce réglage.',
+      },
       diagnostic: 'Diagnostic approfondi sur 0 résultat',
       diagnosticAide:
         'Après une recherche à 0 résultat, identifie quelle condition posée libère le plus de candidats si on la retire — ',
@@ -4772,6 +4782,9 @@ export const fr = {
       cible: 'Cible',
       touteEquipe: 'Toute ton équipe',
       toutEnFace: 'Tout en face',
+      // Les mêmes lignes dans la colonne étroite du format mobile, sous l'icône du camp.
+      equipeCourt: 'Équipe',
+      enFaceCourt: 'En face',
       buffClic: (cible: string) => `${cible} — buff +30 %`,
       valeur: (cible: string) => `${cible} — valeur`,
     },

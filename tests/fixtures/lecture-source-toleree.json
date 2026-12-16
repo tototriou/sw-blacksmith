@@ -1287,12 +1287,6 @@
       "statut": "stock"
     },
     {
-      "fichier": "tests/rune-optim-dominance-lignes.test.ts",
-      "cible": "src/components/outils/OptimizerSection.tsx",
-      "occurrences": 1,
-      "statut": "stock"
-    },
-    {
       "fichier": "tests/selection.test.ts",
       "cible": "src/",
       "occurrences": 1,

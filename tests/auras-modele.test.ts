@@ -7,7 +7,7 @@ import { apportExclusive } from '../src/lib/relicExclusive';
 import { evaluerPourRegime, type DegatsContext } from '../src/lib/artifactEvaluation';
 import { chercherPaires } from '../src/lib/artifactOptim';
 import { buildOptimizerRecipe, parseOptimizerRecipe } from '../src/lib/optimizerRecipe';
-import { aurasPropresParRunes, avecAurasConditions, buildBuckets, conditionsPaireFixePosees, diagnoseFeasibility, objectiveScore, pairBuckets, prepareSearch, pvEffectifs, respecteConditionsAvecRelique, respecteConditionsPaireFixe, respecteMinEtMax, scoreDuCandidat, sortCandidates, contexteDominance, reliquesEquipables, statsLuesParLesLignes, totalPairCount } from '../src/lib/runeBuildOptim';
+import { aurasPropresParRunes, avecAurasConditions, buildBuckets, conditionsPaireFixePosees, diagnoseFeasibility, objectiveScore, pairBuckets, prepareSearch, pvEffectifs, respecteConditionsAvecRelique, respecteConditionsPaireFixe, respecteMinEtMax, scoreDuCandidat, sortCandidates, contexteDominance, totalPairCount } from '../src/lib/runeBuildOptim';
 import { apparier, construireMoitie, searchBuilds } from '../src/lib/rechercheRunes';
 import { readFileSync } from 'node:fs';
 import { prepareOrRefuse } from '../src/workers/prepareForSearch';
@@ -965,9 +965,8 @@ export async function testAurasPariteRegimes() {
     return ids;
   };
   egal(apresDominance(tranche), apresDominance(params), 'dominance : même pool côté principal et côté Worker');
-  const interchangeables = (p: typeof params) => [...contexteDominance(p.requirement, p.pool, p.objective, p.objectiveStats, reliquesEquipables(p.relic, p.relicContext),
-    statsLuesParLesLignes(p.objective, p.artifacts, p.statsLignesArtefactsEquipables)).interchangeables].sort();
-  egal(interchangeables(tranche), interchangeables(params), 'contexteDominance : mêmes objective/objectiveStats, même contexte');
+  const interchangeables = (p: typeof params) => [...contexteDominance(p.requirement, p.pool).interchangeables].sort();
+  egal(interchangeables(tranche), interchangeables(params), 'contexteDominance : même exigence, même contexte');
 
   // Scores : même classement des deux côtés, auras externes + propres.
   const realDamage = buildRealDamageContext(r, 13413, params.artifacts);

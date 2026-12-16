@@ -3771,6 +3771,15 @@ export const en: Dictionnaire = {
       },
       simulationCouleur:
         'In the detail of a result rune, what was simulated is shown in purple. The setting applies to the next search: the results shown do not change.',
+      sansBroken: 'Forbid broken sets',
+      sansBrokenAide: {
+        debut: 'On, each of the six runes belongs to a ',
+        complet: 'complete set',
+        fin: ': no stray rune fills the build.',
+        exemples:
+          'Swift + Will is allowed, Swift with two stray runes is not. Will + Shield + Revenge is allowed, Will + Shield with two stray runes is not. Four Will runes count as two complete sets.',
+        intangible: 'An Intangible rune is accepted when it completes a set. The search can be a little slower with this setting.',
+      },
       diagnostic: 'In-depth diagnosis on 0 results',
       diagnosticAide: 'After a search with 0 results, identifies which set condition frees the most candidates when removed — ',
       diagnosticIndice: 'a hint, not a proof',
@@ -4491,6 +4500,8 @@ export const en: Dictionnaire = {
       cible: 'Target',
       touteEquipe: 'Your whole team',
       toutEnFace: 'Whole opponent',
+      equipeCourt: 'Team',
+      enFaceCourt: 'Opponent',
       buffClic: (cible: string) => `${cible} — +30% buff`,
       valeur: (cible: string) => `${cible} — value`,
     },

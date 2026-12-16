@@ -33,29 +33,6 @@ et celles des tests, du harnais et des scripts de mesure :
   La variante elle-même est écartée
   ([03-developpeur/optimizer/moteur/elagages.md § Variantes écartées ou gardées en réserve](../03-developpeur/optimizer/moteur/elagages.md#variantes-écartées-ou-gardées-en-réserve)).
 
-### Dominance « avec marge » entre sets différents
-
-- **Constat** : deux runes de sets différents ne se comparent que si les
-  deux sets sont interchangeables (`isSetComparable`,
-  [03-developpeur/optimizer/moteur/elagages.md § Élagages sûrs](../03-developpeur/optimizer/moteur/elagages.md#élagages-sûrs)). Une rune d'un
-  set protégé n'est donc jamais éliminée par une rune d'un autre set, même
-  meilleure sur chaque stat d'une marge supérieure au bonus du set. La
-  prudence coûte de la vitesse (plus de runes survivent), jamais le
-  résultat.
-- **Idée** : B élimine A, dont le set S est protégé, si B égale ou dépasse A
-  partout et dépasse A d'au moins le bonus de S sur la stat de ce bonus.
-- **Bloque** : les pièges à traiter avant tout code — l'Intangible ne
-  complète un set que s'il est le seul incomplet, et retirer une pièce peut
-  changer le set qu'elle complète ; une marge par set dans la bonne unité
-  (Energy et Guard, 15 % de la stat de base ; Fatal, 35 % d'ATQ sur une
-  seule rune ; Swift, 25 % de la VIT de base contre une VIT de rune en
-  points ; Blade, 12 de Taux Crit ; auras, 8 % de la base et points de RES
-  ou de PRE) ; une rune B qui ajoute un set incomplet ; les sets demandés,
-  jamais comparés. Gain incertain : « meilleure partout, plus une marge »
-  est rare sur un vrai inventaire. Avant de l'ouvrir : un oracle exhaustif
-  noté par la note de production (skill `algo-verify`) et une mesure du
-  gain sur des comptes réels (skill `optimizer-perf-testing`).
-
 ### Borne des sets comptée par emplacement distinct
 
 - **Constat** : `additionalSetActivationHeadroom` et `auraResPreHeadroom`
@@ -460,9 +437,8 @@ Les pistes du calcul des dégâts réels sont dans [pistes-degats-reels.md](pist
 ### Diagnostics de l'écran avec les paramètres de la recherche
 
 - **Constat** : l'écran appelle `diagnoseFeasibility` et
-  `rankBlockingConditions` sans `relicContext`, sans objectif et sans
-  `statsLignesArtefactsEquipables` : en mode relique « recherche », la
-  preuve d'impossibilité porte sur la relique portée
+  `rankBlockingConditions` sans `relicContext` : en mode relique
+  « recherche », la preuve d'impossibilité porte sur la relique portée
   ([03-developpeur/optimizer/moteur/diagnostics.md § Paramètres reçus par les diagnostics de l'écran](../03-developpeur/optimizer/moteur/diagnostics.md#paramètres-reçus-par-les-diagnostics-de-lécran)).
   Le harnais leur passe les paramètres complets.
 - **Idée** : leur passer les `SearchParams` de la recherche, comme le

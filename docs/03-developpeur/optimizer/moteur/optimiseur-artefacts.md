@@ -24,8 +24,9 @@ Ce que chaque ligne fait au calcul des dégâts lui-même : les fichiers de
 - D'où une règle de la recherche de runes : les lignes 218–221 n'entrent pas
   dans `damageRelevantStats`, qui oriente la rétention. Les y mettre ferait
   chercher de la DEF à un monstre qui n'en a que faire. ⚠️ La dominance des
-  runes, élagage sûr, protège en revanche les stats qu'elles lisent :
-  [elagages.md § Dominance — lignes d'artéfact 218–221](elagages.md).
+  runes, élagage sûr, ne remplace en revanche jamais un set formable, dont
+  ceux qui nourrissent ces lignes :
+  [elagages.md § Élagages sûrs](elagages.md).
 - Le cas où l'optimiseur sert le plus est un monstre dont l'objectif premier
   n'est **pas** les dégâts (tank, support) : son build est déjà figé par un
   autre objectif, et les lignes 218–221 convertissent ses PV, sa DEF ou sa

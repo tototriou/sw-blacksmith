@@ -23,6 +23,12 @@ section en petit (`ink-dimmer`, le fil sauf son dernier élément joint par
 (« Ma prépa », « Résumé »). **Tiré du MÊME fil** que le bureau ; sans fil, le
 titre seul. Il dit ainsi la page et où elle se range.
 
+⚠️ **Sur TÉLÉPHONE, le logo est le seul chemin vers l'accueil** : la barre
+d'onglets n'a pas d'entrée « Accueil »
+([barre-onglets.md](barre-onglets.md), « Les cinq onglets »). C'est un lien
+nommé « Accueil », et sa zone de toucher atteint 44 px sans que le dessin de
+24 px bouge (`cible-tactile`).
+
 ⚠️ **Le contenu de la zone droite diffère selon le format** — c'est l'un des
 endroits où les deux se séparent (voir
 [03-developpeur/interface/](../../../03-developpeur/interface/)) :
