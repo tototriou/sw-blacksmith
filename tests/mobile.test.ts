@@ -15,7 +15,8 @@ import { TRACES_LOGO } from '../src/components/Logo';
 import { selonSupport } from '../src/lib/bureau';
 import { enregistrerSurMobile, estMobile, installerPontMobile, tripletSombre, type PontMobile } from '../src/lib/mobile';
 import { telechargerTexte } from '../src/lib/telechargement';
-import { egal, ok, titre } from './outils';
+import { CLE_SESSION_DISCORD_MOBILE } from '../src/lib/discordMobile';
+import { egal, faussLocalStorage, ok, titre } from './outils';
 
 const lire = (...chemin: string[]) => readFileSync(join(...chemin), 'utf8').replace(/\r\n/g, '\n');
 const ANDROID = 'mobile/android';
@@ -39,6 +40,10 @@ function fauxPont(issue: 'enregistre' | 'annule' | Error = 'enregistre') {
       },
     },
     barres: { style: async (sombre) => void appels.push(`style ${sombre ? 'sombre' : 'clair'}`) },
+    discord: {
+      etat: async () => null, connecter: async () => true, inviter: async () => true, annuler: async () => null, code: async () => null,
+      appeler: async () => null,
+    },
   };
   return { pont, appels };
 }
@@ -106,6 +111,7 @@ export default async function testMobile() {
       PluginHeaders: [
         { name: 'Fichiers', methods: [{ name: 'enregistrer', rtype: 'promise' }] },
         { name: 'SystemBars', methods: [{ name: 'setStyle', rtype: 'promise' }] },
+        { name: 'CapacitorHttp', methods: [{ name: 'request', rtype: 'promise' }] },
       ],
       nativePromise: async (plugin: string, methode: string, options: unknown) => {
         natifs.push([plugin, methode, options]);
@@ -130,6 +136,24 @@ export default async function testMobile() {
           ['SystemBars', 'setStyle', { style: 'LIGHT' }],
         ],
         'les appels natifs : plugin, méthode et options attendus par le code Java'
+      );
+
+      // Discord : par le réseau natif (le service ne répond pas à l'origine de
+      // la page), corps JSON déjà lu par Capacitor rendu en texte.
+      natifs.length = 0;
+      faussLocalStorage({ [CLE_SESSION_DISCORD_MOBILE]: 'SESSION' });
+      const discord = (await import('../src/lib/pontMobile')).creerPontMobile().discord;
+      reponse = { status: 200, data: { utilisateur: null }, headers: {} };
+      egal(await discord.appeler('tout', 'GET'), { statut: 200, corps: '{"utilisateur":null}' }, 'Discord : le statut, et le corps JSON en texte');
+      reponse = { status: 204, data: '', headers: {} };
+      egal(await discord.appeler('publier', 'POST', '{"a":1}'), { statut: 204, corps: '' }, 'Discord : un corps vide');
+      egal(
+        natifs.map(([plugin, methode, options]) => [plugin, methode, JSON.stringify(options)]),
+        [
+          ['CapacitorHttp', 'request', JSON.stringify({ url: 'https://sw-blacksmith.vercel.app/api/discord/tout', method: 'GET', headers: { Authorization: 'Bearer SESSION' }, responseType: 'text' })],
+          ['CapacitorHttp', 'request', JSON.stringify({ url: 'https://sw-blacksmith.vercel.app/api/discord/publier', method: 'POST', headers: { Authorization: 'Bearer SESSION', 'Content-Type': 'application/json' }, data: '{"a":1}', responseType: 'text' })],
+        ],
+        'Discord : CapacitorHttp, vers le service de production, la session en Bearer'
       );
     } finally {
       delete globales.swblacksmithMobile;

@@ -111,6 +111,7 @@ npm run bureau                 # l'application de bureau en développement
 npm run bureau:preuve          # la vérification de l'application de bureau
 npm run mobile:synchroniser    # le build copié dans le projet Android (mobile/android)
 npm run mobile:paquet          # l'APK de débogage de l'application Android (JDK 21, SDK d'Android)
+npm run mobile:publication     # l'APK signé à publier (clé : ANDROID_CLE_FICHIER, ANDROID_CLE_MOT_DE_PASSE) ; la CI du tag
 ```
 
 ## Données et persistance
@@ -158,7 +159,7 @@ npm run mobile:paquet          # l'APK de débogage de l'application Android (JD
 | `api/interactions.mjs`, `src/lib/capture/`, `api/_source/capture/`, `api/_source/speedtune/`, `scripts/construire-banque-portraits.*`, `scripts/construire-gabarits-chiffres.*`, `scripts/enregistrer-commande-speedtune.mjs`, `scripts/televerser-emojis-monstres.mjs` | [feat-discord-capture.md](docs/02-app/speed-tuning/feat-discord-capture.md) |
 | `src/pages/BotDiscordPage.tsx`, `src/lib/botDiscord.ts`, `public/bot-discord/` | [bot-discord/](docs/02-app/bot-discord/README.md) |
 | `bureau/`, `src/lib/bureau.ts`, `electron-builder.yml`, `src/pages/TelechargerPage.tsx` | [bureau/](docs/02-app/bureau/README.md), [telecharger/](docs/02-app/telecharger/README.md) |
-| `mobile/`, `capacitor.config.ts`, `src/lib/mobile.ts`, `src/lib/pontMobile.ts`, `scripts/synchroniser-mobile.mjs`, `scripts/construire-mobile.mjs`, `scripts/lib/couleursMobile.mjs` | [mobile/](docs/02-app/mobile/README.md) |
+| `mobile/`, `capacitor.config.ts`, `src/lib/mobile.ts`, `src/lib/pontMobile.ts`, `src/lib/discordMobile.ts`, `src/lib/discordConnexion.ts`, `scripts/synchroniser-mobile.mjs`, `scripts/construire-mobile.mjs`, `scripts/lib/couleursMobile.mjs` | [mobile/](docs/02-app/mobile/README.md) |
 | `plugin-swex/` (le plugin SWEX « SW Blacksmith Live ») | [feat-swex-direct.md](docs/02-app/bureau/feat-swex-direct.md) |
 | `src/pages/SwExporterPage.tsx`, `src/lib/pluginSwex.ts` | [sw-exporter/](docs/02-app/sw-exporter/README.md), [feat-swex-direct.md](docs/02-app/bureau/feat-swex-direct.md) |
 | `src/ui/`, `src/index.css`, `tailwind.config.js`, tout rendu d'écran | [03-developpeur/interface/](docs/03-developpeur/interface/README.md) |

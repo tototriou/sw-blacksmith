@@ -568,7 +568,7 @@ export const fr = {
   telecharger: {
     titre: 'Télécharger',
     intro: (app: string) =>
-      `${app} existe en application de bureau pour Windows et Linux : la même boîte à outils, dans sa propre fenêtre.`,
+      `${app} existe en application pour Windows, Linux et Android : la même boîte à outils, hors du navigateur.`,
     atouts: [
       { titre: 'Sa propre fenêtre', texte: "Hors du navigateur, à la taille que tu lui donnes, lancée comme n'importe quel logiciel." },
       { titre: 'La mise à jour proposée', texte: "À chaque nouvelle version, l'application te propose de se mettre à jour. C'est toi qui décides quand." },
@@ -583,7 +583,18 @@ export const fr = {
     // Suivi du lien vers l'AppImage (`appImage`), qui finit la phrase.
     paquetLinux: "Le .deb s'installe sur Debian, Ubuntu et leurs dérivées. Pour une autre distribution :",
     appImage: "l'AppImage",
-    auTelephone: 'À installer depuis un ordinateur Windows ou Linux.',
+    // Au téléphone : l'APK de l'application Android, à la place des boutons du bureau.
+    android: 'Télécharger pour Android',
+    // ⚠️ Les mots d'Android pour ce réglage changent selon le fabricant : la phrase
+    // dit le geste sans citer de libellé.
+    installerAndroid:
+      "Android te demandera d'autoriser ton navigateur à installer des applications : accepte, puis ouvre le fichier téléchargé.",
+    majAndroid:
+      "Pour la mettre à jour, télécharge la nouvelle version et installe-la par-dessus : tes données restent sur le téléphone.",
+    auTelephone: "À l'ordinateur, l'application existe aussi pour Windows et Linux.",
+    // À l'ordinateur, sous les boutons : suivi du lien vers l'APK (`apk`), qui finit la phrase.
+    surAndroid: 'Sur un téléphone Android :',
+    apk: "l'APK",
     versionProposee: (version: string) => `Version proposée : ${version}`,
     toutesLesVersions: 'Toutes les versions sur GitHub',
   },
@@ -3238,10 +3249,10 @@ export const fr = {
       sansDemande: 'Cette connexion a été abandonnée : rouvre la page pour la relancer.',
       indisponible: 'Discord ne répond pas : réessaie dans un instant.',
     },
-    // Site : le retour d'une connexion demandée par l'application de bureau.
+    // Site : le retour d'une connexion demandée par une application (bureau, Android).
     codeSite: {
-      titre: "Connexion de l'application de bureau",
-      texte: "Copie ce code et colle-le dans SW Blacksmith, sur ton ordinateur. Il vaut 10 minutes, et ne sert qu'à l'application qui l'a demandé.",
+      titre: "Connexion de l'application",
+      texte: "Copie ce code et colle-le dans l'application SW Blacksmith qui l'a demandé, sur ton ordinateur ou ton téléphone. Il vaut 10 minutes, et ne sert qu'à elle.",
       avertissement: "Ne donne ce code à personne : il ouvre ta connexion Discord. Si tu n'as pas lancé cette connexion depuis ton application SW Blacksmith, ferme cette page.",
       champ: 'Code de connexion',
       copier: 'Copier le code',
@@ -3331,9 +3342,8 @@ export const fr = {
       expiree: 'Ta session Discord a expiré : reconnecte-toi.',
       refus: 'Connexion à Discord annulée.',
       erreur: 'La connexion à Discord a échoué : réessaie.',
-      refusBureau: "Connexion de l'application de bureau annulée.",
-      erreurBureau: "La connexion de l'application de bureau a échoué : relance-la depuis l'application.",
-      mobileAVenir: "La connexion à Discord n'est pas encore disponible dans l'application Android.",
+      refusBureau: "Connexion de l'application annulée.",
+      erreurBureau: "La connexion de l'application a échoué : relance-la depuis l'application.",
       detachee: (nom: string) => `« ${nom} » détachée : elle est maintenant sur cet appareil.`,
       deconnecte: 'Déconnecté de Discord.',
       fusionnee: 'Fusion appliquée : relis la recommandation, puis publie-la.',

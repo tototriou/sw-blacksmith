@@ -8,7 +8,7 @@
 import type { Dictionnaire } from '../i18n/fr';
 import type { ErreurSession } from './session';
 import type { RelevesSiege } from './siegeStatistiques';
-import { estMobile } from './mobile';
+import { discordMobile, estMobile } from './mobile';
 
 // L'objet exposé par le préchargement (bureau/preload.ts), seul pont vers le
 // processus principal.
@@ -89,9 +89,10 @@ export interface PontDiscord {
   appeler: (chemin: string, methode: string, corps?: string) => Promise<{ statut: number; corps: string } | null>;
 }
 
-// Le pont Discord, ou `null` sur le site (qui appelle le service lui-même).
+// Le pont Discord des applications — bureau, ou Android (src/lib/discordMobile.ts,
+// même contrat) —, ou `null` sur le site (qui appelle le service lui-même).
 export function discordBureau(): PontDiscord | null {
-  return pont()?.discord ?? null;
+  return pont()?.discord ?? discordMobile();
 }
 
 // Le `fetch` de la page vers le service, dans l'application de bureau : par
@@ -338,6 +339,9 @@ export const TELECHARGEMENTS = {
   windows: `${DEPOT}/releases/latest/download/SW-Blacksmith-Setup.exe`,
   linux: `${DEPOT}/releases/latest/download/SW-Blacksmith.deb`,
   linuxAppImage: `${DEPOT}/releases/latest/download/SW-Blacksmith.AppImage`,
+  // L'application Android : l'APK signé que le job `android` de bureau.yml attache
+  // à la release, sous ce nom sans version (scripts/construire-mobile.mjs).
+  android: `${DEPOT}/releases/latest/download/SW-Blacksmith.apk`,
 } as const;
 
 // `rappel` reçoit l'état de la mise à jour — celui qui existe déjà au

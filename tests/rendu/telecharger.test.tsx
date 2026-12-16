@@ -1,5 +1,5 @@
-// Tests de rendu — la page « Télécharger » (`#/telecharger`), application de
-// bureau. Principe dans tests/rendu/outils-rendu.tsx :
+// Tests de rendu — la page « Télécharger » (`#/telecharger`), applications de
+// bureau et Android. Principe dans tests/rendu/outils-rendu.tsx :
 // ce que la page dit et permet, jamais l'apparence.
 
 import TelechargerPage from '../../src/pages/TelechargerPage';
@@ -20,7 +20,8 @@ export function testRenduTelecharger() {
   }));
 
   ok(t.startsWith('Télécharger'), 'titre « Télécharger »');
-  ok(t.includes('SW Blacksmith existe en application de bureau pour Windows et Linux : la même boîte à outils, dans sa propre fenêtre.'), 'la phrase d\'introduction');
+  ok(t.includes('SW Blacksmith existe en application pour Windows, Linux et Android : la même boîte à outils, hors du navigateur.'), 'la phrase d\'introduction');
+  ok(/<ul class="[^"]*\bhidden\b[^"]*\blg:grid\b/.test(html), 'ce que l\'app de bureau apporte : à l\'ordinateur seulement (l\'app Android ne propose pas sa mise à jour)');
   for (const s of ['Sa propre fenêtre', 'La mise à jour proposée', 'Local par défaut'])
     ok(t.includes(s), `ce que l'app apporte : « ${s} »`);
   ok(t.includes("C'est toi qui décides quand."), 'la mise à jour : c\'est lui qui décide');
@@ -38,7 +39,16 @@ export function testRenduTelecharger() {
   ok(t.includes("Le .deb s'installe sur Debian, Ubuntu et leurs dérivées. Pour une autre distribution : l'AppImage"), 'Linux : à qui va le .deb, et l\'AppImage pour les autres');
   const appImage = ancres.find((a) => a.texte === "l'AppImage");
   ok(appImage?.href === TELECHARGEMENTS.linuxAppImage && !appImage.nouvelOnglet, '« l\'AppImage » → le fichier de la dernière release, dans la page');
-  ok(t.includes('À installer depuis un ordinateur Windows ou Linux.'), 'au téléphone : la ligne à la place des boutons');
+  const apk = ancres.find((a) => a.texte === "l'APK");
+  ok(t.includes("Sur un téléphone Android : l'APK") && apk?.href === TELECHARGEMENTS.android && !apk.nouvelOnglet, 'à l\'ordinateur : l\'APK en lien, sous les boutons');
+
+  // Au téléphone : l'APK de l'application Android, et comment l'installer.
+  const android = ancres.find((a) => a.texte === 'Télécharger pour Android');
+  ok(android?.href === TELECHARGEMENTS.android && android.contenu.includes('data-logo="android"'), '« Télécharger pour Android » → l\'APK, avec le logo d\'Android');
+  ok(/<div class="lg:hidden">[\s\S]*Télécharger pour Android/.test(html), '… au téléphone seulement');
+  ok(t.includes("Android te demandera d'autoriser ton navigateur à installer des applications : accepte, puis ouvre le fichier téléchargé."), 'l\'installation, sans libellé de fabricant');
+  ok(t.includes('Pour la mettre à jour, télécharge la nouvelle version et installe-la par-dessus : tes données restent sur le téléphone.'), 'la mise à jour : par-dessus, sans perdre ses données');
+  ok(t.includes("À l'ordinateur, l'application existe aussi pour Windows et Linux."), 'au téléphone : l\'ordinateur, en une ligne');
 
   const derniere = RELEASES.find((r) => r.version !== null) ?? RELEASES[0];
   ok(t.includes(`Version proposée : ${libelleVersion(derniere.version, 'En préparation')}`), `la version proposée : ${libelleVersion(derniere.version, 'En préparation')}`);

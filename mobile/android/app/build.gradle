@@ -23,8 +23,26 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // La clé de publication n'est jamais dans le dépôt : la CI du tag (bureau.yml, job `android`)
+    // la reçoit des secrets du dépôt et passe son chemin et son mot de passe par l'environnement.
+    // Sans eux, `assembleRelease` rend un APK non signé, que `construire-mobile.mjs --publication`
+    // refuse. ⚠️ Toujours la même clé : Android n'installe une mise à jour que signée comme l'app
+    // déjà installée.
+    def cleFichier = System.getenv('ANDROID_CLE_FICHIER')
+    def cleMotDePasse = System.getenv('ANDROID_CLE_MOT_DE_PASSE')
+    signingConfigs {
+        if (cleFichier && cleMotDePasse) {
+            publication {
+                storeFile file(cleFichier)
+                storePassword cleMotDePasse
+                keyAlias 'swblacksmith'
+                keyPassword cleMotDePasse
+            }
+        }
+    }
     buildTypes {
         release {
+            if (cleFichier && cleMotDePasse) signingConfig signingConfigs.publication
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

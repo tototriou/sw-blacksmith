@@ -86,6 +86,7 @@ export default function testBureauMiseAJour() {
   ok(TELECHARGEMENTS.windows.endsWith('/releases/latest/download/SW-Blacksmith-Setup.exe'), 'Windows : la dernière release, le fichier construit');
   ok(TELECHARGEMENTS.linux.endsWith('/releases/latest/download/SW-Blacksmith.deb'), 'Linux : le .deb de la dernière release');
   ok(TELECHARGEMENTS.linuxAppImage.endsWith('/releases/latest/download/SW-Blacksmith.AppImage'), 'Linux, autres distributions : l’AppImage de la dernière release');
+  ok(TELECHARGEMENTS.android.endsWith('/releases/latest/download/SW-Blacksmith.apk'), 'Android : l’APK de la dernière release');
 
   // Les deux paquets Linux sont construits, et publiés. Sans l'AppImage, celles
   // déjà installées ne recevraient plus de mise à jour ; un `.deb` sans
@@ -97,6 +98,15 @@ export default function testBureauMiseAJour() {
   const flux = readFileSync(join(process.cwd(), '.github', 'workflows', 'bureau.yml'), 'utf8').replace(/\r\n/g, '\n');
   const fichiersLinux = flux.match(/- os: ubuntu-latest\s*\n\s+fichiers: \|\n((?:\s+paquets\/\S+\n)+)/)?.[1].trim().split(/\s+/);
   egal(fichiersLinux, ['paquets/*.deb', 'paquets/*.AppImage', 'paquets/latest-linux.yml'], 'publication : le .deb, l’AppImage et `latest-linux.yml`');
+  // L'APK : construit signé au tag, sous le nom que la page télécharge, et
+  // attaché par le même job que l'app de bureau, qui part même sans lui.
+  ok(/npm run mobile:publication/.test(flux) && /path: paquets\/SW-Blacksmith\.apk/.test(flux), 'publication : l’APK signé, `SW-Blacksmith.apk`');
+  ok(/secrets\.ANDROID_CLE\b/.test(flux) && /secrets\.ANDROID_CLE_MOT_DE_PASSE/.test(flux), 'la clé de l’APK vient des secrets du dépôt');
+  ok(/needs: \[construire, android\]/.test(flux) && /if: \$\{\{ !cancelled\(\) && needs\.construire\.result == 'success' \}\}/.test(flux), 'l’app de bureau est publiée même si l’APK manque');
+  const scriptMobile = readFileSync(join(process.cwd(), 'scripts', 'construire-mobile.mjs'), 'utf8');
+  ok(scriptMobile.includes("join('paquets', 'SW-Blacksmith.apk')") && scriptMobile.includes(':app:assembleRelease'), 'le script range l’APK de publication sous ce nom');
+  const gradle = readFileSync(join(process.cwd(), 'mobile', 'android', 'app', 'build.gradle'), 'utf8');
+  ok(gradle.includes("System.getenv('ANDROID_CLE_FICHIER')") && gradle.includes("keyAlias 'swblacksmith'"), 'Gradle signe avec la clé donnée par l’environnement, jamais une clé du dépôt');
   const publish = config.match(/publish:\s*\n\s+provider:\s*(\S+)\s*\n\s+owner:\s*(\S+)\s*\n\s+repo:\s*(\S+)/);
   ok(!!publish && TELECHARGEMENTS.windows.startsWith(`https://github.com/${publish[2]}/${publish[3]}/`), 'même dépôt que la mise à jour (`publish`)');
 }

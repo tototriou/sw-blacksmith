@@ -410,6 +410,7 @@ import testPlafondBuilds from './plafond-builds.test';
 import testBureauLancement from './bureau-lancement.test';
 import testBureauDiscord from './bureau-discord.test';
 import testMobile from './mobile.test';
+import testDiscordMobile from './discord-mobile.test';
 import testSession from './session.test';
 import { testAllerRetourSession, testChargementSession, testMessageEchecChargement, testRestaurerOptimizer } from './chargement-session.test';
 import { testOptimizerPointAllerRetourComplet, testOptimizerPointMemoireMemeGeste, testOptimizerPointLectureDefensive, testOptimizerPointSessionRelue,
@@ -1437,6 +1438,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testBureauLancement', testBureauLancement],
   ['testBureauDiscord', async () => { await testBureauDiscord(); }],
   ['testMobile', async () => { await testMobile(); }],
+  ['testDiscordMobile', async () => { await testDiscordMobile(); }],
   ['testSession', testSession],
   ['testStockage', async () => { await testStockage(); }],
   ['testPersistance', async () => { await testPersistance(); }],

@@ -536,7 +536,7 @@ export const en: Dictionnaire = {
   telecharger: {
     titre: 'Download',
     intro: (app: string) =>
-      `${app} is also a desktop app for Windows and Linux: the same toolbox, in its own window.`,
+      `${app} is also an app for Windows, Linux and Android: the same toolbox, outside the browser.`,
     atouts: [
       { titre: 'Its own window', texte: 'Outside the browser, at the size you give it, launched like any other program.' },
       { titre: 'Updates offered', texte: 'With each new version, the app offers to update itself. You decide when.' },
@@ -548,7 +548,14 @@ export const en: Dictionnaire = {
       'Windows may show “Windows protected your PC”: click “More info”, then “Run anyway”.',
     paquetLinux: 'The .deb installs on Debian, Ubuntu and their derivatives. For another distribution:',
     appImage: 'the AppImage',
-    auTelephone: 'Install it from a Windows or Linux computer.',
+    android: 'Download for Android',
+    installerAndroid:
+      'Android will ask you to allow your browser to install apps: accept, then open the downloaded file.',
+    majAndroid:
+      'To update it, download the new version and install it over the old one: your data stays on the phone.',
+    auTelephone: 'On a computer, the app is also available for Windows and Linux.',
+    surAndroid: 'On an Android phone:',
+    apk: 'the APK',
     versionProposee: (version: string) => `Version offered: ${version}`,
     toutesLesVersions: 'All versions on GitHub',
   },
@@ -3061,8 +3068,8 @@ export const en: Dictionnaire = {
       indisponible: 'Discord isn’t responding: try again in a moment.',
     },
     codeSite: {
-      titre: 'Desktop app sign-in',
-      texte: 'Copy this code and paste it into SW Blacksmith on your computer. It is valid for 10 minutes, and only works for the app that asked for it.',
+      titre: 'App sign-in',
+      texte: 'Copy this code and paste it into the SW Blacksmith app that asked for it, on your computer or phone. It is valid for 10 minutes, and only works for that app.',
       avertissement: 'Never give this code to anyone: it opens your Discord connection. If you did not start this sign-in from your SW Blacksmith app, close this page.',
       champ: 'Sign-in code',
       copier: 'Copy the code',
@@ -3152,9 +3159,8 @@ export const en: Dictionnaire = {
       expiree: 'Your Discord session expired: sign in again.',
       refus: 'Discord sign-in cancelled.',
       erreur: 'Discord sign-in failed: try again.',
-      refusBureau: 'Desktop app sign-in cancelled.',
-      erreurBureau: 'Desktop app sign-in failed: restart it from the app.',
-      mobileAVenir: 'Discord sign-in is not available in the Android app yet.',
+      refusBureau: 'App sign-in cancelled.',
+      erreurBureau: 'App sign-in failed: restart it from the app.',
       detachee: (nom: string) => `“${nom}” detached: it is now on this device.`,
       deconnecte: 'Signed out of Discord.',
       fusionnee: 'Merge applied: review the recommendation, then publish it.',

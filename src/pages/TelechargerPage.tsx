@@ -1,14 +1,14 @@
 import { ExternalLink } from 'lucide-react';
-import { LogoLinux, LogoWindows } from '../components/IconesSystemes';
+import { LogoAndroid, LogoLinux, LogoWindows } from '../components/IconesSystemes';
 import { RELEASES, libelleVersion } from '../data/releases';
 import { useTraduction } from '../hooks/useLangue';
 import { DEPOT, TELECHARGEMENTS } from '../lib/bureau';
 import { NOM_APP } from '../marque';
 import { Bouton } from '../ui';
 
-// La page « Télécharger » (`#/telecharger`) — application de bureau. SITE seulement :
-// dans l'app, ni entrée ni route
-// (App.tsx).
+// La page « Télécharger » (`#/telecharger`) — applications de bureau et
+// Android. Absente de l'app de bureau : ni entrée ni route (App.tsx). Dans
+// l'app Android, elle reste : son bouton est le moyen de la mettre à jour.
 //
 // ⚠️ Un clic télécharge le FICHIER de la dernière version publiée
 // (`…/releases/latest/download/…`, noms sans version), pas la
@@ -17,8 +17,11 @@ import { Bouton } from '../ui';
 // l'avertissement de Windows, avec SES libellés.
 // Linux : le bouton donne le `.deb` (Debian, Ubuntu et dérivées) ; l'AppImage,
 // pour les autres distributions, est un lien de la ligne d'en dessous.
-// ⚠️ **Au téléphone, sans boutons** : ni un `.exe` ni un paquet Linux ne s'y
-// installent (`lg:`, deux formats, deux contenus).
+// ⚠️ **Deux formats, deux contenus** (`lg:`) : à l'ordinateur, Windows et
+// Linux, l'APK en lien ; au téléphone, l'APK seul — ni un `.exe` ni un paquet
+// Linux ne s'y installent. Ce que l'app de bureau apporte (sa fenêtre, la
+// mise à jour proposée) ne se dit qu'à l'ordinateur : l'app Android ne
+// propose pas sa mise à jour.
 
 export default function TelechargerPage() {
   const t = useTraduction();
@@ -31,7 +34,7 @@ export default function TelechargerPage() {
       <h1 className="font-display font-black text-[clamp(28px,4vw,42px)] text-ink mb-2">{tt.titre}</h1>
       <p className="text-ink-dim text-sm leading-relaxed mb-6">{tt.intro(NOM_APP)}</p>
 
-      <ul className="mb-8 grid gap-3 sm:grid-cols-3">
+      <ul className="mb-8 hidden gap-3 lg:grid lg:grid-cols-3">
         {tt.atouts.map((a) => (
           <li key={a.titre} className="rounded-xl border border-border-soft bg-panel px-4 py-3">
             <p className="text-sm font-semibold text-ink">{a.titre}</p>
@@ -65,10 +68,27 @@ export default function TelechargerPage() {
             {tt.appImage}
           </a>
         </p>
+        <p className="mt-1.5 max-w-xl text-xs leading-relaxed text-ink-dim">
+          {tt.surAndroid}{' '}
+          <a href={TELECHARGEMENTS.android} className="text-accent hoverable:text-ink transition">
+            {tt.apk}
+          </a>
+        </p>
       </div>
 
-      {/* Au téléphone : rien à installer ici. */}
-      <p className="text-sm text-ink lg:hidden">{tt.auTelephone}</p>
+      {/* Au téléphone : l'APK de l'application Android. */}
+      <div className="lg:hidden">
+        <Bouton
+          ton="accent"
+          fond="plein"
+          href={TELECHARGEMENTS.android}
+          icone={<LogoAndroid size={15} />}
+          libelle={tt.android}
+        />
+        <p className="mt-3 text-xs leading-relaxed text-ink-dim">{tt.installerAndroid}</p>
+        <p className="mt-1.5 text-xs leading-relaxed text-ink-dim">{tt.majAndroid}</p>
+        <p className="mt-4 text-sm text-ink">{tt.auTelephone}</p>
+      </div>
 
       <p className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-dim">
         <span>{tt.versionProposee(libelleVersion(derniere.version, t.nouveautes.enPreparation))}</span>

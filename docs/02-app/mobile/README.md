@@ -11,8 +11,10 @@ Code : **`mobile/android`** (le projet Android, hors de `src/`),
 `capacitor.config.ts` (à la racine : la CLI de Capacitor lit le
 `package.json` du dossier de sa configuration), `src/lib/mobile.ts` (ce que
 la page en sait), `src/lib/pontMobile.ts` (le pont vers le code natif),
+`src/lib/discordMobile.ts` (la connexion à Discord),
 `scripts/synchroniser-mobile.mjs` et `scripts/construire-mobile.mjs` (le
-build).
+build). Elle se télécharge depuis la page « Télécharger » du site
+([telecharger/](../telecharger/README.md)), comme l'application de bureau.
 
 ## Construire et lancer
 
@@ -35,7 +37,8 @@ sa propre version et le reste. Android 8 au minimum (`minSdkVersion` de
   qui le construit : il s'installe pour un essai, ne se publie pas, et ne met
   pas à jour un APK construit sur une autre machine (Android demande alors de
   désinstaller le premier). Aucune clé de publication n'est dans le dépôt ni
-  dans son outillage.
+  dans son outillage : l'APK publié est construit par la CI du tag (voir
+  « Publier l'APK »).
 - La CI le construit sur chaque pull request qui touche l'application
   (`.github/workflows/mobile.yml`) et le garde en artefact du lancement :
   c'est la seule vérification que le projet Android se compile.
@@ -58,7 +61,7 @@ changent pas. Ce qui en dépend :
 |-------------|----------------------------|
 | Un fichier exporté (prépa, équipes, recommandations, objectifs, recette de l'Optimizer, runes) est téléchargé par le navigateur | la boîte « Enregistrer sous » d'Android s'ouvre, avec le nom proposé ; la WebView d'Android ignore un lien de téléchargement (`telechargerTexte`) |
 | Textes qui parlent du navigateur (« dans ton navigateur », « en fermant l'onglet », « ta prochaine visite », thème et langue « Auto ») | la variante de l'application (« en fermant l'application », « ton système »…), et « sur ton appareil », « sur cet appareil » là où le bureau dit « machine » ou « ordinateur » (`selonSupport(site, app, mobile)`) |
-| « Se connecter à Discord » mène à l'autorisation de Discord | une annonce : la connexion n'est pas disponible dans l'application. L'adresse du service ne mène nulle part depuis l'app (elle n'est pas servie par le site), et aucun pont ne porte la session |
+| « Se connecter à Discord » mène à l'autorisation de Discord, la session est un cookie du site | la connexion de l'application de bureau : le navigateur du téléphone s'ouvre, le site affiche un code, collé dans l'app ; la session part en `Authorization: Bearer`, par le réseau natif (voir « Discord ») |
 | Symboles de la barre d'état, réglés par le navigateur | accordés au thème de l'app (voir « L'habillage ») |
 
 Tout le reste se comporte comme le site au téléphone : l'import d'un export
@@ -88,6 +91,7 @@ site.
 |---------------------|-----------|------|
 | `fichiers.enregistrer(nom, texte)` | plugin `Fichiers`, `FichiersPlugin.java` | La boîte « Enregistrer sous » du système (`ACTION_CREATE_DOCUMENT`), puis l'écriture du texte dans le fichier choisi. Rend `enregistre` ou `annule` ; rejette si l'écriture échoue |
 | `barres.style(themeSombre)` | plugin `SystemBars` de Capacitor | Symboles clairs ou foncés dans les barres du système |
+| `discord` (le `PontDiscord` du bureau) | plugin `CapacitorHttp` de Capacitor | La connexion à Discord et les appels au service (voir « Discord ») |
 
 - **Aucune permission de stockage** : l'app n'écrit que le fichier que
   l'utilisateur vient de désigner.
@@ -98,6 +102,70 @@ site.
   entier de l'appel, et Android plante une app dont l'état gardé dépasse
   environ 1 Mo. Si Android tue l'app pendant que la boîte est ouverte, la page
   redémarre et l'export se relance.
+
+## Discord
+
+La connexion à Discord des recommandations de siège, du compte rendu et des
+sièges publiés : **le parcours de l'application de bureau**
+([bureau/ § Discord](../bureau/README.md#discord)), au même contrat pour la
+page (`PontDiscord`, que `discordBureau()` rend aussi dans l'app Android).
+Les dialogues, les textes et la synchronisation sont ceux du bureau.
+
+- **La connexion** : « Se connecter à Discord » tire un secret
+  (`crypto.getRandomValues`) et ouvre le navigateur du téléphone sur
+  `login?bureau=<défi>` (une adresse d'un autre hôte : Capacitor la confie à
+  Android). Après l'autorisation, le site affiche le code ; revenu dans l'app,
+  l'utilisateur le colle dans « Coller le code de connexion », et l'app
+  l'échange contre la session (`bureau-echange`). Le site dit « l'application
+  qui l'a demandé, sur ton ordinateur ou ton téléphone » : il ne sait pas
+  laquelle.
+- ⚠️ **Par le réseau natif** (`CapacitorHttp`, `src/lib/pontMobile.ts`) : la
+  page de l'app n'est pas servie par le site, et le service ne répond pas à
+  une autre origine. Un corps JSON, déjà lu par Capacitor, est rendu en
+  texte, comme par `fetch`.
+- ⚠️ **Mêmes routes que le bureau** (`routeAutorisee`, bornes des corps :
+  `src/lib/discordConnexion.ts`, partagé avec `bureau/discordPur.ts`) : la
+  session ne part que vers le service, et seulement pour ce que la page
+  demande.
+- **La session** : renouvelée par l'en-tête `x-session-discord`, oubliée à
+  la déconnexion et à un 401. Gardée après fermeture **seulement avec
+  « Garder mes données »** (`saveLocal`, clé
+  `swblacksmith-discord-session-v1`), dans le stockage privé de l'app, exclu
+  de toute sauvegarde ; « Tout supprimer » et le refus de conservation
+  l'effacent. Activée en cours de route, la conservation la garde au
+  renouvellement suivant.
+- **Limite** : une connexion en attente de son code ne survit pas à l'app
+  fermée par Android pendant que le navigateur est ouvert ; « Rouvrir la page
+  dans le navigateur » la relance.
+
+## Publier l'APK
+
+Au **tag `v*`**, le job `android` de `.github/workflows/bureau.yml`
+construit l'APK de publication (`npm run mobile:publication` :
+`:app:assembleRelease`, code réduit par R8) et l'attache à la release sous
+**`SW-Blacksmith.apk`**, avec les installeurs du bureau. Ce nom sans version
+est celui que la page « Télécharger » donne
+(`…/releases/latest/download/SW-Blacksmith.apk`).
+
+- **La clé de signature** vient de deux secrets du dépôt : `ANDROID_CLE` (le
+  fichier `.jks`, en base64) et `ANDROID_CLE_MOT_DE_PASSE` (celui du fichier
+  et de la clé, d'alias `swblacksmith`). `app/build.gradle` la lit par
+  l'environnement (`ANDROID_CLE_FICHIER`, `ANDROID_CLE_MOT_DE_PASSE`) ; sans
+  elle, `mobile:publication` s'arrête au lieu de rendre un APK non signé.
+  Créer la clé, une fois :
+  `keytool -genkeypair -v -keystore swblacksmith.jks -alias swblacksmith -keyalg RSA -keysize 4096 -validity 10000`
+  (JDK), puis poser le fichier en base64 dans `ANDROID_CLE`.
+- ⚠️ **Toujours la même clé** : Android n'installe une mise à jour que signée
+  comme l'app installée. Une clé perdue oblige chaque joueur à désinstaller
+  l'app, donc à perdre ce qu'elle garde. Elle se conserve hors du dépôt, en
+  double.
+- **Sans les secrets**, le job `android` échoue en le disant ; l'app de
+  bureau est publiée quand même.
+- **La mise à jour** : l'app ne la propose pas ; le joueur télécharge la
+  nouvelle version depuis la page « Télécharger » (aussi dans l'app) et
+  l'installe par-dessus, sans perdre ses données.
+- Distribuée hors du Play Store : Android demande au joueur d'autoriser son
+  navigateur à installer des applications.
 
 ## Le projet Android
 
@@ -152,7 +220,13 @@ site.
   Android ; l'icône comparée au logo et au favicon ; les couleurs de l'écran
   de lancement tirées de la vraie feuille de jetons.
 - `node tests/run.mjs testRenduMobileTextes` : les textes de l'application,
-  et la connexion à Discord qui ne quitte pas la page.
+  et la connexion à Discord qui passe par le pont sans quitter la page.
+- `node tests/run.mjs testDiscordMobile` : la connexion à Discord sur un
+  transport simulé (défi, code, routes, session en Bearer, renouvelée ou
+  oubliée, conservation) ; `testMobile` la suit jusqu'à `CapacitorHttp`.
+- `node tests/run.mjs testBureauMiseAJour` : l'APK de publication, son nom,
+  sa clé lue dans l'environnement, son job de publication.
 - ⚠️ Aucune de ces vérifications ne tourne sur un téléphone : la boîte
-  « Enregistrer sous », les barres du système, le bouton retour et l'écran de
-  lancement ne s'éprouvent que sur un appareil.
+  « Enregistrer sous », les barres du système, le bouton retour, l'écran de
+  lancement et le passage par le navigateur pour Discord ne s'éprouvent que
+  sur un appareil.

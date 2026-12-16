@@ -283,8 +283,8 @@ encore accès au salon**, et **quel est le dernier fichier déposé**
 - **Lecture directe, sans cache** : une lecture par démarrage de l'application, pour quelques
   membres. Comme pour une recommandation déposée à la main, le bot ne voit les pièces jointes des
   autres qu'avec l'intent « Message Content ».
-- La page du site n'appelle pas cette route, et l'application de bureau ne l'autorise pas
-  (`routeAutorisee` de [bureau/discordPur.ts](../../../../bureau/discordPur.ts)).
+- La page du site n'appelle pas cette route, et les applications de bureau et Android ne l'autorisent
+  pas (`routeAutorisee` de [src/lib/discordConnexion.ts](../../../../src/lib/discordConnexion.ts)).
 
 Tests : [tests/discord-diffusion.test.ts](../../../../tests/discord-diffusion.test.ts).
 
@@ -306,7 +306,9 @@ l'application de bureau non.
 ## Application de bureau
 
 L'app n'a ni cookie ni origine web
-([bureau/README.md](../../bureau/README.md#discord) pour son côté) :
+([bureau/README.md](../../bureau/README.md#discord) pour son côté). L'application Android suit
+le même parcours, avec les mêmes routes ([mobile/](../../mobile/README.md#discord)) : pour le
+service, rien ne la distingue de l'application de bureau.
 
 1. « Se connecter » tire un **secret** (32 octets) dans le processus
    principal, et ouvre le navigateur du système sur `login?bureau=<défi>`,

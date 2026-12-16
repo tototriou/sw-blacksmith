@@ -5,6 +5,8 @@
 // ⚠️ **Sur le site et dans l'application de bureau, tout ceci est inerte** :
 // `estMobile()` y vaut `false`, rien n'est chargé, posé ni écouté.
 
+import type { PontDiscord } from './bureau';
+
 // L'objet posé par src/lib/pontMobile.ts, seul pont vers le code natif
 // (mobile/android). Il ne porte que ce que la WebView ne sait pas faire.
 export interface PontMobile {
@@ -19,6 +21,9 @@ export interface PontMobile {
     // sur un thème sombre, foncés sur un thème clair.
     style: (themeSombre: boolean) => Promise<void>;
   };
+  // La connexion à Discord (src/lib/discordMobile.ts), au contrat du bureau :
+  // la page la lit par `discordBureau()` (src/lib/bureau.ts).
+  discord: PontDiscord;
 }
 
 function pont(): PontMobile | null {
@@ -27,6 +32,9 @@ function pont(): PontMobile | null {
 }
 
 export const estMobile = (): boolean => pont() !== null;
+
+// La connexion à Discord de l'application Android, ou `null` ailleurs.
+export const discordMobile = (): PontDiscord | null => pont()?.discord ?? null;
 
 // Capacitor pose `Capacitor` sur la page avant ses scripts, dans l'application
 // seulement. Sur le site, l'objet n'existe pas.
