@@ -8,7 +8,8 @@
 import type { Dictionnaire } from '../i18n/fr';
 import type { ErreurSession } from './session';
 import type { RelevesSiege } from './siegeStatistiques';
-import { estMobile } from './mobile';
+import { discordMobile, estMobile, natifMiseAJour } from './mobile';
+import { creerMiseAJourMobile, RELEASE_RECENTE, type MiseAJourMobile } from './miseAJourMobile';
 
 // L'objet exposé par le préchargement (bureau/preload.ts), seul pont vers le
 // processus principal.
@@ -89,9 +90,10 @@ export interface PontDiscord {
   appeler: (chemin: string, methode: string, corps?: string) => Promise<{ statut: number; corps: string } | null>;
 }
 
-// Le pont Discord, ou `null` sur le site (qui appelle le service lui-même).
+// Le pont Discord des applications — bureau, ou Android (src/lib/discordMobile.ts,
+// même contrat) —, ou `null` sur le site (qui appelle le service lui-même).
 export function discordBureau(): PontDiscord | null {
-  return pont()?.discord ?? null;
+  return pont()?.discord ?? discordMobile();
 }
 
 // Le `fetch` de la page vers le service, dans l'application de bureau : par
@@ -338,14 +340,39 @@ export const TELECHARGEMENTS = {
   windows: `${DEPOT}/releases/latest/download/SW-Blacksmith-Setup.exe`,
   linux: `${DEPOT}/releases/latest/download/SW-Blacksmith.deb`,
   linuxAppImage: `${DEPOT}/releases/latest/download/SW-Blacksmith.AppImage`,
+  // L'application Android : l'APK signé que le job `android` de bureau.yml attache
+  // à la release, sous ce nom sans version (scripts/construire-mobile.mjs).
+  android: `${DEPOT}/releases/latest/download/SW-Blacksmith.apk`,
 } as const;
+
+// L'application Android : sa mise à jour, cherchée une fois au premier suivi
+// (src/lib/miseAJourMobile.ts). `null` ailleurs.
+let miseAJourAndroid: MiseAJourMobile | null = null;
+function miseAJourMobile(): MiseAJourMobile | null {
+  const natif = natifMiseAJour();
+  if (!natif) return null;
+  if (!miseAJourAndroid) {
+    miseAJourAndroid = creerMiseAJourMobile({
+      installee: __APP_VERSION__,
+      lire: async () => {
+        const r = await fetch(RELEASE_RECENTE, { headers: { Accept: 'application/vnd.github+json' } });
+        if (!r.ok) throw new Error(`GitHub : ${r.status}`);
+        return r.json();
+      },
+      natif,
+    });
+    miseAJourAndroid.rechercher();
+  }
+  return miseAJourAndroid;
+}
 
 // `rappel` reçoit l'état de la mise à jour — celui qui existe déjà au
 // chargement de la page, puis chaque changement. Rend de quoi se désabonner.
+// Application Android : la même suite de phases, jusqu'à « disponible ».
 // Sur le site : rien.
 export function suivreMiseAJour(rappel: (etat: EtatMiseAJour) => void): () => void {
   const p = pont();
-  if (!p) return () => {};
+  if (!p) return miseAJourMobile()?.suivre(rappel) ?? (() => {});
   let actif = true;
   // Un changement reçu avant la réponse de `etat()` est plus récent : elle
   // ne l'écrase pas (une phase déjà passée reviendrait à l'écran).
@@ -365,17 +392,25 @@ export function suivreMiseAJour(rappel: (etat: EtatMiseAJour) => void): () => vo
 
 // « Rechercher » (Réglages) : cherche une nouvelle version maintenant.
 export function rechercherMiseAJour() {
-  pont()?.miseAJour.rechercher();
+  const p = pont();
+  if (p) p.miseAJour.rechercher();
+  else miseAJourMobile()?.rechercher();
 }
 
-// « Mettre à jour » : télécharge la version proposée (en fond).
+// « Mettre à jour » : télécharge la version proposée (en fond) ; dans
+// l'application Android, puis ouvre l'installateur d'Android.
 export function telechargerMiseAJour() {
-  pont()?.miseAJour.telecharger();
+  const p = pont();
+  if (p) p.miseAJour.telecharger();
+  else miseAJourMobile()?.telecharger();
 }
 
 // « Redémarrer » : installe la mise à jour téléchargée et relance l'app.
+// Application Android : « Installer », l'installateur d'Android sur l'APK téléchargé.
 export function redemarrerPourMettreAJour() {
-  pont()?.miseAJour.redemarrer();
+  const p = pont();
+  if (p) p.miseAJour.redemarrer();
+  else miseAJourMobile()?.installer();
 }
 
 // `"27 26 25"` (forme des jetons de `index.css`) → `#1b1a19` ; `null` si ce

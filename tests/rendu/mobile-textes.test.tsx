@@ -1,7 +1,7 @@
 // Tests de rendu — dans l'application Android (pont simulé), les textes qui
 // parlent du NAVIGATEUR disent « application », « système » ou « appareil »,
-// jamais « machine » ni « ordinateur » ; et la connexion à Discord, que l'app
-// ne porte pas encore, ne quitte pas la page. Le site et le bureau :
+// jamais « machine » ni « ordinateur » ; et la connexion à Discord passe par le
+// pont de l'app, sans quitter la page. Le site et le bureau :
 // tests/rendu/bureau-textes.test.tsx.
 
 import HomePage from '../../src/pages/HomePage';
@@ -13,14 +13,24 @@ import { setDiscordActif, useReglagesDiscord } from '../../src/hooks/useReglages
 import { en } from '../../src/i18n/en';
 import { fr } from '../../src/i18n/fr';
 import type { PontMobile } from '../../src/lib/mobile';
-import { faussLocalStorage, ok, titre } from '../outils';
+import { egal, faussLocalStorage, ok, titre } from '../outils';
 import { auTelephone, rendre, texteVisible } from './outils-rendu';
 
 const rien = () => {};
+const connexions: string[] = [];
 const PONT: PontMobile = {
   mobile: true,
   fichiers: { enregistrer: async () => 'annule' },
   barres: { style: async () => {} },
+  discord: {
+    etat: async () => ({ conservable: true, attente: false }),
+    connecter: async () => {
+      connexions.push('connecter');
+      return true;
+    },
+    inviter: async () => true, annuler: async () => null, code: async () => null, appeler: async () => null,
+  },
+  miseAJour: { telecharger: async () => {}, installer: async () => 'installation' as const },
 };
 
 // Le hook, rendu une fois : ce qu'il rend, et l'interrupteur « Discord activé ».
@@ -62,14 +72,17 @@ export function testRenduMobileTextes() {
       ok(!/navigateur|onglet|machine|ordinateur/.test(texte), `${nom} : ni « navigateur », ni « onglet », ni « machine », ni « ordinateur »`);
     ok(!reglages.includes('Dossier SW Blacksmith') && !reglages.includes('Version '), 'Réglages : ni dossier des sessions ni bloc « Application », propres au bureau');
 
-    titre('rendu · connexion à Discord — pas encore dans l\'app Android');
+    titre('rendu · connexion à Discord — par le pont de l\'app Android');
     faussLocalStorage();
     setDiscordActif(false);
     const { discord, actif } = sondeDiscord();
     discord.connecter();
     discord.connecter('statistiques');
-    ok(!actif(), '« Se connecter à Discord » n\'active pas Discord et ne quitte pas la page');
-    ok(fr.recosDiscord.notif.mobileAVenir.includes('application Android') && en.recosDiscord.notif.mobileAVenir.includes('Android app'), 'le message qui le dit existe dans les deux langues');
+    egal(connexions, ['connecter', 'connecter'], '« Se connecter à Discord » ouvre la connexion de l\'app (navigateur du téléphone, puis code collé)');
+    ok(!actif(), '« Discord activé » attend le code accepté, et la page ne part pas vers le service');
+    for (const textes of [fr, en])
+      ok(!/bureau|desktop|ordinateur\.|computer\./i.test(textes.recosDiscord.codeSite.titre + textes.recosDiscord.notif.refusBureau + textes.recosDiscord.notif.erreurBureau),
+        'le site, qui affiche le code, ne dit plus « application de bureau » : le téléphone en demande aussi');
   } finally {
     delete pont.swblacksmithMobile;
   }

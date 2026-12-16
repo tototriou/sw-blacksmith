@@ -410,6 +410,8 @@ import testPlafondBuilds from './plafond-builds.test';
 import testBureauLancement from './bureau-lancement.test';
 import testBureauDiscord from './bureau-discord.test';
 import testMobile from './mobile.test';
+import testDiscordMobile from './discord-mobile.test';
+import testMiseAJourMobile from './mise-a-jour-mobile.test';
 import testSession from './session.test';
 import { testAllerRetourSession, testChargementSession, testMessageEchecChargement, testRestaurerOptimizer } from './chargement-session.test';
 import { testOptimizerPointAllerRetourComplet, testOptimizerPointMemoireMemeGeste, testOptimizerPointLectureDefensive, testOptimizerPointSessionRelue,
@@ -1442,6 +1444,8 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testPersistance', async () => { await testPersistance(); }],
   // ⚠️ APRÈS testPersistance : ils actionnent l'interrupteur de conservation,
   // que testPersistance veut trouver « jamais choisi » (module partagé).
+  ['testDiscordMobile', async () => { await testDiscordMobile(); }],
+  ['testMiseAJourMobile', async () => { await testMiseAJourMobile(); }],
   ['testChargementSession', testChargementSession],
   ['testAllerRetourSession', testAllerRetourSession],
   ['testRestaurerOptimizer', testRestaurerOptimizer],

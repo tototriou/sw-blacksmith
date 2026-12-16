@@ -85,13 +85,17 @@ par session), `plugin-swex/source/fichiers.ts` (noms, dossier par invocateur, é
 
 Le projet Android vit dans **`mobile/android`** (hors de `src/`), créé par Capacitor et configuré
 par `capacitor.config.ts`, à la racine : `MainActivity.java` (la coquille, le bouton retour),
-`FichiersPlugin.java` (la boîte « Enregistrer sous »), `AndroidManifest.xml` (une seule permission,
-aucune sauvegarde), ses ressources (icône, écran de lancement). `scripts/synchroniser-mobile.mjs` y copie
+`FichiersPlugin.java` (la boîte « Enregistrer sous »), `MiseAJourPlugin.java` (la mise à jour de
+l'app : l'APK téléchargé, puis l'installateur), `AndroidManifest.xml` (le réseau et l'installation de
+la mise à jour, aucune sauvegarde), ses ressources (icône, écran de lancement). `scripts/synchroniser-mobile.mjs` y copie
 le build et y écrit les couleurs de l'écran de lancement, tirées de `src/index.css`
 (`scripts/lib/couleursMobile.mjs`) ; `scripts/construire-mobile.mjs` lance Gradle et range l'APK
 dans le dossier `paquets` ; `.github/workflows/mobile.yml` le construit sur une pull request qui touche
-l'application. Côté page : `src/lib/mobile.ts` (`estMobile()`, l'enregistrement d'un fichier
-exporté, les barres du système) et `src/lib/pontMobile.ts`, seul fichier qui importe
+l'application, et le job `android` de `.github/workflows/bureau.yml` construit l'APK signé au tag,
+attaché à la release (`SW-Blacksmith.apk`). Côté page : `src/lib/mobile.ts` (`estMobile()`, l'enregistrement d'un fichier
+exporté, les barres du système), `src/lib/discordMobile.ts` (la connexion à Discord, par le réseau
+natif ; ce qu'elle partage avec le bureau : `src/lib/discordConnexion.ts`), `src/lib/miseAJourMobile.ts`
+(la mise à jour proposée, lue dans les releases GitHub) et `src/lib/pontMobile.ts`, seul fichier qui importe
 `@capacitor/core`, chargé dans l'application seulement. Comportement :
 [mobile/](../02-app/mobile/README.md).
 
@@ -118,6 +122,7 @@ npm run bureau:preuve  # l'app se contrôle elle-même, captures + resultats.jso
 npm run bureau:paquet  # l'installeur de la plateforme courante dans paquets/ (electron-builder.yml)
 npm run mobile:synchroniser  # le build copié dans le projet Android (mobile/android), prêt pour Android Studio
 npm run mobile:paquet  # l'APK de débogage de l'application Android dans paquets/ (JDK 21 et SDK d'Android)
+npm run mobile:publication  # l'APK signé à publier, paquets/SW-Blacksmith.apk (la clé par l'environnement ; la CI du tag)
 ```
 
 Les scripts d'installation des dépendances sont approuvés un par un dans la clé `allowScripts` du

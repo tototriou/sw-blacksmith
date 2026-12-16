@@ -218,7 +218,10 @@ le plafond du site.
 
 La connexion à Discord des recommandations de siège
 ([synchronisation-discord.md](../siege/feat-recommandations/synchronisation-discord.md)).
-`bureau/discord.ts` (branchement), `bureau/discordPur.ts` (pur, testé). Le
+`bureau/discord.ts` (branchement), `bureau/discordPur.ts` (pur, testé), qui
+réexporte ce qu'il partage avec l'application Android
+(`src/lib/discordConnexion.ts` : adresses, code collé, routes, bornes ; voir
+[mobile/](../mobile/README.md#discord)). Le
 côté du service : [service-discord.md § Application de bureau](../siege/feat-recommandations/service-discord.md#application-de-bureau).
 
 - **La connexion** : « Se connecter à Discord », puis « Continuer vers
@@ -442,7 +445,8 @@ de SWEX n'est nécessaire.
 ## La publication
 
 Au **tag `v*`**, `.github/workflows/bureau.yml` construit l'installeur
-Windows, le `.deb` et l'AppImage, puis les attache à la release du tag
+Windows, le `.deb` et l'AppImage (et l'APK de l'application Android, job
+`android` : [mobile/](../mobile/README.md#publier-lapk)), puis les attache à la release du tag
 **par `gh`**, avec `latest.yml` et `latest-linux.yml` (qui liste les deux
 paquets Linux) —
 ajoutés à une release déjà rédigée (titre et notes intacts), ou dans un

@@ -32,7 +32,8 @@
     "bureau:preuve": "node scripts/bureau-preuve.mjs",
     "bureau:paquet": "vite build && node scripts/construire-bureau.mjs && electron-builder --publish never",
     "mobile:synchroniser": "vite build && node scripts/synchroniser-mobile.mjs",
-    "mobile:paquet": "vite build && node scripts/synchroniser-mobile.mjs && node scripts/construire-mobile.mjs"
+    "mobile:paquet": "vite build && node scripts/synchroniser-mobile.mjs && node scripts/construire-mobile.mjs",
+    "mobile:publication": "vite build && node scripts/synchroniser-mobile.mjs && node scripts/construire-mobile.mjs --publication"
   },
   "dependencies": {
     "@capacitor/core": "^9.2.0",
