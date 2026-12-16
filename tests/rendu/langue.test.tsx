@@ -41,6 +41,7 @@ import MobileNotice from '../../src/components/MobileNotice';
 import { loadMonsterSkills } from '../../scripts/lib/skillsData';
 import { validateRecosImport } from '../../src/lib/recoShare';
 import ProgressionRecherche from '../../src/components/outils/optimizer/ProgressionRecherche';
+import { PREMIER_PALIER, etatExhaustif } from '../../src/lib/profondeurExhaustive';
 import PaginationResultats from '../../src/components/outils/optimizer/PaginationResultats';
 import { auTelephone, boutons, rendre, texteVisible, valeurs } from './outils-rendu';
 
@@ -256,6 +257,11 @@ export function testRenduLangueOptimizerResultats() {
   const refus = enAnglais(() => texteVisible(rendre(
     <ProgressionRecherche status="refused" progress={null} refusal={{ motif: 'relique-pool-vide', vide: 'seuil' }} compteAffiche={{ compte: 0 }} />)));
   ok(refus.includes('No eligible relic: lower the minimum level.'), 'refus : la raison en anglais');
+  const exhaustif = enAnglais(() => texteVisible(rendre(
+    <ProgressionRecherche status="done" progress={null} refusal={null} compteAffiche={{ compte: 0 }} exhaustif={etatExhaustif(PREMIER_PALIER, 'plafond', { palier: { rang: 1, cap: 600, tout: false }, raison: 'plafond' })} />)));
+  ok(exhaustif.includes('Exhaustive search: build cap reached at the 600 runes per slot step; results of the Extreme step, the last complete one.')
+    && exhaustif.includes('Tighten the criteria so the search can be exhaustive.'),
+  'profondeur Exhaustif : le palier coupé, la raison, le palier gardé et l’invitation à resserrer, en anglais');
   const pages = enAnglais(() => rendre(
     <PaginationResultats setResultsPage={() => {}} resultsPage={1} pageDraft={null} setPageDraft={() => {}} totalResultsPages={3} />));
   ok(boutons(pages).some((b) => b.texte === 'Next page' || b.ariaLabel === 'Next page'), 'pagination : « Next page »');

@@ -166,7 +166,14 @@ Ce document décrit les conditions, l'inventaire et les réglages avancés.
    ([elagages.md § Préréglages emboîtés](../../../03-developpeur/optimizer/moteur/elagages.md#préréglages-emboîtés)) ;
    arrêtée par le filet de temps, ou au-delà du plafond de builds (où elle
    ne garde que les meilleurs selon l'objectif), elle peut rendre d'autres
-   builds.
+   builds. **« Exhaustif »**, cinquième cran après Extrême,
+   **dans l'application de bureau seulement** (`profondeursOffertes`, aux deux
+   formats de sa fenêtre), part d'Extrême et double le pré-filtrage à chaque
+   palier jusqu'à une recherche sans élimination heuristique ; un palier
+   coupé cède la place au dernier complet, Extrême coupé garde ses builds, et
+   un palier qui dépasse le plafond de builds clôt la série avec ses meilleurs ;
+   sur le site, une valeur « Exhaustif » reçue se montre et cherche en Moyen
+   ([feat-profondeur-exhaustive.md](../feat-profondeur-exhaustive.md)).
    ⚠️ **Au doigt, dans le panneau « Options »** (bouton de la barre de nav,
    voir App.tsx/`pageAPanneau` — même patron que la Liste et l'Optimisation
    de runes de « Mon compte », voir RunesOptim.tsx), **sous** « Exclusion de

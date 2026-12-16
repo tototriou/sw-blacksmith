@@ -69,7 +69,7 @@ import {
 } from '../src/lib/damage';
 import { runSearchToCompletion } from './lib/runSearch';
 import { buildRealDamageContext } from './lib/realDamageCli';
-import { NearMiss, RechercheRefusee, candidateMetricTotal, scoreDuCandidat } from '../src/lib/runeBuildOptim';
+import { MAX_COLLECTED, NearMiss, RechercheRefusee, candidateMetricTotal, scoreDuCandidat } from '../src/lib/runeBuildOptim';
 import { etatReliqueDuBuild } from '../src/lib/relicQueue';
 import { SIMULATION_RUNES_AUCUNE, empreinteSimulation } from '../src/lib/runesMaxees';
 import { cleBuild } from '../src/lib/artifactQueue';
@@ -77,6 +77,7 @@ import { LIGNES_IMPRIMEES, classerCommeLEcran, contexteDeResultatCli } from './l
 import { noteDuLancement } from '../src/lib/classementCompact';
 import { autoExcludedRuneIds, resolveExcludedRuneIds } from '../src/lib/optimizerExclusion';
 import { fr } from '../src/i18n/fr';
+import { PREMIER_PALIER, espaceDesMoities, etatExhaustif, filetDuPalier, parametresDuPalier, plafondDuPalier, suiteExhaustive, type Palier } from '../src/lib/profondeurExhaustive';
 
 const [exportPath, recipePath] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const rtaMode = process.argv.includes('--rta');
@@ -441,12 +442,53 @@ if (recipe.objective === 'degats_reels') {
 
 const realDamage = buildRealDamageContext(recipe, loaded.com2usId, params.artifacts);
 console.log('\nRecherche en cours (chemin de prod complet, séquentiel — peut prendre plusieurs minutes)…');
+
+// Comme l'écran : au-delà du plafond, la recherche continue et garde les
+// meilleurs selon l'objectif lancé, notés comme le classeur les note.
+const paramsRecherche = { ...params, auDelaDuPlafond: true };
+const noter = noteDuLancement(contexteDeResultatCli(recipe, loaded, paramsRecherche, realDamage));
+
+// Profondeur « Exhaustif » : les paliers de l'écran, par la même règle d'arrêt
+// (`suiteExhaustive`). Le dernier palier complet est gardé pendant le suivant, qui
+// reçoit le reste du plafond de builds (`plafondDuPalier`), et fait le
+// résultat si celui-ci est coupé. Pas de mémoire ni d'« Arrêter » au CLI.
+async function rechercheExhaustive(): Promise<Awaited<ReturnType<typeof runSearchToCompletion>>> {
+  const debut = performance.now(), filetMs = paramsRecherche.maxMs ?? Infinity;
+  const nom = (p: Palier) => (p.tout ? `toutes les runes (${p.cap} par emplacement, compartiments sans limite)` : `${p.cap} runes par emplacement`);
+  let garde: { palier: Palier; resultat: Awaited<ReturnType<typeof runSearchToCompletion>> } | null = null;
+  for (let palier = PREMIER_PALIER; ; ) {
+    const debutPalier = performance.now();
+    const r = await runSearchToCompletion({ ...paramsRecherche, ...parametresDuPalier(palier), maxMs: filetDuPalier(debutPalier - debut, filetMs),
+      ...(garde ? { maxCollected: plafondDuPalier(paramsRecherche.maxCollected ?? MAX_COLLECTED, garde.resultat.candidates.length) } : {}) }, { noter });
+    const maintenant = performance.now();
+    console.log(`Palier ${nom(palier)} : ${r.candidates.length} build(s), tronqué : ${r.truncated}, ` +
+      `sans heuristique : ${r.sansHeuristique === true}, ${((maintenant - debutPalier) / 1000).toFixed(1)} s` +
+      (r.poolsSurs ? ` — runes sûres ${r.poolsSurs.join('/')}, ${espaceDesMoities(r.poolsSurs)} demi-builds possibles` : ''));
+    const suite = suiteExhaustive({ palier, tronque: r.truncated, arrete: false, memoire: false,
+      depasse: r.trouves !== undefined && r.trouves > r.candidates.length, sansHeuristique: r.sansHeuristique === true,
+      poolsSurs: r.poolsSurs ?? null, ecouleMs: maintenant - debut, filetMs });
+    const resserrer = () => {
+      if (etatExhaustif(palier, 'fin' in suite ? suite.fin : null).resserrer) console.log('Resserrer les critères pour que la recherche puisse être exhaustive.');
+    };
+    if ('garde' in suite && garde) {
+      console.log(`Recherche exhaustive : ${suite.fin} au palier ${nom(palier)} ; résultats du palier ${nom(garde.palier)}, le dernier complet, gardé.`);
+      resserrer();
+      return garde.resultat;
+    }
+    if ('fin' in suite) {
+      console.log(suite.fin === 'exhaustif'
+        ? `Recherche exhaustive : complète au palier ${nom(palier)}, sans aucune élimination heuristique.`
+        : `Recherche exhaustive : arrêtée au palier ${nom(palier)} (${suite.fin}).`);
+      resserrer();
+      return r;
+    }
+    garde = { palier, resultat: r };
+    palier = suite.suivant;
+  }
+}
 let result: Awaited<ReturnType<typeof runSearchToCompletion>>;
 try {
-  // Comme l'écran : au-delà du plafond, la recherche continue et garde les
-  // meilleurs selon l'objectif lancé, notés comme le classeur les note.
-  const paramsRecherche = { ...params, auDelaDuPlafond: true };
-  result = await runSearchToCompletion(paramsRecherche, { noter: noteDuLancement(contexteDeResultatCli(recipe, loaded, paramsRecherche, realDamage)) });
+  result = recipe.slotFilterPreset === 'exhaustif' ? await rechercheExhaustive() : await runSearchToCompletion(paramsRecherche, { noter });
 } catch (e) {
   // Refus NOMMÉ du moteur (pool de reliques vide en mode recherche) :
   // imprimé tel quel, jamais présenté comme « 0 build ».

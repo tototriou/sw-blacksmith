@@ -3842,7 +3842,7 @@ export const fr = {
     },
     // Les objectifs de recherche, par clé d'`Objective`.
     objectifs: { efficience: 'Efficience', degats_reels: 'Dégâts réels', ehp: 'PV effectifs', vitesse: 'Vitesse' },
-    // Les préréglages de profondeur, par clé de `SlotFilterPresetKey`.
+    // Les profondeurs de recherche, par clé de `ProfondeurRecherche` (les préréglages et « Exhaustif »).
     prereglages: {
       bas: { libelle: 'Bas', aide: 'Rapide, mais peut manquer des runes si tu en as beaucoup au même emplacement.' },
       moyen: { libelle: 'Moyen', aide: 'Un bon équilibre entre rapidité et exhaustivité — le choix par défaut.' },
@@ -3853,6 +3853,10 @@ export const fr = {
       extreme: {
         libelle: 'Extrême',
         aide: 'Le plus complet, mais le plus long — peut prendre plusieurs minutes selon le nombre de conditions demandées.',
+      },
+      exhaustif: {
+        libelle: 'Exhaustif',
+        aide: 'Part d’Extrême et élargit la recherche palier par palier, jusqu’à une recherche sans aucune élimination heuristique (toutes les runes, compartiments sans limite, quand ton inventaire le permet). Si le plafond de builds est atteint avant, la recherche s’arrête en gardant ses résultats : resserre alors les critères.',
       },
     },
     criteres: {
@@ -4230,6 +4234,7 @@ export const fr = {
         autreCompteArtefacts: "Cette recette vient d'un autre compte : « Comme équipé » est passé sur « Libre ».",
         autreCompteRelique: "Cette recette vient d'un autre compte : « Comme équipée » est passé sur « Libre ».",
         speedTuneIgnore: 'La contrainte de speed tune de la recette n’est pas reprise : à l’écran, elle vient du plan de l’équipe du membre.',
+        exhaustifBureau: 'La profondeur « Exhaustif » n’existe que dans l’application de bureau : la recherche se fait en Moyen.',
         importes: (monstre: string) => `Réglages importés pour ${monstre} — monstre sélectionné automatiquement.`,
         monstreIntrouvable: (monstre: string) =>
           `Réglages importés (${monstre}), mais ce monstre est introuvable dans les données actuelles — choisis-en un manuellement.`,
@@ -4336,6 +4341,27 @@ export const fr = {
         examinees: (examinees: string, total: string, trouvees: string) =>
           `${examinees} / ${total} combinaisons examinées · ${trouvees} trouvée(s)`,
         attendez: 'Attendez la fin de la recherche pour être sûr de trouver votre build optimal.',
+        // Profondeur « Exhaustif » (src/lib/profondeurExhaustive.ts) : le palier en cours, puis la raison de l'arrêt.
+        exhaustif: {
+          palier: (nom: string) => `Recherche exhaustive : palier ${nom}`,
+          // Un palier au-delà d'Extrême se nomme par son pré-filtrage.
+          runesParEmplacement: (n: string) => `${n} runes par emplacement`,
+          // Le palier qui garde toutes les runes et tous les demi-builds (compartiments sans limite).
+          toutesLesRunes: 'toutes les runes, compartiments sans limite',
+          complete: (nom: string) => `Recherche exhaustive : complète au palier ${nom}, sans aucune élimination heuristique.`,
+          fin: (nom: string, raison: string) => `Recherche exhaustive : arrêtée au palier ${nom}, ${raison}.`,
+          // Un palier coupé : le palier complet d'avant, gardé pendant qu'il tournait, fait le résultat.
+          garde: (coupe: string, raison: string, nom: string) => `Recherche exhaustive : ${raison} au palier ${coupe} ; résultats du palier ${nom}, le dernier complet.`,
+          // Plafond de builds ou mémoire : la recette est trop peu contrainte.
+          resserrer: 'Resserre les critères pour que la recherche puisse être exhaustive.',
+          raisons: {
+            plafond: 'plafond de builds atteint',
+            memoire: 'mémoire de l’appareil atteinte',
+            temps: 'filet de 10 minutes écoulé',
+            arret: 'recherche arrêtée',
+            dernier: 'dernier palier atteint',
+          },
+        },
         classement: (trouves: string) => `Recherche terminée : ${trouves} builds trouvés. Classement en cours…`,
         echec: 'La recherche a échoué. Réessaie avec des critères moins stricts.',
         // Le refus d'une recherche sans relique éligible, par code de `RelicVide`.

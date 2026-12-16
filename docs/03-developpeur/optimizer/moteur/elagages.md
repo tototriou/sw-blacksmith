@@ -247,8 +247,9 @@ en garder le résultat passe par un canal différent, coopératif :
     nombre de conditions. `bucketCap` vaut `bucketCapFor(slotFilterCap)`,
     soit `round(BUCKET_CAP × slotFilterCap / 40)` avec `BUCKET_CAP` = 3000 :
     il suit la largeur du pré-filtrage, qui multiplie les combinaisons en
-    concurrence. `SearchParams.bucketCap` le remplace, pour la mesure
-    seulement, jamais depuis l'écran.
+    concurrence. `SearchParams.bucketCap` le remplace pour la mesure, et
+    depuis l'écran au seul palier « toutes les runes » de la profondeur
+    « Exhaustif », où il est infini.
   - Les tas sont binaires (`heapPush`) : une insertion ou une éviction
     coûte O(log cap), et une combinaison moins bonne que la pire déjà gardée
     s'écarte en un test. Les tranches sont fusionnées sans doublon et triées
@@ -280,6 +281,21 @@ en garder le résultat passe par un canal différent, coopératif :
   visitées par potentiel combiné décroissant (`orderedCompartmentPairs`) :
   les plus prometteuses d'abord, ce qui compte dès que le temps ou le
   plafond de candidats arrête la recherche avant d'avoir tout exploré.
+- **Savoir si l'heuristique a joué** (`SearchResult.sansHeuristique`, lu par
+  la profondeur « Exhaustif ») : vrai quand le pré-filtrage a gardé toutes
+  les runes sûres de chaque emplacement (`PreparedSearch.preFiltrageComplet`,
+  comparé à `filtreSurDuCombo`, la part sûre de `filterSlot`) et qu'aucun
+  compartiment des deux moitiés n'atteint `bucketCap` (`retentionPleine`,
+  rechercheRunes.ts). Chaque demi-build entre dans toutes les tranches de son
+  compartiment et une tranche n'évince qu'une fois pleine : sous le plafond,
+  la rétention n'a rien écarté ; l'union des préréglages emboîtés n'ajoute
+  rien à un préréglage qui n'a rien écarté. Un compartiment pile au plafond
+  compte comme plein, jamais un faux « oui ». Vérifié contre une référence
+  exhaustive à rétention étroite (`tests/recherche-sans-heuristique.test.ts`).
+  Les runes sûres de chaque emplacement (`PreparedSearch.poolsSurs`) voyagent
+  avec l'indicateur (`SearchResult.poolsSurs`) : « Exhaustif » en déduit si
+  un palier à rétention sans limite (`bucketCap` infini, sans préréglage
+  emboîté, `prepareSearch`) tient en mémoire.
 
 ### Préréglages emboîtés
 
@@ -302,13 +318,19 @@ en garder le résultat passe par un canal différent, coopératif :
   imposée, dominance et faisabilité), son `bucketCapFor`, son crédit de
   joker et les bornes de sets de l'autre moitié tirées de son pool. Aucun
   `bucketCap` n'est agrandi.
+- **La profondeur « Exhaustif »** (application de bureau, CLI) n'est pas un
+  préréglage du moteur : elle enchaîne des recherches entières à des
+  pré-filtrages croissants, à partir d'Extrême, et s'appuie sur cet
+  emboîtement pour garder le dernier palier complet ([feat-profondeur-exhaustive.md](../../../02-app/optimizer/feat-profondeur-exhaustive.md)).
 - **Les préréglages plus étroits** sont ceux de `SLOT_FILTER_PRESETS` dont le
   `slotFilterCap` est strictement inférieur à celui de la recherche : aucun
   pour Bas (ou un `slotFilterCap` omis, 40), Bas pour Moyen, Moyen et Bas
   pour Haut, Haut, Moyen et Bas pour Extrême ; un `slotFilterCap` hors
   préréglage (mesure) emboîte de même ceux qui lui sont inférieurs.
   `SearchParams.bucketCap` (mesure) ne remplace que le `bucketCap` du
-  préréglage de la recherche, jamais celui d'un préréglage plus étroit.
+  préréglage de la recherche, jamais celui d'un préréglage plus étroit ;
+  infini, il supprime les préréglages plus étroits, dont l'union n'ajouterait
+  rien.
 - **Ce qui reste exact** :
   - le pool d'un préréglage plus étroit est inclus dans celui de la
     recherche, emplacement par emplacement : `filterSlot` garde des préfixes

@@ -110,7 +110,9 @@ export function testCritiqueMoyenneMessageImport() {
   const source = readFileSync(resolve(racine, 'src/components/outils/OptimizerSection.tsx'), 'utf8').replace(/\r\n/g, '\n');
   const debut = source.indexOf('function importRecipe');
   const importRecipe = source.slice(debut, source.indexOf('\n  }\n', debut));
-  ok(importRecipe.includes('const avecAvertissement = (avertissements ?? []).length > 0;'), 'écran : le message est marqué dès que le parseur a converti quelque chose');
+  // Le message est marqué aussi quand l'import retire « Exhaustif » hors de
+  // l'application de bureau (tests/profondeur-exhaustive.test.ts).
+  ok(importRecipe.includes('const avecAvertissement = (avertissements ?? []).length > 0 || exhaustifRetire;'), 'écran : le message est marqué dès que le parseur a converti quelque chose');
   egal((importRecipe.match(/avertissement: avecAvertissement/g) ?? []).length, 2, 'écran : les deux branches d’un import réussi portent la marque');
   ok(
     /const delai = delaiEffacementImport\(importMsg\);\n\s*if \(delai === null\) return;\n\s*const t = setTimeout\(\(\) => setImportMsg\(null\), delai\);/.test(source),

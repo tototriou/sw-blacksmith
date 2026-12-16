@@ -35,6 +35,20 @@
       "justification": "Garde de neutralité du producteur de données partagé entre navigateur et Node ; son comportement est également testé par import."
     },
     {
+      "fichier": "tests/recherche-sans-heuristique.test.ts",
+      "cible": "src/workers/runeBuildOptim.worker.ts",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Garde du relevé de l’indicateur « sans heuristique » par le Worker de recherche, que Node n’exécute pas ; le calcul (rétention pleine, pré-filtrage complet) et le moteur synchrone sont testés par import, contre une référence exhaustive."
+    },
+    {
+      "fichier": "tests/profondeur-exhaustive.test.ts",
+      "cible": "src/components/outils/OptimizerSection.tsx",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Garde du branchement de la profondeur par paliers dans l’écran (profondeur permise hors du bureau pour la recherche, l’estimation, l’export et l’import) ; la règle, la recette, le CLI, le hook et le cran aux deux formats sont testés par import et par rendu."
+    },
+    {
       "fichier": "tests/precision-par-sort.test.ts",
       "cible": "src/components/outils/OptimizerSection.tsx",
       "occurrences": 1,

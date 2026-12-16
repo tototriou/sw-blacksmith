@@ -127,6 +127,13 @@ export interface Etat {
   tailles?: string[];
   /** Optimizer en tableau : la page choisit sa configuration pour lui laisser la place. */
   tableau?: true;
+  /**
+   * L'écran tel que l'application de bureau le montre (ce qu'elle seule
+   * propose, sa barre de fenêtre) : la page reçoit, avant son chargement, un
+   * pont de bureau simulé (`PONT_BUREAU_SIMULE`, run.mjs), sans processus
+   * principal derrière.
+   */
+  appBureau?: true;
 }
 
 export interface Ecran {
@@ -568,6 +575,18 @@ export const ECRANS: Ecran[] = [
           telephone: [{ role: 'dialog', nom: 'Options de recherche' }, { role: 'switch', nom: 'Simuler max meules/gemmes antiques' }],
           ordinateur: [{ role: 'switch', nom: 'Simuler +15' }, { role: 'switch', nom: 'Simuler max meules/gemmes antiques' }],
         },
+      },
+      {
+        // L'application de bureau ajoute le cran « Exhaustif » après Extrême : cinq
+        // crans dans le panneau du téléphone et dans la colonne de 314 px.
+        id: 'reglages-avances-bureau',
+        libelle: 'réglages avancés ouverts, dans l’application de bureau : profondeur « Exhaustif » en plus',
+        appBureau: true,
+        preparation: {
+          telephone: [{ cliquer: { role: 'button', nom: 'Filtres et actions de la page' } }],
+          ordinateur: [choisirReglage('Options', 'complements')],
+        },
+        atteint: [{ role: 'button', nom: 'Exhaustif' }, { role: 'switch', nom: 'Simuler max meules/gemmes antiques' }],
       },
       {
         // Les trois lignes de simulation activées, la ligne des runes normales

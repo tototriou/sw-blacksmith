@@ -630,6 +630,28 @@ export interface SearchResult<C = BuildCandidate[]> {
   // construit un `SearchResult` sans trace n'a rien à dire, ce n'est pas un
   // oubli à faire échouer par `tsc`.
   traceur?: TraceCandidat;
+  /**
+   * Vrai : aucune heuristique n'a amputé la recherche — le pré-filtrage a
+   * gardé toutes les runes de chaque emplacement que les élagages sûrs
+   * laissaient (`PreparedSearch.preFiltrageComplet`), et aucun compartiment
+   * de la rétention n'a atteint `bucketCap` (`retentionPleine`, rechercheRunes.ts).
+   * Non tronquée, une telle recherche a donc parcouru tous les builds valides
+   * que les élagages sûrs laissent : l'optimum y est, avec la réserve de la
+   * dominance (conditions, objectif, efficience ; voir `ContexteDominance`).
+   * Faux, ou absent (un chemin qui ne le relève pas, une recherche arrêtée
+   * pendant la construction) : rien n'est promis. Ne dit rien de la
+   * troncature, qui se lit à côté (`truncated`). Lu par la profondeur
+   * « Exhaustif » (src/lib/profondeurExhaustive.ts).
+   * Optionnel à dessein : son absence se lit « non », jamais à tort « oui ».
+   */
+  sansHeuristique?: boolean;
+  /**
+   * Les runes de chaque emplacement après les seuls élagages sûrs
+   * (`PreparedSearch.poolsSurs`), relevées avec `sansHeuristique` : ce qu'une
+   * recherche sans pré-filtrage verrait. La profondeur « Exhaustif » en
+   * déduit l'espace des demi-builds (`espaceDesMoities`). Absent : inconnu.
+   */
+  poolsSurs?: readonly number[];
 }
 
 // Objectifs : choisis AVANT de lancer la recherche (OptimizerSection.tsx),
@@ -1701,6 +1723,19 @@ export function relevance(rune: RuneDetail, requirement: BuildRequirement, base:
 const FILTER_SLOT_WIDENING_THRESHOLD = 4;
 const FILTER_SLOT_WIDENING_PER_CONDITION = 20;
 
+/**
+ * La part SÛRE de `filterSlot` : à coût complet (`setsCost(requirement.sets)
+ * === MAX_SET_PIECES`), les seules runes du combo ou Intangible ; sinon le
+ * pool entier (voir le commentaire de l'élagage sûr dans `filterSlot`). Ce
+ * qu'elle garde, le pré-filtrage le garde au moins en partie ; l'écart entre
+ * les deux est ce que l'heuristique a écarté (`PreparedSearch.preFiltrageComplet`).
+ */
+export function filtreSurDuCombo(candidates: RuneDetail[], requirement: BuildRequirement): RuneDetail[] {
+  if (setsCost(requirement.sets) < MAX_SET_PIECES) return candidates;
+  const requiredKeys = new Set(requirement.sets);
+  return candidates.filter((r) => requiredKeys.has(r.set) || r.set === 'intangible');
+}
+
 export function filterSlot(
   candidates: RuneDetail[],
   requirement: BuildRequirement,
@@ -1736,9 +1771,8 @@ export function filterSlot(
   // SEUL) : la réserve garantie hors combo plus bas reste alors
   // nécessaire — voir son propre commentaire, motif ORIGINAL de son
   // ajout, qui ne s'applique qu'à ce cas-là.
-  const hasFreeSlots = setsCost(requirement.sets) < MAX_SET_PIECES;
-  const isRelevantToCombo = (r: RuneDetail): boolean => requiredKeys.has(r.set) || r.set === 'intangible';
-  const pool = hasFreeSlots ? candidates : candidates.filter(isRelevantToCombo);
+  // (`filtreSurDuCombo`, partagé avec le relevé de `preFiltrageComplet`.)
+  const pool = filtreSurDuCombo(candidates, requirement);
   const scored = pool
     .map((r) => ({ r, s: relevance(r, requirement, base) }))
     .sort((a, b) => b.s - a.s);
@@ -1764,7 +1798,7 @@ export function filterSlot(
   // tout-un-set, même quand le combo demandé n'en réclame qu'une partie des
   // pièces (ex. un set 4 pièces sur 6 emplacements). Signalé sur un compte
   // réel (voir docs/02-app/optimizer/ § Recherche des runes — le meilleur trouvé, pas l'optimum prouvé).
-  // ⚠️ Motif ci-dessus SANS OBJET à coût complet (`!hasFreeSlots`) : `pool`
+  // ⚠️ Motif ci-dessus SANS OBJET à coût complet (aucun emplacement libre) : `pool`
   // a déjà exclu toute rune hors combo plus haut, `offSet` est alors
   // structurellement vide — pas une branche morte à retirer, juste un
   // no-op cohérent avec l'élagage déjà appliqué en amont.
@@ -3934,6 +3968,14 @@ export interface PreparedSearch {
   // rétention s'ajoute à la sienne (préréglages emboîtés : `construireMoitie`,
   // retentionEmboitee.ts). Vide pour Bas ou en deçà.
   cransEmboites: CranEmboite[];
+  // Le nombre de runes de chaque emplacement que les élagages sûrs laissent
+  // (principale imposée, dominance, faisabilité, `filtreSurDuCombo`), avant
+  // le pré-filtrage heuristique.
+  poolsSurs: number[];
+  // Vrai si le pré-filtrage heuristique (`filterSlot`) n'a écarté aucune rune :
+  // chaque emplacement garde ses `poolsSurs`. Une moitié de
+  // `SearchResult.sansHeuristique`, l'autre étant la rétention.
+  preFiltrageComplet: boolean;
 }
 
 /**
@@ -4128,6 +4170,9 @@ export function prepareSearch(
   onStage?.('feasibility', bySlot);
   tracerEtage('feasibility', bySlot);
   const filtered = bySlot.map((list) => filterSlot(list, requirement, base, slotCap, slotCap, params.objective, params.objectiveStats));
+  // `filterSlot` garde un sous-ensemble de `filtreSurDuCombo` : même taille, mêmes runes.
+  const poolsSurs = bySlot.map((list) => filtreSurDuCombo(list, requirement).length);
+  const preFiltrageComplet = filtered.every((list, i) => list.length === poolsSurs[i]);
   onStage?.('filterslot', filtered);
   tracerEtage('filterslot', filtered);
   if (traceur) {
@@ -4152,7 +4197,11 @@ export function prepareSearch(
   const maxSetsForA = maxSetCountsForSlots(filtered, [3, 4, 5], distinctKeys);
   const maxSetsForB = maxSetCountsForSlots(filtered, [0, 1, 2], distinctKeys);
   const bucketCap = params.bucketCap ?? bucketCapFor(slotCap, requirement.sansBroken === true);
-  const cransEmboites = cransEmboitesDe(bySlot, filtered, slotCap, requirement, base, params.objective, params.objectiveStats, distinctKeys);
+  // Rétention sans limite (palier « toutes les runes » d'« Exhaustif ») : elle
+  // garde déjà tout ce qu'un préréglage plus étroit retiendrait, l'union
+  // n'ajouterait rien.
+  const cransEmboites = bucketCap === Infinity ? []
+    : cransEmboitesDe(bySlot, filtered, slotCap, requirement, base, params.objective, params.objectiveStats, distinctKeys);
 
   return {
     base, artifacts, relic, relicContext, requirement, metric,
@@ -4160,7 +4209,7 @@ export function prepareSearch(
     minEntries, maxEntries, constrainedKeys, retentionKeys, objectiveKeys, distinctKeys,
     guaranteed, guaranteedMin, artFlatMax, artFlatMin, artPossibles, artFlatFige, relPctMax, relPctMin, relicRelache, reliquesRepresentatives, totalOf,
     traceur,
-    filtered, requiredPieces, jokerCredit, sansBroken: requirement.sansBroken === true, maxSetsForA, maxSetsForB, bucketCap, cransEmboites,
+    filtered, requiredPieces, jokerCredit, sansBroken: requirement.sansBroken === true, maxSetsForA, maxSetsForB, bucketCap, cransEmboites, poolsSurs, preFiltrageComplet,
   };
 }
 

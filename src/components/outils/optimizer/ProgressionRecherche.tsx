@@ -2,6 +2,7 @@ import { type BuildOptimProgress, type BuildOptimStatus } from '../../../hooks/u
 import { type RelicVide } from '../../../lib/relicOptim';
 import { useLangue, useTraduction } from '../../../hooks/useLangue';
 import { formatNombre } from '../../../i18n/format';
+import type { EtatExhaustif, Palier } from '../../../lib/profondeurExhaustive';
 
 export interface ProgressionRechercheProps {
   status: BuildOptimStatus;
@@ -14,14 +15,34 @@ export interface ProgressionRechercheProps {
   // « … combinaisons examinées · … trouvée(s) » et « Attendez la fin… ». Le
   // téléphone ne la passe pas.
   compacte?: boolean;
+  // Profondeur « Exhaustif » : le palier en cours, puis celui où la série s'est arrêtée, et pourquoi.
+  exhaustif?: EtatExhaustif | null;
 }
 
-export default function ProgressionRecherche({ status, progress, refusal, compteAffiche, compacte = false }: ProgressionRechercheProps) {
-  const pr = useTraduction().optimizer.resultats.progression;
+export default function ProgressionRecherche({ status, progress, refusal, compteAffiche, compacte = false, exhaustif = null }: ProgressionRechercheProps) {
+  const o = useTraduction().optimizer;
+  const pr = o.resultats.progression;
+  const px = pr.exhaustif;
   const langue = useLangue();
   const n = (v: number) => formatNombre(v, langue);
+  // Le premier palier se nomme par son préréglage, « toutes les runes » par ce
+  // qu'il fait, les autres par leur pré-filtrage.
+  const nomDe = (p: Palier) => (p.rang === 0 ? o.prereglages.extreme.libelle : p.tout ? px.toutesLesRunes : px.runesParEmplacement(n(p.cap)));
+  const ligneExhaustif = (e: EtatExhaustif) => {
+    const ligne = e.coupe
+      ? px.garde(nomDe(e.coupe.palier), px.raisons[e.coupe.raison], nomDe(e.palier))
+      : e.fin === 'exhaustif' ? px.complete(nomDe(e.palier))
+      : e.fin ? px.fin(nomDe(e.palier), px.raisons[e.fin])
+      : px.palier(nomDe(e.palier));
+    return e.resserrer ? `${ligne} ${px.resserrer}` : ligne;
+  };
   return (
     <>
+      {/* Une ligne de plus, au-dessus de la progression du palier : elle ne
+          déplace rien de ce qu'on vient de cliquer, qui est au-dessus du bloc. */}
+      {((status === 'running' && exhaustif && exhaustif.fin === null) || (status === 'done' && exhaustif?.fin)) && (
+        <p className="text-micro tabular-nums text-ink-dim">{ligneExhaustif(exhaustif!)}</p>
+      )}
       {/* ⚠️ Deux phases distinctes affichées différemment, pas une seule
           barre continue : `building` (construction des compartiments, avant
           même de savoir combien de paires il y aura à explorer) et `pairing`

@@ -63,8 +63,10 @@ export function testKDeLaFile() {
     'écran : seuls tri, sens, bornes d’affichage, mesure, page, dépassement et colonnes du tableau parviennent au propriétaire');
   // La vue du lancement (`run`) : les mêmes clés, colonnes du tableau
   // comprises — sans elles, la première vue d'une recherche lancée en
-  // tableau arrivait sans les onze valeurs.
-  const vueRun = ecran.match(/run\(params, photo, \{([\s\S]*?)\}\);/)?.[1] ?? '';
+  // tableau arrivait sans les onze valeurs. Le quatrième argument (la
+  // profondeur « Exhaustif », tests/profondeur-exhaustive.test.ts) n'est pas
+  // la vue : il reste hors de la capture.
+  const vueRun = ecran.match(/run\(params, photo, \{([\s\S]*?)\}(?:, \{ exhaustif: [^}]*\})?\);/)?.[1] ?? '';
   const clesRun = [...vueRun.matchAll(/(?:^|[{,])\s*(\w+)(?=\s*[:,}]|\s*$)/g)].map((m) => m[1]).sort();
   egal(clesRun, clesVue, 'écran : la vue du lancement porte les mêmes clés que celle de l’effet');
   ok(/\.\.\.\(formeResultats === 'tableau' \? \{ colonnesCompletes: true \} : \{\}\)\s*$/.test(vueRun),

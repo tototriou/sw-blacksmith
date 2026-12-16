@@ -30,6 +30,7 @@ import {
 } from '../lib/appariementRapideParallele';
 import { BuildHalfRequest, BuildHalfResponse } from './buildHalf.worker';
 import { construireMoitiesEmboiteesTypees } from '../lib/constructionEmboitee';
+import { sansHeuristiqueDe } from '../lib/rechercheRunes';
 import { MessageVersAppariement } from './appariementRapide.worker';
 import { nombreDeTravailleurs, regimeAppariement } from './parallelPairing';
 import { EmetteurCandidats, lancerAppariement, PROGRESS_THROTTLE_MS } from './pairingDriver';
@@ -259,7 +260,9 @@ async function traiterMessage(e: MessageEvent<WorkerRequest>) {
   const posterResultat = async (r: SearchResult<ColonnesCandidats>) => {
     const nombre = await flux.sceller(r.candidates);
     const message: WorkerResultMessage = { type: 'result', nombre, explored: r.explored, truncated: r.truncated,
-      nearMissByCondition: r.nearMissByCondition, globalNearMiss: r.globalNearMiss };
+      nearMissByCondition: r.nearMissByCondition, globalNearMiss: r.globalNearMiss,
+      ...(r.sansHeuristique !== undefined ? { sansHeuristique: r.sansHeuristique } : {}),
+      ...(r.poolsSurs !== undefined ? { poolsSurs: r.poolsSurs } : {}) };
     if (classement) {
       const { type: _type, nombre: _nombre, ...bilan } = message;
       classement.port.postMessage({ type: 'sceller', idRecherche: classement.idRecherche, nombre, derniereSequence: sequence - 1, bilan });
@@ -286,8 +289,9 @@ async function traiterMessage(e: MessageEvent<WorkerRequest>) {
     (self as unknown as Worker).postMessage(error);
     return;
   }
+  // Un emplacement vide après les élagages sûrs : la réponse vide est exacte.
   if (outcome.kind === 'empty') {
-    await posterResultat({ candidates: creerColonnesCandidats(), explored: 0, truncated: false, nearMissByCondition: [], globalNearMiss: null });
+    await posterResultat({ candidates: creerColonnesCandidats(), explored: 0, truncated: false, nearMissByCondition: [], globalNearMiss: null, sansHeuristique: true });
     return;
   }
   const prepared = outcome.prepared;
@@ -353,6 +357,7 @@ async function traiterMessage(e: MessageEvent<WorkerRequest>) {
   // produit des demi-builds A × B.
   const espace = analyserEspace(prepared, bucketsA, bucketsB);
   const totalPairs = espace.releve.total;
+  const sansHeuristique = sansHeuristiqueDe(prepared, bucketsA, bucketsB);
 
   // Le régime (parallelPairing.ts) : parallèle à partir du seuil, séquentiel
   // en dessous ET hors contrat numérique du noyau, où `apparier` parcourt
@@ -410,7 +415,7 @@ async function traiterMessage(e: MessageEvent<WorkerRequest>) {
     } finally {
       arreterAppariement = null;
     }
-    await posterResultat(resultatFinal);
+    await posterResultat({ ...resultatFinal, sansHeuristique, poolsSurs: prepared.poolsSurs });
     return;
   }
 

@@ -6,7 +6,8 @@
 // runeBuildOptim.ts, pas d'une copie locale) pour qu'un script ne puisse
 // plus diverger silencieusement de l'écran.
 
-import { BuildCandidate, SearchParams, SlotFilterPresetKey, SLOT_FILTER_PRESETS, ARTIFACT_MAIN_VALUE, avecAurasConditions, avecInterdictionBroken, type BuildRequirement } from '../../src/lib/runeBuildOptim';
+import { BuildCandidate, SearchParams, ARTIFACT_MAIN_VALUE, avecAurasConditions, avecInterdictionBroken, type BuildRequirement } from '../../src/lib/runeBuildOptim';
+import { capDeProfondeur, estProfondeur, type ProfondeurRecherche } from '../../src/lib/profondeurExhaustive';
 import { exigenceSousSpeedTune } from '../../src/lib/contrainteSpeedTune';
 import { exigencePrecisionParSort, sortsPrecisionActifs } from '../../src/lib/precisionParSort';
 import { ExclusionSourceData, autoExcludedRuneIds, resolveExcludedRuneIds } from '../../src/lib/optimizerExclusion';
@@ -50,10 +51,11 @@ import { PorteurArtefact } from '../../src/lib/artifacts';
 import { LoadedMonster } from './loadMonster';
 import { loadMonsterSkills } from './skillsData';
 
-export function resolveSlotFilterCap(preset: SlotFilterPresetKey): number {
-  const found = SLOT_FILTER_PRESETS.find((p) => p.key === preset);
-  if (!found) throw new Error(`Préréglage de pré-filtrage inconnu : ${preset}`);
-  return found.cap;
+// « Exhaustif » rend le pré-filtrage de son dernier palier, comme l'estimation de
+// l'écran ; seul optimizer-search.ts déroule les paliers (`suiteExhaustive`).
+export function resolveSlotFilterCap(preset: ProfondeurRecherche): number {
+  if (!estProfondeur(preset)) throw new Error(`Préréglage de pré-filtrage inconnu : ${String(preset)}`);
+  return capDeProfondeur(preset);
 }
 
 /**

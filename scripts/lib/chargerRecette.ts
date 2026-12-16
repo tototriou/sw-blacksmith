@@ -88,6 +88,12 @@ export function chargerRecette(
     recipe.objective = 'efficience';
   }
 
+  // « Exhaustif » : les paramètres portent le dernier palier (`capDeProfondeur`) ;
+  // seul optimizer-search.ts déroule les paliers de l'écran.
+  if (recipe.slotFilterPreset === 'exhaustif') {
+    avertissements.push('Profondeur « Exhaustif » : les paramètres portent son dernier palier ; optimizer-search.ts déroule les paliers, un autre script ne lance que celui-là.');
+  }
+
   const loaded =
     mode.type === 'rta'
       ? loadRtaMonster(cheminCompte, recipe.monsterName, recipe.monsterCom2usId)
