@@ -67,7 +67,8 @@ import MonsterAvatar from '../MonsterAvatar';
 import MonsterPicker from '../MonsterPicker';
 import { IconeStatistiques } from '../IconesAtelier';
 import { Bloc, Equipe, Tuile, type ParCom2us } from './SiegeStatsElements';
-import { CARTE, CarteCombat } from './SiegeCombat';
+import { CARTE, CarteCombat, type CombatOuvert } from './SiegeCombat';
+import FenetreFaceAFace from './SiegeFaceAFace';
 import SiegeEnDirect from './SiegeEnDirect';
 import { NomJoueur } from './SiegeTour';
 import SiegeVueEnsemble from './SiegeVueEnsemble';
@@ -223,6 +224,9 @@ function RelevesAvecDiscord({
   // Le combat dont on ajoute l'offense à une recommandation. Le setter est
   // stable : les cartes de combat, mémorisées, ne se redessinent pas pour lui.
   const [combatAjout, setCombatAjout] = useState<OffenseAAjouter | null>(null);
+  // Le combat dont on regarde le face-à-face (même offense, même défense) ;
+  // setter stable lui aussi.
+  const [combatOuvert, setCombatOuvert] = useState<CombatOuvert | null>(null);
   // ⚠️ **Discord en arrière-plan** (`discord`, celui de la page) : les
   // recommandations partagées viennent des salons. Discord activé, la page les lit
   // à son ouverture, comme la page Recommandations — la fenêtre d'ajout les propose
@@ -458,7 +462,7 @@ function RelevesAvecDiscord({
           {detail && (
             <>
               <Combats key={clePages} titre={s.combatsTitre} aide={s.combatsAide} groupes={detail.combats} plusieurs={tous} libelleSiege={libelleSiege}
-                guildes={guildesConnues} parCom2us={parCom2us} filtre={affiche.filtre} vide={s.aucunCombat} onAjouterReco={setCombatAjout} avecAttaquant />
+                guildes={guildesConnues} parCom2us={parCom2us} filtre={affiche.filtre} vide={s.aucunCombat} onAjouterReco={setCombatAjout} onOuvrir={setCombatOuvert} avecAttaquant />
               <Defenses key={`d-${clePages}`} titre={s.defensesTitre} siege={siege} defenses={detail.defenses} guildes={guildesConnues} parCom2us={parCom2us} filtre={affiche.filtre} avecJoueur />
               <Defenses key={`a-${clePages}`} titre={s.defensesAdversesTitre} siege={siege} defenses={detail.adverses} guildes={guildesConnues} parCom2us={parCom2us} filtre={affiche.filtre} avecJoueur />
             </>
@@ -468,7 +472,7 @@ function RelevesAvecDiscord({
         detail && (
           <>
             <Combats key={clePages} titre={s.attaquesTitre} groupes={detail.combats} plusieurs={tous} libelleSiege={libelleSiege}
-              guildes={guildesConnues} parCom2us={parCom2us} filtre={affiche.filtre} vide={s.aucuneAttaque} onAjouterReco={setCombatAjout}
+              guildes={guildesConnues} parCom2us={parCom2us} filtre={affiche.filtre} vide={s.aucuneAttaque} onAjouterReco={setCombatAjout} onOuvrir={setCombatOuvert}
               action={
                 // ⚠️ Toujours affiché : sur « Tous les sièges », désactivé avec sa raison —
                 // un compte rendu parle d'un siège.
@@ -497,6 +501,18 @@ function RelevesAvecDiscord({
           libelleSiege={libelleSiege}
           discord={discord}
           onClose={() => setCompteRenduOuvert(false)}
+        />
+      )}
+      {combatOuvert && maGuilde !== null && (
+        <FenetreFaceAFace
+          combat={combatOuvert.combat}
+          siege={combatOuvert.siege}
+          sieges={releves.sieges}
+          maGuilde={maGuilde}
+          guildes={guildesConnues}
+          parCom2us={parCom2us}
+          libelleSiege={libelleSiege}
+          onClose={() => setCombatOuvert(null)}
         />
       )}
       {combatAjout && (
@@ -655,6 +671,7 @@ function Combats({
   filtre,
   vide,
   onAjouterReco,
+  onOuvrir,
   avecAttaquant = false,
   action,
 }: {
@@ -671,6 +688,8 @@ function Combats({
   filtre: FiltreSiege;
   vide: string;
   onAjouterReco: (ajout: OffenseAAjouter) => void;
+  // Un combat cliqué ouvre son face-à-face (SiegeFaceAFace.tsx).
+  onOuvrir: (ouvert: CombatOuvert) => void;
   avecAttaquant?: boolean;
 }) {
   const textes = useTraduction();
@@ -706,7 +725,7 @@ function Combats({
                 )}
                 <div className={`grid gap-2 ${COLONNES.grande}`}>
                   {attaques.map((x) => (
-                    <CarteCombat key={`${x.t}-${x.attaquant}-${x.defenseur}`} combat={x} siege={g.siege} guildes={guildes} parCom2us={parCom2us} avecAttaquant={avecAttaquant} onAjouterReco={onAjouterReco} />
+                    <CarteCombat key={`${x.t}-${x.attaquant}-${x.defenseur}`} combat={x} siege={g.siege} guildes={guildes} parCom2us={parCom2us} avecAttaquant={avecAttaquant} onAjouterReco={onAjouterReco} onOuvrir={onOuvrir} />
                   ))}
                 </div>
               </div>

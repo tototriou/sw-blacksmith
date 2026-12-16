@@ -97,6 +97,18 @@ export async function testDiscordCompteRenduRoutes() {
     'tout salon de texte où le membre et le bot écrivent, dans l’ordre du serveur — ni un salon caché, ni un salon vocal');
   egal(((await (await r.traiter(await requete('salons-ecriture', undefined, 'L'))).json()) as Serveurs).serveurs, [], 'un membre qui n’écrit nulle part : aucun salon');
 
+  // Les catégories Discord : chaque salon porte le nom et l'identifiant de la sienne, et l'ordre
+  // est celui du serveur — les salons sans catégorie d'abord.
+  const rangee = mondeCompteRendu();
+  rangee.salons.push({ id: '1010', name: 'Guerre de guilde', type: 4, position: 0 });
+  rangee.salons[0].parent_id = '1010';
+  type Ranges = { serveurs: { salons: { id: string; categorie: string | null; categorieId: string | null }[] }[] };
+  const rangeeEcriture = (await (await banc(rangee).traiter(await requete('salons-ecriture'))).json()) as Ranges;
+  egal(rangeeEcriture.serveurs[0]?.salons.map((c) => [c.id, c.categorie, c.categorieId]), [['1002', null, null], ['1001', 'Guerre de guilde', '1010']],
+    'salons où écrire : la catégorie de chacun, ceux sans catégorie d’abord ; la catégorie elle-même n’est pas un salon');
+  const rangeeSources = (await (await banc(rangee).traiter(await requete('sources'))).json()) as Ranges;
+  egal(rangeeSources.serveurs[0]?.salons.map((c) => [c.id, c.categorie, c.categorieId]), [['1001', 'Guerre de guilde', '1010']], 'salons de recommandations : la catégorie aussi');
+
   const corps = { salon: '1002', compteRendu: cr([attaque('Belle victoire'), attaque('', false, [11, null, 99])]) };
   const rep = await r.traiter(await requete('compte-rendu', corps));
   const publie = (await rep.json()) as { messages: string[]; lien: string; salon: string };

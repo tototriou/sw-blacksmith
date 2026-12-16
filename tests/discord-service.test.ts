@@ -239,8 +239,8 @@ export async function testDiscordRouteurSources() {
   const rep = await r.traiter(requete('sources', { cookie: await cookieSession() }));
   const corps = await rep.json() as { serveurs: { id: string; botAdmin: boolean; salons: { id: string; nom: string; ecrire: boolean }[] }[] };
   egal(corps.serveurs.map((s) => s.id), [S], 'seuls les serveurs communs au membre et au bot');
-  egal(corps.serveurs[0].salons, [{ id: '1001', nom: 'blacksmith-reco-siege', ecrire: true }],
-    'seuls les salons blacksmith-reco… que le bot et le membre voient, avec le droit d\'écrire');
+  egal(corps.serveurs[0].salons, [{ id: '1001', nom: 'blacksmith-reco-siege', categorie: null, categorieId: null, ecrire: true }],
+    'seuls les salons blacksmith-reco… que le bot et le membre voient, avec le droit d\'écrire (et leur catégorie : ici aucune)');
   egal(corps.serveurs[0].botAdmin, false, 'bot sans droit administrateur');
   const r2 = banc({ ...monde(), roles: [{ id: S, permissions: LIRE }, { id: 'officier', permissions: bits(ADMINISTRATEUR) }] });
   const admin = await (await r2.traiter(requete('sources', { cookie: await cookieSession() }))).json() as typeof corps;

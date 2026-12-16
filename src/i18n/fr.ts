@@ -14,6 +14,7 @@
 
 import { jeuFr } from './jeu/fr';
 import type { Langue } from './langue';
+import type { CleProportion } from '../lib/indexCompetences';
 
 // « A », « A et B », « A, B et C ».
 const listeFr = (x: readonly string[]) => (x.length > 1 ? `${x.slice(0, -1).join(', ')} et ${x[x.length - 1]}` : x[0] ?? '');
@@ -271,6 +272,46 @@ export const fr = {
     toutSupprimer: 'Tout supprimer',
     toutSupprimerAide:
       'Efface la prépa RTA, les équipes de siège, les recommandations, les monstres perso et le compte importé',
+    // La page rangée en sections (`#/parametres/<section>`).
+    sectionsAria: 'Sections des paramètres',
+    sections: { general: 'Général', donnees: 'Compte et données', discord: 'Discord' },
+    // Au téléphone, la ligne de chaque section dans la liste, sous son nom.
+    resumeGeneral: 'Langue, thème, score, overcap',
+    donneesGardees: 'données gardées',
+    donneesNonGardees: 'données non gardées',
+    blocApparence: 'Apparence',
+    blocCalculs: 'Calculs et affichage',
+    discord: {
+      blocCompte: 'Compte Discord',
+      connecteComme: (nom: string) => `Connecté en tant que ${nom}`,
+      horsConnexion: 'Connecte-toi pour voir les salons de tes serveurs où le bot est présent.',
+      lecture: 'Lecture des salons…',
+      echec: 'Discord ne répond pas : réessaie dans un instant.',
+      actualiser: 'Actualiser',
+      blocSalons: 'Salons',
+      salonsAide:
+        'Les favoris passent en tête et sont choisis d’office quand tu publies une recommandation, un compte rendu ou un siège. Les salons masqués ne sont plus proposés, mais restent lus.',
+      recherche: 'Chercher un salon ou un serveur',
+      filtres: { tous: 'Tous', favoris: 'Favoris', masques: 'Masqués' },
+      aucun: 'Aucun salon ne correspond.',
+      aucunServeur: 'Aucun serveur commun avec le bot. Installe-le depuis la page Bot Discord.',
+      usages: { recos: 'Recommandations', sieges: 'Sièges' },
+      lectureSeule: 'Lecture seule',
+      masque: 'Masqué',
+      favori: (salon: string) => `Mettre #${salon} en favori`,
+      retirerFavori: (salon: string) => `Retirer #${salon} des favoris`,
+      masquer: (salon: string) => `Masquer #${salon} des listes de publication`,
+      afficher: (salon: string) => `Réafficher #${salon}`,
+      proposerServeur: (serveur: string) => `Proposer les salons de ${serveur} quand tu publies`,
+      serveurMasque: 'Serveur masqué : aucun de ses salons n’est proposé.',
+      nSalons: (n: number) => `${n} salon${n > 1 ? 's' : ''}`,
+      masquee: 'Masquée',
+      masquerCategorie: (categorie: string) => `Masquer la catégorie ${categorie} des listes de publication`,
+      afficherCategorie: (categorie: string) => `Réafficher la catégorie ${categorie}`,
+      toutReafficher: 'Tout réafficher',
+      resume: (favoris: number, masques: number) =>
+        `${favoris} favori${favoris > 1 ? 's' : ''} · ${masques} masqué${masques > 1 ? 's' : ''}`,
+    },
   },
 
   // La date de l'export chargé, sous « Garder mes données ».
@@ -407,6 +448,62 @@ export const fr = {
     triEtoilesDesc: 'Étoiles ↓ puis nom',
     triEtoilesAsc: 'Étoiles ↑ puis nom',
     triNom: 'Nom (A→Z)',
+    // Le panneau des filtres avancés (`FiltresAvances.tsx`).
+    avances: {
+      bouton: 'Paramètres avancés',
+      boutonActifs: (n: number) => `Paramètres avancés (${n})`,
+      lead: 'Lead',
+      leadStat: 'Stat',
+      leadZone: 'Zone',
+      stats: 'Stats de base',
+      borneMin: (stat: string) => `${stat} minimum`,
+      borneMax: (stat: string) => `${stat} maximum`,
+      min: 'min',
+      max: 'max',
+      effets: 'Effets des compétences',
+      logiqueEt: 'Tous',
+      logiqueOu: 'Au moins un',
+      logiqueEtAide: 'Le monstre porte tous les effets choisis',
+      logiqueOuAide: 'Le monstre porte au moins un des effets choisis',
+      bonus: 'Effets bénéfiques',
+      malus: 'Effets néfastes',
+      autres: 'Autres effets',
+      details: 'Détails des compétences',
+      proportionnels: 'Dégâts proportionnels',
+      // Ce à quoi les dégâts sont proportionnels : `PROPORTION_DU_JETON`.
+      proportions: {
+        atk: 'ATQ',
+        def: 'DEF',
+        spd: 'VIT',
+        pvMax: 'PV max (soi-même)',
+        pvActuels: 'PV actuels (soi-même)',
+        pvRestantsPct: '% de PV restants (soi-même)',
+        pvPerdus: 'PV perdus (soi-même)',
+        niveau: 'Niveau (soi-même)',
+        pvMaxCible: 'PV max (cible)',
+        pvRestantsPctCible: '% de PV restants (cible)',
+        spdCible: 'VIT (cible)',
+        spdRelative: 'VIT comparée à la cible',
+        ennemisEnVie: 'Ennemis en vie',
+        alliesEnVie: 'Alliés en vie',
+        alliesSurvivants: 'Alliés survivants',
+        reserveSacrifice: 'Sacrifices accumulés',
+        partageVie: 'PV partagés',
+      } satisfies Record<CleProportion, string>,
+      zone: 'Attaque de zone',
+      passif: 'Compétence passive',
+      surCritique: 'Effet sur coup critique',
+      reinitialiser: 'Réinitialiser',
+      chargement: 'Chargement des compétences…',
+      indisponible: 'Les compétences n’ont pas pu être chargées : leurs filtres sont indisponibles.',
+    },
+  },
+
+  // Les sections de la box (Mon compte), par rareté
+  // naturelle : `monsterSections.ts`.
+  grilleMonstres: {
+    nat: (n: number) => `Nat ${n}★`,
+    reste: 'Le reste',
   },
 
   // La fiche d'un monstre (bestiaire, box, recherche de la palette).
@@ -716,7 +813,7 @@ export const fr = {
       {
         titre: 'Lier l’application au plugin SWEX',
         texte:
-          "Dans l'application de bureau : Paramètres › Application › Dossier SW Exporter › « Choisir… », puis sélectionne le dossier « Summoners War Exporter Files » lui-même, pas son sous-dossier « plugins ». L'application lit alors ce que le plugin y enregistre.",
+          "Dans l'application de bureau : Paramètres › Général › Dossier SW Exporter › « Choisir… », puis sélectionne le dossier « Summoners War Exporter Files » lui-même, pas son sous-dossier « plugins ». L'application lit alors ce que le plugin y enregistre.",
       },
       {
         titre: 'Choisis ton invocateur',
@@ -758,7 +855,7 @@ export const fr = {
     notifPluginAncien: 'Nouvelle version du plugin SW Blacksmith Live disponible',
     notifPluginAction: 'Mettre à jour',
     sansDossier:
-      "Le plugin et le direct ne marchent qu'une fois le dossier SW Exporter et ton invocateur choisis : Paramètres › Application › Dossier SW Exporter (étapes 6 et 7 ci-dessous).",
+      "Le plugin et le direct ne marchent qu'une fois le dossier SW Exporter et ton invocateur choisis : Paramètres › Général › Dossier SW Exporter (étapes 6 et 7 ci-dessous).",
     telechargerDernier: 'Télécharger la dernière version',
     session: (heure: string) => `Session en direct · dernière action à ${heure}`,
     sansSession: 'Aucune session en direct : connecte-toi au jeu, SW Exporter ouvert avec le plugin.',
@@ -1187,6 +1284,28 @@ export const fr = {
     defensesTenues: (tenus: number, n: number) => `En défense : ${tenus} ${tenus > 1 ? 'gagnés' : 'gagné'} sur ${n > 1 ? `${n} combats` : `${n} combat`}`,
     wrValeur: (pourcent: string) => `WR ${pourcent} %`,
     defensesDepuisCombats: 'D’après les combats du siège : chaque équipe en défense, ses combats gagnés sur les combats subis. Monstres connus si le journal du combat a été ouvert en jeu.',
+    // Un combat cliqué : la même offense contre la même défense (SiegeFaceAFace.tsx).
+    faceAFace: {
+      ouvrir: 'Voir cette offense contre cette défense',
+      inconnu: 'Une équipe de ce combat n’a pas été vue en jeu : rien à comparer.',
+      titre: 'Offense contre défense',
+      ongletsAria: 'Ce que la fenêtre compare',
+      onglets: { duel: 'Offense et défense', offense: 'Cette offense', defense: 'Cette défense' },
+      aides: {
+        duel: 'Les attaques de la guilde avec ces trois monstres contre ces trois-là, dans n’importe quel ordre, quel que soit le défenseur.',
+        offense: 'Les attaques de la guilde avec ces trois monstres, dans n’importe quel ordre, contre n’importe quelle défense.',
+        defense: 'Les attaques de la guilde contre ces trois monstres, dans n’importe quel ordre, avec n’importe quelle offense.',
+      },
+      nImporteLaquelle: 'N’importe quelle équipe',
+      touteLaGuilde: 'Toute la guilde',
+      sesCombats: 'Ses combats seulement',
+      attaquantInconnu: 'L’attaquant de ce combat n’est pas connu : ses combats ne se distinguent pas des autres.',
+      portee: { siege: 'Ce siège', tous: 'Tous les sièges' },
+      unSeulSiege: 'Un seul siège relevé',
+      guilde: 'La guilde',
+      wr: 'WR',
+      combats: (n: number) => `Les combats (${n})`,
+    },
     // Un combat gagné, ajouté à une recommandation (AjoutOffenseReco.tsx).
     ajoutReco: {
       bouton: 'Ajouter à une recommandation',
@@ -1403,8 +1522,8 @@ export const fr = {
     effacerFiltresAide: 'Revenir à tous les éléments et toutes les étoiles, sans Doublons ni 2A',
     effacerFiltres: 'Effacer les filtres',
     triSortie: 'Sortie',
-    triSortieAide: 'Par élément, puis les 2A d’abord et les familles par date de sortie',
-    triAlphaAide: 'Par élément, puis par nom',
+    triSortieAide: 'Dans chaque section, par élément, puis les 2A d’abord et les familles par date de sortie',
+    triAlphaAide: 'Dans chaque section, par élément, puis par nom',
     rechercher: 'Rechercher un monstre…',
     filtrer: 'Filtrer ma box',
     aucun: 'Aucun monstre ne correspond aux filtres.',
@@ -1576,7 +1695,7 @@ export const fr = {
     historiqueAucuneDate: 'Aucune date',
     historiqueChargement: "Lecture de l'historique…",
     historiqueIndisponible:
-      "Aucun historique : choisis l'invocateur à suivre dans Paramètres › Application, sous « Dossier SW Exporter », avec le plugin SW Blacksmith Live installé.",
+      "Aucun historique : choisis l'invocateur à suivre dans Paramètres › Général, sous « Dossier SW Exporter », avec le plugin SW Blacksmith Live installé.",
     historiqueVide: "L'historique commence à ta prochaine connexion au jeu avec le plugin SW Blacksmith Live.",
     historiqueAide1: 'Un état par connexion au jeu, tiré de l’archive du plugin SW Blacksmith Live.',
     historiqueAideGras: "Efficience et score sont recalculés avec la formule d'aujourd'hui",
@@ -2030,7 +2149,7 @@ export const fr = {
       lectureSeule: 'Ce disque est en lecture seule.',
       autre: (code: string | null) => `L’écriture a échoué${code ? ` (${code})` : ''}.`,
       dossier: (raison: string) =>
-        `Le dossier SW Blacksmith ne peut pas recevoir la session : ${raison}. Choisis-en un autre dans Paramètres › « Dossier SW Blacksmith ».`,
+        `Le dossier SW Blacksmith ne peut pas recevoir la session : ${raison}. Choisis-en un autre dans Paramètres › Compte et données › « Dossier SW Blacksmith ».`,
       raisonDisquePlein: 'le disque est plein',
       raisonLectureSeule: 'ce disque est en lecture seule',
       raisonRefus: 'il refuse l’écriture',
@@ -3875,6 +3994,16 @@ export const fr = {
       },
       simulationCouleur:
         'Dans le détail d’une rune des résultats, ce qui a été simulé est en violet. Le réglage vaut pour la prochaine recherche : les résultats affichés ne changent pas.',
+      // « Broken » : le terme de la communauté, déjà celui des builds rapides.
+      sansBroken: 'Interdire les broken sets',
+      sansBrokenAide: {
+        debut: 'Activé, chacune des six runes appartient à un ',
+        complet: 'set complet',
+        fin: ' : aucune rune isolée ne complète le build.',
+        exemples:
+          'Rapide + Volonté est autorisé, Rapide avec deux runes isolées ne l’est pas. Volonté + Protection + Vengeance est autorisé, Volonté + Protection avec deux runes isolées ne l’est pas. Quatre Volonté comptent pour deux sets complets.',
+        intangible: 'Une rune Intangible est acceptée quand elle complète un set. La recherche peut être un peu plus lente avec ce réglage.',
+      },
       diagnostic: 'Diagnostic approfondi sur 0 résultat',
       diagnosticAide:
         'Après une recherche à 0 résultat, identifie quelle condition posée libère le plus de candidats si on la retire — ',
@@ -4627,6 +4756,9 @@ export const fr = {
       cible: 'Cible',
       touteEquipe: 'Toute ton équipe',
       toutEnFace: 'Tout en face',
+      // Les mêmes lignes dans la colonne étroite du format mobile, sous l'icône du camp.
+      equipeCourt: 'Équipe',
+      enFaceCourt: 'En face',
       buffClic: (cible: string) => `${cible} — buff +30 %`,
       valeur: (cible: string) => `${cible} — valeur`,
     },

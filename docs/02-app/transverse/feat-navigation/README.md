@@ -46,6 +46,7 @@ Fichiers : [Sidebar.tsx](src/components/Sidebar.tsx),
 | [barre-onglets.md](barre-onglets.md) | La barre d'onglets en bas de l'écran au téléphone. |
 | [accent-animation-focus.md](accent-animation-focus.md) | L'accent contextuel (`--ctx`) qui prend la couleur de l'élément du monstre consulté, l'animation, un seul contour au focus. |
 | [compte-et-parametres.md](compte-et-parametres.md) | La carte du compte chargé en tête de la barre, et la page Paramètres (`#/parametres`). |
+| [parametres-discord.md](parametres-discord.md) | Paramètres › Discord : le compte, les salons par serveur et par catégorie, favoris et masqués. |
 | [largeur-du-contenu.md](largeur-du-contenu.md) | La largeur du contenu, sans plafond à 1180 px. |
 | [panneau-actions-mobile.md](panneau-actions-mobile.md) | Le bouton « Options » et le panneau d'actions qui monte au téléphone. |
 | [densite-au-doigt.md](densite-au-doigt.md) | Les deux paliers de la règle tactile. |

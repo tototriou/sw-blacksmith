@@ -128,8 +128,8 @@ change pas. Ce qui en dépend aujourd'hui :
 | Sur le site | Dans l'app |
 |-------------|-----------|
 | Page « Télécharger », son entrée sous Ressources, le bouton et la carte de l'accueil ([telecharger/](../telecharger/)) | absents ; `#/telecharger` mène à l'accueil |
-| — | bloc « Application » des Réglages : version, mise à jour, dossier SW Exporter |
-| — | ligne « Dossier SW Blacksmith » du bloc « Mes données » ([transverse/](../transverse/) (sauvegarde de session)) |
+| — | bloc « Application » des Réglages, en fin de Paramètres › Général : version, mise à jour, dossier SW Exporter |
+| — | ligne « Dossier SW Blacksmith » du bloc « Mes données », Paramètres › Compte et données ([transverse/](../transverse/) (sauvegarde de session)) |
 | « Se déconnecter », barre du haut (ordinateur) | absent : sans compte ni ordinateur partagé, il n'a pas de sens ; « Sauvegarder sous… » à sa place, « Tout supprimer » (Paramètres) reste le moyen de tout effacer |
 | — | la sauvegarde de session : « Sauvegarder » (barre du haut aux deux formats, ligne « Session » des Paramètres, palette, Ctrl+S) réécrit la session en cours ; « Sauvegarder sous… » dans la barre du haut et la palette ([transverse/](../transverse/) (sauvegarde de session)) |
 | Textes qui parlent du navigateur (« dans ton navigateur », « en fermant l'onglet », « ta prochaine visite », thème « Auto », « un autre navigateur ») | leur variante : « sur ta machine », « en fermant l'application »… (`selonSupport(site, app)`) |
@@ -480,8 +480,11 @@ notification), `BlocApplication` (Réglages).
 ## Le bloc « Application » des Réglages
 
 `src/components/BlocApplication.tsx`, en dernier dans la liste des
-réglages (`SettingsList` : menu ⚙ et page Paramètres), **dans l'app
-seulement** (`estBureau()`) : sur le site, le bloc n'existe pas. Chaque
+réglages (`SettingsList`) : en fin du menu ⚙, et en fin de la section
+**Général** de la page Paramètres (`#/parametres/general`) — deux lignes ne
+valent pas une section à elles seules ; l'ancienne adresse
+`#/parametres/application` mène à Général. **Dans l'app seulement**
+(`estBureau()`) : sur le site, le bloc n'existe pas. Chaque
 rangée a toujours une ligne de texte dessous (hauteur constante), et ses
 boutons restent affichés, désactivés quand il n'y a rien à faire.
 

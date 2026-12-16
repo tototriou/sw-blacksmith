@@ -17,16 +17,11 @@
 // par la MÊME fonction des deux côtés — une dominance qui retire une rune
 // Fight utile fait baisser le meilleur score, c'est tout ce qu'on mesure.
 //
-// ⚠️ **Limite assumée : cet oracle NE NOTE PAS** (
-// il compare un maximum PAR CRITÈRE, sans sort, sans artéfact
-// ni relique : il est aveugle à l'effet unique de la relique et aux lignes
-// d'artéfact 218–221. Mesuré : `statsDeLEffetUnique` ou `statsLuesParLesLignes`
-// vidé, il reste entièrement vert. Ces deux protections de la dominance sont
-// portées par l'oracle NOTÉ de `rune-optim-dominance-relique.test.ts` (note
-// de production, paire fixe tirée, différentiel ciblé) et par
-// `rune-optim-dominance-lignes.test.ts`. Ne pas étendre `criteresUtiles`
-// aux stats de l'effet unique ou des lignes : il recopierait la règle de
-// `contexteDominance` qu'il contrôle, au lieu de la juger.
+// ⚠️ **Limite assumée : cet oracle NE NOTE PAS** : il compare un maximum PAR
+// CRITÈRE, sans sort, sans artéfact ni relique. La note de production
+// (effet unique de la relique, lignes d'artéfact 218–221) est portée par
+// l'oracle NOTÉ de `rune-optim-dominance-relique.test.ts` et par
+// `rune-optim-dominance-lignes.test.ts`.
 
 import { egal, ok, titre } from './outils';
 import { activeSets, runeEfficiency } from '../src/lib/effects';
@@ -634,8 +629,9 @@ export function testRuneOptimAurasCoupesDifferentiel() {
 }
 
 /* --------------------------------------------------------------------------
- * Dominance : deux sets DIFFÉRENTS ne sont plus interchangeables, même hors
- * combo — aura (conditions ou score), bonus de fiche, ou joker.
+ * Dominance : deux sets DIFFÉRENTS ne se comparent que s'ils ne peuvent
+ * jamais se former. Un set formable reste, que son effet serve la recherche
+ * (aura, bonus de fiche) ou non (Revenge, Will), joker compris.
  * ----------------------------------------------------------------------- */
 
 export function testRuneOptimAurasCoupesDominance() {
@@ -679,68 +675,69 @@ export function testRuneOptimAurasCoupesDominance() {
   verifier(fightJoker, lancer(fightJoker), true);
 
   // Le même Fight sous PV effectifs : l'ATQ n'est ni condition ni objectif,
-  // la dominance générique s'applique. Energy (PV) y reste protégée.
+  // mais Fight peut se former (emplacements 5 et 6) : il reste, comme Energy.
   const ehp: Cas = {
-    nom: 'Dominance PV effectifs : Fight inutile retiré, Energy protégée',
+    nom: 'Dominance PV effectifs : Fight et Energy formables gardés',
     pool: [...QUATRE_VIOLENT, r(15, 5, 'fight', [[3, 5]]), r(25, 5, 'will', [[3, 6]]), r(35, 5, 'energy', [[3, 5]]), r(16, 6, 'energy', [[1, 100]]), r(26, 6, 'fight', [[1, 100]])],
     sets: ['violent'], compter: true, objective: 'ehp', objectiveStats: ['hp', 'def'],
   };
   const vEhp = lancer(ehp);
   verifier(ehp, vEhp, false);
-  egal([[...vEhp.trouves].some((c) => c.split(',')[4] === '15'), vEhp.trouves.has('1,2,3,4,35,16'), vEhp.motifs.get(DOMINANCE)], [false, true, 2],
-    'PV effectifs : le Fight dominé est retiré (2 builds, par la dominance), l\'Energy dominée reste et porte le meilleur PV');
+  egal([[...vEhp.trouves].some((c) => c.split(',')[4] === '15'), vEhp.trouves.has('1,2,3,4,35,16'), vEhp.motifs.get(DOMINANCE)], [true, true, undefined],
+    'PV effectifs : le Fight dominé reste (formable, aucun build retiré par la dominance), l\'Energy dominée reste et porte le meilleur PV');
 
-  // Ton exemple : « Dégâts réels » avec minimums ATQ, Taux Crit, Dgts Crit.
-  // Will domine un Focus et une Blade de l'emplacement 5 : la PRE du Focus
-  // ne sert à rien (retiré), le CR de la Blade si (gardée).
+  // « Dégâts réels » avec minimums ATQ, Taux Crit, Dgts Crit. Will domine un
+  // Focus et une Blade de l'emplacement 5 : la PRE du Focus ne sert pas la
+  // recherche, le CR de la Blade si ; formables tous deux, ils restent.
   const focus: Cas = {
-    nom: 'Dominance dégâts réels : Focus inutile retiré, Blade protégée',
+    nom: 'Dominance dégâts réels : Focus et Blade formables gardés',
     pool: [...QUATRE_VIOLENT, r(15, 5, 'focus', [[3, 5]]), r(25, 5, 'will', [[3, 6]]), r(35, 5, 'blade', [[3, 5]]), r(16, 6, 'blade', [[1, 100]]), r(26, 6, 'focus', [[1, 100]])],
     sets: ['violent'], compter: true, minStats: { atk: 700, cr: 15, cd: 50 }, objective: 'degats_reels', objectiveStats: ['atk', 'cd'],
   };
   const vF = lancer(focus);
   verifier(focus, vF, false);
-  egal([[...vF.trouves].some((c) => c.split(',')[4] === '15'), vF.trouves.has('1,2,3,4,35,16'), vF.motifs.get(DOMINANCE)], [false, true, 2],
-    'dégâts réels : le Focus dominé est retiré (2 builds, par la dominance), la Blade dominée reste et porte CR 27');
+  egal([[...vF.trouves].some((c) => c.split(',')[4] === '15'), vF.trouves.has('1,2,3,4,35,16'), vF.motifs.get(DOMINANCE)], [true, true, undefined],
+    'dégâts réels : le Focus dominé reste (formable, aucun build retiré par la dominance), la Blade dominée reste et porte CR 27');
 
-  // Sans aucune condition CR, la Blade n'est PAS protégée en « Dégâts réels »
-  // (règle : le Taux Crit ne compte que sous un minimum de Taux Crit,
-  // jamais par l'objectif). Will la domine : elle part.
+  // Sans aucune condition CR, le Taux Crit ne sert pas la recherche en
+  // « Dégâts réels » : la Blade, formable, reste pourtant face au Will.
   const bladeObjectif: Cas = {
-    nom: 'Dominance Blade non protégée en dégâts réels sans condition CR',
+    nom: 'Dominance Blade formable gardée en dégâts réels sans condition CR',
     pool: [...QUATRE_VIOLENT, r(15, 5, 'blade', [[3, 5]]), r(25, 5, 'will', [[3, 6]]), r(16, 6, 'blade', [[1, 100]])],
     sets: ['violent'], compter: true, objective: 'degats_reels', objectiveStats: ['atk', 'cd'],
   };
   const vBO = lancer(bladeObjectif);
   verifier(bladeObjectif, vBO, false);
-  egal([[...vBO.trouves], vBO.motifs.get(DOMINANCE)], [['1,2,3,4,25,16'], 1], 'dégâts réels sans minimum CR : la Blade dominée est retirée par la dominance');
+  egal([[...vBO.trouves].sort(), vBO.motifs.get(DOMINANCE)], [['1,2,3,4,15,16', '1,2,3,4,25,16'], undefined], 'dégâts réels sans minimum CR : la Blade dominée reste, aucun build retiré par la dominance');
 
-  // « Efficience » maximise toutes les stats : un set à bonus qui peut se
-  // former reste (Endure, deux emplacements), un set sans effet part
-  // (Revenge), comme une Blade seule sur son emplacement, qui ne se formera
-  // jamais sans Intangible.
+  // Sans Intangible, une Revenge et une Blade seules sur l'emplacement 5 ne se
+  // formeront jamais : elles se comparent entre elles, et la Blade, aux mêmes
+  // stats et d'identifiant plus grand, part. Le Will qui domine la Revenge
+  // peut se former (emplacements 5 et 6) : il ne la remplace pas. Endure,
+  // formable, reste avec son meilleur RES.
   const efficience: Cas = {
-    nom: 'Dominance efficience : Revenge et Blade isolée retirées, Endure formable gardée',
+    nom: 'Dominance efficience : Blade isolée retirée face à la Revenge isolée, Revenge et Endure gardées',
     pool: [R(1, 1), R(2, 2), R(3, 3), R(4, 4), r(15, 5, 'revenge', [[3, 5]]), r(25, 5, 'will', [[3, 6]]), r(35, 5, 'endure', [[3, 5]]), r(45, 5, 'blade', [[3, 5]]), r(16, 6, 'endure', [[1, 100]]), r(26, 6, 'will', [[5, 10]])],
     sets: ['rage'], compter: true, objective: 'efficience',
   };
   const vEf = lancer(efficience);
   verifier(efficience, vEf, false);
   const emplacement5 = [...vEf.trouves].map((c) => c.split(',')[4]);
-  egal([emplacement5.includes('15'), emplacement5.includes('45'), vEf.trouves.has('1,2,3,4,35,16'), vEf.motifs.get(DOMINANCE)], [false, false, true, 4],
-    'efficience : Revenge et Blade isolée retirées (4 builds, par la dominance), Endure gardée avec son meilleur RES');
+  egal([emplacement5.includes('15'), emplacement5.includes('45'), vEf.trouves.has('1,2,3,4,35,16'), vEf.motifs.get(DOMINANCE)], [true, false, true, 2],
+    'efficience : la Revenge reste face au Will formable, la Blade isolée tombe face à la Revenge isolée (2 builds, par la dominance), Endure gardée avec son meilleur RES');
 
-  // Intangible présente : deux sets sans effet qui ne peuvent jamais être
-  // complets (une seule rune chacun) restent comparables — le joker n'en
-  // dépend pas.
+  // Intangible présente : une Revenge seule sur son emplacement se complète
+  // par le joker (Rage + Revenge + Intangible), comme le Shield. Formables,
+  // ils ne se comparent plus.
   const jokerIsoles: Cas = {
-    nom: 'Dominance Shield > Revenge, sets isolés malgré l\'Intangible',
+    nom: 'Dominance Shield > Revenge refusée, sets à une rune complétés par l\'Intangible',
     pool: [R(1, 1), R(2, 2), R(3, 3), R(4, 4), r(15, 5, 'revenge', [[3, 5]]), r(25, 5, 'shield', [[3, 6]]), r(16, 6, 'will', [[1, 100]]), r(26, 6, 'intangible', [[5, 10]])],
     sets: ['rage'], compter: true, objective: 'efficience',
   };
   const vJI = lancer(jokerIsoles);
   verifier(jokerIsoles, vJI, false);
-  egal([[...vJI.trouves].sort(), vJI.motifs.get(DOMINANCE)], [['1,2,3,4,25,16', '1,2,3,4,25,26'], 2], 'sets isolés : la Revenge dominée est retirée malgré l\'Intangible');
+  egal([[...vJI.trouves].sort(), vJI.motifs.get(DOMINANCE)], [['1,2,3,4,15,16', '1,2,3,4,15,26', '1,2,3,4,25,16', '1,2,3,4,25,26'], undefined],
+    'sets à une rune et Intangible : la Revenge dominée reste, Rage + Revenge + Intangible compris');
 
   // Accuracy : utile seulement si une condition PRE la lit, toggle actif.
   const accUtile: Cas = {
@@ -752,23 +749,23 @@ export function testRuneOptimAurasCoupesDominance() {
   verifier(accUtile, vAU, true);
   cibleCollectee(accUtile, vAU, '1,2,3,4,15,16');
   const accInutile: Cas = {
-    nom: 'Dominance Accuracy non utile (PV effectifs, toggle éteint)',
+    nom: 'Dominance Accuracy formable gardée sans être utile (PV effectifs, toggle éteint)',
     pool: [...QUATRE_VIOLENT, r(15, 5, 'accuracy', [[3, 5]]), r(25, 5, 'will', [[3, 6]]), r(16, 6, 'accuracy', [[1, 100]])],
     sets: ['violent'], compter: false, objective: 'ehp', objectiveStats: ['hp', 'def'],
   };
   const vAI = lancer(accInutile);
   verifier(accInutile, vAI, false);
-  egal([[...vAI.trouves], vAI.motifs.get(DOMINANCE)], [['1,2,3,4,25,16'], 1], 'Accuracy non utile : la rune dominée est retirée par la dominance, l\'efficience reste optimale');
-  // Toggle éteint, même avec une condition PRE : l'aura n'y compte pas, elle
-  // n'est pas utile ; la PRE des runes (5) tient seule le minimum.
+  egal([[...vAI.trouves].sort(), vAI.motifs.get(DOMINANCE)], [['1,2,3,4,15,16', '1,2,3,4,25,16'], undefined], 'Accuracy non utile : la rune dominée reste, formable');
+  // Toggle éteint, même avec une condition PRE : l'aura n'y compte pas ; la
+  // PRE des runes (5) tient seule le minimum. Formable, l'Accuracy reste.
   const accEteintCondition: Cas = {
-    nom: 'Dominance Accuracy non utile (min PRE 5, toggle éteint, PV effectifs)',
+    nom: 'Dominance Accuracy formable gardée (min PRE 5, toggle éteint, PV effectifs)',
     pool: [...QUATRE_VIOLENT, r(15, 5, 'accuracy', [[12, 5], [3, 5]]), r(25, 5, 'will', [[12, 5], [3, 6]]), r(16, 6, 'accuracy', [[1, 100]])],
     sets: ['violent'], compter: false, minStats: { acc: 5 }, objective: 'ehp', objectiveStats: ['hp', 'def'],
   };
   const vAEC = lancer(accEteintCondition);
   verifier(accEteintCondition, vAEC, false);
-  egal([[...vAEC.trouves], vAEC.motifs.get(DOMINANCE)], [['1,2,3,4,25,16'], 1], 'Accuracy toggle éteint : la rune dominée est retirée malgré la condition PRE, qui tient sans aura');
+  egal([[...vAEC.trouves].sort(), vAEC.motifs.get(DOMINANCE)], [['1,2,3,4,15,16', '1,2,3,4,25,16'], undefined], 'Accuracy toggle éteint : la rune dominée reste, formable');
 
   // Deux runes du MÊME set d'aura restent comparables : la moins bonne part.
   const memeSet: Cas = {
@@ -803,13 +800,13 @@ export function testRuneOptimAurasCoupesDominance() {
   verifier(joker, vJ, true);
   cibleCollectee(joker, vJ, '1,2,3,14,15,16');
 
-  // La dominance GÉNÉRIQUE reste là où elle est sûre. Rage seul demandé,
-  // aucune Intangible : Violent (4 pièces, jamais complet sur 2 emplacements
-  // libres) domine le Will de l'emplacement 5 (ATQ 6 ≥ 5) — le Will part,
-  // sans perte d'optimum.
+  // La dominance GÉNÉRIQUE reste entre sets jamais formables. Rage seul
+  // demandé, aucune Intangible : Violent (4 pièces pour 2 emplacements
+  // libres) domine le Will, seul sur l'emplacement 5 (ATQ 6 ≥ 5) — le Will
+  // part, sans perte d'optimum.
   const generique: Cas = {
-    nom: 'Dominance générique Violent > Will (Rage, sans Intangible)',
-    pool: [R(1, 1), R(2, 2), R(3, 3), R(4, 4), r(15, 5, 'will', [[3, 5]]), r(25, 5, 'violent', [[3, 6]]), r(16, 6, 'will', [[1, 100]])],
+    nom: 'Dominance générique Violent > Will isolé (Rage, sans Intangible)',
+    pool: [R(1, 1), R(2, 2), R(3, 3), R(4, 4), r(15, 5, 'will', [[3, 5]]), r(25, 5, 'violent', [[3, 6]]), r(16, 6, 'shield', [[1, 100]])],
     sets: ['rage'], compter: true,
   };
   const vG = lancer(generique);

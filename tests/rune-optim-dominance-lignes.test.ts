@@ -1,10 +1,11 @@
-// La dominance des runes face aux lignes d'artéfact 218–221 (
-// En « Dégâts
+// La dominance des runes face aux lignes d'artéfact 218–221. En « Dégâts
 // réels », ces lignes ajoutent un pourcentage des PV, de l'ATQ, de la DEF ou
 // de la VIT de combat (`ajoutArtefactBrut`, damage.ts). `damageRelevantStats`
-// les exclut volontairement de l'objectif (décision de rétention), et la
-// dominance reprenait ce choix : Energy, Guard, Enhance ou Determination
-// tombaient face à un Will aux mêmes stats, optimum perdu.
+// les exclut volontairement de l'objectif (décision de rétention) : un
+// Energy, un Guard, un Enhance ou un Determination qui les nourrit porte
+// l'optimum sans servir l'objectif. Un set formable n'est jamais remplacé
+// par la rune d'un autre set (`contexteDominance`) : ces cas prouvent, note
+// de production à l'appui, que l'optimum tient.
 //
 // Discipline `algo-verify` : un ORACLE exhaustif, sur le pool AVANT
 // préparation, contre le vrai moteur (`searchBuilds`, bout en bout), classé
@@ -23,7 +24,6 @@
 import { egal, ok, titre } from './outils';
 import { DOMINANCE, HEURISTIQUES, premiereCoupe, setsSatisfaits } from './rune-optim-auras-coupes.test';
 import { activeSets, runeEfficiency } from '../src/lib/effects';
-import type { StatKey } from '../src/lib/effects';
 import { computeStats } from '../src/lib/stats';
 import {
   AUCUNE_AURA_PROPRE,
@@ -47,23 +47,15 @@ import {
   prepareSearch,
   scoreDuCandidat,
   sortCandidates,
-  statsLuesParLesLignes,
   totalPairCount,
 } from '../src/lib/runeBuildOptim';
 import { searchBuilds } from '../src/lib/rechercheRunes';
 import type { BuildCandidate, RealDamageContext, SearchParams, SearchResult } from '../src/lib/runeBuildOptim';
 import { candidatsParSorte, paireRepresentative, type ArtifactSearchParams, type ChoixPrincipale } from '../src/lib/artifactOptim';
 import { artifactPairAllowed } from '../src/lib/artifacts';
-import {
-  AUCUN_ARTEFACT_RESERVE, evaluateursArtefactsFiche, parametresArtefactsFiche, statsLignesArtefactsEquipables,
-} from '../src/lib/artifactFiche';
+import { AUCUN_ARTEFACT_RESERVE, evaluateursArtefactsFiche, parametresArtefactsFiche } from '../src/lib/artifactFiche';
 import { entreeResolutionDuBuild, nouveauxCachesResolution, resoudreEquipementDuBuild } from '../src/lib/relicQueue';
-import { buildOptimizerRecipe, type OptimizerRecipe } from '../src/lib/optimizerRecipe';
-import { prepareOrRefuse } from '../src/workers/prepareForSearch';
 import { drain } from '../scripts/lib/drain';
-import { artefactsDuCli, recipeToSearchParams, resolveStatsLignesArtefacts } from '../scripts/lib/recipeToSearchParams';
-import type { LoadedMonster } from '../scripts/lib/loadMonster';
-import { readFileSync } from 'node:fs';
 import type { ArtifactDetail, ArtifactKind, BaseStats, GearSet, RuneDetail } from '../src/types';
 
 const BASE: BaseStats = { hp: 10000, atk: 660, def: 600, spd: 100, cr: 15, cd: 50, res: 15, acc: 0 };
@@ -268,6 +260,8 @@ function casPorteur(nom: string, set: string, ligne: number, valeur: number, jok
 
 export function testDominanceLignesQuatrePorteurs() {
   titre('Dominance · lignes d’artéfact 218–221 — quatre porteurs, témoin, variante avec Intangible');
+  egal(statsDesLignesBrutes(artifactDamageProfile([art(2, 'element', [101, 1], [[218, 1], [219, 1], [220, 1], [221, 1], [224, 5], [204, 20]])])),
+    ['hp', 'atk', 'def', 'spd'], 'damage.ts : 218→PV, 219→ATQ, 220→DEF, 221→VIT, et rien d’autre (224, 204)');
   for (const p of PORTEURS) {
     const cas = casPorteur(p.nom, p.set, p.ligne, p.valeur);
     egal(parametres(cas).objectiveStats, ['atk', 'cd'], `${cas.nom} : précondition — la stat de la ligne est hors de l’objectif`);
@@ -276,11 +270,11 @@ export function testDominanceLignesQuatrePorteurs() {
       `${cas.nom} : précondition — le porteur bat Violent + Will à l’oracle (${Math.max(...valides.values()).toFixed(4)} contre ${valides.get('1,2,3,4,5,6')?.toFixed(4)})`);
     ok(survivantes.includes(105) && survivantes.includes(106), `${cas.nom} : les runes 105 et 106 passent la dominance (${survivantes.join(',')})`);
   }
-  // Témoin : sans ligne, le porteur ne sert à rien — la dominance peut le
-  // retirer, l'optimum est Violent + Will.
+  // Témoin : sans ligne, le porteur ne sert pas la recherche ; formable, il
+  // passe pourtant la dominance, et l'optimum reste Violent + Will.
   const temoin = casPorteur('Témoin : Energy SANS ligne 218', 'energy', 0, 0);
   const t = verifierPaireFixe(temoin);
-  egal(t.survivantes, [1, 2, 3, 4, 5, 6], `${temoin.nom} : sans ligne, Energy reste interchangeable et tombe (comportement inchangé)`);
+  egal(t.survivantes, [1, 2, 3, 4, 5, 6, 105, 106], `${temoin.nom} : sans ligne, Energy formable passe aussi la dominance`);
   // Variante avec Intangible : la règle du joker protégeait déjà Energy
   // (complet avec ses deux vraies runes) — avant comme après.
   const joker = casPorteur('Variante : Energy + ligne 218, une Intangible dans le pool', 'energy', 218, 1.5, true);
@@ -371,9 +365,7 @@ export function testDominanceLignesLibre() {
   const a = contexteDePaires(cas, INVENTAIRE_LIBRE);
   const representative = paireRepresentative(a);
   egal(representative.map((x) => x.id), [511, 611], `${cas.nom} : précondition — la représentative est A + C, sans la ligne 218`);
-  const champ = statsLignesArtefactsEquipables(a);
-  egal(champ, ['hp'], `${cas.nom} : le producteur rend la stat de la ligne 218 de B (statsLignesArtefactsEquipables)`);
-  const p = parametres({ ...cas, paire: representative }, { statsLignesArtefactsEquipables: champ });
+  const p = parametres({ ...cas, paire: representative });
 
   // L'oracle : chaque build valide, noté sur sa meilleure paire.
   const runeById = new Map(cas.pool.map((r) => [r.id, r]));
@@ -408,134 +400,4 @@ export function testDominanceLignesLibre() {
   egal(meilleurResolu.paire, [512, 611], `${cas.nom} : la résolution retient B, la pièce qui porte la ligne`);
   const survivantes = apresDominance(p);
   ok(survivantes.includes(105) && survivantes.includes(106), `${cas.nom} : les runes Energy passent la dominance (${survivantes.join(',')})`);
-}
-
-/* --------------------------------------------------------------------------
- * Producteurs : l'union, le moteur, l'écran et le CLI
- * ----------------------------------------------------------------------- */
-
-const LUSHEN = 13413;
-const BASE_LUSHEN: BaseStats = { hp: 10000, atk: 1000, def: 500, spd: 100, cr: 15, cd: 50, res: 15, acc: 0 };
-function artLushen(id: number, kind: 'element' | 'archetype', main: [number, number], subs: [number, number][], sorte?: 'fire' | 'defense'): ArtifactDetail {
-  return {
-    id, kind, ...(kind === 'element' ? { element: sorte === 'fire' ? 'fire' as const : 'wind' as const } : { archetype: sorte === 'defense' ? 'defense' as const : 'attack' as const }),
-    level: 15, rarity: 5, main: { code: main[0], value: main[1] }, subs: subs.map(([code, value]) => ({ code, value })),
-  };
-}
-
-function recette(r: Partial<OptimizerRecipe>): OptimizerRecipe {
-  return buildOptimizerRecipe({
-    monsterCom2usId: LUSHEN, monsterName: 'Lushen (test)', requirement: { sets: [], minStats: {} }, objective: 'degats_reels',
-    damageSetup: DEFAULT_DAMAGE_SETUP, metric: 'eff', slotFilterPreset: 'bas', 
-    excludeUsedRunes: false, excludeUsedScope: 'rta', excludedSelectors: [], ignoreArtifacts: false,
-    artifactMainByKind: { element: 'libre', archetype: 'libre' }, relicMainChoice: 'equipped',
-    ...r,
-  });
-}
-
-export function testDominanceLignesProducteurs() {
-  titre('Dominance · lignes d’artéfact 218–221 — producteurs : union, cas mixte, écran et CLI');
-
-  // Le moteur : la paire TOUJOURS, unie au champ ; « Dégâts réels » seulement.
-  const paire219 = [art(1, 'element', [101, 100], [[219, 4]])];
-  egal([...statsLuesParLesLignes('degats_reels', paire219, undefined)], ['atk'], 'moteur : champ absent → les lignes de la paire seules (paire figée)');
-  egal([...statsLuesParLesLignes('degats_reels', paire219, ['hp', 'spd'])].sort(), ['atk', 'hp', 'spd'], 'moteur : champ présent → union avec les lignes de la paire');
-  egal([...statsLuesParLesLignes('degats_reels', [], ['def'])], ['def'], 'moteur : aucune paire → le champ');
-  for (const o of ['ehp', 'efficience', 'vitesse', undefined] as const) {
-    egal([...statsLuesParLesLignes(o, paire219, ['hp'])], [], `moteur : objectif ${o ?? 'absent'} → aucune stat (seul « Dégâts réels » lit ces lignes)`);
-  }
-  egal(statsDesLignesBrutes(artifactDamageProfile([art(2, 'element', [101, 1], [[218, 1], [219, 1], [220, 1], [221, 1], [224, 5], [204, 20]])])),
-    ['hp', 'atk', 'def', 'spd'], 'damage.ts : 218→PV, 219→ATQ, 220→DEF, 221→VIT, et rien d’autre (224, 204)');
-
-  // Le CLI, sur une recette de Lushen (vent / attaque) : pièces portées W1
-  // (219) et W2 ; inventaire X (218), Y (221), X102 (principale DEF), et
-  // deux pièces INÉLIGIBLES (feu, défense) qui portent 220.
-  const W1 = artLushen(801, 'element', [101, 100], [[219, 4]]);
-  const W2 = artLushen(802, 'archetype', [101, 100], []);
-  const X = artLushen(803, 'element', [101, 100], [[218, 1.5]]);
-  const Y = artLushen(804, 'archetype', [101, 100], [[221, 2]]);
-  const Z1 = artLushen(805, 'element', [101, 100], [[220, 4]], 'fire');
-  const Z2 = artLushen(806, 'archetype', [101, 100], [[220, 4]], 'defense');
-  const X102 = artLushen(807, 'element', [102, 100], []);
-  const runes: RuneDetail[] = [1, 2, 3, 4, 5, 6].map((s) => ({ id: 100 + s, slot: s, set: 'violent', rank: 6, rarity: 5, level: 15, main: { code: s % 2 ? 3 : 4, value: s % 2 ? 100 : 20 }, subs: [] }));
-  const loaded: LoadedMonster = {
-    unitId: 1, com2usId: LUSHEN, monsterName: 'Lushen (test)',
-    gear: { base: BASE_LUSHEN, runes, artifacts: [W1, W2], relic: undefined },
-    allRunes: runes, allArtifacts: [W1, W2, X, Y, Z1, Z2, X102], allRelics: [],
-  };
-  const cas: [string, Partial<OptimizerRecipe>, StatKey[]][] = [
-    ['« Libre » des deux côtés', {}, ['hp', 'atk', 'spd']],
-    ['principale imposée ATQ (101) côté attribut, « Libre » de l’autre', { artifactMainByKind: { element: 101, archetype: 'libre' } }, ['hp', 'atk', 'spd']],
-    ['principale imposée DEF (102) côté attribut : X et W1 écartés', { artifactMainByKind: { element: 102, archetype: 'libre' } }, ['spd']],
-    ['cas mixte : attribut figé (W1), type « Libre »', { artifactMainByKind: { element: 'equipped', archetype: 'libre' } }, ['atk', 'spd']],
-    ['cas mixte : attribut « Libre », type figé (W2)', { artifactMainByKind: { element: 'libre', archetype: 'equipped' } }, ['hp', 'atk']],
-    ['deux emplacements figés', { artifactMainByKind: { element: 'equipped', archetype: 'equipped' } }, ['atk']],
-  ];
-  for (const [nom, r, attendu] of cas) {
-    const recipe = recette(r);
-    const params = recipeToSearchParams(recipe, loaded);
-    egal(params.statsLignesArtefactsEquipables, attendu, `CLI, ${nom} : SearchParams.statsLignesArtefactsEquipables`);
-    egal(params.statsLignesArtefactsEquipables, statsLignesArtefactsEquipables(artefactsDuCli(recipe, loaded)!.params),
-      `CLI, ${nom} : … = le producteur sur le contexte de paires du CLI (artefactsDuCli)`);
-  }
-  // `ignoreArtifacts` : paire FIGÉE sur les pièces portées, déjà dans
-  // `artifacts` ; le moteur n'a besoin d'aucun champ.
-  const sans = recipeToSearchParams(recette({ ignoreArtifacts: true }), loaded);
-  egal([sans.statsLignesArtefactsEquipables, sans.artifacts.map((x) => x.id)], [undefined, [801, 802]], 'CLI, ignoreArtifacts : champ absent, paire portée');
-  egal([...statsLuesParLesLignes(sans.objective, sans.artifacts, sans.statsLignesArtefactsEquipables)], ['atk'], 'CLI, ignoreArtifacts : le moteur protège les lignes de la paire portée');
-  // L'écran sans optimisation : le producteur de b6 impose « Garder
-  // l'artéfact équipé » des deux côtés — l'union se réduit aux pièces portées.
-  const evaluer = artefactsDuCli(recette({}), loaded)!.params.evaluer;
-  const ecran = (optimiserArtefacts: boolean, reserves: ReadonlySet<number>) => statsLignesArtefactsEquipables({
-    ...parametresArtefactsFiche({
-      porteur: { element: 'wind', archetype: 'attack' }, inventaire: loaded.allArtifacts, reserves, equipes: loaded.gear.artifacts,
-      optimiserArtefacts, principaleParSorte: { element: 'libre', archetype: 'libre' }, lignesVerrouillees: [], damageSetup: DEFAULT_DAMAGE_SETUP, maxStats: {},
-      sortDegats: artefactsDuCli(recette({}), loaded)!.degats?.profile.skillCom2usId ?? null,
-      speedTune: null, sortsPrecision: [],
-    }),
-    evaluer,
-  });
-  egal(ecran(false, AUCUN_ARTEFACT_RESERVE), ['atk'], 'écran, optimisation désactivée : les lignes des pièces portées seules');
-  // Écart documenté : l'écran retire les artéfacts réservés par la liste
-  // active, le CLI n'a pas de liste — son union est plus large, jamais plus
-  // étroite.
-  egal(ecran(true, new Set([803])), ['atk', 'spd'], 'écran, X réservé par un autre build de la liste : la ligne 218 sort de l’union');
-  egal(resolveStatsLignesArtefacts(recette({}), loaded), ['hp', 'atk', 'spd'], 'CLI, même recette : X compte (aucune liste) — union plus large, documentée');
-
-  // Contrôles de source : l'écran et le CLI remplissent le champ par le
-  // producteur, l'un dans `handleSearch`, l'autre dans `recipeToSearchParams`.
-  const source = readFileSync('src/components/outils/OptimizerSection.tsx', 'utf8');
-  // Dans `handleSearch` (sans en sortir) : les `SearchParams` portent le
-  // producteur, puis partent au moteur par `run(params, …)`.
-  const handleSearch = source.replace(/\r\n/g, '\n').match(/\n {2}function handleSearch\(\) \{\n[\s\S]*?\n {2}\}\n/)?.[0] ?? '';
-  ok(/const params: SearchParams = \{[\s\S]*?\n {6}statsLignesArtefactsEquipables: artifactParams \? statsLignesArtefactsEquipables\(artifactParams\) : undefined,[\s\S]*?\n {4}\};[\s\S]*?\n {4}run\(params, /.test(handleSearch),
-    'écran : handleSearch passe statsLignesArtefactsEquipables(artifactParams) au moteur');
-  egal((source.match(/statsLignesArtefactsEquipables\(/g) ?? []).length, 1, 'écran : un seul appel au producteur — dans handleSearch');
-  const cli = readFileSync('scripts/lib/recipeToSearchParams.ts', 'utf8');
-  ok(/export function recipeToSearchParams\([\s\S]*?statsLignesArtefactsEquipables: resolveStatsLignesArtefacts\(recipe, loaded\),/.test(cli),
-    'CLI : recipeToSearchParams passe resolveStatsLignesArtefacts au moteur');
-  ok(/export function resolveStatsLignesArtefacts\([\s\S]{0,300}?const a = artefactsDuCli\(recipe, loaded\);\s*return a \? statsLignesArtefactsEquipables\(a\.params\) : undefined;/.test(cli),
-    'CLI : resolveStatsLignesArtefacts appelle le producteur sur artefactsDuCli');
-}
-
-/* --------------------------------------------------------------------------
- * Workers : le champ voyage avec SearchParams
- * ----------------------------------------------------------------------- */
-
-export function testDominanceLignesWorkers() {
-  titre('Dominance · lignes d’artéfact 218–221 — Workers et tranches reçoivent le champ');
-  const cas = casPorteur('« Libre » : Energy, ligne 218 hors de la représentative', 'energy', 0, 0);
-  const a = contexteDePaires(cas, INVENTAIRE_LIBRE);
-  const p = parametres({ ...cas, paire: paireRepresentative(a) }, { statsLignesArtefactsEquipables: statsLignesArtefactsEquipables(a) });
-  const attendu = apresDominance(p);
-  egal(attendu, [1, 2, 3, 4, 5, 6, 105, 106], 'référence : Energy passe la dominance');
-  // Worker séquentiel : `prepareOrRefuse` sur le message CLONÉ.
-  const message = structuredClone(p);
-  egal(message.statsLignesArtefactsEquipables, ['hp'], 'le message cloné transporte le champ');
-  const issue = prepareOrRefuse(message);
-  const filtres = issue.kind === 'prepared' ? issue.prepared.filtered.flat().map((r) => r.id).sort((x, y) => x - y) : [];
-  egal(filtres, attendu, 'Worker séquentiel (prepareOrRefuse sur le clone) : même pool que la dominance de référence');
-  // Tranche parallèle : `{ ...params, maxCollected }`, clonée, relance
-  // `prepareSearch` sur SES paramètres.
-  egal(apresDominance(structuredClone({ ...p, maxCollected: 7 })), attendu, 'tranche parallèle : même étage de dominance');
 }

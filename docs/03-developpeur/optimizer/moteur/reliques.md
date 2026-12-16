@@ -188,13 +188,10 @@ recherche : [pipeline.md § Pipeline de la recherche de runes](pipeline.md).
   supposée absente (§ Oracle de la dimension relique). Au plafond de
   candidats (`MAX_COLLECTED`), en revanche, ils n'occupent plus aucune
   place : la validation les écarte avant la collecte.
-- **Pendant la recherche relâchée, le moteur ne lit l'effet unique que par
-  la dominance des runes** : les reliques qu'il peut équiper
-  (`reliquesEquipables` : la relique portée hors mode `recherche`, tout
-  `relicContext.eligibles` en mode `recherche`) y protègent les stats de
-  leur effet unique (`statsDeLEffetUnique`) :
-  [elagages.md § Élagages sûrs](elagages.md). Le score, lui, le lit une
-  fois la relique connue : `objectiveScore` reçoit son apport, neutre
+- **Pendant la recherche relâchée, le moteur ne lit pas l'effet unique** :
+  la dominance des runes n'en dépend pas, un set formable n'y étant jamais
+  remplacé ([elagages.md § Élagages sûrs](elagages.md)). Le score le lit
+  une fois la relique connue : `objectiveScore` reçoit son apport, neutre
   (`APPORT_NEUTRE`) tant qu'aucune relique n'est résolue.
 - **Le filtre final exact** est `respecteConditionsAvecRelique(gear,
   relique, requirement)` : `computeStats` avec la candidate à la place de

@@ -108,13 +108,17 @@ pages.
 > les actions) n'a aucun bouton d'annulation : la croix y est la seule porte
 > visible, et c'est exactement le cas où elle est nécessaire.
 
-> ⚠️ **Elle porte quatre choses invisibles**, et c'est pour elles qu'elle
+> ⚠️ **Elle porte cinq choses invisibles**, et c'est pour elles qu'elle
 > existe : le **piège à focus** (Tab boucle dans la boîte au lieu de tabuler dans
 > la page derrière, invisible et toujours cliquable), le **retour du focus** à
-> l'élément qui a ouvert la modale, la **fermeture à Échap**, et le **blocage du
-> défilement** de la page.
+> l'élément qui a ouvert la modale, la **fermeture à Échap**, le **blocage du
+> défilement** de la page, et le **clic à côté qui ne ferme que s'il commence
+> ET finit sur le fond** : un appui dans la boîte relâché sur le fond
+> (sélectionner un texte, glisser) donne un `click` à leur ancêtre commun, le
+> fond, et fermait la modale sous la main ; l'inverse ne ferme pas non plus.
+> Éprouvé au navigateur (`testRenduUiModaleClicACote`).
 >
-> Une copie de la coquille, au lieu de l'import, perdrait ces quatre-là **en
+> Une copie de la coquille, au lieu de l'import, perdrait ces cinq-là **en
 > silence** : rien ne le signalerait à l'écran — et sur la fenêtre qui demande
 > si l'on conserve ses données, c'est la pire des fenêtres à pouvoir
 > contourner par accident.
