@@ -70,6 +70,14 @@ export function journal(langue: Langue): Release[] {
 // Si une ligne dépasse ~15 mots, c'est qu'elle raconte l'implémentation.
 export const RELEASES: Release[] = [
   {
+    version: '2.8.1',
+    date: '2026-12-16',
+    title: 'L’application Android se trouve au téléphone',
+    changes: [
+      { kind: 'fix', scope: 'Accueil', text: 'Au téléphone, « Application Android » mène au téléchargement de l’APK.' },
+    ],
+  },
+  {
     version: '2.8.0',
     date: '2026-12-16',
     title: 'L’application Android, et l’Optimizer va plus loin au bureau',
