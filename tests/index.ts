@@ -389,6 +389,7 @@ import { testRenduSiegeCompteRendu, testRenduSiegeFaceAFace, testRenduSiegeEnDir
 import { testSiegeCompteRendu } from './siege-compte-rendu.test';
 import { testSiegePublie } from './siege-publie.test';
 import { testDiscordSiegesIndex, testDiscordSiegesRoutes } from './discord-sieges.test';
+import { testDiscordDiffusionCle, testDiscordDiffusionFichiers, testDiscordDiffusionPlafond, testDiscordDiffusionRoute } from './discord-diffusion.test';
 import { testDiscordCompteRenduMessages, testDiscordCompteRenduRoutes } from './discord-compte-rendu.test';
 import { testDiscordCategories } from './discord-categories.test';
 import { testSalonsDiscord } from './salons-discord.test';
@@ -1411,6 +1412,10 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testSiegePublie', testSiegePublie],
   ['testDiscordSiegesIndex', testDiscordSiegesIndex],
   ['testDiscordSiegesRoutes', testDiscordSiegesRoutes],
+  ['testDiscordDiffusionFichiers', testDiscordDiffusionFichiers],
+  ['testDiscordDiffusionRoute', testDiscordDiffusionRoute],
+  ['testDiscordDiffusionPlafond', testDiscordDiffusionPlafond],
+  ['testDiscordDiffusionCle', testDiscordDiffusionCle],
   ['testRenduAjoutOffenseReco', testRenduAjoutOffenseReco],
   ['testPluginSwexEtat', testPluginSwexEtat],
   ['testPluginSwexEquipes', testPluginSwexEquipes],

@@ -56,6 +56,15 @@ export function lireCle(base64: string | undefined): Cle {
   return octets;
 }
 
+// La clé de déchiffrement des pages (CLE_PANNEAU), facultative : absente, la
+// route `diffusion` ne rend aucune clé. Présente, elle fait 32 octets.
+export function lireClePanneauEnv(base64: string | undefined): Cle | undefined {
+  if (!base64) return undefined;
+  const octets = new Uint8Array(Buffer.from(base64, 'base64'));
+  if (octets.length !== 32) throw new Error('CLE_PANNEAU doit faire 32 octets en base64');
+  return octets;
+}
+
 async function cleAes(cle: Cle): Promise<CryptoKey> {
   return crypto.subtle.importKey('raw', cle, 'AES-GCM', false, ['encrypt', 'decrypt']);
 }

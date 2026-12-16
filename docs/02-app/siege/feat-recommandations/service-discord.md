@@ -13,6 +13,7 @@ Fichiers :
 - [categories.ts](../../../../api/_source/service/categories.ts) — la catégorie d'un salon et l'ordre du serveur (calcul pur).
 - [droits.ts](../../../../api/_source/service/droits.ts) — les droits d'un membre sur un salon (calcul pur).
 - [recoSalon.ts](../../../../api/_source/service/recoSalon.ts) — la version courante d'un salon et le fichier publié (calcul pur).
+- [diffusionSalon.ts](../../../../api/_source/service/diffusionSalon.ts) — les fichiers d'un salon de diffusion (calcul pur).
 - [session.ts](../../../../api/_source/service/session.ts) — cookie chiffré, signature des lectures internes.
 - [discordApi.ts](../../../../api/_source/service/discordApi.ts) — les appels à l'API de Discord.
 - [scripts/construire-api.mjs](../../../../scripts/construire-api.mjs) — l'empaquetage au build.
@@ -53,6 +54,7 @@ absents, et range alors tout hors catégorie.
 | `GET sieges` | Les salons `blacksmith-siege…` que le bot et le membre peuvent lire (avec `ecrire`), et dans chacun l'index de ses sièges : le plus complet de chaque match. Voir « Sièges ». |
 | `GET siege?salon=&message=` | Le fichier d'un siège, relu par le validateur ; 403 sans droit de lire, 404 si le message n'est pas un siège du bot. |
 | `POST publier-siege` | Corps `{ salon, fichier }` : le bot poste le siège s'il est plus complet que celui du salon, et supprime l'ancien. Voir « Sièges ». |
+| `GET diffusion?salon=&build=` | Les fichiers d'un salon de diffusion que le membre et le bot peuvent lire : `{ serveurId, salonId, nom, fichiers }`, plus `cle` quand `CLE_PANNEAU` est configurée et que `build` ne dépasse pas le plafond du salon (le plus grand build déposé par un webhook entrant) ; sinon 200 sans `cle`. 403 `{ acces: false }` sinon ; 404 pour un salon hors de `SALONS_DIFFUSION`. Voir « Diffusion ». |
 | `GET brut?salon=&sig=` | Lecture interne d'un salon, signée, mise en cache par le CDN (voir « Cache »). |
 | `GET index-sieges?salon=&sig=`, `GET fichier-siege?salon=&message=&sig=` | Lectures internes de l'index et d'un fichier de siège, signées, mises en cache par le CDN (voir « Cache »). |
 | `GET salons-serveur?serveur=&sig=` | Lecture interne de la liste des salons d'un serveur, signée, mise en cache par le CDN (voir « Cache »). |
@@ -210,6 +212,82 @@ Les sièges relevés par le plugin SWEX, publiés pour les membres qui ne l'ont 
   ; la page les télécharge un à un (120 à 360 Ko chacun : une saison dans une seule réponse
   approcherait les 4,5 Mo de Vercel).
 
+## Diffusion
+
+Un salon où se dépose chaque version d'une application distribuée par Discord, hors de ce dépôt.
+L'application, connectée comme l'application de bureau (une session en `Authorization: Bearer`),
+demande `diffusion?salon=<identifiant>` à son démarrage et y lit deux choses : **ce membre a-t-il
+encore accès au salon**, et **quel est le dernier fichier déposé**
+([diffusionSalon.ts](../../../../api/_source/service/diffusionSalon.ts)).
+
+- **Un salon de texte** (texte, annonces), désigné par son identifiant : son nom est libre.
+  L'identifiant est fixé dans l'application, jamais découvert : un salon du même nom sur un autre
+  serveur ne répond pas à sa place.
+- ⚠️ **Seuls les salons de la variable `SALONS_DIFFUSION` sont servis** (`lireSalonsDiffusion` :
+  des identifiants séparés par des virgules ou des espaces). Sans cette liste, tout membre
+  connecté ferait lire au bot, sans cache, n'importe quel salon qu'il voit, sur le quota partagé
+  par toutes les guildes. Un salon hors liste, ou la variable absente : **404, avant tout appel à
+  Discord**. Pour l'application, la route n'existe alors pas, ce qui n'est pas un refus du membre.
+- **Les droits sont ceux de « Lire »**, pour le membre ET pour le bot, recalculés comme pour une
+  recommandation. ⚠️ **Le 403 `{ acces: false }` est une réponse utile**, pas une panne :
+  l'application y lit que le membre n'a pas, ou plus, le rôle qui ouvre le salon. Un rôle retiré
+  est vu au plus 30 secondes plus tard (le cache des droits).
+- **Réponse 200** : `{ serveurId, salonId, nom, fichiers }`, où `fichiers` liste les pièces jointes
+  des 100 derniers messages, du plus récent au plus ancien, 25 au plus : `{ nom, taille, messageId,
+  date }`. Dans cette liste, tout auteur compte (un webhook, le bot, un membre) : c'est le droit
+  d'écrire dans le salon qui décide de qui diffuse, et ce droit se règle dans Discord. Le plafond
+  de la clé (ci-dessous) est plus strict.
+- ⚠️ **Rien n'est téléchargé, et aucune adresse de fichier ne sort du service** : le membre
+  télécharge le fichier dans Discord, avec ses propres droits. L'application bâtit le lien du
+  message (`https://discord.com/channels/<serveur>/<salon>/<message>`) à partir des identifiants,
+  et tire le numéro de version du nom du fichier. Du nom, le service ne lit que le numéro de build,
+  pour le plafond de la clé.
+- **La clé de déchiffrement de la page** (`clePanneau`) : une application peut chiffrer sa page à
+  son build pour qu'elle ne serve qu'à un membre du salon. La réponse 200 porte alors `cle`, un
+  HMAC du secret `CLE_PANNEAU` lié au salon et au `build` que l'application dit (`&build=`). Rendue
+  dans la seule réponse 200, donc au seul membre qui lit le salon ; un ancien membre reçoit 403 et
+  n'a plus la clé. ⚠️ Sans `CLE_PANNEAU`, aucune clé n'est rendue (l'application sert sa page en
+  clair). **Changer `CLE_PANNEAU` rend illisible toute page déjà construite** : c'est pourquoi il
+  est distinct de `CLE_SESSION`, qui peut tourner sans casser les applications installées.
+- ⚠️ **La clé n'est rendue que jusqu'au dernier build déposé** (`plafondBuild`) : `build`, lu
+  comme un nombre, doit être au plus égal au **plafond du salon**, le plus grand numéro `N` des
+  fichiers déposés qui comptent (ci-dessous) parmi les 100 derniers messages. Sinon, ou sans aucun
+  fichier qui compte, la réponse reste **200 mais sans `cle`** (le 403 reste réservé au membre qui
+  ne lit pas le salon). Sans ce plafond, un membre demanderait dès aujourd'hui les clés des builds
+  à venir et les garderait après son départ ; avec lui, il n'obtient que celles des builds jusqu'au
+  dernier déposé. Un build plus ancien que le plafond garde sa clé, même quand son message est
+  sorti des 100 derniers.
+  - **Le build signé est la chaîne reçue, telle quelle** : `build` a la forme `FORME_BUILD` (1 à 9
+    chiffres), et le HMAC porte sur cette chaîne, sans normalisation, comme avant le plafond (une
+    page déjà construite garde sa clé). Seule la comparaison au plafond le lit comme un nombre :
+    `00012` se compare comme `12`, mais reçoit la clé de `00012`, qu'aucun build ne porte.
+  - **Le nom qui compte** : le nom d'origine de la pièce jointe (`filename`, jamais le nom tronqué
+    ni la liste bornée à 25 de `fichiers`), hébergée par Discord comme pour `fichiers`, qui finit
+    exactement par `-build<N>.apk` : `N` de 1 à 9 chiffres collés à `-build`, extension en
+    minuscules, rien après. `x-build7.apk.exe`, `x-build1234567890.apk` ou `x-BUILD7.apk` ne
+    comptent pas. Le préfixe est libre : le salon ne sert qu'à une application.
+  - **Seul un fichier déposé par un webhook entrant relève le plafond** : son message porte
+    `webhook_id`, est de type 0 (`DEFAULT`), n'a ni `application_id` ni `interaction_metadata`, et
+    n'a pas le drapeau `IS_CROSSPOST` (1 << 1, un message relayé d'un autre salon par un suivi de
+    salon). Un message de membre, du bot, d'une application (réponse ou suite d'une commande,
+    application installée par un membre, webhook d'une application) ou relayé par un suivi ne
+    compte pas : relever le plafond ne dépend pas que du droit d'écrire dans le salon. Un webhook
+    entrant se crée avec le droit « Gérer les webhooks », qui reste aux administrateurs ; qui
+    détient son adresse dépose, d'où qu'il l'appelle.
+  - **Ce que le plafond suppose de l'application** : elle numérote ses builds en croissant et en
+    dépose un à la fois, si bien qu'un numéro inférieur au plafond et jamais déposé n'est porté par
+    aucune application distribuée.
+  - ⚠️ **Limite connue** : le plafond ne se lit que dans les 100 derniers messages. Si aucun
+    fichier qui compte n'y est, plus aucune clé n'est rendue ; un salon de diffusion ne sert donc
+    qu'aux versions, déposées dans l'ordre.
+- **Lecture directe, sans cache** : une lecture par démarrage de l'application, pour quelques
+  membres. Comme pour une recommandation déposée à la main, le bot ne voit les pièces jointes des
+  autres qu'avec l'intent « Message Content ».
+- La page du site n'appelle pas cette route, et l'application de bureau ne l'autorise pas
+  (`routeAutorisee` de [bureau/discordPur.ts](../../../../bureau/discordPur.ts)).
+
+Tests : [tests/discord-diffusion.test.ts](../../../../tests/discord-diffusion.test.ts).
+
 ## Session
 
 Un cookie `HttpOnly`, `SameSite=Lax`, `Secure` hors du local, limité à
@@ -305,6 +383,12 @@ L'app n'a ni cookie ni origine web
   `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_BOT_TOKEN` et
   `CLE_SESSION` (32 octets aléatoires en base64). Production : l'application
   Discord de production ; Preview et Development : l'application de test.
+  Facultatives : `SALONS_DIFFUSION`, les identifiants des salons que sert la
+  route `diffusion` (voir « Diffusion ») ; sans elle, la route ne sert aucun
+  salon. `CLE_PANNEAU` (32 octets aléatoires en base64), d'où la route tire la
+  clé de déchiffrement d'une page ; sans elle, aucune clé n'est rendue.
+  ⚠️ `CLE_PANNEAU` ne se change pas sans reconstruire les applications qui
+  l'utilisent : il est donc à part du coupe-circuit `CLE_SESSION`.
   ⚠️ **Les secrets de production ne vivent QUE dans l'environnement
   Production**, avec une `CLE_SESSION` qui leur est propre : le dépôt est
   public, et un aperçu exécute le code de sa branche — une PR venue d'un fork

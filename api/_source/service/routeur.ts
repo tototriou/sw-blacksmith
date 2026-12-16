@@ -14,6 +14,7 @@ import type { Monster } from '../../../src/types';
 import type { Emojis } from '../speedtune/emojis';
 import { encadresCompteRendu, lireCompteRendu } from './compteRendu';
 import { categorieDe, ordreDuServeur } from './categories';
+import { buildCouvert, clePanneau, fichiersDiffuses, plafondBuild, type MessageDiffusion } from './diffusionSalon';
 import { candidats, descriptionPublication, lireVersion, messagePublication, nomDeFichier, nomDuMembre, preparerPublication, sourceDuSalon, TAILLE_MAX, type MessageDiscord } from './recoSalon';
 import { entreesSieges, lireNomFichierSiege, meilleursSieges, messageSiege, nomFichierSiege, PAGES_MAX, PREFIXE_SALON_SIEGES, type EntreeSiege } from './siegeSalon';
 import { comparerCompletude, completude, lireFichierSiege, TAILLE_MAX_SIEGE, type FichierSiege } from '../../../src/lib/siegePublie';
@@ -56,7 +57,15 @@ export interface Environnement {
   jetonBot: string;
   cle: Cle; // CLE_SESSION
   contournement?: string; // VERCEL_AUTOMATION_BYPASS_SECRET : la lecture interne passe la protection des aperçus
+  salonsDiffusion?: ReadonlySet<string>; // SALONS_DIFFUSION : les seuls salons que sert la route `diffusion`
+  clePanneau?: Cle; // CLE_PANNEAU : d'où la route `diffusion` tire la clé de déchiffrement d'une page (clePanneau)
 }
+
+// La variable `SALONS_DIFFUSION` : des identifiants de salon séparés par des
+// virgules ou des espaces. Ce qui n'est pas un identifiant est ignoré ; absente
+// ou vide, aucun salon n'est servi.
+export const lireSalonsDiffusion = (texte: string | undefined): ReadonlySet<string> =>
+  new Set((texte ?? '').split(/[\s,]+/).filter((id) => FORME_ID.test(id)));
 
 export interface Dependances {
   env: Environnement;
@@ -637,6 +646,37 @@ export function creerRouteur(d: Dependances) {
         if (!a || !a.utilisateur.lire || !a.bot.lire) return repondre(403, { acces: false });
         const version = versionLue(await lireEnCache(url.origin, salonId));
         return repondre(200, { serveurId: a.serveurId, salonId, nom: a.salon.name, ecrire: a.utilisateur.ecrire && a.bot.joindre, version });
+      }
+
+      // Un salon de diffusion : les fichiers qu'il porte, pour une application
+      // distribuée par ce salon (diffusionSalon.ts). ⚠️ Le 403 est AUSSI la
+      // réponse utile : l'application y lit que ce membre n'a pas, ou plus,
+      // accès au salon. Un salon de texte désigné par son identifiant ;
+      // lecture directe, sans cache — une lecture par démarrage de
+      // l'application, pour quelques membres.
+      // ⚠️ Seuls les salons de `SALONS_DIFFUSION` sont servis : sans cette
+      // liste, tout membre connecté ferait lire au bot n'importe quel salon
+      // qu'il voit, sur le quota partagé par toutes les guildes. Hors liste,
+      // 404 AVANT tout appel à Discord : pour l'application, la route n'existe
+      // pas, ce qui n'est pas un refus du membre.
+      if (route === 'GET diffusion') {
+        const salonId = url.searchParams.get('salon') ?? '';
+        if (!FORME_ID.test(salonId)) return repondre(400, { erreur: 'salon' });
+        if (!d.env.salonsDiffusion?.has(salonId)) return repondre(404, { erreur: 'salon' });
+        const a = await acces(salonId, session.utilisateur.id, 'texte');
+        if (!a || !a.utilisateur.lire || !a.bot.lire) return repondre(403, { acces: false });
+        const messages = await discord.bot<MessageDiffusion[]>(`/channels/${salonId}/messages?limit=100`);
+        // La clé qui déchiffre la page d'une application chiffrée au build : rendue
+        // ici, dans la seule réponse 200, donc au seul membre qui lit le salon.
+        // Seulement si `CLE_PANNEAU` est configurée et que l'application dit son
+        // build (`build=<versionCode>`). Sans l'un ou l'autre, pas de clé : une
+        // application à page en clair n'en a pas besoin.
+        // ⚠️ Et seulement jusqu'au dernier build qu'un webhook entrant a déposé
+        // (plafondBuild) : un membre ne demande pas à l'avance la clé d'un build
+        // à venir pour la garder après son départ. Au-delà, 200 sans clé.
+        const build = url.searchParams.get('build');
+        const cle = d.env.clePanneau && build && buildCouvert(build, plafondBuild(messages)) ? await clePanneau(d.env.clePanneau, salonId, build) : undefined;
+        return repondre(200, { serveurId: a.serveurId, salonId, nom: a.salon.name, fichiers: fichiersDiffuses(messages), ...(cle ? { cle } : {}) });
       }
 
       if (route === 'POST publier') {
