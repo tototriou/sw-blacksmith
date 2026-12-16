@@ -73,7 +73,8 @@ import { NearMiss, RechercheRefusee, candidateMetricTotal, scoreDuCandidat } fro
 import { etatReliqueDuBuild } from '../src/lib/relicQueue';
 import { SIMULATION_RUNES_AUCUNE, empreinteSimulation } from '../src/lib/runesMaxees';
 import { cleBuild } from '../src/lib/artifactQueue';
-import { LIGNES_IMPRIMEES, classerCommeLEcran } from './lib/classementCli';
+import { LIGNES_IMPRIMEES, classerCommeLEcran, contexteDeResultatCli } from './lib/classementCli';
+import { noteDuLancement } from '../src/lib/classementCompact';
 import { autoExcludedRuneIds, resolveExcludedRuneIds } from '../src/lib/optimizerExclusion';
 import { fr } from '../src/i18n/fr';
 
@@ -438,10 +439,14 @@ if (recipe.objective === 'degats_reels') {
   }
 }
 
+const realDamage = buildRealDamageContext(recipe, loaded.com2usId, params.artifacts);
 console.log('\nRecherche en cours (chemin de prod complet, séquentiel — peut prendre plusieurs minutes)…');
 let result: Awaited<ReturnType<typeof runSearchToCompletion>>;
 try {
-  result = await runSearchToCompletion(params);
+  // Comme l'écran : au-delà du plafond, la recherche continue et garde les
+  // meilleurs selon l'objectif lancé, notés comme le classeur les note.
+  const paramsRecherche = { ...params, auDelaDuPlafond: true };
+  result = await runSearchToCompletion(paramsRecherche, { noter: noteDuLancement(contexteDeResultatCli(recipe, loaded, paramsRecherche, realDamage)) });
 } catch (e) {
   // Refus NOMMÉ du moteur (pool de reliques vide en mode recherche) :
   // imprimé tel quel, jamais présenté comme « 0 build ».
@@ -458,13 +463,15 @@ console.log(
     `prep ${result.prepMs.toFixed(0)}ms · construction ${result.buildWallMs.toFixed(0)}ms · ` +
     `appariement ${result.pairingMs.toFixed(0)}ms · total ${(result.totalMs / 1000).toFixed(1)}s`
 );
+if (result.trouves !== undefined && result.trouves > result.candidates.length) {
+  console.log(`Plafond dépassé : les ${result.candidates.length.toLocaleString('fr-FR')} meilleurs selon l'objectif, gardés sur ${result.trouves.toLocaleString('fr-FR')} trouvés.`);
+}
 // ⚠️ **Trier AVANT d'afficher.** `result.candidates` sort dans l'ordre de
 // collecte de l'appariement, pas classé par l'objectif : ce script affichait
 // jusqu'ici 20 candidats ARBITRAIRES en les présentant comme des résultats.
 // Un diagnostic s'y est laissé prendre et a conclu à tort que le moteur
 // manquait un build meilleur — il était là, au rang 6. `sortCandidates` est
 // la même porte que l'écran, pour qu'ils ne puissent plus diverger.
-const realDamage = buildRealDamageContext(recipe, loaded.com2usId, params.artifacts);
 if (recipe.objective === 'degats_reels' && !realDamage) {
   console.warn(`⚠️ Aucun sort calculable pour ${loaded.monsterName} — le classement reste dans l'ordre de collecte.`);
 }

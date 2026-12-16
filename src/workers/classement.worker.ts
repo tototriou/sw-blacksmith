@@ -10,6 +10,8 @@ import type { MessageVersClassement, ReponseClassement } from './classementDista
 export type MessageRechercheClassement =
   | { type: 'candidats'; idRecherche: number; sequence: number; bloc: BlocCandidats }
   | { type: 'activer'; idRecherche: number }
+  // Avant le premier bloc : garder les `plafond` meilleurs au-delà du plafond.
+  | { type: 'selection'; idRecherche: number; plafond: number }
   | { type: 'sceller'; idRecherche: number; nombre: number; derniereSequence: number; bilan: Omit<SearchResult, 'candidates'> };
 // `portResolution` : un seul résolveur ; `portsResolution` : le pool, un canal par
 // Worker, la voie étant l'indice du canal.
@@ -85,6 +87,7 @@ self.onmessage = (e: MessageEvent<MessageVersClassement | Branchement>) => prote
       // Le crédit part avant tout travail sur le bloc : la recherche n'attend jamais la notation.
       if (r.type === 'candidats') { corps.ajouter(r.idRecherche, r.sequence, r.bloc); port.postMessage({ credit: true }); if (corps.travailAuFil) programmer(); return; }
       if (r.type === 'activer') corps.activer(r.idRecherche);
+      else if (r.type === 'selection') corps.selectionner(r.idRecherche, r.plafond);
       else corps.sceller(r.idRecherche, r.nombre, r.derniereSequence, r.bilan);
       programmer();
     });

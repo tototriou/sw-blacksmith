@@ -17,6 +17,7 @@ interface PontBureau {
   couleurs: (c: { fond: string; barre: string; symboles: string }) => void;
   langue: (langue: string) => void;
   coeursPhysiques: () => Promise<unknown>;
+  memoireTotale: () => Promise<unknown>;
   miseAJour: {
     etat: () => Promise<EtatMiseAJour | null>;
     surChangement: (rappel: (etat: EtatMiseAJour) => void) => () => void;
@@ -295,6 +296,22 @@ export async function coeursPhysiques(): Promise<number | null> {
   try {
     const n = await p.coeursPhysiques();
     return typeof n === 'number' && Number.isInteger(n) && n >= 1 ? n : null;
+  } catch {
+    return null;
+  }
+}
+
+// La mémoire totale de la machine, en octets, que seule l'application de
+// bureau sait lire (bureau/memoire.ts) : la recherche en dérive son plafond de
+// builds (`plafondDeBuilds`, src/lib/plafondBuilds.ts). `null` sur le site,
+// pour une version de l'app sans le canal, quand la demande échoue, ou pour
+// une réponse qui n'est pas un entier positif. Ne rejette jamais.
+export async function memoireTotale(): Promise<number | null> {
+  const p = pont();
+  if (!p) return null;
+  try {
+    const n = await p.memoireTotale();
+    return typeof n === 'number' && Number.isSafeInteger(n) && n > 0 ? n : null;
   } catch {
     return null;
   }

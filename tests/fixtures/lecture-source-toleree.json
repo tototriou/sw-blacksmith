@@ -1422,6 +1422,13 @@
       "occurrences": 1,
       "statut": "exception",
       "justification": "Garde du setter de l'écran qui repasse chaque écriture du réglage par avecTotauxAdversaire ; le calcul des totaux est testé par import (saisie-adversaire.test.ts)."
+    },
+    {
+      "fichier": "tests/plafond-builds.test.ts",
+      "cible": "src/workers/runeBuildOptim.worker.ts",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Garde du branchement du plafond de la machine dans le Worker de recherche, que Node ne lance pas ; la règle elle-même (avecPlafondDeLaMachine) est testée par import, et la mémoire jusqu'à la demande sur le vrai hook (tests/rendu/recherche-coeurs.test.ts)."
     }
   ]
 }

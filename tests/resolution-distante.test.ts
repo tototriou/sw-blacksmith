@@ -89,7 +89,7 @@ const CHAMPS_VUE: Record<keyof VueClassement, true> = { pageImprimee: true, tri:
 const CHAMPS_ENTREES_RESOLUTION: Record<keyof EntreesResolutionSerialisables, true> = { fiche: true, artifactParams: true, regime: true,
   degats: true, exclusive: true, requirement: true, relicContext: true };
 const CHAMPS_RECHERCHE: Record<keyof SearchParams, true> = { base: true, artifacts: true, artifactBounds: true,
-  relic: true, relicContext: true, pool: true, requirement: true, metric: true, maxCollected: true, maxMs: true, slotFilterCap: true,
+  relic: true, relicContext: true, pool: true, requirement: true, metric: true, maxCollected: true, auDelaDuPlafond: true, maxMs: true, slotFilterCap: true,
   bucketCap: true, objective: true, objectiveStats: true, combosOrderMode: true, traceur: true };
 
 /**

@@ -1826,8 +1826,9 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
   // Le filet de temps de 10 min (`HARD_TIMEOUT_MS`) s'applique toujours :
   // l'ancien « Rechercher jusqu'à épuisement complet », qui le levait, est
   // retiré — mesuré sur un compte réel au préréglage Extrême, le cas le plus
-  // lourd trouvé s'achève en 30 s, en séquentiel. Le plafond de
-  // `maxCollected` (1 000 000 candidats) reste une limite indépendante.
+  // lourd trouvé s'achève en 30 s, en séquentiel. Le plafond de builds
+  // (`maxCollected`) n'arrête plus la recherche : le classeur en garde les
+  // meilleurs selon l'objectif (`auDelaDuPlafond`).
   function handleSearch() {
     if (!selected) return;
     if (comboSets.length === 0) {
@@ -1873,6 +1874,8 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
       requirement: requirementAvecAuras,
       metric,
       maxMs: HARD_TIMEOUT_MS,
+      // Au-delà du plafond, le classeur garde les meilleurs selon l'objectif.
+      auDelaDuPlafond: true,
       slotFilterCap,
       objective,
       // ⚠️ `undefined` hors de « Dégâts réels » — le moteur retombe alors sur
@@ -2381,8 +2384,12 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
 
   // Le compte du MOTEUR : le nombre du bilan à la fin, le compte de la
   // progression pendant l'appariement (non plafonné, contrairement à l'aperçu).
+  // Au-delà du plafond, le classeur ne garde que les meilleurs : les trouvées
+  // affichées s'arrêtent au plafond (la ligne « Plafond dépassé » dit le reste).
   const recus = instantane?.comptes.recus ?? 0;
-  const trouvesParLeMoteur = result ? result.nombre : progress?.phase === 'pairing' ? progress.found : recus;
+  const plafondGarde = instantane?.depassement?.plafond ?? Infinity;
+  const trouvesParLeMoteur = result ? result.nombre : Math.min(plafondGarde,
+    progress?.phase === 'pairing' ? progress.found : progress?.phase === 'classement' ? progress.trouves : recus);
   // Le compte des TROUVÉES : trouvés par le moteur moins les écartés de la
   // résolution, mesurés comme reçus moins affichables (deux comptes de
   // l'instantané), jamais lus dans le cache de la file (voir
@@ -3257,8 +3264,9 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
             speedTune={(() => { const c = contexteResultatAffiche?.resolution?.artifactParams.speedTune; return c ? enveloppeZone(c.zone) : null; })()}
           />
   
-          {(result?.truncated || instantane?.arretMemoire) && (
-            <AvisRechercheTronquee result={result} stoppedManually={stoppedManually} arretMemoire={instantane?.arretMemoire} />
+          {(result?.truncated || instantane?.arretMemoire || instantane?.depassement) && (
+            <AvisRechercheTronquee result={result} stoppedManually={stoppedManually} arretMemoire={instantane?.arretMemoire}
+              depassement={instantane?.depassement} />
           )}
   
           {/* ⚠️ minmax calibré à 360px pour que DEUX cartes tiennent par
@@ -3921,6 +3929,7 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
         importRecipe={importRecipe}
         setStoppedManually={setStoppedManually}
         stop={stop}
+        classementEnCours={progress?.phase === 'classement'}
       />
 
       <MessageImportRecette message={importMsg} />

@@ -3669,6 +3669,7 @@ export const en: Dictionnaire = {
       importerLong: 'Import search settings',
       importer: 'Import',
       arreterAide: 'Stop the search and keep what has already been found',
+      arreterClassement: 'The search is over: the builds found are being ranked, there is nothing left to stop',
       arreter: 'Stop',
       objectifEtRechercher: 'Objective and Search',
     },
@@ -4083,6 +4084,7 @@ export const en: Dictionnaire = {
         examinees: (examinees: string, total: string, trouvees: string) =>
           `${examinees} / ${total} combinations examined · ${trouvees} found`,
         attendez: 'Wait for the search to finish to be sure to find your optimal build.',
+        classement: (trouves: string) => `Search finished: ${trouves} builds found. Ranking…`,
         echec: 'The search failed. Try again with less strict criteria.',
         refus: {
           seuil: 'No eligible relic: lower the minimum level.',
@@ -4095,6 +4097,8 @@ export const en: Dictionnaire = {
       troncature: {
         memoire: (gardes: string, trouves: string) =>
           `Stopped: memory — ${gardes} builds kept out of ${trouves} found. Narrow your criteria for a complete result.`,
+        depasse: (gardes: string, trouves: string) =>
+          `Cap exceeded: the ${gardes} best builds for the objective, kept out of ${trouves} found. Another sort or a bound only sees these.`,
         arretee: (n: string) => `Search stopped after examining ${n} combinations — here is the best found so far.`,
         interrompue: (n: string) => `Search interrupted after examining ${n} combinations — narrow your criteria for an exhaustive result.`,
       },

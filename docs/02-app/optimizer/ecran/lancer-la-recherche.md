@@ -123,4 +123,11 @@ et la progression.
     (dans le bloc), sans place réservée : elle paraît sous
     le bouton qu'on vient de cliquer, jamais au-dessus. Pendant la
     préparation, une ligne par moitié (« Préparation — moitié A : x / y
-    runes »), avec sa barre au téléphone, sans barre au bureau.
+    runes »), avec sa barre au téléphone, sans barre au bureau. Quand la
+    recherche est finie mais que ses builds se classent encore (quelques
+    secondes au-delà du million, phase `classement` de `useBuildOptimSearch`),
+    une seule ligne : « Recherche terminée : N builds trouvés. Classement en
+    cours… », sous une barre pleine au téléphone, sans barre au bureau ; et
+    « Arrêter » reste à sa place mais grisé, son infobulle dit qu'il n'y a
+    plus rien à arrêter (la recherche ne tourne plus ; voir
+    ../feat-interruption.md § Bouton « Arrêter » pendant le classement).

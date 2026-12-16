@@ -404,6 +404,8 @@ export function testClassementBranchementApp() {
   ok(hook.includes("new URL('../workers/classement.worker.ts'") && hook.includes("new URL('../workers/resolution.worker.ts'") && hook.includes('classement: { port: canal.port2, idRecherche }'), 'le vrai hook crée les deux Workers et transfère le port de recherche');
   ok(ecran.includes('run(params, photo,') && ecran.includes('const photo = contexteResultat(') && ecran.includes('const instantane = search.classement;')
     && ecran.includes('const cartes = instantane?.page.cartes ?? AUCUNE_CARTE;'), 'la photo et l’instantané du classeur alimentent le vrai écran');
+  ok(/maxMs: HARD_TIMEOUT_MS,\s*auDelaDuPlafond: true,/.test(ecran) && ecran.includes('depassement={instantane?.depassement}'),
+    'la recherche de l’écran garde les meilleurs au-delà du plafond, et l’avis le dit');
   ok(!/parBuild|fullSortedCandidates|affichees|compositionDePage\(|compteConfirme\(|optionsDuContexte|cleBuild\(/.test(ecran),
     'l’écran ne lit ni cache, ni classement complet, ni composition : aucun parcours de N');
   ok(hook.includes('setStatus(\'error\')') && !/const \w+ = new RecepteurCandidats/.test(hook), 'perte du classeur via le canal d’erreur, sans récepteur de secours sur la page');
@@ -439,11 +441,18 @@ export function testClassementBranchementApp() {
       return transport;
     };
     const transport = publier(1, ouverture.idDemande);
+    // La recherche finit avant que le classeur ait rangé ses builds : l'écran le dit.
+    ancienGestionnaire({ data: { type: 'result', nombre: f.candidats.length, ...BILAN } });
+    const auClassement = banc.rendre();
+    ok(auClassement.status === 'running' && isDeepStrictEqual(auClassement.progress, { phase: 'classement', trouves: f.candidats.length }) && auClassement.result === null,
+      `fin de la recherche, classement en cours : phase « classement » avec les builds trouvés, toujours en cours (${JSON.stringify(auClassement.progress)})`);
     // Aucun écran n'est monté : la recherche remonte seule dans App.
     banc.rendre(); fil.onmessage({ data: { type: 'publication', versionSchema: 1, publication: transport } });
     const pendantNavigation = banc.rendre();
     ok(pendantNavigation.status === 'done' && pendantNavigation.result?.nombre === f.candidats.length && !fil.termine,
       'navigation : la publication scellée remonte dans l’état applicatif, sans écran monté');
+    ancienGestionnaire({ data: { type: 'result', nombre: f.candidats.length, ...BILAN } });
+    ok(banc.rendre().status === 'done' && banc.rendre().progress === null, 'un résultat tardif, après le bilan publié, ne rouvre pas le classement');
     ok(plusLong(etatPage(pendantNavigation)) <= 20,
       `ce que reçoit l’écran (bilan, progression, instantané) ne porte aucun tableau de plus de vingt éléments (max ${plusLong(etatPage(pendantNavigation))})`);
     pendantNavigation.run(f.params, f.photo, f.vue);

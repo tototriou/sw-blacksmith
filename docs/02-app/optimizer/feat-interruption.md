@@ -1,7 +1,8 @@
 # Interruption — filet de temps, pré-filtrage et arrêt manuel
 
-Trois façons dont une recherche s'arrête **avant** d'avoir tout exploré, en
-plus du plafond de candidats collectés :
+Trois façons dont une recherche s'arrête **avant** d'avoir tout exploré.
+Le plafond de builds n'en est plus une : atteint, la recherche continue et
+ne garde que les meilleurs selon l'objectif lancé (§ Plafond dépassé).
 
 - **Filet de temps** — 10 minutes par défaut, pas un réglage direct : une
   garde-fou en cas de recherche anormalement longue. Le vrai moyen de
@@ -24,9 +25,26 @@ plus du plafond de candidats collectés :
   tronqué (voir ../../03-developpeur/optimizer/moteur/pipeline.md § Interruption).
 
 Les cas de troncature se distinguent dans le message affiché : un arrêt
-manuel dit « voici le meilleur trouvé jusque-là » (un choix assumé), un
-plafond atteint dit « resserre tes critères » (une limite subie). Le
-plafond de candidats collectés est d'un million de builds, tous gardés.
+manuel dit « voici le meilleur trouvé jusque-là » (un choix assumé), le
+filet de temps dit « resserre tes critères » (une limite subie).
+
+## Plafond dépassé
+
+Le plafond de builds est d'un million, et plus dans l'application de
+bureau, selon la mémoire de la machine
+([bureau/](../bureau/README.md#la-mémoire-de-la-machine)). Sous lui, tous
+les builds trouvés sont gardés. Au-delà, la recherche continue jusqu'à
+l'épuisement, le filet de temps ou « Arrêter », et le classement ne garde
+que les meilleurs selon l'objectif lancé, autant que le plafond, notés comme
+l'ordre de base (paire d'artéfacts représentative, avant vérification). Dès
+que la recherche a trouvé plus que le plafond, et après elle, l'écran dit
+« Plafond dépassé : les N meilleurs builds selon l'objectif, gardés sur M
+trouvés. Un autre tri ou une borne ne voit que ceux-là. »
+(`AvisRechercheTronquee`, `data-plafond-depasse`), au-dessus de l'avis
+d'arrêt quand la recherche a aussi été arrêtée ou coupée par le temps.
+Après un arrêt sur la mémoire, seul l'avis de la mémoire s'affiche
+([ADR](../../04-decisions/adr/plafond-de-builds.md),
+../../03-developpeur/optimizer/moteur/pipeline.md § Au-delà du plafond, les meilleurs selon l'objectif).
 
 Un quatrième arrêt est subi : la **mémoire**. Si l'appareil refuse une
 allocation pendant le classement des résultats, la recherche s'arrête si
@@ -38,12 +56,12 @@ limites-connues.md et
 ../../03-developpeur/optimizer/moteur/pipeline.md § Arrêt sur la mémoire du classeur).
 
 Sur une grosse recherche (appariement parallèle, au-delà de 100 M de
-combinaisons), le plafond de candidats reste **global** : les combinaisons
-gardées sont les premières dans l'ordre où une recherche sur un seul fil les
-aurait trouvées, et le message « Recherche interrompue après examen de N
-combinaisons — resserre tes critères pour un résultat exhaustif. »
+combinaisons), les combinaisons arrivent au classement dans l'ordre où une
+recherche sur un seul fil les aurait trouvées, et le message « Recherche
+interrompue après examen de N combinaisons — resserre tes critères pour un
+résultat exhaustif. »
 (`src/components/outils/optimizer/AvisRechercheTronquee.tsx`) ne s'affiche
-que si ce plafond est atteint ou le filet de temps écoulé. L'écran n'en lit
+que si le filet de temps est écoulé. L'écran n'en lit
 que le booléen `truncated`. Le
 nombre de Workers suit la machine (la moitié de ses fils logiques, au plus
 8) ; « Arrêter » cesse de leur confier du travail, interrompt celui en
@@ -53,6 +71,21 @@ qu'ils ont trouvé.
 Une erreur de réception des candidats ou de validation de leur nombre final
 termine la recherche et ses Workers, avec un état d'erreur visible. Une
 nouvelle recherche peut être lancée et arrêtée normalement.
+
+## Bouton « Arrêter » pendant le classement
+
+La recherche finie (exploration épuisée, temps écoulé ou arrêt), ses
+builds trouvés ne sont lisibles qu'une fois classés : le classeur scelle le
+flux, puis range tous les builds (index des clés, notes, arbre du
+classement) avant de publier le bilan
+([moteur/pipeline.md](../../03-developpeur/optimizer/moteur/pipeline.md)).
+Cette étape dure quelques secondes au-delà du million de builds. L'écran la
+montre (phase `classement` : « Recherche terminée : N builds trouvés.
+Classement en cours… ») dès que le Worker de recherche a rendu son résultat,
+et « Arrêter » y est **grisé** : il n'y a plus de recherche à arrêter, et
+interrompre le classement ne rendrait que moins de builds. Avant, l'écran
+restait sur la dernière ligne de l'appariement et « Arrêter » paraissait ne
+rien faire.
 
 ## Barre de progression
 
@@ -85,7 +118,8 @@ pct = max(explored / totalPairs, found / maxCollected, tempsÉcoulé / maxMs)
 ```
 
 Le troisième terme vaut 0 quand `maxMs` n'est pas fini (un script de
-diagnostic ; l'écran passe toujours ses 10 minutes). Sous la barre : le compteur
+diagnostic ; l'écran passe toujours ses 10 minutes), le deuxième quand le
+plafond ne s'applique pas (l'écran, qui garde les meilleurs au-delà). Sous la barre : le compteur
 `explored`/`totalPairs`/`found`, puis le message doré (point 12 de
 ecran/lancer-la-recherche.md § Lancer la recherche) — et rien d'autre : un second chiffre
 « espace de recherche à épuiser (au pire) » doublerait le dénominateur de

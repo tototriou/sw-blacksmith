@@ -23,6 +23,9 @@ contextBridge.exposeInMainWorld(
     // `null` s'il n'a pas pu être lu : la recherche de runes en dérive son
     // nombre de Workers.
     coeursPhysiques: (): Promise<number | null> => ipcRenderer.invoke('bureau:coeurs-physiques'),
+    // La mémoire totale de la machine, en octets (voir bureau/memoire.ts) :
+    // la recherche de runes en dérive son plafond de builds.
+    memoireTotale: (): Promise<number | null> => ipcRenderer.invoke('bureau:memoire-totale'),
     // La mise à jour automatique (voir bureau/miseAJour.ts) : l'état
     // courant, ses changements (rend de quoi se désabonner), « Rechercher »,
     // « Mettre à jour » et « Redémarrer ».

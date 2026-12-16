@@ -504,7 +504,8 @@ protège la cible du clic, pas ce qui est dessous.
 La progression y est **compacte** : sans barre, la ligne « N / M
 combinaisons examinées · K trouvée(s) » et la phrase « Attendez la fin de la
 recherche pour être sûr de trouver votre build optimal. » ; la préparation
-(une ligne par moitié), l'échec et le refus nommé au même endroit. Le
+(une ligne par moitié), le classement des builds trouvés une fois la
+recherche finie (« Arrêter » grisé), l'échec et le refus nommé au même endroit. Le
 téléphone garde sa barre ([lancer-la-recherche.md](lancer-la-recherche.md)).
 
 **Une seule forme**, à la largeur de sa colonne (≈ 138 px de haut au repos,

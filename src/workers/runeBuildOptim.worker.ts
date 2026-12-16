@@ -20,7 +20,7 @@
 // (`apparierRapideEnParallele`) attend des Workers enfants, et la main revient
 // d'elle-même entre deux messages.
 
-import { PreparedSearch, SearchParams, SearchResult } from '../lib/runeBuildOptim';
+import { MAX_COLLECTED, PreparedSearch, SearchParams, SearchResult } from '../lib/runeBuildOptim';
 import { BlocCandidats, ColonnesCandidats, creerColonnesCandidats, routerMessageDuClasseur } from '../lib/candidatsCompacts';
 import { CompartimentType } from '../lib/demiBuildsTypes';
 import { RelicVide } from '../lib/relicOptim';
@@ -34,17 +34,20 @@ import { MessageVersAppariement } from './appariementRapide.worker';
 import { nombreDeTravailleurs, regimeAppariement } from './parallelPairing';
 import { EmetteurCandidats, lancerAppariement, PROGRESS_THROTTLE_MS } from './pairingDriver';
 import { prepareOrRefuse } from './prepareForSearch';
+import { avecPlafondDeLaMachine } from '../lib/plafondBuilds';
 
 // La demande d'une recherche : ses paramètres, et ce que la page sait de la
 // machine et que ce Worker ne peut pas lire lui-même — les cœurs physiques,
 // que seule l'application de bureau connaît (`coeursPhysiques`,
 // src/lib/bureau.ts), `null` ailleurs ; le nombre de Workers d'appariement en
-// dérive (`nombreDeTravailleurs`). ⚠️ Obligatoire : un constructeur qui
-// l'oublierait ne compile pas.
+// dérive (`nombreDeTravailleurs`) ; la mémoire totale, de même
+// (`memoireTotale`), d'où le plafond de builds (`plafondDeBuilds`). ⚠️
+// Obligatoires : un constructeur qui les oublierait ne compile pas.
 export interface DemandeDeRecherche {
   type: 'recherche';
   params: SearchParams;
   coeursPhysiques: number | null;
+  memoireTotale: number | null;
   classement?: { port: MessagePort; idRecherche: number };
 }
 export type WorkerRequest = DemandeDeRecherche | { stop: true } | { credit: true };
@@ -227,7 +230,12 @@ async function traiterMessage(e: MessageEvent<WorkerRequest>) {
     return;
   }
   stopped = false;
-  const { params, coeursPhysiques, classement } = e.data;
+  const { coeursPhysiques, memoireTotale, classement } = e.data;
+  // Au bureau, le plafond de builds suit la mémoire de la machine. Au-delà,
+  // c'est le classeur qui garde les meilleurs : sans lui, personne ne
+  // sélectionne, et la recherche s'arrête au plafond comme avant.
+  const demandee = avecPlafondDeLaMachine(e.data.params, memoireTotale);
+  const params = demandee.auDelaDuPlafond && !classement ? { ...demandee, auDelaDuPlafond: false } : demandee;
   let sequence = 0;
   if (classement) {
     // Du classeur : un crédit par bloc reçu, ou l'arrêt sur sa mémoire, qui
@@ -235,6 +243,8 @@ async function traiterMessage(e: MessageEvent<WorkerRequest>) {
     classement.port.onmessage = (m: MessageEvent<unknown>) => routerMessageDuClasseur(m.data, {
       acquitter: () => emetteur?.acquitter(), arreter: arreterRecherche });
     classement.port.start();
+    // Le nombre de builds à garder part avant le premier bloc.
+    if (params.auDelaDuPlafond) classement.port.postMessage({ type: 'selection', idRecherche: classement.idRecherche, plafond: params.maxCollected ?? MAX_COLLECTED });
   }
   const startedAt = Date.now();
   const flux = new EmetteurCandidats((bloc, transfert) => {

@@ -120,6 +120,7 @@ import { testCliClassementParMode, testCliClassementDifferentiel } from './cli-c
 import { testClassementCessionOrdre, testClassementCessionSansAffamement, testClassementCessionCanal } from './classement-cession.test';
 import { testPlafondCompactMillion, testRelancesCompactLiberation, testCacheRelanceBorne, testArretMemoireClassement,
   testArretMemoireBranchement, testArretMemoireCredits, testArretMemoireCollecte } from './plafond-million.test';
+import { testSelectionMeilleursDifferentiel, testSelectionMeilleursClasseur, testSelectionMeilleursCli } from './selection-meilleurs.test';
 import { testRetraitAdaptationMigrations } from './retrait-adaptation.test';
 import { testTriSansNouvelleResolution, testToutVerifierPhotographie, testPlacesEnAttenteToujoursTravaillees } from './classement-non-relance.test';
 import { testObjectifVitesseMigration } from './objectif-vitesse.test';
@@ -264,8 +265,9 @@ import testSerieCoordinateur from './serie-coordinateur.test';
 import testValidationParRune from './validation-par-rune.test';
 import { testFluxCandidatsCompactOrdre, testFluxCandidatsCoupe, testFluxCandidatsCredits, testFluxCandidatsApercuFinal, testFluxCandidatsPageLente, testFluxCandidatsReceptionOrdre, testFluxCandidatsArretApresPlafond,
   testFluxCandidatsRefusRecevoir, testFluxCandidatsRefusSceller, testFluxCandidatsRefusResultat, testFluxCandidatsLanceurCommun } from './flux-candidats.test';
-import { testClassementCreditsRelance, testClassementCadenceDifferee, testClassementVueSansAutreMessage, testClassementInstantaneBorne, testClassementMortInactive } from './classement-publication.test';
+import { testClassementCreditsRelance, testClassementCadenceDifferee, testClassementVueSansAutreMessage, testClassementSelectionVraiWorker, testClassementInstantaneBorne, testClassementMortInactive } from './classement-publication.test';
 import { testClassementAuFilDifferentiel, testClassementAuFilTravail } from './classement-au-fil.test';
+import { testArbreDUnCoup, testMagasinDepuisBlocs, testScelleLineaire } from './classement-scelle.test';
 import { testClassementNotesDeBaseGardees, testClassementNotesAuRepos } from './classement-notes-de-base.test';
 import { testClassementTempsMortApresLaFile } from './classement-temps-mort.test';
 import { testClassementApercuDifferentiel, testClassementApercuNonFinis, testClassementApercuSecondGeste, testClassementApercuPagePrioritaire,
@@ -401,6 +403,7 @@ import {
 } from './plugin-swex.test';
 import testBureauSession from './bureau-session.test';
 import testBureauCoeurs from './bureau-coeurs.test';
+import testPlafondBuilds from './plafond-builds.test';
 import testBureauLancement from './bureau-lancement.test';
 import testBureauDiscord from './bureau-discord.test';
 import testSession from './session.test';
@@ -1240,10 +1243,14 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testClassementCreditsRelance', testClassementCreditsRelance],
   ['testClassementCadenceDifferee', testClassementCadenceDifferee],
   ['testClassementVueSansAutreMessage', testClassementVueSansAutreMessage],
+  ['testClassementSelectionVraiWorker', testClassementSelectionVraiWorker],
   ['testClassementInstantaneBorne', testClassementInstantaneBorne],
   ['testClassementMortInactive', testClassementMortInactive],
   ['testClassementAuFilDifferentiel', testClassementAuFilDifferentiel],
   ['testClassementAuFilTravail', testClassementAuFilTravail],
+  ['testMagasinDepuisBlocs', testMagasinDepuisBlocs],
+  ['testArbreDUnCoup', testArbreDUnCoup],
+  ['testScelleLineaire', testScelleLineaire],
   ['testClassementNotesDeBaseGardees', testClassementNotesDeBaseGardees],
   ['testClassementNotesAuRepos', testClassementNotesAuRepos],
   ['testClassementTempsMortApresLaFile', testClassementTempsMortApresLaFile],
@@ -1272,6 +1279,9 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testArretMemoireBranchement', testArretMemoireBranchement],
   ['testArretMemoireCredits', testArretMemoireCredits],
   ['testArretMemoireCollecte', testArretMemoireCollecte],
+  ['testSelectionMeilleursDifferentiel', testSelectionMeilleursDifferentiel],
+  ['testSelectionMeilleursClasseur', testSelectionMeilleursClasseur],
+  ['testSelectionMeilleursCli', testSelectionMeilleursCli],
   ['testRetraitAdaptationMigrations', testRetraitAdaptationMigrations],
   ['testObjectifVitesseMigration', testObjectifVitesseMigration],
   ['testColonnesTriAscendant', testColonnesTriAscendant],
@@ -1404,6 +1414,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testBureauSwexDimension', testBureauSwexDimension],
   ['testBureauSession', async () => { await testBureauSession(); }],
   ['testBureauCoeurs', async () => { await testBureauCoeurs(); }],
+  ['testPlafondBuilds', async () => { await testPlafondBuilds(); }],
   ['testBureauLancement', testBureauLancement],
   ['testBureauDiscord', async () => { await testBureauDiscord(); }],
   ['testSession', testSession],
