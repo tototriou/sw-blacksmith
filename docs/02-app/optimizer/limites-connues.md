@@ -80,6 +80,13 @@ ici.
   (page gardée, « Classement interrompu »). Un appareil qui manque de mémoire peut aussi
   fermer l'onglet sans que l'app puisse l'en empêcher : ce cas-là n'a pas
   de reprise.
+- **La construction des moitiés n'a pas de garde-fou mémoire.** Seul le
+  classement en a un. Les compartiments grandissent avec la rétention : la
+  profondeur « Exhaustif » double la sienne à chaque palier, et son palier
+  « toutes les runes » n'en a pas
+  ([feat-profondeur-exhaustive.md](feat-profondeur-exhaustive.md)). Le
+  seuil de 6 millions de demi-builds borne ce dernier (2,6 Go au pic sur un
+  export réel) ; les doublements restent exposés sur un très gros compte.
 - **Aucun bonus de set ne pèse au pré-filtrage ni à la rétention.** Une
   rune y vaut par sa principale, son innée et ses sous-propriétés
   (`runeContribution`), plus, pour RES et PRÉ, la part EXTERNE d'aura

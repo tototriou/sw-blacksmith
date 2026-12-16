@@ -39,7 +39,9 @@ par Extrême, mais une moitié compte 3,8 millions de demi-builds. Huit
 doublements (environ 110 s cumulées, pic de 2,8 Go) ne prouvaient rien ; un
 palier « toutes les runes » prouve la recherche exhaustive en 25 s (59 967
 builds, pic de 2,6 Go). Le seuil est fixe, choisi avec l'utilisateur ; une
-recherche qui garde peu de demi-builds reste vers 0,6 Go.
+recherche qui garde peu de demi-builds reste vers 0,6 Go. Il borne aussi la
+mémoire de la construction des moitiés, qu'aucun garde-fou ne surveille
+([limites-connues.md](limites-connues.md)).
 
 Les paliers sont emboîtés : un palier complet trouve tous les builds valides
 du précédent, et d'autres
