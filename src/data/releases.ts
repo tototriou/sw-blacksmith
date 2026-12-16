@@ -83,6 +83,7 @@ export const RELEASES: Release[] = [
       { kind: 'fix', scope: 'Speed tuning', text: 'Un sort dont le jeu choisit la cible (Breeze de Kroa) ne propose plus de la désigner.' },
       { kind: 'fix', scope: 'Speed tuning', text: 'Su, Claire, Bayek, Brandia, Anduril, Craka et Bailey ne donnent plus de barre à un allié ; Ella compte aussi la sienne.' },
       { kind: 'feat', scope: 'Optimizer', text: 'Dans l’application de bureau, le plafond de builds suit la mémoire de la machine : jusqu’à 20 millions au lieu d’un million.' },
+      { kind: 'feat', scope: 'Optimizer', text: 'Au-delà du plafond de builds, la recherche continue jusqu’au bout et garde les meilleurs selon l’objectif, au lieu des premiers trouvés.' },
       { kind: 'fix', scope: 'Optimizer', text: 'Une recherche qui atteint son plafond de builds ne fige plus l’écran : les builds trouvés se classent bien plus vite, l’écran le dit et « Arrêter » est grisé pendant ce temps.' },
     ],
   },
