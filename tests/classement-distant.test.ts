@@ -404,6 +404,8 @@ export function testClassementBranchementApp() {
   ok(hook.includes("new URL('../workers/classement.worker.ts'") && hook.includes("new URL('../workers/resolution.worker.ts'") && hook.includes('classement: { port: canal.port2, idRecherche }'), 'le vrai hook crée les deux Workers et transfère le port de recherche');
   ok(ecran.includes('run(params, photo,') && ecran.includes('const photo = contexteResultat(') && ecran.includes('const instantane = search.classement;')
     && ecran.includes('const cartes = instantane?.page.cartes ?? AUCUNE_CARTE;'), 'la photo et l’instantané du classeur alimentent le vrai écran');
+  ok(/maxMs: HARD_TIMEOUT_MS,\s*auDelaDuPlafond: true,/.test(ecran) && ecran.includes('depassement={instantane?.depassement}'),
+    'la recherche de l’écran garde les meilleurs au-delà du plafond, et l’avis le dit');
   ok(!/parBuild|fullSortedCandidates|affichees|compositionDePage\(|compteConfirme\(|optionsDuContexte|cleBuild\(/.test(ecran),
     'l’écran ne lit ni cache, ni classement complet, ni composition : aucun parcours de N');
   ok(hook.includes('setStatus(\'error\')') && !/const \w+ = new RecepteurCandidats/.test(hook), 'perte du classeur via le canal d’erreur, sans récepteur de secours sur la page');

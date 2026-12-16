@@ -203,8 +203,9 @@ qui n'a pas accès au pont.
 
 ## La mémoire de la machine
 
-Une recherche de runes garde ses builds jusqu'à un plafond : un million sur
-le site, où le navigateur ne dit pas sa mémoire. L'app lit la mémoire totale
+Une recherche de runes garde tous ses builds jusqu'à un plafond, puis les
+meilleurs selon l'objectif : un million sur le site, où le navigateur ne dit
+pas sa mémoire. L'app lit la mémoire totale
 (`bureau/memoire.ts`, `os.totalmem()`, sans commande ni module natif) et la
 donne à la page à sa demande (`bureau:memoire-totale`, seulement à la page de
 sa fenêtre). Le Worker de recherche en tire le plafond

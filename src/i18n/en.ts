@@ -4088,6 +4088,8 @@ export const en: Dictionnaire = {
       troncature: {
         memoire: (gardes: string, trouves: string) =>
           `Stopped: memory — ${gardes} builds kept out of ${trouves} found. Narrow your criteria for a complete result.`,
+        depasse: (gardes: string, trouves: string) =>
+          `Cap exceeded: the ${gardes} best builds for the objective, kept out of ${trouves} found. Another sort or a bound only sees these.`,
         arretee: (n: string) => `Search stopped after examining ${n} combinations — here is the best found so far.`,
         interrompue: (n: string) => `Search interrupted after examining ${n} combinations — narrow your criteria for an exhaustive result.`,
       },

@@ -166,7 +166,7 @@ export function ajouterObjetCandidat(sortie: SortieCandidats, c: BuildCandidate)
   ajouterValeursCandidat(sortie, c.runeIds, c.stats.map((s) => s.total), c.effTotal, connu ?? gabarits);
 }
 
-function memeGabarit(a: GabaritCandidat, b: GabaritCandidat): boolean {
+export function memeGabarit(a: GabaritCandidat, b: GabaritCandidat): boolean {
   return a.key === b.key && a.label === b.label && a.suffix === b.suffix && Object.is(a.base, b.base);
 }
 

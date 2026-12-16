@@ -135,7 +135,10 @@ combinaison A ouverte face à un compartiment B ouvert, avec les prédicats de
   rendent la main à leur ligne suivante au lieu d'aller au bout. Sans cet
   arrêt, une recherche coupée au plafond attendait la fin de ces morceaux
   (une dizaine en vol, jusqu'à plusieurs secondes chacun sur une recherche
-  au préréglage Extrême) pour les jeter.
+  au préréglage Extrême) pour les jeter. Au-delà du plafond
+  (`auDelaDuPlafond`, l'écran), `maxCollected` vaut l'infini : la fusion ne
+  coupe plus, et le consommateur du flux garde les meilleurs
+  ([pipeline.md § Au-delà du plafond, les meilleurs selon l'objectif](pipeline.md#au-delà-du-plafond-les-meilleurs-selon-lobjectif)).
 
 Ce que le plafond global change :
 

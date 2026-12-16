@@ -78,8 +78,15 @@ export default async function testPlafondBuilds() {
   const main = sansCommentaires(readFileSync('bureau/main.ts', 'utf8'));
   ok(/brancherMemoire\(fenetre\);/.test(main), 'processus principal : le canal est branché sur la fenêtre');
   const worker = sansCommentaires(readFileSync('src/workers/runeBuildOptim.worker.ts', 'utf8'));
-  ok(/const params = avecPlafondDeLaMachine\(e\.data\.params, memoireTotale\);/.test(worker),
+  ok(/const demandee = avecPlafondDeLaMachine\(e\.data\.params, memoireTotale\);/.test(worker),
     'Worker de recherche : les paramètres de la demande passent par `avecPlafondDeLaMachine`');
+  ok(/const params = demandee\.auDelaDuPlafond && !classement \? \{ \.\.\.demandee, auDelaDuPlafond: false \} : demandee;/.test(worker),
+    'Worker de recherche : sans classeur pour garder les meilleurs, la recherche s’arrête au plafond');
+  ok(/if \(params\.auDelaDuPlafond\) classement\.port\.postMessage\(\{ type: 'selection', idRecherche: classement\.idRecherche, plafond: params\.maxCollected \?\? MAX_COLLECTED \}\);/.test(worker)
+    && worker.indexOf("type: 'selection'") < worker.indexOf('new EmetteurCandidats('),
+    'Worker de recherche : le nombre de builds à garder part au classeur avant le premier bloc');
+  // Le classeur qui le reçoit est le vrai Worker, importé :
+  // testClassementSelectionVraiWorker (classement-publication.test.ts).
   // Le hook qui pose la mémoire dans la demande au Worker se vérifie sur le
   // vrai hook, au navigateur : tests/rendu/recherche-coeurs.test.ts.
 }

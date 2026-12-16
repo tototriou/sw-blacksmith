@@ -999,7 +999,8 @@ export async function testFluxCandidatsLanceurCommun() {
   titre('Flux candidats · CLI et harnais empruntent le lanceur de l’écran');
   const cliSource = readFileSync('scripts/optimizer-search.ts', 'utf8');
   ok(/import\s*\{\s*runSearchToCompletion\s*\}\s*from\s*['"]\.\/lib\/runSearch['"]/.test(cliSource)
-    && /result\s*=\s*await runSearchToCompletion\(params\)/.test(cliSource), 'entrée CLI : recherche attendue par le cœur instrumenté ci-dessous');
+    && /const paramsRecherche = \{ \.\.\.params, auDelaDuPlafond: true \};/.test(cliSource)
+    && /result\s*=\s*await runSearchToCompletion\(paramsRecherche, \{ noter: noteDuLancement\(/.test(cliSource), 'entrée CLI : recherche attendue par le cœur instrumenté ci-dessous');
   let appels = 0;
   const paquet = await build({ stdin: { contents: "export { runSearchToCompletion } from './scripts/lib/runSearch'; export { executerHarnais } from './scripts/lib/diagnosticHarness';",
       resolveDir: process.cwd(), loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', write: false, external: ['esbuild'], logLevel: 'error',

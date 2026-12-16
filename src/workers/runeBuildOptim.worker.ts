@@ -20,7 +20,7 @@
 // (`apparierRapideEnParallele`) attend des Workers enfants, et la main revient
 // d'elle-même entre deux messages.
 
-import { PreparedSearch, SearchParams, SearchResult } from '../lib/runeBuildOptim';
+import { MAX_COLLECTED, PreparedSearch, SearchParams, SearchResult } from '../lib/runeBuildOptim';
 import { BlocCandidats, ColonnesCandidats, creerColonnesCandidats, routerMessageDuClasseur } from '../lib/candidatsCompacts';
 import { CompartimentType } from '../lib/demiBuildsTypes';
 import { RelicVide } from '../lib/relicOptim';
@@ -231,8 +231,11 @@ async function traiterMessage(e: MessageEvent<WorkerRequest>) {
   }
   stopped = false;
   const { coeursPhysiques, memoireTotale, classement } = e.data;
-  // Au bureau, le plafond de builds suit la mémoire de la machine.
-  const params = avecPlafondDeLaMachine(e.data.params, memoireTotale);
+  // Au bureau, le plafond de builds suit la mémoire de la machine. Au-delà,
+  // c'est le classeur qui garde les meilleurs : sans lui, personne ne
+  // sélectionne, et la recherche s'arrête au plafond comme avant.
+  const demandee = avecPlafondDeLaMachine(e.data.params, memoireTotale);
+  const params = demandee.auDelaDuPlafond && !classement ? { ...demandee, auDelaDuPlafond: false } : demandee;
   let sequence = 0;
   if (classement) {
     // Du classeur : un crédit par bloc reçu, ou l'arrêt sur sa mémoire, qui
@@ -240,6 +243,8 @@ async function traiterMessage(e: MessageEvent<WorkerRequest>) {
     classement.port.onmessage = (m: MessageEvent<unknown>) => routerMessageDuClasseur(m.data, {
       acquitter: () => emetteur?.acquitter(), arreter: arreterRecherche });
     classement.port.start();
+    // Le nombre de builds à garder part avant le premier bloc.
+    if (params.auDelaDuPlafond) classement.port.postMessage({ type: 'selection', idRecherche: classement.idRecherche, plafond: params.maxCollected ?? MAX_COLLECTED });
   }
   const startedAt = Date.now();
   const flux = new EmetteurCandidats((bloc, transfert) => {

@@ -14,6 +14,7 @@ import { LancerTravailleur } from '../../src/lib/appariementRapideParallele';
 import { SortieCandidats } from '../../src/lib/candidatsCompacts';
 import { BuildCandidate } from '../../src/lib/runeBuildOptim';
 import { ColonnesCandidats, RecepteurCandidats, creerColonnesCandidats } from '../../src/lib/candidatsCompacts';
+import type { SelectionDesMeilleurs } from '../../src/lib/selectionMeilleurs';
 import { OptionsParallele, ResultatParallele } from '../../src/lib/appariementRapideParallele';
 import { SearchResult } from '../../src/lib/runeBuildOptim';
 import { EmetteurCandidats, lancerAppariement } from '../../src/workers/pairingDriver';
@@ -71,9 +72,12 @@ export async function apparierNode(
     cheminBundle?: string;
     observer?: (explored: number, candidats: ColonnesCandidats) => void;
     estArrete?: () => boolean;
+    /** Au-delà du plafond (`SearchParams.auDelaDuPlafond`) : la réception qui garde les meilleurs, comme le classeur de l'écran. */
+    selection?: SelectionDesMeilleurs;
   }
 ): Promise<{ resultat: SearchResult; parallele?: ResultatParallele }> {
-  const recepteur = new RecepteurCandidats(0);
+  if (options.params.auDelaDuPlafond && !options.selection) throw new Error('Au-delà du plafond sans sélection : les candidats grandiraient sans borne');
+  const recepteur = options.selection ?? new RecepteurCandidats(0);
   const flux = new EmetteurCandidats((bloc, transfert) => {
     recepteur.recevoir([structuredClone(bloc, { transfer: transfert })]);
     flux.acquitter();
