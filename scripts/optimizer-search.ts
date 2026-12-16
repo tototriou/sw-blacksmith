@@ -128,7 +128,8 @@ console.log(
     `exclure les runes déjà utilisées ${
       recipe.excludeUsedRunes ? `ON (${recipe.excludeUsedScope})` : 'off'
     } — vérifier toutes les combinaisons trouvées ${toutVerifierDeLaRecette(recipe) ? 'ON' : 'off'} — ` +
-    `simuler ${empreinteSimulation(recipe.simulationRunes ?? SIMULATION_RUNES_AUCUNE) ?? 'off'}`
+    `simuler ${empreinteSimulation(recipe.simulationRunes ?? SIMULATION_RUNES_AUCUNE) ?? 'off'} — ` +
+    `interdire les broken sets ${params.requirement.sansBroken ? 'ON' : 'off'}`
 );
 console.log(`minStats : ${JSON.stringify(recipe.requirement.minStats)}`);
 console.log(

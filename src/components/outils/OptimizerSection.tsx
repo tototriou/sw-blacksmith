@@ -49,6 +49,7 @@ import {
   rankBlockingConditions,
   BlockingConditionsDiagnosis,
   avecAurasConditions,
+  avecInterdictionBroken,
   scoreDeReference,
   candidateMetricTotal,
   aurasPropresParRunes,
@@ -468,6 +469,8 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
     setVerifierToutesLesCombinaisons,
     simulationRunes,
     setSimulationRunes,
+    interdireBroken,
+    setInterdireBroken,
     sortBy,
     setSortBy,
     sensTri,
@@ -1711,9 +1714,11 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
     }
     return { sets: comboSets, minStats, maxStats, mainStats: mainStatsReq, lockedRunes };
   }, [comboSets, minStats, maxStats, mainStatsBySlot, lockedRunes]);
+  // « Interdire les broken sets » entre ici, au même étage que les auras :
+  // l'estimation, les diagnostics et la recherche voient la même exigence.
   const requirementSansSpeedTune = useMemo(
-    () => avecAurasConditions(requirement, damageSetup, compterAurasResPre),
-    [requirement, damageSetup, compterAurasResPre]
+    () => avecInterdictionBroken(avecAurasConditions(requirement, damageSetup, compterAurasResPre), interdireBroken),
+    [requirement, damageSetup, compterAurasResPre, interdireBroken]
   );
   // ⚠️ **Sous une contrainte de speed tune, la VIT de fiche suit l'enveloppe
   // de la zone** (`exigenceSousSpeedTune`) : minimum de la zone, maximum le
@@ -1924,6 +1929,7 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
       slotFilterPreset,
       verifierToutesLesCombinaisons,
       simulationRunes,
+      interdireBroken,
       excludeUsedRunes,
       excludeUsedScope,
       excludedSelectors,
@@ -2146,6 +2152,8 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
       // ⚠️ Même repli : rien de simulé. L'ancien `simulerRunesMaxees` est
       // déjà traduit par `parseOptimizerRecipe`.
       setSimulationRunes(recipe.simulationRunes ?? SIMULATION_RUNES_AUCUNE);
+      // Même repli : une recette d'avant ce champ autorise les broken sets.
+      setInterdireBroken(recipe.interdireBroken ?? false);
       // ⚠️ Repli sur l'ANCIEN champ `exploreAll` (recette exportée avant ce
       // renommage/inversion) : `exploreAll` coché = pas d'exclusion
       // (`excludeUsedRunes = false`, comportement identique) ; décoché =
@@ -3615,6 +3623,8 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
               setVerifierToutesLesCombinaisons={setVerifierToutesLesCombinaisons}
               simulationRunes={simulationRunes}
               setSimulationRunes={setSimulationRunes}
+              interdireBroken={interdireBroken}
+              setInterdireBroken={setInterdireBroken}
               interrupteurResPrePanneauRef={interrupteurResPrePanneauRef}
               interrupteurResPreBureauRef={interrupteurResPreBureauRef}
               attentionResPre={attentionResPre}
@@ -3793,6 +3803,8 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
             setVerifierToutesLesCombinaisons={setVerifierToutesLesCombinaisons}
             simulationRunes={simulationRunes}
             setSimulationRunes={setSimulationRunes}
+            interdireBroken={interdireBroken}
+            setInterdireBroken={setInterdireBroken}
             interrupteurResPrePanneauRef={interrupteurResPrePanneauRef}
             interrupteurResPreBureauRef={interrupteurResPreBureauRef}
             attentionResPre={attentionResPre}
