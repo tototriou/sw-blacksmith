@@ -120,7 +120,9 @@ export function rendreRecos(etat: object = RECOS, vue: VueRecos = 'defense', sti
 // Le volet d'UNE recommandation (vue Decks), toujours ouvert. `lien` : la
 // provenance et « Détacher » d'une recommandation liée à un salon.
 interface Lien { provenance: { nom: string; etat: EtatAffiche | null }; onDetacher: () => void }
-function Carte({ edition, cherche, match = null, lien }: { edition: boolean; cherche?: string; match?: RecoMatch | null; lien?: Lien }) {
+// `publierDans` : « Publier dans… » d'une recommandation de cet appareil.
+type PublierDans = { raison: string | null; onClick: () => void };
+function Carte({ edition, cherche, match = null, lien, publierDans }: { edition: boolean; cherche?: string; match?: RecoMatch | null; lien?: Lien; publierDans?: PublierDans }) {
   const recos = useSiegeRecos();
   const monsterByCom2us = new Map(MONSTRES.filter((m) => m.com2usId != null).map((m) => [m.com2usId!, m]));
   const monsterById = new Map(MONSTRES.map((m) => [String(m.id), m]));
@@ -148,13 +150,14 @@ function Carte({ edition, cherche, match = null, lien }: { edition: boolean; che
       hit={hit}
       provenance={lien?.provenance}
       onDetacher={lien?.onDetacher}
+      publierDans={publierDans}
     />
   );
 }
 
-export function rendreCarte(edition = false, cherche?: string, etat: object = RECOS, match: RecoMatch | null = null, lien?: Lien): string {
+export function rendreCarte(edition = false, cherche?: string, etat: object = RECOS, match: RecoMatch | null = null, lien?: Lien, publierDans?: PublierDans): string {
   faussLocalStorage({ 'swblacksmith-siege-recos-v1': JSON.stringify(etat) });
-  return rendre(<Carte edition={edition} cherche={cherche} match={match} lien={lien} />);
+  return rendre(<Carte edition={edition} cherche={cherche} match={match} lien={lien} publierDans={publierDans} />);
 }
 
 // Les decks de la recommandation, DÉPLIÉS. Le rendu serveur ne clique pas, et

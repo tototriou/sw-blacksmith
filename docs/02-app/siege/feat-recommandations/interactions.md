@@ -284,7 +284,8 @@ coins arrondis ([rendu-de-la-page.md](rendu-de-la-page.md#boutons-dicône-et-bou
 
 - **Recommandation** : ✏️ Éditer, puis le menu « ⋯ » — « Exporter en
   fichier », puis « Supprimer cette recommandation » (ou « Détacher de ce
-  salon »). « Publier dans… » à côté, en bouton à libellé à la souris.
+  salon »). « Publier dans… » à côté : bouton à libellé à la souris sur une
+  fenêtre large, icône au doigt ou sous `lg`.
 - **Deck** : la place réservée d'↶ et de 🗑 (visibles en édition), Exporter
   vers l'Optimizer, ✏️ Éditer ce deck.
 - Faute de cadre pour marquer l'état actif, l'**édition en cours** se lit à

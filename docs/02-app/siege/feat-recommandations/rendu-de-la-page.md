@@ -138,10 +138,13 @@ recommandation liée sur l'appareil :
   avec un dialogue ; elle passe dans « Sur cet appareil » et celle du salon
   reparaît.
 - **« Publier dans… »** sur chaque recommandation de cet appareil : dans son
-  volet, à la souris, un bouton à libellé au bout de l'en-tête ; au doigt, une
-  icône du groupe d'actions ; dans la vue Défenses, la première entrée du menu
-  « ⋯ » de son bandeau. Toujours affiché, désactivé hors connexion avec
-  sa raison. Son dialogue liste les salons lisibles et ce que chacun porte ;
+  volet, à la souris sur une fenêtre large (`lg`), un bouton à libellé au bout
+  de l'en-tête ; partout ailleurs, au doigt (tablette en paysage comprise) ou
+  sous `lg`, une icône du groupe d'actions ; dans la vue Défenses, la première
+  entrée du menu « ⋯ » de son bandeau. Toujours affiché, un seul des deux
+  dessins à la fois (vérifié dans Chromium à chaque format :
+  [recos-publier-formats.test.ts](../../../../tests/rendu/recos-publier-formats.test.ts)),
+  désactivé hors connexion avec sa raison. Son dialogue liste les salons lisibles et ce que chacun porte ;
   un salon en lecture seule y est visible, désactivé. Un salon qui porte déjà
   une recommandation demande confirmation, dont le défaut est « Annuler » (on
   garde celle du salon).
