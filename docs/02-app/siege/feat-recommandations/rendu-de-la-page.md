@@ -59,7 +59,12 @@ recommandation liée sur l'appareil :
 - **Les provenances** : « Toutes les recommandations », « Sur cet appareil »,
   « Suivis », « Favoris » (application de bureau), puis un groupe par serveur Discord, une ligne par salon qui porte une
   recommandation, avec l'état de celle-ci (À jour, Modifiée, Conflit, Lecture
-  seule ; pastilles colorées comme celles des decks). ⚠️ **À l'ordinateur, une
+  seule ; pastilles colorées comme celles des decks). ⚠️ **Le salon s'y nomme
+  sans le préfixe `blacksmith-reco-`** que tous partagent (« black » pour
+  `blacksmith-reco-black`, `nomCourtSalon`), dans « Masquées » aussi : la
+  troncature n'en laissait voir que le préfixe. Le nom entier reste en
+  infobulle et dans le libellé des boutons ; les cartes, le bandeau et
+  « Publier dans… » le gardent. ⚠️ **À l'ordinateur, une
   colonne** à gauche du contenu, sous la barre d'outils (vue, recherche) ;
   **au téléphone, le même bloc EN TÊTE de la page**, au-dessus de la
   recherche, à plat (lignes de 40 px) avec le compte Discord en pied —

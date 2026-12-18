@@ -64,6 +64,7 @@ export function testRenduRecosMasquees() {
       `${format} : le serveur masqué en entier, « Afficher », et ses salons`);
     ok(html.includes('data-serveur-masque="G2"') && html.includes(`aria-label="${td.afficherSalon('blacksmith-reco-offs')}"`) && !html.includes(`aria-label="${td.afficherServeur('Autre guilde')}"`),
       `${format} : un salon masqué seul : son serveur, sans « Afficher » pour le serveur, et le salon avec le sien`);
+    ok(html.includes('title="blacksmith-reco-offs">offs</span>'), `${format} : le salon masqué sans le préfixe commun, le nom entier en infobulle`);
   };
   const colonneMasquees = (): PropsProvenances => ({
     ...propsColonne, compteMasquees: 4, arbreMasquees: arbre, onAfficherReco: (r) => { affichee = r; }, onAfficherServeur: (id) => { serveurAffiche = id; },

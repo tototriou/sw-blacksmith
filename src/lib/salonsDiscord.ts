@@ -32,6 +32,15 @@ export function usageSalon(nom: string): UsageSalon {
   return 'autre';
 }
 
+// Le nom d'un salon de recommandations dans une colonne étroite : tous
+// commencent par `blacksmith-reco-`, que la troncature laissait seul visible.
+// On montre ce qui les distingue (« blacksmith-reco-black » → « black ») ; le
+// nom entier reste en infobulle. Rien après le préfixe, ou un autre nom : entier.
+const PREFIXE_RECOS_COURT = `${PREFIXE_RECOS}-`;
+export function nomCourtSalon(nom: string): string {
+  return nom.startsWith(PREFIXE_RECOS_COURT) && nom.length > PREFIXE_RECOS_COURT.length ? nom.slice(PREFIXE_RECOS_COURT.length) : nom;
+}
+
 export function lireListe(brut: unknown): string[] {
   return Array.isArray(brut) ? brut.filter((x): x is string => typeof x === 'string') : [];
 }
