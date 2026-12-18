@@ -80,6 +80,36 @@ Le seuil `lg` (1024 px) reste celui de la barre latérale.
 d'un bureau mais les gestes d'un mobile. C'est le mode d'interaction qui décide,
 et à cette largeur c'est encore un doigt qui touche l'écran.
 
+### La tablette
+
+Pas un troisième format : la tablette prend la navigation de sa largeur
+(onglets du bas en portrait sous 1 024 px, barre latérale au-delà) et la
+densité de son pointeur (`compact:`). Ce qui lui est propre vient de l'iPad :
+
+- ⚠️ **Safari sur iPad ignore la balise `viewport`.** Il ouvre les sites en
+  « version ordinateur » par défaut (agent `Macintosh`, `navigator.platform`
+  à `MacIntel`), et WebKit écarte alors toute la balise : `maximum-scale=1`
+  et `viewport-fit=cover` n'y valent rien. La page se met en page à la
+  largeur de la fenêtre comme sur un ordinateur.
+- **Le double toucher y zoome.** Sans balise retenue, WebKit garde le zoom au
+  double toucher sur tout ce qui n'est pas une cible cliquable (texte d'une
+  fenêtre, marge d'une carte), et la page reste agrandie : il faut la
+  rétrécir à la main pour la revoir en entière. Il est coupé par
+  `touch-action: manipulation` sur tous les éléments (`src/index.css`), qui
+  garde le défilement et le zoom à deux doigts. ⚠️ Sur tous les éléments et
+  pas sur `html` seul : la norme repart de `auto` à chaque conteneur qui
+  défile. Gardé par `testZoomDoubleToucher`.
+- **Un champ ne zoome pas à la mise au point**, quelle que soit la taille de
+  son texte : WebKit ne le fait que sur un petit écran (iPhone), où
+  `maximum-scale=1` l'empêche déjà. Les champs gardent leurs 13 px.
+- **Un débordement en largeur y coûte plus cher qu'ailleurs** : au chargement,
+  WebKit élargit la mise en page jusqu'au contenu (jusqu'à 1 280 px) et
+  rétrécit toute la page pour la faire tenir : tout y paraît plus petit.
+  Le banc d'affichage ne mesure pas les tailles de tablette ; pour le faire,
+  ajouter à `taillesPour` (`tests/banc/ecrans.ts`) des tailles tactiles
+  d'iPad (768 × 1024 et 820 × 1180 au format téléphone, 1024 × 768,
+  1180 × 820 et 1366 × 1024 au format ordinateur) le temps de la mesure.
+
 ## Comment l'écrire
 
 Trois outils, du plus simple au plus lourd. **Prendre toujours le plus simple qui

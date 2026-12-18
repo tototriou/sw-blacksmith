@@ -75,6 +75,7 @@ export const RELEASES: Release[] = [
     title: 'L’application Android se trouve au téléphone',
     changes: [
       { kind: 'fix', scope: 'Accueil', text: 'Au téléphone, « Application Android » mène au téléchargement de l’APK.' },
+      { kind: 'fix', scope: 'Application', text: 'Sur iPad, un double toucher ne zoome plus la page ; le zoom à deux doigts reste.' },
     ],
   },
   {
