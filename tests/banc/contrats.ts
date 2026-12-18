@@ -24,6 +24,19 @@ export function verifierContratsBanc() {
   for (const ecran of ECRANS.filter(e => e !== optimizer)) {
     egal(taillesPour(ecran).map(t => t.id), ['telephone', 'ordinateur', ...(enPlus[ecran.id] ?? [])], `${ecran.id} garde ses deux tailles`);
   }
+  // Les tablettes (`--tablettes`) : deux tailles tactiles de plus sur chaque
+  // écran, qui suivent les restrictions d'une taille de l'écran au même format.
+  for (const ecran of ECRANS) {
+    const base = taillesPour(ecran);
+    const avec = taillesPour(ecran, true);
+    egal(avec.map(t => t.id), [...base.map(t => t.id), 'tablette-portrait', 'tablette-paysage'], `${ecran.id} : les deux tablettes en plus`);
+    for (const t of avec.slice(base.length)) {
+      ok(t.tactile, `${ecran.id} / ${t.id} : tactile`);
+      ok(base.some(b => b.id === t.comme && b.format === t.format), `${ecran.id} / ${t.id} : suit ${t.comme}, une taille de l'écran au même format`);
+    }
+  }
+  egal(taillesPour(optimizer, true).find(t => t.id === 'tablette-paysage')?.comme, 'conteneur-752', 'Optimizer : l’iPad en paysage suit le conteneur de 752 px (fenêtre de 1 024)');
+  egal(tailles.find(t => t.id === 'conteneur-752')?.largeur, 1024, 'conteneur-752 : fenêtre de 1 024 px, celle de l’iPad en paysage');
   for (const configuration of ['groupe-large', 'groupe', 'quatre-onglets']) {
     ok(tailles.some(t => t.optimizer?.configuration === configuration), `${configuration} exercée`);
   }

@@ -105,10 +105,12 @@ densité de son pointeur (`compact:`). Ce qui lui est propre vient de l'iPad :
 - **Un débordement en largeur y coûte plus cher qu'ailleurs** : au chargement,
   WebKit élargit la mise en page jusqu'au contenu (jusqu'à 1 280 px) et
   rétrécit toute la page pour la faire tenir : tout y paraît plus petit.
-  Le banc d'affichage ne mesure pas les tailles de tablette ; pour le faire,
-  ajouter à `taillesPour` (`tests/banc/ecrans.ts`) des tailles tactiles
-  d'iPad (768 × 1024 et 820 × 1180 au format téléphone, 1024 × 768,
-  1180 × 820 et 1366 × 1024 au format ordinateur) le temps de la mesure.
+  Le banc d'affichage mesure deux tailles d'iPad à la demande
+  (`node tests/banc/run.mjs … --tablettes`) : 820 × 1180 au format
+  téléphone, 1024 × 768 au format ordinateur, tactiles toutes deux
+  ([tests/README.md](../../../tests/README.md), « Le banc d'affichage »).
+  Il tourne dans Chromium : il voit ce qui déborde, pas les gestes de Safari,
+  qu'aucun test ne reproduit hors d'un iPad ou d'un Mac.
 
 ## Comment l'écrire
 

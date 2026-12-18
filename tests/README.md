@@ -82,6 +82,8 @@ node tests/banc/run.mjs --ecrans optimizer      # un seul écran
 node tests/banc/run.mjs --depuis origin/main    # les écrans que touchent les fichiers modifiés
 node tests/banc/run.mjs --plage <a>..<b>        # idem, entre deux révisions
 node tests/banc/run.mjs --ecrans optimizer --etats resultats-tableau --tailles ordinateur,volet-groupe
+node tests/banc/run.mjs --tous --tablettes      # en plus, les deux tailles d'iPad
+node tests/banc/run.mjs --tous --tailles tablette-portrait,tablette-paysage   # les iPad seuls
 node tests/banc/cas.mjs                         # la règle sur ses pages de cas
 ```
 
@@ -96,6 +98,20 @@ tailles), avant la construction. Les cases écartées figurent dans les non
 exercés du manifeste, motif « non retenu », et le compte n'est importé
 qu'aux formats encore utilisés. Rejouer un état ne remplace pas le passage
 complet avant une fusion.
+
+`--tablettes` ajoute à chaque écran deux tailles d'iPad, tactiles :
+`tablette-portrait` (820 × 1180, format téléphone) et `tablette-paysage`
+(1024 × 768, format ordinateur : une page de bureau tenue au doigt, là où
+la carte de résultat de l'Optimizer et le détail de Mes équipes
+débordaient). Elles suivent les restrictions d'états d'une taille du même
+format (`comme` : le téléphone, l'ordinateur, et pour l'Optimizer le
+conteneur de 752 px, qui a la même fenêtre). Nommer l'une d'elles dans
+`--tailles` vaut `--tablettes`. Hors d'un passage ordinaire, parce qu'elles
+en doublent presque la durée : à lancer quand un changement touche une page
+de bureau au doigt (`compact:`, `coarse:`, `auDoigt`) ou la largeur entre
+768 et 1 280 px. Ce n'est pas Safari : Chromium, et aucun geste d'iOS
+([deux-formats.md](../docs/03-developpeur/interface/deux-formats.md),
+« La tablette »).
 
 Il construit l'app (`vite build` dans un dossier temporaire), la sert
 (`vite preview`), l'ouvre dans Chromium sans fenêtre (Playwright) au
