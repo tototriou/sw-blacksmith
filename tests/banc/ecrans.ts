@@ -59,8 +59,8 @@ export interface Taille extends DefinitionFormat {
 
 export const TAILLES_PAR_DEFAUT: Taille[] = ORDRE_FORMATS.map((format) => ({ id: format, format, ...FORMATS[format] }));
 
-// Les tablettes, mesurées à la demande (`--tablettes` du lanceur) : entre les
-// deux formats, elles ont trouvé ce qu'aucun des deux ne montrait (une page de
+// Les tablettes, mesurées à chaque passe sur chaque écran : entre les deux
+// formats, elles ont trouvé ce qu'aucun des deux ne montrait (une page de
 // bureau tenue au doigt, autour de 1 024 px). Tactiles toutes deux ; en
 // portrait, sous `lg`, l'app prend le format téléphone, en paysage celui de
 // l'ordinateur (docs/03-developpeur/interface/deux-formats.md, « La tablette »).
@@ -188,10 +188,9 @@ export interface Ecran {
   etats: Etat[];
 }
 
-/** Les tailles mesurées d'un écran ; les tablettes en plus quand elles sont demandées. */
-export function taillesPour(ecran: Ecran, tablettes = false): Taille[] {
+/** Les tailles mesurées d'un écran : les siennes (ou les deux formats), puis les deux tablettes. */
+export function taillesPour(ecran: Ecran): Taille[] {
   const tailles = ecran.tailles ?? TAILLES_PAR_DEFAUT;
-  if (!tablettes) return tailles;
   return [...tailles, ...TAILLES_TABLETTE.map((t) => ({ ...t, comme: ecran.commeTablette?.[t.id] ?? t.comme }))];
 }
 

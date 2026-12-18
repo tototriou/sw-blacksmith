@@ -5,7 +5,7 @@
 //   node tests/banc/run.mjs --tous
 //   node tests/banc/run.mjs --ecrans optimizer
 //   node tests/banc/run.mjs --ecrans optimizer --etats resultats-tableau --tailles ordinateur
-//   node tests/banc/run.mjs --tous --tablettes --tailles tablette-portrait,tablette-paysage
+//   node tests/banc/run.mjs --tous --tailles tablette-portrait,tablette-paysage
 //
 // Codes de sortie : 0 rien ne déborde ; 1 un débordement ; 2 le banc n'a pas
 // pu mesurer (Chromium absent, construction ou serveur en échec, état
@@ -62,7 +62,7 @@ const PONT_BUREAU_SIMULE = () => {
   globalThis.swblacksmithBureau = new Proxy(pont, { get: (cible, nom) => (nom in cible || typeof nom !== 'string' || nom === 'then' ? cible[nom] : rien) });
 };
 
-const AIDE = `Banc d'affichage — rien ne déborde, aux deux formats.
+const AIDE = `Banc d'affichage — rien ne déborde, aux deux formats et sur deux tablettes.
 
   node tests/banc/run.mjs (--tous | --ecrans <id,…> | --depuis <réf> | --plage <a>..<b>) [options]
 
@@ -76,13 +76,10 @@ Sélection (une seule, obligatoire) :
 
 Filtres (facultatifs, avec toute sélection) :
   --etats <id,…>       seulement ces états (identifiants de tests/banc/ecrans.ts)
-  --tailles <id,…>     seulement ces tailles (telephone, ordinateur, bureau-portable…) ;
-                       un identifiant inconnu des écrans retenus est refusé, et ce
-                       qui est écarté figure dans les non exercés du manifeste
-  --tablettes          ajoute deux tailles d'iPad, tactiles : tablette-portrait
-                       (820 × 1180, format téléphone) et tablette-paysage
-                       (1024 × 768, format ordinateur) ; implicite quand
-                       --tailles en nomme une
+  --tailles <id,…>     seulement ces tailles (telephone, ordinateur, tablette-portrait,
+                       tablette-paysage, bureau-portable…) ; un identifiant inconnu
+                       des écrans retenus est refusé, et ce qui est écarté figure
+                       dans les non exercés du manifeste
 
 Options :
   --racine <dossier>  l'arbre à construire et mesurer (défaut : le dépôt qui contient
@@ -103,7 +100,7 @@ Codes : 0 rien ne déborde · 1 débordement · 2 le banc n'a pas pu mesurer.`;
 class Refus extends Error {}
 
 function lireArguments(argv) {
-  const args = { tous: false, tablettes: false, ecrans: null, etats: null, tailles: null, depuis: null, plage: null, racine: null, compte: null, sortie: null, aide: false };
+  const args = { tous: false, ecrans: null, etats: null, tailles: null, depuis: null, plage: null, racine: null, compte: null, sortie: null, aide: false };
   const AVEC_VALEUR = {
     '--ecrans': 'ecrans',
     '--etats': 'etats',
@@ -119,7 +116,6 @@ function lireArguments(argv) {
     const egal = brut.indexOf('=');
     const nom = brut.startsWith('--') && egal > 0 ? brut.slice(0, egal) : brut;
     if (nom === '--tous') args.tous = true;
-    else if (nom === '--tablettes') args.tablettes = true;
     else if (nom === '--aide' || nom === '--help' || nom === '-h') args.aide = true;
     else if (nom in AVEC_VALEUR) {
       const valeur = egal > 0 && brut.startsWith('--') ? brut.slice(egal + 1) : argv[++i];
@@ -365,7 +361,7 @@ async function principal(etat) {
   }
   let filtres;
   try {
-    filtres = lireFiltres(selection, { etats: args.etats, tailles: args.tailles, tablettes: args.tablettes });
+    filtres = lireFiltres(selection, { etats: args.etats, tailles: args.tailles });
   } catch (err) {
     if (err instanceof RefusFiltre) throw new Refus(err.message);
     throw err;
@@ -425,7 +421,7 @@ async function principal(etat) {
     filtres,
     etats: selection.flatMap((e) => e.etats.filter((s) => !filtres.etats || filtres.etats.includes(s.id)).map((s) => `${e.id}/${s.id}`)),
     formats: {},
-    tailles: selection.map((e) => ({ ecran: e.id, tailles: taillesPour(e, filtres.tablettes) })),
+    tailles: selection.map((e) => ({ ecran: e.id, tailles: taillesPour(e) })),
     resultats: [],
     nonExerces: [],
     port: null,
@@ -438,7 +434,7 @@ async function principal(etat) {
   }
 
   console.log(
-    `banc d'affichage — ${selection.length} écran(s), ${manifeste.etats.length} état(s), ${formats.length} format(s), tailles propres à chaque écran (voir manifeste)${filtres.tablettes ? ', tablettes comprises' : ''} ; ` +
+    `banc d'affichage — ${selection.length} écran(s), ${manifeste.etats.length} état(s), ${formats.length} format(s), tailles propres à chaque écran (voir manifeste), deux tablettes comprises ; ` +
       (filtres.etats || filtres.tailles ? `filtré (${[filtres.etats && `états ${filtres.etats.join(',')}`, filtres.tailles && `tailles ${filtres.tailles.join(',')}`].filter(Boolean).join(' ; ')}) ; ` : '') +
       `compte ${nature === 'exemple' ? 'd’exemple' : 'réel'} (sha256 ${compteEmpreinte.slice(0, 12)}…)`,
   );
@@ -506,7 +502,7 @@ async function principal(etat) {
   // ── Mesures ──
   const debutMesures = Date.now();
   for (const ecran of selection) {
-    for (const taille of taillesPour(ecran, filtres.tablettes)) {
+    for (const taille of taillesPour(ecran)) {
       const format = taille.format;
       for (const st of ecran.etats) {
         const preparation = preparationPour(st, format);
