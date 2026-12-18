@@ -98,6 +98,16 @@ exercés du manifeste, motif « non retenu », et le compte n'est importé
 qu'aux formats encore utilisés. Rejouer un état ne remplace pas le passage
 complet avant une fusion.
 
+Plusieurs cases (écran, état, taille) se mesurent à la fois dans le même
+Chromium, chacune dans son contexte neuf : `--parallele <n>`, par défaut la
+moitié des cœurs logiques et 4 au plus (au-delà, la recherche de
+l'Optimizer et l'attente d'une page posée se disputent les cœurs et les
+délais des étapes sautent ; `--parallele 1` mesure l'une après l'autre). Le
+manifeste garde l'ordre de la table et la sortie écrit chaque case d'un
+seul tenant, dans l'ordre où elles finissent. Mesuré sur 4 cœurs, toutes
+les cases des deux tablettes (140) : 432 s à 1, 222 s à 2, 124 s à 4, avec
+les mêmes résultats.
+
 Chaque écran est aussi mesuré sur deux tablettes, tactiles :
 `tablette-portrait` (820 × 1180, iPad Air, format téléphone) et
 `tablette-paysage` (1024 × 768, format ordinateur : une page de bureau
