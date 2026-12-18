@@ -18,7 +18,7 @@ import { decoderImage } from '../api/_source/capture/decodage';
 import { decouper, demiTaille, dimensionsPng, imageTropGrande, reduire, type Image } from '../src/lib/capture/image';
 import { Banque, quantifier, RETENUS, signature, TAILLE, COTE, variantes, type BanqueSerialisee } from '../src/lib/capture/portraits';
 import { HAUTEUR_CHIFFRE_MIN, lireNombre, scoresParSynthese, type Gabarits } from '../src/lib/capture/chiffres';
-import { hypothesesVit, lireEcranPreparation } from '../src/lib/capture/ecranPreparation';
+import { hypothesesVit, lireEcranPreparation, lirePortraits, lireVitesse } from '../src/lib/capture/ecranPreparation';
 import { trouverCartes } from '../src/lib/capture/cartes';
 import { analyserEquipe, combatsSelonRapide, runesAuPire, sortsLances, type ChoixAttaquant, type ResultatSpeedTune } from '../api/_source/speedtune/analyse';
 import { adresseEnPng, creerInteractions, etatDeLecture, repondre, signatureValide, valeurChamp, type Ressources } from '../api/_source/speedtune/interactions';
@@ -267,7 +267,7 @@ export function testCapturePortraits() {
   const grande = banqueDe(Array.from({ length: 2 * RETENUS }, (_, k) => ({ id: k + 1, img: portrait(1000 + k, teintes[k % 3]) })));
   const ids = [5, 40, 77, 101, 150, 2 * RETENUS];
   const ecranGrand = ecran(ids.map((id) => portrait(999 + id, teintes[(id - 1) % 3])), ['100', '100', '100']);
-  const lus = lireEcranPreparation(ecranGrand, grande, gabarits)!;
+  const lus = lirePortraits(ecranGrand, grande, {})!;
   egal([...lus.attaquants, ...lus.defense].map((m) => m.portrait?.meilleur.com2usId), ids, 'grande banque : les six monstres reconnus');
   ok([...lus.attaquants, ...lus.defense].every((m) => {
     const rapide = grande.reconnaitre(variantes(ecranGrand, m.rect))!;
@@ -275,6 +275,11 @@ export function testCapturePortraits() {
     return JSON.stringify(rapide) === JSON.stringify(exhaustif);
   }), 'grande banque : le premier tri ne change ni les candidats ni leurs scores');
 
+  // La lecture en deux temps : les portraits, puis la VIT à la demande, donnent
+  // la lecture d'un coup.
+  const enUnCoup = lireEcranPreparation(ecranGrand, grande, gabarits)!;
+  egal(lus.attaquants.map((m, k) => ({ ...m, ...lireVitesse(ecranGrand, lus.vit[k], gabarits) })), enUnCoup.attaquants, 'portraits puis VIT : la lecture d\'un coup');
+  egal(lus.defense, enUnCoup.defense, 'portraits puis VIT : la même défense');
 }
 
 // ---- Chiffres ----------------------------------------------------------------

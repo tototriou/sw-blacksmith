@@ -336,7 +336,13 @@ décodage du service reste côté `api/` :
   pastille, surtout en JPEG, pas à un nombre.
 - [ecranPreparation.ts](../../../src/lib/capture/ecranPreparation.ts) —
   la lecture des cartes trouvées. ⚠️ Aucune position n'est supposée : sans
-  trois attaquants trouvés, l'écran n'est pas reconnu. ⚠️ Une VIT fausse donnée
+  trois attaquants trouvés, l'écran n'est pas reconnu. Elle se fait d'un coup
+  (`lireEcranPreparation`, le bot et l'app) ou en deux temps : les portraits
+  (`lirePortraits`, qui rend aussi le cadre où lire chaque VIT), puis la VIT
+  d'un attaquant à la demande (`lireVitesse`). Les deux temps donnent la
+  lecture d'un coup ; ils servent à l'overlay Android, qui montre les
+  contre-équipes dès les portraits reconnus : une VIT coûte plus à lire
+  (de l'ordre de 0,3 s) qu'un portrait à reconnaître (0,05 s). ⚠️ Une VIT fausse donnée
   pour sûre est pire qu'une VIT demandée : hors de 100 à 450 (en
   siège, aucune vitesse réglée n'est sous 100 ; un chiffre perdu, « 66 »
   pour 314, y tombe), sous une confiance de 0,7, ou quand un de ses chiffres
