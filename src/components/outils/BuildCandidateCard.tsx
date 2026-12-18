@@ -265,6 +265,11 @@ export default function BuildCandidateCard({
   // voir sa justification. Le flottant, à taille fixe (260×320), débordait de
   // l'écran sur une carte de résultat déjà compacte en mobile.
   const auDoigt = useMediaQuery(COMPACT);
+  // La relique à droite de la roue : la disposition du téléphone seul. Une
+  // tablette en paysage (iPad, 1 024 px) prend la page de bureau au doigt, où
+  // la carte descend sous 360 px : relique à droite, le contenu (354 px)
+  // débordait des deux côtés et la fiche de stats était coupée à gauche.
+  const reliqueADroite = auDoigt && !bureau;
   const suffixe = detailOuvertIci ? openDetailKey!.slice(candidateKey.length + 1) : null;
   const openArtifact = suffixe?.startsWith('a') ? artifacts.find((a) => a.kind === suffixe.slice(1)) : undefined;
   const openRelique = suffixe === 'relic';
@@ -574,7 +579,7 @@ export default function BuildCandidateCard({
       <div className="flex flex-col items-center justify-center gap-2 sm:flex-row">
         <StatPanel stats={candidate.stats} serre={bureau}
           ligneMiseEnAvant={colonneTriee && colonneTriee !== 'efficience' && colonneTriee !== 'ehp' && colonneTriee !== 'degats_reels' ? colonneTriee : null} />
-        {/* ⚠️ À LA SOURIS, la relique est TOUJOURS SOUS LA ROUE (carte de résultat seulement) :
+        {/* ⚠️ SUR LA PAGE DE BUREAU, la relique est TOUJOURS SOUS LA ROUE (carte de résultat seulement) :
             fiche 200 px + artéfacts 26 px + roue 94 px (échelle 0,45) et leurs
             écarts font 332 px, ce qu'une carte de 360 px contient tout juste
             (au bureau, fiche resserrée de 174 px : 306 px dans une carte de
@@ -586,12 +591,12 @@ export default function BuildCandidateCard({
             `min-content`, soit la largeur fixe de la roue : la relique et ses
             marques s'y replient sans l'élargir, en entier — et la relique ne
             change jamais de place quand la file la résout.
-            Au doigt, la relique reste à droite de la roue : la disposition du
-            téléphone, gardée telle quelle (la page de bureau ne change que le
-            rendu à la souris). */}
+            Au téléphone, la relique reste à droite de la roue : sa
+            disposition, gardée telle quelle. Une tablette au doigt sur la page
+            de bureau suit la page, pas le pointeur (`reliqueADroite`). */}
         <div
           className={
-            auDoigt
+            reliqueADroite
               ? 'flex flex-none items-center gap-1'
               : 'grid flex-none grid-cols-[auto_min-content] items-center gap-1'
           }
@@ -645,7 +650,7 @@ export default function BuildCandidateCard({
                   )
             }
           />
-          {auDoigt ? relique : <div className="col-start-2 flex justify-center">{relique}</div>}
+          {reliqueADroite ? relique : <div className="col-start-2 flex justify-center">{relique}</div>}
         </div>
       </div>
 

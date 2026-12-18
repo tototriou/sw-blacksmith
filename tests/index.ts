@@ -501,7 +501,7 @@ import { testRenduOptimizerGabaritsComposants, testRenduOptimizerGabaritsVue, te
 import { testRenduOptimizerGabaritsColonnes, testRenduOptimizerGabaritsDroite, testRenduOptimizerPageBureauDroite } from './rendu/optimizer-gabarits-droite.test';
 import { testRenduSpeedTuneEncart } from './rendu/speed-tune-encart.test';
 import { testRenduOptimizerGabaritsGestes, testRenduOptimizerGabaritsLargeurs } from './rendu/optimizer-gabarits-navigateur.test';
-import { testRenduOptimizerCarteResultatBureau, testRenduOptimizerCarteResultatTelephone, testRenduOptimizerCarteEpingle } from './rendu/optimizer-carte-resultat-navigateur.test';
+import { testRenduOptimizerCarteResultatBureau, testRenduOptimizerCarteResultatTelephone, testRenduOptimizerCarteResultatTablette, testRenduOptimizerCarteEpingle } from './rendu/optimizer-carte-resultat-navigateur.test';
 import { testRenduOptimizerComparerValidationBureau, testRenduOptimizerComparerValidationTelephone,
   testRenduOptimizerComparerValidationReliqueBureau, testRenduOptimizerComparerValidationReliqueTelephone } from './rendu/optimizer-comparer-validation.test';
 import { testRenduOptimizerNonRelanceBureau, testRenduOptimizerNonRelanceTelephone, testRenduOptimizerPageInterrompueBureau, testRenduOptimizerPageInterrompueTelephone } from './rendu/optimizer-non-relance.test';
@@ -787,6 +787,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testRenduOptimizerGabaritsLargeurs', testRenduOptimizerGabaritsLargeurs],
   ['testRenduOptimizerCarteResultatBureau', testRenduOptimizerCarteResultatBureau],
   ['testRenduOptimizerCarteResultatTelephone', testRenduOptimizerCarteResultatTelephone],
+  ['testRenduOptimizerCarteResultatTablette', testRenduOptimizerCarteResultatTablette],
   ['testRenduOptimizerCarteEpingle', testRenduOptimizerCarteEpingle],
   ['testRenduOptimizerComparerValidationBureau', testRenduOptimizerComparerValidationBureau],
   ['testRenduOptimizerNonRelanceBureau', testRenduOptimizerNonRelanceBureau],

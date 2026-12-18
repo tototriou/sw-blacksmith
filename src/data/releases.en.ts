@@ -15,6 +15,7 @@ export const RELEASES_EN: Release[] = [
     changes: [
       { kind: 'fix', scope: 'Home', text: 'On a phone, “Android app” leads to the APK download.' },
       { kind: 'fix', scope: 'Application', text: 'On iPad, a double tap no longer zooms the page; pinch-to-zoom still works.' },
+      { kind: 'fix', scope: 'Optimizer', text: 'On a tablet in landscape, result cards are no longer cut off on the left.' },
     ],
   },
   {
