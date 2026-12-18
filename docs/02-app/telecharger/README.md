@@ -57,6 +57,7 @@ Fichiers : [TelechargerPage.tsx](src/pages/TelechargerPage.tsx) ·
   construit).
 - Non retenus : expliquer la séparation des données site /
   app, l'aide Linux (installer le `.deb`, rendre l'AppImage exécutable).
-- **Accueil** : un bouton « Télécharger l'application » dans le héros et la
-  carte « Application de bureau » de la grille mènent ici — voir
-  [accueil/](../accueil/).
+- **Accueil** : le bouton du héros et la pastille des outils mènent ici, nommés
+  par l'application qu'on peut installer sur l'appareil : « Application Windows
+  et Linux » et « Application de bureau » à l'ordinateur, « Application
+  Android » au téléphone — voir [accueil/](../accueil/).

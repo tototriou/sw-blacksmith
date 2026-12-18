@@ -340,6 +340,7 @@ export const fr = {
     // montré avec un exemple figé, la communauté.
     vitrine: {
       application: 'Application Windows et Linux',
+      applicationAndroid: 'Application Android',
       sansExport: "Pas encore d'export ? Génère-le en lançant le jeu une fois avec",
       swExporter: 'SW Exporter ↗',
       outilsTitre: 'Ce que propose',
@@ -422,6 +423,7 @@ export const fr = {
     },
     application: {
       titre: 'Application de bureau',
+      titreAndroid: 'Application Android',
     },
     pretTitre: 'Prêt à préparer tes équipes ?',
     pretTexte: 'Importe ton fichier SWEX et retrouve ta box, tes runes, ta prépa RTA et tes équipes de siège en quelques secondes.',

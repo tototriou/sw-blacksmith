@@ -320,6 +320,7 @@ export const en: Dictionnaire = {
     },
     vitrine: {
       application: 'Windows and Linux app',
+      applicationAndroid: 'Android app',
       sansExport: 'No export yet? Generate it by launching the game once with',
       swExporter: 'SW Exporter ↗',
       outilsTitre: 'What the tool',
@@ -398,6 +399,7 @@ export const en: Dictionnaire = {
     },
     application: {
       titre: 'Desktop app',
+      titreAndroid: 'Android app',
     },
     pretTitre: 'Ready to prepare your teams?',
     pretTexte: 'Import your SWEX file and find your box, your runes, your RTA prep and your siege teams in a few seconds.',

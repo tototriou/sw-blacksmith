@@ -132,7 +132,7 @@ import SuiviSwex from './components/SuiviSwex';
 import { DirectSwexContext, useCompteDirect } from './hooks/useCompteDirect';
 import ChangementCompteDialog from './components/ChangementCompteDialog';
 import { GardeChangementCompte } from './hooks/useEtatSwex';
-import { estBureau, messageEchecChargement, messageEchecSession, selonSupport, sessionBureau, swex, type EchecSession } from './lib/bureau';
+import { estApplication, estBureau, messageEchecChargement, messageEchecSession, selonSupport, sessionBureau, swex, type EchecSession } from './lib/bureau';
 import {
   COULEUR_SECTION,
   COULEUR_RTA_SUB,
@@ -364,9 +364,9 @@ export function parseHash(hash: string = window.location.hash): {
   }
   if (h === 'mecaniques') return { route: 'mecaniques', ...base };
   if (h === 'releases') return { route: 'releases', ...base };
-  // Site seulement (application de bureau) : dans l'app, on a
+  // Site seulement : dans une application (bureau ou Android), on a
   // déjà l'app — l'adresse retombe sur l'accueil.
-  if (h === 'telecharger' && !estBureau()) return { route: 'telecharger', ...base };
+  if (h === 'telecharger' && !estApplication()) return { route: 'telecharger', ...base };
   // `#/bot-discord` mène à l'installation ; un onglet inconnu aussi.
   if (h === 'bot-discord' || h.startsWith('bot-discord/')) {
     const [, onglet] = h.split('/');
@@ -492,9 +492,10 @@ const SIEGE_SUBS: { tab: SiegeTab; texte: CleNavigation; icon: IconeAtelier; has
 ];
 
 // Regroupées sous « Ressources ».
-// ⚠️ « Télécharger » (application de bureau) : en dernier,
-// sur le SITE seulement — `estBureau()` se lit au chargement
-// du module, le préchargement de l'app ayant posé son objet avant la page.
+// ⚠️ « Télécharger » (applications de bureau et Android) : en dernier,
+// sur le SITE seulement — `estApplication()` se lit au chargement du
+// module : le préchargement de l'app de bureau, ou main.tsx pour l'app
+// Android, a posé son pont avant la page.
 // Barre latérale, panneau mobile, palette et titre dérivent tous de cette
 // liste : l'entrée y apparaît (ou non) partout d'un coup.
 const RESOURCES: NavItem[] = [
@@ -505,7 +506,7 @@ const RESOURCES: NavItem[] = [
   { key: 'releases', texte: 'nouveautes', icon: IconeNouveautes, hash: '#/releases', couleur: COULEUR_SECTION.releases },
   // Le plugin SWEX : sur le site ET dans l'app de bureau (c'est elle qui s'en sert).
   { key: 'sw-exporter', texte: 'swExporter', icon: IconeSwex, hash: '#/sw-exporter', couleur: COULEUR_SECTION['sw-exporter'] },
-  ...(estBureau()
+  ...(estApplication()
     ? []
     : [{ key: 'telecharger' as const, texte: 'telecharger' as const, icon: IconeTelecharger, hash: '#/telecharger', couleur: COULEUR_SECTION.telecharger }]),
 ];

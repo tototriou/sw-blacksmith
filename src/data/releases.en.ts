@@ -9,6 +9,14 @@ import type { Release } from './releases';
 
 export const RELEASES_EN: Release[] = [
   {
+    version: '2.8.1',
+    date: '2026-12-16',
+    title: 'The Android app is easy to find on your phone',
+    changes: [
+      { kind: 'fix', scope: 'Home', text: 'On a phone, “Android app” leads to the APK download.' },
+    ],
+  },
+  {
     version: '2.8.0',
     date: '2026-12-16',
     title: 'The Android app, and the Optimizer goes further on desktop',

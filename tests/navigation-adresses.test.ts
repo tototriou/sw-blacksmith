@@ -119,6 +119,15 @@ export function testNavigationAdresses() {
   } finally {
     delete pont.swblacksmithBureau;
   }
+
+  // Dans l'app Android non plus : on a déjà l'app.
+  const mobile = globalThis as { swblacksmithMobile?: unknown };
+  mobile.swblacksmithMobile = { mobile: true };
+  try {
+    egal(destination('#/telecharger'), 'home', 'dans l\'app Android, #/telecharger → accueil');
+  } finally {
+    delete mobile.swblacksmithMobile;
+  }
 }
 
 export function testNavigationAdressesDefauts() {
