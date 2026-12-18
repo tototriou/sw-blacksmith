@@ -4,6 +4,7 @@ import type { ArbreMasquees } from '../../../lib/recosMasquees';
 import { Bouton, BoutonIcone, ZoneCliquable } from '../../../ui';
 import { useTraduction } from '../../../hooks/useLangue';
 import { memeProvenance, type EtatAffiche, type GroupeServeur, type Provenance } from '../../../lib/provenancesRecos';
+import { nomCourtSalon } from '../../../lib/salonsDiscord';
 import type { EtatDiscord } from '../../../hooks/useDiscord';
 import type { Reco } from '../../../types';
 
@@ -67,8 +68,9 @@ export interface PropsProvenances {
 
 // `action` : un bouton au bout de la ligne, HORS de la zone qui choisit la provenance
 // (un bouton dans un bouton serait invalide) — masquer un salon.
-function Ligne({ choisie, onClick, icone, nom, fin, auDoigt, favori, action, etendue }: {
-  choisie: boolean; onClick: () => void; icone: React.ReactNode; nom: string; fin?: React.ReactNode; auDoigt?: boolean; favori?: React.ReactNode; action?: React.ReactNode;
+// `titre` : le nom entier en infobulle, quand `nom` en montre une partie.
+function Ligne({ choisie, onClick, icone, nom, titre, fin, auDoigt, favori, action, etendue }: {
+  choisie: boolean; onClick: () => void; icone: React.ReactNode; nom: string; titre?: string; fin?: React.ReactNode; auDoigt?: boolean; favori?: React.ReactNode; action?: React.ReactNode;
   // Une ligne qui déplie une liste (« Masquées ») : dépliée ou non.
   etendue?: boolean;
 }) {
@@ -84,8 +86,8 @@ function Ligne({ choisie, onClick, icone, nom, fin, auDoigt, favori, action, ete
         }`}
       >
         <span className="flex-none text-ink-dim" aria-hidden>{icone}</span>
-        {/* Tronqué dans une colonne étroite (« blacksmith-reco-t… ») : le nom entier en infobulle. */}
-        <span className="min-w-0 flex-1 truncate" title={nom}>{nom}</span>
+        {/* Tronqué dans une colonne étroite : le nom entier en infobulle. */}
+        <span className="min-w-0 flex-1 truncate" title={titre ?? nom}>{nom}</span>
         {fin}
       </ZoneCliquable>
       {action}
@@ -149,7 +151,9 @@ export function ListeProvenances(p: PropsProvenances) {
                 choisie={memeProvenance(p.provenance, salon)}
                 onClick={() => p.onChoisir(salon)}
                 icone={<Hash size={14} />}
-                nom={l.nom}
+                // Sans le préfixe commun `blacksmith-reco-` : la partie qui distingue les salons.
+                nom={nomCourtSalon(l.nom)}
+                titre={l.nom}
                 fin={<PastilleEtat etat={l.etat} />}
                 favori={p.favoris ? (
                   <BoutonIcone
@@ -239,7 +243,7 @@ export function ListeMasquees({ ouverteDepart = false, ...p }: PropsProvenances 
               {s.salons.map((c) => (
                 <div key={c.salonId} className="flex items-center gap-1.5 pl-2 text-xs text-ink-dim" data-salon-masque={c.salonId}>
                   <Hash size={12} className="flex-none" aria-hidden />
-                  <span className="min-w-0 flex-1 truncate" title={c.nom}>{c.nom}</span>
+                  <span className="min-w-0 flex-1 truncate" title={c.nom}>{nomCourtSalon(c.nom)}</span>
                   {afficher(t.afficherSalon(c.nom), () => p.onAfficherReco(c.reco), c.salonId)}
                 </div>
               ))}
