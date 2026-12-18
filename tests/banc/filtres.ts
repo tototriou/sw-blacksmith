@@ -8,7 +8,7 @@
 // mesure. Ce qui n'est pas retenu est consigné, avec son motif, dans les non
 // exercés du manifeste.
 
-import { preparationPour, taillesPour } from './ecrans.ts';
+import { preparationPour, tailleAdmise, taillesPour } from './ecrans.ts';
 import type { Ecran, Format } from './ecrans.ts';
 
 export class RefusFiltre extends Error {}
@@ -53,7 +53,7 @@ export function motifFiltre(f: Filtres, etat: string, taille: string): string | 
  */
 export function casesExercees(selection: Ecran[], f: Filtres): { ecran: string; etat: string; taille: string }[] {
   return selection.flatMap((e) => taillesPour(e).flatMap((t) => e.etats
-    .filter((s) => motifFiltre(f, s.id, t.id) === null && (!s.tailles || s.tailles.includes(t.id)) && Array.isArray(preparationPour(s, t.format)))
+    .filter((s) => motifFiltre(f, s.id, t.id) === null && tailleAdmise(s, t) && Array.isArray(preparationPour(s, t.format)))
     .map((s) => ({ ecran: e.id, etat: s.id, taille: t.id }))));
 }
 

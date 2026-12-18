@@ -400,6 +400,13 @@ export function testRenduRunesResumeSouris() {
   const texteBarres = texteVisible(barres);
   egal((texteBarres.match(/Slot \d/g) ?? []).length, 6, 'une barre par emplacement');
   ok(texteBarres.includes('89.9 % Slot 1 1 · max 89.9 %') && texteBarres.includes('94.7 % Slot 4 2 · max 109.5 %'), 'chaque barre dit la moyenne, le slot, le nombre et le maximum');
+  // Trois colonnes à partir de 1 280 px seulement : de 1 024 à 1 279 (iPad en
+  // paysage), une colonne sur trois n'avait pas la place d'une ligne de barre.
+  const grille = html.match(/<div class="([^"]*)" data-resume-runes/)?.[1] ?? '';
+  ok(grille.includes('lg:grid-cols-2') && grille.includes('xl:grid-cols-3') && !grille.includes('lg:grid-cols-3'),
+    `les cartes : deux colonnes de 1 024 à 1 279 px, trois au-delà (${grille})`);
+  ok(!html.includes('lg:col-span-3') && (html.match(/lg:col-span-2 xl:col-span-3/g) ?? []).length === 2,
+    'Par set et Builds rapides : toute la largeur, à deux comme à trois colonnes');
 }
 
 // La Liste à la souris — l'en-tête. Ajouté avec lui ; les tests

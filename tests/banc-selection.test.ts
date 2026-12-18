@@ -124,4 +124,15 @@ function verifierFiltres() {
   egal(casesExercees(optimizer, lireFiltres(optimizer, { etats: 'set-flottant', tailles: 'ordinateur' })), [], 'set-flottant à 1400 × 1000 : aucune case exerçable');
   egal(formatsRetenus(optimizer, lireFiltres(optimizer, { tailles: 'ordinateur' }), ORDRE_FORMATS), ['ordinateur'], 'une taille de bureau seule : le compte n’est importé qu’au format ordinateur');
   egal(formatsRetenus(optimizer, sans, ORDRE_FORMATS), ['telephone', 'ordinateur'], 'sans filtre : les deux formats');
+
+  // Les tablettes, à chaque passe ; --tailles les retient comme les autres.
+  ok(toutes.some((c) => c.taille === 'tablette-portrait') && toutes.some((c) => c.taille === 'tablette-paysage'), 'sans filtre : les cases des deux tablettes');
+  const casesPaysage = casesExercees(optimizer, lireFiltres(optimizer, { tailles: 'tablette-paysage' })).map((c) => c.etat);
+  // L'iPad en paysage suit le conteneur de 752 px : quatre onglets, pas de colonne de résultats.
+  ok(casesPaysage.includes('resultats') && casesPaysage.includes('onglet-resultats') && !casesPaysage.includes('artefacts'),
+    `iPad en paysage : les états de la page de bureau étroite (${casesPaysage.join(', ')})`);
+  const casesPortrait = casesExercees(optimizer, lireFiltres(optimizer, { tailles: 'tablette-portrait' })).map((c) => c.etat);
+  egal(casesPortrait, casesExercees(optimizer, lireFiltres(optimizer, { tailles: 'telephone' })).map((c) => c.etat),
+    'iPad en portrait : les états du téléphone');
+  egal(formatsRetenus(optimizer, lireFiltres(optimizer, { tailles: 'tablette-paysage' }), ORDRE_FORMATS), ['ordinateur'], 'l’iPad en paysage seul : le compte importé au format ordinateur');
 }

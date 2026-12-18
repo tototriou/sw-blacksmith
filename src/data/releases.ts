@@ -75,6 +75,10 @@ export const RELEASES: Release[] = [
     title: 'L’application Android se trouve au téléphone',
     changes: [
       { kind: 'fix', scope: 'Accueil', text: 'Au téléphone, « Application Android » mène au téléchargement de l’APK.' },
+      { kind: 'fix', scope: 'Application', text: 'Sur iPad, un double toucher ne zoome plus la page ; le zoom à deux doigts reste.' },
+      { kind: 'fix', scope: 'Optimizer', text: 'Sur tablette en paysage, les cartes de résultats ne sont plus coupées à gauche.' },
+      { kind: 'fix', scope: 'Mon compte', text: 'Mes équipes : sur tablette en paysage, le nom et la note d’une équipe ouverte ne sont plus coupés.' },
+      { kind: 'fix', scope: 'Mon compte', text: 'Résumé des runes : sur tablette en paysage, les cartes passent sur deux colonnes et leurs chiffres n’en sortent plus.' },
     ],
   },
   {
