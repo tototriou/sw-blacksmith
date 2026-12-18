@@ -16,7 +16,7 @@ import { PNG } from 'pngjs';
 import jpeg from 'jpeg-js';
 import { decoderImage } from '../api/_source/capture/decodage';
 import { decouper, demiTaille, dimensionsPng, imageTropGrande, reduire, type Image } from '../src/lib/capture/image';
-import { Banque, quantifier, signature, TAILLE, COTE, type BanqueSerialisee } from '../src/lib/capture/portraits';
+import { Banque, quantifier, RETENUS, signature, TAILLE, COTE, variantes, type BanqueSerialisee } from '../src/lib/capture/portraits';
 import { HAUTEUR_CHIFFRE_MIN, lireNombre, scoresParSynthese, type Gabarits } from '../src/lib/capture/chiffres';
 import { hypothesesVit, lireEcranPreparation } from '../src/lib/capture/ecranPreparation';
 import { trouverCartes } from '../src/lib/capture/cartes';
@@ -259,6 +259,22 @@ export function testCapturePortraits() {
   const collab = banqueDe([{ id: 7, img: portrait(44, ROUGE) }, { id: 7, img: portrait(45, ROUGE) }, { id: 8, img: portrait(46, BLEU) }]);
   const r = collab.reconnaitre([portrait(44, ROUGE)])!;
   egal([r.meilleur.com2usId, r.suivants.map((s) => s.com2usId)], [7, [8]], 'les portraits d\'un même monstre ne se font pas concurrence');
+
+  // Une banque plus grande que ce que garde le premier tri : la reconnaissance
+  // en deux temps rend les mêmes candidats, aux mêmes scores, que la
+  // comparaison de chaque découpe à chaque portrait.
+  const teintes = [ROUGE, BLEU, VERT];
+  const grande = banqueDe(Array.from({ length: 2 * RETENUS }, (_, k) => ({ id: k + 1, img: portrait(1000 + k, teintes[k % 3]) })));
+  const ids = [5, 40, 77, 101, 150, 2 * RETENUS];
+  const ecranGrand = ecran(ids.map((id) => portrait(999 + id, teintes[(id - 1) % 3])), ['100', '100', '100']);
+  const lus = lireEcranPreparation(ecranGrand, grande, gabarits)!;
+  egal([...lus.attaquants, ...lus.defense].map((m) => m.portrait?.meilleur.com2usId), ids, 'grande banque : les six monstres reconnus');
+  ok([...lus.attaquants, ...lus.defense].every((m) => {
+    const rapide = grande.reconnaitre(variantes(ecranGrand, m.rect))!;
+    const exhaustif = grande.reconnaitre(variantes(ecranGrand, m.rect), 3, true)!;
+    return JSON.stringify(rapide) === JSON.stringify(exhaustif);
+  }), 'grande banque : le premier tri ne change ni les candidats ni leurs scores');
+
 }
 
 // ---- Chiffres ----------------------------------------------------------------

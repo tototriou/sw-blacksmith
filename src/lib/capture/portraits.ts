@@ -90,18 +90,23 @@ export function signature(portrait: Image, cadre = 0): Signature | null {
 }
 
 // La découpe [x, y, l, h] et ses voisines, décalées et agrandies ou réduites.
+// ⚠️ Les PROCHES_VOISINES premières sont la découpe à sa taille et ses huit
+// voisines les plus proches (décalages de 0 et ± 0,03) : le premier tri de
+// `Banque.reconnaitre` ne regarde qu'elles.
+export const PROCHES_VOISINES = 9;
+const proche = (d: number) => Math.abs(d) <= 0.03;
 export function variantes(img: Image, [x, y, l, h]: [number, number, number, number]): Image[] {
-  const sortie: Image[] = [];
+  const proches: Image[] = [], autres: Image[] = [];
   for (const dt of TAILLES) {
     const lt = Math.round(l * (1 + dt)), ht = Math.round(h * (1 + dt));
     for (const fx of DECALAGES) {
       for (const fy of DECALAGES) {
         const m = decouper(img, x + fx * l - (lt - l) / 2, y + fy * h - (ht - h) / 2, lt, ht);
-        if (m && m.largeur > 4 && m.hauteur > 4) sortie.push(m);
+        if (m && m.largeur > 4 && m.hauteur > 4) (dt === 0 && proche(fx) && proche(fy) ? proches : autres).push(m);
       }
     }
   }
-  return sortie;
+  return [...proches, ...autres];
 }
 
 // ---- La banque ----------------------------------------------------------
@@ -129,10 +134,51 @@ export const ECART_DOUTE = 0.05;
 export interface Candidat { com2usId: number; score: number }
 export interface Reconnaissance { meilleur: Candidat; suivants: Candidat[] }
 
+// ---- Le premier tri ------------------------------------------------------
+//
+// Comparer chaque découpe à chaque icône coûte 75 × 1 171 produits de 1 728
+// valeurs par portrait : la moitié du temps d'une lecture (1,3 s sur six
+// portraits). La reconnaissance se fait donc en deux temps :
+//   1. un PREMIER TRI, sur un dessin grossi (blocs de BLOC × BLOC cases, 8 × 8
+//      au lieu de 24 × 24) et sur les PROCHES_VOISINES découpes seulement,
+//      donne à chaque monstre un score approché ;
+//   2. les RETENUS meilleurs monstres de ce tri reçoivent leur score exact,
+//      sur toutes les découpes. Les autres n'ont pas de score.
+// Cinq fois plus rapide, signatures comprises. ⚠️ Le résultat n'est pas
+// garanti identique : un monstre que le premier tri classe au-delà de RETENUS
+// n'est plus vu. Relevé contre la comparaison complète (`exhaustif`) : sur les
+// 51 portraits reconnus de vraies captures de téléphone (à leur taille,
+// réduites à 75 % et 50 % et compressées), mêmes quatre candidats, mêmes
+// scores ; le monstre reconnu est toujours dans les deux premiers du tri, ses
+// trois suivants au plus au 42e rang. Sur les 1 171 icônes SWARFARM posées
+// dans un cadre, décalées et compressées : toujours le même monstre reconnu,
+// et 7 fois un troisième ou quatrième candidat différent, sous 0,4. Le score
+// de chaque candidat rendu est exact.
+const BLOC = 3;
+const COTE_GROS = COTE / BLOC;
+const TAILLE_GROS = COTE_GROS * COTE_GROS * 3;
+export const RETENUS = 96;
+
+// Le dessin grossi : chaque bloc de BLOC × BLOC cases, canal par canal, réduit
+// à sa somme. Le produit de deux dessins grossis, divisé par BLOC², est celui
+// de leurs projections sur les dessins constants par bloc.
+function grossir(dessin: ArrayLike<number>, sortie: Float32Array, debut = 0): void {
+  for (let y = 0; y < COTE; y++) {
+    const ligne = Math.floor(y / BLOC) * COTE_GROS;
+    for (let x = 0; x < COTE; x++) {
+      const o = (ligne + Math.floor(x / BLOC)) * 3, i = debut + (y * COTE + x) * 3;
+      sortie[o] += dessin[i]; sortie[o + 1] += dessin[i + 1]; sortie[o + 2] += dessin[i + 2];
+    }
+  }
+}
+
 export class Banque {
   readonly ids: number[];
   private readonly dessins: Int8Array;
   private readonly teintes: Float32Array;
+  private readonly gros: Float32Array;
+  // Les portraits de chaque monstre (deux pour une paire collab).
+  private readonly portraitsDe = new Map<number, number[]>();
 
   constructor(s: BanqueSerialisee) {
     if (s.version !== 1 || s.cote !== COTE) throw new Error('banque de portraits incompatible');
@@ -145,28 +191,72 @@ export class Banque {
     for (let i = 0; i < binaire.length; i++) octets[i] = binaire.charCodeAt(i);
     this.dessins = new Int8Array(octets.buffer);
     if (this.dessins.length !== s.ids.length * TAILLE) throw new Error('banque de portraits tronquée');
+    this.gros = new Float32Array(s.ids.length * TAILLE_GROS);
+    for (let k = 0; k < s.ids.length; k++) {
+      grossir(this.dessins, this.gros.subarray(k * TAILLE_GROS, (k + 1) * TAILLE_GROS), k * TAILLE);
+      const liste = this.portraitsDe.get(s.ids[k]);
+      if (liste) liste.push(k);
+      else this.portraitsDe.set(s.ids[k], [k]);
+    }
+  }
+
+  private penalite(k: number, s: Signature): number {
+    return POIDS_TEINTE * Math.hypot(this.teintes[k * 2] - s.teinte[0], this.teintes[k * 2 + 1] - s.teinte[1]);
+  }
+
+  // Le score exact du portrait k : son meilleur sur toutes les découpes.
+  private score(k: number, sigs: Signature[]): number {
+    const echelle = ECHELLE * Math.sqrt(TAILLE);
+    const base = k * TAILLE;
+    let meilleur = -Infinity;
+    for (const s of sigs) {
+      let produit = 0;
+      for (let i = 0; i < TAILLE; i++) produit += this.dessins[base + i] * s.dessin[i];
+      const score = produit / echelle - this.penalite(k, s);
+      if (score > meilleur) meilleur = score;
+    }
+    return meilleur;
+  }
+
+  // Les monstres que le premier tri donne les plus probables (voir plus haut).
+  private premierTri(sigs: Signature[]): number[] {
+    const echelle = ECHELLE * Math.sqrt(TAILLE) * BLOC * BLOC;
+    const gros = sigs.slice(0, PROCHES_VOISINES).map((s) => {
+      const g = new Float32Array(TAILLE_GROS);
+      grossir(s.dessin, g);
+      return { g, s };
+    });
+    const parId = new Map<number, number>();
+    for (let k = 0; k < this.ids.length; k++) {
+      const base = k * TAILLE_GROS;
+      let meilleur = -Infinity;
+      for (const { g, s } of gros) {
+        let produit = 0;
+        for (let i = 0; i < TAILLE_GROS; i++) produit += this.gros[base + i] * g[i];
+        const score = produit / echelle - this.penalite(k, s);
+        if (score > meilleur) meilleur = score;
+      }
+      const id = this.ids[k];
+      if (meilleur > (parId.get(id) ?? -Infinity)) parId.set(id, meilleur);
+    }
+    return [...parId].sort((a, b) => b[1] - a[1]).slice(0, RETENUS).map(([id]) => id);
   }
 
   // Les découpes d'un même portrait (voir `variantes`) : chaque monstre garde
   // son meilleur score. Les portraits d'un même monstre (deux faces d'une paire
   // collab) ne se font pas concurrence : le suivant est le meilleur AUTRE.
-  reconnaitre(decoupes: Image[], n = 3): Reconnaissance | null {
+  // `exhaustif` : sans premier tri (la référence des vérifications).
+  reconnaitre(decoupes: Image[], n = 3, exhaustif = false): Reconnaissance | null {
     const sigs = decoupes.map((d) => signature(d, CADRE)).filter((s): s is Signature => s !== null);
     if (sigs.length === 0 || this.ids.length === 0) return null;
-    const echelle = ECHELLE * Math.sqrt(TAILLE);
+    // Le premier tri n'épargne rien sur une petite banque ou une seule découpe.
+    const trier = !exhaustif && this.portraitsDe.size > RETENUS && sigs.length > PROCHES_VOISINES;
+    const ids = trier ? this.premierTri(sigs) : [...this.portraitsDe.keys()];
     const parId = new Map<number, number>();
-    for (let k = 0; k < this.ids.length; k++) {
-      const base = k * TAILLE;
-      const tA = this.teintes[k * 2], tB = this.teintes[k * 2 + 1];
+    for (const id of ids) {
       let meilleur = -Infinity;
-      for (const s of sigs) {
-        let produit = 0;
-        for (let i = 0; i < TAILLE; i++) produit += this.dessins[base + i] * s.dessin[i];
-        const score = produit / echelle - POIDS_TEINTE * Math.hypot(tA - s.teinte[0], tB - s.teinte[1]);
-        if (score > meilleur) meilleur = score;
-      }
-      const id = this.ids[k];
-      if (meilleur > (parId.get(id) ?? -Infinity)) parId.set(id, meilleur);
+      for (const k of this.portraitsDe.get(id)!) meilleur = Math.max(meilleur, this.score(k, sigs));
+      parId.set(id, meilleur);
     }
     const tries = [...parId].sort((a, b) => b[1] - a[1]).slice(0, n + 1).map(([com2usId, score]) => ({ com2usId, score }));
     return { meilleur: tries[0], suivants: tries.slice(1) };

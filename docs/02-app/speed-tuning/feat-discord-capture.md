@@ -351,7 +351,19 @@ décodage du service reste côté `api/` :
   corrélée à chaque icône de la banque, moins une pénalité d'écart de teinte
   (même dessin, autre élément) ; découpe recalée sur 75 voisines. Les deux
   faces d'une paire collab comptent pour un monstre. Score d'un portrait
-  juste : 0,8 à 0,93 ; sous 0,5, l'écran n'est pas reconnu.
+  juste : 0,8 à 0,93 ; sous 0,5, l'écran n'est pas reconnu. ⚠️ **En deux
+  temps** : comparer les 75 découpes aux 1 171 icônes prenait 0,2 s par
+  portrait. Un premier tri, sur un dessin grossi en blocs de 3 × 3 et sur
+  les neuf découpes les plus proches de la carte, retient les 96 monstres
+  les plus probables ; eux seuls reçoivent leur score exact sur les 75
+  découpes (cinq fois plus rapide, signatures comprises). Ce n'est pas une
+  garantie, c'est un relevé, comparé à la comparaison complète
+  (`reconnaitre(…, exhaustif)`) : sur les 51 portraits reconnus de vraies
+  captures de téléphone (à leur taille, réduites à 75 % et 50 % et
+  compressées), les quatre candidats rendus et leurs scores sont les mêmes ;
+  sur les 1 171 icônes SWARFARM posées dans un cadre, décalées et
+  compressées, le monstre reconnu est toujours le même, et 7 fois le
+  troisième ou le quatrième candidat change, à un score sous 0,4.
 - [chiffres.ts](../../../src/lib/capture/chiffres.ts) — la VIT : seuil
   d'Otsu sur la plus petite composante (l'écriture est claire), découpage par
   colonnes. La hauteur d'un chiffre est celle du glyphe notable le plus à
