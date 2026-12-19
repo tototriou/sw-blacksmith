@@ -1,5 +1,5 @@
 import type { GearSet } from '../types';
-import { aurasPropresParRunes, optionsDeClassement, type SearchParams, type RealDamageContext } from './runeBuildOptim';
+import { aurasPropresParRunes, optionsDeClassement, type NoteHorsRecherche, type SearchParams, type RealDamageContext } from './runeBuildOptim';
 import { PreparationReglage, artifactDamageProfile, type DamageSetup } from './damage';
 import { regimeArtefacts, regimeEquipementDe } from './artifactEvaluation';
 import { cleBuild, type ResultatArtefacts } from './artifactQueue';
@@ -100,4 +100,19 @@ export function optionsDuContexte(c: ContexteResultat, cache: ReadonlyMap<string
     artefactsDuBuild: (b) => { const r = cache?.get(cleBuild(b)); return r ? artifactDamageProfile(r.artefacts) : null; },
     etatReliqueDe: (b) => etatReliqueDuBuild(cache?.get(cleBuild(b)), c.recherche.relicContext, c.fiche.relic),
     contexteExclusive: c.exclusive });
+}
+
+/**
+ * Ce que la note du lancement (`noteDuLancement`, classementCompact.ts) lit de
+ * ce contexte hors de sa recherche, pour `SearchParams.noteHorsRecherche` :
+ * les champs d'`optionsDuContexte`, lus comme elle les lit sans résultat de
+ * file (la relique de la fiche, sauf quand une relique est cherchée).
+ * `undefined` quand deux runes du pool portent le même identifiant : la note
+ * relit les runes par identifiant (`runesDuContexte`), et l'appariement ne
+ * peut pas répondre de celle qu'elle retrouverait.
+ */
+export function noteHorsRechercheDe(c: ContexteResultat): NoteHorsRecherche | undefined {
+  if (runesDuContexte(c).size !== c.recherche.pool.length) return undefined;
+  const etat = etatReliqueDuBuild(undefined, c.recherche.relicContext, c.fiche.relic);
+  return { damageSetup: c.damageSetup, exclusive: c.exclusive, relique: etat.etat === 'fixe' ? etat.relique ?? null : null };
 }

@@ -37,7 +37,9 @@ export async function lancerAppariement(
   }
   const source = apparierRapide(options.prepared, options.bucketsA, options.bucketsB, {
     collecte, ...(options.espace ? { espace: options.espace } : {}),
-    ...(options.seuil && options.params.auDelaDuPlafond ? { seuil: { source: options.seuil, objectif: options.params.objective ?? 'efficience' } } : {}),
+    ...(options.seuil && options.params.auDelaDuPlafond
+      ? { seuil: { source: options.seuil, objectif: options.params.objective ?? 'efficience', horsRecherche: options.params.noteHorsRecherche } }
+      : {}),
   });
   const observer = function* () {
     let step = source.next();

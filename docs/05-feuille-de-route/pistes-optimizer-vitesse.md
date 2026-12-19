@@ -47,20 +47,33 @@ la justesse : aucune sans la référence exhaustive qu'exige le skill
   demande de les valider : le passage n'est gagnant que s'il vise des
   paires de forte note en visitant peu de l'espace.
 
-### Borne de note pour PV effectifs et Dégâts réels
+### Borne de note pour Dégâts réels
 
-- **Constat** : `ValidationTypee.bornesDeNote` n'a de borne que pour
-  l'Efficience et la Vitesse, dont la note se majore par une part de
-  chaque moitié. Avec PV effectifs ou Dégâts réels, une recherche qui
-  dépasse le plafond valide tout jusqu'à son terme.
-- **Idée** : pour les PV effectifs, borner les PV et la DEF par moitié et
-  en tirer, pour une ligne, la part de l'autre moitié sous laquelle rien
-  ne passe ; pour les Dégâts réels, une borne de la formule du sort lancé.
-- **Bloque** : la borne n'est plus une somme de deux parts, et le saut par
-  ligne du noyau attend une clé par demi-build
-  ([03-developpeur/optimizer/moteur/noyau-appariement.md § Le seuil de la sélection, une clé de plus](../03-developpeur/optimizer/moteur/noyau-appariement.md#le-seuil-de-la-sélection-une-clé-de-plus)) ;
-  la note des Dégâts réels demande en plus le contexte de dégâts dans
-  chaque Worker d'appariement.
+- **Constat** : `ValidationTypee.bornesDeNote` borne l'Efficience, la
+  Vitesse et les PV effectifs. Avec Dégâts réels, une recherche qui dépasse
+  le plafond valide tout jusqu'à son terme.
+- **Idée** : une borne de la formule du sort lancé, croissante en chaque
+  stat qu'elle lit, calculée sur les plus grands totaux de chaque moitié,
+  puis ramenée à la clé du noyau comme le produit des PV effectifs
+  ([03-developpeur/optimizer/moteur/noyau-appariement.md § Une borne en produit](../03-developpeur/optimizer/moteur/noyau-appariement.md#une-borne-en-produit)).
+- **Bloque** : la formule dépend du sort, de ses passifs et des artéfacts ;
+  il faut prouver qu'elle croît en chaque stat lue, ou borner à part ce qui
+  ne croît pas, et porter le contexte de dégâts dans chaque Worker
+  d'appariement (`SearchParams.noteHorsRecherche` ne porte que ce que lit la
+  note des PV effectifs).
+
+### Une colonne de note pour PV effectifs
+
+- **Constat** : la sélection note les builds reçus un à un en PV effectifs
+  (`colonneDuLancement` rend `null`), en reconstruisant chaque build pour
+  ses auras propres et son effet unique. Au préréglage Extrême, plafond
+  d'un million, elle en note 10 millions sur une recherche de 49 s
+  ([03-developpeur/optimizer/moteur/pipeline.md § Le seuil de la sélection, renvoyé à l'appariement](../03-developpeur/optimizer/moteur/pipeline.md#le-seuil-de-la-sélection-renvoyé-à-lappariement)).
+- **Idée** : calculer la note dans l'appariement, qui tient déjà les totaux
+  et les sets de la paire, et la transmettre dans une colonne du bloc.
+- **Bloque** : la colonne doit porter la même valeur que `noteDuLancement`
+  au bit près, comme celles de l'Efficience et de la Vitesse ; gain à
+  mesurer d'abord sur le temps passé à noter.
 
 ### Le temps relu à chaque paire
 

@@ -18,8 +18,14 @@
 //    seuil, monté au fil du flux ou connu d'avance, sont ceux de la recherche
 //    entière, dans le même ordre : en séquentiel sur les trois chemins, en
 //    morceaux rendus dans le désordre, puis par de vrais fils.
+//
+// PV effectifs se borne par un produit (`BornesDeNote.produit`) : les mêmes
+// vérifications sur des espaces qui portent ce que cette note lit (bonus de
+// set de PV et de DEF, auras propres et externes, joker, artéfacts, effet
+// unique d'une relique portée ou cherchée), plus le filtre du produit, les
+// refus de la borne, et le champ `noteHorsRecherche` posé par l'écran.
 
-import { BuildCandidate, Objective, buildBuckets, prepareSearch, totalPairCount } from '../src/lib/runeBuildOptim';
+import { BuildCandidate, BuildRequirement, Objective, SearchParams, buildBuckets, prepareSearch, totalPairCount } from '../src/lib/runeBuildOptim';
 import {
   ContexteTravailleur,
   InitTravailleur,
@@ -37,35 +43,43 @@ import {
   ordreDesCompartiments,
   paireDeCompartimentsOuverte,
   seuilsLigne,
+  survivantsAuDessusDuProduit,
   survivantsLigne,
   survivantsLigneSousSeuil,
   traiterMorceau,
 } from '../src/lib/appariementRapide';
 import { LancerTravailleur } from '../src/lib/appariementRapideParallele';
-import { SeuilDeNote, seuilDeLigne } from '../src/lib/seuilDeNote';
+import { SeuilDeNote, seuilDeLigne, seuilDeProduit, seuilDeSomme } from '../src/lib/seuilDeNote';
 import { SelectionDesMeilleurs, NoterSelection } from '../src/lib/selectionMeilleurs';
 import { colonneDuLancement, noteDuLancement } from '../src/lib/classementCompact';
 import { LIGNES_PAR_BLOC } from '../src/lib/candidatsCompacts';
+import { ContexteResultat, contexteResultat, noteHorsRechercheDe } from '../src/lib/contexteResultat';
+import { DEFAULT_DAMAGE_SETUP, DamageSetup } from '../src/lib/damage';
+import { resoudreContexteRelique } from '../src/lib/relicOptim';
+import { ArtifactDetail, RelicDetail, RuneDetail } from '../src/types';
 import { apparierNode } from '../scripts/lib/appariementRapideNode';
 import { configDuProfil, trouverProfil } from '../scripts/lib/diagnosticProfils';
 import { resoudreConfig } from '../scripts/lib/diagnosticConfig';
 import { drain } from '../scripts/lib/drain';
-import { mulberry32 } from '../scripts/lib/randomPool';
+import { mulberry32, randomPool } from '../scripts/lib/randomPool';
 import { Espace, construire, espacesDeProfils, espacesGeneres, espacesPortes } from './appariement-rapide.test';
-import { apparierObjetPourTest } from './flux-candidats.test';
+import { apparierObjetPourTest, monterRecherche } from './flux-candidats.test';
 import { demandeClassementTest } from './classement-fixture';
 import { egal, ok, titre } from './outils';
 
 /** Les objectifs dont la note se borne en deux parts. */
 const OBJECTIFS: Objective[] = ['efficience', 'vitesse'];
 
+/** Un espace et la photo qui note ses builds ; sans elle, celle de `demandeClassementTest`. */
+interface EspaceNote extends Espace { photo?: ContexteResultat }
+
 /** Les espaces de l'oracle du noyau, relancés au-delà du plafond pour un objectif. */
 function espacesPour(objective: Objective, bases: Espace[]): Espace[] {
   return bases.flatMap((e) => construire(`${e.nom}, ${objective}`, { ...e.params, objective, auDelaDuPlafond: true }) ?? []);
 }
 
-function noterPour(e: Espace): (c: BuildCandidate) => number {
-  const noter = noteDuLancement(demandeClassementTest(e.params).photo);
+function noterPour(e: EspaceNote): (c: BuildCandidate) => number {
+  const noter = noteDuLancement(e.photo ?? demandeClassementTest(e.params).photo);
   return (c) => {
     const note = noter(c);
     if (note === null || !Number.isFinite(note)) throw new Error(`${e.nom} : note absente ou non finie`);
@@ -310,7 +324,8 @@ function suivre(e: Espace, objectif: Objective, noter: (c: BuildCandidate) => nu
   if (connu !== undefined) source.relever(connu);
   const kieme = new Kieme(k);
   let vus = 0;
-  const gen = apparierRapide(e.prepared, e.bucketsA, e.bucketsB, { seuil: { source, objectif }, ...(forcer ? { forcerChemin: forcer } : {}) });
+  const gen = apparierRapide(e.prepared, e.bucketsA, e.bucketsB, {
+    seuil: { source, objectif, horsRecherche: e.params.noteHorsRecherche }, ...(forcer ? { forcerChemin: forcer } : {}) });
   let pas = gen.next();
   while (!pas.done) {
     for (; vus < pas.value.candidates.length; vus++) kieme.recevoir(noter(pas.value.candidates[vus]));
@@ -322,8 +337,8 @@ function suivre(e: Espace, objectif: Objective, noter: (c: BuildCandidate) => nu
 
 const PLAFONDS = [1, 7, 60];
 
-function testSequentiel(espaces: Espace[], objective: Objective): void {
-  let cas = 0, divergences = 0, comptesFaux = 0, avecSauts = 0, lignesSousSeuil = 0;
+function testSequentiel(espaces: EspaceNote[], objective: Objective): void {
+  let cas = 0, divergences = 0, comptesFaux = 0, avecSauts = 0, lignesSousSeuil = 0, pairesSousProduit = 0;
   const premieres: string[] = [];
   espaces.forEach((e, rang) => {
     const noter = noterPour(e);
@@ -338,6 +353,7 @@ function testSequentiel(espaces: Espace[], objective: Objective): void {
       if (r.explored !== ref.explored || r.truncated || r.visitees > ref.visitees || r.visitees + r.sautees !== r.traitees) comptesFaux++;
       if (r.candidates.length < ref.textes.length) avecSauts++;
       lignesSousSeuil += r.compteurs.lignesSousSeuil;
+      pairesSousProduit += r.compteurs.pairesSousProduit;
     };
     for (const forcer of [undefined, 'dichotomie', 'lineaire'] as const) juger(`au fil, chemin ${forcer ?? 'automatique'}`, suivre(e, objective, noter, k, forcer));
     // Le seuil le plus haut encore valable, dès la première ligne : la note du dernier gardé de la recherche entière.
@@ -346,6 +362,9 @@ function testSequentiel(espaces: Espace[], objective: Objective): void {
   egal(divergences, 0, `${objective} : ${cas} recherches séquentielles sous seuil, mêmes builds gardés que la recherche entière, dans le même ordre${premieres.length ? ` — ${premieres.join(' ; ')}` : ''}`);
   egal(comptesFaux, 0, `${objective} : paires traitées inchangées, jamais plus de paires visitées, aucune troncature`);
   ok(avecSauts > cas / 4 && lignesSousSeuil > 0, `${objective} : le seuil a fait sauter des builds dans ${avecSauts} recherches sur ${cas} (${lignesSousSeuil} lignes entières)`);
+  // Seule une borne en produit repasse les survivants de la somme au seuil lui-même.
+  ok(objective === 'ehp' ? pairesSousProduit > 0 : pairesSousProduit === 0,
+    `${objective} : ${pairesSousProduit} paires que la somme laissait passer écartées par le produit`);
 }
 
 // Des Workers simulés dans le processus, qui rendent leurs morceaux dans le
@@ -370,7 +389,7 @@ function lancerSimule(rng: () => number, sansSeuil = false): LancerTravailleur {
   };
 }
 
-async function testMorceaux(espaces: Espace[], objective: Objective): Promise<void> {
+async function testMorceaux(espaces: EspaceNote[], objective: Objective): Promise<void> {
   let cas = 0, divergences = 0, comptesFaux = 0, avecSauts = 0;
   const premieres: string[] = [];
   const rng = mulberry32(73);
@@ -415,6 +434,306 @@ async function testMorceaux(espaces: Espace[], objective: Objective): Promise<vo
   ok(cas >= 4 && avecSauts > cas / 2 && temoin, `${objective} : en morceaux, le seuil a fait sauter des builds dans ${avecSauts} recherches sur ${cas}`);
 }
 
+/* --------------------------------------------------------------------------
+ * 5. PV effectifs : la borne en produit
+ * ----------------------------------------------------------------------- */
+
+// Des bases qui ne tombent pas juste : le `ceil` du bonus en % et celui de l'aura arrondissent tous deux.
+const BASE_PV = { hp: 10013, atk: 707, def: 607, spd: 101, cr: 15, cd: 50, res: 15, acc: 0 };
+/** Ce que la note « PV effectifs » lit d'un set : bonus de PV et de DEF en %, auras de PV et de DEF, joker. */
+const SETS_PV = ['violent', 'will', 'energy', 'guard', 'enhance', 'determination', 'intangible'];
+const AURAS: DamageSetup = { ...DEFAULT_DAMAGE_SETUP, setsAuraExternes: [{ set: 'enhance', nombre: 2 }, { set: 'determination', nombre: 1 }] };
+/** Le lead entre, avec les auras, dans l'assiette de l'effet unique d'une relique (`statsDebutCombat`). */
+const LEAD: DamageSetup = { ...AURAS, leaderSkill: { stat: 'HP', pct: 33 } };
+const relique = (type: number, tranche: number, percent: number, code = 100): RelicDetail => ({ id: 800 + type, upgrade: 9, main: { code, value: 12 }, unique: { type, tranche, percent } });
+const artefact = (kind: 'element' | 'archetype', code: number, value: number): ArtifactDetail => ({
+  id: 0, kind, ...(kind === 'element' ? { element: 'fire' as const } : { archetype: 'attack' as const }), level: 15, rarity: 5, main: { code, value }, subs: [],
+});
+
+interface CasPv {
+  nom: string;
+  base?: SearchParams['base'];
+  /** Un pool écrit à la main ; sans lui, un pool tiré. */
+  pool?: RuneDetail[];
+  setup?: DamageSetup;
+  relic?: RelicDetail;
+  /** La relique est cherchée (`relicContext` en mode `recherche`) : la note ne lit aucun effet unique. */
+  chercher?: boolean;
+  sets?: string[];
+  minStats?: BuildRequirement['minStats'];
+  artifacts?: ArtifactDetail[];
+  parEmplacement?: number;
+  /** Les sets du pool tiré ; sans eux, `SETS_PV`. */
+  setsDuPool?: string[];
+}
+
+/** Chaque terme de la note, seul puis mêlé : bonus et auras de set, artéfacts, effet unique de chaque groupe et sur chaque assiette. */
+const CAS_PV: CasPv[] = [
+  { nom: 'sans aura externe ni relique' },
+  { nom: 'auras externes de PV et de DEF', setup: AURAS },
+  { nom: 'set demandé et minimum de VIT', setup: AURAS, sets: ['violent'], minStats: { spd: 130 }, parEmplacement: 8 },
+  { nom: 'artéfacts portés', artifacts: [artefact('element', 100, 1500), artefact('archetype', 102, 100)] },
+  { nom: 'ténacité selon les PV, lead de PV', relic: relique(6, 4000, 3), setup: LEAD },
+  { nom: 'ténacité selon la DEF', relic: relique(5, 300, 2, 102) },
+  { nom: 'éternité selon les PV', relic: relique(12, 5000, 4) },
+  { nom: 'éternité selon la VIT', relic: relique(11, 40, 3, 101) },
+  { nom: 'origine selon la DEF', relic: relique(15, 250, 3, 102), setup: AURAS },
+  { nom: 'origine selon l’ATQ', relic: relique(13, 300, 2) },
+  { nom: 'relique cherchée', relic: relique(6, 4000, 3), chercher: true },
+  { nom: 'effet unique hors de la note', relic: relique(3, 4000, 3) },
+  // Six runes d'un set d'aura : trois auras propres dans l'assiette de l'effet unique, plus qu'une tranche.
+  { nom: 'ténacité selon les PV, trois auras propres de PV', relic: relique(6, 2000, 1), setsDuPool: ['enhance'], parEmplacement: 4 },
+  { nom: 'ténacité selon la DEF, trois auras propres de DEF', relic: relique(5, 120, 1, 102), setsDuPool: ['determination'], parEmplacement: 4 },
+  { nom: 'ténacité selon l’ATQ, trois auras propres d’ATQ', relic: relique(4, 150, 1), setsDuPool: ['fight'], parEmplacement: 4 },
+];
+
+/**
+ * Un espace « PV effectifs » au-delà du plafond, avec la photo qui note ses
+ * builds. Comme l'écran et le CLI, ses paramètres portent ce que la note lit
+ * hors de la recherche (`noteHorsRechercheDe`). `retouche` modifie les
+ * paramètres avant la photo.
+ */
+function espacePv(cas: CasPv, graine: number, retouche: (params: SearchParams) => SearchParams = (p) => p): EspaceNote {
+  const rng = mulberry32(graine);
+  const pool = cas.pool ?? randomPool(rng, cas.parEmplacement ?? 5, cas.setsDuPool ?? SETS_PV);
+  const relicContext = cas.chercher && cas.relic
+    ? resoudreContexteRelique({ mode: 'recherche', principale: 'libre', type: 'libre', seuil: 6 }, cas.relic, [cas.relic, relique(12, 5000, 4, 102)])
+    : undefined;
+  const params = retouche({
+    base: cas.base ?? BASE_PV, artifacts: cas.artifacts ?? [], pool, requirement: { sets: cas.sets ?? [], minStats: cas.minStats ?? {} }, metric: 'eff',
+    objective: 'ehp', maxMs: Infinity, maxCollected: Infinity, slotFilterCap: 80, auDelaDuPlafond: true,
+    ...(cas.relic ? { relic: cas.relic } : {}), ...(relicContext ? { relicContext } : {}),
+  });
+  const setup = cas.setup ?? DEFAULT_DAMAGE_SETUP;
+  const fiche = { base: params.base, runes: [], artifacts: params.artifacts, relic: params.relic };
+  const photo = contexteResultat({ params, fiche, realDamage: null, damageSetup: setup, exclusive: { setup, element: 'fire' },
+    signature: 'pv effectifs', idInventaire: 0, idEspece: null, toutVerifier: false, resolution: null });
+  const e = construire(`PV effectifs, ${cas.nom}`, { ...params, noteHorsRecherche: noteHorsRechercheDe(photo) });
+  if (!e) throw new Error(`PV effectifs, ${cas.nom} : préparation vide`);
+  return { ...e, photo };
+}
+
+const espacesPv = (): EspaceNote[] => CAS_PV.map((cas, i) => espacePv(cas, 9000 + i));
+
+const runeJuste = (id: number, slot: number, main: [number, number], subs: [number, number][]): RuneDetail => ({
+  id, slot, set: 'violent', rank: 6, rarity: 5, level: 15, main: { code: main[0], value: main[1] }, subs: subs.map(([code, value]) => ({ code, value })),
+});
+
+/**
+ * Un cas où chaque `ceil` de la note arrondit de presque un point : 77 % de
+ * 5 013 PV font 3 860,01 et une aura 401,04 ; 77 % de 1 013 DEF font 780,01 et
+ * une aura 81,04. Les runes d'identifiant impair portent ensemble 77 % de PV
+ * et 77 % de DEF, sans bonus de set : la borne de leur build ne dépasse sa
+ * note que des restes de ces quatre arrondis, et un point retiré à l'un des
+ * majorants la fait passer dessous.
+ */
+const CAS_JUSTE: CasPv = {
+  nom: 'arrondis au plus juste',
+  base: { ...BASE_PV, hp: 5013, def: 1013 },
+  setup: { ...DEFAULT_DAMAGE_SETUP, setsAuraExternes: [{ set: 'enhance', nombre: 1 }, { set: 'determination', nombre: 1 }] },
+  pool: [
+    runeJuste(1, 1, [3, 160], [[2, 7], [6, 7]]), runeJuste(2, 1, [3, 160], [[2, 9], [6, 4]]),
+    runeJuste(3, 2, [2, 63], [[5, 30]]), runeJuste(4, 2, [2, 63], [[1, 250]]),
+    runeJuste(5, 3, [5, 160], [[2, 7], [6, 7]]), runeJuste(6, 3, [5, 160], [[2, 4], [6, 9]]),
+    runeJuste(7, 4, [6, 63], [[1, 300]]), runeJuste(8, 4, [6, 63], [[5, 25]]),
+    runeJuste(9, 5, [1, 2448], [[5, 30]]), runeJuste(10, 5, [1, 2448], [[2, 5]]),
+    runeJuste(11, 6, [4, 63], [[1, 300], [5, 30]]), runeJuste(12, 6, [4, 63], [[6, 6]]),
+  ],
+};
+
+/** La relaxation en somme et le seuil du produit, sur des facteurs tirés. */
+function testSeuilsDuProduit(): void {
+  const rng = mulberry32(53);
+  let cas = 0, sautesATort = 0, gardesATort = 0, produitsATort = 0;
+  for (let t = 0; t < 20000; t++) {
+    const x = 1 + rng() * 10 ** Math.floor(rng() * 6);
+    const lambda = 10 ** (rng() * 4 - 2);
+    // Une fois sur trois, le rapport qui rend la relaxation exacte (`y / x = λ²`).
+    const y = t % 3 === 0 ? lambda * lambda * x : 1 + rng() * 10 ** Math.floor(rng() * 6);
+    const [a, b, produit] = [lambda * x, y / lambda, x * y];
+    for (const seuil of [produit * (1 - 1e-7), produit * (1 - 1e-12), produit - 1e-3]) {
+      cas++;
+      // Un produit qui dépasse le seuil n'est écarté ni par la somme, ni par le produit.
+      if (produit > seuil && b <= seuilDeLigne(seuilDeSomme(seuil), a)) sautesATort++;
+      if (produit > seuil && !(produit > seuilDeProduit(seuil))) produitsATort++;
+    }
+    // Au rapport exact, la somme écarte ce que le produit écarte, à la marge près (qui compte un terme absolu : produits d'au moins 1).
+    if (produit < 1) continue;
+    if (t % 3 === 0 && !(b <= seuilDeLigne(seuilDeSomme(produit * (1 + 1e-6)), a))) gardesATort++;
+    if (!(produit <= seuilDeProduit(produit * (1 + 1e-6)))) produitsATort++;
+  }
+  egal([sautesATort, produitsATort, gardesATort], [0, 0, 0],
+    `${cas} seuils : un produit au-dessus du seuil passe la somme et le produit ; à un millionième sous le seuil, il est écarté (somme : au rapport exact)`);
+  egal([seuilDeSomme(0), seuilDeSomme(-3), seuilDeLigne(seuilDeSomme(0), 5), seuilDeSomme(4)], [-Infinity, -Infinity, -Infinity, 4],
+    'un seuil nul ou négatif n’écarte aucune somme');
+  ok(seuilDeProduit(0) < 0 && seuilDeProduit(-5) < -5 && seuilDeProduit(1e6) < 1e6 && seuilDeProduit(1e6) > 1e6 - 1, 'le seuil du produit reste juste sous le seuil');
+}
+
+/** Les facteurs des colonnes de saut et le filtre des survivants, sur des facteurs tirés. */
+function testFiltreDuProduit(e: Espace): void {
+  const ct = encoderCompartiments(e.prepared, e.bucketsA, e.bucketsB);
+  const nA = ct.A.debut[ct.A.debut.length - 1];
+  const nC = ct.B.debut.length - 1;
+  const nB = ct.B.debut[nC];
+  const rng = mulberry32(17);
+  // Au moins 1 du côté A, parfois 0 du côté B : aucun produit nul.
+  const tirer = (n: number, zeros: boolean) => Float64Array.from({ length: n }, () => (zeros && rng() < 0.1 ? 0 : 1 + rng() * 10 ** Math.floor(rng() * 6)));
+  const f = { xA: tirer(nA, false), yA: tirer(nA, false), xB: tirer(nB, true), yB: tirer(nB, true) };
+  const colonnes = (facteurs: typeof f) => construireNotesDeSaut(ct, new Float64Array(nA), new Float64Array(nB), facteurs);
+  const produit = colonnes(f)?.produit;
+  if (!produit) throw new Error('facteurs finis et positifs refusés');
+  let arrondis = 0;
+  for (const [exact, garde] of [[f.xB, produit.xB], [f.yB, produit.yB]] as const) {
+    for (let g = 0; g < nB; g++) if (garde[g] >= exact[g] && (garde[g] === exact[g] || precedent32(garde[g]) < exact[g])) arrondis++;
+  }
+  egal(arrondis, 2 * nB, `${e.nom} : ${2 * nB} facteurs de B arrondis vers le haut au plus près`);
+  const avec = (cle: keyof typeof f, v: number) => { const t = f[cle].slice(); t[0] = v; return { ...f, [cle]: t }; };
+  ok((['xA', 'yA', 'xB', 'yB'] as const).every((cle) => [NaN, Infinity, -1e-9, 1e31].every((v) => colonnes(avec(cle, v)) === null)),
+    `${e.nom} : un facteur absent, infini, négatif ou sans borne refuse les colonnes (aucun saut, la recherche continue)`);
+  let leve = false;
+  try { colonnes({ ...f, yB: f.yB.slice(1) }); } catch { leve = true; }
+  ok(leve, `${e.nom} : des facteurs d'une autre longueur que les demi-builds lèvent`);
+
+  let cas = 0, perdues = 0, gardeesATort = 0, desordres = 0, retirees = 0;
+  for (let t = 0; t < 400; t++) {
+    const ib = Math.floor(rng() * nC);
+    const off = ct.B.debut[ib];
+    const n = ct.B.debut[ib + 1] - off;
+    const ga = Math.floor(rng() * nA);
+    const locaux = Array.from({ length: n }, (_, j) => j).filter(() => rng() < 0.7);
+    if (locaux.length === 0) continue;
+    const exact = (j: number) => (f.xA[ga] + f.xB[off + j]) * (f.yA[ga] + f.yB[off + j]);
+    const tire = exact(locaux[Math.floor(rng() * locaux.length)]);
+    const sortie = new Int32Array(locaux.length);
+    for (const seuil of [tire, tire * (1 + 1e-6), tire * (1 - 1e-6), 0, -5]) {
+      sortie.set(locaux);
+      const gardes = Array.from(sortie.subarray(0, survivantsAuDessusDuProduit(produit, ga, off, seuil, sortie, locaux.length)));
+      cas++;
+      retirees += locaux.length - gardes.length;
+      if (locaux.some((j) => exact(j) > seuil && !gardes.includes(j))) perdues++;
+      // L'arrondi simple précision des parts de B pèse moins d'un millionième.
+      if (gardes.some((j) => exact(j) < seuil * (1 - 1e-6))) gardeesATort++;
+      if (gardes.some((j, s) => !locaux.includes(j) || (s > 0 && gardes[s - 1] >= j))) desordres++;
+    }
+  }
+  egal([perdues, gardeesATort, desordres], [0, 0, 0],
+    `${e.nom} : ${cas} lignes filtrées, aucune paire au-dessus du seuil retirée, aucune paire nettement dessous gardée, ordre conservé`);
+  ok(cas > 500 && retirees > 0, `${e.nom} : le filtre a retiré ${retirees} paires`);
+}
+
+/** Chaque build collecté, sa note et sa borne en produit : jamais sous la note, jamais sauté à un seuil égal à sa note. */
+function testBornesPv(e: EspaceNote): { builds: number; inconnus: number; sousLaNote: number; sautes: number; plusProche: number; moyenne: number } {
+  const ctx = contexteDe(e);
+  const notes = notesDe(e, ctx);
+  const p = notes.produit;
+  if (!p) throw new Error(`${e.nom} : borne sans produit`);
+  const noter = noterPour(e);
+  const indexA = new Map<string, number>();
+  const indexB = new Map<string, number>();
+  for (let g = 0; 3 * g < ctx.ct.A.ids.length; g++) indexA.set(cleDe(ctx.ct.A.ids, 3 * g), g);
+  for (let g = 0; 3 * g < ctx.ct.B.ids.length; g++) indexB.set(cleDe(ctx.ct.B.ids, 3 * g), g);
+  const complet = drain(apparierRapide(e.prepared, e.bucketsA, e.bucketsB));
+  let inconnus = 0, sousLaNote = 0, sautes = 0, plusProche = 0, somme = 0;
+  for (const candidat of complet.candidates) {
+    const ga = indexA.get(cleDe(candidat.runeIds, 0));
+    const gb = indexB.get(cleDe(candidat.runeIds, 3));
+    if (ga === undefined || gb === undefined) { inconnus++; continue; }
+    const note = noter(candidat);
+    const borne = (p.xA[ga] + p.xB[gb]) * (p.yA[ga] + p.yB[gb]);
+    if (!(borne >= note)) sousLaNote++;
+    if (notes.b[gb] <= seuilDeLigne(seuilDeSomme(note), notes.a[ga]) || !(borne > seuilDeProduit(note))) sautes++;
+    plusProche = Math.max(plusProche, note / borne);
+    somme += note / borne;
+  }
+  return { builds: complet.candidates.length, inconnus, sousLaNote, sautes, plusProche, moyenne: somme / Math.max(1, complet.candidates.length) };
+}
+
+/** Ce qui retire la borne : la recherche continue alors sans saut. */
+function testRefusPv(): void {
+  const cas = CAS_PV[1];
+  const avec = espacePv(cas, 9100);
+  const sansBorne = (e: Espace) => notesDuSeuil(contexteDe(e)) === null;
+  const sansLeChamp = construire('sans le champ', { ...avec.params, noteHorsRecherche: undefined });
+  ok(notesDuSeuil(contexteDe(avec))?.produit != null && sansLeChamp !== null && sansBorne(sansLeChamp),
+    'sans ce que la note lit hors de la recherche (`noteHorsRecherche`), aucune borne ; avec, une borne en produit');
+  ok(sansBorne(construire('validation de référence', avec.params)!) === false && notesDuSeuil(contexteDe(avec, 'reference')) === null,
+    'validation de référence : aucune borne');
+
+  // Deux runes sous le même identifiant : la note relit les runes par identifiant, le producteur ne répond de rien.
+  const double = espacePv(cas, 9100, (p) => ({ ...p, pool: [...p.pool, { ...p.pool[0], slot: p.pool[0].slot === 1 ? 2 : 1 }] }));
+  ok(double.params.noteHorsRecherche === undefined && noteHorsRechercheDe(avec.photo!) !== undefined && sansBorne(double),
+    'deux runes du pool sous le même identifiant : le champ n’est pas posé, aucune borne');
+
+  // Chaque rune de l'emplacement 1 retire de la DEF : des moitiés en retirent plus qu'elles n'en donnent, sans rendre aucun facteur négatif.
+  const negatif = (p: SearchParams): SearchParams => ({ ...p, pool: p.pool.map((r) => (r.slot === 1 ? { ...r, subs: [{ code: 5, value: -400 }, ...r.subs.slice(1)] } : r)) });
+  const retire = espacePv(cas, 9100, negatif);
+  const efficience = construire('valeurs négatives, efficience', { ...retire.params, objective: 'efficience' });
+  ok(retire.params.noteHorsRecherche !== undefined && sansBorne(retire) && efficience !== null && !sansBorne(efficience),
+    'une moitié qui retire de la DEF : aucune borne pour PV effectifs (les autres objectifs gardent la leur)');
+  const haut = new SeuilDeNote();
+  haut.relever(1e15);
+  const sousSeuil = drain(apparierRapide(retire.prepared, retire.bucketsA, retire.bucketsB, { seuil: { source: haut, objectif: 'ehp', horsRecherche: retire.params.noteHorsRecherche } }));
+  const entier = drain(apparierRapide(retire.prepared, retire.bucketsA, retire.bucketsB));
+  ok(entier.candidates.length > 0 && sousSeuil.candidates.length === entier.candidates.length && sousSeuil.visitees === entier.visitees,
+    'sans borne, un seuil, même très haut, ne saute rien');
+
+  const refuse = (nom: string, c: CasPv) => ok(sansBorne(espacePv(c, 9100)), `${nom} : aucune borne`);
+  refuse('aura externe négative', { nom: 'aura négative', setup: { ...DEFAULT_DAMAGE_SETUP, setsAuraExternes: [{ set: 'enhance', nombre: -1 }] } });
+  refuse('effet unique à pourcentage négatif', { nom: 'pourcentage négatif', relic: relique(12, 5000, -4) });
+  refuse('effet unique à pourcentage négatif, première tranche au-dessus des bases', { nom: 'pourcentage négatif, tranche haute', relic: relique(12, 20000, -4) });
+  refuse('lead négatif qui rend négatif l’apport de l’effet unique', { nom: 'lead négatif', relic: relique(6, 4000, 3), setup: { ...DEFAULT_DAMAGE_SETUP, leaderSkill: { stat: 'HP', pct: -200 } } });
+  refuse('réduction des dégâts reçus qui peut atteindre 100 %', { nom: 'ténacité sans limite', relic: relique(6, 500, 5) });
+}
+
+/** Le hook de l'écran pose `noteHorsRecherche` sur la demande qu'il envoie au Worker de recherche. */
+function testEcranPoseLaNote(): void {
+  const e = espacePv(CAS_PV[4], 9200);
+  const photo = e.photo!;
+  const ancienWorker = globalThis.Worker;
+  const banc = monterRecherche();
+  try {
+    globalThis.Worker = banc.Fil as unknown as typeof Worker;
+    banc.rendre().run(photo.recherche, photo, demandeClassementTest(photo.recherche).vue);
+    const classeur = banc.fils.find((f: any) => f.url.pathname.includes('classement.worker'));
+    const ouverture = classeur.envoyes.find((m: any) => m.type === 'ouvrir');
+    classeur.onmessage({ data: { type: 'ouverte', versionSchema: 1, idRecherche: ouverture.idRecherche, idDemande: ouverture.idDemande } });
+    const recherche = banc.fils.find((f: any) => f.url.pathname.includes('runeBuildOptim.worker'));
+    const demande = recherche?.envoyes.find((m: any) => m.type === 'recherche');
+    ok(photo.recherche.noteHorsRecherche === undefined && demande !== undefined, 'la photo du lancement ne porte pas le champ ; le hook envoie une demande de recherche');
+    egal(demande.params.noteHorsRecherche, noteHorsRechercheDe(photo), 'la demande porte ce que la note de cette photo lit hors de la recherche');
+    ok(demande.params.noteHorsRecherche.relique?.unique?.type === 6 && demande.params.noteHorsRecherche.damageSetup.leaderSkill?.pct === 33
+      && demande.params.noteHorsRecherche.exclusive.element === 'fire' && demande.params.pool === photo.recherche.pool,
+      'relique portée, réglage et élément de la photo ; les autres paramètres sont ceux de la photo');
+    banc.rendre().cancel();
+  } finally { for (const f of banc.fils) f.terminate(); globalThis.Worker = ancienWorker; }
+}
+
+export function testSeuilDeNotePvEffectifs(): void {
+  titre('Seuil de note · PV effectifs : seuils d’une borne en produit');
+  testSeuilsDuProduit();
+  const espaces = espacesPv();
+  for (const e of [espaces[0], espaces[2]]) testFiltreDuProduit(e);
+
+  titre('Seuil de note · PV effectifs : la borne n’est jamais sous la note');
+  for (const e of espaces) {
+    const r = testBornesPv(e);
+    egal([r.inconnus, r.sousLaNote, r.sautes], [0, 0, 0],
+      `${e.nom} : sur ${r.builds} builds collectés, la borne n'est jamais sous la note, et aucun ne serait sauté à un seuil égal à sa note`);
+    ok(r.builds > 500 && r.plusProche > 0.9 && r.plusProche <= 1,
+      `${e.nom} : la borne serre la note (au plus près ${(100 * r.plusProche).toFixed(2)} %, en moyenne ${(100 * r.moyenne).toFixed(1)} %)`);
+  }
+  const juste = espacePv(CAS_JUSTE, 9300);
+  const r = testBornesPv(juste);
+  egal([r.builds, r.inconnus, r.sousLaNote, r.sautes], [64, 0, 0, 0], `${juste.nom} : 64 builds, la borne n'est jamais sous la note`);
+  ok(r.plusProche > 0.9999 && r.plusProche <= 1, `${juste.nom} : la borne tient à moins d'un dix-millième de la note (${(100 * r.plusProche).toFixed(4)} %)`);
+
+  titre('Seuil de note · PV effectifs : ce qui retire la borne');
+  testRefusPv();
+
+  titre('Seuil de note · PV effectifs : l’écran envoie ce que la note lit hors de la recherche');
+  testEcranPoseLaNote();
+}
+
 export function testSeuilDeNoteNoyau(): void {
   titre('Seuil de note · colonnes de saut de la note');
   const bases = [...espacesGeneres(), ...espacesPortes(), ...espacesDeProfils()];
@@ -453,7 +772,7 @@ export function testSeuilDeNoteNoyau(): void {
   const [ehp] = espacesPour('ehp', bases.slice(0, 1));
   const [reference] = espacesPour('efficience', bases.slice(0, 1));
   ok(notesDuSeuil(contexteDe(ehp)) === null && notesDuSeuil(contexteDe(reference, 'reference')) === null,
-    'PV effectifs, ou validation de référence : aucune borne, donc aucune colonne de saut');
+    'PV effectifs sans ce que sa note lit hors de la recherche, ou validation de référence : aucune borne, donc aucune colonne de saut');
   const haut = new SeuilDeNote();
   haut.relever(1e12);
   const sansBorne = drain(apparierRapide(ehp.prepared, ehp.bucketsA, ehp.bucketsB, { seuil: { source: haut, objectif: 'ehp' } }));
@@ -466,9 +785,11 @@ export async function testSeuilDeNoteRecherche(): Promise<void> {
   titre('Seuil de note · recherche séquentielle sous seuil contre la recherche entière');
   const bases = [...espacesGeneres(), ...espacesPortes(), ...espacesDeProfils()];
   for (const objective of OBJECTIFS) testSequentiel(espacesPour(objective, bases), objective);
+  testSequentiel(espacesPv(), 'ehp');
 
   titre('Seuil de note · recherche en morceaux sous seuil contre la recherche entière');
   for (const objective of OBJECTIFS) await testMorceaux(espacesPour(objective, bases), objective);
+  await testMorceaux(espacesPv(), 'ehp');
 
   const source = new SeuilDeNote();
   const montees: number[] = [];
@@ -482,9 +803,11 @@ export async function testSeuilDeNoteFils(): Promise<void> {
   titre('Seuil de note · vrais fils d’appariement : mêmes builds gardés, moins de builds transmis');
   const { params: profil } = resoudreConfig(configDuProfil(trouverProfil('complet-sensible')));
   const plafond = 500;
-  for (const objective of OBJECTIFS) {
-    const params = { ...profil, objective, maxCollected: plafond, auDelaDuPlafond: true, maxMs: Infinity };
-    const photo = demandeClassementTest(params).photo;
+  for (const objective of [...OBJECTIFS, 'ehp'] as const) {
+    const lancement = { ...profil, objective, maxCollected: plafond, auDelaDuPlafond: true, maxMs: Infinity };
+    const photo = demandeClassementTest(lancement).photo;
+    // Comme l'écran et le CLI : ce que la note lit hors de la recherche part avec les paramètres, jusqu'aux fils.
+    const params = { ...lancement, noteHorsRecherche: noteHorsRechercheDe(photo) };
     const noter: NoterSelection = noteDuLancement(photo);
     const lancer = async (regime: 'sequentiel' | 'parallele', avecSeuil: boolean, enColonne = false) => {
       const prepared = prepareSearch(params);
@@ -505,6 +828,11 @@ export async function testSeuilDeNoteFils(): Promise<void> {
       ok(r.gardes.length === plafond && r.gardes.every((t, i) => t === entiere.gardes[i]), `${objective}, ${regime} sous seuil : les ${plafond} mêmes builds gardés, dans le même ordre`);
       egal([r.explored, r.truncated], [entiere.explored, false], `${objective}, ${regime} sous seuil : mêmes paires traitées, recherche complète`);
       ok(r.trouves >= plafond && r.trouves < entiere.trouves, `${objective}, ${regime} sous seuil : ${r.trouves} builds transmis au lieu de ${entiere.trouves}`);
+    }
+    // PV effectifs n'a pas de colonne : chaque build reçu se note un à un.
+    if (!colonneDuLancement(photo)) {
+      ok(objective === 'ehp', `${objective} : aucune colonne de note`);
+      continue;
     }
     // La note lue dans la colonne des blocs que le moteur transmet (`colonneDuLancement`) : `noter` ne sert plus qu'à vérifier le premier bloc.
     for (const [nom, regime, avecSeuil] of [['entière', 'sequentiel', false], ['parallèle sous seuil', 'parallele', true]] as const) {

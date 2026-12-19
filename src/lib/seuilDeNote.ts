@@ -56,3 +56,21 @@ const MARGE_RELATIVE = 1e-9;
 export function seuilDeLigne(seuil: number, a: number): number {
   return seuil - a - MARGE_RELATIVE * (Math.abs(seuil) + Math.abs(a) + 1);
 }
+
+/**
+ * Le seuil d'une borne en produit, ramené à une somme : quand
+ * `note ≤ ((a + b) / 2)²`, une note qui dépasse `seuil` demande
+ * `a + b > 2·√seuil`. Un seuil nul ou négatif n'écarte rien (`−Infinity`).
+ */
+export function seuilDeSomme(seuil: number): number {
+  return seuil > 0 ? 2 * Math.sqrt(seuil) : -Infinity;
+}
+
+/**
+ * Le plus grand produit `x·y` sous lequel une paire ne peut pas dépasser le
+ * seuil quand `note ≤ x·y` : `x·y ≤ seuilDeProduit(seuil)` garantit
+ * `note ≤ seuil`, arrondis compris (même marge que `seuilDeLigne`).
+ */
+export function seuilDeProduit(seuil: number): number {
+  return seuil - MARGE_RELATIVE * (Math.abs(seuil) + 1);
+}

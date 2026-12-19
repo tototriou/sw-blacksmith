@@ -121,7 +121,7 @@ import { testClassementCessionOrdre, testClassementCessionSansAffamement, testCl
 import { testPlafondCompactMillion, testRelancesCompactLiberation, testCacheRelanceBorne, testArretMemoireClassement,
   testArretMemoireBranchement, testArretMemoireCredits, testArretMemoireCollecte } from './plafond-million.test';
 import { testSelectionMeilleursDifferentiel, testSelectionMeilleursClasseur, testSelectionMeilleursCli } from './selection-meilleurs.test';
-import { testSeuilDeNoteNoyau, testSeuilDeNoteRecherche, testSeuilDeNoteFils } from './seuil-de-note.test';
+import { testSeuilDeNoteNoyau, testSeuilDeNotePvEffectifs, testSeuilDeNoteRecherche, testSeuilDeNoteFils } from './seuil-de-note.test';
 import { testRetraitAdaptationMigrations } from './retrait-adaptation.test';
 import { testTriSansNouvelleResolution, testToutVerifierPhotographie, testPlacesEnAttenteToujoursTravaillees } from './classement-non-relance.test';
 import { testObjectifVitesseMigration } from './objectif-vitesse.test';
@@ -1301,6 +1301,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testSelectionMeilleursClasseur', testSelectionMeilleursClasseur],
   ['testSelectionMeilleursCli', testSelectionMeilleursCli],
   ['testSeuilDeNoteNoyau', testSeuilDeNoteNoyau],
+  ['testSeuilDeNotePvEffectifs', testSeuilDeNotePvEffectifs],
   ['testSeuilDeNoteRecherche', testSeuilDeNoteRecherche],
   ['testSeuilDeNoteFils', testSeuilDeNoteFils],
   ['testRetraitAdaptationMigrations', testRetraitAdaptationMigrations],

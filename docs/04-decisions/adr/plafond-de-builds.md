@@ -59,8 +59,8 @@ pas ceux de la recherche. Demande de l'utilisateur (2026-12-18) : la
 sélection renvoie donc à l'appariement la note de son dernier build gardé,
 et l'appariement saute, sans les valider, les paires dont la note ne peut
 pas la dépasser. Les N builds gardés restent exactement les mêmes, pour
-l'Efficience et la Vitesse, les deux objectifs dont la note se borne par
-moitié ; PV effectifs et Dégâts réels valident tout. Le nombre de builds
+l'Efficience, la Vitesse et les PV effectifs, les trois objectifs dont la
+note se borne par moitié ; Dégâts réels valide tout. Le nombre de builds
 valides de la recherche n'est pas compté, donc pas annoncé. Mécanisme :
 [pipeline.md § Le seuil de la sélection, renvoyé à l'appariement](../../03-developpeur/optimizer/moteur/pipeline.md#le-seuil-de-la-sélection-renvoyé-à-lappariement).
 

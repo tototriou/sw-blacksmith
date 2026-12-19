@@ -986,20 +986,52 @@ d'autant plus vite que le plafond est largement dépassé.
   Worker (`{ type: 'seuil' }`), qui le lit entre deux tranches, comme
   l'arrêt. Au CLI, `apparierNode` le monte après chaque bloc reçu par sa
   sélection (`runSearchToCompletion(params, { noter, colonne, noteDeLObjectif: true })`).
-- **La borne.** `ValidationTypee.bornesDeNote` rend deux parts telles que
-  `note ≤ a[demi-build A] + b[demi-build B]` pour tout build retenu.
-  Efficience : la somme des valeurs des runes de chaque moitié, sans perte.
-  Vitesse : la VIT des runes de chaque moitié, plus, du côté A, la VIT de
-  base, les apports fixes et chaque set de VIT compté à son plus grand
-  nombre d'activations en six runes. PV effectifs et Dégâts réels n'ont pas
-  de borne en deux parts : l'appariement n'y saute rien, comme sous la
-  validation de référence.
+- **La borne.** `ValidationTypee.bornesDeNote` majore la note de tout build
+  retenu (`BornesDeNote`). Efficience et Vitesse : deux parts,
+  `note ≤ a[demi-build A] + b[demi-build B]`. Efficience : la somme des
+  valeurs des runes de chaque moitié, sans perte. Vitesse : la VIT des runes
+  de chaque moitié, plus, du côté A, la VIT de base, les apports fixes et
+  chaque set de VIT compté à son plus grand nombre d'activations en six
+  runes. Dégâts réels n'a pas de borne : l'appariement n'y saute rien, comme
+  sous la validation de référence.
+- **PV effectifs : un produit.** La note vaut
+  `PV · (C + K · DEF) / 1000 · ténacité` (`pvEffectifs`, `facteurTenacite`),
+  où PV et DEF sont les totaux de la fiche, leurs points d'aura, externes et
+  propres, et l'apport de l'effet unique de la relique. Chaque facteur se
+  majore en deux parts, et `note ≤ (xA + xB) · (yA + yB)`
+  (`BornesDeNote.produit`, `bornesPvEffectifs`) :
+  - le `ceil` du bonus en % et celui de l'aura comptent chacun pour un
+    point ;
+  - un bonus de set (Énergie, Gardien) et une aura propre (Amélioration,
+    Détermination) se partagent entre les runes du set, `valeur / pièces`
+    par rune ; le joker, qui complète au plus un set, reçoit la plus grande
+    part ;
+  - l'effet unique de la relique se majore par `apportExclusive` elle-même,
+    appelée sur les plus grands totaux et sur trois activations de chaque
+    aura propre : elle est croissante en chacun ;
+  - une valeur négative (base, voie fixe, bonus de set, somme d'une moitié,
+    aura externe, pourcentage de l'effet unique) ou une réduction des dégâts
+    reçus qui peut atteindre 100 % retirent la borne : le produit de deux
+    majorants ne majore que des facteurs positifs.
+- **Ce que la note lit hors de la recherche.** La note « PV effectifs » lit
+  le réglage de combat, l'élément et la relique de la fiche, que la
+  recherche ne reçoit pas : ils l'accompagnent dans
+  `SearchParams.noteHorsRecherche`, produit par `noteHorsRechercheDe`
+  (contexteResultat.ts) depuis la photo du lancement, celle qui note. Deux
+  appelants le posent, le hook de l'écran à l'envoi de la demande (`lancer`,
+  useBuildOptimSearch.ts, paliers d'« Exhaustif » compris) et le CLI. Absent
+  (harnais, scripts de diagnostic), ou quand deux runes du pool portent le
+  même identifiant, « PV effectifs » n'a pas de borne.
 - **Le saut.** Pour une ligne, `seuilDeLigne(seuil, a)` est la part `b` sous
   laquelle aucune paire ne dépasse le seuil ; la part de chaque demi-build B
   se traite comme une stat contrainte de plus, au seul minimum
   ([noyau-appariement.md § Le seuil de la sélection](noyau-appariement.md#le-seuil-de-la-sélection-une-clé-de-plus)).
   Une marge relative de 10⁻⁹ couvre l'arrondi des sommes : une paire sautée
-  a une note strictement sous le seuil.
+  a une note strictement sous le seuil. Un produit passe par la même clé
+  après une relaxation en somme, `x · y ≤ ((λ·x + y/λ) / 2)²`, comparée à
+  `seuilDeSomme(seuil) = 2·√seuil` ; les survivants de la ligne repassent
+  ensuite au produit lui-même (`survivantsAuDessusDuProduit`,
+  `seuilDeProduit`).
 - **Pourquoi le résultat ne change pas.** Le seuil est une note que
   `plafond` builds déjà reçus égalent ou dépassent. Une paire sautée, de
   note strictement inférieure, n'est donc jamais parmi les `plafond`
@@ -1021,7 +1053,10 @@ d'autant plus vite que le plafond est largement dépassé.
 Vérifié par `tests/seuil-de-note.test.ts` : la ligne sous seuil contre les
 survivants filtrés par la note, la borne contre la note de chaque build
 collecté, et les builds gardés sous seuil contre ceux de la recherche
-entière, en séquentiel, en morceaux et par de vrais fils.
+entière, en séquentiel, en morceaux et par de vrais fils. Pour PV effectifs,
+sur des espaces qui portent chaque terme de la note (bonus et auras de set,
+joker, artéfacts, effet unique de chaque groupe, relique cherchée), avec ce
+qui retire la borne et la demande que le hook de l'écran envoie.
 
 **Mesuré** sur un vrai compte (2026-12-19, CLI, deux Workers d'appariement,
 objectif Efficience, VIT ≥ 300). Au préréglage Bas, plafond de 100 000 :
@@ -1037,3 +1072,11 @@ la note lue dans la colonne et la réduction sans tri
 le seuil final posé dès le départ, l'appariement ne transmet qu'un million de
 builds, en 3,3 s :
 [pistes-optimizer-vitesse.md § Un seuil d'entrée avant la première réduction](../../../05-feuille-de-route/pistes-optimizer-vitesse.md#un-seuil-dentrée-avant-la-première-réduction).
+
+En PV effectifs, même compte et même condition. Au préréglage Bas, plafond
+de 100 000 : sans la borne, l'appariement valide 399,3 millions de builds en
+1 003 s ; avec elle, il en transmet 1,1 million en 4,5 s, pour les mêmes
+100 000 builds gardés. Au préréglage Extrême, plafond d'un million, les
+51 milliards de paires s'épuisent en 49 s, dont 46 s d'appariement, pour
+10 millions de builds transmis, que la sélection note un à un :
+[pistes-optimizer-vitesse.md § Une colonne de note pour PV effectifs](../../../05-feuille-de-route/pistes-optimizer-vitesse.md#une-colonne-de-note-pour-pv-effectifs).

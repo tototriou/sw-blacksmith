@@ -999,7 +999,9 @@ export async function testFluxCandidatsLanceurCommun() {
   titre('Flux candidats · CLI et harnais empruntent le lanceur de l’écran');
   const cliSource = readFileSync('scripts/optimizer-search.ts', 'utf8');
   ok(/import\s*\{\s*runSearchToCompletion\s*\}\s*from\s*['"]\.\/lib\/runSearch['"]/.test(cliSource)
-    && /const paramsRecherche = \{ \.\.\.params, auDelaDuPlafond: true \};/.test(cliSource)
+    && /const paramsAuDela = \{ \.\.\.params, auDelaDuPlafond: true \};/.test(cliSource)
+    // Ce que la note lit hors de la recherche part avec les paramètres, par le producteur de l'écran.
+    && /const paramsRecherche = \{ \.\.\.paramsAuDela, noteHorsRecherche: noteHorsRechercheDe\(contexteDeNote\) \};/.test(cliSource)
     && /const noter = noteDuLancement\(/.test(cliSource)
     && /const noter = noteDuLancement\(contexteDeNote\), colonne = colonneDuLancement\(contexteDeNote\);/.test(cliSource)
     // `noteDeLObjectif` : la note est celle de l'objectif lancé, le seuil de la sélection remonte à l'appariement ;

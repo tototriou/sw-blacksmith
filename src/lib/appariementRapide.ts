@@ -42,15 +42,16 @@ import { computeStats, StatRow } from './stats';
 import { missingSets } from './recoMatch';
 import { AurasPropres, aurasPropresDesSetsActifs, pointsAuraResPrePropres } from './damage';
 import { OptimMetric } from './runeOptim';
-import { LimitesEcarts, ValidationTypee } from './validationRapide';
+import { BornesDeNote, LimitesEcarts, ValidationTypee } from './validationRapide';
 import { SortieCandidats, ColonnesCandidats, LIGNES_PAR_BLOC, ajouterObjetCandidat, extraireBlocs } from './candidatsCompacts';
 import { Compartiment, VueCombo, idCombo, lireCombo, nouvelleVueCombo, objetsDesCompartiments } from './demiBuildsTypes';
-import { SeuilDeNote, seuilDeLigne } from './seuilDeNote';
+import { SeuilDeNote, seuilDeLigne, seuilDeProduit, seuilDeSomme } from './seuilDeNote';
 import {
   BuildCandidate,
   BuildRequirement,
   CHECKPOINT_EVERY,
   NearMiss,
+  NoteHorsRecherche,
   Objective,
   PairingProgress,
   PreparedSearch,
@@ -589,9 +590,11 @@ export interface CompteursNoyau {
   gardeRejets: number;
   /** Lignes dont aucune paire ne peut dépasser le seuil de la sélection (au-delà du plafond). */
   lignesSousSeuil: number;
+  /** Paires que la somme de leur note laissait passer et que son produit écarte (borne en produit). */
+  pairesSousProduit: number;
 }
 
-export const compteursVides = (): CompteursNoyau => ({ lignesSautees: 0, lignesDichotomie: 0, lignesLineaires: 0, blocsSautes: 0, blocsTriesSautes: 0, gardeRejets: 0, lignesSousSeuil: 0 });
+export const compteursVides = (): CompteursNoyau => ({ lignesSautees: 0, lignesDichotomie: 0, lignesLineaires: 0, blocsSautes: 0, blocsTriesSautes: 0, gardeRejets: 0, lignesSousSeuil: 0, pairesSousProduit: 0 });
 
 /**
  * Les comboB du compartiment B `ib` qui franchissent les seuils de la ligne,
@@ -749,11 +752,19 @@ export function survivantsLigne(
  * (`ValidationTypee.bornesDeNote`), et, pour B, les mêmes colonnes de saut
  * que pour une stat contrainte. Construit par chaque Worker à son premier
  * seuil reçu : une recherche qui ne dépasse pas le plafond ne le paie pas.
+ *
+ * Quand la borne est un produit (`BornesDeNote.produit`, PV effectifs), `a`
+ * et `b` en sont la relaxation en une somme : elles se comparent à
+ * `seuilDeSomme(seuil)`, et `produit` porte les deux facteurs, que chaque
+ * survivant de la ligne repasse au seuil lui-même
+ * (`survivantsAuDessusDuProduit`).
  */
 export interface NotesDeSaut {
   a: Float64Array;
   /** Par demi-build B, arrondie vers le haut en simple précision (la borne reste une borne). */
   b: Float32Array;
+  /** Les deux facteurs d'une borne en produit ; les parts de B arrondies vers le haut comme `b`. */
+  produit?: { xA: Float64Array; yA: Float64Array; xB: Float32Array; yB: Float32Array };
   /** Par compartiment B : la plus grande part `b` (`−Infinity` s'il est vide). */
   maxB: Float32Array;
   /** Par compartiment `i`, au segment `debut[i]` : `b` trié croissant (`tri`) et indices locaux d'origine (`perm`). */
@@ -813,17 +824,30 @@ function trierParNote(valeurs: Float32Array, debut: number, n: number, perm: Int
   // Quatre passes : le résultat est revenu dans `perm`.
 }
 
+/** Les facteurs d'une borne en produit, ou `null` si l'un n'est pas un nombre positif borné. */
+function facteursDeSaut(p: NonNullable<BornesDeNote['produit']>, nA: number, nB: number): NotesDeSaut['produit'] | null {
+  if (p.xA.length !== nA || p.yA.length !== nA || p.xB.length !== nB || p.yB.length !== nB) throw new Error('Bornes de note : facteurs incohérents avec les compartiments');
+  const borne = (t: Float64Array) => {
+    for (let g = 0; g < t.length; g++) if (!(t[g] >= 0 && t[g] <= BORNE_NOTE)) return false;
+    return true;
+  };
+  if (!borne(p.xA) || !borne(p.yA) || !borne(p.xB) || !borne(p.yB)) return null;
+  return { xA: p.xA, yA: p.yA, xB: Float32Array.from(p.xB, arrondiSup32), yB: Float32Array.from(p.yB, arrondiSup32) };
+}
+
 /**
  * Les colonnes de saut de la note pour les compartiments `ct`, ou `null` si
  * une part n'est pas un nombre fini borné (aucun saut alors : la recherche
  * continue comme sans seuil).
  */
-export function construireNotesDeSaut(ct: CompartimentsTypes, a: Float64Array, parts: Float64Array): NotesDeSaut | null {
+export function construireNotesDeSaut(ct: CompartimentsTypes, a: Float64Array, parts: Float64Array, facteurs?: BornesDeNote['produit']): NotesDeSaut | null {
   const { m, B } = ct;
   const nC = B.debut.length - 1;
   const nB = B.debut[nC];
   if (parts.length !== nB || a.length !== ct.A.debut[ct.A.debut.length - 1]) throw new Error('Bornes de note : longueurs incohérentes avec les compartiments');
   for (let g = 0; g < a.length; g++) if (!(Math.abs(a[g]) <= BORNE_NOTE)) return null;
+  const produit = facteurs ? facteursDeSaut(facteurs, a.length, nB) : undefined;
+  if (produit === null) return null;
   const b = new Float32Array(nB);
   for (let g = 0; g < nB; g++) {
     if (!(Math.abs(parts[g]) <= BORNE_NOTE)) return null;
@@ -883,7 +907,27 @@ export function construireNotesDeSaut(ct: CompartimentsTypes, a: Float64Array, p
       }
     }
   }
-  return { a, b, maxB, tri, perm, blocMax, triBlocMax, noteBlocMin, noteBlocMax };
+  return { a, b, maxB, tri, perm, blocMax, triBlocMax, noteBlocMin, noteBlocMax, ...(produit ? { produit } : {}) };
+}
+
+/**
+ * Borne en produit : parmi les `n` survivants de la ligne (`sortie`, indices
+ * locaux du compartiment qui commence à `offB`), ceux dont le produit des
+ * deux facteurs dépasse `seuilDeProduit(seuil)`, tassés en tête de `sortie`
+ * dans le même ordre. Rend leur nombre. Une paire retirée ne peut pas
+ * dépasser le seuil de la sélection.
+ */
+export function survivantsAuDessusDuProduit(produit: NonNullable<NotesDeSaut['produit']>, ga: number, offB: number, seuil: number, sortie: Int32Array, n: number): number {
+  const { xB, yB } = produit;
+  const xa = produit.xA[ga];
+  const ya = produit.yA[ga];
+  const limite = seuilDeProduit(seuil);
+  let c = 0;
+  for (let s = 0; s < n; s++) {
+    const j = sortie[s];
+    if ((xa + xB[offB + j]) * (ya + yB[offB + j]) > limite) sortie[c++] = j;
+  }
+  return c;
 }
 
 /** Nombre d'éléments `≤ x` dans `tri[seg .. seg + n)`, trié croissant. */
@@ -1364,9 +1408,11 @@ export interface OptionsAppariementRapide<C extends SortieCandidats = BuildCandi
    * Au-delà du plafond : le seuil de la sélection des meilleurs, que le
    * consommateur du flux monte entre deux points de passage, et l'objectif
    * lancé, dont la note le fixe. Les paires dont la note ne peut pas le
-   * dépasser sont sautées (seuilDeNote.ts).
+   * dépasser sont sautées (seuilDeNote.ts). `horsRecherche` : ce que la
+   * borne de cette note lit hors de la recherche
+   * (`SearchParams.noteHorsRecherche`).
    */
-  seuil?: { source: SeuilDeNote; objectif: Objective };
+  seuil?: { source: SeuilDeNote; objectif: Objective; horsRecherche?: NoteHorsRecherche };
 }
 
 /** Hors contrat entier : mêmes expressions et points de passage que pairBuckets, sans saut ni HalfCombo. */
@@ -1487,7 +1533,7 @@ export function* apparierRapide<C extends SortieCandidats = BuildCandidate[]>(
   let truncated = false;
   const vueA = nouvelleVueCombo();
   const seuil = options.seuil?.source;
-  const contexteDuSeuil: Parameters<typeof notesDuSeuil>[0] = { ct, validation, objectifDuSeuil: options.seuil?.objectif ?? null };
+  const contexteDuSeuil: Parameters<typeof notesDuSeuil>[0] = { ct, validation, objectifDuSeuil: options.seuil?.objectif ?? null, horsRecherche: options.seuil?.horsRecherche };
 
   outer: for (const [iA, iB] of ordreDesCompartiments(bucketsA, bucketsB)) {
     const bA = bucketsA[iA];
@@ -1504,10 +1550,16 @@ export function* apparierRapide<C extends SortieCandidats = BuildCandidate[]>(
       const notes = seuil && seuil.valeur > -Infinity ? notesDuSeuil(contexteDuSeuil) : null;
       let nSurv: number;
       if (notes) {
-        const Ln = seuilDeLigne(seuil!.valeur, notes.a[ga]);
+        const valeur = seuil!.valeur;
+        const Ln = seuilDeLigne(notes.produit ? seuilDeSomme(valeur) : valeur, notes.a[ga]);
         if (notes.maxB[iB] > Ln) {
           seuilsLigne(c, ct.A, ga, L, H);
           nSurv = survivantsLigneSousSeuil(ct, notes, iB, L, H, Ln, sortie, comptes, ordre, compteurs, options.forcerChemin);
+          if (notes.produit && nSurv > 0) {
+            const gardes = survivantsAuDessusDuProduit(notes.produit, ga, offB, valeur, sortie, nSurv);
+            compteurs.pairesSousProduit += nSurv - gardes;
+            nSurv = gardes;
+          }
         } else {
           compteurs.lignesSousSeuil++;
           nSurv = 0;
@@ -1649,6 +1701,8 @@ export interface ContexteTravailleur {
   validation: ValidationTypee | null;
   /** L'objectif lancé d'une recherche au-delà du plafond, la seule où un seuil s'applique ; `null` sinon. */
   objectifDuSeuil: Objective | null;
+  /** Ce que la borne de la note lit hors de la recherche (`SearchParams.noteHorsRecherche`). */
+  horsRecherche?: NoteHorsRecherche;
   /**
    * Le seuil de la sélection des meilleurs (seuilDeNote.ts), `−Infinity` tant
    * qu'aucun n'est arrivé : `servirAppariement` le monte entre deux tranches,
@@ -1665,10 +1719,10 @@ export interface ContexteTravailleur {
  * objectif sans borne (`ValidationTypee.bornesDeNote`) : la recherche
  * continue alors sans saut, comme sans seuil.
  */
-export function notesDuSeuil(ctx: Pick<ContexteTravailleur, 'ct' | 'validation' | 'objectifDuSeuil' | 'notes'>): NotesDeSaut | null {
+export function notesDuSeuil(ctx: Pick<ContexteTravailleur, 'ct' | 'validation' | 'objectifDuSeuil' | 'horsRecherche' | 'notes'>): NotesDeSaut | null {
   if (ctx.notes !== undefined) return ctx.notes;
-  const bornes = ctx.objectifDuSeuil ? ctx.validation?.bornesDeNote(ctx.objectifDuSeuil) ?? null : null;
-  return ctx.notes = bornes ? construireNotesDeSaut(ctx.ct, bornes.a, bornes.b) : null;
+  const bornes = ctx.objectifDuSeuil ? ctx.validation?.bornesDeNote(ctx.objectifDuSeuil, ctx.horsRecherche) ?? null : null;
+  return ctx.notes = bornes ? construireNotesDeSaut(ctx.ct, bornes.a, bornes.b, bornes.produit) : null;
 }
 
 export function initialiserTravailleur(init: InitTravailleur): ContexteTravailleur {
@@ -1695,7 +1749,7 @@ export function initialiserTravailleur(init: InitTravailleur): ContexteTravaille
   const { validation } = validationDe(prepared, runesDe(ct.A.ids), runesDe(ct.B.ids), init.forcerValidation);
   return {
     prepared, ct, c, runeParId, L: new Float64Array(c.m), H: new Float64Array(c.m), sortie: new Int32Array(maxB), comptes: new Int32Array(c.m), ordre: new Int32Array(c.m), validation,
-    objectifDuSeuil: init.params.auDelaDuPlafond ? init.params.objective ?? 'efficience' : null, seuil: -Infinity,
+    objectifDuSeuil: init.params.auDelaDuPlafond ? init.params.objective ?? 'efficience' : null, horsRecherche: init.params.noteHorsRecherche, seuil: -Infinity,
   };
 }
 
@@ -1789,10 +1843,16 @@ export function* parcourirMorceau<C extends SortieCandidats = BuildCandidate[]>(
       const notes = ctx.seuil > -Infinity ? notesDuSeuil(ctx) : null;
       let nSurv: number;
       if (notes) {
-        const Ln = seuilDeLigne(ctx.seuil, notes.a[ga]);
+        const valeur = ctx.seuil;
+        const Ln = seuilDeLigne(notes.produit ? seuilDeSomme(valeur) : valeur, notes.a[ga]);
         if (notes.maxB[iB] > Ln) {
           seuilsLigne(c, ct.A, ga, L, H);
           nSurv = survivantsLigneSousSeuil(ct, notes, iB, L, H, Ln, sortie, comptes, ordre, compteurs);
+          if (notes.produit && nSurv > 0) {
+            const gardes = survivantsAuDessusDuProduit(notes.produit, ga, offB, valeur, sortie, nSurv);
+            compteurs.pairesSousProduit += nSurv - gardes;
+            nSurv = gardes;
+          }
         } else {
           compteurs.lignesSousSeuil++;
           nSurv = 0;

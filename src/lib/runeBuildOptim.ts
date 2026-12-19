@@ -307,6 +307,18 @@ export interface SearchParams {
    * (tests, harnais, scripts), la recherche s'arrête au plafond, comme avant.
    */
   auDelaDuPlafond?: boolean;
+  /**
+   * Au-delà du plafond : ce que la note de l'objectif lancé lit hors de ces
+   * paramètres (`NoteHorsRecherche`). L'appariement en tire la borne de la
+   * note « PV effectifs » (`ValidationTypee.bornesDeNote`), qui lui fait
+   * sauter les paires sous le seuil de la sélection.
+   *
+   * ⚠️ Posé seulement par `noteHorsRechercheDe` (contexteResultat.ts), sur le
+   * contexte de résultat qui note la sélection : écrit à la main, il borne
+   * une autre note que celle qui garde les builds. Absent (tests, harnais,
+   * scripts), cet objectif ne saute rien : même résultat, sans le gain.
+   */
+  noteHorsRecherche?: NoteHorsRecherche;
   maxMs?: number; // budget de TEMPS écoulé, en ms (défaut DEFAULT_MAX_MS)
   slotFilterCap?: number; // candidats retenus par slot et par paquet (défaut MAX_PER_SLOT_MATCH/FILL)
   // ⚠️ Surcharge de BUCKET_CAP (voir sa constante pour le défaut courant,
@@ -357,6 +369,20 @@ export interface SearchParams {
 
 export interface TraceurRequete {
   runeIds: number[];
+}
+
+/**
+ * Ce que la note d'un build lit hors de `SearchParams` quand rien n'est
+ * encore résolu pour lui (`noteDuLancement`, classementCompact.ts) : les
+ * auras externes des PV effectifs (`damageSetup`), et l'effet unique de la
+ * relique de la fiche avec le contexte de son assiette (`exclusive`).
+ * `relique` vaut `null` quand aucune relique ne note à ce stade (pas de
+ * relique portée, ou relique cherchée : résolue après la recherche).
+ */
+export interface NoteHorsRecherche {
+  damageSetup: DamageSetup;
+  exclusive: { setup: DamageSetup; element: ElementKey | null };
+  relique: RelicDetail | null;
 }
 
 /**

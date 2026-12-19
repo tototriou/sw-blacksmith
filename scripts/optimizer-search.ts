@@ -75,6 +75,7 @@ import { SIMULATION_RUNES_AUCUNE, empreinteSimulation } from '../src/lib/runesMa
 import { cleBuild } from '../src/lib/artifactQueue';
 import { LIGNES_IMPRIMEES, classerCommeLEcran, contexteDeResultatCli } from './lib/classementCli';
 import { colonneDuLancement, noteDuLancement } from '../src/lib/classementCompact';
+import { noteHorsRechercheDe } from '../src/lib/contexteResultat';
 import { autoExcludedRuneIds, resolveExcludedRuneIds } from '../src/lib/optimizerExclusion';
 import { fr } from '../src/i18n/fr';
 import { PREMIER_PALIER, espaceDesMoities, etatExhaustif, filetDuPalier, parametresDuPalier, plafondDuPalier, suiteExhaustive, type Palier } from '../src/lib/profondeurExhaustive';
@@ -447,9 +448,11 @@ console.log('\nRecherche en cours (chemin de prod complet, séquentiel — peut 
 // meilleurs selon l'objectif lancé, notés comme le classeur les note ; le
 // seuil de cette sélection remonte à l'appariement (`noteDeLObjectif`), qui
 // saute ce qui ne peut pas y entrer.
-const paramsRecherche = { ...params, auDelaDuPlafond: true };
-const contexteDeNote = contexteDeResultatCli(recipe, loaded, paramsRecherche, realDamage);
+const paramsAuDela = { ...params, auDelaDuPlafond: true };
+const contexteDeNote = contexteDeResultatCli(recipe, loaded, paramsAuDela, realDamage);
 const noter = noteDuLancement(contexteDeNote), colonne = colonneDuLancement(contexteDeNote);
+// Ce que la note lit hors de la recherche part avec elle, comme à l'écran (`lancer`, useBuildOptimSearch.ts).
+const paramsRecherche = { ...paramsAuDela, noteHorsRecherche: noteHorsRechercheDe(contexteDeNote) };
 
 // Profondeur « Exhaustif » : les paliers de l'écran, par la même règle d'arrêt
 // (`suiteExhaustive`). Le dernier palier complet est gardé pendant le suivant, qui

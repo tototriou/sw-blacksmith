@@ -170,6 +170,29 @@ objectif sans borne ou la validation de référence : aucune colonne, aucun
 saut. Les survivants sortent par indice croissant, comme sans seuil : une
 paire visitée l'est à la même place dans l'ordre.
 
+### Une borne en produit
+
+La note « PV effectifs » se borne par un produit de deux facteurs positifs,
+`note ≤ (xA[ga] + xB[gb]) · (yA[ga] + yB[gb])`
+([pipeline.md § Le seuil de la sélection, renvoyé à l'appariement](pipeline.md#le-seuil-de-la-sélection-renvoyé-à-lappariement)).
+Le noyau garde sa clé unique par demi-build en deux temps :
+
+1. **Une somme qui majore le produit.** Pour toute pente `λ > 0`,
+   `x · y ≤ ((λ·x + y/λ) / 2)²` : les parts `a = λ·xA + yA/λ` et
+   `b = λ·xB + yB/λ` passent par les trois sauts ci-dessus, la ligne au
+   seuil `seuilDeLigne(seuilDeSomme(seuil), a[ga])`, où
+   `seuilDeSomme(seuil) = 2·√seuil`. La pente est celle du rapport des plus
+   grands facteurs (`penteDuProduit`), autour duquel se tiennent les
+   meilleures notes ; l'égalité vaut quand `y / x = λ²`.
+2. **Le produit lui-même, sur les survivants.** Chaque survivant de la ligne
+   repasse à `seuilDeProduit(seuil)` (`survivantsAuDessusDuProduit`), avec
+   les facteurs de B arrondis vers le haut en simple précision ; ceux qui
+   restent gardent leur ordre. `pairesSousProduit` compte les paires que la
+   somme laissait passer et que le produit écarte.
+
+Un facteur négatif ou non fini refuse les colonnes, comme une part non
+finie.
+
 ## Ordre, garde et comptes
 
 La sortie de collecte est injectée : objets pour la référence et les outils,
@@ -330,9 +353,23 @@ plafond, en Efficience et en Vitesse :
   `plafond` meilleurs reçus, ou posé d'avance sur celle de la recherche
   entière) contre ceux de la recherche entière, mêmes builds dans le même
   ordre, en séquentiel sur les trois chemins puis en morceaux rendus dans
-  le désordre ;
+  le désordre ; de même en PV effectifs, sur les espaces de
+  `testSeuilDeNotePvEffectifs`, où le filtre du produit doit avoir écarté
+  des paires ;
 - `testSeuilDeNoteFils` : le chemin du CLI avec de vrais fils, en
-  séquentiel et en parallèle, la sélection montant elle-même le seuil.
+  séquentiel et en parallèle, la sélection montant elle-même le seuil,
+  pour les trois objectifs ;
+- `testSeuilDeNotePvEffectifs` : la [borne en produit](#une-borne-en-produit)
+  sur des espaces qui portent chaque terme de la note (bonus et auras de
+  set de PV et de DEF, joker, auras externes, artéfacts, effet unique d'une
+  relique portée ou cherchée, sur chaque assiette, auras propres
+  comprises) : pour chaque build collecté, la borne n'est jamais sous sa
+  note (`noteDuLancement`) et il n'est sauté ni par la somme ni par le
+  produit à un seuil égal à sa note ; sur un cas où chaque `ceil` arrondit
+  de presque un point, la borne tient à moins d'un dix-millième de la
+  note ; les seuils de la somme et du produit et le filtre des survivants,
+  sur des facteurs tirés ; chaque refus de la borne ; le champ
+  `noteHorsRecherche` sur la demande que l'écran envoie.
 
 `tests/validation-rapide.test.ts` (`testValidationRapide`) compare la
 validation typée à `activeSets`, `computeStats` et au test conjoint de
