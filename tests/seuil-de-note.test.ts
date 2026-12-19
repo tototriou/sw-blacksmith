@@ -44,7 +44,8 @@ import {
 import { LancerTravailleur } from '../src/lib/appariementRapideParallele';
 import { SeuilDeNote, seuilDeLigne } from '../src/lib/seuilDeNote';
 import { SelectionDesMeilleurs, NoterSelection } from '../src/lib/selectionMeilleurs';
-import { noteDuLancement } from '../src/lib/classementCompact';
+import { colonneDuLancement, noteDuLancement } from '../src/lib/classementCompact';
+import { LIGNES_PAR_BLOC } from '../src/lib/candidatsCompacts';
 import { apparierNode } from '../scripts/lib/appariementRapideNode';
 import { configDuProfil, trouverProfil } from '../scripts/lib/diagnosticProfils';
 import { resoudreConfig } from '../scripts/lib/diagnosticConfig';
@@ -483,17 +484,19 @@ export async function testSeuilDeNoteFils(): Promise<void> {
   const plafond = 500;
   for (const objective of OBJECTIFS) {
     const params = { ...profil, objective, maxCollected: plafond, auDelaDuPlafond: true, maxMs: Infinity };
-    const noter: NoterSelection = noteDuLancement(demandeClassementTest(params).photo);
-    const lancer = async (regime: 'sequentiel' | 'parallele', avecSeuil: boolean) => {
+    const photo = demandeClassementTest(params).photo;
+    const noter: NoterSelection = noteDuLancement(photo);
+    const lancer = async (regime: 'sequentiel' | 'parallele', avecSeuil: boolean, enColonne = false) => {
       const prepared = prepareSearch(params);
       if (!prepared) throw new Error('préparation vide');
       const bucketsA = drain(buildBuckets('A', [0, 1, 2], prepared, prepared.maxSetsForA, undefined, params.combosOrderMode));
       const bucketsB = drain(buildBuckets('B', [3, 4, 5], prepared, prepared.maxSetsForB, undefined, params.combosOrderMode));
       const espace = analyserEspace(prepared, bucketsA, bucketsB);
-      const selection = new SelectionDesMeilleurs(plafond, noter);
+      let notes = 0;
+      const selection = new SelectionDesMeilleurs(plafond, (c) => { notes++; return noter(c); }, undefined, enColonne ? colonneDuLancement(photo) : null);
       const { resultat } = await apparierNode({ params, prepared, bucketsA, bucketsB, totalPaires: espace.releve.total, espace, regime, travailleurs: 2,
         startedAt: prepared.startedAt, cibleMorceau: Math.max(1, Math.ceil(espace.releve.total / 48)), selection, ...(avecSeuil ? { seuil: new SeuilDeNote() } : {}) });
-      return { gardes: resultat.candidates.map(texte), explored: resultat.explored, truncated: resultat.truncated, trouves: selection.trouves };
+      return { gardes: resultat.candidates.map(texte), explored: resultat.explored, truncated: resultat.truncated, trouves: selection.trouves, notes };
     };
     const entiere = await lancer('sequentiel', false);
     ok(!entiere.truncated && entiere.gardes.length === plafond && entiere.trouves > 4 * plafond, `${objective} : recherche entière, ${entiere.trouves} builds trouvés, ${plafond} gardés`);
@@ -502,6 +505,13 @@ export async function testSeuilDeNoteFils(): Promise<void> {
       ok(r.gardes.length === plafond && r.gardes.every((t, i) => t === entiere.gardes[i]), `${objective}, ${regime} sous seuil : les ${plafond} mêmes builds gardés, dans le même ordre`);
       egal([r.explored, r.truncated], [entiere.explored, false], `${objective}, ${regime} sous seuil : mêmes paires traitées, recherche complète`);
       ok(r.trouves >= plafond && r.trouves < entiere.trouves, `${objective}, ${regime} sous seuil : ${r.trouves} builds transmis au lieu de ${entiere.trouves}`);
+    }
+    // La note lue dans la colonne des blocs que le moteur transmet (`colonneDuLancement`) : `noter` ne sert plus qu'à vérifier le premier bloc.
+    for (const [nom, regime, avecSeuil] of [['entière', 'sequentiel', false], ['parallèle sous seuil', 'parallele', true]] as const) {
+      const c = await lancer(regime, avecSeuil, true);
+      ok(c.gardes.length === plafond && c.gardes.every((t, i) => t === entiere.gardes[i]), `${objective}, ${nom}, note lue en colonne : les ${plafond} mêmes builds gardés, dans le même ordre`);
+      ok(c.notes > 0 && c.notes <= Math.min(LIGNES_PAR_BLOC, c.trouves) && (avecSeuil || c.notes < c.trouves),
+        `${objective}, ${nom}, note lue en colonne : ${c.notes} builds notés un à un (le premier bloc) sur ${c.trouves} reçus`);
     }
   }
 }

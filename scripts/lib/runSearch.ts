@@ -16,7 +16,7 @@ import { availableParallelism } from 'os';
 import { construireMoitiesEnParallele, ensureBuildHalfBundle } from './buildHalvesNode';
 import { apparierNode, assurerBundleAppariementRapide } from './appariementRapideNode';
 import { MAX_COLLECTED } from '../../src/lib/runeBuildOptim';
-import { SelectionDesMeilleurs, type NoterSelection } from '../../src/lib/selectionMeilleurs';
+import { SelectionDesMeilleurs, type ColonneDeNote, type NoterSelection } from '../../src/lib/selectionMeilleurs';
 import { SeuilDeNote } from '../../src/lib/seuilDeNote';
 
 export interface TimedSearchResult extends SearchResult {
@@ -32,6 +32,9 @@ export interface TimedSearchResult extends SearchResult {
  * `noter` : au-delà du plafond (`params.auDelaDuPlafond`), la note qui
  * choisit les builds gardés. Obligatoire dans ce cas.
  *
+ * `colonne` : la colonne des blocs où cette note se lit déjà, quand elle en a
+ * une (`colonneDuLancement`).
+ *
  * `noteDeLObjectif` : `noter` est la note de l'objectif lancé
  * (`noteDuLancement`, celle du classeur de l'écran). Le seuil de la sélection
  * remonte alors à l'appariement, qui saute les paires qui ne peuvent pas le
@@ -39,7 +42,8 @@ export interface TimedSearchResult extends SearchResult {
  * plus que ce qui n'a pas été sauté. ⚠️ Jamais avec une autre note : la borne
  * de l'appariement est celle de l'objectif.
  */
-export async function runSearchToCompletion(params: SearchParams, options: { noter?: NoterSelection; noteDeLObjectif?: boolean } = {}): Promise<TimedSearchResult> {
+export async function runSearchToCompletion(params: SearchParams,
+  options: { noter?: NoterSelection; colonne?: ColonneDeNote | null; noteDeLObjectif?: boolean } = {}): Promise<TimedSearchResult> {
   if (params.auDelaDuPlafond && !options.noter) throw new Error('Au-delà du plafond, le CLI doit savoir noter les builds pour garder les meilleurs');
   const [bundleMoities, cheminBundle] = await Promise.all([ensureBuildHalfBundle(), assurerBundleAppariementRapide()]);
   const t0 = performance.now();
@@ -58,7 +62,8 @@ export async function runSearchToCompletion(params: SearchParams, options: { not
   // Comme le Worker de recherche : relevé, contrat et encodage une fois, repris par l'appariement.
   const espace = analyserEspace(prepared, bucketsA, bucketsB);
   const totalPaires = espace.releve.total;
-  const selection = params.auDelaDuPlafond ? new SelectionDesMeilleurs(params.maxCollected ?? MAX_COLLECTED, options.noter!) : undefined;
+  const selection = params.auDelaDuPlafond
+    ? new SelectionDesMeilleurs(params.maxCollected ?? MAX_COLLECTED, options.noter!, undefined, options.colonne ?? null) : undefined;
   const { resultat: result } = await apparierNode({ params, prepared, bucketsA, bucketsB, totalPaires, espace,
     regime: regimeAppariement(totalPaires, espace.motifContrat),
     travailleurs: nombreDeTravailleurs(availableParallelism(), null), startedAt: prepared.startedAt, cheminBundle, selection,

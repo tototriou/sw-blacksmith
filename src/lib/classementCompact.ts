@@ -10,7 +10,7 @@ import { ResolutionDistante, repliSurErreur, type PortsResolutionDistante } from
 import { CorpsResolution, type MessageVersResolution, type ReponseResolution, type EntreesResolutionSerialisables } from '../workers/resolutionBody';
 import type { SearchResult } from './runeBuildOptim';
 import { triDesResultats, type ColonneResultat } from './colonnesResultats';
-import { SelectionDesMeilleurs, type NoterSelection } from './selectionMeilleurs';
+import { SelectionDesMeilleurs, type ColonneDeNote, type NoterSelection } from './selectionMeilleurs';
 import { SENS_PAR_DEFAUT, signeTri, type SensTri } from './tri';
 import { CATEGORIE_LIGNE, NOMBRE_CATEGORIES, SANS_FILTRE, colonneDisponible, copierBornes, dansLaVue, estColonneDeStat, etatDesBornes, filtreDesLignes,
   valeurAffichee, valeurAfficheeDEfficience, valeurAfficheeDeStat,
@@ -92,6 +92,26 @@ export function noteDuLancement(contexte: ContexteResultat): NoterSelection {
   const critere = triDesResultats(contexte.recherche.objective ?? 'efficience');
   const options = optionsDuContexte(contexte, null, contexte.recherche.metric);
   return (c) => noteDansLeSens(scoreDuCandidat(c, critere, options), SENS_PAR_DEFAUT);
+}
+
+/**
+ * La colonne des blocs où `noteDuLancement` se lit déjà, quand l'objectif en
+ * a une : la sélection n'a plus à reconstruire un build par ligne pour le
+ * noter.
+ *
+ * - Efficience : la colonne `efficience`, la somme que le moteur a faite des
+ *   six runes, dans le même ordre et sous la même mesure que la note. Elle
+ *   suppose un identifiant par rune du pool : la note relit chaque rune par
+ *   son identifiant.
+ * - Vitesse : le total de VIT de la fiche, celui que la note lit.
+ *
+ * PV effectifs et Dégâts réels se calculent build par build : `null`.
+ */
+export function colonneDuLancement(contexte: ContexteResultat): ColonneDeNote | null {
+  const critere = triDesResultats(contexte.recherche.objective ?? 'efficience');
+  if (critere === 'efficience') return runesDuContexte(contexte).size === contexte.recherche.pool.length ? (b) => b.efficience : null;
+  if (!estColonneDeStat(critere)) return null;
+  return (b) => { const j = b.gabarits.findIndex((g) => g.key === critere); return j < 0 ? null : b.totaux[j]; };
 }
 
 /** L'ordre de base de ces notes : tri stable décroissant, ou les tris natifs sous une note non finie. */
@@ -1300,7 +1320,7 @@ export class CorpsClassement {
   selectionner(idRecherche: number, plafond: number): void {
     if (!this.courant(idRecherche)) return;
     if (this.plages.length || this.selection) throw new Error('Sélection posée après le premier bloc');
-    this.flux = this.selection = new SelectionDesMeilleurs(plafond, noteDuLancement(this.contexte!));
+    this.flux = this.selection = new SelectionDesMeilleurs(plafond, noteDuLancement(this.contexte!), undefined, colonneDuLancement(this.contexte!));
   }
   /**
    * Au-delà du plafond, la note qu'un build doit dépasser pour entrer encore

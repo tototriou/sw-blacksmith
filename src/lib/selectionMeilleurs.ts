@@ -13,6 +13,13 @@ import { LIGNES_PAR_BLOC, candidatDuBloc, memeGabarit, type BlocCandidats, type 
  */
 export type NoterSelection = (c: BuildCandidate) => number | null;
 
+/**
+ * La colonne d'un bloc qui porte déjà la note de chaque ligne, celle que
+ * `NoterSelection` rendrait, quand l'objectif en a une ; `null` : ce bloc se
+ * note ligne à ligne.
+ */
+export type ColonneDeNote = (b: BlocCandidats) => Float64Array | null;
+
 function rangDe(note: number | null): number {
   return note === null || Number.isNaN(note) ? -Infinity : note;
 }
@@ -28,6 +35,40 @@ function nouveauBloc(debut: number, gabarits: GabaritCandidat[]): BlocCandidats 
     efficience: new Float64Array(LIGNES_PAR_BLOC) };
 }
 
+/** Les `nombre` lignes de `de` désignées par `indices` depuis `premier`, écrites dans `vers` depuis `place`. */
+function copierColonne(de: Float64Array, vers: Float64Array, indices: Uint16Array, premier: number, nombre: number, place: number): void {
+  for (let t = 0; t < nombre; t++) vers[place + t] = de[indices[premier + t]];
+}
+
+/**
+ * La valeur de rang `rang` (0 : la plus petite) parmi `t[0..n)`, sans `NaN` ;
+ * `t` est réordonné. Une partition autour de la médiane de trois ne garde que
+ * le côté du rang : temps linéaire en moyenne, là où un tri complet ordonne
+ * aussi ce qu'on ne lit pas. Passé `travail` lectures (un ordre d'entrée
+ * défavorable), ce qui reste se trie.
+ */
+export function valeurDeRang(t: Float64Array, n: number, rang: number, travail = 16 * n): number {
+  exiger(Number.isInteger(rang) && rang >= 0 && rang < n && n <= t.length, 'Rang hors du tableau');
+  let g = 0, d = n - 1;
+  while (g < d) {
+    if (travail < 0) { t.subarray(g, d + 1).sort(); break; }
+    travail -= d - g + 1;
+    const premier = t[g], dernier = t[d];
+    let pivot = t[(g + d) >>> 1];
+    if (premier > pivot) pivot = dernier < premier ? Math.max(pivot, dernier) : premier;
+    else if (dernier < pivot) pivot = Math.max(premier, dernier);
+    let i = g, j = d;
+    while (i <= j) {
+      while (t[i] < pivot) i++;
+      while (t[j] > pivot) j--;
+      if (i <= j) { const x = t[i]; t[i] = t[j]; t[j] = x; i++; j--; }
+    }
+    // t[g..j] ≤ pivot ≤ t[i..d] ; entre les deux, le pivot lui-même.
+    if (rang <= j) d = j; else if (rang >= i) g = i; else break;
+  }
+  return t[rang];
+}
+
 /**
  * Les `plafond` meilleurs builds reçus, rangés par (note décroissante, ordre
  * d'arrivée) : à égalité, le premier trouvé reste. Les lignes gardées
@@ -41,14 +82,22 @@ function nouveauBloc(debut: number, gabarits: GabaritCandidat[]): BlocCandidats 
  * résultat, scellé, est exactement les `plafond` premiers de tout le flux
  * reçu dans cet ordre, quel que soit le lot.
  *
- * Chaque ligne est notée à son arrivée, une seule fois. Même interface de
- * lecture que `RecepteurCandidats` (`longueur`, `lire`, `blocsRecus`), sur
- * les lignes gardées ; `trouves` compte tout le reçu.
+ * Chaque ligne est notée à son arrivée, une seule fois : par `noter`, ou lue
+ * dans la colonne du bloc que `colonne` désigne. Cette colonne n'est qu'un
+ * raccourci de `noter` : le premier bloc reçu se note des deux façons, et au
+ * moindre écart tout le flux se note par `noter`.
+ *
+ * Même interface de lecture que `RecepteurCandidats` (`longueur`, `lire`,
+ * `blocsRecus`), sur les lignes gardées ; `trouves` compte tout le reçu.
  */
 export class SelectionDesMeilleurs {
   readonly lot: number;
   private blocs: BlocCandidats[] = [];
   private notes = new Float64Array(LIGNES_PAR_BLOC);
+  // Les notes recopiées pour y chercher le rang de coupe, qui les réordonne ; gardé d'une réduction à l'autre.
+  private tampon: Float64Array | null = null;
+  // Dans le bloc en cours de lecture, les lignes à recopier.
+  private readonly indices = new Uint16Array(LIGNES_PAR_BLOC);
   private gardes = 0;
   private recus = 0;
   private seuil = -Infinity;
@@ -56,14 +105,14 @@ export class SelectionDesMeilleurs {
   private reductions = 0;
   private scelle = false;
   private gabarits: GabaritCandidat[] | null = null;
-  // Le dernier bloc créé ici, le seul où une ligne se recopie : un bloc
-  // adopté garde les colonnes reçues, qu'on ne réécrit pas.
-  private propre: BlocCandidats | null = null;
+  private colonne: ColonneDeNote | null;
+  private colonneVerifiee = false;
 
-  constructor(readonly plafond: number, private readonly noter: NoterSelection, lot = Math.ceil(plafond / 8)) {
+  constructor(readonly plafond: number, private readonly noter: NoterSelection, lot = Math.ceil(plafond / 8), colonne: ColonneDeNote | null = null) {
     exiger(Number.isSafeInteger(plafond) && plafond >= 1, 'Plafond de sélection invalide');
     exiger(Number.isSafeInteger(lot) && lot >= 1, 'Lot de sélection invalide');
     this.lot = lot;
+    this.colonne = colonne;
   }
 
   /** Les lignes gardées. */
@@ -79,7 +128,11 @@ export class SelectionDesMeilleurs {
    * (seuilDeNote.ts).
    */
   get seuilDEntree(): number { return this.seuilActif ? this.seuil : -Infinity; }
-  /** Les lignes gardées, dans l'ordre d'arrivée : la source du magasin, à lire sans les modifier. */
+  /**
+   * Les lignes gardées, dans l'ordre d'arrivée : la source du magasin, à lire
+   * sans les modifier. Une réduction les resserre sur place : ce qui en a été
+   * lu avant elle ne vaut plus (`generation`).
+   */
   get blocsRecus(): readonly BlocCandidats[] { return this.blocs; }
 
   recevoir(blocs: BlocCandidats[]): void {
@@ -91,26 +144,47 @@ export class SelectionDesMeilleurs {
       if (this.gabarits) exiger(b.gabarits.every((g, j) => memeGabarit(g, this.gabarits![j])), 'Gabarit du flux incohérent');
       this.gabarits ??= b.gabarits;
       this.recus += b.longueur;
-      if (!this.seuilActif) this.adopter(b);
-      else this.filtrer(b);
+      const colonne = this.colonneDe(b);
+      if (!this.seuilActif) this.adopter(b, colonne);
+      else this.filtrer(b, colonne);
       if (this.gardes >= this.plafond + this.lot) this.reduire();
     }
   }
 
+  /** La colonne où lire les notes de `b` ; sur le premier bloc reçu, seulement si elle dit ce que dit `noter`, ligne par ligne. */
+  private colonneDe(b: BlocCandidats): Float64Array | null {
+    const colonne = this.colonne?.(b) ?? null;
+    if (!colonne || this.colonneVerifiee) return colonne;
+    for (let i = 0; i < b.longueur; i++) {
+      if (rangDe(colonne[i]) !== rangDe(this.noter(candidatDuBloc(b, i)))) { this.colonne = null; return null; }
+    }
+    this.colonneVerifiee = true;
+    return colonne;
+  }
+
   /** Avant la première réduction, tout entre : le bloc est gardé tel quel, à sa place. */
-  private adopter(b: BlocCandidats): void {
-    this.reserver(this.gardes + b.longueur);
-    for (let i = 0; i < b.longueur; i++) this.notes[this.gardes + i] = rangDe(this.noter(candidatDuBloc(b, i)));
-    this.blocs.push({ ...b, debut: this.gardes });
+  private adopter(b: BlocCandidats, colonne: Float64Array | null): void {
+    const debut = this.gardes;
+    this.reserver(debut + b.longueur);
+    const notes = this.notes;
+    if (colonne) for (let i = 0; i < b.longueur; i++) { const note = colonne[i]; notes[debut + i] = note === note ? note : -Infinity; }
+    else for (let i = 0; i < b.longueur; i++) notes[debut + i] = rangDe(this.noter(candidatDuBloc(b, i)));
+    this.blocs.push({ ...b, debut });
     this.gardes += b.longueur;
   }
 
-  /** Après une réduction : seules les lignes au-dessus du seuil entrent. */
-  private filtrer(b: BlocCandidats): void {
-    for (let i = 0; i < b.longueur; i++) {
-      const note = rangDe(this.noter(candidatDuBloc(b, i)));
-      if (note > this.seuil) this.copier(b, i, note);
+  /** Après une réduction : seules les lignes au-dessus du seuil entrent (un `NaN` ne dépasse rien). */
+  private filtrer(b: BlocCandidats, colonne: Float64Array | null): void {
+    const debut = this.gardes, seuil = this.seuil, indices = this.indices;
+    this.reserver(debut + b.longueur);
+    const notes = this.notes;
+    let nombre = 0;
+    if (colonne) {
+      for (let i = 0; i < b.longueur; i++) { const note = colonne[i]; if (note > seuil) { indices[nombre] = i; notes[debut + nombre++] = note; } }
+    } else {
+      for (let i = 0; i < b.longueur; i++) { const note = rangDe(this.noter(candidatDuBloc(b, i))); if (note > seuil) { indices[nombre] = i; notes[debut + nombre++] = note; } }
     }
+    this.recopier(b, nombre);
   }
 
   private reserver(n: number): void {
@@ -122,46 +196,63 @@ export class SelectionDesMeilleurs {
     this.notes = plus;
   }
 
-  /** Recopie la ligne `i` de `source` à la fin des lignes gardées. */
-  private copier(source: BlocCandidats, i: number, note: number): void {
-    let bloc = this.blocs[this.blocs.length - 1];
-    if (!bloc || bloc !== this.propre || bloc.longueur === LIGNES_PAR_BLOC) {
-      bloc = this.propre = nouveauBloc(this.gardes, this.gabarits!);
-      this.blocs.push(bloc);
+  /**
+   * Recopie à la suite des lignes gardées les `nombre` lignes de `source`
+   * que désigne `indices`, colonne par colonne ; leurs notes sont déjà à leur
+   * place. Les blocs écrits ici sont pleins sauf le dernier : la ligne gardée
+   * `i` est à la place `i % LIGNES_PAR_BLOC` du bloc `i / LIGNES_PAR_BLOC`.
+   * `source` peut être l'un d'eux (réduction sur place) : une ligne ne s'écrit
+   * jamais après la place où elle se lit, ni avant d'avoir été lue.
+   */
+  private recopier(source: BlocCandidats, nombre: number): void {
+    const indices = this.indices;
+    for (let fait = 0; fait < nombre;) {
+      const rang = Math.floor(this.gardes / LIGNES_PAR_BLOC), place = this.gardes % LIGNES_PAR_BLOC;
+      if (rang === this.blocs.length) this.blocs.push(nouveauBloc(this.gardes, this.gabarits!));
+      const bloc = this.blocs[rang], lot = Math.min(nombre - fait, LIGNES_PAR_BLOC - place);
+      for (let j = 0; j < 6; j++) copierColonne(source.ids[j], bloc.ids[j], indices, fait, lot, place);
+      for (let j = 0; j < 8; j++) copierColonne(source.totaux[j], bloc.totaux[j], indices, fait, lot, place);
+      copierColonne(source.efficience, bloc.efficience, indices, fait, lot, place);
+      bloc.longueur = place + lot;
+      this.gardes += lot; fait += lot;
     }
-    const k = bloc.longueur++;
-    for (let j = 0; j < 6; j++) bloc.ids[j][k] = source.ids[j][i];
-    for (let j = 0; j < 8; j++) bloc.totaux[j][k] = source.totaux[j][i];
-    bloc.efficience[k] = source.efficience[i];
-    this.reserver(this.gardes + 1);
-    this.notes[this.gardes++] = note;
   }
 
   /**
    * Garde les `plafond` meilleures lignes, dans leur ordre d'arrivée, et pose
    * le seuil sur la note de la dernière. À note égale au seuil, les premières
    * arrivées restent.
+   *
+   * Rien ne se trie : le seuil est la note de rang `plafond` (`valeurDeRang`),
+   * puis les lignes gardées se resserrent bloc par bloc. La première fois,
+   * dans des blocs neufs : ceux qu'on a reçus ne se réécrivent pas. Ensuite
+   * sur place, dans les blocs de la sélection.
    */
   private reduire(): void {
     const n = this.gardes, k = this.plafond;
     if (n <= k) return;
-    const triees = this.notes.slice(0, n).sort();
-    const seuil = triees[n - k];
+    const notes = this.notes, indices = this.indices;
+    if (!this.tampon || this.tampon.length < n) this.tampon = new Float64Array(notes.length);
+    this.tampon.set(notes.subarray(0, n));
+    const seuil = valeurDeRang(this.tampon, n, n - k);
     let auDessus = 0;
-    for (let i = 0; i < n; i++) if (this.notes[i] > seuil) auDessus++;
+    for (let i = 0; i < n; i++) if (notes[i] > seuil) auDessus++;
     let egalesAGarder = k - auDessus;
-    const anciens = this.blocs, notes = this.notes;
-    this.blocs = []; this.propre = null; this.notes = new Float64Array(Math.max(LIGNES_PAR_BLOC, k + this.lot)); this.gardes = 0;
-    let ligne = 0;
-    for (let b = 0; b < anciens.length; b++) {
-      const bloc = anciens[b];
-      for (let i = 0; i < bloc.longueur; i++, ligne++) {
+    const sources = this.blocs, surPlace = this.seuilActif;
+    if (!surPlace) this.blocs = [];
+    this.gardes = 0;
+    for (let b = 0, ligne = 0, ecrites = 0; ligne < n; b++) {
+      const source = sources[b], longueur = surPlace ? Math.min(LIGNES_PAR_BLOC, n - ligne) : source.longueur;
+      let nombre = 0;
+      for (let i = 0; i < longueur; i++, ligne++) {
         const note = notes[ligne];
-        if (note > seuil || (note === seuil && egalesAGarder-- > 0)) this.copier(bloc, i, note);
+        if (note > seuil || (note === seuil && egalesAGarder-- > 0)) { indices[nombre++] = i; notes[ecrites++] = note; }
       }
-      // Rendu dès sa lecture : la réduction ne double pas la mémoire du flux.
-      anciens[b] = undefined as unknown as BlocCandidats;
+      this.recopier(source, nombre);
+      // Rendu dès sa lecture : la première réduction ne double pas la mémoire du flux.
+      if (!surPlace) sources[b] = undefined as unknown as BlocCandidats;
     }
+    if (surPlace) this.blocs.length = Math.ceil(k / LIGNES_PAR_BLOC);
     exiger(this.gardes === k, 'Réduction de la sélection incohérente');
     this.seuil = seuil; this.seuilActif = true; this.reductions++;
   }
@@ -181,7 +272,7 @@ export class SelectionDesMeilleurs {
   scellerColonnes(nombre: number): void {
     exiger(!this.scelle && nombre === this.recus, 'Scellement incomplet ou répété');
     this.reduire();
-    this.scelle = true;
+    this.scelle = true; this.tampon = null;
   }
 
   /** Comme `scellerColonnes`, et rend les lignes gardées en objets (CLI). */
@@ -196,5 +287,5 @@ export class SelectionDesMeilleurs {
     return candidats;
   }
 
-  liberer(): void { this.blocs = []; this.propre = null; this.notes = new Float64Array(0); }
+  liberer(): void { this.blocs = []; this.notes = new Float64Array(0); this.tampon = null; }
 }

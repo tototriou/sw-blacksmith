@@ -74,7 +74,7 @@ import { etatReliqueDuBuild } from '../src/lib/relicQueue';
 import { SIMULATION_RUNES_AUCUNE, empreinteSimulation } from '../src/lib/runesMaxees';
 import { cleBuild } from '../src/lib/artifactQueue';
 import { LIGNES_IMPRIMEES, classerCommeLEcran, contexteDeResultatCli } from './lib/classementCli';
-import { noteDuLancement } from '../src/lib/classementCompact';
+import { colonneDuLancement, noteDuLancement } from '../src/lib/classementCompact';
 import { autoExcludedRuneIds, resolveExcludedRuneIds } from '../src/lib/optimizerExclusion';
 import { fr } from '../src/i18n/fr';
 import { PREMIER_PALIER, espaceDesMoities, etatExhaustif, filetDuPalier, parametresDuPalier, plafondDuPalier, suiteExhaustive, type Palier } from '../src/lib/profondeurExhaustive';
@@ -448,7 +448,8 @@ console.log('\nRecherche en cours (chemin de prod complet, séquentiel — peut 
 // seuil de cette sélection remonte à l'appariement (`noteDeLObjectif`), qui
 // saute ce qui ne peut pas y entrer.
 const paramsRecherche = { ...params, auDelaDuPlafond: true };
-const noter = noteDuLancement(contexteDeResultatCli(recipe, loaded, paramsRecherche, realDamage));
+const contexteDeNote = contexteDeResultatCli(recipe, loaded, paramsRecherche, realDamage);
+const noter = noteDuLancement(contexteDeNote), colonne = colonneDuLancement(contexteDeNote);
 
 // Profondeur « Exhaustif » : les paliers de l'écran, par la même règle d'arrêt
 // (`suiteExhaustive`). Le dernier palier complet est gardé pendant le suivant, qui
@@ -461,7 +462,7 @@ async function rechercheExhaustive(): Promise<Awaited<ReturnType<typeof runSearc
   for (let palier = PREMIER_PALIER; ; ) {
     const debutPalier = performance.now();
     const r = await runSearchToCompletion({ ...paramsRecherche, ...parametresDuPalier(palier), maxMs: filetDuPalier(debutPalier - debut, filetMs),
-      ...(garde ? { maxCollected: plafondDuPalier(paramsRecherche.maxCollected ?? MAX_COLLECTED, garde.resultat.candidates.length) } : {}) }, { noter, noteDeLObjectif: true });
+      ...(garde ? { maxCollected: plafondDuPalier(paramsRecherche.maxCollected ?? MAX_COLLECTED, garde.resultat.candidates.length) } : {}) }, { noter, colonne, noteDeLObjectif: true });
     const maintenant = performance.now();
     console.log(`Palier ${nom(palier)} : ${r.candidates.length} build(s), tronqué : ${r.truncated}, ` +
       `sans heuristique : ${r.sansHeuristique === true}, ${((maintenant - debutPalier) / 1000).toFixed(1)} s` +
@@ -490,7 +491,7 @@ async function rechercheExhaustive(): Promise<Awaited<ReturnType<typeof runSearc
 }
 let result: Awaited<ReturnType<typeof runSearchToCompletion>>;
 try {
-  result = recipe.slotFilterPreset === 'exhaustif' ? await rechercheExhaustive() : await runSearchToCompletion(paramsRecherche, { noter, noteDeLObjectif: true });
+  result = recipe.slotFilterPreset === 'exhaustif' ? await rechercheExhaustive() : await runSearchToCompletion(paramsRecherche, { noter, colonne, noteDeLObjectif: true });
 } catch (e) {
   // Refus NOMMÉ du moteur (pool de reliques vide en mode recherche) :
   // imprimé tel quel, jamais présenté comme « 0 build ».

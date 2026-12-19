@@ -919,19 +919,37 @@ plafond, comme avant.
   résultat scellé est exactement les `plafond` premiers de tout le flux dans
   cet ordre, quel que soit le lot (`testSelectionMeilleursDifferentiel`).
   Une note absente ou `NaN` passe après toutes les autres.
+- **La note se lit dans le bloc quand elle y est.** En Efficience et en
+  Vitesse, une colonne du bloc reçu porte déjà la note
+  (`colonneDuLancement` : l'efficience totale que le moteur a sommée, le
+  total de VIT de la fiche) : la sélection la lit, sans reconstruire un
+  build par ligne. Cette colonne n'est qu'un raccourci de
+  `noteDuLancement` : le premier bloc reçu est noté des deux façons, et au
+  moindre écart tout le flux est noté par `noteDuLancement`. PV effectifs
+  et Dégâts réels se notent build par build. La colonne est comparée à la
+  note sur chaque build d'une recherche entière (`testSelectionMeilleursCli`),
+  et la sélection qui la lit à celle qui note ligne à ligne
+  (`testSelectionMeilleursDifferentiel`).
+- **Une réduction ne trie pas.** Le seuil est la note de rang `plafond`,
+  trouvée par partition (`valeurDeRang`) ; les lignes gardées se resserrent
+  ensuite bloc par bloc, colonne par colonne. La première réduction écrit
+  dans des blocs à elle, car les blocs reçus ne se réécrivent pas ; les
+  suivantes resserrent ces blocs sur place.
 - **Une réduction change les ordinaux** : le classeur abandonne sa tâche,
   son index, son aperçu et ses ordres au fil (`apresReduction`), puis
   reclasse sur les lignes gardées ; le cache des vérifiés, lu par clé de
-  build, reste. Il ne garde pas les blocs reçus tels quels : un bloc
+  build, reste. Ce qu'il a lu des blocs de la sélection (`blocsRecus`)
+  avant elle ne vaut plus : l'index recopie ses colonnes, il ne les
+  partage pas. Il ne garde pas les blocs reçus tels quels : un bloc
   retransmis se reconnaît à sa plage.
 - **L'instantané** porte `depassement` (`plafond`, `trouves`) dès que la
   recherche a trouvé plus que le plafond, pendant la collecte comme après ;
   les comptes de la page sont ceux des builds gardés. Après un arrêt sur la
   mémoire, seul `arretMemoire` le dit.
-- **Le CLI** (`runSearchToCompletion(params, { noter })`) tient la même
-  sélection en réception d'`apparierNode`, notée par la même
-  `noteDuLancement` ; `TimedSearchResult.trouves` compte tout ce que la
-  sélection a reçu.
+- **Le CLI** (`runSearchToCompletion(params, { noter, colonne })`) tient la
+  même sélection en réception d'`apparierNode`, notée par la même
+  `noteDuLancement` et la même `colonneDuLancement` ;
+  `TimedSearchResult.trouves` compte tout ce que la sélection a reçu.
 
 La mémoire du classeur reste bornée par le plafond : `plafond + lot` lignes
 au plus, plus un bloc. Le temps d'une recherche qui dépasse le plafond n'est
@@ -955,7 +973,7 @@ d'autant plus vite que le plafond est largement dépassé.
   le relit à chaque ligne ; en parallèle, le coordinateur l'envoie à chaque
   Worker (`{ type: 'seuil' }`), qui le lit entre deux tranches, comme
   l'arrêt. Au CLI, `apparierNode` le monte après chaque bloc reçu par sa
-  sélection (`runSearchToCompletion(params, { noter, noteDeLObjectif: true })`).
+  sélection (`runSearchToCompletion(params, { noter, colonne, noteDeLObjectif: true })`).
 - **La borne.** `ValidationTypee.bornesDeNote` rend deux parts telles que
   `note ≤ a[demi-build A] + b[demi-build B]` pour tout build retenu.
   Efficience : la somme des valeurs des runes de chaque moitié, sans perte.
@@ -996,10 +1014,14 @@ entière, en séquentiel, en morceaux et par de vrais fils.
 **Mesuré** sur un vrai compte (2026-12-19, CLI, deux Workers d'appariement,
 objectif Efficience, VIT ≥ 300). Au préréglage Bas, plafond de 100 000 :
 sans le seuil, l'appariement valide 259,5 millions de builds en 436 s ; avec
-lui, il en transmet 0,44 million en 2,8 s, pour les mêmes 100 000 builds
-gardés. Au préréglage Extrême, plafond d'un million : sans le seuil, le
-filet de dix minutes coupe la recherche à 2,5 % de ses 23,5 milliards de
-paires ; avec lui, elle s'épuise en 18 s, 4,4 millions de builds transmis.
-Ce qui reste du temps est celui de la sélection elle-même (noter chaque
-build reçu, réduire) :
-[pistes-optimizer-vitesse.md § Sélection des meilleurs : noter et réduire à moindre coût](../../../05-feuille-de-route/pistes-optimizer-vitesse.md#sélection-des-meilleurs--noter-et-réduire-à-moindre-coût).
+lui, il en transmet 0,44 million et la recherche prend 1,4 s, pour les mêmes
+100 000 builds gardés. Au préréglage Extrême, plafond d'un million : sans le
+seuil, le filet de dix minutes coupe la recherche à 2,5 % de ses
+23,5 milliards de paires ; avec lui, elle s'épuise en 8 s, dont 6 s
+d'appariement, 4,4 millions de builds transmis. Notée build par build et
+réduite par un tri complet, la même sélection porte cette recherche à 18 s :
+la note lue dans la colonne et la réduction sans tri
+(§ Au-delà du plafond, les meilleurs selon l'objectif) en font l'écart. Avec
+le seuil final posé dès le départ, l'appariement ne transmet qu'un million de
+builds, en 3,3 s :
+[pistes-optimizer-vitesse.md § Un seuil d'entrée avant la première réduction](../../../05-feuille-de-route/pistes-optimizer-vitesse.md#un-seuil-dentrée-avant-la-première-réduction).

@@ -3,9 +3,9 @@
 // seule contre un tri complet stable (la référence) ; le classeur de l'écran
 // qui sélectionne contre un classeur nourri des seuls meilleurs ; le chemin du
 // CLI contre la même recherche sans plafond.
-import { SelectionDesMeilleurs, type NoterSelection } from '../src/lib/selectionMeilleurs';
+import { SelectionDesMeilleurs, valeurDeRang, type NoterSelection } from '../src/lib/selectionMeilleurs';
 import { LIGNES_PAR_BLOC, ajouterObjetCandidat, candidatDuBloc, creerColonnesCandidats, extraireBlocs, type BlocCandidats, type GabaritCandidat } from '../src/lib/candidatsCompacts';
-import { CorpsClassement, noteDuLancement, reprendreSurMemoire, type InstantaneClassement } from '../src/lib/classementCompact';
+import { CorpsClassement, colonneDuLancement, noteDuLancement, reprendreSurMemoire, type InstantaneClassement } from '../src/lib/classementCompact';
 import { MAX_COLLECTED, prepareSearch, type BuildCandidate } from '../src/lib/runeBuildOptim';
 import { computeStats } from '../src/lib/stats';
 import { runSearchToCompletion } from '../scripts/lib/runSearch';
@@ -68,28 +68,41 @@ export function testSelectionMeilleursDifferentiel() {
   const LOTS = [1, 3, 0];
   const TAILLES = [[1], [1, 2, 3], [50, 700], [LIGNES_PAR_BLOC]];
   let cas = 0, divergences = 0, entrees = 0, bornes = 0, notations = 0, contigus = 0, reductions = 0, seuilsJustes = 0, seuilsMontes = 0;
+  let surPlace = 0, reductionsDesGrands = 0, colonnes = 0, notationsColonne = 0, colonnesIntactes = 0;
   const premieres: string[] = [];
   const rang = (v: number | null) => (v === null || Number.isNaN(v) ? -Infinity : v);
-  for (let graine = 1; graine <= 60; graine++) {
-    const alea = mulberry32(graine);
-    const n = graine % 10 === 0 ? 0 : Math.floor(alea() * 3000);
-    const plafond = PLAFONDS[graine % PLAFONDS.length];
-    const lot = LOTS[Math.floor(graine / PLAFONDS.length) % LOTS.length];
-    const tailles = TAILLES[graine % TAILLES.length];
-    // Quelques valeurs seulement : beaucoup d'égalités, au seuil compris.
-    const valeurs = 1 + Math.floor(alea() * 12);
-    const notes: (number | null)[] = Array.from({ length: n }, () => {
+  // Les six derniers flux gardent plusieurs blocs : la réduction sur place y passe d'un bloc à l'autre, plafond au bord d'un bloc compris.
+  const GRANDS = { plafonds: [LIGNES_PAR_BLOC, 9000, 2 * LIGNES_PAR_BLOC], lots: [1, 1000, 0], tailles: [[LIGNES_PAR_BLOC], [100, 3000], [LIGNES_PAR_BLOC, 1]] };
+  for (let graine = 1; graine <= 66; graine++) {
+    const alea = mulberry32(graine), grand = graine > 60;
+    const n = grand ? 30_000 + Math.floor(alea() * 30_000) : graine % 10 === 0 ? 0 : Math.floor(alea() * 3000);
+    const plafond = grand ? GRANDS.plafonds[graine % 3] : PLAFONDS[graine % PLAFONDS.length];
+    const lot = grand ? GRANDS.lots[Math.floor(graine / 3) % 3] : LOTS[Math.floor(graine / PLAFONDS.length) % LOTS.length];
+    const tailles = grand ? GRANDS.tailles[Math.floor(graine / 2) % 3] : TAILLES[graine % TAILLES.length];
+    // Quelques valeurs seulement : beaucoup d'égalités, au seuil compris. Sur un grand flux, assez pour que le seuil monte longtemps.
+    const valeurs = grand ? 3000 : 1 + Math.floor(alea() * 12);
+    const notes: (number | null)[] = Array.from({ length: n }, (_, i) => {
       const t = alea();
-      return t < 0.04 ? null : t < 0.08 ? NaN : Math.floor(alea() * valeurs) - 3;
+      if (t < 0.04) return null;
+      if (t < 0.08) return NaN;
+      if (t < 0.1) return t < 0.09 ? Infinity : -Infinity;
+      const v = Math.floor(alea() * valeurs) - 3;
+      return v === 0 && i % 2 ? -0 : v;
     });
     const blocs = fluxDeLignes(n, alea, tailles);
     const avant = colonnesDe(blocs);
     let appels = 0;
     const noter: NoterSelection = (c) => { appels++; return notes[ordinal(c)]; };
     const s = lot ? new SelectionDesMeilleurs(plafond, noter, lot) : new SelectionDesMeilleurs(plafond, noter);
-    let borne = true, generation = 0, seuil = -Infinity, seuilJuste = s.seuilDEntree === -Infinity;
+    // La même sélection, la note lue dans une colonne de chaque bloc ; un bloc sur cinq n'en a pas, et se note ligne à ligne.
+    const notesDuBloc = new Map(blocs.map((b, rang) => [b, rang % 5 === 4 ? null : Float64Array.from({ length: b.longueur }, (_, i) => notes[b.debut + i] ?? NaN)]));
+    const colonnesAvant = [...notesDuBloc.values()].map((c) => (c ? Array.from(c) : null));
+    let appelsColonne = 0;
+    const enColonne = new SelectionDesMeilleurs(plafond, (c) => { appelsColonne++; return notes[ordinal(c)]; }, lot || undefined, (b) => notesDuBloc.get(b) ?? null);
+    let borne = true, generation = 0, seuil = -Infinity, seuilJuste = s.seuilDEntree === -Infinity, pareil = true;
     for (const b of blocs) {
-      s.recevoir([b]);
+      s.recevoir([b]); enColonne.recevoir([b]);
+      if (enColonne.seuilDEntree !== s.seuilDEntree || enColonne.generation !== s.generation || enColonne.longueur !== s.longueur || enColonne.trouves !== s.trouves) pareil = false;
       if (s.longueur >= plafond + s.lot) borne = false;
       if (s.generation < generation) borne = false;
       // Le seuil d'entrée ne bouge qu'à une réduction : il vaut alors la note du dernier des `plafond` meilleurs reçus.
@@ -123,15 +136,79 @@ export function testSelectionMeilleursDifferentiel() {
     if (borne) bornes++;
     if (appels === n) notations++;
     if (s.trouves === n && s.generation > 0) reductions++;
+    if (s.generation > 1) surPlace++;
+    if (grand) reductionsDesGrands += s.generation;
+    // En colonne : mêmes lignes, mêmes stats ; `noter` ne sert qu'à vérifier le premier bloc qui a une colonne, et aux blocs qui n'en ont pas.
+    let lues: BuildCandidate[];
+    if (graine % 2) { enColonne.scellerColonnes(n); lues = Array.from({ length: enColonne.longueur }, (_, i) => enColonne.lire(i)); } else lues = enColonne.sceller(n);
+    const tous = blocs.flatMap((b) => Array.from({ length: b.longueur }, (_, i) => candidatDuBloc(b, i)));
+    if (pareil && JSON.stringify(lues) === JSON.stringify(attendus.map((o) => tous[o]))) colonnes++;
+    const sansColonne = blocs.filter((b) => !notesDuBloc.get(b)), verifie = blocs.find((b) => notesDuBloc.get(b));
+    if (appelsColonne === sansColonne.reduce((t, b) => t + b.longueur, 0) + (verifie?.longueur ?? 0)) notationsColonne++;
+    if (JSON.stringify([...notesDuBloc.values()].map((c) => (c ? Array.from(c) : null))) === JSON.stringify(colonnesAvant)) colonnesIntactes++;
   }
   egal(divergences, 0, `${cas} flux : exactement les plafond premiers par (note, arrivée), dans l'ordre d'arrivée${premieres.length ? ` — ${premieres.join(' ; ')}` : ''}`);
   egal(entrees, cas, 'les blocs reçus ne sont jamais réécrits');
   egal(bornes, cas, 'après chaque bloc : moins de plafond + lot lignes gardées, générations croissantes');
-  egal(notations, cas, 'une note par ligne reçue, une seule');
+  egal(notations, cas, 'sans colonne : une note par ligne reçue, une seule');
   egal(contigus, cas, 'les blocs gardés se suivent sans trou, comme le magasin les lit');
   ok(reductions > cas / 3, `des réductions ont eu lieu (${reductions} flux sur ${cas})`);
+  ok(surPlace > cas / 4 && reductionsDesGrands > 60, `dont plusieurs de suite, la seconde sur place (${surPlace} flux), ${reductionsDesGrands} sur les six flux de plusieurs blocs`);
   egal(seuilsJustes, cas, 'le seuil d’entrée : sans valeur avant la première réduction, puis la note du dernier des plafond meilleurs reçus, jamais en baisse');
   ok(seuilsMontes > cas, `le seuil d’entrée est monté ${seuilsMontes} fois`);
+  egal(colonnes, cas, 'note lue en colonne : mêmes lignes gardées avec les mêmes valeurs, même seuil, même génération et même compte après chaque bloc');
+  egal(notationsColonne, cas, 'note lue en colonne : `noter` ne sert qu’à vérifier le premier bloc et à noter les blocs sans colonne');
+  egal(colonnesIntactes, cas, 'les colonnes de notes ne sont jamais réécrites');
+
+  titre('Sélection des meilleurs — une colonne qui ne dit pas la note est écartée');
+  for (const [nom, fausser] of [['dès la première ligne', 0], ['à la dernière ligne du premier bloc', -1]] as const) {
+    const alea = mulberry32(41), n = 2500, plafond = 300;
+    const blocs = fluxDeLignes(n, alea, [200, 400]);
+    const notes = Array.from({ length: n }, () => Math.floor(alea() * 50));
+    let appels = 0;
+    const fausse = new SelectionDesMeilleurs(plafond, (c) => { appels++; return notes[ordinal(c)]; }, undefined, (b) => {
+      const colonne = Float64Array.from({ length: b.longueur }, (_, i) => notes[b.debut + i]);
+      if (b.debut === 0) colonne[fausser < 0 ? b.longueur - 1 : fausser] += 1;
+      // Au-delà du premier bloc, une colonne sans rapport : lue, elle changerait les builds gardés.
+      else colonne.fill(0);
+      return colonne;
+    });
+    fausse.recevoir(blocs);
+    ok(JSON.stringify(fausse.sceller(n).map(ordinal)) === JSON.stringify(reference(notes, plafond)) && appels >= n,
+      `écart ${nom} : tout le flux est noté par \`noter\` (${appels} notes pour ${n} lignes), mêmes builds gardés`);
+  }
+
+  titre('Sélection des meilleurs — la note de rang donné, sans tri (`valeurDeRang`)');
+  let rangs = 0, faux = 0, permutations = 0, essais = 0;
+  const formes: ((n: number, alea: () => number) => number[])[] = [
+    (n, alea) => Array.from({ length: n }, () => Math.floor(alea() * 7)),
+    (n, alea) => Array.from({ length: n }, () => alea() * 1e6 - 5e5),
+    (n) => Array.from({ length: n }, (_, i) => i),
+    (n) => Array.from({ length: n }, (_, i) => n - i),
+    (n) => Array.from({ length: n }, (_, i) => Math.min(i, n - 1 - i)),
+    (n) => Array.from({ length: n }, () => 4),
+    (n, alea) => Array.from({ length: n }, () => [Infinity, -Infinity, 0, -0, 1.5][Math.floor(alea() * 5)]),
+  ];
+  for (let graine = 1; graine <= 70; graine++) {
+    const alea = mulberry32(1000 + graine), n = graine % 7 === 0 ? 1 : 1 + Math.floor(alea() * (graine % 5 === 0 ? 20_000 : 300));
+    const valeurs = formes[graine % formes.length](n, alea), triees = Float64Array.from(valeurs).sort();
+    const aChercher = n <= 300 ? Array.from({ length: n }, (_, r) => r) : [0, n - 1, n >> 1, Math.floor(alea() * n), Math.floor(alea() * n)];
+    // Le travail accordé : celui du réglage, puis de quoi forcer le tri de ce qui reste, d'emblée ou après une partition.
+    for (const travail of [undefined, -1, 0]) {
+      for (const rang of aChercher) {
+        const t = Float64Array.from(valeurs);
+        const v = travail === undefined ? valeurDeRang(t, n, rang) : valeurDeRang(t, n, rang, travail);
+        rangs++;
+        if (v !== triees[rang]) faux++;
+        if (rang === aChercher[0]) { essais++; if (t.slice().sort().every((x, i) => Object.is(x, triees[i]))) permutations++; }
+      }
+    }
+  }
+  egal(faux, 0, `${rangs} rangs sur des tableaux aléatoires, triés, renversés, en dents, constants et à valeurs infinies : la valeur que rend le tri`);
+  egal(permutations, essais, 'le tableau est réordonné, jamais altéré');
+  const court = new Float64Array([3, 1, 2]);
+  ok(leve(() => valeurDeRang(court, 3, 3)) && leve(() => valeurDeRang(court, 3, -1)) && leve(() => valeurDeRang(court, 4, 0)) && leve(() => valeurDeRang(court, 3, 0.5)),
+    'un rang hors du tableau est refusé');
 
   titre('Sélection des meilleurs — refus');
   ok(leve(() => new SelectionDesMeilleurs(0, () => 0)) && leve(() => new SelectionDesMeilleurs(5, () => 0, 0)), 'plafond ou lot nul refusé');
@@ -288,6 +365,32 @@ export async function testSelectionMeilleursCli() {
   egal([sousSeuil.truncated, sousSeuil.explored], [false, entiere.explored], 'seuil renvoyé à l’appariement : recherche complète, mêmes paires traitées');
   ok(sousSeuil.trouves !== undefined && sousSeuil.trouves >= plafond && sousSeuil.trouves < entiere.candidates.length,
     `seuil renvoyé à l’appariement : ${sousSeuil.trouves} builds transmis au lieu de ${entiere.candidates.length}`);
+
+  // La note lue dans la colonne des blocs (`colonneDuLancement`) : celle de `noteDuLancement` au bit près, sur chaque build de la recherche entière.
+  const colonnes = creerColonnesCandidats(); entiere.candidates.forEach((c) => ajouterObjetCandidat(colonnes, c));
+  const blocs = extraireBlocs(colonnes);
+  for (const objective of ['efficience', 'vitesse'] as const) {
+    const photo = demandeClassementTest({ ...params, objective }).photo;
+    const note = noteDuLancement(photo), colonne = colonneDuLancement(photo), distinctes = new Set<number>();
+    let ecarts = 0, lignes = 0;
+    for (const b of blocs) {
+      const lue = colonne?.(b);
+      for (let i = 0; i < b.longueur; i++, lignes++) {
+        if (lue && Object.is(lue[i], note(candidatDuBloc(b, i)))) distinctes.add(lue[i]); else ecarts++;
+      }
+    }
+    ok(ecarts === 0 && lignes === entiere.candidates.length && distinctes.size > 10,
+      `${objective} : la colonne du bloc porte la note de l’objectif, au bit près, sur les ${lignes} builds trouvés (${distinctes.size} notes distinctes)`);
+  }
+  const sansColonne = (['ehp', 'degats_reels'] as const).map((objective) => colonneDuLancement(demandeClassementTest({ ...params, objective }).photo));
+  const doublon = colonneDuLancement(demandeClassementTest({ ...params, objective: 'efficience', pool: [...params.pool, params.pool[0]] }).photo);
+  ok(sansColonne.every((c) => c === null) && doublon === null,
+    'PV effectifs et Dégâts réels n’ont pas de colonne ; l’Efficience non plus quand deux runes du pool portent le même identifiant');
+  let notees = 0;
+  const enColonne = await runSearchToCompletion({ ...params, maxCollected: plafond, auDelaDuPlafond: true },
+    { noter: (c) => { notees++; return noter(c); }, colonne: colonneDuLancement(demandeClassementTest(params).photo), noteDeLObjectif: true });
+  ok(JSON.stringify(enColonne.candidates) === JSON.stringify(gardee.candidates) && notees > 0 && notees <= LIGNES_PAR_BLOC,
+    `note lue en colonne : les ${plafond} mêmes builds gardés, mêmes stats, ${notees} builds notés un à un (le premier bloc) sur ${enColonne.trouves} transmis`);
   let refus = false;
   try { await runSearchToCompletion({ ...params, auDelaDuPlafond: true }); } catch { refus = true; }
   ok(refus, 'au-delà du plafond sans note : refus, plutôt qu’une collecte sans borne');

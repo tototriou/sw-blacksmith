@@ -27,33 +27,18 @@ résultat), couper plus tôt, autre partition des moitiés, GPU — et touchent
 la justesse : aucune sans la référence exhaustive qu'exige le skill
 `algo-verify` ([03-developpeur/optimizer/verification/runes.md § Référence exhaustive : le test différentiel](../03-developpeur/optimizer/verification/runes.md#référence-exhaustive--le-test-différentiel)).
 
-### Sélection des meilleurs : noter et réduire à moindre coût
+### Un seuil d'entrée avant la première réduction
 
 - **Constat** : au-delà du plafond, l'appariement saute ce que le seuil de
   la sélection écarte
   ([03-developpeur/optimizer/moteur/pipeline.md § Le seuil de la sélection, renvoyé à l'appariement](../03-developpeur/optimizer/moteur/pipeline.md#le-seuil-de-la-sélection-renvoyé-à-lappariement)),
-  et le temps qui reste est celui de la sélection
-  (`src/lib/selectionMeilleurs.ts`). Chaque build reçu est noté par
-  `noteDuLancement` sur un candidat reconstruit depuis son bloc, et chaque
-  réduction trie une copie de toutes les notes puis recopie les lignes
-  gardées. Sur la mesure de cette section (Extrême, plafond d'un million),
-  la sélection prend 15 s des 18 s de l'appariement : 27 réductions, et la
-  note de 4,4 millions de builds.
-- **Idée** : lire la note dans les colonnes du bloc quand l'objectif y est
-  déjà (l'efficience, la VIT totale), sans reconstruire de candidat ;
-  trouver le rang de coupe par sélection (*quickselect*) plutôt que par un
-  tri complet.
-- **Bloque** : un changement de code, et la preuve que la note lue dans les
-  colonnes est celle de `noteDuLancement` au bit près, puisque le résultat
-  se définit par elle.
-
-### Un seuil d'entrée avant la première réduction
-
-- **Constat** : la sélection n'a de seuil qu'après sa première réduction,
-  donc après `plafond + lot` builds reçus : jusque-là, l'appariement valide
-  et transmet tout. Sur la même mesure, le premier seuil arrive après 3,3 s ;
-  au plafond de l'application de bureau, plusieurs millions de builds, cette
-  part grandit d'autant.
+  mais la sélection n'a de seuil qu'après sa première réduction, donc après
+  `plafond + lot` builds reçus, et ce seuil monte ensuite par paliers :
+  jusque-là, l'appariement valide et transmet plus qu'il ne faut. Sur la
+  mesure de cette section (Extrême, plafond d'un million), il transmet
+  4,4 millions de builds en 6 s ; avec le seuil final posé dès le départ, un
+  million, en 3,3 s. Au plafond de l'application de bureau, plusieurs
+  millions de builds, cette part grandit d'autant.
 - **Idée** : un passage éclaireur, qui cherche d'abord une note que
   `plafond` builds valides atteignent, sans les garder, et la donne comme
   seuil de départ. Tout seuil de cette sorte laisse le résultat inchangé
