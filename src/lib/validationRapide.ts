@@ -574,7 +574,7 @@ export class ValidationTypee {
    *   (`effTotal`) ; la borne est cette somme, sans perte.
    * - Vitesse : la note est la VIT de la fiche, `base + Σplat`
    *   (`totauxDeLaPaire`) ; la borne compte chaque bonus de set de VIT à son
-   *   plus grand nombre d'activations en six runes.
+   *   plus grand nombre d'activations (`activationsAuPlus`).
    * - PV effectifs : un produit de deux facteurs (`bornesPvEffectifs`), qui
    *   demande ce que la note lit hors de la recherche (`hors`).
    *
@@ -592,7 +592,7 @@ export class ValidationTypee {
       const i = voiePlate('spd');
       let sets = 0;
       for (let s = 2; s < this.pieces.length; s++) {
-        if (this.voieBonus[s] === i && this.pieces[s] > 0) sets += Math.floor(6 / this.pieces[s]) * Math.max(0, this.valeurBonus[s]);
+        if (this.voieBonus[s] === i) sets += this.activationsAuPlus(s) * Math.max(0, this.valeurBonus[s]);
       }
       const fixe = this.base[i] + this.fixe[i] + sets;
       const a = new Float64Array(this.nA);
@@ -605,21 +605,67 @@ export class ValidationTypee {
   }
 
   /**
+   * Le plus d'activations du set `s` dans une paire que la validation
+   * retient : celles que la recherche demande, plus ce que tiennent les
+   * emplacements que les sets demandés laissent libres. Une activation occupe
+   * toutes les pièces de son set, joker compris.
+   */
+  private activationsAuPlus(s: number): number {
+    if (!(this.pieces[s] > 0)) return 0;
+    let libres = 6;
+    for (let d = 0; d < this.demandes.length; d++) libres -= this.multiplicites[d] * this.pieces[this.demandes[d]];
+    return this.activationsDemandees(s) + Math.floor(Math.max(0, libres) / this.pieces[s]);
+  }
+
+  /** Les activations du set `s` que la recherche demande : toute paire retenue en a au moins autant. */
+  private activationsDemandees(s: number): number {
+    for (let d = 0; d < this.demandes.length; d++) if (this.demandes[d] === s) return this.multiplicites[d];
+    return 0;
+  }
+
+  /**
+   * Vrai si le nombre d'activations du set `s` change d'une paire retenue à
+   * l'autre. Sinon il vaut `activationsAuPlus(s)` dans chacune : les sets
+   * demandés ne laissent la place d'aucune activation de plus.
+   */
+  private activationsVariables(s: number): boolean {
+    return this.activationsAuPlus(s) > this.activationsDemandees(s);
+  }
+
+  /** Les points que chaque activation du set `s` ajoute au total de la voie plate `i` ; un bonus en % se compte sur la base. */
+  private pointsDuSet(s: number, i: number): number {
+    if (this.voieBonus[s] === i) return this.valeurBonus[s];
+    if (i < 3 && this.voieBonus[s] === 8 + i) return (this.base[i] * this.valeurBonus[s]) / 100;
+    return 0;
+  }
+
+  /**
    * Un majorant du total `computeStats` de la stat de voie plate `i`, en trois
-   * parts : `total ≤ cst + a[ga] + b[gb]` pour toute paire. Le `ceil` du bonus
-   * en % compte pour un point. Un bonus de set se partage entre les pièces de
-   * son set : `activations × valeur ≤ runes du set × valeur / pièces`, et le
-   * joker, qui complète au plus un set, reçoit la plus grande part. `aura` :
-   * un set dont chaque activation vaut `points` de plus (aura propre du build).
+   * parts : `total ≤ cst + a[ga] + b[gb]` pour toute paire que la validation
+   * retient. Le `ceil` du bonus en % compte pour un point.
+   *
+   * Le bonus d'un set dont le nombre d'activations ne change pas d'une paire
+   * retenue à l'autre (`activationsVariables`) est une constante. Celui d'un
+   * autre set se partage entre les pièces de son set :
+   * `activations × valeur ≤ runes du set × valeur / pièces`, et le joker, qui
+   * complète au plus un set, reçoit la plus grande part.
+   *
+   * `aura` : un set dont chaque activation vaut `points` de plus (aura propre
+   * du build).
    */
   private partsDeStat(i: number, aura?: { set: string; points: number }): { cst: number; a: Float64Array; b: Float64Array } {
     const base = this.base[i];
     const p = i < 3 ? 8 + i : -1;
     const part = new Float64Array(this.pieces.length);
+    let constants = 0;
     for (let s = 2; s < part.length; s++) {
-      let valeur = aura && this.clesDesSets[s] === aura.set ? aura.points : 0;
-      if (this.voieBonus[s] === i) valeur += this.valeurBonus[s];
-      else if (p >= 0 && this.voieBonus[s] === p) valeur += (base * this.valeurBonus[s]) / 100;
+      const auPlus = this.activationsAuPlus(s);
+      if (auPlus === 0) continue;
+      const valeur = (aura && this.clesDesSets[s] === aura.set ? aura.points : 0) + this.pointsDuSet(s, i);
+      if (!this.activationsVariables(s)) {
+        constants += auPlus * valeur;
+        continue;
+      }
       part[s] = Math.max(0, valeur) / this.pieces[s];
       if (part[s] > part[SET_JOKER]) part[SET_JOKER] = part[s];
     }
@@ -631,7 +677,7 @@ export class ValidationTypee {
       }
       return out;
     };
-    const cst = base + this.fixe[i] + (p >= 0 ? (base * this.fixe[p]) / 100 + 1 : 0);
+    const cst = base + this.fixe[i] + constants + (p >= 0 ? (base * this.fixe[p]) / 100 + 1 : 0);
     return { cst, a: cote(this.sommeA, this.setsA, this.nA), b: cote(this.sommeB, this.setsB, this.nB) };
   }
 

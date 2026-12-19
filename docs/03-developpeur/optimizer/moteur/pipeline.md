@@ -991,9 +991,11 @@ d'autant plus vite que le plafond est largement dépassé.
   `note ≤ a[demi-build A] + b[demi-build B]`. Efficience : la somme des
   valeurs des runes de chaque moitié, sans perte. Vitesse : la VIT des runes
   de chaque moitié, plus, du côté A, la VIT de base, les apports fixes et
-  chaque set de VIT compté à son plus grand nombre d'activations en six
-  runes. Dégâts réels n'a pas de borne : l'appariement n'y saute rien, comme
-  sous la validation de référence.
+  chaque set de VIT compté à son plus grand nombre d'activations
+  (`activationsAuPlus` : celles que la recherche demande, plus ce que
+  tiennent les emplacements que les sets demandés laissent libres). Dégâts
+  réels n'a pas de borne : l'appariement n'y saute rien, comme sous la
+  validation de référence.
 - **PV effectifs : un produit.** La note vaut
   `PV · (C + K · DEF) / 1000 · ténacité` (`pvEffectifs`, `facteurTenacite`),
   où PV et DEF sont les totaux de la fiche, leurs points d'aura, externes et
@@ -1005,7 +1007,10 @@ d'autant plus vite que le plafond est largement dépassé.
   - un bonus de set (Énergie, Gardien) et une aura propre (Amélioration,
     Détermination) se partagent entre les runes du set, `valeur / pièces`
     par rune ; le joker, qui complète au plus un set, reçoit la plus grande
-    part ;
+    part. Un set qui s'active le même nombre de fois dans chaque build
+    retenu (les sets demandés ne laissent la place d'aucune activation de
+    plus) compte pour une constante, et un set qui n'a la place d'aucune
+    activation ne compte pas ;
   - l'effet unique de la relique se majore par `apportExclusive` elle-même,
     appelée sur les plus grands totaux et sur trois activations de chaque
     aura propre : elle est croissante en chacun ;

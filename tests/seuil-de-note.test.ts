@@ -485,6 +485,10 @@ const CAS_PV: CasPv[] = [
   { nom: 'ténacité selon les PV, trois auras propres de PV', relic: relique(6, 2000, 1), setsDuPool: ['enhance'], parEmplacement: 4 },
   { nom: 'ténacité selon la DEF, trois auras propres de DEF', relic: relique(5, 120, 1, 102), setsDuPool: ['determination'], parEmplacement: 4 },
   { nom: 'ténacité selon l’ATQ, trois auras propres d’ATQ', relic: relique(4, 150, 1), setsDuPool: ['fight'], parEmplacement: 4 },
+  // Deux sets demandés qui prennent les six emplacements : le bonus de PV du set demandé est le même dans chaque build, aucun autre set ne s'active.
+  { nom: 'deux sets demandés, aucun emplacement libre', setup: AURAS, sets: ['violent', 'energy'], setsDuPool: ['violent', 'energy', 'guard', 'enhance', 'intangible'], parEmplacement: 8 },
+  // Un set de deux pièces demandé : il s'active d'une à trois fois, un autre deux fois au plus.
+  { nom: 'set de PV demandé, quatre emplacements libres', sets: ['energy'], setsDuPool: ['energy', 'guard', 'determination', 'intangible'], parEmplacement: 6 },
 ];
 
 /**
