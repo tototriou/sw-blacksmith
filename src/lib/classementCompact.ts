@@ -1078,10 +1078,12 @@ export interface InstantaneClassement {
  */
 export interface ArretMemoire { gardes: number; trouves: number }
 /**
- * « Plafond dépassé » : la recherche a trouvé plus de builds (`trouves`) que
- * le plafond (`plafond`) ; le classeur en garde les `plafond` meilleurs selon
- * l'objectif lancé (`SelectionDesMeilleurs`). Pendant la recherche comme
- * après : seuls ces builds se trient, se filtrent et se vérifient.
+ * « Plafond dépassé » : le classeur a reçu plus de builds (`trouves`) que le
+ * plafond (`plafond`) ; il en garde les `plafond` meilleurs selon l'objectif
+ * lancé (`SelectionDesMeilleurs`). Pendant la recherche comme après : seuls
+ * ces builds se trient, se filtrent et se vérifient. ⚠️ `trouves` n'est pas
+ * le nombre de builds valides de la recherche : l'appariement saute ceux que
+ * le seuil de la sélection écarte (src/lib/seuilDeNote.ts).
  */
 export interface DepassementDuPlafond { plafond: number; trouves: number }
 /**
@@ -1300,6 +1302,14 @@ export class CorpsClassement {
     if (this.plages.length || this.selection) throw new Error('Sélection posée après le premier bloc');
     this.flux = this.selection = new SelectionDesMeilleurs(plafond, noteDuLancement(this.contexte!));
   }
+  /**
+   * Au-delà du plafond, la note qu'un build doit dépasser pour entrer encore
+   * dans la sélection (`−Infinity` avant qu'elle ne soit pleine) : le Worker
+   * la renvoie à la recherche, qui ne produit plus ce qui serait écarté ici.
+   * C'est la note de l'objectif lancé (`noteDuLancement`), la seule que
+   * l'appariement sait borner.
+   */
+  get seuilDeLaSelection(): number { return this.selection?.seuilDEntree ?? -Infinity; }
   /**
    * Une réduction a retiré des lignes : les ordinaux ne désignent plus les
    * mêmes builds. Notes au fil et aperçu se refont sur les lignes gardées ;

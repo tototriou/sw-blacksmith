@@ -20,7 +20,9 @@ prédicats de compartiment et de combinaison A (`satisfiesSets`, jokers,
 `bucketPairFeasibleMin`, `comboAFeasible`, les fonctions mêmes) sont ceux
 de `pairBuckets`. Il saute, sans les juger une à une, des paires qui
 échoueraient SÛREMENT à `quickOk`, et rien d'autre : aucune heuristique de
-plus.
+plus. Seule exception, au-delà du plafond : les paires que la sélection des
+meilleurs écarterait à coup sûr (§ Le seuil de la sélection, une clé de
+plus).
 
 Ce qui suit le test rapide — sets réels, stats, test conjoint sur
 `artPossibles`, quasi-succès, collecte — a deux écritures, de même
@@ -106,7 +108,9 @@ sans conversion en entiers ni saut : mêmes prédicats, expressions de
 paire toutes les 500 paires et test du temps à chaque paire, comme
 `pairBuckets`. Un traceur de diagnostic, que le noyau ne remplit pas, demande
 `pairBuckets` lui-même avec l'adaptateur objet. Le motif est nommé.
-Jamais de `Float32` pour juger.
+Jamais de `Float32` pour juger `quickOk` ; la part de note du seuil de la
+sélection, elle, tient en simple précision parce qu'elle est arrondie vers
+le haut.
 
 ## Trois sauts
 
@@ -132,6 +136,39 @@ stats contraintes), la stat de la dichotomie n'étant plus testée sur celles
 qu'elle a elle-même retenues. Le test est une conjonction sans effet de
 bord : son ordre ne change que le nombre de comparaisons, jamais le verdict
 ni l'ordre des survivants.
+
+## Le seuil de la sélection, une clé de plus
+
+Au-delà du plafond, quand le consommateur du flux a renvoyé le seuil de sa
+sélection
+([pipeline.md § Le seuil de la sélection, renvoyé à l'appariement](pipeline.md#le-seuil-de-la-sélection-renvoyé-à-lappariement)),
+le noyau saute aussi les paires dont la note ne peut pas le dépasser
+(`survivantsLigneSousSeuil`). C'est le seul saut qui ne porte pas sur
+`quickOk` : une paire ainsi sautée aurait pu donner un build, que la
+sélection aurait écarté.
+
+La note se borne par deux parts, `note ≤ a[ga] + b[gb]`. Pour la ligne du
+demi-build A `ga`, `Ln = seuilDeLigne(seuil, a[ga])` joue le rôle de `L` :
+une combinaison B ne reste que si `b > Ln`. La part `b` est donc une clé de
+plus, au seul minimum, et passe par les trois mêmes sauts :
+
+1. **Une ligne entière** : `maxB ≤ Ln` pour le compartiment B, une seule
+   comparaison, avant même les seuils des stats (`lignesSousSeuil`).
+2. **Une dichotomie** : la note entre dans le choix de la clé la plus
+   sélective. Si c'est elle, la fin de l'ordre trié de `b` se parcourt par
+   blocs de 16, sautés dès qu'une stat exclut le bloc entier (`noteBlocMin`,
+   `noteBlocMax`) ; si c'est une stat, ses blocs de 16 se sautent aussi
+   quand leur plus grand `b` ne dépasse pas `Ln` (`triBlocMax`).
+3. **Un balayage par blocs** de 64, sautés aussi sur leur plus grand `b`
+   (`blocMax`).
+
+Ces colonnes (`NotesDeSaut`, `construireNotesDeSaut`) se construisent au
+premier seuil reçu, par compartiment B : `b` arrondi VERS LE HAUT en simple
+précision (la borne reste une borne), son ordre trié par un tri par base sur
+les bits des flottants, et les bornes par bloc. Une part non finie, un
+objectif sans borne ou la validation de référence : aucune colonne, aucun
+saut. Les survivants sortent par indice croissant, comme sans seuil : une
+paire visitée l'est à la même place dans l'ordre.
 
 ## Ordre, garde et comptes
 
@@ -278,6 +315,24 @@ le même résultat vide que la référence.
 - le résultat contre celui de `pairBuckets` sur les mêmes compartiments :
   non tronqué, sous petit plafond, arrêté à un nombre de paires donné, puis
   réparti en morceaux rendus dans le désordre.
+
+`tests/seuil-de-note.test.ts`, sur les mêmes espaces relancés au-delà du
+plafond, en Efficience et en Vitesse :
+
+- `testSeuilDeNoteNoyau` : les colonnes de saut de la note (arrondi vers le
+  haut, tri, refus d'une part sans borne) ; ligne par ligne, sur chaque
+  chemin, les survivants sous seuil contre ceux de `survivantsLigne` filtrés
+  par leur part de note, le seuil posé sur une part et juste dessous ; pour
+  chaque build collecté, qu'il n'est pas sauté à un seuil égal à sa propre
+  note (`noteDuLancement`) ;
+- `testSeuilDeNoteRecherche` : les `plafond` meilleurs d'une recherche sous
+  seuil (monté à chaque point de passage sur la note du dernier des
+  `plafond` meilleurs reçus, ou posé d'avance sur celle de la recherche
+  entière) contre ceux de la recherche entière, mêmes builds dans le même
+  ordre, en séquentiel sur les trois chemins puis en morceaux rendus dans
+  le désordre ;
+- `testSeuilDeNoteFils` : le chemin du CLI avec de vrais fils, en
+  séquentiel et en parallèle, la sélection montant elle-même le seuil.
 
 `tests/validation-rapide.test.ts` (`testValidationRapide`) compare la
 validation typée à `activeSets`, `computeStats` et au test conjoint de

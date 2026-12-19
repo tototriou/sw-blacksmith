@@ -27,6 +27,56 @@ résultat), couper plus tôt, autre partition des moitiés, GPU — et touchent
 la justesse : aucune sans la référence exhaustive qu'exige le skill
 `algo-verify` ([03-developpeur/optimizer/verification/runes.md § Référence exhaustive : le test différentiel](../03-developpeur/optimizer/verification/runes.md#référence-exhaustive--le-test-différentiel)).
 
+### Sélection des meilleurs : noter et réduire à moindre coût
+
+- **Constat** : au-delà du plafond, l'appariement saute ce que le seuil de
+  la sélection écarte
+  ([03-developpeur/optimizer/moteur/pipeline.md § Le seuil de la sélection, renvoyé à l'appariement](../03-developpeur/optimizer/moteur/pipeline.md#le-seuil-de-la-sélection-renvoyé-à-lappariement)),
+  et le temps qui reste est celui de la sélection
+  (`src/lib/selectionMeilleurs.ts`). Chaque build reçu est noté par
+  `noteDuLancement` sur un candidat reconstruit depuis son bloc, et chaque
+  réduction trie une copie de toutes les notes puis recopie les lignes
+  gardées. Sur la mesure de cette section (Extrême, plafond d'un million),
+  la sélection prend 15 s des 18 s de l'appariement : 27 réductions, et la
+  note de 4,4 millions de builds.
+- **Idée** : lire la note dans les colonnes du bloc quand l'objectif y est
+  déjà (l'efficience, la VIT totale), sans reconstruire de candidat ;
+  trouver le rang de coupe par sélection (*quickselect*) plutôt que par un
+  tri complet.
+- **Bloque** : un changement de code, et la preuve que la note lue dans les
+  colonnes est celle de `noteDuLancement` au bit près, puisque le résultat
+  se définit par elle.
+
+### Un seuil d'entrée avant la première réduction
+
+- **Constat** : la sélection n'a de seuil qu'après sa première réduction,
+  donc après `plafond + lot` builds reçus : jusque-là, l'appariement valide
+  et transmet tout. Sur la même mesure, le premier seuil arrive après 3,3 s ;
+  au plafond de l'application de bureau, plusieurs millions de builds, cette
+  part grandit d'autant.
+- **Idée** : un passage éclaireur, qui cherche d'abord une note que
+  `plafond` builds valides atteignent, sans les garder, et la donne comme
+  seuil de départ. Tout seuil de cette sorte laisse le résultat inchangé
+  (`testSeuilDeNoteRecherche`, le seuil connu d'avance).
+- **Bloque** : à mesurer. Compter des builds valides au-dessus d'une note
+  demande de les valider : le passage n'est gagnant que s'il vise des
+  paires de forte note en visitant peu de l'espace.
+
+### Borne de note pour PV effectifs et Dégâts réels
+
+- **Constat** : `ValidationTypee.bornesDeNote` n'a de borne que pour
+  l'Efficience et la Vitesse, dont la note se majore par une part de
+  chaque moitié. Avec PV effectifs ou Dégâts réels, une recherche qui
+  dépasse le plafond valide tout jusqu'à son terme.
+- **Idée** : pour les PV effectifs, borner les PV et la DEF par moitié et
+  en tirer, pour une ligne, la part de l'autre moitié sous laquelle rien
+  ne passe ; pour les Dégâts réels, une borne de la formule du sort lancé.
+- **Bloque** : la borne n'est plus une somme de deux parts, et le saut par
+  ligne du noyau attend une clé par demi-build
+  ([03-developpeur/optimizer/moteur/noyau-appariement.md § Le seuil de la sélection, une clé de plus](../03-developpeur/optimizer/moteur/noyau-appariement.md#le-seuil-de-la-sélection-une-clé-de-plus)) ;
+  la note des Dégâts réels demande en plus le contexte de dégâts dans
+  chaque Worker d'appariement.
+
 ### Le temps relu à chaque paire
 
 - **Constat** : dans la boucle la plus interne de `pairBuckets`

@@ -73,11 +73,15 @@ ici.
   tous les builds trouvés sont gardés, jamais un top K. Au-delà, la
   recherche continue jusqu'à son terme et ne garde que les meilleurs selon
   l'objectif lancé, autant que le plafond ; l'écran dit « Plafond dépassé :
-  les N meilleurs builds selon l'objectif, gardés sur M trouvés ». Un autre
+  seuls les N meilleurs builds selon l'objectif sont gardés ». Un autre
   tri, une borne posée après coup ou « Vérifier toutes les combinaisons
   trouvées » ne voient que ceux-là, et une recherche qui dépasse le plafond
   dure jusqu'à l'épuisement, le filet de temps ou « Arrêter » :
-  [ADR](../../04-decisions/adr/plafond-de-builds.md).
+  [ADR](../../04-decisions/adr/plafond-de-builds.md). Avec l'objectif
+  Efficience ou Vitesse, la recherche saute les builds qui ne peuvent pas
+  entrer dans ces N meilleurs et atteint son terme bien plus vite ; avec
+  PV effectifs ou Dégâts réels, elle les construit tous
+  ([feat-interruption.md § Plafond dépassé](feat-interruption.md#plafond-dépassé)).
 - **La mémoire peut arrêter une recherche avant le plafond.** Au million,
   les résultats occupent environ 281 Mio (443 Mio avec « Vérifier toutes
   les combinaisons trouvées »), plus 114 Mio le temps de construire le

@@ -75,6 +75,7 @@ export const RELEASES: Release[] = [
     title: 'L’application Android se trouve au téléphone',
     changes: [
       { kind: 'fix', scope: 'Accueil', text: 'Au téléphone, « Application Android » mène au téléchargement de l’APK.' },
+      { kind: 'fix', scope: 'Optimizer', text: 'Au-delà du plafond de builds, une recherche en Efficience ou en Vitesse va au bout bien plus vite, pour les mêmes builds gardés.' },
     ],
   },
   {

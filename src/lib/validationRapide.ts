@@ -38,7 +38,7 @@
 import { RuneDetail } from '../types';
 import { ARTIFACT_MAIN, INTANGIBLE_SET, RELIC_MAIN, RUNE_EFFECT, SET_STAT_BONUS, StatKey, runeEfficiency, runeScore, setPieces } from './effects';
 import { StatRow, computeStats } from './stats';
-import { PreparedSearch, StatShortfall } from './runeBuildOptim';
+import { Objective, PreparedSearch, StatShortfall } from './runeBuildOptim';
 import { ColonnesCandidats, GabaritCandidat, ajouterValeursCandidat } from './candidatsCompacts';
 
 /** Les huit stats, dans l'ordre des voies plates ; voies 8 à 10 : les % de PV, ATQ, DEF. */
@@ -520,6 +520,44 @@ export class ValidationTypee {
     const a = 3 * this.ga;
     const b = 3 * this.gb;
     return [this.idsA[a], this.idsA[a + 1], this.idsA[a + 2], this.idsB[b], this.idsB[b + 1], this.idsB[b + 2]];
+  }
+
+  /**
+   * Une borne de la note de l'objectif lancé (`noteDuLancement`,
+   * classementCompact.ts), en deux parts : pour toute paire que la validation
+   * retient, `note ≤ a[ga] + b[gb]`, à l'arrondi des sommes flottantes près
+   * (quelques unités de dernière position, que `seuilDeLigne` couvre). `null` :
+   * aucune borne pour cet objectif, ou contrat non tenu.
+   *
+   * - Efficience : la note est la somme des valeurs des six runes
+   *   (`effTotal`) ; la borne est cette somme, sans perte.
+   * - Vitesse : la note est la VIT de la fiche, `base + Σplat`
+   *   (`totauxDeLaPaire`) ; la borne compte chaque bonus de set de VIT à son
+   *   plus grand nombre d'activations en six runes.
+   *
+   * PV effectifs et Dégâts réels ne se bornent pas par une somme de deux parts.
+   */
+  bornesDeNote(objectif: Objective): { a: Float64Array; b: Float64Array } | null {
+    if (this.motif) return null;
+    if (objectif === 'efficience') {
+      const b = new Float64Array(this.nB);
+      for (let g = 0; g < this.nB; g++) b[g] = this.effB[3 * g] + this.effB[3 * g + 1] + this.effB[3 * g + 2];
+      return { a: this.effA, b };
+    }
+    if (objectif === 'vitesse') {
+      const i = voiePlate('spd');
+      let sets = 0;
+      for (let s = 2; s < this.pieces.length; s++) {
+        if (this.voieBonus[s] === i && this.pieces[s] > 0) sets += Math.floor(6 / this.pieces[s]) * Math.max(0, this.valeurBonus[s]);
+      }
+      const fixe = this.base[i] + this.fixe[i] + sets;
+      const a = new Float64Array(this.nA);
+      const b = new Float64Array(this.nB);
+      for (let g = 0; g < this.nA; g++) a[g] = fixe + this.sommeA[g * NV + i];
+      for (let g = 0; g < this.nB; g++) b[g] = this.sommeB[g * NV + i];
+      return { a, b };
+    }
+    return null;
   }
 
   /** `runes.reduce((sum, r) => sum + valueOf(r, metric), 0)`, même ordre d'addition. */

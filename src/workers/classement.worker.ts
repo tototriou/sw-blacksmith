@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 import { CorpsClassement, reprendreSurMemoire } from '../lib/classementCompact';
-import { ARRET_MEMOIRE } from '../lib/candidatsCompacts';
+import { ARRET_MEMOIRE, messageDeSeuil } from '../lib/candidatsCompacts';
 import { Relance } from '../lib/cession';
 import type { BlocCandidats } from '../lib/candidatsCompacts';
 import type { SearchResult } from '../lib/runeBuildOptim';
@@ -81,11 +81,19 @@ self.onmessage = (e: MessageEvent<MessageVersClassement | Branchement>) => prote
     if (m.idRecherche !== generation) { m.port.close(); return; }
     recherche?.close(); recherche = m.port;
     const port = m.port;
+    // Le dernier seuil de la sélection envoyé à cette recherche.
+    let seuilEnvoye = -Infinity;
     port.onmessage = (e: MessageEvent<MessageRechercheClassement>) => proteger(() => {
       const r = e.data;
       if (r.idRecherche !== generation) return;
       // Le crédit part avant tout travail sur le bloc : la recherche n'attend jamais la notation.
-      if (r.type === 'candidats') { corps.ajouter(r.idRecherche, r.sequence, r.bloc); port.postMessage({ credit: true }); if (corps.travailAuFil) programmer(); return; }
+      if (r.type === 'candidats') {
+        corps.ajouter(r.idRecherche, r.sequence, r.bloc); port.postMessage({ credit: true });
+        // Au-delà du plafond : le seuil de la sélection remonte à la recherche dès qu'il monte.
+        const seuil = corps.seuilDeLaSelection;
+        if (seuil > seuilEnvoye) { seuilEnvoye = seuil; port.postMessage(messageDeSeuil(seuil)); }
+        if (corps.travailAuFil) programmer(); return;
+      }
       if (r.type === 'activer') corps.activer(r.idRecherche);
       else if (r.type === 'selection') corps.selectionner(r.idRecherche, r.plafond);
       else corps.sceller(r.idRecherche, r.nombre, r.derniereSequence, r.bilan);

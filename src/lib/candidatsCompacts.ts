@@ -108,10 +108,22 @@ export const creerColonnesCandidats =(): ColonnesCandidats => ({ length: 0, bloc
 
 /** Le message que le classeur poste à la recherche pour l'arrêter sur sa mémoire (`arreterSurMemoire`). */
 export const ARRET_MEMOIRE = { arret: 'memoire' } as const;
-/** Un message du classeur vers la recherche : l'arrêt sur sa mémoire, ou un crédit de bloc. */
-export function routerMessageDuClasseur(data: unknown, recherche: { acquitter: () => void; arreter: () => void }): void {
-  if (typeof data === 'object' && data !== null && (data as { arret?: unknown }).arret === ARRET_MEMOIRE.arret) recherche.arreter();
-  else recherche.acquitter();
+/**
+ * Le message que le classeur poste à la recherche quand le seuil de sa
+ * sélection des meilleurs monte (au-delà du plafond, seuilDeNote.ts).
+ */
+export const messageDeSeuil = (seuil: number): { seuil: number } => ({ seuil });
+/**
+ * Un message du classeur vers la recherche : l'arrêt sur sa mémoire, le seuil
+ * de sa sélection (qui n'est pas un crédit), ou un crédit de bloc.
+ */
+export function routerMessageDuClasseur(data: unknown, recherche: { acquitter: () => void; arreter: () => void; relever?: (seuil: number) => void }): void {
+  if (typeof data === 'object' && data !== null) {
+    if ((data as { arret?: unknown }).arret === ARRET_MEMOIRE.arret) { recherche.arreter(); return; }
+    const seuil = (data as { seuil?: unknown }).seuil;
+    if (typeof seuil === 'number') { recherche.relever?.(seuil); return; }
+  }
+  recherche.acquitter();
 }
 
 /** Fusion stable sur ordinaux, avec points de reprise indépendants de la plateforme. */

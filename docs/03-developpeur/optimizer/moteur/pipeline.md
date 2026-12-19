@@ -930,8 +930,76 @@ plafond, comme avant.
   mémoire, seul `arretMemoire` le dit.
 - **Le CLI** (`runSearchToCompletion(params, { noter })`) tient la même
   sélection en réception d'`apparierNode`, notée par la même
-  `noteDuLancement` ; `TimedSearchResult.trouves` compte tout le trouvé.
+  `noteDuLancement` ; `TimedSearchResult.trouves` compte tout ce que la
+  sélection a reçu.
 
 La mémoire du classeur reste bornée par le plafond : `plafond + lot` lignes
 au plus, plus un bloc. Le temps d'une recherche qui dépasse le plafond n'est
 plus borné que par l'épuisement, le filet de temps et « Arrêter ».
+
+### Le seuil de la sélection, renvoyé à l'appariement
+
+Une fois la sélection pleine, la note de son dernier build gardé est un
+seuil : un build trouvé ensuite n'y entre que si sa note le dépasse
+strictement. Ce seuil remonte à l'appariement, qui saute sans les valider
+les paires dont la note ne peut pas le dépasser (src/lib/seuilDeNote.ts).
+Les builds gardés sont les mêmes, dans le même ordre ; la recherche ne
+valide et ne transmet plus que ce qui peut encore entrer, et s'épuise
+d'autant plus vite que le plafond est largement dépassé.
+
+- **Le trajet.** Le classeur poste `{ seuil }` à la recherche à chaque
+  montée (`CorpsClassement.seuilDeLaSelection`, `messageDeSeuil`), sur le
+  port des crédits, sans compter pour un crédit
+  (`routerMessageDuClasseur`). Le Worker de recherche le pose dans un
+  `SeuilDeNote`, que suit l'appariement : en séquentiel, `apparierRapide`
+  le relit à chaque ligne ; en parallèle, le coordinateur l'envoie à chaque
+  Worker (`{ type: 'seuil' }`), qui le lit entre deux tranches, comme
+  l'arrêt. Au CLI, `apparierNode` le monte après chaque bloc reçu par sa
+  sélection (`runSearchToCompletion(params, { noter, noteDeLObjectif: true })`).
+- **La borne.** `ValidationTypee.bornesDeNote` rend deux parts telles que
+  `note ≤ a[demi-build A] + b[demi-build B]` pour tout build retenu.
+  Efficience : la somme des valeurs des runes de chaque moitié, sans perte.
+  Vitesse : la VIT des runes de chaque moitié, plus, du côté A, la VIT de
+  base, les apports fixes et chaque set de VIT compté à son plus grand
+  nombre d'activations en six runes. PV effectifs et Dégâts réels n'ont pas
+  de borne en deux parts : l'appariement n'y saute rien, comme sous la
+  validation de référence.
+- **Le saut.** Pour une ligne, `seuilDeLigne(seuil, a)` est la part `b` sous
+  laquelle aucune paire ne dépasse le seuil ; la part de chaque demi-build B
+  se traite comme une stat contrainte de plus, au seul minimum
+  ([noyau-appariement.md § Le seuil de la sélection](noyau-appariement.md#le-seuil-de-la-sélection-une-clé-de-plus)).
+  Une marge relative de 10⁻⁹ couvre l'arrondi des sommes : une paire sautée
+  a une note strictement sous le seuil.
+- **Pourquoi le résultat ne change pas.** Le seuil est une note que
+  `plafond` builds déjà reçus égalent ou dépassent. Une paire sautée, de
+  note strictement inférieure, n'est donc jamais parmi les `plafond`
+  premiers par (note décroissante, ordre d'arrivée), quel que soit le
+  moment où le seuil atteint l'appariement ; et les builds transmis gardent
+  leur ordre. Le seuil ne fait que monter : un seuil reçu en retard fait
+  seulement sauter moins.
+- **Ce qui change.** `trouves` (`depassement`, `arretMemoire`,
+  `TimedSearchResult.trouves`) compte les builds transmis au consommateur,
+  pas ceux qu'une recherche sans seuil aurait validés : l'écran n'annonce
+  pas de nombre de builds trouvés à côté du plafond. Les paires visitées,
+  les compteurs du noyau et le quasi-succès, qui ne voit plus les paires
+  sautées, dépendent du moment où le seuil arrive ; les paires traitées
+  (`explored`), non.
+- **Sans dépassement, aucun coût.** Les colonnes de saut de la note
+  (`NotesDeSaut`) se construisent dans chaque Worker à son premier seuil
+  reçu : une recherche qui ne dépasse pas le plafond ne les paie pas.
+
+Vérifié par `tests/seuil-de-note.test.ts` : la ligne sous seuil contre les
+survivants filtrés par la note, la borne contre la note de chaque build
+collecté, et les builds gardés sous seuil contre ceux de la recherche
+entière, en séquentiel, en morceaux et par de vrais fils.
+
+**Mesuré** sur un vrai compte (2026-12-19, CLI, deux Workers d'appariement,
+objectif Efficience, VIT ≥ 300). Au préréglage Bas, plafond de 100 000 :
+sans le seuil, l'appariement valide 259,5 millions de builds en 436 s ; avec
+lui, il en transmet 0,44 million en 2,8 s, pour les mêmes 100 000 builds
+gardés. Au préréglage Extrême, plafond d'un million : sans le seuil, le
+filet de dix minutes coupe la recherche à 2,5 % de ses 23,5 milliards de
+paires ; avec lui, elle s'épuise en 18 s, 4,4 millions de builds transmis.
+Ce qui reste du temps est celui de la sélection elle-même (noter chaque
+build reçu, réduire) :
+[pistes-optimizer-vitesse.md § Sélection des meilleurs : noter et réduire à moindre coût](../../../05-feuille-de-route/pistes-optimizer-vitesse.md#sélection-des-meilleurs--noter-et-réduire-à-moindre-coût).

@@ -35,7 +35,10 @@ export async function lancerAppariement(
     const parallele = await apparierRapideEnParallele({ ...options, collecte, surProgression: publier });
     return { resultat: enResultatDeRecherche(parallele), parallele };
   }
-  const source = apparierRapide(options.prepared, options.bucketsA, options.bucketsB, { collecte, ...(options.espace ? { espace: options.espace } : {}) });
+  const source = apparierRapide(options.prepared, options.bucketsA, options.bucketsB, {
+    collecte, ...(options.espace ? { espace: options.espace } : {}),
+    ...(options.seuil && options.params.auDelaDuPlafond ? { seuil: { source: options.seuil, objectif: options.params.objective ?? 'efficience' } } : {}),
+  });
   const observer = function* () {
     let step = source.next();
     while (!step.done) {

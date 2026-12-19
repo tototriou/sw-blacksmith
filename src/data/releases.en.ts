@@ -14,6 +14,7 @@ export const RELEASES_EN: Release[] = [
     title: 'The Android app is easy to find on your phone',
     changes: [
       { kind: 'fix', scope: 'Home', text: 'On a phone, “Android app” leads to the APK download.' },
+      { kind: 'fix', scope: 'Optimizer', text: 'Past the build cap, a search by Efficiency or Speed finishes much faster, keeping the same builds.' },
     ],
   },
   {

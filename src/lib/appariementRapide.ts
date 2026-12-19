@@ -20,6 +20,12 @@
 // Les bornes écrites, leurs préconditions et l'ordre de visite :
 // docs/03-developpeur/optimizer/moteur/noyau-appariement.md.
 //
+// Au-delà du plafond, une clé de plus : la part de note de chaque comboB,
+// comparée au seuil de la sélection des meilleurs (`SeuilDeNote`). Une paire
+// dont la note ne peut pas dépasser ce seuil est sautée comme une paire qui
+// échoue à `quickOk` : elle ne serait pas gardée (§ Sauts sous le seuil de la
+// sélection, plus bas ; src/lib/seuilDeNote.ts).
+//
 // ⚠️ **Ce qui suit `quickOk`** : `Collecteur.valider` est une copie conforme
 // de `pairBuckets` (runeBuildOptim.ts, de `const runes` à `candidates.push`),
 // avec les deux fonctions privées dont il dépend (`totalCondition`,
@@ -39,11 +45,13 @@ import { OptimMetric } from './runeOptim';
 import { LimitesEcarts, ValidationTypee } from './validationRapide';
 import { SortieCandidats, ColonnesCandidats, LIGNES_PAR_BLOC, ajouterObjetCandidat, extraireBlocs } from './candidatsCompacts';
 import { Compartiment, VueCombo, idCombo, lireCombo, nouvelleVueCombo, objetsDesCompartiments } from './demiBuildsTypes';
+import { SeuilDeNote, seuilDeLigne } from './seuilDeNote';
 import {
   BuildCandidate,
   BuildRequirement,
   CHECKPOINT_EVERY,
   NearMiss,
+  Objective,
   PairingProgress,
   PreparedSearch,
   SearchParams,
@@ -579,9 +587,11 @@ export interface CompteursNoyau {
   /** Blocs de l'ordre trié écartés pendant une dichotomie. */
   blocsTriesSautes: number;
   gardeRejets: number;
+  /** Lignes dont aucune paire ne peut dépasser le seuil de la sélection (au-delà du plafond). */
+  lignesSousSeuil: number;
 }
 
-export const compteursVides = (): CompteursNoyau => ({ lignesSautees: 0, lignesDichotomie: 0, lignesLineaires: 0, blocsSautes: 0, blocsTriesSautes: 0, gardeRejets: 0 });
+export const compteursVides = (): CompteursNoyau => ({ lignesSautees: 0, lignesDichotomie: 0, lignesLineaires: 0, blocsSautes: 0, blocsTriesSautes: 0, gardeRejets: 0, lignesSousSeuil: 0 });
 
 /**
  * Les comboB du compartiment B `ib` qui franchissent les seuils de la ligne,
@@ -712,6 +722,341 @@ export function survivantsLigne(
     }
     const fin = Math.min(n, (blk + 1) * TAILLE_BLOC);
     for (let j = blk * TAILLE_BLOC; j < fin; j++) {
+      const base = (off + j) * m;
+      let passe = true;
+      for (let o = 0; o < m; o++) {
+        const kk = ordre[o];
+        const w = W[base + kk];
+        if (w <= L[kk] || w > H[kk]) {
+          passe = false;
+          break;
+        }
+      }
+      if (passe) sortie[c++] = j;
+    }
+  }
+  return c;
+}
+
+/* --------------------------------------------------------------------------
+ * Sauts sous le seuil de la sélection (au-delà du plafond)
+ * ----------------------------------------------------------------------- */
+
+/**
+ * Ce qui permet de sauter les paires dont la note ne peut pas dépasser le
+ * seuil de la sélection des meilleurs (seuilDeNote.ts) : une borne de la
+ * note en deux parts, `note(ga, gb) ≤ a[ga] + b[gb]`
+ * (`ValidationTypee.bornesDeNote`), et, pour B, les mêmes colonnes de saut
+ * que pour une stat contrainte. Construit par chaque Worker à son premier
+ * seuil reçu : une recherche qui ne dépasse pas le plafond ne le paie pas.
+ */
+export interface NotesDeSaut {
+  a: Float64Array;
+  /** Par demi-build B, arrondie vers le haut en simple précision (la borne reste une borne). */
+  b: Float32Array;
+  /** Par compartiment B : la plus grande part `b` (`−Infinity` s'il est vide). */
+  maxB: Float32Array;
+  /** Par compartiment `i`, au segment `debut[i]` : `b` trié croissant (`tri`) et indices locaux d'origine (`perm`). */
+  tri: Float32Array;
+  perm: Int32Array;
+  /** `blocMax[debutBlocs[i] + bloc]` : le plus grand `b` du bloc, dans l'ordre d'origine. */
+  blocMax: Float32Array;
+  /** `triBlocMax[m·debutBlocsTri[i] + s·nb + bloc]` : le plus grand `b` du bloc de l'ordre trié de la stat `s`. */
+  triBlocMax: Float32Array;
+  /** `noteBlocMin`/`noteBlocMax[(debutBlocsTri[i] + bloc)·m + k]` : bornes de `W_k` sur le bloc de l'ordre trié de la note. */
+  noteBlocMin: Int32Array;
+  noteBlocMax: Int32Array;
+}
+
+const vue32 = new Float32Array(1);
+const bits32 = new Uint32Array(vue32.buffer);
+
+/** Le plus petit flottant simple précision qui vaut au moins `x` (fini). */
+function arrondiSup32(x: number): number {
+  vue32[0] = x;
+  if (vue32[0] >= x) return vue32[0];
+  // L'arrondi au plus proche est tombé dessous : le flottant suivant.
+  if (vue32[0] > 0) bits32[0]++;
+  else if (vue32[0] < 0) bits32[0]--;
+  else bits32[0] = 1;
+  return vue32[0];
+}
+
+/** Au-delà, la part d'une note ne s'arrondit plus proprement en simple précision. */
+const BORNE_NOTE = 1e30;
+
+/**
+ * L'ordre croissant de `valeurs[debut .. debut + n)`, en indices locaux
+ * écrits dans `perm` au même segment : tri par base sur les bits des
+ * flottants (quatre passes d'un octet), stable.
+ */
+function trierParNote(valeurs: Float32Array, debut: number, n: number, perm: Int32Array, cles: Uint32Array, tampon: Int32Array, comptes: Int32Array): void {
+  const bits = new Uint32Array(valeurs.buffer, valeurs.byteOffset, valeurs.length);
+  for (let j = 0; j < n; j++) {
+    // Négatif : tous les bits inversés ; positif : le bit de signe posé. L'ordre des entiers non signés est alors celui des flottants.
+    const v = bits[debut + j];
+    cles[j] = (v & 0x80000000 ? ~v : v | 0x80000000) >>> 0;
+    perm[debut + j] = j;
+  }
+  let source: Int32Array = perm.subarray(debut, debut + n);
+  let cible: Int32Array = tampon.subarray(0, n);
+  for (let decalage = 0; decalage < 32; decalage += 8) {
+    comptes.fill(0);
+    for (let p = 0; p < n; p++) comptes[((cles[source[p]] >>> decalage) & 0xff) + 1]++;
+    for (let v = 0; v < 256; v++) comptes[v + 1] += comptes[v];
+    for (let p = 0; p < n; p++) {
+      const j = source[p];
+      cible[comptes[(cles[j] >>> decalage) & 0xff]++] = j;
+    }
+    const t = source; source = cible; cible = t;
+  }
+  // Quatre passes : le résultat est revenu dans `perm`.
+}
+
+/**
+ * Les colonnes de saut de la note pour les compartiments `ct`, ou `null` si
+ * une part n'est pas un nombre fini borné (aucun saut alors : la recherche
+ * continue comme sans seuil).
+ */
+export function construireNotesDeSaut(ct: CompartimentsTypes, a: Float64Array, parts: Float64Array): NotesDeSaut | null {
+  const { m, B } = ct;
+  const nC = B.debut.length - 1;
+  const nB = B.debut[nC];
+  if (parts.length !== nB || a.length !== ct.A.debut[ct.A.debut.length - 1]) throw new Error('Bornes de note : longueurs incohérentes avec les compartiments');
+  for (let g = 0; g < a.length; g++) if (!(Math.abs(a[g]) <= BORNE_NOTE)) return null;
+  const b = new Float32Array(nB);
+  for (let g = 0; g < nB; g++) {
+    if (!(Math.abs(parts[g]) <= BORNE_NOTE)) return null;
+    b[g] = arrondiSup32(parts[g]);
+  }
+  const maxB = new Float32Array(nC).fill(-Infinity);
+  const tri = new Float32Array(nB);
+  const perm = new Int32Array(nB);
+  const blocMax = new Float32Array(B.debutBlocs[nC]);
+  const nBlocsTri = B.debutBlocsTri[nC];
+  const triBlocMax = new Float32Array(m * nBlocsTri);
+  const noteBlocMin = new Int32Array(m * nBlocsTri);
+  const noteBlocMax = new Int32Array(m * nBlocsTri);
+  let plusGrand = 0;
+  for (let i = 0; i < nC; i++) plusGrand = Math.max(plusGrand, B.debut[i + 1] - B.debut[i]);
+  const cles = new Uint32Array(plusGrand);
+  const tampon = new Int32Array(plusGrand);
+  const comptes = new Int32Array(257);
+  for (let i = 0; i < nC; i++) {
+    const off = B.debut[i];
+    const n = B.debut[i + 1] - off;
+    if (n === 0) continue;
+    trierParNote(b, off, n, perm, cles, tampon, comptes);
+    for (let p = 0; p < n; p++) tri[off + p] = b[off + perm[off + p]];
+    maxB[i] = tri[off + n - 1];
+    for (let blk = 0; blk * TAILLE_BLOC < n; blk++) {
+      let hi = -Infinity;
+      const fin = Math.min(n, (blk + 1) * TAILLE_BLOC);
+      for (let j = blk * TAILLE_BLOC; j < fin; j++) if (b[off + j] > hi) hi = b[off + j];
+      blocMax[B.debutBlocs[i] + blk] = hi;
+    }
+    const nbTri = B.debutBlocsTri[i + 1] - B.debutBlocsTri[i];
+    for (let blk = 0; blk < nbTri; blk++) {
+      const fin = Math.min(n, (blk + 1) * TAILLE_BLOC_TRI);
+      // Le plus grand `b` de chaque bloc de l'ordre trié de chaque stat.
+      for (let s = 0; s < m; s++) {
+        const seg = m * off + s * n;
+        let hi = -Infinity;
+        for (let p = blk * TAILLE_BLOC_TRI; p < fin; p++) {
+          const v = b[off + B.perm[seg + p]];
+          if (v > hi) hi = v;
+        }
+        triBlocMax[m * B.debutBlocsTri[i] + s * nbTri + blk] = hi;
+      }
+      // Les bornes de chaque stat sur ce bloc de l'ordre trié de la note.
+      const bm = (B.debutBlocsTri[i] + blk) * m;
+      for (let k = 0; k < m; k++) {
+        let lo = Infinity;
+        let hi = -Infinity;
+        for (let p = blk * TAILLE_BLOC_TRI; p < fin; p++) {
+          const w = B.W[(off + perm[off + p]) * m + k];
+          if (w < lo) lo = w;
+          if (w > hi) hi = w;
+        }
+        noteBlocMin[bm + k] = lo;
+        noteBlocMax[bm + k] = hi;
+      }
+    }
+  }
+  return { a, b, maxB, tri, perm, blocMax, triBlocMax, noteBlocMin, noteBlocMax };
+}
+
+/** Nombre d'éléments `≤ x` dans `tri[seg .. seg + n)`, trié croissant. */
+function rangSupNote(tri: Float32Array, seg: number, n: number, x: number): number {
+  let lo = 0;
+  let hi = n;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (tri[seg + mid] <= x) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/**
+ * `survivantsLigne`, la note en plus : les comboB du compartiment `ib` qui
+ * franchissent les seuils de la ligne ET dont la part de note dépasse `Ln`
+ * (`seuilDeLigne`), par indice local croissant. Toute paire absente de
+ * `sortie` échoue à `quickOk`, ou sa note ne peut pas dépasser le seuil de
+ * la sélection.
+ *
+ * La note se traite comme une stat de plus, au seul minimum `Ln` : elle
+ * entre dans le choix de la plus sélective, et chaque chemin (ligne sautée,
+ * dichotomie par blocs, balayage par blocs) la teste avec les autres.
+ */
+export function survivantsLigneSousSeuil(
+  ct: CompartimentsTypes,
+  notes: NotesDeSaut,
+  ib: number,
+  L: Float64Array,
+  H: Float64Array,
+  Ln: number,
+  sortie: Int32Array,
+  comptes: Int32Array,
+  ordre: Int32Array,
+  compteurs: CompteursNoyau,
+  forcer?: 'dichotomie' | 'lineaire'
+): number {
+  const { m, B } = ct;
+  const off = B.debut[ib];
+  const n = B.debut[ib + 1] - off;
+  const W = B.W;
+  // La note d'abord : une comparaison suffit à sauter la ligne.
+  if (!(notes.maxB[ib] > Ln)) {
+    compteurs.lignesSousSeuil++;
+    return 0;
+  }
+  const debutNote = rangSupNote(notes.tri, off, n, Ln);
+  // −1 : la note ; sinon l'indice de la stat la plus sélective.
+  let meilleure = -1;
+  let meilleurCompte = n - debutNote;
+  let meilleurDebut = debutNote;
+  for (let kk = 0; kk < m; kk++) {
+    const seg = m * off + kk * n;
+    const bas = L[kk] === -Infinity ? 0 : rangSup(B.tri, seg, n, L[kk]);
+    const haut = H[kk] === Infinity ? n : rangSup(B.tri, seg, n, H[kk]);
+    const compte = haut > bas ? haut - bas : 0;
+    if (compte === 0) {
+      compteurs.lignesSautees++;
+      return 0;
+    }
+    comptes[kk] = compte;
+    if (compte < meilleurCompte) {
+      meilleurCompte = compte;
+      meilleure = kk;
+      meilleurDebut = bas;
+    }
+  }
+  // Les stats par compte croissant, comme dans `survivantsLigne` : si une stat
+  // est la plus sélective, c'est `ordre[0]`.
+  for (let i = 0; i < m; i++) {
+    const ci = comptes[i];
+    let p = i;
+    while (p > 0 && comptes[ordre[p - 1]] > ci) {
+      ordre[p] = ordre[p - 1];
+      p--;
+    }
+    ordre[p] = i;
+  }
+  const b = notes.b;
+  let c = 0;
+  if (forcer === 'dichotomie' || (forcer !== 'lineaire' && meilleurCompte * FACTEUR_DICHOTOMIE <= n)) {
+    compteurs.lignesDichotomie++;
+    if (meilleure < 0) {
+      // La note est la plus sélective : la fin de son ordre trié, par blocs,
+      // chaque comboB testé sur toutes les stats.
+      const blocs0 = B.debutBlocsTri[ib];
+      for (let blk = (debutNote / TAILLE_BLOC_TRI) | 0; blk * TAILLE_BLOC_TRI < n; blk++) {
+        const bm = (blocs0 + blk) * m;
+        let sauter = false;
+        for (let o = 0; o < m; o++) {
+          const kk = ordre[o];
+          if (notes.noteBlocMax[bm + kk] <= L[kk] || notes.noteBlocMin[bm + kk] > H[kk]) {
+            sauter = true;
+            break;
+          }
+        }
+        if (sauter) {
+          compteurs.blocsTriesSautes++;
+          continue;
+        }
+        const fin = Math.min(n, (blk + 1) * TAILLE_BLOC_TRI);
+        for (let p = Math.max(debutNote, blk * TAILLE_BLOC_TRI); p < fin; p++) {
+          const j = notes.perm[off + p];
+          const base = (off + j) * m;
+          let passe = true;
+          for (let o = 0; o < m; o++) {
+            const kk = ordre[o];
+            const w = W[base + kk];
+            if (w <= L[kk] || w > H[kk]) {
+              passe = false;
+              break;
+            }
+          }
+          if (passe) sortie[c++] = j;
+        }
+      }
+    } else {
+      // Une stat est la plus sélective : sa dichotomie, la note testée en plus.
+      const seg = m * off + meilleure * n;
+      const nbTri = B.debutBlocsTri[ib + 1] - B.debutBlocsTri[ib];
+      const segTri = m * B.debutBlocsTri[ib] + meilleure * nbTri;
+      const p0 = meilleurDebut;
+      const p1 = meilleurDebut + meilleurCompte;
+      for (let blk = (p0 / TAILLE_BLOC_TRI) | 0; blk * TAILLE_BLOC_TRI < p1; blk++) {
+        const bm = (segTri + blk) * m;
+        let sauter = !(notes.triBlocMax[segTri + blk] > Ln);
+        for (let o = 1; o < m && !sauter; o++) {
+          const kk = ordre[o];
+          if (B.triBlocMax[bm + kk] <= L[kk] || B.triBlocMin[bm + kk] > H[kk]) sauter = true;
+        }
+        if (sauter) {
+          compteurs.blocsTriesSautes++;
+          continue;
+        }
+        const fin = Math.min(p1, (blk + 1) * TAILLE_BLOC_TRI);
+        for (let p = Math.max(p0, blk * TAILLE_BLOC_TRI); p < fin; p++) {
+          const j = B.perm[seg + p];
+          if (!(b[off + j] > Ln)) continue;
+          const base = (off + j) * m;
+          let passe = true;
+          for (let o = 1; o < m; o++) {
+            const kk = ordre[o];
+            const w = W[base + kk];
+            if (w <= L[kk] || w > H[kk]) {
+              passe = false;
+              break;
+            }
+          }
+          if (passe) sortie[c++] = j;
+        }
+      }
+    }
+    if (c > 1) sortie.subarray(0, c).sort();
+    return c;
+  }
+  // Balayage dans l'ordre d'origine, par blocs.
+  compteurs.lignesLineaires++;
+  const blocs0 = B.debutBlocs[ib];
+  for (let blk = 0; blk * TAILLE_BLOC < n; blk++) {
+    const bm = (blocs0 + blk) * m;
+    let sauter = !(notes.blocMax[blocs0 + blk] > Ln);
+    for (let o = 0; o < m && !sauter; o++) {
+      const kk = ordre[o];
+      if (B.blocMax[bm + kk] <= L[kk] || B.blocMin[bm + kk] > H[kk]) sauter = true;
+    }
+    if (sauter) {
+      compteurs.blocsSautes++;
+      continue;
+    }
+    const fin = Math.min(n, (blk + 1) * TAILLE_BLOC);
+    for (let j = blk * TAILLE_BLOC; j < fin; j++) {
+      if (!(b[off + j] > Ln)) continue;
       const base = (off + j) * m;
       let passe = true;
       for (let o = 0; o < m; o++) {
@@ -1015,6 +1360,13 @@ export interface OptionsAppariementRapide<C extends SortieCandidats = BuildCandi
   observateur?: { visite(iA: number, a: number, iB: number, b: number): void };
   /** Le contrat et l'encodage déjà calculés par l'appelant pour choisir le régime (`analyserEspace`) ; absent, ils se calculent ici. */
   espace?: EspaceAppariement;
+  /**
+   * Au-delà du plafond : le seuil de la sélection des meilleurs, que le
+   * consommateur du flux monte entre deux points de passage, et l'objectif
+   * lancé, dont la note le fixe. Les paires dont la note ne peut pas le
+   * dépasser sont sautées (seuilDeNote.ts).
+   */
+  seuil?: { source: SeuilDeNote; objectif: Objective };
 }
 
 /** Hors contrat entier : mêmes expressions et points de passage que pairBuckets, sans saut ni HalfCombo. */
@@ -1134,6 +1486,8 @@ export function* apparierRapide<C extends SortieCandidats = BuildCandidate[]>(
   let prochainPoint = CHECKPOINT_EVERY;
   let truncated = false;
   const vueA = nouvelleVueCombo();
+  const seuil = options.seuil?.source;
+  const contexteDuSeuil: Parameters<typeof notesDuSeuil>[0] = { ct, validation, objectifDuSeuil: options.seuil?.objectif ?? null };
 
   outer: for (const [iA, iB] of ordreDesCompartiments(bucketsA, bucketsB)) {
     const bA = bucketsA[iA];
@@ -1146,8 +1500,22 @@ export function* apparierRapide<C extends SortieCandidats = BuildCandidate[]>(
       if (!comboAOuvert(prepared, comboA, bB)) continue;
       const debutLigne = traitees;
       const ga = ct.A.debut[iA] + a;
-      seuilsLigne(c, ct.A, ga, L, H);
-      const nSurv = survivantsLigne(ct, iB, L, H, sortie, comptes, ordre, compteurs, options.forcerChemin);
+      // Le seuil se relit à chaque ligne : le consommateur le monte entre deux points de passage.
+      const notes = seuil && seuil.valeur > -Infinity ? notesDuSeuil(contexteDuSeuil) : null;
+      let nSurv: number;
+      if (notes) {
+        const Ln = seuilDeLigne(seuil!.valeur, notes.a[ga]);
+        if (notes.maxB[iB] > Ln) {
+          seuilsLigne(c, ct.A, ga, L, H);
+          nSurv = survivantsLigneSousSeuil(ct, notes, iB, L, H, Ln, sortie, comptes, ordre, compteurs, options.forcerChemin);
+        } else {
+          compteurs.lignesSousSeuil++;
+          nSurv = 0;
+        }
+      } else {
+        seuilsLigne(c, ct.A, ga, L, H);
+        nSurv = survivantsLigne(ct, iB, L, H, sortie, comptes, ordre, compteurs, options.forcerChemin);
+      }
       for (let s = 0; s < nSurv; s++) {
         const j = sortie[s];
         const g = debutLigne + j + 1;
@@ -1279,6 +1647,28 @@ export interface ContexteTravailleur {
   comptes: Int32Array;
   ordre: Int32Array;
   validation: ValidationTypee | null;
+  /** L'objectif lancé d'une recherche au-delà du plafond, la seule où un seuil s'applique ; `null` sinon. */
+  objectifDuSeuil: Objective | null;
+  /**
+   * Le seuil de la sélection des meilleurs (seuilDeNote.ts), `−Infinity` tant
+   * qu'aucun n'est arrivé : `servirAppariement` le monte entre deux tranches,
+   * chaque ligne le relit.
+   */
+  seuil: number;
+  /** Les colonnes de saut de la note : construites au premier seuil (`notesDuSeuil`), `null` sans borne. */
+  notes?: NotesDeSaut | null;
+}
+
+/**
+ * Les colonnes de saut de la note, construites au premier appel ; `null` hors
+ * d'une recherche au-delà du plafond, sans validation typée, ou pour un
+ * objectif sans borne (`ValidationTypee.bornesDeNote`) : la recherche
+ * continue alors sans saut, comme sans seuil.
+ */
+export function notesDuSeuil(ctx: Pick<ContexteTravailleur, 'ct' | 'validation' | 'objectifDuSeuil' | 'notes'>): NotesDeSaut | null {
+  if (ctx.notes !== undefined) return ctx.notes;
+  const bornes = ctx.objectifDuSeuil ? ctx.validation?.bornesDeNote(ctx.objectifDuSeuil) ?? null : null;
+  return ctx.notes = bornes ? construireNotesDeSaut(ctx.ct, bornes.a, bornes.b) : null;
 }
 
 export function initialiserTravailleur(init: InitTravailleur): ContexteTravailleur {
@@ -1303,7 +1693,10 @@ export function initialiserTravailleur(init: InitTravailleur): ContexteTravaille
     return r;
   });
   const { validation } = validationDe(prepared, runesDe(ct.A.ids), runesDe(ct.B.ids), init.forcerValidation);
-  return { prepared, ct, c, runeParId, L: new Float64Array(c.m), H: new Float64Array(c.m), sortie: new Int32Array(maxB), comptes: new Int32Array(c.m), ordre: new Int32Array(c.m), validation };
+  return {
+    prepared, ct, c, runeParId, L: new Float64Array(c.m), H: new Float64Array(c.m), sortie: new Int32Array(maxB), comptes: new Int32Array(c.m), ordre: new Int32Array(c.m), validation,
+    objectifDuSeuil: init.params.auDelaDuPlafond ? init.params.objective ?? 'efficience' : null, seuil: -Infinity,
+  };
 }
 
 /** Un morceau d'un bloc, sans arrêt manuel possible : le générateur drainé. */
@@ -1392,8 +1785,22 @@ export function* parcourirMorceau<C extends SortieCandidats = BuildCandidate[]>(
       }
       const debutLigne = pos;
       const ga = ct.A.debut[iA] + a;
-      seuilsLigne(c, ct.A, ga, L, H);
-      const nSurv = survivantsLigne(ct, iB, L, H, sortie, comptes, ordre, compteurs);
+      // Le seuil se relit à chaque ligne : il monte pendant le morceau.
+      const notes = ctx.seuil > -Infinity ? notesDuSeuil(ctx) : null;
+      let nSurv: number;
+      if (notes) {
+        const Ln = seuilDeLigne(ctx.seuil, notes.a[ga]);
+        if (notes.maxB[iB] > Ln) {
+          seuilsLigne(c, ct.A, ga, L, H);
+          nSurv = survivantsLigneSousSeuil(ct, notes, iB, L, H, Ln, sortie, comptes, ordre, compteurs);
+        } else {
+          compteurs.lignesSousSeuil++;
+          nSurv = 0;
+        }
+      } else {
+        seuilsLigne(c, ct.A, ga, L, H);
+        nSurv = survivantsLigne(ct, iB, L, H, sortie, comptes, ordre, compteurs);
+      }
       for (let k = 0; k < nSurv; k++) {
         const j = sortie[k];
         const g = debutLigne + j + 1;

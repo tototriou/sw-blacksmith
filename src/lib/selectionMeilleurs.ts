@@ -72,6 +72,13 @@ export class SelectionDesMeilleurs {
   get trouves(): number { return this.recus; }
   /** Change à chaque réduction qui retire des lignes : leurs ordinaux ne désignent plus les mêmes builds. */
   get generation(): number { return this.reductions; }
+  /**
+   * La note que doit dépasser strictement une ligne reçue ensuite pour entrer
+   * (`−Infinity` avant la première réduction). Elle ne fait que monter : la
+   * recherche peut s'en servir pour ne plus produire ce qui serait écarté ici
+   * (seuilDeNote.ts).
+   */
+  get seuilDEntree(): number { return this.seuilActif ? this.seuil : -Infinity; }
   /** Les lignes gardées, dans l'ordre d'arrivée : la source du magasin, à lire sans les modifier. */
   get blocsRecus(): readonly BlocCandidats[] { return this.blocs; }
 

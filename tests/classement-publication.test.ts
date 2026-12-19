@@ -1,7 +1,8 @@
-import { CorpsClassement, TAILLE_PAGE_CLASSEMENT, type InstantaneClassement, type PublicationClassement, type VueClassement } from '../src/lib/classementCompact';
+import { CorpsClassement, TAILLE_PAGE_CLASSEMENT, noteDuLancement, type InstantaneClassement, type PublicationClassement, type VueClassement } from '../src/lib/classementCompact';
 import { CorpsResolution, type MessageVersResolution, type ReponseResolution } from '../src/workers/resolutionBody';
 import type { ReponseClassement } from '../src/workers/classementDistant';
-import { ajouterObjetCandidat, creerColonnesCandidats, extraireBlocs } from '../src/lib/candidatsCompacts';
+import { ajouterObjetCandidat, creerColonnesCandidats, extraireBlocs, routerMessageDuClasseur } from '../src/lib/candidatsCompacts';
+import { SelectionDesMeilleurs } from '../src/lib/selectionMeilleurs';
 import type { BuildCandidate } from '../src/lib/runeBuildOptim';
 import { demandeClassementTest, fixtureClassementCombat } from './classement-fixture';
 import { fluxDeLignes } from './selection-meilleurs.test';
@@ -188,16 +189,29 @@ export async function testClassementSelectionVraiWorker() {
     const envoyer = (m: unknown) => soi.onmessage!({ data: m });
     resolveur.port2.onmessage = () => {};
     envoyer({ type: 'portResolution', port: resolveur.port1 });
-    const { photo, vue } = demandeClassementTest({}, false, false), id = ++generationDuClasseur, n = 3000, plafond = 200;
+    // Vitesse : la note varie d'un build à l'autre (la VIT de la fiche), le seuil de la sélection monte donc plusieurs fois.
+    const { photo, vue } = demandeClassementTest({ objective: 'vitesse' }, false, false), id = ++generationDuClasseur, n = 3000, plafond = 200;
     envoyer({ type: 'ouvrir', versionSchema: 1, idRecherche: id, idDemande: 1, contexte: structuredClone(photo), vue });
     envoyer({ type: 'portRecherche', idRecherche: id, port: flux.port1 });
     const blocs = fluxDeLignes(n, mulberry32(5), [500]);
+    // Ce que la recherche reçoit du classeur : un crédit par bloc, et le seuil de sa sélection à chaque montée.
+    const credits: unknown[] = [], seuils: number[] = [];
+    flux.port2.onmessage = (e) => routerMessageDuClasseur(e.data, { acquitter: () => credits.push(e.data), arreter: () => {}, relever: (seuil) => seuils.push(seuil) });
+    // La même sélection, hors du Worker : les seuils attendus, dans l'ordre.
+    const temoin = new SelectionDesMeilleurs(plafond, noteDuLancement(photo)), attendus: number[] = [];
+    for (const bloc of blocs) {
+      temoin.recevoir([structuredClone(bloc)]);
+      if (temoin.seuilDEntree > (attendus[attendus.length - 1] ?? -Infinity)) attendus.push(temoin.seuilDEntree);
+    }
     flux.port2.postMessage({ type: 'selection', idRecherche: id, plafond });
     blocs.forEach((bloc, sequence) => flux.port2.postMessage({ type: 'candidats', idRecherche: id, sequence, bloc }));
     flux.port2.postMessage({ type: 'sceller', idRecherche: id, nombre: n, derniereSequence: blocs.length - 1, bilan: BILAN });
     const publications = () => journalDuClasseur.flatMap(({ r }) => r.type === 'publication' ? [r.publication] : []);
     const scellee = await attendre(() => publications().find((p) => p.bilan !== null), 3000);
     egal([scellee?.depassement, scellee?.comptes.recus], [{ plafond, trouves: n }, plafond], `scellé : ${plafond} builds gardés sur ${n} trouvés, et le dépassement publié`);
+    await attendre(() => credits.length === blocs.length, 3000);
+    egal([credits.length, seuils], [blocs.length, attendus], 'vers la recherche : un crédit par bloc, et le seuil de la sélection à chacune de ses montées, sans compter pour un crédit');
+    ok(attendus.length >= 3 && attendus.every((s, i) => i === 0 || s > attendus[i - 1]), `le seuil de la sélection est monté ${attendus.length} fois pendant la collecte`);
     ok(!journalDuClasseur.some(({ r }) => r.type === 'erreur'), 'aucune erreur du classeur');
     envoyer({ type: 'liberer', versionSchema: 1, idRecherche: id, idDemande: 99 });
   } finally {

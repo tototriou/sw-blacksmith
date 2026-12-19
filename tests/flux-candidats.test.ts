@@ -1001,10 +1001,11 @@ export async function testFluxCandidatsLanceurCommun() {
   ok(/import\s*\{\s*runSearchToCompletion\s*\}\s*from\s*['"]\.\/lib\/runSearch['"]/.test(cliSource)
     && /const paramsRecherche = \{ \.\.\.params, auDelaDuPlafond: true \};/.test(cliSource)
     && /const noter = noteDuLancement\(/.test(cliSource)
-    && /result\s*=\s*recipe\.slotFilterPreset === 'exhaustif' \? await rechercheExhaustive\(\) : await runSearchToCompletion\(paramsRecherche, \{ noter \}\)/.test(cliSource)
+    // `noteDeLObjectif` : la note est celle de l'objectif lancé, le seuil de la sélection remonte à l'appariement.
+    && /result\s*=\s*recipe\.slotFilterPreset === 'exhaustif' \? await rechercheExhaustive\(\) : await runSearchToCompletion\(paramsRecherche, \{ noter, noteDeLObjectif: true \}\)/.test(cliSource)
     // Profondeur « Exhaustif » : chaque palier passe par le même lanceur, au-delà du plafond comme le reste.
-    && /async function rechercheExhaustive\(\)[\s\S]*?await runSearchToCompletion\(\{ \.\.\.paramsRecherche,[\s\S]*?\}, \{ noter \}\)/.test(cliSource),
-  'entrée CLI : recherche attendue par le cœur instrumenté ci-dessous, au-delà du plafond, palier par palier en « Exhaustif »');
+    && /async function rechercheExhaustive\(\)[\s\S]*?await runSearchToCompletion\(\{ \.\.\.paramsRecherche,[\s\S]*?\}, \{ noter, noteDeLObjectif: true \}\)/.test(cliSource),
+  'entrée CLI : recherche attendue par le cœur instrumenté ci-dessous, au-delà du plafond et sous le seuil de la sélection, palier par palier en « Exhaustif »');
   let appels = 0;
   const paquet = await build({ stdin: { contents: "export { runSearchToCompletion } from './scripts/lib/runSearch'; export { executerHarnais } from './scripts/lib/diagnosticHarness';",
       resolveDir: process.cwd(), loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', write: false, external: ['esbuild'], logLevel: 'error',

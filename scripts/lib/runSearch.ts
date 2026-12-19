@@ -17,6 +17,7 @@ import { construireMoitiesEnParallele, ensureBuildHalfBundle } from './buildHalv
 import { apparierNode, assurerBundleAppariementRapide } from './appariementRapideNode';
 import { MAX_COLLECTED } from '../../src/lib/runeBuildOptim';
 import { SelectionDesMeilleurs, type NoterSelection } from '../../src/lib/selectionMeilleurs';
+import { SeuilDeNote } from '../../src/lib/seuilDeNote';
 
 export interface TimedSearchResult extends SearchResult {
   /** Au-delà du plafond : tout ce que la recherche a trouvé, dont `candidates` garde les meilleurs. */
@@ -28,11 +29,17 @@ export interface TimedSearchResult extends SearchResult {
 }
 
 /**
- * `noter` : au-delà du plafond (`params.auDelaDuPlafond`), la note de
- * l'objectif lancé qui choisit les builds gardés (`noteDuLancement`, la même
- * que le classeur de l'écran). Obligatoire dans ce cas.
+ * `noter` : au-delà du plafond (`params.auDelaDuPlafond`), la note qui
+ * choisit les builds gardés. Obligatoire dans ce cas.
+ *
+ * `noteDeLObjectif` : `noter` est la note de l'objectif lancé
+ * (`noteDuLancement`, celle du classeur de l'écran). Le seuil de la sélection
+ * remonte alors à l'appariement, qui saute les paires qui ne peuvent pas le
+ * dépasser (seuilDeNote.ts) : mêmes builds gardés, et `trouves` ne compte
+ * plus que ce qui n'a pas été sauté. ⚠️ Jamais avec une autre note : la borne
+ * de l'appariement est celle de l'objectif.
  */
-export async function runSearchToCompletion(params: SearchParams, options: { noter?: NoterSelection } = {}): Promise<TimedSearchResult> {
+export async function runSearchToCompletion(params: SearchParams, options: { noter?: NoterSelection; noteDeLObjectif?: boolean } = {}): Promise<TimedSearchResult> {
   if (params.auDelaDuPlafond && !options.noter) throw new Error('Au-delà du plafond, le CLI doit savoir noter les builds pour garder les meilleurs');
   const [bundleMoities, cheminBundle] = await Promise.all([ensureBuildHalfBundle(), assurerBundleAppariementRapide()]);
   const t0 = performance.now();
@@ -54,7 +61,8 @@ export async function runSearchToCompletion(params: SearchParams, options: { not
   const selection = params.auDelaDuPlafond ? new SelectionDesMeilleurs(params.maxCollected ?? MAX_COLLECTED, options.noter!) : undefined;
   const { resultat: result } = await apparierNode({ params, prepared, bucketsA, bucketsB, totalPaires, espace,
     regime: regimeAppariement(totalPaires, espace.motifContrat),
-    travailleurs: nombreDeTravailleurs(availableParallelism(), null), startedAt: prepared.startedAt, cheminBundle, selection });
+    travailleurs: nombreDeTravailleurs(availableParallelism(), null), startedAt: prepared.startedAt, cheminBundle, selection,
+    ...(selection && options.noteDeLObjectif ? { seuil: new SeuilDeNote() } : {}) });
   const tEnd = performance.now();
 
   return {

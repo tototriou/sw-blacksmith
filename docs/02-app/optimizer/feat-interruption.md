@@ -43,13 +43,20 @@ l'épuisement, le filet de temps ou « Arrêter », et le classement ne garde
 que les meilleurs selon l'objectif lancé, autant que le plafond, notés comme
 l'ordre de base (paire d'artéfacts représentative, avant vérification). Dès
 que la recherche a trouvé plus que le plafond, et après elle, l'écran dit
-« Plafond dépassé : les N meilleurs builds selon l'objectif, gardés sur M
-trouvés. Un autre tri ou une borne ne voit que ceux-là. »
+« Plafond dépassé : seuls les N meilleurs builds selon l'objectif sont
+gardés. Un autre tri ou une borne ne voit que ceux-là. »
 (`AvisRechercheTronquee`, `data-plafond-depasse`), au-dessus de l'avis
 d'arrêt quand la recherche a aussi été arrêtée ou coupée par le temps.
 Après un arrêt sur la mémoire, seul l'avis de la mémoire s'affiche
 ([ADR](../../04-decisions/adr/plafond-de-builds.md),
 ../../03-developpeur/optimizer/moteur/pipeline.md § Au-delà du plafond, les meilleurs selon l'objectif).
+
+Avec l'objectif Efficience ou Vitesse, la recherche atteint son terme sans
+construire tous les builds : dès que le classement tient ses N meilleurs,
+elle saute ceux qui ne pourraient pas y entrer. Les builds gardés sont
+exactement ceux d'une recherche qui les construirait tous. L'avis ne dit
+pas combien de builds valides existent : la recherche ne les compte pas
+(../../03-developpeur/optimizer/moteur/pipeline.md § Le seuil de la sélection, renvoyé à l'appariement).
 
 Un quatrième arrêt est subi : la **mémoire**. Si l'appareil refuse une
 allocation pendant le classement des résultats, la recherche s'arrête si
