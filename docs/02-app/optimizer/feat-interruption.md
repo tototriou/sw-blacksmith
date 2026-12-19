@@ -51,11 +51,12 @@ Après un arrêt sur la mémoire, seul l'avis de la mémoire s'affiche
 ([ADR](../../04-decisions/adr/plafond-de-builds.md),
 ../../03-developpeur/optimizer/moteur/pipeline.md § Au-delà du plafond, les meilleurs selon l'objectif).
 
-Avec l'objectif Efficience, Vitesse ou PV effectifs, la recherche atteint
-son terme sans construire tous les builds : dès que le classement tient ses
-N meilleurs,
+La recherche atteint son terme sans construire tous les builds, quel que
+soit l'objectif : dès que le classement tient ses N meilleurs,
 elle saute ceux qui ne pourraient pas y entrer. Les builds gardés sont
-exactement ceux d'une recherche qui les construirait tous. L'avis ne dit
+exactement ceux d'une recherche qui les construirait tous. En Dégâts réels,
+un sort dont les dégâts peuvent baisser quand une stat monte (Ceres, Last
+Shot) fait exception : sa recherche construit tous les builds. L'avis ne dit
 pas combien de builds valides existent : la recherche ne les compte pas
 (../../03-developpeur/optimizer/moteur/pipeline.md § Le seuil de la sélection, renvoyé à l'appariement).
 

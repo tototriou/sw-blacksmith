@@ -993,9 +993,8 @@ d'autant plus vite que le plafond est largement dépassé.
   de chaque moitié, plus, du côté A, la VIT de base, les apports fixes et
   chaque set de VIT compté à son plus grand nombre d'activations
   (`activationsAuPlus` : celles que la recherche demande, plus ce que
-  tiennent les emplacements que les sets demandés laissent libres). Dégâts
-  réels n'a pas de borne : l'appariement n'y saute rien, comme sous la
-  validation de référence.
+  tiennent les emplacements que les sets demandés laissent libres). Sous la
+  validation de référence, aucune borne : l'appariement n'y saute rien.
 - **PV effectifs : un produit.** La note vaut
   `PV · (C + K · DEF) / 1000 · ténacité` (`pvEffectifs`, `facteurTenacite`),
   où PV et DEF sont les totaux de la fiche, leurs points d'aura, externes et
@@ -1018,15 +1017,46 @@ d'autant plus vite que le plafond est largement dépassé.
     aura externe, pourcentage de l'effet unique) ou une réduction des dégâts
     reçus qui peut atteindre 100 % retirent la borne : le produit de deux
     majorants ne majore que des facteurs positifs.
-- **Ce que la note lit hors de la recherche.** La note « PV effectifs » lit
-  le réglage de combat, l'élément et la relique de la fiche, que la
-  recherche ne reçoit pas : ils l'accompagnent dans
+- **Dégâts réels : une table.** La note est le calcul de dégâts du sort
+  lancé (`computeTotalDamage`), sans forme fermée. Elle se borne par ce
+  calcul lui-même, appelé sur des majorants de ce que la paire lui donne à
+  lire : `note ≤ D(x)` (`BornesDeNote.table`, `bornesDegatsReels`,
+  [noyau-appariement.md § Une borne par table](noyau-appariement.md#une-borne-par-table)).
+  - Les coordonnées : les huit totaux de stat de la fiche, majorés comme
+    ceux des PV effectifs ; le nombre d'activations de chaque set d'aura
+    propre ; et celui de chaque set à bonus de stat dont les activations
+    changent d'un build retenu à l'autre, que `D` ajoute au total de sa
+    stat. Un bonus de set compte ainsi par activation entière, jamais par
+    pièce : trois runes d'un set de quatre ne donnent rien. Un demi-build
+    compte ses runes du set, plus une pour un Intangible, divisées par les
+    pièces du set ; la table lit la partie entière de la somme des deux
+    moitiés, au plus `activationsAuPlus`.
+  - L'effet unique de la relique se calcule sur ces mêmes majorants
+    (`apportExclusive`, croissante en chaque total et en chaque aura propre) :
+    une stat que le sort ne lit pas, mais que l'effet unique compte, garde
+    ainsi sa coordonnée. Un pourcentage négatif retire la borne.
+  - La borne vaut parce que la note ne baisse jamais quand un total, un
+    nombre d'activations ou l'apport de la relique monte : la règle de jeu
+    R, étendue aux huit stats et aux auras propres
+    ([reliques.md § Dominance des reliques dans la résolution](reliques.md#dominance-des-reliques-dans-la-résolution)).
+    Un sort en exception à cette règle n'a pas de borne
+    (`NoteHorsRecherche.degats` vaut `null`), et la table se refuse d'elle-même
+    à la première baisse qu'elle voit sur sa grille : la recherche continue
+    alors sans saut.
+  - La table ne dit que ce qu'une paire peut valoir au plus. Le Worker
+    d'appariement calcule donc aussi la note même de chaque build qu'il
+    valide (`BornesDeNote.exacte`, la note de `noteDuLancement` au bit
+    près), et ne transmet pas celui qu'elle laisse sous le seuil.
+- **Ce que la note lit hors de la recherche.** Les notes « PV effectifs » et
+  « Dégâts réels » lisent le réglage de combat, l'élément et la relique de
+  la fiche, que la recherche ne reçoit pas ; « Dégâts réels » lit aussi le
+  contexte de dégâts du sort (`RealDamageContext`). Ils l'accompagnent dans
   `SearchParams.noteHorsRecherche`, produit par `noteHorsRechercheDe`
   (contexteResultat.ts) depuis la photo du lancement, celle qui note. Deux
   appelants le posent, le hook de l'écran à l'envoi de la demande (`lancer`,
   useBuildOptimSearch.ts, paliers d'« Exhaustif » compris) et le CLI. Absent
   (harnais, scripts de diagnostic), ou quand deux runes du pool portent le
-  même identifiant, « PV effectifs » n'a pas de borne.
+  même identifiant, ces deux objectifs n'ont pas de borne.
 - **Le saut.** Pour une ligne, `seuilDeLigne(seuil, a)` est la part `b` sous
   laquelle aucune paire ne dépasse le seuil ; la part de chaque demi-build B
   se traite comme une stat contrainte de plus, au seul minimum
@@ -1036,7 +1066,11 @@ d'autant plus vite que le plafond est largement dépassé.
   après une relaxation en somme, `x · y ≤ ((λ·x + y/λ) / 2)²`, comparée à
   `seuilDeSomme(seuil) = 2·√seuil` ; les survivants de la ligne repassent
   ensuite au produit lui-même (`survivantsAuDessusDuProduit`,
-  `seuilDeProduit`).
+  `seuilDeProduit`). Une table passe par la même clé sous une forme affine
+  de son logarithme, comparée à `seuilEnLog(seuil)` et refaite quand le
+  seuil sort de la plage où elle vaut ; les survivants de la ligne relisent
+  ensuite leur cellule (`survivantsAuDessusDeLaTable`), et un build validé
+  n'est collecté que si sa note même dépasse `seuilDeProduit(seuil)`.
 - **Pourquoi le résultat ne change pas.** Le seuil est une note que
   `plafond` builds déjà reçus égalent ou dépassent. Une paire sautée, de
   note strictement inférieure, n'est donc jamais parmi les `plafond`
@@ -1052,8 +1086,9 @@ d'autant plus vite que le plafond est largement dépassé.
   sautées, dépendent du moment où le seuil arrive ; les paires traitées
   (`explored`), non.
 - **Sans dépassement, aucun coût.** Les colonnes de saut de la note
-  (`NotesDeSaut`) se construisent dans chaque Worker à son premier seuil
-  reçu : une recherche qui ne dépasse pas le plafond ne les paie pas.
+  (`NotesDeSaut`) et la table de « Dégâts réels » se construisent dans
+  chaque Worker à son premier seuil reçu : une recherche qui ne dépasse pas
+  le plafond ne les paie pas.
 
 Vérifié par `tests/seuil-de-note.test.ts` : la ligne sous seuil contre les
 survivants filtrés par la note, la borne contre la note de chaque build
@@ -1061,7 +1096,11 @@ collecté, et les builds gardés sous seuil contre ceux de la recherche
 entière, en séquentiel, en morceaux et par de vrais fils. Pour PV effectifs,
 sur des espaces qui portent chaque terme de la note (bonus et auras de set,
 joker, artéfacts, effet unique de chaque groupe, relique cherchée), avec ce
-qui retire la borne et la demande que le hook de l'écran envoie.
+qui retire la borne et la demande que le hook de l'écran envoie. Pour
+Dégâts réels, par `tests/seuil-de-note-degats-reels.test.ts`, de la même
+façon, sur des sorts qui lisent chaque stat, des paliers et des sets
+demandés ; la croissance de la note en chaque stat et en chaque aura propre,
+sur tout le corpus des sorts, par `testMonotonieDegatsCorpus`.
 
 **Mesuré** sur un vrai compte (2026-12-19, CLI, deux Workers d'appariement,
 objectif Efficience, VIT ≥ 300). Au préréglage Bas, plafond de 100 000 :
@@ -1083,5 +1122,18 @@ de 100 000 : sans la borne, l'appariement valide 399,3 millions de builds en
 1 003 s ; avec elle, il en transmet 1,1 million en 4,5 s, pour les mêmes
 100 000 builds gardés. Au préréglage Extrême, plafond d'un million, les
 51 milliards de paires s'épuisent en 49 s, dont 46 s d'appariement, pour
-10 millions de builds transmis, que la sélection note un à un :
-[pistes-optimizer-vitesse.md § Une colonne de note pour PV effectifs](../../../05-feuille-de-route/pistes-optimizer-vitesse.md#une-colonne-de-note-pour-pv-effectifs).
+10 millions de builds transmis.
+
+En Dégâts réels, même compte et même condition, sur un sort dont les dégâts
+suivent l'ATQ et la VIT. Au préréglage Bas, plafond de 100 000 : sans la
+borne, l'appariement valide et note 349,5 millions de builds en 2 012 s ;
+avec elle, il en transmet 0,75 million en 6 s, pour les mêmes 100 000 builds
+gardés. Au préréglage Extrême, plafond d'un million, les 52,5 milliards de
+paires s'épuisent en 56 s, dont 52 s d'appariement, pour 6,6 millions de
+builds transmis ; sur un autre monstre et deux de ses sorts, 147 et
+35 milliards de paires s'épuisent en 86 et 96 s. Juste au-dessus d'un
+plafond de 3 000 builds (254 000 builds valides, 100 millions de paires), la
+recherche prend 1,8 s avec la borne, 2,6 s sans elle.
+
+Dans ces deux objectifs, la sélection note un à un les builds transmis :
+[pistes-optimizer-vitesse.md § Une colonne de note pour PV effectifs et Dégâts réels](../../../05-feuille-de-route/pistes-optimizer-vitesse.md#une-colonne-de-note-pour-pv-effectifs-et-dégâts-réels).

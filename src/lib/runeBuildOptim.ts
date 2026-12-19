@@ -310,8 +310,9 @@ export interface SearchParams {
   /**
    * Au-delà du plafond : ce que la note de l'objectif lancé lit hors de ces
    * paramètres (`NoteHorsRecherche`). L'appariement en tire la borne de la
-   * note « PV effectifs » (`ValidationTypee.bornesDeNote`), qui lui fait
-   * sauter les paires sous le seuil de la sélection.
+   * note « PV effectifs » et celle de « Dégâts réels »
+   * (`ValidationTypee.bornesDeNote`), qui lui font sauter les paires sous le
+   * seuil de la sélection.
    *
    * ⚠️ Posé seulement par `noteHorsRechercheDe` (contexteResultat.ts), sur le
    * contexte de résultat qui note la sélection : écrit à la main, il borne
@@ -378,11 +379,16 @@ export interface TraceurRequete {
  * relique de la fiche avec le contexte de son assiette (`exclusive`).
  * `relique` vaut `null` quand aucune relique ne note à ce stade (pas de
  * relique portée, ou relique cherchée : résolue après la recherche).
+ * `degats` : le contexte de « Dégâts réels » que cette note lit, quand elle
+ * se borne par ses stats ; `null` sans sort calculable, et pour un sort dont
+ * la note peut baisser quand une stat monte (`EXCEPTIONS_REGLE_R`,
+ * resolutionRapide.ts).
  */
 export interface NoteHorsRecherche {
   damageSetup: DamageSetup;
   exclusive: { setup: DamageSetup; element: ElementKey | null };
   relique: RelicDetail | null;
+  degats: RealDamageContext | null;
 }
 
 /**

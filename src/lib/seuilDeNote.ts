@@ -67,6 +67,15 @@ export function seuilDeSomme(seuil: number): number {
 }
 
 /**
+ * Le seuil d'une clé en logarithme : quand `ln(note) ≤ a + b`, une note qui
+ * dépasse `seuil` demande `a + b > ln(seuil)`. Un seuil nul ou négatif
+ * n'écarte rien (`−Infinity`).
+ */
+export function seuilEnLog(seuil: number): number {
+  return seuil > 0 ? Math.log(seuil) : -Infinity;
+}
+
+/**
  * Le plus grand produit `x·y` sous lequel une paire ne peut pas dépasser le
  * seuil quand `note ≤ x·y` : `x·y ≤ seuilDeProduit(seuil)` garantit
  * `note ≤ seuil`, arrondis compris (même marge que `seuilDeLigne`).

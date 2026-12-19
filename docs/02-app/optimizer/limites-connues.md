@@ -77,10 +77,11 @@ ici.
   tri, une borne posée après coup ou « Vérifier toutes les combinaisons
   trouvées » ne voient que ceux-là, et une recherche qui dépasse le plafond
   dure jusqu'à l'épuisement, le filet de temps ou « Arrêter » :
-  [ADR](../../04-decisions/adr/plafond-de-builds.md). Avec l'objectif
-  Efficience, Vitesse ou PV effectifs, la recherche saute les builds qui ne
-  peuvent pas entrer dans ces N meilleurs et atteint son terme bien plus
-  vite ; avec Dégâts réels, elle les construit tous
+  [ADR](../../04-decisions/adr/plafond-de-builds.md). La recherche saute
+  les builds qui ne peuvent pas entrer dans ces N meilleurs et atteint son
+  terme bien plus vite, quel que soit l'objectif. Seule exception : en
+  Dégâts réels, un sort dont les dégâts peuvent baisser quand une stat monte
+  (Ceres, Last Shot) les construit tous
   ([feat-interruption.md § Plafond dépassé](feat-interruption.md#plafond-dépassé)).
 - **La mémoire peut arrêter une recherche avant le plafond.** Au million,
   les résultats occupent environ 281 Mio (443 Mio avec « Vérifier toutes

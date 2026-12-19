@@ -193,6 +193,68 @@ Le noyau garde sa clé unique par demi-build en deux temps :
 Un facteur négatif ou non fini refuse les colonnes, comme une part non
 finie.
 
+### Une borne par table
+
+La note « Dégâts réels » n'a pas de forme fermée : c'est le calcul de dégâts
+du sort lancé. Elle se borne par ce calcul lui-même, `note ≤ D(x)`, où
+chaque coordonnée `x_d = cst_d + a_d[ga] + b_d[gb]` majore une grandeur que
+la note lit, et où `D` ne baisse jamais quand une coordonnée monte
+([pipeline.md § Le seuil de la sélection, renvoyé à l'appariement](pipeline.md#le-seuil-de-la-sélection-renvoyé-à-lappariement)).
+`D` coûte une note entière : elle se calcule une fois par Worker sur une
+grille (`TableDeMajorants`, src/lib/tableDeMajorants.ts), et une paire lit
+la valeur au point de grille qui domine ses coordonnées.
+
+- **La grille.** Chaque axe est sondé seul, du bas au haut de sa plage. Un
+  axe le long duquel `D` ne varie pas est tenu à son plus haut ; les autres
+  se partagent le budget de la table (`budgetDeTable` : 250 000 notes au
+  plus, deux par demi-build pour un petit espace), chacun selon sa part de
+  la variation de `ln D`. Un axe dont toute la variation tient dans le pas
+  commun est tenu lui aussi à son plus haut, le moins variable d'abord : la
+  table garde les axes qui séparent le plus. Un axe entier (un nombre
+  d'activations d'un set) a un point par valeur.
+- **Le contrôle.** La table ne suppose pas que `D` croît : elle le contrôle
+  le long de chaque axe, à la sonde puis sur la grille, et se refuse à la
+  première baisse. La recherche continue alors sans saut.
+- **La cellule d'une paire.** Les coordonnées de chaque demi-build sont
+  tenues en unités de grille, celles de B arrondies vers le haut en simple
+  précision. L'indice d'un axe continu est le point de grille au-dessus de
+  la somme, celui d'un axe entier la partie entière de la somme, plafonnée.
+- **Le coût.** Chaque Worker construit sa table à son premier seuil reçu, à
+  une note par cellule : environ une seconde pour 250 000 cellules. Le
+  budget suit la taille de l'espace pour qu'un petit espace ne paie pas
+  plus qu'il ne gagne, et s'arrête à 250 000 : une table plus fine écarte
+  plus de paires avant la note même du build, mais son coût se paie dans
+  chaque Worker quand son gain se partage entre eux
+  ([pistes-optimizer-vitesse.md § Une table de majorants pour tous les Workers](../../../05-feuille-de-route/pistes-optimizer-vitesse.md#une-table-de-majorants-pour-tous-les-workers)).
+
+Le noyau lit la table en quatre temps, du moins cher au plus cher :
+
+1. **Une clé de ligne en logarithme.** La clé du noyau est une somme : celle
+   de la table est affine en les coordonnées de grille, `a[ga] + b[gb]`
+   comparé à `seuilEnLog(seuil)` (`seuilDeLaCle`), et passe par les trois
+   sauts de la note. Elle est ancrée à un seuil et ne vaut que de ce seuil à
+   `PAS_DE_REANCRAGE` fois ce seuil (`cleARefaire`) : elle n'a à majorer
+   `ln(valeurs)` que sur les cellules au-dessus de son ancrage, et seulement
+   jusqu'au logarithme du haut de sa plage. Un palier de la note sous le
+   seuil ne la relâche donc pas. Dès que le seuil sort de la plage, la clé
+   se refait sur la même table (`notesDuSeuil`). Toute pente positive donne
+   une clé valable : plusieurs sont essayées (pentes locales à deux portées,
+   corde vers le haut de chaque axe, chaque axe seul, pentes de la clé
+   précédente), et celle qui laisse passer le moins de paires d'un
+   échantillon fixe est gardée (`TableDeMajorants.cle`).
+2. **La table, sur les survivants.** Chaque survivant de la ligne relit sa
+   cellule (`survivantsAuDessusDeLaTable`) et ne reste que si elle dépasse
+   `seuilDeProduit(seuil)` ; ceux qui restent gardent leur ordre.
+   `pairesSousTable` compte les paires que la clé laissait passer et que la
+   table écarte.
+3. **`quickOk` et la validation**, comme sans seuil.
+4. **La note même du build.** La validation typée tient les totaux et les
+   sets de la paire : elle calcule la note du build validé
+   (`NotesDeSaut.exacte`), la même que `noteDuLancement` au bit près, et le
+   collecteur ne garde pas un build dont elle ne dépasse pas
+   `seuilDeProduit(seuil)` (`Collecteur.ecarterSousLeSeuil`,
+   `buildsSousNote`).
+
 ## Ordre, garde et comptes
 
 La sortie de collecte est injectée : objets pour la référence et les outils,
@@ -370,6 +432,36 @@ plafond, en Efficience et en Vitesse :
   note ; les seuils de la somme et du produit et le filtre des survivants,
   sur des facteurs tirés ; chaque refus de la borne ; le champ
   `noteHorsRecherche` sur la demande que l'écran envoie.
+
+`tests/seuil-de-note-degats-reels.test.ts`, pour la
+[borne par table](#une-borne-par-table) :
+
+- `testTableDeMajorants` : la table sur des fonctions croissantes écrites
+  (produit de puissances, paliers, plateau, axes entiers), paire par paire :
+  la borne n'est jamais sous la fonction, la table tient dans son budget,
+  aucune clé n'écarte une paire dont la borne dépasse un seuil de sa plage,
+  ancrée à six seuils et sans ancrage ; les axes tenus à leur plus haut
+  (sans variation, puis les moins variables quand le budget manque) ; chaque
+  refus (baisse vue à la sonde ou sur la grille, valeur non finie) ; le
+  filtre des survivants d'une ligne contre la lecture de chaque cellule ;
+- `testSeuilDeNoteDegatsReels` : sur des espaces qui portent ce que la note
+  lit (sort selon l'ATQ, les PV, la DEF ou la VIT, paliers, critique selon
+  la VIT, bonus selon le taux critique, auras externes et propres,
+  artéfacts, effet unique d'une relique portée ou cherchée, sets demandés
+  une ou deux fois, avec ou sans emplacement libre) : pour chaque build
+  collecté, la borne n'est jamais sous sa note, il n'est sauté ni par la clé
+  ni par la table à aucun seuil de la plage de la clé que sa note atteint,
+  et la note que calcule l'appariement est celle de `noteDuLancement` au bit
+  près ; les axes d'activations de la table sous des sets demandés ; la clé
+  refaite quand le seuil sort de sa plage, sur toutes les paires de quatre
+  espaces ; chaque refus de la borne, dont un sort en exception à la règle
+  R ; le contexte de dégâts sur la demande que l'écran envoie ;
+- `testSeuilDeNoteDegatsReelsRecherche` : sur les mêmes espaces, les
+  `plafond` meilleurs d'une recherche sous seuil contre ceux de la recherche
+  entière, en séquentiel puis en morceaux rendus dans le désordre ; la table
+  doit avoir écarté des paires et la note exacte des builds ;
+- `testSeuilDeNoteDegatsReelsFils` : le chemin du CLI avec de vrais fils,
+  chaque Worker construisant sa table.
 
 `tests/validation-rapide.test.ts` (`testValidationRapide`) compare la
 validation typée à `activeSets`, `computeStats` et au test conjoint de

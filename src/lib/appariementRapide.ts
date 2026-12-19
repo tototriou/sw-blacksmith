@@ -45,7 +45,8 @@ import { OptimMetric } from './runeOptim';
 import { BornesDeNote, LimitesEcarts, ValidationTypee } from './validationRapide';
 import { SortieCandidats, ColonnesCandidats, LIGNES_PAR_BLOC, ajouterObjetCandidat, extraireBlocs } from './candidatsCompacts';
 import { Compartiment, VueCombo, idCombo, lireCombo, nouvelleVueCombo, objetsDesCompartiments } from './demiBuildsTypes';
-import { SeuilDeNote, seuilDeLigne, seuilDeProduit, seuilDeSomme } from './seuilDeNote';
+import { SeuilDeNote, seuilDeLigne, seuilDeProduit, seuilDeSomme, seuilEnLog } from './seuilDeNote';
+import { MARGE_GRILLE, TableDeMajorants, arrondiSup32, cleARefaire } from './tableDeMajorants';
 import {
   BuildCandidate,
   BuildRequirement,
@@ -592,9 +593,16 @@ export interface CompteursNoyau {
   lignesSousSeuil: number;
   /** Paires que la somme de leur note laissait passer et que son produit écarte (borne en produit). */
   pairesSousProduit: number;
+  /** Paires que la clé de leur note laissait passer et que la table écarte (borne par table). */
+  pairesSousTable: number;
+  /** Builds valides dont la note même ne dépasse pas le seuil : jugés, pas collectés (borne par table). */
+  buildsSousNote: number;
 }
 
-export const compteursVides = (): CompteursNoyau => ({ lignesSautees: 0, lignesDichotomie: 0, lignesLineaires: 0, blocsSautes: 0, blocsTriesSautes: 0, gardeRejets: 0, lignesSousSeuil: 0, pairesSousProduit: 0 });
+export const compteursVides = (): CompteursNoyau => ({
+  lignesSautees: 0, lignesDichotomie: 0, lignesLineaires: 0, blocsSautes: 0, blocsTriesSautes: 0, gardeRejets: 0,
+  lignesSousSeuil: 0, pairesSousProduit: 0, pairesSousTable: 0, buildsSousNote: 0,
+});
 
 /**
  * Les comboB du compartiment B `ib` qui franchissent les seuils de la ligne,
@@ -758,6 +766,14 @@ export function survivantsLigne(
  * `seuilDeSomme(seuil)`, et `produit` porte les deux facteurs, que chaque
  * survivant de la ligne repasse au seuil lui-même
  * (`survivantsAuDessusDuProduit`).
+ *
+ * Quand la borne est une table (`BornesDeNote.table`, Dégâts réels), `a` et
+ * `b` sont une clé en logarithme : elles se comparent à `seuilEnLog(seuil)`,
+ * et chaque survivant de la ligne relit sa borne dans la table
+ * (`survivantsAuDessusDeLaTable`). La clé ne vaut que sur une plage de
+ * seuils au-dessus de celui où elle est ancrée, `ancrage` : elle se refait
+ * dès qu'il en sort (`notesDuSeuil`). `exacte` : la note même de la paire
+ * que la validation vient de retenir.
  */
 export interface NotesDeSaut {
   a: Float64Array;
@@ -765,6 +781,9 @@ export interface NotesDeSaut {
   b: Float32Array;
   /** Les deux facteurs d'une borne en produit ; les parts de B arrondies vers le haut comme `b`. */
   produit?: { xA: Float64Array; yA: Float64Array; xB: Float32Array; yB: Float32Array };
+  table?: TableDeMajorants;
+  exacte?: () => number;
+  ancrage?: number;
   /** Par compartiment B : la plus grande part `b` (`−Infinity` s'il est vide). */
   maxB: Float32Array;
   /** Par compartiment `i`, au segment `debut[i]` : `b` trié croissant (`tri`) et indices locaux d'origine (`perm`). */
@@ -777,20 +796,6 @@ export interface NotesDeSaut {
   /** `noteBlocMin`/`noteBlocMax[(debutBlocsTri[i] + bloc)·m + k]` : bornes de `W_k` sur le bloc de l'ordre trié de la note. */
   noteBlocMin: Int32Array;
   noteBlocMax: Int32Array;
-}
-
-const vue32 = new Float32Array(1);
-const bits32 = new Uint32Array(vue32.buffer);
-
-/** Le plus petit flottant simple précision qui vaut au moins `x` (fini). */
-function arrondiSup32(x: number): number {
-  vue32[0] = x;
-  if (vue32[0] >= x) return vue32[0];
-  // L'arrondi au plus proche est tombé dessous : le flottant suivant.
-  if (vue32[0] > 0) bits32[0]++;
-  else if (vue32[0] < 0) bits32[0]--;
-  else bits32[0] = 1;
-  return vue32[0];
 }
 
 /** Au-delà, la part d'une note ne s'arrondit plus proprement en simple précision. */
@@ -840,7 +845,10 @@ function facteursDeSaut(p: NonNullable<BornesDeNote['produit']>, nA: number, nB:
  * une part n'est pas un nombre fini borné (aucun saut alors : la recherche
  * continue comme sans seuil).
  */
-export function construireNotesDeSaut(ct: CompartimentsTypes, a: Float64Array, parts: Float64Array, facteurs?: BornesDeNote['produit']): NotesDeSaut | null {
+export function construireNotesDeSaut(
+  ct: CompartimentsTypes, a: Float64Array, parts: Float64Array, facteurs?: BornesDeNote['produit'],
+  parTable?: Required<Pick<NotesDeSaut, 'table' | 'ancrage'>> & Pick<NotesDeSaut, 'exacte'>
+): NotesDeSaut | null {
   const { m, B } = ct;
   const nC = B.debut.length - 1;
   const nB = B.debut[nC];
@@ -907,7 +915,45 @@ export function construireNotesDeSaut(ct: CompartimentsTypes, a: Float64Array, p
       }
     }
   }
-  return { a, b, maxB, tri, perm, blocMax, triBlocMax, noteBlocMin, noteBlocMax, ...(produit ? { produit } : {}) };
+  return { a, b, maxB, tri, perm, blocMax, triBlocMax, noteBlocMin, noteBlocMax, ...(produit ? { produit } : {}), ...parTable };
+}
+
+/**
+ * Le seuil auquel se compare la clé `a[ga] + b[gb]` de ces notes : le seuil
+ * lui-même pour une borne en somme, sa racine doublée pour une borne en
+ * produit (`seuilDeSomme`), son logarithme pour une table (`seuilEnLog`).
+ */
+export function seuilDeLaCle(notes: Pick<NotesDeSaut, 'produit' | 'table'>, seuil: number): number {
+  return notes.produit ? seuilDeSomme(seuil) : notes.table ? seuilEnLog(seuil) : seuil;
+}
+
+/**
+ * Borne par table : parmi les `n` survivants de la ligne (`sortie`, indices
+ * locaux du compartiment qui commence à `offB`), ceux dont la borne lue dans
+ * la table dépasse `seuilDeProduit(seuil)`, tassés en tête de `sortie` dans
+ * le même ordre. Rend leur nombre. Une paire retirée ne peut pas dépasser le
+ * seuil de la sélection. Même lecture que `TableDeMajorants.cellule`.
+ */
+export function survivantsAuDessusDeLaTable(table: TableDeMajorants, ga: number, offB: number, seuil: number, sortie: Int32Array, n: number): number {
+  const { uA, uB, points, sauts, entier, valeurs } = table;
+  const nd = table.n;
+  const oa = ga * nd;
+  const limite = seuilDeProduit(seuil);
+  let c = 0;
+  for (let s = 0; s < n; s++) {
+    const j = sortie[s];
+    const ob = (offB + j) * nd;
+    let cellule = 0;
+    for (let k = 0; k < nd; k++) {
+      const u = uA[oa + k] + uB[ob + k] + MARGE_GRILLE;
+      let i = entier[k] ? Math.floor(u) : Math.ceil(u);
+      if (i < 0) i = 0;
+      else if (i >= points[k]) i = points[k] - 1;
+      cellule += i * sauts[k];
+    }
+    if (valeurs[cellule] > limite) sortie[c++] = j;
+  }
+  return c;
 }
 
 /**
@@ -1170,6 +1216,11 @@ export class Collecteur<C extends SortieCandidats = BuildCandidate[]> {
   private readonly limitesEcarts: LimitesEcarts;
   /** Ce que la paire courante a déjà matérialisé (ids, lignes, effTotal), partagé entre ses apports. */
   private materielCourant: { runeIds: number[]; stats: StatRow[]; effTotal: number } | null = null;
+  /** La note même de la paire que la validation typée vient de retenir, et la limite qu'elle doit dépasser (`ecarterSousLeSeuil`). */
+  private noteExacte: (() => number) | null = null;
+  private limiteDeNote = -Infinity;
+  /** Builds valides que leur note a laissés hors de la collecte (`ecarterSousLeSeuil`). */
+  buildsSousNote = 0;
 
   constructor(
     private readonly prepared: PreparedSearch,
@@ -1288,12 +1339,27 @@ export class Collecteur<C extends SortieCandidats = BuildCandidate[]> {
       }
     }
     if (!ok) return false;
+    if (this.noteExacte && this.noteExacte() <= this.limiteDeNote) {
+      this.buildsSousNote++;
+      return false;
+    }
     if (Array.isArray(this.candidates)) {
       const { runeIds, stats, effTotal } = this.materiel(v);
       this.candidates.push({ runeIds, stats, effTotal });
     } else v.ecrireCandidat(this.candidates);
     if (this.avecPositions) this.positions.push(pos);
     return true;
+  }
+
+  /**
+   * Au-delà du plafond, borne par table : la validation typée ne collecte
+   * plus un build valide dont la note même (`exacte`, `NotesDeSaut.exacte`)
+   * ne dépasse pas `seuil`, arrondis compris (`seuilDeProduit`) : la
+   * sélection l'écarterait. Sans `exacte`, tout build valide est collecté.
+   */
+  ecarterSousLeSeuil(exacte: (() => number) | undefined, seuil: number): void {
+    this.noteExacte = exacte ?? null;
+    this.limiteDeNote = seuilDeProduit(seuil);
   }
 
   private materiel(v: ValidationTypee): { runeIds: number[]; stats: StatRow[]; effTotal: number } {
@@ -1547,17 +1613,22 @@ export function* apparierRapide<C extends SortieCandidats = BuildCandidate[]>(
       const debutLigne = traitees;
       const ga = ct.A.debut[iA] + a;
       // Le seuil se relit à chaque ligne : le consommateur le monte entre deux points de passage.
-      const notes = seuil && seuil.valeur > -Infinity ? notesDuSeuil(contexteDuSeuil) : null;
+      const valeur = seuil ? seuil.valeur : -Infinity;
+      const notes = valeur > -Infinity ? notesDuSeuil(contexteDuSeuil, valeur) : null;
       let nSurv: number;
       if (notes) {
-        const valeur = seuil!.valeur;
-        const Ln = seuilDeLigne(notes.produit ? seuilDeSomme(valeur) : valeur, notes.a[ga]);
+        collecteur.ecarterSousLeSeuil(notes.exacte, valeur);
+        const Ln = seuilDeLigne(seuilDeLaCle(notes, valeur), notes.a[ga]);
         if (notes.maxB[iB] > Ln) {
           seuilsLigne(c, ct.A, ga, L, H);
           nSurv = survivantsLigneSousSeuil(ct, notes, iB, L, H, Ln, sortie, comptes, ordre, compteurs, options.forcerChemin);
           if (notes.produit && nSurv > 0) {
             const gardes = survivantsAuDessusDuProduit(notes.produit, ga, offB, valeur, sortie, nSurv);
             compteurs.pairesSousProduit += nSurv - gardes;
+            nSurv = gardes;
+          } else if (notes.table && nSurv > 0) {
+            const gardes = survivantsAuDessusDeLaTable(notes.table, ga, offB, valeur, sortie, nSurv);
+            compteurs.pairesSousTable += nSurv - gardes;
             nSurv = gardes;
           }
         } else {
@@ -1610,6 +1681,7 @@ export function* apparierRapide<C extends SortieCandidats = BuildCandidate[]>(
       traitees = fin;
     }
   }
+  compteurs.buildsSousNote = collecteur.buildsSousNote;
 
   return {
     candidates, explored: traitees, truncated, nearMissByCondition: collecteur.snapshot(), globalNearMiss: collecteur.globalNearMiss,
@@ -1717,12 +1789,22 @@ export interface ContexteTravailleur {
  * Les colonnes de saut de la note, construites au premier appel ; `null` hors
  * d'une recherche au-delà du plafond, sans validation typée, ou pour un
  * objectif sans borne (`ValidationTypee.bornesDeNote`) : la recherche
- * continue alors sans saut, comme sans seuil.
+ * continue alors sans saut, comme sans seuil. `seuil` : le seuil du moment,
+ * auquel s'ancre la clé d'une borne par table ; elle se refait dès qu'il sort
+ * de la plage où elle vaut (`cleARefaire`).
  */
-export function notesDuSeuil(ctx: Pick<ContexteTravailleur, 'ct' | 'validation' | 'objectifDuSeuil' | 'horsRecherche' | 'notes'>): NotesDeSaut | null {
-  if (ctx.notes !== undefined) return ctx.notes;
-  const bornes = ctx.objectifDuSeuil ? ctx.validation?.bornesDeNote(ctx.objectifDuSeuil, ctx.horsRecherche) ?? null : null;
-  return ctx.notes = bornes ? construireNotesDeSaut(ctx.ct, bornes.a, bornes.b, bornes.produit) : null;
+export function notesDuSeuil(ctx: Pick<ContexteTravailleur, 'ct' | 'validation' | 'objectifDuSeuil' | 'horsRecherche' | 'notes'>, seuil: number): NotesDeSaut | null {
+  const notes = ctx.notes;
+  if (notes === undefined) {
+    const bornes = ctx.objectifDuSeuil ? ctx.validation?.bornesDeNote(ctx.objectifDuSeuil, ctx.horsRecherche, seuil) ?? null : null;
+    if (!bornes) return ctx.notes = null;
+    const parTable = bornes.table ? { table: bornes.table, exacte: bornes.exacte, ancrage: seuil } : undefined;
+    return ctx.notes = construireNotesDeSaut(ctx.ct, bornes.a, bornes.b, bornes.produit, parTable);
+  }
+  if (!notes?.table || !cleARefaire(notes.ancrage!, seuil)) return notes;
+  const cle = notes.table.cle(seuil);
+  // Une clé refusée ne laisse pas la précédente, qui ne vaut plus à ce seuil : plus de saut.
+  return ctx.notes = construireNotesDeSaut(ctx.ct, cle.a, cle.b, undefined, { table: notes.table, exacte: notes.exacte, ancrage: seuil });
 }
 
 export function initialiserTravailleur(init: InitTravailleur): ContexteTravailleur {
@@ -1799,6 +1881,7 @@ export function* parcourirMorceau<C extends SortieCandidats = BuildCandidate[]>(
     const candidats = compact
       ? { length: collecteur.positions.length, blocs: extraireBlocs(collecte as ColonnesCandidats) } as C
       : collecte;
+    compteurs.buildsSousNote = collecteur.buildsSousNote;
     const r: ResultatMorceau<C> = {
       type: 'resultat', id: morceau.id,
       traitees: (issue === 'complet' ? morceau.offset + morceau.taille : pos) - morceau.offset,
@@ -1840,17 +1923,22 @@ export function* parcourirMorceau<C extends SortieCandidats = BuildCandidate[]>(
       const debutLigne = pos;
       const ga = ct.A.debut[iA] + a;
       // Le seuil se relit à chaque ligne : il monte pendant le morceau.
-      const notes = ctx.seuil > -Infinity ? notesDuSeuil(ctx) : null;
+      const valeur = ctx.seuil;
+      const notes = valeur > -Infinity ? notesDuSeuil(ctx, valeur) : null;
       let nSurv: number;
       if (notes) {
-        const valeur = ctx.seuil;
-        const Ln = seuilDeLigne(notes.produit ? seuilDeSomme(valeur) : valeur, notes.a[ga]);
+        collecteur.ecarterSousLeSeuil(notes.exacte, valeur);
+        const Ln = seuilDeLigne(seuilDeLaCle(notes, valeur), notes.a[ga]);
         if (notes.maxB[iB] > Ln) {
           seuilsLigne(c, ct.A, ga, L, H);
           nSurv = survivantsLigneSousSeuil(ct, notes, iB, L, H, Ln, sortie, comptes, ordre, compteurs);
           if (notes.produit && nSurv > 0) {
             const gardes = survivantsAuDessusDuProduit(notes.produit, ga, offB, valeur, sortie, nSurv);
             compteurs.pairesSousProduit += nSurv - gardes;
+            nSurv = gardes;
+          } else if (notes.table && nSurv > 0) {
+            const gardes = survivantsAuDessusDeLaTable(notes.table, ga, offB, valeur, sortie, nSurv);
+            compteurs.pairesSousTable += nSurv - gardes;
             nSurv = gardes;
           }
         } else {

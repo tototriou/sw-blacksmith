@@ -4,6 +4,7 @@ import { PreparationReglage, artifactDamageProfile, type DamageSetup } from './d
 import { regimeArtefacts, regimeEquipementDe } from './artifactEvaluation';
 import { cleBuild, type ResultatArtefacts } from './artifactQueue';
 import { etatReliqueDuBuild } from './relicQueue';
+import { estExceptionRegleR } from './resolutionRapide';
 import { entreesSerialisables, type EntreesResolutionSerialisables } from '../workers/resolutionBody';
 import type { OptimMetric } from './runeOptim';
 
@@ -110,9 +111,14 @@ export function optionsDuContexte(c: ContexteResultat, cache: ReadonlyMap<string
  * `undefined` quand deux runes du pool portent le même identifiant : la note
  * relit les runes par identifiant (`runesDuContexte`), et l'appariement ne
  * peut pas répondre de celle qu'elle retrouverait.
+ *
+ * `degats` : le contexte de « Dégâts réels » de la note, sauf pour un sort en
+ * exception à la règle R (`estExceptionRegleR`) : sa note peut baisser quand
+ * une stat monte, ce que sa borne exclut.
  */
 export function noteHorsRechercheDe(c: ContexteResultat): NoteHorsRecherche | undefined {
   if (runesDuContexte(c).size !== c.recherche.pool.length) return undefined;
   const etat = etatReliqueDuBuild(undefined, c.recherche.relicContext, c.fiche.relic);
-  return { damageSetup: c.damageSetup, exclusive: c.exclusive, relique: etat.etat === 'fixe' ? etat.relique ?? null : null };
+  const degats = c.realDamage && !estExceptionRegleR(c.realDamage.profile.skillCom2usId) ? c.realDamage : null;
+  return { damageSetup: c.damageSetup, exclusive: c.exclusive, relique: etat.etat === 'fixe' ? etat.relique ?? null : null, degats };
 }
