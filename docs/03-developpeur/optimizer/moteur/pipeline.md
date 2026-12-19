@@ -1250,6 +1250,15 @@ paires et les builds sont les mêmes ; seul leur ordre change.
   plus long, chaque ligne de A se relevant contre chaque tranche de B. Sous
   `PAIRES_POUR_TRANCHER` paires, ce coût dépasse ce que le seuil fait
   gagner : la recherche garde le parcours de la construction.
+- **La mémoire.** Le temps de la découpe, le fil du Worker de recherche
+  tient, en plus des compartiments de la construction, la validation typée
+  qui donne les clés, puis leurs tranches. La validation est lâchée avant la
+  recopie (`clesDeNote`), et l'appelant remplace les compartiments de la
+  construction par leurs tranches, sans les garder. Pour 900 000 demi-builds
+  (PV effectifs, Extrême) : 72 Mo de compartiments, 78 Mo de validation,
+  72 Mo de tranches. Ensuite, seul le relevé des lignes grandit, d'un octet
+  par ligne de A et par tranche de B ouverte (9,6 Mo au lieu de 1,3 Mo) : les
+  Workers d'appariement ne portent rien de plus.
 - Ne pas ranger seulement les lignes de chaque compartiment par leur clé :
   l'ordre des paires de compartiments reste le même, et le temps aussi
   (36 s → 35 s mesurés en PV effectifs).

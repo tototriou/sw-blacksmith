@@ -86,6 +86,21 @@ export function trancherParCle(buckets: readonly CompartimentType[], cles: Array
 const toutesFinies = (cles: Float64Array) => cles.every((v) => Number.isFinite(v));
 
 /**
+ * La clé de note de chaque demi-build (`ValidationTypee.clesDeParcours`),
+ * `null` si la validation n'en a pas. La validation typée du fil appelant ne
+ * sert qu'à cela et pèse autant que les compartiments : rien d'elle ne sort
+ * d'ici, pour que la recopie en tranches ne s'ajoute pas à elle en mémoire.
+ * Une borne en produit porte aussi ses facteurs, que le rangement ne lit pas.
+ */
+function clesDeNote(
+  prepared: PreparedSearch, objectif: Objective, hors: SearchParams['noteHorsRecherche'], bucketsA: CompartimentType[], bucketsB: CompartimentType[]
+): { a: Float64Array; b: Float64Array } | null {
+  const { validation } = validationDe(prepared, runesAPlat(bucketsA, prepared.filtered), runesAPlat(bucketsB, prepared.filtered));
+  const cles = validation?.clesDeParcours(objectif, hors) ?? null;
+  return cles && { a: cles.a, b: cles.b };
+}
+
+/**
  * Les objectifs dont la note range le parcours : ceux dont
  * `ValidationTypee.clesDeParcours` rend une clé. Efficience et Vitesse ne
  * paient ni le compte des paires ni la validation typée du fil principal.
@@ -119,8 +134,7 @@ export function compartimentsDuParcours(
   const objectif = params.objective ?? 'efficience';
   if (!params.auDelaDuPlafond || prepared.traceur || !OBJECTIFS_RANGES.includes(objectif)) return tels;
   if (compterPaires(prepared, bucketsA, bucketsB) < (reglages.auMoins ?? PAIRES_POUR_TRANCHER)) return tels;
-  const { validation } = validationDe(prepared, runesAPlat(bucketsA, prepared.filtered), runesAPlat(bucketsB, prepared.filtered));
-  const cles = validation?.clesDeParcours(objectif, params.noteHorsRecherche) ?? null;
+  const cles = clesDeNote(prepared, objectif, params.noteHorsRecherche, bucketsA, bucketsB);
   if (!cles || !toutesFinies(cles.a) || !toutesFinies(cles.b)) return tels;
   const premiere = reglages.premiere ?? premiereTranche(params.maxCollected ?? MAX_COLLECTED);
   return { bucketsA: trancherParCle(bucketsA, cles.a, premiere), bucketsB: trancherParCle(bucketsB, cles.b, premiere) };

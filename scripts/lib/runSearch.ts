@@ -57,12 +57,14 @@ export async function runSearchToCompletion(params: SearchParams,
     };
   }
 
-  const construits = await construireMoitiesEnParallele(prepared, params, bundleMoities);
+  let { bucketsA, bucketsB } = await construireMoitiesEnParallele(prepared, params, bundleMoities);
   const tBuild = performance.now();
 
-  // Comme le Worker de recherche : les tranches de note au-delà du plafond (tranchesDeNote.ts),
-  // puis relevé, contrat et encodage une fois, repris par l'appariement.
-  const { bucketsA, bucketsB } = compartimentsDuParcours(prepared, params, construits.bucketsA, construits.bucketsB);
+  // Comme le Worker de recherche : `sansHeuristique` lu sur les compartiments de la construction, puis les
+  // tranches de note au-delà du plafond (tranchesDeNote.ts), qui les remplacent (l'appariement ne tient que ce
+  // qu'il parcourt), puis relevé, contrat et encodage une fois, repris par l'appariement.
+  const sansHeuristique = sansHeuristiqueDe(prepared, bucketsA, bucketsB);
+  ({ bucketsA, bucketsB } = compartimentsDuParcours(prepared, params, bucketsA, bucketsB));
   const espace = analyserEspace(prepared, bucketsA, bucketsB);
   const totalPaires = espace.releve.total;
   const selection = params.auDelaDuPlafond
@@ -75,7 +77,7 @@ export async function runSearchToCompletion(params: SearchParams,
 
   return {
     ...result,
-    sansHeuristique: sansHeuristiqueDe(prepared, construits.bucketsA, construits.bucketsB),
+    sansHeuristique,
     poolsSurs: prepared.poolsSurs,
     ...(selection ? { trouves: selection.trouves } : {}),
     prepMs: tPrepared - t0,
