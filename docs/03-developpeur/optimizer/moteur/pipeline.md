@@ -1258,7 +1258,16 @@ paires et les builds sont les mêmes ; seul leur ordre change.
   (PV effectifs, Extrême) : 72 Mo de compartiments, 78 Mo de validation,
   72 Mo de tranches. Ensuite, seul le relevé des lignes grandit, d'un octet
   par ligne de A et par tranche de B ouverte (9,6 Mo au lieu de 1,3 Mo) : les
-  Workers d'appariement ne portent rien de plus.
+  Workers d'appariement ne tiennent rien de plus, tas utilisé et tampons
+  relevés par Worker. Le pic du processus monte pourtant au plafond d'un
+  million : à six Workers, 2,1 à 2,2 Go sans les tranches, 2,2 à 2,55 Go
+  avec, à 0,3 Go près d'une mesure à l'autre. Ce que le moteur JavaScript
+  réserve au tas de chaque Worker est alors plus gros (150 à 180 Mo au lieu
+  de 85 à 110, pour 20 à 90 Mo utilisés dans les deux cas) : chaque build
+  noté alloue, et ils arrivent deux à trois fois plus vite
+  ([pistes-optimizer-vitesse.md § Noter un build sans allouer](../../../05-feuille-de-route/pistes-optimizer-vitesse.md#noter-un-build-sans-allouer)).
+  Au plafond de l'application de bureau, où le classement domine, le pic ne
+  change pas (5,1 à 5,4 Go pour 14 millions de builds).
 - Ne pas ranger seulement les lignes de chaque compartiment par leur clé :
   l'ordre des paires de compartiments reste le même, et le temps aussi
   (36 s → 35 s mesurés en PV effectifs).

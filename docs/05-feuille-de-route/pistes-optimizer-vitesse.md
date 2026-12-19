@@ -124,6 +124,24 @@ la justesse : aucune sans la référence exhaustive qu'exige le skill
   Le seuil d'un raffinement en cours de recherche est à caler sur plus de
   trois recherches.
 
+### Noter un build sans allouer
+
+- **Constat** : au-delà du plafond, en PV effectifs et en Dégâts réels,
+  chaque Worker d'appariement calcule la note même de chaque build qu'il
+  valide (`ValidationTypee.noteExacte`, validationRapide.ts) par le calcul
+  de `noteDuLancement` : les lignes de stats, les auras propres, le
+  candidat et l'apport de la relique s'allouent à chaque build. Relevé sur
+  un vrai compte (Extrême, plafond d'un million, six Workers) : le tas
+  utilisé de chaque Worker oscille entre 20 et 90 Mo pendant l'appariement,
+  et le moteur JavaScript lui en réserve jusqu'à 180 Mo quand les builds à
+  noter arrivent vite
+  ([03-developpeur/optimizer/moteur/pipeline.md § Au-delà du plafond, les paires les mieux notées d'abord](../03-developpeur/optimizer/moteur/pipeline.md#au-delà-du-plafond-les-paires-les-mieux-notées-dabord)).
+- **Idée** : une note qui lit les stats de la paire là où la validation les
+  tient et réutilise ses objets d'un build à l'autre.
+- **Bloque** : à mesurer. La part du ramasse-miettes dans le temps d'un
+  Worker n'est pas connue, et la note doit rester celle de
+  `noteDuLancement` au bit près (`testColonneDeNote`).
+
 ### Le temps relu à chaque paire
 
 - **Constat** : dans la boucle la plus interne de `pairBuckets`
