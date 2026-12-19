@@ -37,6 +37,7 @@ import { EmetteurCandidats, lancerAppariement, PROGRESS_THROTTLE_MS } from './pa
 import { prepareOrRefuse } from './prepareForSearch';
 import { avecPlafondDeLaMachine } from '../lib/plafondBuilds';
 import { SeuilDeNote } from '../lib/seuilDeNote';
+import { compartimentsDuParcours } from '../lib/tranchesDeNote';
 
 // La demande d'une recherche : ses paramètres, et ce que la page sait de la
 // machine et que ce Worker ne peut pas lire lui-même — les cœurs physiques,
@@ -364,9 +365,14 @@ async function traiterMessage(e: MessageEvent<WorkerRequest>) {
   // des lignes qui donne `totalPairs`. Les prédicats de ligne lisent chaque
   // demi-build A pour chaque paire de compartiments ouverte, jamais le
   // produit des demi-builds A × B.
+  // ⚠️ Le relevé se fait sur ce qui est parcouru : au-delà du plafond, les
+  // tranches de note des compartiments (tranchesDeNote.ts), mêmes paires dans
+  // un autre ordre. `sansHeuristique`, lui, se lit sur les compartiments de la
+  // construction : les tranches d'un compartiment plein sont plus petites que lui.
+  const sansHeuristique = sansHeuristiqueDe(prepared, bucketsA, bucketsB);
+  ({ bucketsA, bucketsB } = compartimentsDuParcours(prepared, params, bucketsA, bucketsB));
   const espace = analyserEspace(prepared, bucketsA, bucketsB);
   const totalPairs = espace.releve.total;
-  const sansHeuristique = sansHeuristiqueDe(prepared, bucketsA, bucketsB);
 
   // Le régime (parallelPairing.ts) : parallèle à partir du seuil, séquentiel
   // en dessous ET hors contrat numérique du noyau, où `apparier` parcourt

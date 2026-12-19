@@ -21,7 +21,7 @@ avant terme rend. Les contraintes à ne pas casser sont dans
 | Lancement | `src/hooks/useBuildOptimSearch.ts` | `useBuildOptimSearch` (`run`, `stop`, `cancel`) | [02-app/optimizer/feat-interruption.md](../../../02-app/optimizer/feat-interruption.md) |
 | Préparation | `src/workers/prepareForSearch.ts`, `src/lib/runeBuildOptim.ts` | `prepareOrRefuse`, `prepareSearch` | [elagages.md](elagages.md) |
 | Construction des moitiés | `src/workers/runeBuildOptim.worker.ts`, `src/workers/buildHalf.worker.ts`, `src/lib/rechercheRunes.ts`, `src/lib/constructionRapide.ts`, `src/lib/demiBuildsTypes.ts` | `buildHalfInWorker`, `construireMoitieTypee`, `construireMoitieRapideTypee` | [elagages.md](elagages.md) |
-| Choix du régime | `src/workers/runeBuildOptim.worker.ts`, `src/workers/parallelPairing.ts`, `src/lib/appariementRapide.ts` | `analyserEspace` (`releverLignes`, `verifierEtEncoder`), `regimeAppariement`, `nombreDeTravailleurs` | [parallelisation.md](parallelisation.md) |
+| Choix du régime | `src/workers/runeBuildOptim.worker.ts`, `src/workers/parallelPairing.ts`, `src/lib/appariementRapide.ts`, `src/lib/tranchesDeNote.ts` | `compartimentsDuParcours`, `analyserEspace` (`releverLignes`, `verifierEtEncoder`), `regimeAppariement`, `nombreDeTravailleurs` | [parallelisation.md](parallelisation.md) |
 | Appariement séquentiel | `src/workers/pairingDriver.ts`, `src/lib/rechercheRunes.ts`, `src/lib/appariementRapide.ts` | `lancerAppariement`, `drivePairing`, `apparier`, `apparierRapide` | [elagages.md](elagages.md), [02-app/optimizer/feat-interruption.md](../../../02-app/optimizer/feat-interruption.md) |
 | Appariement parallèle | `src/lib/appariementRapideParallele.ts`, `src/workers/appariementRapide.worker.ts`, `src/lib/travailleurAppariement.ts`, `src/lib/appariementRapide.ts` | `apparierRapideEnParallele`, `servirAppariement`, `parcourirMorceau` | [parallelisation.md](parallelisation.md) |
 | Fin de l'appariement | `src/workers/runeBuildOptim.worker.ts`, `src/hooks/useBuildOptimSearch.ts` | `useBuildOptimSearch` | — |
@@ -237,8 +237,16 @@ statut `error`.
 
 ## Choix du régime
 
-Les deux moitiés construites, le Worker analyse une seule fois l'espace à
-parcourir, `analyserEspace(prepared, bucketsA, bucketsB)` (`EspaceAppariement`) :
+Les deux moitiés construites, le Worker relève l'indicateur « sans
+heuristique » sur leurs compartiments (`sansHeuristiqueDe`), puis fixe ce que
+l'appariement parcourt (`compartimentsDuParcours`, src/lib/tranchesDeNote.ts) :
+ces compartiments, ou, pour une grande recherche au-delà du plafond en PV
+effectifs et en Dégâts réels, leurs tranches de note
+([§ Au-delà du plafond, les paires les mieux notées d'abord](#au-delà-du-plafond-les-paires-les-mieux-notées-dabord)).
+Tout ce qui suit se fait sur ce qui est parcouru.
+
+Le Worker analyse une seule fois l'espace à parcourir,
+`analyserEspace(prepared, bucketsA, bucketsB)` (`EspaceAppariement`) :
 
 - le relevé des lignes (`releverLignes`) : dans l'ordre de `pairBuckets`,
   chaque paire de compartiments ouverte et, pour chacun de ses comboA, le
@@ -254,6 +262,9 @@ L'appariement reprend cette analyse telle quelle (`espace`, passé à
 des morceaux du parallèle se découpe sur le relevé, sans réévaluer un
 prédicat. Le CLI (`runSearchToCompletion`) et `perf-battery` font de même ;
 le harnais aussi, sauf en séquentiel avec un traceur, qui sort du contrat.
+Le CLI fixe son parcours par le même `compartimentsDuParcours` que le
+Worker ; `perf-battery` et le harnais, qui s'arrêtent au plafond, parcourent
+les compartiments de la construction.
 ⚠️ Ce compte, `totalPairCount` sur la référence objet et l'appariement
 doivent rester égaux : leurs prédicats sont partagés, et le différentiel
 `tests/construction-colonnes.test.ts` compare leurs comptes ;
@@ -1141,6 +1152,10 @@ le seuil final posé dès le départ, l'appariement ne transmet qu'un million de
 builds, en 3,3 s :
 [pistes-optimizer-vitesse.md § Un seuil d'entrée avant la première réduction](../../../05-feuille-de-route/pistes-optimizer-vitesse.md#un-seuil-dentrée-avant-la-première-réduction).
 
+Les temps qui suivent, en PV effectifs et en Dégâts réels, sont ceux du
+parcours de la construction ; les tranches de note les abaissent
+([§ Au-delà du plafond, les paires les mieux notées d'abord](#au-delà-du-plafond-les-paires-les-mieux-notées-dabord)).
+
 En PV effectifs, même compte et même condition. Au préréglage Bas, plafond
 de 100 000 : sans la borne, l'appariement valide 399,3 millions de builds en
 1 003 s ; avec elle, il en transmet 0,83 million en 3 s, pour les mêmes
@@ -1169,3 +1184,122 @@ retenait l'appariement. Une recherche qui ne dépasse pas son plafond y gagne
 aussi, ses builds étant notés par plusieurs Workers au lieu d'un fil : pour
 254 000 builds en Dégâts réels, 1,7 s au lieu de 2,8 s ; pour 245 000 en PV
 effectifs, 1,3 s au lieu de 1,6 s.
+
+### Au-delà du plafond, les paires les mieux notées d'abord
+
+Le saut sous le seuil vaut ce que vaut le seuil au moment où une paire se
+présente. Dans les compartiments de la construction, l'ordre des lignes ne
+suit pas la note : la sélection se remplit d'abord de builds quelconques, et
+son seuil reste bas pendant que l'appariement valide et note presque tout ce
+qu'il visite. En PV effectifs et en Dégâts réels, une grande recherche
+au-delà du plafond parcourt donc d'abord les paires dont la note peut être
+la plus haute (`compartimentsDuParcours`, src/lib/tranchesDeNote.ts) : le
+seuil monte dès les premières paires, et le reste de l'espace se saute. Les
+paires et les builds sont les mêmes ; seul leur ordre change.
+
+- **La clé.** `ValidationTypee.clesDeParcours` rend un nombre par
+  demi-build : plus la somme des clés de deux demi-builds est grande, plus
+  la note de leur paire a des chances de l'être. PV effectifs : la somme qui
+  relâche le produit de la borne (`bornesPvEffectifs`). Dégâts réels : la
+  clé sans ancrage d'une table de `BUDGET_DE_PARCOURS` cellules
+  ([noyau-appariement.md § Une borne par table](noyau-appariement.md#une-borne-par-table)),
+  bien plus petite que celle de la borne : elle se construit sur le fil du
+  Worker de recherche, avant l'appariement. La clé n'est pas une borne et
+  n'écarte rien : un ordre moins bon ne coûte que du temps.
+- **Les tranches.** Chaque compartiment est rangé par clé décroissante, à
+  clé égale dans l'ordre de la construction, puis coupé en tranches de note
+  (`trancherParCle`) : la première de `premiereTranche(plafond)` lignes, la
+  racine du plafond de builds et au moins un bloc du noyau, puis chacune
+  aussi grande que toutes celles d'avant (`taillesDesTranches`) ; un reste
+  de moins d'une demi-tranche rejoint la dernière. Une tranche est un
+  compartiment : les sets, les jokers et les majorants du compartiment dont
+  elle vient, ses lignes recopiées, et pour `potential` sa plus grande clé.
+  Les tranches fines du haut isolent les meilleures paires ; les larges du
+  bas gardent de longues lignes, que le noyau saute par blocs.
+- **Le parcours.** Les tranches sont rangées par potentiel décroissant, et
+  l'appariement visite leurs paires par potentiel combiné décroissant, comme
+  celles des compartiments
+  ([§ Appariement séquentiel](#appariement-séquentiel)). Tout l'aval reçoit
+  des compartiments et ne distingue pas une tranche : relevé des lignes,
+  contrat et encodage, plan des morceaux, noyau, Workers, seuil.
+- **Quand.** La recherche va au-delà du plafond (`auDelaDuPlafond`), en PV
+  effectifs ou en Dégâts réels, sans build traceur ; elle ouvre au moins
+  `PAIRES_POUR_TRANCHER` paires (`compterPaires`) ; et chaque demi-build a
+  une clé finie. Sinon l'appariement parcourt les compartiments de la
+  construction, tels quels. La clé manque sans ce que la note lit hors de la
+  recherche (`noteHorsRecherche`), hors du contrat de la validation typée
+  et quand la borne de l'objectif est refusée ; elle n'est pas finie quand
+  la note de dégâts est nulle partout. Efficience et Vitesse sortent avant
+  tout calcul : le potentiel des compartiments y range déjà les paires, et
+  les tranches n'y gagnent presque rien.
+- **L'ordre des appels.** `sansHeuristiqueDe` se lit sur les compartiments
+  de la construction, avant les tranches : celles d'un compartiment plein
+  sont plus petites que lui, et l'indicateur deviendrait vrai à tort.
+  `analyserEspace` vient après, sur ce qui est parcouru. Le Worker de
+  recherche et le CLI (`runSearchToCompletion`) suivent cet ordre.
+- **Ce que la sélection garde.** Les mêmes notes : les builds valides sont
+  les mêmes, et le résultat reste les `plafond` premiers du flux par (note
+  décroissante, ordre d'arrivée). Ce qui suit l'ordre d'arrivée suit donc le
+  parcours : l'ordre des builds gardés avant leur classement ; parmi des
+  builds de note égale à celle du dernier gardé, lesquels le sont ; le
+  quasi-succès gardé à distance égale, le premier vu ; et ce que montre une
+  recherche arrêtée en route (« Arrêter », filet de temps, mémoire), les
+  mieux notés de la part parcourue, qui est la plus prometteuse.
+- **Le coût.** Une clé par demi-build, un tri par compartiment et la recopie
+  des lignes, sur le fil du Worker de recherche ; puis un relevé des lignes
+  plus long, chaque ligne de A se relevant contre chaque tranche de B. Sous
+  `PAIRES_POUR_TRANCHER` paires, ce coût dépasse ce que le seuil fait
+  gagner : la recherche garde le parcours de la construction.
+- Ne pas ranger seulement les lignes de chaque compartiment par leur clé :
+  l'ordre des paires de compartiments reste le même, et le temps aussi
+  (36 s → 35 s mesurés en PV effectifs).
+- Ne pas couper en tranches égales : huit tranches par compartiment
+  ralentissent la recherche dont les builds valides sont les plus denses
+  (25 s → 29 s) ; fines en haut et larges en bas, elles la font gagner.
+- Ne pas chercher le seuil par un passage éclaireur sur les demi-builds les
+  mieux notés : il ne fait pas mieux que les tranches en PV effectifs, au
+  prix d'un second passage, et ne gagne rien en Dégâts réels.
+
+Vérifié par `tests/tranches-de-note.test.ts` : les tailles et la découpe ;
+chaque condition qui laisse les compartiments de la construction ; sur les
+espaces de PV effectifs et de Dégâts réels des bornes de note, les mêmes
+paires et les mêmes builds qu'en parcourant la construction, les mêmes notes
+gardées sous le seuil en visitant moins de paires, et tout ce que le seuil
+garantit en séquentiel, en morceaux et dans la colonne `note` ; puis de
+vrais fils et le lanceur du CLI sur un espace de 1,5 milliard de paires.
+L'ordre des appels dans le Worker de recherche est gardé par
+`tests/recherche-sans-heuristique.test.ts`.
+
+**Mesuré** sur un vrai compte (2026-12-19, CLI, deux Workers d'appariement),
+le parcours de la construction et les tranches de note en alternance, temps
+total, le meilleur de deux mesures. Cette série est plus lente d'un dixième
+à un cinquième que celle de la section précédente, prise à un autre moment :
+seuls les temps d'une même série se comparent.
+
+| Recherche | Parcours de la construction | Tranches de note |
+| --- | --- | --- |
+| PV effectifs, Extrême, plafond d'un million (51 milliards de paires) | 47,0 s, 7,1 millions de builds transmis | 18,4 s, 2,9 millions |
+| PV effectifs, Extrême, monstre de défense (125 milliards) | 28,3 s | 19,3 s |
+| Dégâts réels, Extrême, plafond d'un million (52,5 milliards) | 31,2 s, 6,6 millions | 23,3 s, 3,1 millions |
+| Dégâts réels, Extrême, autre monstre, deux sorts (147 et 35 milliards) | 87,8 s et 92,8 s | 49,4 s et 37,2 s |
+| PV effectifs, Bas, plafond de 100 000, deux monstres (1,3 et 2,1 milliards) | 4,3 s et 3,0 s | 2,6 s et 2,7 s |
+| Dégâts réels, Bas, plafond de 100 000, trois sorts (1,2 à 3,2 milliards) | 4,7 s, 7,7 s et 8,3 s | 4,1 s, 6,3 s et 5,4 s |
+| Moyen, plafond de 100 000 (4,8 et 5,1 milliards) | 5,9 s en PV effectifs, 7,1 s en Dégâts réels | 4,7 s et 6,2 s |
+| Moyen, VIT ≥ 335, plafond d'un million (1,1 milliard) | 7,1 s en PV effectifs, 12,7 s en Dégâts réels | 6,4 s et 10,8 s |
+
+Les notes gardées sont les mêmes dans les dix-sept comparaisons ; les builds
+gardés aussi, sauf sur deux recherches au préréglage Moyen, où des builds de
+la note du dernier gardé en remplacent d'autres. Sous
+`PAIRES_POUR_TRANCHER` paires et en Efficience, les temps ne changent pas
+(Extrême, plafond d'un million : 10,2 s et 10,7 s).
+
+**La limite** : un plafond à peine dépassé. Le seuil n'arrive alors qu'à la
+fin, et les tranches ne font rien sauter. Mesuré au préréglage Moyen,
+VIT ≥ 335, sous un plafond de 5 millions pour 5,8 millions de builds
+valides : PV effectifs gagne encore (19,7 s → 16,5 s, le meilleur de trois
+mesures) ; Dégâts réels perd 2 s d'appariement sur 16. La note de ce sort suit la stat
+contrainte : les builds valides se concentrent en tête du parcours, où les
+Workers s'attendent davantage
+([pistes-optimizer-vitesse.md § Des morceaux plus fins là où les builds valides sont denses](../../../05-feuille-de-route/pistes-optimizer-vitesse.md#des-morceaux-plus-fins-là-où-les-builds-valides-sont-denses)).
+L'écart qui reste au seuil final posé dès le départ :
+[pistes-optimizer-vitesse.md § Un seuil d'entrée avant la première réduction](../../../05-feuille-de-route/pistes-optimizer-vitesse.md#un-seuil-dentrée-avant-la-première-réduction).

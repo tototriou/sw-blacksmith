@@ -123,6 +123,7 @@ import { testPlafondCompactMillion, testRelancesCompactLiberation, testCacheRela
 import { testSelectionMeilleursDifferentiel, testSelectionMeilleursClasseur, testSelectionMeilleursCli } from './selection-meilleurs.test';
 import { testSeuilDeNoteNoyau, testSeuilDeNotePvEffectifs, testSeuilDeNoteRecherche, testSeuilDeNoteFils } from './seuil-de-note.test';
 import { testTableDeMajorants, testSeuilDeNoteDegatsReels, testSeuilDeNoteDegatsReelsRecherche, testSeuilDeNoteDegatsReelsFils } from './seuil-de-note-degats-reels.test';
+import { testTranchesDeNoteDecoupe, testTranchesDeNoteRecherche, testTranchesDeNoteFils } from './tranches-de-note.test';
 import { testRetraitAdaptationMigrations } from './retrait-adaptation.test';
 import { testTriSansNouvelleResolution, testToutVerifierPhotographie, testPlacesEnAttenteToujoursTravaillees } from './classement-non-relance.test';
 import { testObjectifVitesseMigration } from './objectif-vitesse.test';
@@ -1309,6 +1310,9 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testSeuilDeNoteDegatsReels', testSeuilDeNoteDegatsReels],
   ['testSeuilDeNoteDegatsReelsRecherche', testSeuilDeNoteDegatsReelsRecherche],
   ['testSeuilDeNoteDegatsReelsFils', testSeuilDeNoteDegatsReelsFils],
+  ['testTranchesDeNoteDecoupe', testTranchesDeNoteDecoupe],
+  ['testTranchesDeNoteRecherche', testTranchesDeNoteRecherche],
+  ['testTranchesDeNoteFils', testTranchesDeNoteFils],
   ['testRetraitAdaptationMigrations', testRetraitAdaptationMigrations],
   ['testObjectifVitesseMigration', testObjectifVitesseMigration],
   ['testColonnesTriAscendant', testColonnesTriAscendant],

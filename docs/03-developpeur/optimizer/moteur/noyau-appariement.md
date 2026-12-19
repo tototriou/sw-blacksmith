@@ -262,6 +262,13 @@ tout seuil et que la borne soit tenue ou refusée : le collecteur l'écrit
 dans la colonne `note` du bloc (`ecrireCandidat`), que lit la sélection
 ([pipeline.md § Au-delà du plafond, les meilleurs selon l'objectif](pipeline.md#au-delà-du-plafond-les-meilleurs-selon-lobjectif)).
 
+Une seconde table, de `BUDGET_DE_PARCOURS` cellules, ne borne rien : sa clé
+sans ancrage, faite une fois sur le fil du Worker de recherche, range les
+demi-builds avant l'appariement
+([pipeline.md § Au-delà du plafond, les paires les mieux notées d'abord](pipeline.md#au-delà-du-plafond-les-paires-les-mieux-notées-dabord)).
+Elle demande soixante fois moins de notes que la table d'une borne à
+250 000 cellules, et suffit à un ordre.
+
 ## Ordre, garde et comptes
 
 La sortie de collecte est injectée : objets pour la référence et les outils,

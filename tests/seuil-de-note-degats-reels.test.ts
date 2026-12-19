@@ -361,7 +361,7 @@ interface CasDr {
   serreAuMoins?: number;
 }
 
-const LUSHEN = { monstre: 13413, sort: 4713 };
+export const LUSHEN = { monstre: 13413, sort: 4713 };
 /** Coup non critique : la note ne lit que l'ATQ, donc le set d'ATQ et les auras propres d'ATQ. */
 const ATQ_SEULE = { ...LUSHEN, setup: { critMode: 'normal' as const } };
 /** Un sort dont les dégâts montent avec l'ATQ et avec le taux critique. */
@@ -434,7 +434,7 @@ function espaceDr(cas: CasDr, graine: number, retouche: (params: SearchParams) =
 }
 
 /** La photo d'un lancement « Dégâts réels » : le contexte du sort comme le CLI le construit, le réglage du cas. */
-function photoDr(params: SearchParams, cas: Pick<CasDr, 'monstre' | 'sort' | 'setup'>): ContexteResultat {
+export function photoDr(params: SearchParams, cas: Pick<CasDr, 'monstre' | 'sort' | 'setup'>): ContexteResultat {
   const setup: DamageSetup = { ...DEFAULT_DAMAGE_SETUP, skillCom2usId: cas.sort, critMode: 'crit', ...cas.setup };
   const realDamage = buildRealDamageContext({ objective: 'degats_reels', damageSetup: setup } as unknown as OptimizerRecipe, cas.monstre, params.artifacts);
   if (!realDamage) throw new Error(`sort ${cas.sort} du monstre ${cas.monstre} non calculable`);
@@ -443,7 +443,7 @@ function photoDr(params: SearchParams, cas: Pick<CasDr, 'monstre' | 'sort' | 'se
     signature: 'dégâts réels', idInventaire: 0, idEspece: null, toutVerifier: false, resolution: null });
 }
 
-const espacesDr = (): EspaceNote[] => CAS_DR.map((cas, i) => espaceDr(cas, cas.graine ?? 9500 + i));
+export const espacesDr = (): EspaceNote[] => CAS_DR.map((cas, i) => espaceDr(cas, cas.graine ?? 9500 + i));
 
 interface BilanDr {
   builds: number; inconnus: number; sousLaNote: number; sautes: number; notesDifferentes: number;

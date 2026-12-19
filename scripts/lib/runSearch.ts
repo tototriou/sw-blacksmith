@@ -18,6 +18,7 @@ import { apparierNode, assurerBundleAppariementRapide } from './appariementRapid
 import { MAX_COLLECTED } from '../../src/lib/runeBuildOptim';
 import { SelectionDesMeilleurs, type ColonneDeNote, type NoterSelection } from '../../src/lib/selectionMeilleurs';
 import { SeuilDeNote } from '../../src/lib/seuilDeNote';
+import { compartimentsDuParcours } from '../../src/lib/tranchesDeNote';
 
 export interface TimedSearchResult extends SearchResult {
   /** Au-delà du plafond : tout ce que la recherche a trouvé, dont `candidates` garde les meilleurs. */
@@ -56,10 +57,12 @@ export async function runSearchToCompletion(params: SearchParams,
     };
   }
 
-  const { bucketsA, bucketsB } = await construireMoitiesEnParallele(prepared, params, bundleMoities);
+  const construits = await construireMoitiesEnParallele(prepared, params, bundleMoities);
   const tBuild = performance.now();
 
-  // Comme le Worker de recherche : relevé, contrat et encodage une fois, repris par l'appariement.
+  // Comme le Worker de recherche : les tranches de note au-delà du plafond (tranchesDeNote.ts),
+  // puis relevé, contrat et encodage une fois, repris par l'appariement.
+  const { bucketsA, bucketsB } = compartimentsDuParcours(prepared, params, construits.bucketsA, construits.bucketsB);
   const espace = analyserEspace(prepared, bucketsA, bucketsB);
   const totalPaires = espace.releve.total;
   const selection = params.auDelaDuPlafond
@@ -72,7 +75,7 @@ export async function runSearchToCompletion(params: SearchParams,
 
   return {
     ...result,
-    sansHeuristique: sansHeuristiqueDe(prepared, bucketsA, bucketsB),
+    sansHeuristique: sansHeuristiqueDe(prepared, construits.bucketsA, construits.bucketsB),
     poolsSurs: prepared.poolsSurs,
     ...(selection ? { trouves: selection.trouves } : {}),
     prepMs: tPrepared - t0,

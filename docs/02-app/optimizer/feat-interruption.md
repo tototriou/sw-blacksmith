@@ -60,6 +60,13 @@ Shot) fait exception : sa recherche construit tous les builds. L'avis ne dit
 pas combien de builds valides existent : la recherche ne les compte pas
 (../../03-developpeur/optimizer/moteur/pipeline.md § Le seuil de la sélection, renvoyé à l'appariement).
 
+En PV effectifs et en Dégâts réels, une grande recherche examine d'abord les
+combinaisons qui peuvent être les mieux notées : ses N meilleurs se
+remplissent tôt, et elle saute d'autant plus. Arrêtée en route, elle a déjà
+examiné la part la plus prometteuse. Quand plusieurs builds ont la note du
+dernier gardé, ceux qui restent dépendent de l'ordre d'examen
+(../../03-developpeur/optimizer/moteur/pipeline.md § Au-delà du plafond, les paires les mieux notées d'abord).
+
 Un quatrième arrêt est subi : la **mémoire**. Si l'appareil refuse une
 allocation pendant le classement des résultats, la recherche s'arrête si
 elle collecte encore, le classement garde ce qu'il avait déjà classé, et le

@@ -43,6 +43,13 @@ export function budgetDeTable(nA: number, nB: number): number {
   return Math.min(BUDGET_TABLE, Math.max(BUDGET_TABLE_AU_MOINS, NOTES_PAR_DEMI_BUILD * (nA + nB)));
 }
 
+/**
+ * Le budget d'une table dont la clé ne sert qu'à ranger le parcours
+ * (`ValidationTypee.clesDeParcours`) : elle n'écarte aucune paire, sa finesse
+ * ne change que l'ordre.
+ */
+export const BUDGET_DE_PARCOURS = 4096;
+
 /** Baisse relative tolérée entre deux points voisins de la grille : l'arrondi d'un calcul croissant. */
 const TOLERANCE_BAISSE = 1e-12;
 

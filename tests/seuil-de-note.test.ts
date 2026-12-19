@@ -329,7 +329,7 @@ function memesGardes(ref: Reference, candidats: readonly BuildCandidate[], noter
  * Une recherche séquentielle qui suit un seuil : monté à chaque point de
  * passage sur la `k`-ième meilleure note reçue, ou posé d'avance (`connu`).
  */
-function suivre(e: Espace, objectif: Objective, noter: (c: BuildCandidate) => number, k: number, forcer: 'dichotomie' | 'lineaire' | undefined, connu?: number) {
+export function suivre(e: Espace, objectif: Objective, noter: (c: BuildCandidate) => number, k: number, forcer: 'dichotomie' | 'lineaire' | undefined, connu?: number) {
   const source = new SeuilDeNote();
   if (connu !== undefined) source.relever(connu);
   const kieme = new Kieme(k);
@@ -569,7 +569,7 @@ const artefact = (kind: 'element' | 'archetype', code: number, value: number): A
   id: 0, kind, ...(kind === 'element' ? { element: 'fire' as const } : { archetype: 'attack' as const }), level: 15, rarity: 5, main: { code, value }, subs: [],
 });
 
-interface CasPv {
+export interface CasPv {
   nom: string;
   base?: SearchParams['base'];
   /** Un pool écrit à la main ; sans lui, un pool tiré. */
@@ -616,7 +616,7 @@ const CAS_PV: CasPv[] = [
  * hors de la recherche (`noteHorsRechercheDe`). `retouche` modifie les
  * paramètres avant la photo.
  */
-function espacePv(cas: CasPv, graine: number, retouche: (params: SearchParams) => SearchParams = (p) => p): EspaceNote {
+export function espacePv(cas: CasPv, graine: number, retouche: (params: SearchParams) => SearchParams = (p) => p): EspaceNote {
   const rng = mulberry32(graine);
   const pool = cas.pool ?? randomPool(rng, cas.parEmplacement ?? 5, cas.setsDuPool ?? SETS_PV);
   const relicContext = cas.chercher && cas.relic
@@ -636,7 +636,7 @@ function espacePv(cas: CasPv, graine: number, retouche: (params: SearchParams) =
   return { ...e, photo };
 }
 
-const espacesPv = (): EspaceNote[] => CAS_PV.map((cas, i) => espacePv(cas, 9000 + i));
+export const espacesPv = (): EspaceNote[] => CAS_PV.map((cas, i) => espacePv(cas, 9000 + i));
 
 const runeJuste = (id: number, slot: number, main: [number, number], subs: [number, number][]): RuneDetail => ({
   id, slot, set: 'violent', rank: 6, rarity: 5, level: 15, main: { code: main[0], value: main[1] }, subs: subs.map(([code, value]) => ({ code, value })),

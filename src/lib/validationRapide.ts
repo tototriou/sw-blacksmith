@@ -42,7 +42,7 @@ import { NoteHorsRecherche, Objective, PreparedSearch, StatShortfall, objectiveS
 import { ColonnesCandidats, GabaritCandidat, ajouterValeursCandidat } from './candidatsCompacts';
 import { AUCUNE_AURA_PROPRE, AurasPropres, DEF_FACTOR_COEF, DEF_FACTOR_CONST, PreparationReglage, SetAura, nombreAura } from './damage';
 import { apportExclusive, facteurTenacite } from './relicExclusive';
-import { AxeDeMajorant, TableDeMajorants, construireTableDeMajorants } from './tableDeMajorants';
+import { AxeDeMajorant, BUDGET_DE_PARCOURS, TableDeMajorants, construireTableDeMajorants } from './tableDeMajorants';
 
 /** Les huit stats, dans l'ordre des voies plates ; voies 8 à 10 : les % de PV, ATQ, DEF. */
 const CLES: readonly StatKey[] = ['hp', 'atk', 'def', 'spd', 'cr', 'cd', 'res', 'acc'];
@@ -627,6 +627,26 @@ export class ValidationTypee {
   }
 
   /**
+   * Une clé par demi-build pour ranger le parcours d'une recherche au-delà du
+   * plafond (tranchesDeNote.ts) : plus `a[ga] + b[gb]` est grand, plus la
+   * note de la paire a des chances de l'être. Ce n'est pas une borne, et rien
+   * ne s'écarte sur elle : un ordre moins bon ne coûte que du temps.
+   *
+   * - PV effectifs : la somme qui relâche le produit de sa borne.
+   * - Dégâts réels : la clé sans ancrage d'une table de `BUDGET_DE_PARCOURS`
+   *   cellules, qui ne coûte presque rien à construire.
+   *
+   * `null` pour Efficience et Vitesse, que le potentiel des compartiments
+   * range déjà, et quand la borne de l'objectif est refusée.
+   */
+  clesDeParcours(objectif: Objective, hors?: NoteHorsRecherche): { a: Float64Array; b: Float64Array } | null {
+    if (this.motif || !hors) return null;
+    if (objectif === 'ehp') return this.bornesPvEffectifs(hors);
+    if (objectif === 'degats_reels') return this.bornesDegatsReels(hors, -Infinity, BUDGET_DE_PARCOURS);
+    return null;
+  }
+
+  /**
    * La note de l'objectif lancé pour des lignes et des auras propres données,
    * calculée comme `noteDuLancement` (classementCompact.ts) la calcule sans
    * résultat de file : même `objectiveScore`, même apport de la relique de la
@@ -843,7 +863,7 @@ export class ValidationTypee {
    * baisse vue sur sa grille. Un sort en exception à la règle R n'arrive pas
    * ici (`NoteHorsRecherche.degats` vaut `null`).
    */
-  private bornesDegatsReels(hors: NoteHorsRecherche, seuil: number): BornesDeNote | null {
+  private bornesDegatsReels(hors: NoteHorsRecherche, seuil: number, budget?: number): BornesDeNote | null {
     const noter = this.noteur('degats_reels', hors);
     if (!noter || this.nA === 0 || this.nB === 0) return null;
     const pourcentage = hors.relique?.unique?.percent;
@@ -865,7 +885,7 @@ export class ValidationTypee {
       for (let q = 0; q < sets.length; q++) totaux[voieDuSet[q]] += x[n + SETS_AURA.length + q] * pointsDuSet[q];
       const stats = this.gabarit.map(({ key, label, suffix, i }) => ({ key, label, base: this.base[i], bonus: totaux[i] - this.base[i], total: totaux[i], suffix }));
       return noter(stats, { fight: x[n], determination: x[n + 1], enhance: x[n + 2], accuracy: x[n + 3], tolerance: x[n + 4] });
-    });
+    }, budget);
     if (!table) return null;
     return { ...table.cle(seuil), table };
   }

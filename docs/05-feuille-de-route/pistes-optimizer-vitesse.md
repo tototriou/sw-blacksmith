@@ -34,18 +34,56 @@ la justesse : aucune sans la référence exhaustive qu'exige le skill
   ([03-developpeur/optimizer/moteur/pipeline.md § Le seuil de la sélection, renvoyé à l'appariement](../03-developpeur/optimizer/moteur/pipeline.md#le-seuil-de-la-sélection-renvoyé-à-lappariement)),
   mais la sélection n'a de seuil qu'après sa première réduction, donc après
   `plafond + lot` builds reçus, et ce seuil monte ensuite par paliers :
-  jusque-là, l'appariement valide et transmet plus qu'il ne faut. Sur la
-  mesure de cette section (Extrême, plafond d'un million), il transmet
-  4,4 millions de builds en 6 s ; avec le seuil final posé dès le départ, un
-  million, en 3,3 s. Au plafond de l'application de bureau, plusieurs
-  millions de builds, cette part grandit d'autant.
+  jusque-là, l'appariement valide et transmet plus qu'il ne faut. En
+  Efficience, sur la mesure de cette section (Extrême, plafond d'un
+  million), il transmet 4,4 millions de builds en 6 s ; avec le seuil final
+  posé dès le départ, un million, en 3,3 s. En PV effectifs et en Dégâts
+  réels, une grande recherche parcourt d'abord les paires les mieux notées
+  ([03-developpeur/optimizer/moteur/pipeline.md § Au-delà du plafond, les paires les mieux notées d'abord](../03-developpeur/optimizer/moteur/pipeline.md#au-delà-du-plafond-les-paires-les-mieux-notées-dabord)) :
+  le seuil y monte plus tôt, sans être posé d'avance, et l'appariement
+  transmet encore trois fois le plafond. Sur trois recherches au préréglage
+  Extrême, plafond d'un million, il prend 15, 15 et 20 s ; avec le seuil
+  final posé dès le départ, 6,4, 5,5 et 6,6 s. Au plafond de l'application
+  de bureau, plusieurs millions de builds, cette part grandit d'autant.
 - **Idée** : un passage éclaireur, qui cherche d'abord une note que
   `plafond` builds valides atteignent, sans les garder, et la donne comme
   seuil de départ. Tout seuil de cette sorte laisse le résultat inchangé
-  (`testSeuilDeNoteRecherche`, le seuil connu d'avance).
+  (`testSeuilDeNoteRecherche`, le seuil connu d'avance). En Efficience et en
+  Vitesse, les tranches de note elles-mêmes : mesurées en Efficience, elles
+  gagnent peu (9,5 s → 9 s) et changent les builds gardés à note égale.
 - **Bloque** : à mesurer. Compter des builds valides au-dessus d'une note
   demande de les valider : le passage n'est gagnant que s'il vise des
-  paires de forte note en visitant peu de l'espace.
+  paires de forte note en visitant peu de l'espace. En PV effectifs et en
+  Dégâts réels, un passage sur les demi-builds les mieux notés ne fait pas
+  mieux que les tranches ; il faudrait une note de départ qui ne coûte pas
+  un passage.
+
+### Des morceaux plus fins là où les builds valides sont denses
+
+- **Constat** : la fusion du parallèle suit l'ordre des morceaux, et un
+  Worker dont le morceau n'est pas en tête s'arrête dès que sa réception
+  tient quatre blocs pleins (`LIGNES_EN_ATTENTE_PAR_TRAVAILLEUR`,
+  16 384 lignes ;
+  [03-developpeur/optimizer/moteur/parallelisation.md § Fusion des résultats](../03-developpeur/optimizer/moteur/parallelisation.md#fusion-des-résultats)).
+  Un morceau porte au moins `TAILLE_MIN_MORCEAU` paires : s'il donne plus de
+  builds valides que cette réception, les autres Workers l'attendent, et là
+  où les builds valides sont denses ils avancent l'un après l'autre. Mesuré
+  sur un vrai compte, deux Workers, en Dégâts réels au préréglage Moyen,
+  1,1 milliard de paires et 5,8 millions de builds valides sous un plafond
+  de 5 millions, une mesure par réglage : l'appariement prend 16,2 s avec
+  les morceaux du plan (8,7 millions de paires) et 11,1 s avec des morceaux
+  de 200 000 paires. Le parcours par tranches de note concentre les builds
+  valides en tête quand la note suit une stat contrainte : sur la même
+  recherche, 18,1 s avec les morceaux du plan, 14,1 s à 200 000 paires,
+  15,7 s à 50 000
+  ([03-developpeur/optimizer/moteur/pipeline.md § Au-delà du plafond, les paires les mieux notées d'abord](../03-developpeur/optimizer/moteur/pipeline.md#au-delà-du-plafond-les-paires-les-mieux-notées-dabord)).
+- **Idée** : une cible de morceau plus basse, un morceau recoupé quand il
+  sature sa réception, ou une réception plus large pour les Workers qui
+  suivent la tête.
+- **Bloque** : à mesurer sur des recherches peu denses, où des morceaux
+  fins ajoutent des messages sans rien débloquer, et avec plus de deux
+  Workers. La réception borne la mémoire en transit : l'élargir déplace
+  cette borne.
 
 ### Une table de majorants pour tous les Workers
 
