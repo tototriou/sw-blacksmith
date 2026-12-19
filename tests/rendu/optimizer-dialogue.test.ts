@@ -22,6 +22,7 @@ export const testRenduOptimizerDialogueDefilement = () => verifier('defilement')
 export const testRenduTelephoneOptimizerDialogueDefilement = () => verifier('defilement', true);
 export const testRenduOptimizerDialogueMesEquipes = () => verifier('mes-equipes');
 export const testRenduTelephoneOptimizerDialogueMesEquipes = () => verifier('mes-equipes', true);
+export const testRenduOptimizerDialogueEchapPris = () => verifier('echap');
 
 async function verifierHauteur(hauteur: number) {
   titre(`rendu · dialogue d’équipe au bureau — 1440 × ${hauteur}`);
