@@ -7,6 +7,7 @@ import { SelectionDesMeilleurs, valeurDeRang, type NoterSelection } from '../src
 import { LIGNES_PAR_BLOC, ajouterObjetCandidat, candidatDuBloc, creerColonnesCandidats, extraireBlocs, type BlocCandidats, type GabaritCandidat } from '../src/lib/candidatsCompacts';
 import { CorpsClassement, colonneDuLancement, noteDuLancement, reprendreSurMemoire, type InstantaneClassement } from '../src/lib/classementCompact';
 import { MAX_COLLECTED, prepareSearch, type BuildCandidate } from '../src/lib/runeBuildOptim';
+import { triDesResultats } from '../src/lib/colonnesResultats';
 import { computeStats } from '../src/lib/stats';
 import { runSearchToCompletion } from '../scripts/lib/runSearch';
 import { configDuProfil, trouverProfil } from '../scripts/lib/diagnosticProfils';
@@ -240,7 +241,9 @@ function sansChemin(p: InstantaneClassement | null) {
 export function testSelectionMeilleursClasseur() {
   titre('Sélection des meilleurs — le classeur qui sélectionne publie ce que publie un classeur nourri des seuls meilleurs');
   // Vitesse : des notes variées (la VIT de la fiche), là où l'efficience de ce flux sans runes vaut partout zéro.
-  for (const [nom, optimiser, objective] of [['efficience', false, 'efficience'], ['efficience, file vers K', true, 'efficience'], ['vitesse', false, 'vitesse']] as const) {
+  // PV effectifs : un objectif sans colonne, noté build par build.
+  for (const [nom, optimiser, objective] of [['efficience', false, 'efficience'], ['efficience, file vers K', true, 'efficience'], ['vitesse', false, 'vitesse'],
+    ['PV effectifs', false, 'ehp']] as const) {
     const { photo, vue } = demandeClassementTest({ objective }, optimiser, false);
     const n = 12_000, plafond = 1000;
     const blocs = fluxDeLignes(n, mulberry32(99), [300, 700, 1500]);
@@ -306,6 +309,28 @@ export function testSelectionMeilleursClasseur() {
     const enCours = pendant.filter((p) => p.depassement !== null);
     ok(enCours.length > 3 && enCours.every((p) => p.depassement!.plafond === plafond && p.depassement!.trouves <= recus && p.comptes.recus <= plafond + Math.ceil(plafond / 8)),
       `${nom} : le dépassement se publie pendant la collecte, la page jamais au-delà de plafond + lot (${enCours.length} publications)`);
+  }
+
+  titre('Sélection des meilleurs — le classeur relit les notes de la sélection au lieu de renoter les builds gardés');
+  for (const [nom, objective, tri, sansNote] of [['PV effectifs', 'ehp', 'ehp', false], ['Vitesse', 'vitesse', 'spd', false], ['PV effectifs, vue triée par PV', 'ehp', 'hp', false],
+    ['PV effectifs, une note absente', 'ehp', 'ehp', true]] as const) {
+    const { photo, vue } = demandeClassementTest({ objective }, false, false);
+    const n = 12_000, plafond = 1000, blocs = fluxDeLignes(n, mulberry32(5), [300, 700, 1500]);
+    // Une note `NaN` dans le premier bloc : la sélection la range après toutes les autres, sans la garder telle quelle.
+    if (sansNote) blocs[0].totaux[GABARITS.findIndex((g) => g.key === 'hp')][5] = NaN;
+    const corps = nouveauCorps();
+    corps.ouvrir(photo, 1, { ...vue, tri }, 1); corps.selectionner(1, plafond);
+    let auFil = 0;
+    blocs.forEach((b, i) => { corps.ajouter(1, i, b); if (i === 1) corps.activer(1); corps.pomper(0); while (corps.avancerAuFil()) auFil++; });
+    const pendant = corps.travail.notes;
+    corps.sceller(1, n, blocs.length - 1, BILAN(n));
+    finir(corps);
+    const auScelle = corps.travail.notes - pendant, autreVue = tri !== triDesResultats(objective);
+    egal(corps.projection().candidats.length, plafond, `${nom} : les ${plafond} builds gardés sont classés`);
+    // Une vue triée autrement note son propre critère, pendant la recherche comme au scellé ; l'objectif lancé, lui, se relit.
+    if (sansNote) ok(auScelle === plafond && pendant > 0 && auFil > 0, `${nom} : rien n’est relu, les ${plafond} builds gardés sont notés au scellé (${auScelle} notes, ${pendant} pendant la recherche)`);
+    else if (autreVue) ok(auScelle === plafond && pendant > 0 && auFil > 0, `${nom} : seul le critère de la vue est noté au scellé (${auScelle} notes pour ${plafond} builds), l’objectif lancé est relu`);
+    else egal([pendant, auScelle, auFil], [0, 0, 0], `${nom} : aucune note de base calculée, ni pendant la recherche, ni au scellé, ni au fil des blocs`);
   }
 
   titre('Sélection des meilleurs — ordre des messages et arrêt sur la mémoire');

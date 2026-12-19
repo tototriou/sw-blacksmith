@@ -1369,8 +1369,25 @@ export class CorpsClassement {
    */
   avancerAuFil(): boolean {
     if (!this.travailAuFil) return this.auFilEnAttente = false;
-    for (const [critere, metric, sens] of this.criteresDeBase()) if (this.ordreAuFil(critere, metric, sens).avancer()) return true;
+    for (const [critere, metric, sens] of this.criteresDeBase()) {
+      // Sous une sélection, l'objectif lancé est déjà noté : rien à préparer.
+      if (!this.notesDeLaSelection(critere, metric, sens, 0) && this.ordreAuFil(critere, metric, sens).avancer()) return true;
+    }
     return this.auFilEnAttente = false;
+  }
+  /**
+   * Au-delà du plafond, les notes de base de l'objectif lancé sont celles sur
+   * lesquelles la sélection a choisi ses lignes (`noteDuLancement`, même
+   * critère, même mesure, même sens) : elles se relisent, au lieu de renoter
+   * chaque build gardé. Rien quand une note manque, que la sélection range
+   * sans la garder telle quelle, ni une fois sa source libérée.
+   */
+  private notesDeLaSelection(critere: StatKey | Objective, metric: OptimMetric, sens: SensTri, n: number): NotesConnues | undefined {
+    const selection = this.selection, contexte = this.contexte;
+    if (!selection || !contexte || this.memoire || n > selection.longueur) return undefined;
+    if (critere !== this.triDuLancement() || metric !== contexte.recherche.metric || sens !== SENS_PAR_DEFAUT) return undefined;
+    const notes = selection.notesGardees;
+    return notes ? { nombre: n, note: (i) => notes[i], ordre: null } : undefined;
   }
   /**
    * Un objectif à noter en temps mort sur la population scellée : Dégâts
@@ -1429,6 +1446,8 @@ export class CorpsClassement {
     return true;
   }
   private *notesConnues(critere: StatKey | Objective, metric: OptimMetric, sens: SensTri, n: number): Generator<void, NotesConnues | undefined> {
+    const choisies = this.notesDeLaSelection(critere, metric, sens, n);
+    if (choisies) return choisies;
     // Source libérée après le scellé : l'ordre se refait sur le magasin, comme avant.
     // Après un arrêt sur la mémoire, aucun ordre au fil ne se recrée : il noterait tout le reçu.
     if (this.memoire || (this.collecteScellee && !this.lots.length)) return undefined;

@@ -935,6 +935,14 @@ plafond, comme avant.
   ensuite bloc par bloc, colonne par colonne. La première réduction écrit
   dans des blocs à elle, car les blocs reçus ne se réécrivent pas ; les
   suivantes resserrent ces blocs sur place.
+- **Le classement relit les notes de la sélection.** Pour l'objectif lancé
+  (même critère, même mesure, sens par défaut), les notes de base de l'index
+  sont celles sur lesquelles la sélection a choisi ses lignes
+  (`SelectionDesMeilleurs.notesGardees`, `CorpsClassement.notesDeLaSelection`) :
+  le classeur ne renote aucun build gardé, ni pour l'aperçu, ni au scellé, et
+  ne prépare pas ce critère au fil des blocs. Un autre critère de vue se
+  note comme sans sélection. Une note absente ou `NaN`, que la sélection
+  range après les autres sans la garder telle quelle, fait tout renoter.
 - **Une réduction change les ordinaux** : le classeur abandonne sa tâche,
   son index, son aperçu et ses ordres au fil (`apresReduction`), puis
   reclasse sur les lignes gardées ; le cache des vérifiés, lu par clé de

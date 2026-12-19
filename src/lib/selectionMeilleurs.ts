@@ -107,6 +107,9 @@ export class SelectionDesMeilleurs {
   private gabarits: GabaritCandidat[] | null = null;
   private colonne: ColonneDeNote | null;
   private colonneVerifiee = false;
+  // Une note absente ou `NaN` a été rangée −∞ : les notes tenues ici ne sont plus toutes celles de `noter`.
+  // Seul `adopter` en fait entrer : après une réduction, une ligne n'entre qu'au-dessus du seuil.
+  private absences = false;
 
   constructor(readonly plafond: number, private readonly noter: NoterSelection, lot = Math.ceil(plafond / 8), colonne: ColonneDeNote | null = null) {
     exiger(Number.isSafeInteger(plafond) && plafond >= 1, 'Plafond de sélection invalide');
@@ -134,6 +137,13 @@ export class SelectionDesMeilleurs {
    * lu avant elle ne vaut plus (`generation`).
    */
   get blocsRecus(): readonly BlocCandidats[] { return this.blocs; }
+  /**
+   * Les notes des lignes gardées, chacune à son ordinal, telles que `noter`
+   * les rend : à lire sans les modifier, jusqu'à la prochaine réduction.
+   * `null` si l'une d'elles, absente ou `NaN`, a été rangée −∞, et après
+   * `liberer`.
+   */
+  get notesGardees(): Float64Array | null { return this.absences || this.notes.length < this.gardes ? null : this.notes; }
 
   recevoir(blocs: BlocCandidats[]): void {
     exiger(!this.scelle, 'Flux déjà scellé');
@@ -167,8 +177,12 @@ export class SelectionDesMeilleurs {
     const debut = this.gardes;
     this.reserver(debut + b.longueur);
     const notes = this.notes;
-    if (colonne) for (let i = 0; i < b.longueur; i++) { const note = colonne[i]; notes[debut + i] = note === note ? note : -Infinity; }
-    else for (let i = 0; i < b.longueur; i++) notes[debut + i] = rangDe(this.noter(candidatDuBloc(b, i)));
+    let absences = false;
+    for (let i = 0; i < b.longueur; i++) {
+      const note = colonne ? colonne[i] : this.noter(candidatDuBloc(b, i));
+      if (note === null || note !== note) { notes[debut + i] = -Infinity; absences = true; } else notes[debut + i] = note;
+    }
+    if (absences) this.absences = true;
     this.blocs.push({ ...b, debut });
     this.gardes += b.longueur;
   }
