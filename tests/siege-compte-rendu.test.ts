@@ -1,8 +1,12 @@
 // Le compte rendu d'un siège (src/lib/compteRenduSiege.ts) : les notes d'un
 // membre, gardées et relues. Données fabriquées.
 
+import type { MonstresConnus } from '../src/lib/recoDefenses';
+import type { Monster, Reco, RecoDeck } from '../src/types';
 import {
   attaquesDuCompteRendu,
+  avecConseil,
+  conseilsPossibles,
   avecNote,
   avecPublication,
   compteRenduAPublier,
@@ -62,4 +66,63 @@ export function testSiegeCompteRendu() {
   const p = avecPublication({}, 77, 1, publie);
   egal(compteRenduDe(lireComptesRendus(JSON.stringify(p)), 77, 1).publie, publie, 'la publication retenue : où, quand, le lien');
   egal(compteRenduDe(lireComptesRendus(JSON.stringify(avecPublication({}, 77, 1, { ...publie, lien: 'https://ailleurs.example' }))), 77, 1).publie, undefined, 'un lien qui n’est pas un message Discord : écarté');
+
+  // L'équipe conseillée d'une attaque : une seule, retirée par `null` ou trois places vides.
+  let k = avecConseil({}, 77, 1, '100-1-3', [31, null, 33]);
+  egal(compteRenduDe(k, 77, 1), { synthese: '', notes: {}, conseils: { '100-1-3': [31, null, 33] } }, 'un conseil seul fait un compte rendu');
+  k = avecConseil(k, 77, 1, '100-1-3', [41, 42, 43]);
+  egal(compteRenduDe(k, 77, 1).conseils, { '100-1-3': [41, 42, 43] }, 'un seul conseil par attaque : le nouveau remplace l’ancien');
+  egal(avecConseil(k, 77, 1, '100-1-3', null), {}, 'le conseil retiré : le compte rendu vide disparaît');
+  egal(avecConseil(k, 77, 1, '100-1-3', [null, null, null]), {}, 'trois places vides : pas un conseil');
+  egal(lireComptesRendus(JSON.stringify(k)), k, 'le conseil relu tel quel');
+  egal(
+    compteRenduDe(
+      lireComptesRendus(JSON.stringify({ 77: { 1: { synthese: 'ok', notes: {}, conseils: { '100-1-3': [1, null, 3], faux: [1, 2, 3], '200-1-3': [1, 2], '300-1-3': [null, null, null], '400-1-3': ['1', 2, 3], '500-1-3': [0, 2, 3] } } } })),
+      77,
+      1,
+    ).conseils,
+    { '100-1-3': [1, null, 3] },
+    'relus avec méfiance : écartés, une clé qui n’en est pas une, deux places, trois places vides, un numéro qui n’en est pas un'
+  );
+  egal(compteRenduDe(lireComptesRendus(JSON.stringify(c)), 77, 1).conseils, undefined, 'un compte rendu gardé avant les conseils : relu sans');
+
+  // Ce qui part : le conseil de l'attaque, rien sur une attaque sans conseil.
+  const avecUnConseil = avecConseil(c, 77, 1, cleAttaque(connue), [31, null, 33]);
+  const envoi = compteRenduAPublier(siege([connue, { ...attaque(300, 1), victoire: null }]), 1, 10, compteRenduDe(avecUnConseil, 77, 1), { joueur: 'Moi', siege: 'lun.' });
+  egal(envoi.attaques.map((a) => a.conseil), [[31, null, 33], undefined], 'le conseil part avec son attaque ; sans conseil, rien');
+
+  // Les offenses des recommandations contre la défense attaquée.
+  const connus: MonstresConnus = new Map([
+    // Un chef actif en siège : la défense se reconnaît par son chef.
+    [21, { element: 'fire', leaderSkill: { stat: 'Attack Power', amount: 20, area: 'Guild', element: null }, jumeauCollab: null }],
+  ] as unknown as [number, Monster][]);
+  const slot = (com2usId: number | null) => ({ com2usId, name: '', stats: {}, setOptions: [], artifacts: { element: [], archetype: [] } });
+  const deckContre = (offense: (number | null)[], defense: number[], fiabilite?: number, note = ''): RecoDeck => ({
+    name: '', note: '', slots: offense.map(slot),
+    counters: [{ monsters: defense.map((com2usId) => ({ com2usId, name: '' })), note, ...(fiabilite !== undefined ? { fiabilite } : {}) }],
+  });
+  const reco = (id: string, name: string, decks: RecoDeck[]): Reco => ({ id, origin: 'mine', name, author: '', note: '', decks });
+  const recos = [
+    reco('a', 'Siège GW', [deckContre([1, 2, 3], [21, 22, 23], 3), deckContre([4, 5, 6], [21, 23, 22], 5, 'si le chef est lent')]),
+    reco('b', 'Guilde', [deckContre([1, 3, 2], [21, 22, 23]), deckContre([7, 8, 9], [22, 21, 23])]),
+  ];
+  egal(
+    conseilsPossibles(recos, [21, 22, 23], connus),
+    [
+      { conseil: [4, 5, 6], recos: ['Siège GW'], fiabilite: 5, note: 'si le chef est lent' },
+      { conseil: [1, 2, 3], recos: ['Siège GW', 'Guilde'], fiabilite: 3, note: '' },
+    ],
+    'les offenses qui battent la défense, la plus fiable d’abord ; une équipe donnée par deux recommandations, une seule fois ; une autre défense (autre chef) écartée'
+  );
+  egal(conseilsPossibles(recos, [21, 23, 22], connus).length, 2, 'la défense reconnue dans n’importe quel ordre derrière son chef');
+  egal(conseilsPossibles(recos, undefined, connus), [], 'une défense inconnue (journal jamais ouvert) : aucune offense');
+  egal(conseilsPossibles(recos, [31, 32, 33], connus), [], 'une défense qu’aucune recommandation ne vise : aucune offense');
+  // Une place connue seulement par son nom part vide : dédoublonné sur ce qui sera publié.
+  const nomme = (name: string) => ({ ...slot(null), name });
+  const parNom = (slots: ReturnType<typeof slot>[]): RecoDeck => ({ ...deckContre([], [21, 22, 23]), slots });
+  egal(
+    conseilsPossibles([reco('c', 'Noms', [parNom([slot(1), slot(2), nomme('Inconnu')]), parNom([slot(1), slot(2), slot(null)]), parNom([nomme('A'), nomme('B'), nomme('C')])])], [21, 22, 23], connus),
+    [{ conseil: [1, 2, null], recos: ['Noms'], note: '' }],
+    'deux decks qui ne diffèrent que par une place sans monstre : un seul conseil ; un deck sans aucun monstre connu : aucun'
+  );
 }

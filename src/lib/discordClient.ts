@@ -123,7 +123,8 @@ export interface CompteRenduEnvoye {
   joueur: string;
   siege: string;
   synthese: string;
-  attaques: { attaque: (number | null)[]; defense: (number | null)[]; victoire: boolean | null; note: string }[];
+  // `conseil` : l'équipe conseillée pour l'attaque, absente s'il n'y en a pas.
+  attaques: { attaque: (number | null)[]; defense: (number | null)[]; victoire: boolean | null; note: string; conseil?: (number | null)[] }[];
 }
 
 export type ResultatCompteRendu =
