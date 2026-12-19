@@ -5,6 +5,7 @@
 import { createRoot, type Root } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { useBuildOptimSearch } from '../../src/hooks/useBuildOptimSearch';
+import { noteHorsRechercheDe } from '../../src/lib/contexteResultat';
 import type { SearchParams } from '../../src/lib/runeBuildOptim';
 import type { DemandeDeRecherche } from '../../src/workers/runeBuildOptim.worker';
 import { ClassementVideTest, demandeClassementTest } from '../classement-fixture';
@@ -63,9 +64,12 @@ export async function scenario(): Promise<Preuves> {
   const constater = async (cas: string, pont: Pont, attendu: number | null, memoireAttendue: number | null = null) => {
     const { demandes, params } = await demandeAvec(pont);
     const d = demandes[0];
+    // La demande ajoute aux paramètres ce que la note lit hors de la recherche (`noteHorsRechercheDe`), en dernier champ.
+    const { noteHorsRecherche, ...copie } = d?.params ?? ({} as SearchParams);
     preuves.push([demandes.length === 1 && d?.type === 'recherche' && d.params !== params
-      && JSON.stringify(d.params) === JSON.stringify(params),
-      `${cas} : une demande de recherche, qui porte la copie figée des paramètres passés à run (${demandes.length} demande(s))`]);
+      && JSON.stringify(copie) === JSON.stringify(params)
+      && noteHorsRecherche !== undefined && JSON.stringify(noteHorsRecherche) === JSON.stringify(noteHorsRechercheDe(demandeClassementTest(params).photo)),
+      `${cas} : une demande de recherche, qui porte la copie figée des paramètres passés à run et ce que la note lit hors de la recherche (${demandes.length} demande(s))`]);
     preuves.push([d?.coeursPhysiques === attendu, `${cas} : cœurs physiques de la demande = ${JSON.stringify(attendu)} (reçu ${JSON.stringify(d?.coeursPhysiques)})`]);
     preuves.push([d?.memoireTotale === memoireAttendue, `${cas} : mémoire totale de la demande = ${JSON.stringify(memoireAttendue)} (reçu ${JSON.stringify(d?.memoireTotale)})`]);
   };

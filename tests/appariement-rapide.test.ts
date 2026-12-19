@@ -196,7 +196,7 @@ function enumerer(prepared: PreparedSearch, bucketsA: Bucket[], bucketsB: Bucket
   return { total, passantes };
 }
 
-interface Espace {
+export interface Espace {
   nom: string;
   params: SearchParams;
   prepared: PreparedSearch;
@@ -204,7 +204,7 @@ interface Espace {
   bucketsB: Bucket[];
 }
 
-function construire(nom: string, params: SearchParams): Espace | null {
+export function construire(nom: string, params: SearchParams): Espace | null {
   const prepared = prepareSearch(params);
   if (!prepared) return null;
   const bucketsA = drain(buildBuckets('A', [0, 1, 2], prepared, prepared.maxSetsForA, undefined, params.combosOrderMode));
@@ -215,7 +215,7 @@ function construire(nom: string, params: SearchParams): Espace | null {
 // Deux familles : des espaces LÂCHES (beaucoup de paires passent quickOk) et
 // des espaces SÉLECTIFS (minimums serrés sur des pools plus gros : la
 // plupart des paires échouent, les trois sauts du noyau s'exercent).
-function espacesGeneres(): Espace[] {
+export function espacesGeneres(): Espace[] {
   const espaces: Espace[] = [];
   let selectifs = 0;
   for (let s = 0; espaces.length < 18 && s < 400; s++) {
@@ -265,7 +265,7 @@ function espacesGeneres(): Espace[] {
 // `artifactBounds` : `artFlatMax` = `artFlatMin` = son apport), l'une et
 // l'autre sur une stat CONTRAINTE : leurs termes entrent dans les seuils du
 // noyau, jamais nuls. Lâches et sélectifs, comme ci-dessus.
-function espacesPortes(): Espace[] {
+export function espacesPortes(): Espace[] {
   const espaces: Espace[] = [];
   let selectifs = 0;
   const artefact = (kind: 'element' | 'archetype', code: number, value: number): ArtifactDetail => ({
@@ -312,7 +312,7 @@ function espacesPortes(): Espace[] {
   return espaces;
 }
 
-function espacesDeProfils(): Espace[] {
+export function espacesDeProfils(): Espace[] {
   const out: Espace[] = [];
   for (const nom of ['fumee', 'complet-sensible']) {
     const resolue = resoudreConfig(configDuProfil(trouverProfil(nom)));

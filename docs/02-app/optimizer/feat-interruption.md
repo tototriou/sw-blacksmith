@@ -43,13 +43,29 @@ l'épuisement, le filet de temps ou « Arrêter », et le classement ne garde
 que les meilleurs selon l'objectif lancé, autant que le plafond, notés comme
 l'ordre de base (paire d'artéfacts représentative, avant vérification). Dès
 que la recherche a trouvé plus que le plafond, et après elle, l'écran dit
-« Plafond dépassé : les N meilleurs builds selon l'objectif, gardés sur M
-trouvés. Un autre tri ou une borne ne voit que ceux-là. »
+« Plafond dépassé : seuls les N meilleurs builds selon l'objectif sont
+gardés. Un autre tri ou une borne ne voit que ceux-là. »
 (`AvisRechercheTronquee`, `data-plafond-depasse`), au-dessus de l'avis
 d'arrêt quand la recherche a aussi été arrêtée ou coupée par le temps.
 Après un arrêt sur la mémoire, seul l'avis de la mémoire s'affiche
 ([ADR](../../04-decisions/adr/plafond-de-builds.md),
 ../../03-developpeur/optimizer/moteur/pipeline.md § Au-delà du plafond, les meilleurs selon l'objectif).
+
+La recherche atteint son terme sans construire tous les builds, quel que
+soit l'objectif : dès que le classement tient ses N meilleurs,
+elle saute ceux qui ne pourraient pas y entrer. Les builds gardés sont
+exactement ceux d'une recherche qui les construirait tous. En Dégâts réels,
+un sort dont les dégâts peuvent baisser quand une stat monte (Ceres, Last
+Shot) fait exception : sa recherche construit tous les builds. L'avis ne dit
+pas combien de builds valides existent : la recherche ne les compte pas
+(../../03-developpeur/optimizer/moteur/pipeline.md § Le seuil de la sélection, renvoyé à l'appariement).
+
+En PV effectifs et en Dégâts réels, une grande recherche examine d'abord les
+combinaisons qui peuvent être les mieux notées : ses N meilleurs se
+remplissent tôt, et elle saute d'autant plus. Arrêtée en route, elle a déjà
+examiné la part la plus prometteuse. Quand plusieurs builds ont la note du
+dernier gardé, ceux qui restent dépendent de l'ordre d'examen
+(../../03-developpeur/optimizer/moteur/pipeline.md § Au-delà du plafond, les paires les mieux notées d'abord).
 
 Un quatrième arrêt est subi : la **mémoire**. Si l'appareil refuse une
 allocation pendant le classement des résultats, la recherche s'arrête si

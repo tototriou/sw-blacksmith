@@ -38,8 +38,11 @@
 import { RuneDetail } from '../types';
 import { ARTIFACT_MAIN, INTANGIBLE_SET, RELIC_MAIN, RUNE_EFFECT, SET_STAT_BONUS, StatKey, runeEfficiency, runeScore, setPieces } from './effects';
 import { StatRow, computeStats } from './stats';
-import { PreparedSearch, StatShortfall } from './runeBuildOptim';
+import { NoteHorsRecherche, Objective, PreparedSearch, StatShortfall, objectiveScore } from './runeBuildOptim';
 import { ColonnesCandidats, GabaritCandidat, ajouterValeursCandidat } from './candidatsCompacts';
+import { AUCUNE_AURA_PROPRE, AurasPropres, DEF_FACTOR_COEF, DEF_FACTOR_CONST, PreparationReglage, SetAura, nombreAura } from './damage';
+import { apportExclusive, facteurTenacite } from './relicExclusive';
+import { AxeDeMajorant, BUDGET_DE_PARCOURS, TableDeMajorants, construireTableDeMajorants } from './tableDeMajorants';
 
 /** Les huit stats, dans l'ordre des voies plates ; voies 8 à 10 : les % de PV, ATQ, DEF. */
 const CLES: readonly StatKey[] = ['hp', 'atk', 'def', 'spd', 'cr', 'cd', 'res', 'acc'];
@@ -73,6 +76,50 @@ export interface ConditionTypee {
   cle: string;
 }
 
+/**
+ * Une borne de la note de l'objectif lancé, pour toute paire que la
+ * validation retient (`ValidationTypee.bornesDeNote`).
+ *
+ * - Sans `produit` : `note ≤ a[ga] + b[gb]`.
+ * - Avec `produit` : `note ≤ (xA[ga] + xB[gb]) · (yA[ga] + yB[gb])`, les deux
+ *   facteurs positifs ; `a` et `b` en sont la relaxation en une somme,
+ *   `(xA + xB) · (yA + yB) ≤ ((a[ga] + b[gb]) / 2)²`.
+ * - Avec `table` : `note ≤ table.borne(ga, gb)` ; `a` et `b` en sont une clé
+ *   en logarithme, ancrée à un seuil (`TableDeMajorants.cle`) : tant que le
+ *   seuil reste dans la plage de la clé (`cleARefaire`), une paire dont la
+ *   borne le dépasse a `a[ga] + b[gb]` au-dessus de son logarithme.
+ */
+export interface BornesDeNote {
+  a: Float64Array;
+  b: Float64Array;
+  produit?: { xA: Float64Array; yA: Float64Array; xB: Float64Array; yB: Float64Array };
+  table?: TableDeMajorants;
+}
+
+/** Les sets d'aura, dans l'ordre des axes de la borne de « Dégâts réels ». */
+const SETS_AURA: readonly SetAura[] = ['fight', 'determination', 'enhance', 'accuracy', 'tolerance'];
+
+/** Le plus d'activations propres qu'un build de six runes donne à un set d'aura (deux pièces). */
+const AURAS_AU_PLUS: AurasPropres = { fight: 3, determination: 3, enhance: 3, accuracy: 3, tolerance: 3 };
+
+function plusGrand(t: Float64Array): number {
+  let m = -Infinity;
+  for (let g = 0; g < t.length; g++) if (t[g] > m) m = t[g];
+  return m;
+}
+
+/**
+ * La pente `λ` de la relaxation d'un produit en une somme : pour tout
+ * `λ > 0`, `x·y ≤ ((λ·x + y/λ) / 2)²`, avec égalité quand `y/x = λ²`. Toute
+ * pente est valable ; celle-ci est tangente au rapport des plus grands
+ * facteurs, autour duquel se tiennent les meilleures notes. `null` : pas de
+ * pente finie et positive.
+ */
+function penteDuProduit(xA: Float64Array, yA: Float64Array, xB: Float64Array, yB: Float64Array): number | null {
+  const lambda = Math.sqrt((plusGrand(yA) + plusGrand(yB)) / (plusGrand(xA) + plusGrand(xB)));
+  return lambda > 0 && Number.isFinite(lambda) ? lambda : null;
+}
+
 /** État local du collecteur, relu à chaque tentative ; les tampons restent partagés en lecture. */
 export interface LimitesEcarts {
   readonly slotDe: Int32Array;
@@ -103,6 +150,8 @@ export class ValidationTypee {
   private readonly idsA: Float64Array;
   private readonly idsB: Float64Array;
 
+  /** La clé de chaque indice de set ('' et Intangible aux indices réservés). */
+  private readonly clesDesSets: readonly string[];
   /** Par indice de set : pièces, voie de son bonus de fiche (−1 sans), valeur par activation. */
   private readonly pieces: Uint8Array;
   private readonly voieBonus: Int8Array;
@@ -140,6 +189,13 @@ export class ValidationTypee {
   /** Activations Tolerance (RES) et Accuracy (PRE) propres de la paire courante. */
   private auraRes = 0;
   private auraAcc = 0;
+  /**
+   * Les indices des sets de `SETS_AURA` (−1 : absent du pool), dès qu'une
+   * note exacte se calcule ici (`noteExacte`) ; `null` sinon.
+   * `aurasDeLaPaire` tient alors leurs activations pour la paire courante.
+   */
+  private aurasSuivies: Int32Array | null = null;
+  private readonly aurasDeLaPaire = new Int8Array(SETS_AURA.length);
   /** Les conditions en échec du dernier apport jugé (`ecarts`). */
   readonly echecs: Int32Array;
   readonly actuels: Float64Array;
@@ -191,6 +247,7 @@ export class ValidationTypee {
       parDemande.set(i, (parDemande.get(i) ?? 0) + 1);
     }
     const nSets = cles.length;
+    this.clesDesSets = cles;
     this.pieces = new Uint8Array(nSets);
     this.voieBonus = new Int8Array(nSets).fill(-1);
     this.valeurBonus = new Int32Array(nSets);
@@ -438,6 +495,10 @@ export class ValidationTypee {
         if (c.key === 'res') this.auraRes = activations[c.auraSet];
         else this.auraAcc = activations[c.auraSet];
       }
+      const suivies = this.aurasSuivies;
+      if (suivies) {
+        for (let k = 0; k < suivies.length; k++) this.aurasDeLaPaire[k] = suivies[k] >= 0 ? activations[suivies[k]] : 0;
+      }
       const oa = ga * NV;
       const ob = gb * NV;
       for (let u = 0; u < this.statsUtiles.length; u++) {
@@ -522,6 +583,350 @@ export class ValidationTypee {
     return [this.idsA[a], this.idsA[a + 1], this.idsA[a + 2], this.idsB[b], this.idsB[b + 1], this.idsB[b + 2]];
   }
 
+  /**
+   * Une borne de la note de l'objectif lancé (`noteDuLancement`,
+   * classementCompact.ts) pour toute paire que la validation retient
+   * (`BornesDeNote`), à l'arrondi des opérations flottantes près (quelques
+   * unités de dernière position, que les marges de seuilDeNote.ts couvrent).
+   * `null` : aucune borne pour cet objectif, ou contrat non tenu.
+   *
+   * - Efficience : la note est la somme des valeurs des six runes
+   *   (`effTotal`) ; la borne est cette somme, sans perte.
+   * - Vitesse : la note est la VIT de la fiche, `base + Σplat`
+   *   (`totauxDeLaPaire`) ; la borne compte chaque bonus de set de VIT à son
+   *   plus grand nombre d'activations (`activationsAuPlus`).
+   * - PV effectifs : un produit de deux facteurs (`bornesPvEffectifs`), qui
+   *   demande ce que la note lit hors de la recherche (`hors`).
+   * - Dégâts réels : une table de la note sur les stats et les auras propres
+   *   qu'elle lit (`bornesDegatsReels`), avec `hors` elle aussi ; sa clé de
+   *   ligne est ancrée à `seuil`, le seuil de la sélection du moment.
+   */
+  bornesDeNote(objectif: Objective, hors?: NoteHorsRecherche, seuil = -Infinity): BornesDeNote | null {
+    if (this.motif) return null;
+    if (objectif === 'ehp') return hors ? this.bornesPvEffectifs(hors) : null;
+    if (objectif === 'degats_reels') return hors ? this.bornesDegatsReels(hors, seuil) : null;
+    if (objectif === 'efficience') {
+      const b = new Float64Array(this.nB);
+      for (let g = 0; g < this.nB; g++) b[g] = this.effB[3 * g] + this.effB[3 * g + 1] + this.effB[3 * g + 2];
+      return { a: this.effA, b };
+    }
+    if (objectif === 'vitesse') {
+      const i = voiePlate('spd');
+      let sets = 0;
+      for (let s = 2; s < this.pieces.length; s++) {
+        if (this.voieBonus[s] === i) sets += this.activationsAuPlus(s) * Math.max(0, this.valeurBonus[s]);
+      }
+      const fixe = this.base[i] + this.fixe[i] + sets;
+      const a = new Float64Array(this.nA);
+      const b = new Float64Array(this.nB);
+      for (let g = 0; g < this.nA; g++) a[g] = fixe + this.sommeA[g * NV + i];
+      for (let g = 0; g < this.nB; g++) b[g] = this.sommeB[g * NV + i];
+      return { a, b };
+    }
+    return null;
+  }
+
+  /**
+   * Une clé par demi-build pour ranger le parcours d'une recherche au-delà du
+   * plafond (tranchesDeNote.ts) : plus `a[ga] + b[gb]` est grand, plus la
+   * note de la paire a des chances de l'être. Ce n'est pas une borne, et rien
+   * ne s'écarte sur elle : un ordre moins bon ne coûte que du temps.
+   *
+   * - PV effectifs : la somme qui relâche le produit de sa borne.
+   * - Dégâts réels : la clé sans ancrage d'une table de `BUDGET_DE_PARCOURS`
+   *   cellules, qui ne coûte presque rien à construire.
+   *
+   * `null` pour Efficience et Vitesse, que le potentiel des compartiments
+   * range déjà, et quand la borne de l'objectif est refusée.
+   */
+  clesDeParcours(objectif: Objective, hors?: NoteHorsRecherche): { a: Float64Array; b: Float64Array } | null {
+    if (this.motif || !hors) return null;
+    if (objectif === 'ehp') return this.bornesPvEffectifs(hors);
+    if (objectif === 'degats_reels') return this.bornesDegatsReels(hors, -Infinity, BUDGET_DE_PARCOURS);
+    return null;
+  }
+
+  /**
+   * La note de l'objectif lancé pour des lignes et des auras propres données,
+   * calculée comme `noteDuLancement` (classementCompact.ts) la calcule sans
+   * résultat de file : même `objectiveScore`, même apport de la relique de la
+   * fiche (`apportExclusive`), même réglage. `null` : cet objectif ne se note
+   * pas ainsi (Efficience et Vitesse se lisent dans une colonne du bloc), ou
+   * il manque ce que sa note lit hors de la recherche.
+   */
+  private noteur(objectif: Objective, hors: NoteHorsRecherche | undefined): ((stats: StatRow[], propres: AurasPropres) => number) | null {
+    if (!hors) return null;
+    const relique = hors.relique ?? undefined;
+    const { setup, element } = hors.exclusive;
+    if (objectif === 'ehp') {
+      const externes = hors.damageSetup;
+      return (stats, propres) => objectiveScore({ runeIds: [], stats, effTotal: 0 }, 'ehp', propres, undefined, apportExclusive(relique, stats, setup, propres, element), externes);
+    }
+    const degats = hors.degats;
+    if (objectif !== 'degats_reels' || !degats) return null;
+    const reglage = new PreparationReglage();
+    return (stats, propres) =>
+      objectiveScore({ runeIds: [], stats, effTotal: 0 }, 'degats_reels', propres, degats, apportExclusive(relique, stats, setup, propres, element), undefined, reglage);
+  }
+
+  /**
+   * La note même de la paire courante (après un `setsEtStats` vrai) pour
+   * l'objectif lancé, celle de `noteDuLancement` au bit près : mêmes lignes
+   * (`lignes`), mêmes auras propres (les activations de `setsEtStats`), et le
+   * calcul de `noteur`. Elle ne dépend d'aucune borne : un sort dont la borne
+   * est refusée se note quand même. `null` : pas de note ici (`noteur`).
+   */
+  noteExacte(objectif: Objective, hors?: NoteHorsRecherche): (() => number) | null {
+    if (this.motif) return null;
+    const noter = this.noteur(objectif, hors);
+    if (!noter) return null;
+    this.aurasSuivies = Int32Array.from(SETS_AURA, (set) => this.clesDesSets.indexOf(set));
+    return () => {
+      const p = this.aurasDeLaPaire;
+      return noter(this.lignes(), { fight: p[0], determination: p[1], enhance: p[2], accuracy: p[3], tolerance: p[4] });
+    };
+  }
+
+  /**
+   * Le plus d'activations du set `s` dans une paire que la validation
+   * retient : celles que la recherche demande, plus ce que tiennent les
+   * emplacements que les sets demandés laissent libres. Une activation occupe
+   * toutes les pièces de son set, joker compris.
+   */
+  private activationsAuPlus(s: number): number {
+    if (!(this.pieces[s] > 0)) return 0;
+    let libres = 6;
+    for (let d = 0; d < this.demandes.length; d++) libres -= this.multiplicites[d] * this.pieces[this.demandes[d]];
+    return this.activationsDemandees(s) + Math.floor(Math.max(0, libres) / this.pieces[s]);
+  }
+
+  /** Les activations du set `s` que la recherche demande : toute paire retenue en a au moins autant. */
+  private activationsDemandees(s: number): number {
+    for (let d = 0; d < this.demandes.length; d++) if (this.demandes[d] === s) return this.multiplicites[d];
+    return 0;
+  }
+
+  /**
+   * Vrai si le nombre d'activations du set `s` change d'une paire retenue à
+   * l'autre. Sinon il vaut `activationsAuPlus(s)` dans chacune : les sets
+   * demandés ne laissent la place d'aucune activation de plus.
+   */
+  private activationsVariables(s: number): boolean {
+    return this.activationsAuPlus(s) > this.activationsDemandees(s);
+  }
+
+  /** Les points que chaque activation du set `s` ajoute au total de la voie plate `i` ; un bonus en % se compte sur la base. */
+  private pointsDuSet(s: number, i: number): number {
+    if (this.voieBonus[s] === i) return this.valeurBonus[s];
+    if (i < 3 && this.voieBonus[s] === 8 + i) return (this.base[i] * this.valeurBonus[s]) / 100;
+    return 0;
+  }
+
+  /**
+   * Un majorant du total `computeStats` de la stat de voie plate `i`, en trois
+   * parts : `total ≤ cst + a[ga] + b[gb]` pour toute paire que la validation
+   * retient. Le `ceil` du bonus en % compte pour un point.
+   *
+   * Le bonus d'un set dont le nombre d'activations ne change pas d'une paire
+   * retenue à l'autre (`activationsVariables`) est une constante. Celui d'un
+   * autre set se partage entre les pièces de son set :
+   * `activations × valeur ≤ runes du set × valeur / pièces`, et le joker, qui
+   * complète au plus un set, reçoit la plus grande part. Avec `setsAPart`,
+   * ces sets-là ne sont pas comptés : l'appelant ajoute leurs activations
+   * (`partsDActivations`) fois leurs points (`pointsDuSet`).
+   *
+   * `aura` : un set dont chaque activation vaut `points` de plus (aura propre
+   * du build).
+   */
+  private partsDeStat(i: number, aura?: { set: string; points: number }, setsAPart = false): { cst: number; a: Float64Array; b: Float64Array } {
+    const base = this.base[i];
+    const p = i < 3 ? 8 + i : -1;
+    const part = new Float64Array(this.pieces.length);
+    let constants = 0;
+    for (let s = 2; s < part.length; s++) {
+      const auPlus = this.activationsAuPlus(s);
+      if (auPlus === 0) continue;
+      const valeur = (aura && this.clesDesSets[s] === aura.set ? aura.points : 0) + this.pointsDuSet(s, i);
+      if (!this.activationsVariables(s)) {
+        constants += auPlus * valeur;
+        continue;
+      }
+      if (setsAPart) continue;
+      part[s] = Math.max(0, valeur) / this.pieces[s];
+      if (part[s] > part[SET_JOKER]) part[SET_JOKER] = part[s];
+    }
+    const cote = (somme: Int32Array, sets: Uint8Array, n: number): Float64Array => {
+      const out = new Float64Array(n);
+      for (let g = 0; g < n; g++) {
+        const o = g * NV;
+        out[g] = (p >= 0 ? (base * somme[o + p]) / 100 : 0) + somme[o + i] + part[sets[3 * g]] + part[sets[3 * g + 1]] + part[sets[3 * g + 2]];
+      }
+      return out;
+    };
+    const cst = base + this.fixe[i] + constants + (p >= 0 ? (base * this.fixe[p]) / 100 + 1 : 0);
+    return { cst, a: cote(this.sommeA, this.setsA, this.nA), b: cote(this.sommeB, this.setsB, this.nB) };
+  }
+
+  /**
+   * Vrai si rien ne retire rien à aucune stat : bases, voies fixes, bonus de
+   * set et sommes de chaque demi-build, tous positifs. Chaque total vaut
+   * alors au moins sa base, pour toute paire.
+   */
+  private contributionsPositives(): boolean {
+    for (let i = 0; i < CLES.length; i++) if (!(this.base[i] >= 0)) return false;
+    for (let v = 0; v < NV; v++) if (!(this.fixe[v] >= 0)) return false;
+    for (let s = 2; s < this.pieces.length; s++) if (this.voieBonus[s] >= 0 && this.valeurBonus[s] < 0) return false;
+    for (const somme of [this.sommeA, this.sommeB]) {
+      for (let o = 0; o < somme.length; o++) if (somme[o] < 0) return false;
+    }
+    return true;
+  }
+
+  /**
+   * Un majorant de l'apport de l'effet unique de la relique qui note
+   * (`apportExclusive`), sous `contributionsPositives` : la fonction
+   * elle-même, appelée sur les totaux et les auras propres au plus haut. Elle
+   * est croissante en chacun : son assiette (`statsDebutCombat`) ajoute au
+   * total un `ceil` croissant de l'aura, le nombre de tranches est un `floor`
+   * de l'assiette, et chaque apport lui est proportionnel par un pourcentage
+   * positif. Le même appel au plus bas (bases seules, aucune aura propre)
+   * vérifie qu'aucun apport n'est négatif. `null` : pas de majorant.
+   */
+  private apportMajore(hors: NoteHorsRecherche): { hp: number; def: number; tenacite: number } | null {
+    const relique = hors.relique ?? undefined;
+    if (!relique?.unique) return { hp: 0, def: 0, tenacite: 1 };
+    if (relique.unique.percent != null && !(relique.unique.percent >= 0)) return null;
+    const lignes = (auPlusHaut: boolean): StatRow[] => this.gabarit.map(({ key, label, suffix, i }) => {
+      const base = this.base[i];
+      let total = base;
+      if (auPlusHaut) {
+        const parts = this.partsDeStat(i);
+        total = parts.cst + plusGrand(parts.a) + plusGrand(parts.b);
+      }
+      return { key, label, base, bonus: total - base, total, suffix };
+    });
+    const { setup, element } = hors.exclusive;
+    const bas = apportExclusive(relique, lignes(false), setup, AUCUNE_AURA_PROPRE, element);
+    const haut = apportExclusive(relique, lignes(true), setup, AURAS_AU_PLUS, element);
+    if (!(bas.hp >= 0 && bas.def >= 0 && bas.reductionPct >= 0 && haut.reductionPct < 100)) return null;
+    return { hp: haut.hp, def: haut.def, tenacite: facteurTenacite(haut.reductionPct) };
+  }
+
+  /**
+   * Un majorant du nombre d'activations du set d'indice `s` (`−1` : absent de
+   * la recherche), en parts : `activations ≤ min(plafond, floor(cst + a[ga] +
+   * b[gb]))` pour toute paire que la validation retient. Un demi-build compte
+   * ses runes du set, plus une pour un Intangible (qui complète au plus un
+   * set, d'une pièce), divisées par les pièces du set. Un set dont le nombre
+   * d'activations ne change pas d'une paire à l'autre (`activationsVariables`)
+   * est une constante.
+   */
+  private partsDActivations(s: number): AxeDeMajorant {
+    const auPlus = s < 0 ? 0 : this.activationsAuPlus(s);
+    const variable = s >= 0 && this.activationsVariables(s);
+    const cote = (sets: Uint8Array, n: number): Float64Array => {
+      const out = new Float64Array(n);
+      if (!variable) return out;
+      for (let g = 0; g < n; g++) {
+        let runes = 0, joker = 0;
+        for (let r = 0; r < 3; r++) {
+          const v = sets[3 * g + r];
+          if (v === s) runes++;
+          else if (v === SET_JOKER) joker = 1;
+        }
+        out[g] = (runes + joker) / this.pieces[s];
+      }
+      return out;
+    };
+    return { cst: variable ? 0 : auPlus, a: cote(this.setsA, this.nA), b: cote(this.setsB, this.nB), entier: { plafond: auPlus } };
+  }
+
+  /**
+   * La borne de la note « Dégâts réels » (`objectiveScore`,
+   * `computeTotalDamage`) : une table (`TableDeMajorants`) de la note même,
+   * calculée sur des majorants de ce que la paire lui donne à lire, l'apport
+   * de l'effet unique de la relique compris (`apportExclusive` sur ces mêmes
+   * majorants, croissante en chaque total et en chaque aura propre pour un
+   * pourcentage positif).
+   *
+   * Ses axes : les huit totaux de stat hors des sets dont les activations
+   * changent d'une paire à l'autre (`partsDeStat`), les activations de chaque
+   * set d'aura propre, et celles de chacun de ces sets à bonus de stat
+   * (`partsDActivations`), que la table ajoute au total de leur stat. Un
+   * bonus de set compte ainsi par activation entière, jamais par pièce.
+   *
+   * Elle vaut parce que la note ne baisse jamais quand un total, un nombre
+   * d'activations ou cet apport monte : la règle de jeu R, étendue aux huit
+   * stats et aux auras propres, que le préfiltre de dominance des runes
+   * suppose déjà. Le contrôle : `tests/monotonie-degats-corpus.test.ts` sur
+   * chaque sort du corpus, et la table elle-même, qui se refuse à la première
+   * baisse vue sur sa grille. Un sort en exception à la règle R n'arrive pas
+   * ici (`NoteHorsRecherche.degats` vaut `null`).
+   */
+  private bornesDegatsReels(hors: NoteHorsRecherche, seuil: number, budget?: number): BornesDeNote | null {
+    const noter = this.noteur('degats_reels', hors);
+    if (!noter || this.nA === 0 || this.nB === 0) return null;
+    const pourcentage = hors.relique?.unique?.percent;
+    if (pourcentage != null && !(pourcentage >= 0)) return null;
+    // Les sets à bonus de stat dont les activations changent d'une paire à l'autre : un axe chacun, hors des totaux.
+    const sets: number[] = [];
+    for (let s = 2; s < this.pieces.length; s++) if (this.voieBonus[s] >= 0 && this.activationsVariables(s)) sets.push(s);
+    const voieDuSet = sets.map((s) => (this.voieBonus[s] >= 8 ? this.voieBonus[s] - 8 : this.voieBonus[s]));
+    const pointsDuSet = sets.map((s, q) => this.pointsDuSet(s, voieDuSet[q]));
+    const n = CLES.length;
+    const axes: AxeDeMajorant[] = [
+      ...CLES.map((_, i) => this.partsDeStat(i, undefined, true)),
+      ...SETS_AURA.map((set) => this.partsDActivations(this.clesDesSets.indexOf(set))),
+      ...sets.map((s) => this.partsDActivations(s)),
+    ];
+    const totaux = new Float64Array(n);
+    const table = construireTableDeMajorants(axes, (x) => {
+      for (let i = 0; i < n; i++) totaux[i] = x[i];
+      for (let q = 0; q < sets.length; q++) totaux[voieDuSet[q]] += x[n + SETS_AURA.length + q] * pointsDuSet[q];
+      const stats = this.gabarit.map(({ key, label, suffix, i }) => ({ key, label, base: this.base[i], bonus: totaux[i] - this.base[i], total: totaux[i], suffix }));
+      return noter(stats, { fight: x[n], determination: x[n + 1], enhance: x[n + 2], accuracy: x[n + 3], tolerance: x[n + 4] });
+    }, budget);
+    if (!table) return null;
+    return { ...table.cle(seuil), table };
+  }
+
+  /**
+   * La borne de la note « PV effectifs » (`objectiveScore`, `pvEffectifs`) :
+   *
+   *   note = PV · (C + K · DEF) / 1000 · ténacité,
+   *
+   * où PV et DEF sont les totaux de la fiche, plus leurs points d'aura
+   * (`ceil(base × 8 × activations / 100)`, externes et propres) et l'apport
+   * de l'effet unique de la relique, et où la ténacité est son facteur de
+   * réduction (`facteurTenacite`).
+   *
+   * Chaque facteur se majore en parts : `partsDeStat` pour le total, l'aura
+   * propre comptée comme un bonus de set de plus, un point pour le `ceil` de
+   * l'aura, l'apport de la relique à son plus haut (`apportMajore`). Avec
+   * `x = K · ténacité / 1000 · PV` et `y = C / K + DEF`, la note vaut `x · y`,
+   * et le produit des majorants la majore parce que rien n'est négatif
+   * (`contributionsPositives`).
+   */
+  private bornesPvEffectifs(hors: NoteHorsRecherche): BornesDeNote | null {
+    if (this.nA === 0 || this.nB === 0 || !this.contributionsPositives()) return null;
+    const iH = voiePlate('hp'), iD = voiePlate('def');
+    const externesH = nombreAura(hors.damageSetup, 'enhance'), externesD = nombreAura(hors.damageSetup, 'determination');
+    if (!(externesH >= 0 && externesD >= 0)) return null;
+    const apport = this.apportMajore(hors);
+    if (!apport) return null;
+    const auraH = (this.base[iH] * 8) / 100, auraD = (this.base[iD] * 8) / 100;
+    const h = this.partsDeStat(iH, { set: 'enhance', points: auraH });
+    const d = this.partsDeStat(iD, { set: 'determination', points: auraD });
+    const cH = h.cst + auraH * externesH + 1 + apport.hp;
+    const cD = d.cst + auraD * externesD + 1 + apport.def;
+    const echelle = (DEF_FACTOR_COEF * apport.tenacite) / 1000;
+    const xA = h.a.map((v) => echelle * (cH + v)), xB = h.b.map((v) => echelle * v);
+    const yA = d.a.map((v) => DEF_FACTOR_CONST / DEF_FACTOR_COEF + cD + v), yB = d.b;
+    const lambda = penteDuProduit(xA, yA, xB, yB);
+    if (lambda === null) return null;
+    return { a: xA.map((x, g) => lambda * x + yA[g] / lambda), b: xB.map((x, g) => lambda * x + yB[g] / lambda), produit: { xA, yA, xB, yB } };
+  }
+
   /** `runes.reduce((sum, r) => sum + valueOf(r, metric), 0)`, même ordre d'addition. */
   effTotal(): number {
     const b = 3 * this.gb;
@@ -540,10 +945,10 @@ export class ValidationTypee {
     });
   }
 
-  /** La collecte lit l'expression même de `lignes`, sans StatRow temporaire. */
-  ecrireCandidat(sortie: ColonnesCandidats): void {
+  /** La collecte lit l'expression même de `lignes`, sans StatRow temporaire. `note` : celle de `noteExacte`, pour la colonne du bloc. */
+  ecrireCandidat(sortie: ColonnesCandidats, note?: number): void {
     this.gabaritsCollectes ??= this.gabarit.map(({ key, label, suffix, i }) => ({ key, label, suffix, base: this.base[i] }));
-    ajouterValeursCandidat(sortie, this.runeIds(), this.totauxDeLaPaire(), this.effTotal(), this.gabaritsCollectes);
+    ajouterValeursCandidat(sortie, this.runeIds(), this.totauxDeLaPaire(), this.effTotal(), this.gabaritsCollectes, note);
   }
 
   private totauxDeLaPaire(): Float64Array {
