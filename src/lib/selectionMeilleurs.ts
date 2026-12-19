@@ -4,7 +4,7 @@
 // CLI en tiennent un chacun ; le moteur, lui, ne s'arrête plus au plafond
 // (`SearchParams.auDelaDuPlafond`).
 import type { BuildCandidate } from './runeBuildOptim';
-import { LIGNES_PAR_BLOC, candidatDuBloc, memeGabarit, type BlocCandidats, type GabaritCandidat } from './candidatsCompacts';
+import { LIGNES_PAR_BLOC, candidatDuBloc, colonnesDuBloc, memeGabarit, type BlocCandidats, type GabaritCandidat } from './candidatsCompacts';
 
 /**
  * La note d'un build, dans le sens du tri : la plus grande d'abord. Absente
@@ -16,7 +16,7 @@ export type NoterSelection = (c: BuildCandidate) => number | null;
 /**
  * La colonne d'un bloc qui porte déjà la note de chaque ligne, celle que
  * `NoterSelection` rendrait, quand l'objectif en a une ; `null` : ce bloc se
- * note ligne à ligne.
+ * note ligne à ligne. Une note absente s'y écrit `NaN`.
  */
 export type ColonneDeNote = (b: BlocCandidats) => Float64Array | null;
 
@@ -150,7 +150,7 @@ export class SelectionDesMeilleurs {
     for (const b of blocs) {
       exiger(b.schema === 1 && b.debut === this.recus && b.longueur > 0 && b.longueur <= LIGNES_PAR_BLOC, 'Plage de candidats non contiguë');
       exiger(b.ids.length === 6 && b.totaux.length === 8 && b.gabarits.length === 8, 'Schéma de bloc inconnu');
-      exiger([...b.ids, ...b.totaux, b.efficience].every((c) => c instanceof Float64Array && c.length >= b.longueur), 'Longueur de colonne invalide');
+      exiger(colonnesDuBloc(b).every((c) => c instanceof Float64Array && c.length >= b.longueur), 'Longueur de colonne invalide');
       if (this.gabarits) exiger(b.gabarits.every((g, j) => memeGabarit(g, this.gabarits![j])), 'Gabarit du flux incohérent');
       this.gabarits ??= b.gabarits;
       this.recus += b.longueur;
@@ -172,7 +172,10 @@ export class SelectionDesMeilleurs {
     return colonne;
   }
 
-  /** Avant la première réduction, tout entre : le bloc est gardé tel quel, à sa place. */
+  /**
+   * Avant la première réduction, tout entre : le bloc est gardé tel quel, à
+   * sa place, sans sa colonne `note`, dont les valeurs sont maintenant ici.
+   */
   private adopter(b: BlocCandidats, colonne: Float64Array | null): void {
     const debut = this.gardes;
     this.reserver(debut + b.longueur);
@@ -183,7 +186,9 @@ export class SelectionDesMeilleurs {
       if (note === null || note !== note) { notes[debut + i] = -Infinity; absences = true; } else notes[debut + i] = note;
     }
     if (absences) this.absences = true;
-    this.blocs.push({ ...b, debut });
+    const garde = { ...b, debut };
+    delete garde.note;
+    this.blocs.push(garde);
     this.gardes += b.longueur;
   }
 

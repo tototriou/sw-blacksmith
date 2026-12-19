@@ -179,6 +179,29 @@ export function testSelectionMeilleursDifferentiel() {
       `écart ${nom} : tout le flux est noté par \`noter\` (${appels} notes pour ${n} lignes), mêmes builds gardés`);
   }
 
+  titre('Sélection des meilleurs — la colonne `note` que portent les blocs');
+  {
+    const alea = mulberry32(57), n = 2500, blocs = fluxDeLignes(n, alea, [200, 400]);
+    const notes = Array.from({ length: n }, () => Math.floor(alea() * 50));
+    for (const b of blocs) b.note = Float64Array.from({ length: b.longueur }, (_, i) => notes[b.debut + i]);
+    const avant = blocs.map((b) => Array.from(b.note!));
+    // Sous le plafond, les blocs reçus sont gardés tels quels ; au-dessus, la sélection les recopie dans les siens.
+    for (const plafond of [5000, 300]) {
+      let appels = 0;
+      const s = new SelectionDesMeilleurs(plafond, (c) => { appels++; return notes[ordinal(c)]; }, undefined, (b) => b.note ?? null);
+      s.recevoir(blocs);
+      s.scellerColonnes(n);
+      const gardes = Array.from({ length: s.longueur }, (_, i) => ordinal(s.lire(i)));
+      ok(JSON.stringify(gardes) === JSON.stringify(reference(notes, plafond)) && appels === blocs[0].longueur,
+        `plafond ${plafond} : les builds gardés sont ceux de \`noter\`, qui n’a servi qu’à vérifier le premier bloc (${appels} notes pour ${n} lignes)`);
+      ok(s.blocsRecus.every((b) => b.note === undefined) && s.notesGardees !== null && gardes.every((o, i) => s.notesGardees![i] === notes[o]),
+        `plafond ${plafond} : les blocs gardés ne portent plus la colonne, leurs notes sont tenues par la sélection`);
+    }
+    ok(blocs.every((b, i) => b.note !== undefined && JSON.stringify(Array.from(b.note)) === JSON.stringify(avant[i])), 'les blocs reçus gardent leur colonne `note`, jamais réécrite');
+    const courte = new SelectionDesMeilleurs(5, () => 1);
+    ok(leve(() => courte.recevoir([{ ...blocs[0], note: new Float64Array(blocs[0].longueur - 1) }])), 'une colonne `note` plus courte que son bloc est refusée');
+  }
+
   titre('Sélection des meilleurs — la note de rang donné, sans tri (`valeurDeRang`)');
   let rangs = 0, faux = 0, permutations = 0, essais = 0;
   const formes: ((n: number, alea: () => number) => number[])[] = [
@@ -241,14 +264,15 @@ function sansChemin(p: InstantaneClassement | null) {
 export function testSelectionMeilleursClasseur() {
   titre('Sélection des meilleurs — le classeur qui sélectionne publie ce que publie un classeur nourri des seuls meilleurs');
   // Vitesse : des notes variées (la VIT de la fiche), là où l'efficience de ce flux sans runes vaut partout zéro.
-  // PV effectifs : un objectif sans colonne, noté build par build.
-  for (const [nom, optimiser, objective] of [['efficience', false, 'efficience'], ['efficience, file vers K', true, 'efficience'], ['vitesse', false, 'vitesse'],
-    ['PV effectifs', false, 'ehp']] as const) {
+  // PV effectifs : des blocs sans colonne `note`, notés build par build, puis des blocs qui la portent, comme ceux de l'appariement.
+  for (const [nom, optimiser, objective, enColonne] of [['efficience', false, 'efficience', false], ['efficience, file vers K', true, 'efficience', false],
+    ['vitesse', false, 'vitesse', false], ['PV effectifs', false, 'ehp', false], ['PV effectifs, note portée par les blocs', false, 'ehp', true]] as const) {
     const { photo, vue } = demandeClassementTest({ objective }, optimiser, false);
     const n = 12_000, plafond = 1000;
     const blocs = fluxDeLignes(n, mulberry32(99), [300, 700, 1500]);
     const noter = noteDuLancement(photo);
     const notes = blocs.flatMap((b) => Array.from({ length: b.longueur }, (_, i) => noter(candidatDuBloc(b, i))));
+    if (enColonne) for (const b of blocs) b.note = Float64Array.from({ length: b.longueur }, (_, i) => notes[b.debut + i] ?? NaN);
     const gardes = reference(notes, plafond);
 
     // Le classeur qui sélectionne, publié et travaillé en cours de collecte.
@@ -425,10 +449,13 @@ export async function testSelectionMeilleursCli() {
     ok(ecarts === 0 && lignes === entiere.candidates.length && distinctes.size > 10,
       `${objective} : la colonne du bloc porte la note de l’objectif, au bit près, sur les ${lignes} builds trouvés (${distinctes.size} notes distinctes)`);
   }
-  const sansColonne = (['ehp', 'degats_reels'] as const).map((objective) => colonneDuLancement(demandeClassementTest({ ...params, objective }).photo));
+  // PV effectifs et Dégâts réels : la colonne `note` que l'appariement remplit, sur les seuls blocs qui la portent.
+  const parNote = (['ehp', 'degats_reels'] as const).map((objective) => colonneDuLancement(demandeClassementTest({ ...params, objective }).photo));
+  const avecNote: BlocCandidats = { ...blocs[0], note: new Float64Array(blocs[0].longueur) };
+  ok(parNote.every((c) => c !== null && blocs.every((b) => c(b) === null) && c(avecNote) === avecNote.note),
+    'PV effectifs et Dégâts réels lisent la colonne `note` du bloc qui la porte ; un bloc sans elle se note build par build');
   const doublon = colonneDuLancement(demandeClassementTest({ ...params, objective: 'efficience', pool: [...params.pool, params.pool[0]] }).photo);
-  ok(sansColonne.every((c) => c === null) && doublon === null,
-    'PV effectifs et Dégâts réels n’ont pas de colonne ; l’Efficience non plus quand deux runes du pool portent le même identifiant');
+  ok(doublon === null, 'l’Efficience n’a pas de colonne quand deux runes du pool portent le même identifiant');
   let notees = 0;
   const enColonne = await runSearchToCompletion({ ...params, maxCollected: plafond, auDelaDuPlafond: true },
     { noter: (c) => { notees++; return noter(c); }, colonne: colonneDuLancement(demandeClassementTest(params).photo), noteDeLObjectif: true });

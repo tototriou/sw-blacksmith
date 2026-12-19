@@ -70,7 +70,13 @@ function trierSix(ids: readonly Float64Array[], i: number, sortie: Float64Array)
 
 export const LIGNES_PAR_BLOC = 4096;
 export type GabaritCandidat = Omit<StatRow, 'total' | 'bonus'>;
-/** Même schéma numérique que le magasin de classement, sans ses index d'équipement. */
+/**
+ * Même schéma numérique que le magasin de classement, sans ses index
+ * d'équipement. `note` : la note de l'objectif lancé de chaque ligne, quand
+ * l'appariement l'a calculée (`ValidationTypee.noteExacte`) ; présente pour
+ * toutes les lignes du bloc ou absente, et seule la sélection des meilleurs
+ * la lit (`colonneDuLancement`, classementCompact.ts).
+ */
 export interface BlocCandidats {
   schema: 1;
   debut: number;
@@ -79,6 +85,7 @@ export interface BlocCandidats {
   ids: Float64Array[];
   totaux: Float64Array[];
   efficience: Float64Array;
+  note?: Float64Array;
 }
 /** `length` est cumulatif ; les blocs déjà transférés sont retirés. */
 export interface ColonnesCandidats { length: number; blocs: BlocCandidats[] }
@@ -149,19 +156,23 @@ export function terminerEtapes<T>(etapes: Generator<void, T>): T {
   return etape.value;
 }
 
-export function ajouterValeursCandidat(sortie: ColonnesCandidats, ids: ArrayLike<number>, totaux: ArrayLike<number>, eff: number, gabarits: GabaritCandidat[]): void {
+/** `note` : la note de l'objectif lancé de ce candidat, pour la colonne `note` ; donnée à chaque ligne d'un bloc, ou à aucune. */
+export function ajouterValeursCandidat(sortie: ColonnesCandidats, ids: ArrayLike<number>, totaux: ArrayLike<number>, eff: number, gabarits: GabaritCandidat[], note?: number): void {
   let bloc = sortie.blocs[sortie.blocs.length - 1];
   if (!bloc || bloc.longueur === LIGNES_PAR_BLOC) {
     bloc = { schema: 1, debut: sortie.length, longueur: 0, gabarits,
       ids: Array.from({ length: 6 }, () => new Float64Array(LIGNES_PAR_BLOC)),
       totaux: Array.from({ length: 8 }, () => new Float64Array(LIGNES_PAR_BLOC)),
       efficience: new Float64Array(LIGNES_PAR_BLOC) };
+    if (note !== undefined) bloc.note = new Float64Array(LIGNES_PAR_BLOC);
     sortie.blocs.push(bloc);
   }
+  exiger((note === undefined) === (bloc.note === undefined), 'Colonne de note incomplète');
   const i = bloc.longueur++;
   for (let j = 0; j < 6; j++) bloc.ids[j][i] = ids[j];
   for (let j = 0; j < 8; j++) bloc.totaux[j][i] = totaux[j];
   bloc.efficience[i] = eff;
+  if (note !== undefined) bloc.note![i] = note;
   sortie.length++;
 }
 
@@ -236,11 +247,16 @@ export function extraireBlocs(sortie: ColonnesCandidats): BlocCandidats[] {
     b.ids = b.ids.map(ajuster);
     b.totaux = b.totaux.map(ajuster);
     b.efficience = ajuster(b.efficience);
+    if (b.note) b.note = ajuster(b.note);
   }
   return blocs;
 }
+/** Les colonnes d'un bloc, la note en dernier quand il la porte. */
+export function colonnesDuBloc(b: BlocCandidats): Float64Array[] {
+  return b.note ? [...b.ids, ...b.totaux, b.efficience, b.note] : [...b.ids, ...b.totaux, b.efficience];
+}
 export function tamponsCandidats(blocs: readonly BlocCandidats[]): ArrayBuffer[] {
-  return blocs.flatMap((b) => [...b.ids, ...b.totaux, b.efficience].map((c) => c.buffer as ArrayBuffer));
+  return blocs.flatMap((b) => colonnesDuBloc(b).map((c) => c.buffer as ArrayBuffer));
 }
 
 /** Adaptateur de l'écran actuel : aperçu borné, identité conservée au scellement. */
@@ -258,7 +274,7 @@ export class RecepteurCandidats {
     for (const b of blocs) {
       exiger(b.schema === 1 && b.debut === this.nombre && b.longueur > 0 && b.longueur <= LIGNES_PAR_BLOC, 'Plage de candidats non contiguë');
       exiger(b.ids.length === 6 && b.totaux.length === 8 && b.gabarits.length === 8, 'Schéma de bloc inconnu');
-      exiger([...b.ids, ...b.totaux, b.efficience].every((c) => c instanceof Float64Array && c.length === b.longueur && c.byteOffset === 0 && c.buffer.byteLength === b.longueur * 8), 'Longueur de colonne invalide');
+      exiger(colonnesDuBloc(b).every((c) => c instanceof Float64Array && c.length === b.longueur && c.byteOffset === 0 && c.buffer.byteLength === b.longueur * 8), 'Longueur de colonne invalide');
       if (this.gabarits) exiger(b.gabarits.every((g, j) => memeGabarit(g, this.gabarits![j])), 'Gabarit du flux incohérent');
       this.gabarits ??= b.gabarits;
       for (let i = 0; i < b.longueur && this.apercu.length < this.plafondApercu; i++) this.apercu.push(candidatDuBloc(b, i));
@@ -297,7 +313,7 @@ export class RecepteurCandidats {
     for (const b of this.blocs) {
       for (let i = Math.max(0, candidats.length - b.debut); i < b.longueur; i++) candidats.push(candidatDuBloc(b, i));
       // Libérer chaque bloc dès sa projection plutôt qu'après les N objets.
-      b.ids = []; b.totaux = []; b.efficience = new Float64Array(0);
+      b.ids = []; b.totaux = []; b.efficience = new Float64Array(0); delete b.note;
     }
     this.blocs = [];
     return candidats;

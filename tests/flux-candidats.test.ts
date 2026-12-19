@@ -3,7 +3,7 @@ import { BuildCandidate, Bucket, CHECKPOINT_EVERY, PairingProgress, SearchParams
 import { ResultatMorceau, apparierRapide, compterPaires, encoderCompartiments, initialiserTravailleur, traiterMorceau } from '../src/lib/appariementRapide';
 import { construireMoitieTypee } from '../src/lib/rechercheRunes';
 import { objetsDesCompartiments } from '../src/lib/demiBuildsTypes';
-import { BlocCandidats, ColonnesCandidats, LIGNES_PAR_BLOC, RecepteurCandidats, ajouterObjetCandidat, creerColonnesCandidats, extraireBlocs, fusionnerCandidats, objetsDesCandidats, tamponsCandidats } from '../src/lib/candidatsCompacts';
+import { BlocCandidats, ColonnesCandidats, LIGNES_PAR_BLOC, RecepteurCandidats, ajouterObjetCandidat, ajouterValeursCandidat, creerColonnesCandidats, extraireBlocs, fusionnerCandidats, objetsDesCandidats, tamponsCandidats } from '../src/lib/candidatsCompacts';
 import { ErreurAppariementParallele, LIGNES_EN_ATTENTE_PAR_TRAVAILLEUR, MESSAGES_EN_ATTENTE_PAR_TRAVAILLEUR, LancerTravailleur, OptionsParallele, PoigneeTravailleur, ResultatParallele, apparierRapideEnParallele, enResultatDeRecherche, planifierMorceaux } from '../src/lib/appariementRapideParallele';
 import { servirAppariement, tamponsResultatMorceau } from '../src/lib/travailleurAppariement';
 import { BLOCS_EN_VOL_VERS_PAGE, EmetteurCandidats, drivePairing } from '../src/workers/pairingDriver';
@@ -834,6 +834,27 @@ async function nombreuxBlocsPartiels(base: BuildCandidate) {
   mauvais.ids[0] = new Float64Array(LIGNES_PAR_BLOC).subarray(0, 3);
   let refuse = false; try { new RecepteurCandidats().recevoir([mauvais]); } catch { refuse = true; }
   ok(refuse, 'une sous-vue de trois lignes sur un gros tampon est refusée');
+
+  // La colonne `note` voyage comme les autres : à chaque ligne du bloc, ajustée, transférée, relue à sa longueur.
+  const notees = creerColonnesCandidats();
+  const gabarits = base.stats.map(({ key, label, base: valeur, suffix }) => ({ key, label, base: valeur, suffix }));
+  const totaux = base.stats.map((s) => s.total);
+  for (let i = 0; i < 5; i++) ajouterValeursCandidat(notees, base.runeIds, totaux, i, gabarits, i + 0.5);
+  refuse = false; try { ajouterValeursCandidat(notees, base.runeIds, totaux, 5, gabarits); } catch { refuse = true; }
+  ok(refuse && notees.length === 5, 'une ligne sans note dans un bloc qui porte la colonne `note` est refusée');
+  const sansNote = creerColonnesCandidats(); ajouterObjetCandidat(sansNote, base);
+  refuse = false; try { ajouterValeursCandidat(sansNote, base.runeIds, totaux, 1, gabarits, 1.5); } catch { refuse = true; }
+  ok(refuse && sansNote.length === 1, 'une ligne notée dans un bloc sans colonne `note` est refusée');
+  const [note] = extraireBlocs(notees);
+  const tampons = tamponsCandidats([note]);
+  identiques([tampons.length, tampons.reduce((s, b) => s + b.byteLength, 0)], [16, 5 * 16 * 8], 'bloc à colonne `note` : seize tampons, réserve retirée avant transfert');
+  const recu = structuredClone(note, { transfer: tampons });
+  ok(tampons.every((b) => b.byteLength === 0) && Array.from(recu.note!).join() === '0.5,1.5,2.5,3.5,4.5', 'la colonne `note` part avec son bloc : tampon détaché, valeurs conservées');
+  refuse = false; try { new RecepteurCandidats().recevoir([{ ...recu, note: new Float64Array(4) }]); } catch { refuse = true; }
+  ok(refuse, 'une colonne `note` qui n’a pas la longueur de son bloc est refusée');
+  const lecteur = new RecepteurCandidats(); lecteur.recevoir([recu]);
+  identiques(lecteur.sceller(5).map((c) => c.effTotal), [0, 1, 2, 3, 4], 'un bloc à colonne `note` se lit comme les autres');
+  identiques([recu.ids.length, recu.totaux.length, recu.efficience.length, recu.note], [0, 0, 0, undefined], 'au scellé, le bloc projeté ne retient plus aucune colonne, `note` comprise');
   ok(true, '20 candidats en 20 blocs : exactement 2400 octets retenus, puis scellement identique');
 }
 

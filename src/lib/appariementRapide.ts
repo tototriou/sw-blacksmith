@@ -772,8 +772,7 @@ export function survivantsLigne(
  * et chaque survivant de la ligne relit sa borne dans la table
  * (`survivantsAuDessusDeLaTable`). La clé ne vaut que sur une plage de
  * seuils au-dessus de celui où elle est ancrée, `ancrage` : elle se refait
- * dès qu'il en sort (`notesDuSeuil`). `exacte` : la note même de la paire
- * que la validation vient de retenir.
+ * dès qu'il en sort (`notesDuSeuil`).
  */
 export interface NotesDeSaut {
   a: Float64Array;
@@ -782,7 +781,6 @@ export interface NotesDeSaut {
   /** Les deux facteurs d'une borne en produit ; les parts de B arrondies vers le haut comme `b`. */
   produit?: { xA: Float64Array; yA: Float64Array; xB: Float32Array; yB: Float32Array };
   table?: TableDeMajorants;
-  exacte?: () => number;
   ancrage?: number;
   /** Par compartiment B : la plus grande part `b` (`−Infinity` s'il est vide). */
   maxB: Float32Array;
@@ -847,7 +845,7 @@ function facteursDeSaut(p: NonNullable<BornesDeNote['produit']>, nA: number, nB:
  */
 export function construireNotesDeSaut(
   ct: CompartimentsTypes, a: Float64Array, parts: Float64Array, facteurs?: BornesDeNote['produit'],
-  parTable?: Required<Pick<NotesDeSaut, 'table' | 'ancrage'>> & Pick<NotesDeSaut, 'exacte'>
+  parTable?: Required<Pick<NotesDeSaut, 'table' | 'ancrage'>>
 ): NotesDeSaut | null {
   const { m, B } = ct;
   const nC = B.debut.length - 1;
@@ -1216,7 +1214,7 @@ export class Collecteur<C extends SortieCandidats = BuildCandidate[]> {
   private readonly limitesEcarts: LimitesEcarts;
   /** Ce que la paire courante a déjà matérialisé (ids, lignes, effTotal), partagé entre ses apports. */
   private materielCourant: { runeIds: number[]; stats: StatRow[]; effTotal: number } | null = null;
-  /** La note même de la paire que la validation typée vient de retenir, et la limite qu'elle doit dépasser (`ecarterSousLeSeuil`). */
+  /** La note même de la paire que la validation typée vient de retenir (`noterLesBuilds`), et la limite qu'elle doit dépasser (`ecarterSousLeSeuil`). */
   private noteExacte: (() => number) | null = null;
   private limiteDeNote = -Infinity;
   /** Builds valides que leur note a laissés hors de la collecte (`ecarterSousLeSeuil`). */
@@ -1339,26 +1337,38 @@ export class Collecteur<C extends SortieCandidats = BuildCandidate[]> {
       }
     }
     if (!ok) return false;
-    if (this.noteExacte && this.noteExacte() <= this.limiteDeNote) {
+    const note = this.noteExacte ? this.noteExacte() : undefined;
+    if (note !== undefined && this.limiteDeNote > -Infinity && note <= this.limiteDeNote) {
       this.buildsSousNote++;
       return false;
     }
     if (Array.isArray(this.candidates)) {
       const { runeIds, stats, effTotal } = this.materiel(v);
       this.candidates.push({ runeIds, stats, effTotal });
-    } else v.ecrireCandidat(this.candidates);
+    } else v.ecrireCandidat(this.candidates, note);
     if (this.avecPositions) this.positions.push(pos);
     return true;
   }
 
   /**
-   * Au-delà du plafond, borne par table : la validation typée ne collecte
-   * plus un build valide dont la note même (`exacte`, `NotesDeSaut.exacte`)
-   * ne dépasse pas `seuil`, arrondis compris (`seuilDeProduit`) : la
-   * sélection l'écarterait. Sans `exacte`, tout build valide est collecté.
+   * Au-delà du plafond, `exacte` note chaque build que la validation typée
+   * retient, de la note même de l'objectif lancé
+   * (`ValidationTypee.noteExacte`) : elle part avec lui dans la colonne `note`
+   * de son bloc, que la sélection lit au lieu de le renoter. À poser avant
+   * la première paire : un bloc porte la note de toutes ses lignes, ou
+   * d'aucune. `null` : rien n'est noté ici.
    */
-  ecarterSousLeSeuil(exacte: (() => number) | undefined, seuil: number): void {
-    this.noteExacte = exacte ?? null;
+  noterLesBuilds(exacte: (() => number) | null): void {
+    this.noteExacte = exacte;
+  }
+
+  /**
+   * Sous un seuil de la sélection, un build valide dont la note même
+   * (`noterLesBuilds`) ne dépasse pas `seuil`, arrondis compris
+   * (`seuilDeProduit`), n'est plus collecté : la sélection l'écarterait. Sans
+   * note, tout build valide est collecté.
+   */
+  ecarterSousLeSeuil(seuil: number): void {
     this.limiteDeNote = seuilDeProduit(seuil);
   }
 
@@ -1471,14 +1481,15 @@ export interface OptionsAppariementRapide<C extends SortieCandidats = BuildCandi
   /** Le contrat et l'encodage déjà calculés par l'appelant pour choisir le régime (`analyserEspace`) ; absent, ils se calculent ici. */
   espace?: EspaceAppariement;
   /**
-   * Au-delà du plafond : le seuil de la sélection des meilleurs, que le
-   * consommateur du flux monte entre deux points de passage, et l'objectif
-   * lancé, dont la note le fixe. Les paires dont la note ne peut pas le
-   * dépasser sont sautées (seuilDeNote.ts). `horsRecherche` : ce que la
-   * borne de cette note lit hors de la recherche
-   * (`SearchParams.noteHorsRecherche`).
+   * Une recherche au-delà du plafond : l'objectif lancé, et ce que sa note
+   * lit hors de la recherche (`SearchParams.noteHorsRecherche`). La note de
+   * chaque build retenu part dans la colonne `note` de son bloc quand elle
+   * se calcule ici (`ValidationTypee.noteExacte`). `seuil` : le seuil de la
+   * sélection des meilleurs, que le consommateur du flux monte entre deux
+   * points de passage ; les paires dont la note ne peut pas le dépasser sont
+   * sautées (seuilDeNote.ts).
    */
-  seuil?: { source: SeuilDeNote; objectif: Objective; horsRecherche?: NoteHorsRecherche };
+  auDela?: { objectif: Objective; horsRecherche?: NoteHorsRecherche; seuil?: SeuilDeNote };
 }
 
 /** Hors contrat entier : mêmes expressions et points de passage que pairBuckets, sans saut ni HalfCombo. */
@@ -1586,6 +1597,8 @@ export function* apparierRapide<C extends SortieCandidats = BuildCandidate[]>(
   const { validation, motif: motifValidation } = validationDe(prepared, runesA, runesB, options.forcerValidation);
   const runesDePaire = (ga: number, gb: number) => [runesA[3 * ga], runesA[3 * ga + 1], runesA[3 * ga + 2], runesB[3 * gb], runesB[3 * gb + 1], runesB[3 * gb + 2]];
   const collecteur = new Collecteur(prepared, false, false, validation, collecte);
+  const auDela = options.auDela;
+  if (auDela) collecteur.noterLesBuilds(validation?.noteExacte(auDela.objectif, auDela.horsRecherche) ?? null);
   const candidates = collecteur.candidates;
   const progression = (traitees: number): PairingProgress<C> => ({
     phase: 'pairing', candidates, explored: traitees, nearMissByCondition: collecteur.snapshot(), globalNearMiss: collecteur.globalNearMiss,
@@ -1598,8 +1611,8 @@ export function* apparierRapide<C extends SortieCandidats = BuildCandidate[]>(
   let prochainPoint = CHECKPOINT_EVERY;
   let truncated = false;
   const vueA = nouvelleVueCombo();
-  const seuil = options.seuil?.source;
-  const contexteDuSeuil: Parameters<typeof notesDuSeuil>[0] = { ct, validation, objectifDuSeuil: options.seuil?.objectif ?? null, horsRecherche: options.seuil?.horsRecherche };
+  const seuil = auDela?.seuil;
+  const contexteDuSeuil: Parameters<typeof notesDuSeuil>[0] = { ct, validation, objectifDuSeuil: auDela?.objectif ?? null, horsRecherche: auDela?.horsRecherche };
 
   outer: for (const [iA, iB] of ordreDesCompartiments(bucketsA, bucketsB)) {
     const bA = bucketsA[iA];
@@ -1615,9 +1628,9 @@ export function* apparierRapide<C extends SortieCandidats = BuildCandidate[]>(
       // Le seuil se relit à chaque ligne : le consommateur le monte entre deux points de passage.
       const valeur = seuil ? seuil.valeur : -Infinity;
       const notes = valeur > -Infinity ? notesDuSeuil(contexteDuSeuil, valeur) : null;
+      if (valeur > -Infinity) collecteur.ecarterSousLeSeuil(valeur);
       let nSurv: number;
       if (notes) {
-        collecteur.ecarterSousLeSeuil(notes.exacte, valeur);
         const Ln = seuilDeLigne(seuilDeLaCle(notes, valeur), notes.a[ga]);
         if (notes.maxB[iB] > Ln) {
           seuilsLigne(c, ct.A, ga, L, H);
@@ -1783,6 +1796,12 @@ export interface ContexteTravailleur {
   seuil: number;
   /** Les colonnes de saut de la note : construites au premier seuil (`notesDuSeuil`), `null` sans borne. */
   notes?: NotesDeSaut | null;
+  /**
+   * La note même de chaque build retenu, pour l'objectif lancé d'une recherche
+   * au-delà du plafond (`ValidationTypee.noteExacte`) : elle part dans la
+   * colonne `note` des blocs. `null` : cet objectif ne se note pas ici.
+   */
+  exacte?: (() => number) | null;
 }
 
 /**
@@ -1798,13 +1817,13 @@ export function notesDuSeuil(ctx: Pick<ContexteTravailleur, 'ct' | 'validation' 
   if (notes === undefined) {
     const bornes = ctx.objectifDuSeuil ? ctx.validation?.bornesDeNote(ctx.objectifDuSeuil, ctx.horsRecherche, seuil) ?? null : null;
     if (!bornes) return ctx.notes = null;
-    const parTable = bornes.table ? { table: bornes.table, exacte: bornes.exacte, ancrage: seuil } : undefined;
+    const parTable = bornes.table ? { table: bornes.table, ancrage: seuil } : undefined;
     return ctx.notes = construireNotesDeSaut(ctx.ct, bornes.a, bornes.b, bornes.produit, parTable);
   }
   if (!notes?.table || !cleARefaire(notes.ancrage!, seuil)) return notes;
   const cle = notes.table.cle(seuil);
   // Une clé refusée ne laisse pas la précédente, qui ne vaut plus à ce seuil : plus de saut.
-  return ctx.notes = construireNotesDeSaut(ctx.ct, cle.a, cle.b, undefined, { table: notes.table, exacte: notes.exacte, ancrage: seuil });
+  return ctx.notes = construireNotesDeSaut(ctx.ct, cle.a, cle.b, undefined, { table: notes.table, ancrage: seuil });
 }
 
 export function initialiserTravailleur(init: InitTravailleur): ContexteTravailleur {
@@ -1829,9 +1848,11 @@ export function initialiserTravailleur(init: InitTravailleur): ContexteTravaille
     return r;
   });
   const { validation } = validationDe(prepared, runesDe(ct.A.ids), runesDe(ct.B.ids), init.forcerValidation);
+  const objectifDuSeuil = init.params.auDelaDuPlafond ? init.params.objective ?? 'efficience' : null;
   return {
     prepared, ct, c, runeParId, L: new Float64Array(c.m), H: new Float64Array(c.m), sortie: new Int32Array(maxB), comptes: new Int32Array(c.m), ordre: new Int32Array(c.m), validation,
-    objectifDuSeuil: init.params.auDelaDuPlafond ? init.params.objective ?? 'efficience' : null, horsRecherche: init.params.noteHorsRecherche, seuil: -Infinity,
+    objectifDuSeuil, horsRecherche: init.params.noteHorsRecherche, seuil: -Infinity,
+    exacte: objectifDuSeuil ? validation?.noteExacte(objectifDuSeuil, init.params.noteHorsRecherche) ?? null : null,
   };
 }
 
@@ -1866,6 +1887,7 @@ export function* parcourirMorceau<C extends SortieCandidats = BuildCandidate[]>(
   const overBudget = () => Date.now() - startedAt > maxMs;
   const compteurs = compteursVides();
   const collecteur = new Collecteur(prepared, true, true, validation, collecte);
+  collecteur.noterLesBuilds(ctx.exacte ?? null);
   const visitesAuCandidat: number[] = [];
   const rune = (id: number) => {
     const r = runeParId.get(id);
@@ -1925,9 +1947,9 @@ export function* parcourirMorceau<C extends SortieCandidats = BuildCandidate[]>(
       // Le seuil se relit à chaque ligne : il monte pendant le morceau.
       const valeur = ctx.seuil;
       const notes = valeur > -Infinity ? notesDuSeuil(ctx, valeur) : null;
+      if (valeur > -Infinity) collecteur.ecarterSousLeSeuil(valeur);
       let nSurv: number;
       if (notes) {
-        collecteur.ecarterSousLeSeuil(notes.exacte, valeur);
         const Ln = seuilDeLigne(seuilDeLaCle(notes, valeur), notes.a[ga]);
         if (notes.maxB[iB] > Ln) {
           seuilsLigne(c, ct.A, ga, L, H);

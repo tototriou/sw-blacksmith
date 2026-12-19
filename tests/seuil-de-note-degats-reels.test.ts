@@ -19,8 +19,9 @@
 //    collecté n'a une note au-dessus de sa borne, aucun ne serait sauté à un
 //    seuil que sa note atteint, dans la plage de la clé, où qu'elle soit
 //    ancrée ; une clé se refait dès que le seuil sort de sa plage.
-// 3. **La note exacte** (`NotesDeSaut.exacte`) : au bit près celle de
-//    `noteDuLancement` sur le build collecté.
+// 3. **La note exacte** (`ValidationTypee.noteExacte`) : au bit près celle de
+//    `noteDuLancement` sur le build collecté, avec ou sans borne, et dans la
+//    colonne `note` de son bloc (`testColonneDeNote`).
 // 4. **Bout en bout** : les `plafond` meilleurs d'une recherche sous seuil
 //    sont ceux de la recherche entière, dans le même ordre (séquentiel sur les
 //    trois chemins, morceaux dans le désordre, vrais fils).
@@ -46,7 +47,7 @@ import { drain } from '../scripts/lib/drain';
 import { mulberry32, randomPool } from '../scripts/lib/randomPool';
 import { construire } from './appariement-rapide.test';
 import {
-  EspaceNote, cleDe, contexteDe, demandeDuHook, lancementDesFils, noterPour, notesDe, testFilsSousSeuil, testMorceaux, testSequentiel,
+  EspaceNote, cleDe, contexteDe, demandeDuHook, lancementDesFils, noterPour, notesDe, testColonneDeNote, testFilsSousSeuil, testMorceaux, testSequentiel,
 } from './seuil-de-note.test';
 import { egal, ok, titre } from './outils';
 
@@ -469,11 +470,12 @@ function testBornesDr(e: EspaceNote): BilanDr {
     const haut = ancre > 0 ? ancre * PAS_DE_REANCRAGE : Infinity;
     const ctx = contexteDe(e);
     const notes = notesDe(e, ctx, ancre);
-    const { table, exacte } = notes;
-    if (!table || !exacte || !ctx.validation) throw new Error(`${e.nom} : borne sans table`);
+    const { table } = notes, exacte = ctx.exacte;
+    if (!table || !exacte || !ctx.validation) throw new Error(`${e.nom} : borne sans table, ou note exacte absente`);
     bilan.axes = table.n;
     bilan.cellules = table.valeurs.length;
-    bilan.activations = Array.from(table.axes, (axe, k): [number, number] => [axe, table.points[k]]).filter((_, k) => table.entier[k] === 1);    const indexA = new Map<string, number>();
+    bilan.activations = Array.from(table.axes, (axe, k): [number, number] => [axe, table.points[k]]).filter((_, k) => table.entier[k] === 1);
+    const indexA = new Map<string, number>();
     const indexB = new Map<string, number>();
     for (let g = 0; 3 * g < ctx.ct.A.ids.length; g++) indexA.set(cleDe(ctx.ct.A.ids, 3 * g), g);
     for (let g = 0; 3 * g < ctx.ct.B.ids.length; g++) indexB.set(cleDe(ctx.ct.B.ids, 3 * g), g);
@@ -515,9 +517,9 @@ function testReancrage(e: EspaceNote): void {
     `${e.nom} : la clé reste la même tant que le seuil reste entre son ancrage et ${PAS_DE_REANCRAGE} fois son ancrage`);
   ok(haut > bas * PAS_DE_REANCRAGE, `${e.nom} : le seuil haut du test sort de la plage de la première clé`);
   const refaites = notesDuSeuil(ctx, haut)!;
-  ok(refaites !== premieres && refaites.table === premieres.table && refaites.exacte === premieres.exacte && refaites.ancrage === haut
+  ok(refaites !== premieres && refaites.table === premieres.table && refaites.ancrage === haut
     && notesDuSeuil(ctx, haut) === refaites,
-    `${e.nom} : au-delà, la clé est refaite sur la même table et la même note exacte, ancrée au nouveau seuil`);
+    `${e.nom} : au-delà, la clé est refaite sur la même table, ancrée au nouveau seuil`);
   const table = refaites.table!;
   const nA = ctx.ct.A.debut[ctx.ct.A.debut.length - 1];
   const nB = ctx.ct.B.debut[ctx.ct.B.debut.length - 1];
@@ -566,18 +568,31 @@ function testRefusDr(): void {
   sans('sans le champ `noteHorsRecherche`', undefined);
   const sansContexte = sans('sans contexte de dégâts (`degats` nul)', { ...hors, degats: null });
   ok(notesDuSeuil(contexteDe(avec, 'reference'), 0) === null, 'validation de référence : aucune borne');
-  sans('effet unique à pourcentage négatif', { ...hors, relique: relique(1, 300, -2) });
+  const negatif = sans('effet unique à pourcentage négatif', { ...hors, relique: relique(1, 300, -2) });
+  // La ténacité n'entre pas dans les dégâts : rien ne baisse sur la grille de la table, seul le pourcentage négatif retire la borne.
+  ok(!sansBorne(construire('ténacité', { ...avec.params, noteHorsRecherche: { ...hors, relique: relique(6, 4000, 3) } })!), 'témoin : un effet unique que la note ne lit pas garde la borne');
+  sans('effet unique à pourcentage négatif que la note ne lit pas', { ...hors, relique: relique(6, 4000, -3) });
 
   const haut = new SeuilDeNote();
   haut.relever(1e15);
   const sousSeuil = drain(apparierRapide(sansContexte.prepared, sansContexte.bucketsA, sansContexte.bucketsB,
-    { seuil: { source: haut, objectif: 'degats_reels', horsRecherche: sansContexte.params.noteHorsRecherche } }));
+    { auDela: { seuil: haut, objectif: 'degats_reels', horsRecherche: sansContexte.params.noteHorsRecherche } }));
   const entier = drain(apparierRapide(sansContexte.prepared, sansContexte.bucketsA, sansContexte.bucketsB));
   ok(entier.candidates.length > 0 && sousSeuil.candidates.length === entier.candidates.length && sousSeuil.visitees === entier.visitees
     && sousSeuil.compteurs.buildsSousNote === 0, 'sans borne, un seuil, même très haut, ne saute rien et ne laisse aucun build hors de la collecte');
+  // La note de chaque build validé ne dépend pas de la borne : sans elle, aucune paire n'est sautée, mais aucun build n'entrerait dans la sélection.
+  const sansSaut = drain(apparierRapide(negatif.prepared, negatif.bucketsA, negatif.bucketsB,
+    { auDela: { seuil: haut, objectif: 'degats_reels', horsRecherche: negatif.params.noteHorsRecherche } }));
+  const entierNegatif = drain(apparierRapide(negatif.prepared, negatif.bucketsA, negatif.bucketsB));
+  egal([sansSaut.visitees, sansSaut.candidates.length, sansSaut.compteurs.buildsSousNote], [entierNegatif.visitees, 0, entierNegatif.candidates.length],
+    'borne refusée, note calculable : chaque paire est visitée, chaque build validé est noté, et celui que sa note laisse sous le seuil n’est pas collecté');
+  // La même relique sur la fiche du lancement : la note de sa photo est celle que portent les blocs.
+  const refusee = espaceDr({ ...cas, nom: 'effet unique à pourcentage négatif', relic: relique(1, 300, -2) }, 9600);
+  ok(sansBorne(refusee), 'effet unique à pourcentage négatif sur la fiche : aucune borne');
+  testColonneDeNote([refusee], 'degats_reels');
   // Avec la borne, le même seuil écarte tout : aucune note ne l'atteint.
   const toutSaute = drain(apparierRapide(avec.prepared, avec.bucketsA, avec.bucketsB,
-    { seuil: { source: haut, objectif: 'degats_reels', horsRecherche: hors } }));
+    { auDela: { seuil: haut, objectif: 'degats_reels', horsRecherche: hors } }));
   egal([toutSaute.candidates.length, toutSaute.visitees, toutSaute.explored], [0, 0, entier.explored], 'avec la borne, un seuil au-dessus de toute note saute chaque paire sans la visiter');
 
   // Deux runes sous le même identifiant : la note relit les runes par identifiant, le producteur ne répond de rien.
@@ -631,6 +646,9 @@ export function testSeuilDeNoteDegatsReels(): void {
   titre('Seuil de note · Dégâts réels : la clé de ligne se refait quand le seuil sort de sa plage');
   testPlageDUneCle();
   for (const e of [espaces[0], espaces[4], espaces[6], espaces[11]]) testReancrage(e);
+
+  titre('Seuil de note · Dégâts réels : la note de chaque build collecté, dans la colonne de son bloc');
+  testColonneDeNote(espaces, 'degats_reels');
 
   titre('Seuil de note · Dégâts réels : ce qui retire la borne');
   testRefusDr();

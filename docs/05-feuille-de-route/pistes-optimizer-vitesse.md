@@ -47,27 +47,6 @@ la justesse : aucune sans la référence exhaustive qu'exige le skill
   demande de les valider : le passage n'est gagnant que s'il vise des
   paires de forte note en visitant peu de l'espace.
 
-### Une colonne de note pour PV effectifs et Dégâts réels
-
-- **Constat** : la sélection note les builds reçus un à un en PV effectifs
-  et en Dégâts réels (`colonneDuLancement` rend `null`), en reconstruisant
-  chaque build pour ses auras propres et son effet unique. En PV effectifs,
-  au préréglage Extrême, plafond d'un million, elle en note 10 millions sur
-  une recherche de 49 s. En Dégâts réels, le Worker d'appariement a déjà
-  calculé cette note pour chaque build qu'il transmet
-  (`BornesDeNote.exacte`), et la sélection la recalcule : au préréglage Bas,
-  plafond de 100 000, elle renote 0,75 million de builds, et son fil est
-  alors le goulot de la recherche, les Workers d'appariement l'attendant
-  plus de la moitié du temps
-  ([03-developpeur/optimizer/moteur/pipeline.md § Le seuil de la sélection, renvoyé à l'appariement](../03-developpeur/optimizer/moteur/pipeline.md#le-seuil-de-la-sélection-renvoyé-à-lappariement)).
-- **Idée** : calculer la note dans l'appariement, qui tient déjà les totaux
-  et les sets de la paire, et la transmettre dans une colonne du bloc.
-- **Bloque** : la colonne doit porter la même valeur que `noteDuLancement`
-  au bit près, comme celles de l'Efficience et de la Vitesse (pour Dégâts
-  réels, `testSeuilDeNoteDegatsReels` compare déjà les deux notes) ; le
-  format du bloc compact change (`BlocCandidats`, candidatsCompacts.ts) ;
-  gain à mesurer d'abord sur le temps passé à noter.
-
 ### Une table de majorants pour tous les Workers
 
 - **Constat** : en Dégâts réels, chaque Worker d'appariement construit sa
@@ -79,19 +58,30 @@ la justesse : aucune sans la référence exhaustive qu'exige le skill
   mais son coût se paie dans chaque Worker quand son gain se partage entre
   eux. Mesuré sur un vrai compte, deux Workers, trois recherches au
   préréglage Extrême, plafond d'un million, une mesure par réglage (bruit
-  de l'ordre de 10 %) : à 250 000 cellules, 56, 86 et 96 s ; à 500 000, 53,
-  73 et 85 s ; à un million, 60, 74 et 78 s ; à deux notes par demi-build
-  sans plafond, 57, 73 et 77 s. Au préréglage Moyen, plafond de 100 000, ce
-  dernier réglage donne 9,8, 11,8 et 10,8 s, contre 7,8, 11,5 et 11,1 s à
+  de 10 à 25 %) : à 250 000 cellules, 28, 74 et 89 s ; à 500 000, 29, 68 et
+  86 s ; à un million, 37, 58 et 71 s ; à deux notes par demi-build sans
+  plafond, 32, 61 et 67 s. La première recherche, reprise deux fois en
+  alternance : 28 et 31 s à 250 000 cellules, 33 et 31 s à un million. Les
+  deux recherches qui gagnent sont celles où la table laisse le plus de
+  builds à la note même : 15 et 21 millions de builds validés puis écartés
+  sur leur note (`buildsSousNote`), contre 0,4 million pour la première. Au
+  préréglage Moyen, plafond de 100 000, deux notes par demi-build sans
+  plafond donnent 6,9, 11,6 et 11,9 s, contre 5,9, 11,4 et 10,9 s à
   250 000 cellules. Le pas de réancrage de la clé (`PAS_DE_REANCRAGE`) ne
   pèse pas : à 1,03 au lieu de 1,1, la table relit 3 à 7 % de survivants de
-  moins, sans gain de temps.
+  moins, sans gain net de temps (31, 81 et 84 s, contre 35, 75 et 90 s dans
+  la même série).
 - **Idée** : calculer les valeurs de la grille une fois pour tous les
   Workers et leur en envoyer une copie (huit octets par cellule) ; le budget
-  de la table peut alors monter avec la taille de l'espace.
+  de la table peut alors monter avec la taille de l'espace. Ou garder la
+  table de départ et la refaire plus fine en cours de recherche, quand le
+  nombre de builds écartés sur leur note dépasse un multiple de ses
+  cellules : seules les recherches qui en ont l'usage la paient.
 - **Bloque** : à mesurer avec plus de deux Workers, où le gain d'une table
   fine se partage davantage ; la grille dépend des moitiés que chaque Worker
   reçoit, les mêmes pour tous : à tenir par un test avant de la partager.
+  Le seuil d'un raffinement en cours de recherche est à caler sur plus de
+  trois recherches.
 
 ### Le temps relu à chaque paire
 

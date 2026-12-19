@@ -250,10 +250,17 @@ Le noyau lit la table en quatre temps, du moins cher au plus cher :
 3. **`quickOk` et la validation**, comme sans seuil.
 4. **La note même du build.** La validation typée tient les totaux et les
    sets de la paire : elle calcule la note du build validé
-   (`NotesDeSaut.exacte`), la même que `noteDuLancement` au bit près, et le
-   collecteur ne garde pas un build dont elle ne dépasse pas
-   `seuilDeProduit(seuil)` (`Collecteur.ecarterSousLeSeuil`,
-   `buildsSousNote`).
+   (`ValidationTypee.noteExacte`, `Collecteur.noterLesBuilds`), la même que
+   `noteDuLancement` au bit près, et le collecteur ne garde pas un build
+   dont elle ne dépasse pas `seuilDeProduit(seuil)`
+   (`Collecteur.ecarterSousLeSeuil`, `buildsSousNote`).
+
+Cette note ne tient pas à la table. Au-delà du plafond, en PV effectifs
+comme en Dégâts réels, la validation typée la calcule pour chaque build
+qu'elle retient dès qu'elle a ce que la note lit hors de la recherche, avant
+tout seuil et que la borne soit tenue ou refusée : le collecteur l'écrit
+dans la colonne `note` du bloc (`ecrireCandidat`), que lit la sélection
+([pipeline.md § Au-delà du plafond, les meilleurs selon l'objectif](pipeline.md#au-delà-du-plafond-les-meilleurs-selon-lobjectif)).
 
 ## Ordre, garde et comptes
 
@@ -420,7 +427,8 @@ plafond, en Efficience et en Vitesse :
   des paires ;
 - `testSeuilDeNoteFils` : le chemin du CLI avec de vrais fils, en
   séquentiel et en parallèle, la sélection montant elle-même le seuil,
-  pour les trois objectifs ;
+  pour les trois objectifs ; puis la sélection lisant la note en colonne,
+  chaque bloc transmis relu contre `noteDuLancement` ;
 - `testSeuilDeNotePvEffectifs` : la [borne en produit](#une-borne-en-produit)
   sur des espaces qui portent chaque terme de la note (bonus et auras de
   set de PV et de DEF, joker, auras externes, artéfacts, effet unique d'une
@@ -431,7 +439,16 @@ plafond, en Efficience et en Vitesse :
   de presque un point, la borne tient à moins d'un dix-millième de la
   note ; les seuils de la somme et du produit et le filtre des survivants,
   sur des facteurs tirés ; chaque refus de la borne ; le champ
-  `noteHorsRecherche` sur la demande que l'écran envoie.
+  `noteHorsRecherche` sur la demande que l'écran envoie ;
+- `testColonneDeNote`, appelé par `testSeuilDeNotePvEffectifs` et par
+  `testSeuilDeNoteDegatsReels` sur leurs espaces, dont un à borne refusée :
+  la colonne `note` de chaque bloc collecté porte la note de
+  `noteDuLancement` de chacun de ses builds, au bit près, en séquentiel
+  comme par les morceaux d'un Worker ; sous un seuil posé d'avance entre deux
+  notes, la collecte est exactement les builds dont la note le dépasse ;
+  aucun bloc ne porte la colonne hors d'une recherche au-delà du plafond,
+  sans `noteHorsRecherche`, ni en Efficience ou en Vitesse ; sans seuil, un
+  build se collecte quelle que soit sa note.
 
 `tests/seuil-de-note-degats-reels.test.ts`, pour la
 [borne par table](#une-borne-par-table) :

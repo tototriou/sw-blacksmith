@@ -24,6 +24,12 @@
 // set de PV et de DEF, auras propres et externes, joker, artéfacts, effet
 // unique d'une relique portée ou cherchée), plus le filtre du produit, les
 // refus de la borne, et le champ `noteHorsRecherche` posé par l'écran.
+//
+// PV effectifs et Dégâts réels se notent à l'appariement
+// (`ValidationTypee.noteExacte`) : la note de chaque build collecté part dans
+// la colonne `note` de son bloc, au bit près celle de `noteDuLancement`
+// (`testColonneDeNote`), et la sélection la lit sur chaque bloc que
+// transmettent les vrais fils (`testFilsSousSeuil`).
 
 import { BuildCandidate, BuildRequirement, Objective, SearchParams, buildBuckets, prepareSearch, totalPairCount } from '../src/lib/runeBuildOptim';
 import {
@@ -42,17 +48,18 @@ import {
   notesDuSeuil,
   ordreDesCompartiments,
   paireDeCompartimentsOuverte,
+  parcourirMorceau,
   seuilsLigne,
   survivantsAuDessusDuProduit,
   survivantsLigne,
   survivantsLigneSousSeuil,
   traiterMorceau,
 } from '../src/lib/appariementRapide';
-import { LancerTravailleur } from '../src/lib/appariementRapideParallele';
+import { LancerTravailleur, planifierMorceaux } from '../src/lib/appariementRapideParallele';
 import { SeuilDeNote, seuilDeLigne, seuilDeProduit, seuilDeSomme } from '../src/lib/seuilDeNote';
-import { SelectionDesMeilleurs, NoterSelection } from '../src/lib/selectionMeilleurs';
+import { ColonneDeNote, SelectionDesMeilleurs, NoterSelection } from '../src/lib/selectionMeilleurs';
 import { colonneDuLancement, noteDuLancement } from '../src/lib/classementCompact';
-import { LIGNES_PAR_BLOC } from '../src/lib/candidatsCompacts';
+import { BlocCandidats, LIGNES_PAR_BLOC, candidatDuBloc, creerColonnesCandidats } from '../src/lib/candidatsCompacts';
 import { ContexteResultat, contexteResultat, noteHorsRechercheDe } from '../src/lib/contexteResultat';
 import { DEFAULT_DAMAGE_SETUP, DamageSetup } from '../src/lib/damage';
 import { resoudreContexteRelique } from '../src/lib/relicOptim';
@@ -69,6 +76,8 @@ import { egal, ok, titre } from './outils';
 
 /** Les objectifs dont la note se borne en deux parts. */
 const OBJECTIFS: Objective[] = ['efficience', 'vitesse'];
+/** Les objectifs dont l'appariement calcule la note même de chaque build (`ValidationTypee.noteExacte`). */
+const NOTES_A_L_APPARIEMENT: Objective[] = ['ehp', 'degats_reels'];
 
 /** Un espace et la photo qui note ses builds ; sans elle, celle de `demandeClassementTest`. */
 export interface EspaceNote extends Espace { photo?: ContexteResultat }
@@ -326,7 +335,7 @@ function suivre(e: Espace, objectif: Objective, noter: (c: BuildCandidate) => nu
   const kieme = new Kieme(k);
   let vus = 0;
   const gen = apparierRapide(e.prepared, e.bucketsA, e.bucketsB, {
-    seuil: { source, objectif, horsRecherche: e.params.noteHorsRecherche }, ...(forcer ? { forcerChemin: forcer } : {}) });
+    auDela: { seuil: source, objectif, horsRecherche: e.params.noteHorsRecherche }, ...(forcer ? { forcerChemin: forcer } : {}) });
   let pas = gen.next();
   while (!pas.done) {
     for (; vus < pas.value.candidates.length; vus++) kieme.recevoir(noter(pas.value.candidates[vus]));
@@ -368,9 +377,11 @@ export function testSequentiel(espaces: EspaceNote[], objective: Objective): voi
   // Seule une borne en produit repasse les survivants de la somme au seuil lui-même.
   ok(objective === 'ehp' ? pairesSousProduit > 0 : pairesSousProduit === 0,
     `${objective} : ${pairesSousProduit} paires que la somme laissait passer écartées par le produit`);
-  // Seule une borne par table relit chaque survivant dans la table, puis note le build valide avant de le collecter.
-  ok(objective === 'degats_reels' ? pairesSousTable > 0 && buildsSousNote > 0 : pairesSousTable === 0 && buildsSousNote === 0,
-    `${objective} : ${pairesSousTable} paires que la clé laissait passer écartées par la table, ${buildsSousNote} builds valides laissés hors de la collecte par leur note`);
+  // Seule une borne par table relit chaque survivant dans la table.
+  ok(objective === 'degats_reels' ? pairesSousTable > 0 : pairesSousTable === 0, `${objective} : ${pairesSousTable} paires que la clé laissait passer écartées par la table`);
+  // PV effectifs et Dégâts réels notent chaque build valide avant de le collecter ; Efficience et Vitesse se lisent dans une colonne du bloc.
+  ok(NOTES_A_L_APPARIEMENT.includes(objective) ? buildsSousNote > 0 : buildsSousNote === 0,
+    `${objective} : ${buildsSousNote} builds valides laissés hors de la collecte par leur note`);
 }
 
 // Des Workers simulés dans le processus, qui rendent leurs morceaux dans le
@@ -444,12 +455,106 @@ export async function testMorceaux(espaces: EspaceNote[], objective: Objective):
   // Les Workers passent par les mêmes filtres que la recherche séquentielle : le produit, puis la table et la note du build.
   ok(objective === 'ehp' ? pairesSousProduit > 0 : pairesSousProduit === 0,
     `${objective} : en morceaux, ${pairesSousProduit} paires que la somme laissait passer écartées par le produit`);
-  ok(objective === 'degats_reels' ? pairesSousTable > 0 && buildsSousNote > 0 : pairesSousTable === 0 && buildsSousNote === 0,
-    `${objective} : en morceaux, ${pairesSousTable} paires que la clé laissait passer écartées par la table, ${buildsSousNote} builds valides laissés hors de la collecte par leur note`);
+  ok(objective === 'degats_reels' ? pairesSousTable > 0 : pairesSousTable === 0, `${objective} : en morceaux, ${pairesSousTable} paires que la clé laissait passer écartées par la table`);
+  ok(NOTES_A_L_APPARIEMENT.includes(objective) ? buildsSousNote > 0 : buildsSousNote === 0,
+    `${objective} : en morceaux, ${buildsSousNote} builds valides laissés hors de la collecte par leur note`);
 }
 
 /* --------------------------------------------------------------------------
- * 5. PV effectifs : la borne en produit
+ * 5. La colonne `note` des blocs
+ * ----------------------------------------------------------------------- */
+
+const cleDuBuild = (c: BuildCandidate) => `${c.runeIds.join(',')}|${c.stats.map((s) => s.total).join(',')}`;
+
+/**
+ * La colonne `note` que l'appariement remplit pour PV effectifs et Dégâts
+ * réels : la note de `noteDuLancement` de chaque build collecté, au bit près,
+ * que la borne de l'espace soit tenue ou refusée, en séquentiel comme par les
+ * morceaux d'un Worker. Sous un seuil connu d'avance, la collecte est
+ * exactement les builds dont la note le dépasse.
+ * Aucune colonne hors d'une recherche au-delà du plafond, sans ce que la note
+ * lit hors de la recherche, ni pour Efficience et Vitesse.
+ */
+export function testColonneDeNote(espaces: EspaceNote[], objective: Objective): void {
+  let builds = 0, blocs = 0, ecarts = 0, sansColonne = 0, sousSeuil = 0, ecartsSousSeuil = 0, ecartes = 0, colonnesEnTrop = 0;
+  const distinctes = new Set<number>();
+  const fautifs: string[] = [];
+  for (const e of espaces) {
+    const noter = noterPour(e);
+    const hors = e.params.noteHorsRecherche;
+    const collecter = (auDela?: { objectif: Objective; horsRecherche?: SearchParams['noteHorsRecherche']; seuil?: SeuilDeNote }) =>
+      drain(apparierRapide(e.prepared, e.bucketsA, e.bucketsB, { collecte: creerColonnesCandidats(), ...(auDela ? { auDela } : {}) })).candidates.blocs;
+    const reference = drain(apparierRapide(e.prepared, e.bucketsA, e.bucketsB)).candidates;
+    const notes = reference.map(noter);
+    // Chaque ligne du flux : le build attendu à cette place, et sa note dans la colonne du bloc.
+    const comparer = (flux: BlocCandidats[], attendus: number[]): number => {
+      let lignes = 0, faux = 0;
+      for (const b of flux) {
+        blocs++;
+        if (!b.note) { sansColonne++; lignes += b.longueur; continue; }
+        for (let i = 0; i < b.longueur; i++, lignes++) {
+          const o = attendus[lignes];
+          if (o === undefined || cleDuBuild(candidatDuBloc(b, i)) !== cleDuBuild(reference[o]) || !Object.is(b.note[i], notes[o])) faux++;
+          else distinctes.add(b.note[i]);
+        }
+      }
+      return faux + Math.abs(lignes - attendus.length);
+    };
+    const tous = notes.map((_, o) => o);
+    // Par le chemin des Workers aussi : les morceaux du plan, dans son ordre, chacun avec la note de son contexte.
+    const total = totalPairCount(e.prepared, e.bucketsA, e.bucketsB);
+    const morceaux = planifierMorceaux(e.prepared, e.bucketsA, e.bucketsB, Math.max(1, Math.ceil(total / 7)));
+    const enMorceaux = (ctx: ContexteTravailleur) => morceaux.flatMap((m) => {
+      const gen = parcourirMorceau(ctx, m, creerColonnesCandidats());
+      const flux: BlocCandidats[] = [];
+      // Un morceau rend ses blocs pleins en route, puis le reste à sa fin.
+      for (let pas = gen.next(false); ; pas = gen.next(false)) {
+        if (pas.value) flux.push(...pas.value.candidats.blocs);
+        if (pas.done) return flux;
+      }
+    });
+    const faux = comparer(collecter({ objectif: objective, horsRecherche: hors }), tous) + comparer(enMorceaux(contexteDe(e)), tous);
+    builds += notes.length; ecarts += faux;
+    if (faux && fautifs.length < 3) fautifs.push(e.nom);
+    if (e === espaces[0]) {
+      // Sans seuil, un build validé est collecté quelle que soit sa note : avant sa première réduction, la sélection garde tout.
+      const sansFond = contexteDe(e);
+      sansFond.exacte = () => -Infinity;
+      const flux = enMorceaux(sansFond);
+      ok(flux.reduce((t, b) => t + b.longueur, 0) === notes.length && flux.every((b) => b.note !== undefined && b.note.every((v) => v === -Infinity)),
+        `${e.nom} : sans seuil, des builds notés −∞ sont tous collectés (${notes.length})`);
+    }
+
+    // Un seuil entre deux notes voisines, au plus près du milieu, loin de l'une et de l'autre : aucune note dans la marge d'arrondi du seuil.
+    const triees = [...new Set(notes)].sort((x, y) => x - y);
+    const entre = (j: number) => (triees[j - 1] + triees[j]) / 2;
+    const libre = (j: number) => j >= 1 && j < triees.length && seuilDeProduit(entre(j)) > triees[j - 1] && entre(j) < triees[j];
+    const milieu = triees.length >> 1;
+    const rang = Array.from({ length: triees.length }, (_, d) => [milieu + d, milieu - d]).flat().find(libre);
+    if (rang !== undefined) {
+      const connu = entre(rang);
+      const source = new SeuilDeNote();
+      source.relever(connu);
+      const attendus = notes.flatMap((note, o) => (note > connu ? [o] : []));
+      sousSeuil++; ecartes += notes.length - attendus.length;
+      ecartsSousSeuil += comparer(collecter({ objectif: objective, horsRecherche: hors, seuil: source }), attendus);
+    }
+
+    for (const flux of [collecter(), collecter({ objectif: objective }), collecter({ objectif: 'efficience', horsRecherche: hors }), collecter({ objectif: 'vitesse', horsRecherche: hors })]) {
+      if (flux.some((b) => b.note !== undefined) || flux.reduce((t, b) => t + b.longueur, 0) !== notes.length) colonnesEnTrop++;
+    }
+  }
+  egal([ecarts, sansColonne], [0, 0],
+    `${objective} : sur ${builds} builds de ${espaces.length} espaces, chaque bloc collecté porte la note du lancement de chacun de ses builds, au bit près${fautifs.length ? ` — ${fautifs.join(' ; ')}` : ''}`);
+  ok(builds > 500 * espaces.length && distinctes.size > 100 * espaces.length, `${objective} : ${distinctes.size} notes distinctes lues dans ${blocs} blocs`);
+  egal(ecartsSousSeuil, 0, `${objective} : sous un seuil connu d’avance, la collecte est exactement les builds dont la note le dépasse, chacun avec sa note`);
+  ok(sousSeuil === espaces.length && ecartes > builds / 4, `${objective} : ${sousSeuil} espaces sous seuil, ${ecartes} builds laissés hors de la collecte`);
+  egal(colonnesEnTrop, 0,
+    `${objective} : aucune colonne \`note\` hors d’une recherche au-delà du plafond, sans ce que la note lit hors de la recherche, ni pour Efficience et Vitesse`);
+}
+
+/* --------------------------------------------------------------------------
+ * 6. PV effectifs : la borne en produit
  * ----------------------------------------------------------------------- */
 
 // Des bases qui ne tombent pas juste : le `ceil` du bonus en % et celui de l'aura arrondissent tous deux.
@@ -690,10 +795,17 @@ function testRefusPv(): void {
     'une moitié qui retire de la DEF : aucune borne pour PV effectifs (les autres objectifs gardent la leur)');
   const haut = new SeuilDeNote();
   haut.relever(1e15);
-  const sousSeuil = drain(apparierRapide(retire.prepared, retire.bucketsA, retire.bucketsB, { seuil: { source: haut, objectif: 'ehp', horsRecherche: retire.params.noteHorsRecherche } }));
+  const sousSeuil = drain(apparierRapide(retire.prepared, retire.bucketsA, retire.bucketsB, { auDela: { seuil: haut, objectif: 'ehp', horsRecherche: retire.params.noteHorsRecherche } }));
   const entier = drain(apparierRapide(retire.prepared, retire.bucketsA, retire.bucketsB));
-  ok(entier.candidates.length > 0 && sousSeuil.candidates.length === entier.candidates.length && sousSeuil.visitees === entier.visitees,
-    'sans borne, un seuil, même très haut, ne saute rien');
+  ok(entier.candidates.length > 0 && sousSeuil.visitees === entier.visitees && sousSeuil.compteurs.lignesSousSeuil === 0 && sousSeuil.compteurs.pairesSousProduit === 0,
+    'sans borne, un seuil, même très haut, ne saute aucune paire');
+  // La note de chaque build validé ne dépend pas de la borne : sous ce seuil, aucun n'entrerait dans la sélection.
+  egal([sousSeuil.candidates.length, sousSeuil.compteurs.buildsSousNote], [0, entier.candidates.length],
+    'sans borne, chaque build validé est noté, et celui que sa note laisse sous le seuil n’est pas collecté');
+  const sansNote = drain(apparierRapide(retire.prepared, retire.bucketsA, retire.bucketsB, { auDela: { seuil: haut, objectif: 'ehp' } }));
+  egal([sansNote.candidates.length, sansNote.compteurs.buildsSousNote], [entier.candidates.length, 0],
+    'sans ce que la note lit hors de la recherche, aucun build n’est noté : tout est collecté');
+  testColonneDeNote([retire], 'ehp');
 
   const refuse = (nom: string, c: CasPv) => ok(sansBorne(espacePv(c, 9100)), `${nom} : aucune borne`);
   refuse('aura externe négative', { nom: 'aura négative', setup: { ...DEFAULT_DAMAGE_SETUP, setsAuraExternes: [{ set: 'enhance', nombre: -1 }] } });
@@ -751,6 +863,9 @@ export function testSeuilDeNotePvEffectifs(): void {
   egal([r.builds, r.inconnus, r.sousLaNote, r.sautes], [64, 0, 0, 0], `${juste.nom} : 64 builds, la borne n'est jamais sous la note`);
   ok(r.plusProche > 0.9999 && r.plusProche <= 1, `${juste.nom} : la borne tient à moins d'un dix-millième de la note (${(100 * r.plusProche).toFixed(4)} %)`);
 
+  titre('Seuil de note · PV effectifs : la note de chaque build collecté, dans la colonne de son bloc');
+  testColonneDeNote(espaces, 'ehp');
+
   titre('Seuil de note · PV effectifs : ce qui retire la borne');
   testRefusPv();
 
@@ -799,7 +914,7 @@ export function testSeuilDeNoteNoyau(): void {
     'PV effectifs sans ce que sa note lit hors de la recherche, ou validation de référence : aucune borne, donc aucune colonne de saut');
   const haut = new SeuilDeNote();
   haut.relever(1e12);
-  const sansBorne = drain(apparierRapide(ehp.prepared, ehp.bucketsA, ehp.bucketsB, { seuil: { source: haut, objectif: 'ehp' } }));
+  const sansBorne = drain(apparierRapide(ehp.prepared, ehp.bucketsA, ehp.bucketsB, { auDela: { seuil: haut, objectif: 'ehp' } }));
   const entier = drain(apparierRapide(ehp.prepared, ehp.bucketsA, ehp.bucketsB));
   ok(sansBorne.candidates.length === entier.candidates.length && sansBorne.visitees === entier.visitees && sansBorne.compteurs.lignesSousSeuil === 0,
     'objectif sans borne : un seuil, même très haut, ne saute rien');
@@ -849,11 +964,20 @@ export async function testFilsSousSeuil(objective: Objective, lancement: SearchP
     const bucketsA = drain(buildBuckets('A', [0, 1, 2], prepared, prepared.maxSetsForA, undefined, params.combosOrderMode));
     const bucketsB = drain(buildBuckets('B', [3, 4, 5], prepared, prepared.maxSetsForB, undefined, params.combosOrderMode));
     const espace = analyserEspace(prepared, bucketsA, bucketsB);
-    let notes = 0;
-    const selection = new SelectionDesMeilleurs(plafond, (c) => { notes++; return noter(c); }, undefined, enColonne ? colonneDuLancement(photo) : null);
+    let notes = 0, blocs = 0, sansColonne = 0, ecarts = 0;
+    const lire = enColonne ? colonneDuLancement(photo) : null;
+    // Chaque bloc transmis, relu ligne par ligne contre la note du lancement.
+    const colonne: ColonneDeNote | null = lire && ((b) => {
+      const lue = lire(b);
+      blocs++;
+      if (!lue) sansColonne++;
+      else for (let i = 0; i < b.longueur; i++) if (!Object.is(lue[i], noter(candidatDuBloc(b, i)))) ecarts++;
+      return lue;
+    });
+    const selection = new SelectionDesMeilleurs(plafond, (c) => { notes++; return noter(c); }, undefined, colonne);
     const { resultat } = await apparierNode({ params, prepared, bucketsA, bucketsB, totalPaires: espace.releve.total, espace, regime, travailleurs: 2,
       startedAt: prepared.startedAt, cibleMorceau: Math.max(1, Math.ceil(espace.releve.total / 48)), selection, ...(avecSeuil ? { seuil: new SeuilDeNote() } : {}) });
-    return { gardes: resultat.candidates.map(texte), explored: resultat.explored, truncated: resultat.truncated, trouves: selection.trouves, notes };
+    return { gardes: resultat.candidates.map(texte), explored: resultat.explored, truncated: resultat.truncated, trouves: selection.trouves, notes, blocs, sansColonne, ecarts };
   };
   const entiere = await lancer('sequentiel', false);
   ok(!entiere.truncated && entiere.gardes.length === plafond && entiere.trouves > 4 * plafond, `${objective} : recherche entière, ${entiere.trouves} builds trouvés, ${plafond} gardés`);
@@ -863,16 +987,15 @@ export async function testFilsSousSeuil(objective: Objective, lancement: SearchP
     egal([r.explored, r.truncated], [entiere.explored, false], `${objective}, ${regime} sous seuil : mêmes paires traitées, recherche complète`);
     ok(r.trouves >= plafond && r.trouves < entiere.trouves, `${objective}, ${regime} sous seuil : ${r.trouves} builds transmis au lieu de ${entiere.trouves}`);
   }
-  // PV effectifs et Dégâts réels n'ont pas de colonne : chaque build reçu se note un à un.
-  if (!colonneDuLancement(photo)) {
-    ok(objective === 'ehp' || objective === 'degats_reels', `${objective} : aucune colonne de note`);
-    return;
-  }
   // La note lue dans la colonne des blocs que le moteur transmet (`colonneDuLancement`) : `noter` ne sert plus qu'à vérifier le premier bloc.
-  for (const [nom, regime, avecSeuil] of [['entière', 'sequentiel', false], ['parallèle sous seuil', 'parallele', true]] as const) {
+  // Efficience et Vitesse la lisent dans une colonne de toujours ; PV effectifs et Dégâts réels dans celle que l'appariement remplit.
+  for (const [nom, regime, avecSeuil] of [['entière', 'sequentiel', false], ['entière en parallèle', 'parallele', false], ['séquentielle sous seuil', 'sequentiel', true],
+    ['parallèle sous seuil', 'parallele', true]] as const) {
     const c = await lancer(regime, avecSeuil, true);
     ok(c.gardes.length === plafond && c.gardes.every((t, i) => t === entiere.gardes[i]), `${objective}, ${nom}, note lue en colonne : les ${plafond} mêmes builds gardés, dans le même ordre`);
     ok(c.notes > 0 && c.notes <= Math.min(LIGNES_PAR_BLOC, c.trouves) && (avecSeuil || c.notes < c.trouves),
       `${objective}, ${nom}, note lue en colonne : ${c.notes} builds notés un à un (le premier bloc) sur ${c.trouves} reçus`);
+    egal([c.ecarts, c.sansColonne, c.blocs > 0], [0, 0, true],
+      `${objective}, ${nom} : chacun des ${c.blocs} blocs transmis porte la note du lancement de chacun de ses builds, au bit près`);
   }
 }

@@ -87,17 +87,13 @@ export interface ConditionTypee {
  * - Avec `table` : `note ≤ table.borne(ga, gb)` ; `a` et `b` en sont une clé
  *   en logarithme, ancrée à un seuil (`TableDeMajorants.cle`) : tant que le
  *   seuil reste dans la plage de la clé (`cleARefaire`), une paire dont la
- *   borne le dépasse a `a[ga] + b[gb]` au-dessus de son logarithme. `exacte`
- *   rend alors la note même de la paire courante de la validation (après un
- *   `setsEtStats` vrai) : un build valide dont elle ne dépasse pas le seuil
- *   n'a pas à être collecté.
+ *   borne le dépasse a `a[ga] + b[gb]` au-dessus de son logarithme.
  */
 export interface BornesDeNote {
   a: Float64Array;
   b: Float64Array;
   produit?: { xA: Float64Array; yA: Float64Array; xB: Float64Array; yB: Float64Array };
   table?: TableDeMajorants;
-  exacte?: () => number;
 }
 
 /** Les sets d'aura, dans l'ordre des axes de la borne de « Dégâts réels ». */
@@ -195,7 +191,7 @@ export class ValidationTypee {
   private auraAcc = 0;
   /**
    * Les indices des sets de `SETS_AURA` (−1 : absent du pool), dès qu'une
-   * note exacte se calcule ici (`bornesDegatsReels`) ; `null` sinon.
+   * note exacte se calcule ici (`noteExacte`) ; `null` sinon.
    * `aurasDeLaPaire` tient alors leurs activations pour la paire courante.
    */
   private aurasSuivies: Int32Array | null = null;
@@ -631,6 +627,47 @@ export class ValidationTypee {
   }
 
   /**
+   * La note de l'objectif lancé pour des lignes et des auras propres données,
+   * calculée comme `noteDuLancement` (classementCompact.ts) la calcule sans
+   * résultat de file : même `objectiveScore`, même apport de la relique de la
+   * fiche (`apportExclusive`), même réglage. `null` : cet objectif ne se note
+   * pas ainsi (Efficience et Vitesse se lisent dans une colonne du bloc), ou
+   * il manque ce que sa note lit hors de la recherche.
+   */
+  private noteur(objectif: Objective, hors: NoteHorsRecherche | undefined): ((stats: StatRow[], propres: AurasPropres) => number) | null {
+    if (!hors) return null;
+    const relique = hors.relique ?? undefined;
+    const { setup, element } = hors.exclusive;
+    if (objectif === 'ehp') {
+      const externes = hors.damageSetup;
+      return (stats, propres) => objectiveScore({ runeIds: [], stats, effTotal: 0 }, 'ehp', propres, undefined, apportExclusive(relique, stats, setup, propres, element), externes);
+    }
+    const degats = hors.degats;
+    if (objectif !== 'degats_reels' || !degats) return null;
+    const reglage = new PreparationReglage();
+    return (stats, propres) =>
+      objectiveScore({ runeIds: [], stats, effTotal: 0 }, 'degats_reels', propres, degats, apportExclusive(relique, stats, setup, propres, element), undefined, reglage);
+  }
+
+  /**
+   * La note même de la paire courante (après un `setsEtStats` vrai) pour
+   * l'objectif lancé, celle de `noteDuLancement` au bit près : mêmes lignes
+   * (`lignes`), mêmes auras propres (les activations de `setsEtStats`), et le
+   * calcul de `noteur`. Elle ne dépend d'aucune borne : un sort dont la borne
+   * est refusée se note quand même. `null` : pas de note ici (`noteur`).
+   */
+  noteExacte(objectif: Objective, hors?: NoteHorsRecherche): (() => number) | null {
+    if (this.motif) return null;
+    const noter = this.noteur(objectif, hors);
+    if (!noter) return null;
+    this.aurasSuivies = Int32Array.from(SETS_AURA, (set) => this.clesDesSets.indexOf(set));
+    return () => {
+      const p = this.aurasDeLaPaire;
+      return noter(this.lignes(), { fight: p[0], determination: p[1], enhance: p[2], accuracy: p[3], tolerance: p[4] });
+    };
+  }
+
+  /**
    * Le plus d'activations du set `s` dans une paire que la validation
    * retient : celles que la recherche demande, plus ce que tiennent les
    * emplacements que les sets demandés laissent libres. Une activation occupe
@@ -805,20 +842,12 @@ export class ValidationTypee {
    * chaque sort du corpus, et la table elle-même, qui se refuse à la première
    * baisse vue sur sa grille. Un sort en exception à la règle R n'arrive pas
    * ici (`NoteHorsRecherche.degats` vaut `null`).
-   *
-   * `exacte` note la paire courante comme `noteDuLancement` : mêmes lignes
-   * (`lignes`), mêmes auras propres (les activations de `setsEtStats`), même
-   * apport de la relique de la fiche, même préparation du réglage.
    */
   private bornesDegatsReels(hors: NoteHorsRecherche, seuil: number): BornesDeNote | null {
-    const degats = hors.degats;
-    if (!degats || this.nA === 0 || this.nB === 0) return null;
-    const relique = hors.relique ?? undefined;
-    if (relique?.unique?.percent != null && !(relique.unique.percent >= 0)) return null;
-    const { setup, element } = hors.exclusive;
-    const reglage = new PreparationReglage();
-    const noter = (stats: StatRow[], propres: AurasPropres): number =>
-      objectiveScore({ runeIds: [], stats, effTotal: 0 }, 'degats_reels', propres, degats, apportExclusive(relique, stats, setup, propres, element), undefined, reglage);
+    const noter = this.noteur('degats_reels', hors);
+    if (!noter || this.nA === 0 || this.nB === 0) return null;
+    const pourcentage = hors.relique?.unique?.percent;
+    if (pourcentage != null && !(pourcentage >= 0)) return null;
     // Les sets à bonus de stat dont les activations changent d'une paire à l'autre : un axe chacun, hors des totaux.
     const sets: number[] = [];
     for (let s = 2; s < this.pieces.length; s++) if (this.voieBonus[s] >= 0 && this.activationsVariables(s)) sets.push(s);
@@ -838,12 +867,7 @@ export class ValidationTypee {
       return noter(stats, { fight: x[n], determination: x[n + 1], enhance: x[n + 2], accuracy: x[n + 3], tolerance: x[n + 4] });
     });
     if (!table) return null;
-    this.aurasSuivies = Int32Array.from(SETS_AURA, (set) => this.clesDesSets.indexOf(set));
-    const exacte = (): number => {
-      const p = this.aurasDeLaPaire;
-      return noter(this.lignes(), { fight: p[0], determination: p[1], enhance: p[2], accuracy: p[3], tolerance: p[4] });
-    };
-    return { ...table.cle(seuil), table, exacte };
+    return { ...table.cle(seuil), table };
   }
 
   /**
@@ -901,10 +925,10 @@ export class ValidationTypee {
     });
   }
 
-  /** La collecte lit l'expression même de `lignes`, sans StatRow temporaire. */
-  ecrireCandidat(sortie: ColonnesCandidats): void {
+  /** La collecte lit l'expression même de `lignes`, sans StatRow temporaire. `note` : celle de `noteExacte`, pour la colonne du bloc. */
+  ecrireCandidat(sortie: ColonnesCandidats, note?: number): void {
     this.gabaritsCollectes ??= this.gabarit.map(({ key, label, suffix, i }) => ({ key, label, suffix, base: this.base[i] }));
-    ajouterValeursCandidat(sortie, this.runeIds(), this.totauxDeLaPaire(), this.effTotal(), this.gabaritsCollectes);
+    ajouterValeursCandidat(sortie, this.runeIds(), this.totauxDeLaPaire(), this.effTotal(), this.gabaritsCollectes, note);
   }
 
   private totauxDeLaPaire(): Float64Array {

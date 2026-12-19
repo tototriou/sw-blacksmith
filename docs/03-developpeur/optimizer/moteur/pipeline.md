@@ -275,15 +275,19 @@ Détail du régime parallèle et de la règle du nombre de Workers :
 
 La collecte du Worker écrit directement les six identifiants, huit totaux et
 l'efficience en colonnes Float64, selon le schéma de `candidatsCompacts.ts`.
+Au-delà du plafond, en PV effectifs et en Dégâts réels, une seizième colonne,
+`note`, porte la note de l'objectif lancé de chaque ligne
+([§ Au-delà du plafond, les meilleurs selon l'objectif](#au-delà-du-plafond-les-meilleurs-selon-lobjectif)).
 La validation typée partage son expression des totaux avec `lignes` ; le
 repli objet n'en garde qu'un candidat temporaire. Les quasi-succès restent
 des objets. Les outils gardent les colonnes jusqu'au scellement ; leurs
 objets de sortie servent au classement et au différentiel.
 
 Les blocs scellés portent des ordinaux contigus et sont transférés une seule
-fois. Leurs quinze colonnes sont ajustées à la longueur écrite avant de
-quitter le collecteur : exactement `15 × 8 × longueur` octets de tampons,
-même pour un bloc d'une ligne ou coupé à la fusion. Une sous-vue d'un tampon
+fois. Leurs colonnes, quinze, ou seize avec `note`, sont ajustées à la
+longueur écrite avant de quitter le collecteur : exactement `8 × longueur`
+octets de tampon chacune, `15 × 8 × longueur` sans `note`, même pour un bloc
+d'une ligne ou coupé à la fusion. Une sous-vue d'un tampon
 plus grand ne respecte pas ce contrat et le récepteur la refuse. Le bilan
 final scelle leur nombre sans réémettre l'aperçu. La page
 matérialise les 3 000 premières lignes pour l'aperçu, puis les suivantes à la
@@ -919,17 +923,25 @@ plafond, comme avant.
   résultat scellé est exactement les `plafond` premiers de tout le flux dans
   cet ordre, quel que soit le lot (`testSelectionMeilleursDifferentiel`).
   Une note absente ou `NaN` passe après toutes les autres.
-- **La note se lit dans le bloc quand elle y est.** En Efficience et en
-  Vitesse, une colonne du bloc reçu porte déjà la note
-  (`colonneDuLancement` : l'efficience totale que le moteur a sommée, le
-  total de VIT de la fiche) : la sélection la lit, sans reconstruire un
-  build par ligne. Cette colonne n'est qu'un raccourci de
-  `noteDuLancement` : le premier bloc reçu est noté des deux façons, et au
-  moindre écart tout le flux est noté par `noteDuLancement`. PV effectifs
-  et Dégâts réels se notent build par build. La colonne est comparée à la
-  note sur chaque build d'une recherche entière (`testSelectionMeilleursCli`),
-  et la sélection qui la lit à celle qui note ligne à ligne
-  (`testSelectionMeilleursDifferentiel`).
+- **La note se lit dans le bloc quand elle y est.** Une colonne du bloc
+  reçu porte déjà la note (`colonneDuLancement`) : la sélection la lit, sans
+  reconstruire un build par ligne. En Efficience et en Vitesse, c'est une
+  colonne de tout bloc : l'efficience totale que le moteur a sommée, le
+  total de VIT de la fiche. En PV effectifs et en Dégâts réels, c'est la
+  colonne `note`, où le Worker d'appariement écrit la note même de chaque
+  build qu'il retient (`ValidationTypee.noteExacte`) : il la calcule sur les
+  lignes et les auras propres de sa validation, avec ce que la note lit hors
+  de la recherche (`SearchParams.noteHorsRecherche`). Un bloc porte la note
+  de toutes ses lignes ou d'aucune (`ajouterValeursCandidat`) ; la sélection
+  ne la garde pas avec ses lignes. Sans ce champ, sous la validation de
+  référence, ou pour un sort en exception à la règle R, les blocs ne portent
+  pas la colonne et leurs builds se notent un à un. Une colonne n'est qu'un
+  raccourci de `noteDuLancement` : le premier bloc reçu est noté des deux
+  façons, et au moindre écart tout le flux est noté par `noteDuLancement`.
+  La colonne est comparée à la note sur chaque build d'une recherche entière
+  (`testSelectionMeilleursCli`, `testColonneDeNote`) et sur chaque bloc que
+  transmettent de vrais fils (`testFilsSousSeuil`), et la sélection qui la
+  lit à celle qui note ligne à ligne (`testSelectionMeilleursDifferentiel`).
 - **Une réduction ne trie pas.** Le seuil est la note de rang `plafond`,
   trouvée par partition (`valeurDeRang`) ; les lignes gardées se resserrent
   ensuite bloc par bloc, colonne par colonne. La première réduction écrit
@@ -1043,10 +1055,17 @@ d'autant plus vite que le plafond est largement dépassé.
     (`NoteHorsRecherche.degats` vaut `null`), et la table se refuse d'elle-même
     à la première baisse qu'elle voit sur sa grille : la recherche continue
     alors sans saut.
-  - La table ne dit que ce qu'une paire peut valoir au plus. Le Worker
-    d'appariement calcule donc aussi la note même de chaque build qu'il
-    valide (`BornesDeNote.exacte`, la note de `noteDuLancement` au bit
-    près), et ne transmet pas celui qu'elle laisse sous le seuil.
+- **La note même de chaque build.** Une borne ne dit que ce qu'une paire
+  peut valoir au plus. En PV effectifs et en Dégâts réels, le Worker
+  d'appariement calcule donc la note même de chaque build qu'il valide
+  (`ValidationTypee.noteExacte`, la note de `noteDuLancement` au bit près),
+  que la borne soit tenue ou refusée. Il ne transmet pas le build qu'elle
+  laisse sous le seuil (`Collecteur.ecarterSousLeSeuil`), et l'écrit dans la
+  colonne `note` du bloc de ceux qu'il transmet : la sélection ne les renote
+  pas
+  ([§ Au-delà du plafond, les meilleurs selon l'objectif](#au-delà-du-plafond-les-meilleurs-selon-lobjectif)).
+  Un sort en exception à la règle R n'a pas cette note : son contexte de
+  dégâts ne part pas avec la recherche.
 - **Ce que la note lit hors de la recherche.** Les notes « PV effectifs » et
   « Dégâts réels » lisent le réglage de combat, l'élément et la relique de
   la fiche, que la recherche ne reçoit pas ; « Dégâts réels » lit aussi le
@@ -1056,7 +1075,8 @@ d'autant plus vite que le plafond est largement dépassé.
   appelants le posent, le hook de l'écran à l'envoi de la demande (`lancer`,
   useBuildOptimSearch.ts, paliers d'« Exhaustif » compris) et le CLI. Absent
   (harnais, scripts de diagnostic), ou quand deux runes du pool portent le
-  même identifiant, ces deux objectifs n'ont pas de borne.
+  même identifiant, ces deux objectifs n'ont ni borne ni note à
+  l'appariement.
 - **Le saut.** Pour une ligne, `seuilDeLigne(seuil, a)` est la part `b` sous
   laquelle aucune paire ne dépasse le seuil ; la part de chaque demi-build B
   se traite comme une stat contrainte de plus, au seul minimum
@@ -1069,8 +1089,9 @@ d'autant plus vite que le plafond est largement dépassé.
   `seuilDeProduit`). Une table passe par la même clé sous une forme affine
   de son logarithme, comparée à `seuilEnLog(seuil)` et refaite quand le
   seuil sort de la plage où elle vaut ; les survivants de la ligne relisent
-  ensuite leur cellule (`survivantsAuDessusDeLaTable`), et un build validé
-  n'est collecté que si sa note même dépasse `seuilDeProduit(seuil)`.
+  ensuite leur cellule (`survivantsAuDessusDeLaTable`). En PV effectifs et
+  en Dégâts réels, un build validé n'est collecté que si sa note même
+  dépasse `seuilDeProduit(seuil)`.
 - **Pourquoi le résultat ne change pas.** Le seuil est une note que
   `plafond` builds déjà reçus égalent ou dépassent. Une paire sautée, de
   note strictement inférieure, n'est donc jamais parmi les `plafond`
@@ -1088,12 +1109,15 @@ d'autant plus vite que le plafond est largement dépassé.
 - **Sans dépassement, aucun coût.** Les colonnes de saut de la note
   (`NotesDeSaut`) et la table de « Dégâts réels » se construisent dans
   chaque Worker à son premier seuil reçu : une recherche qui ne dépasse pas
-  le plafond ne les paie pas.
+  le plafond ne les paie pas. La note de chaque build, elle, se calcule dès
+  le premier : c'est celle que la sélection calculerait à sa réception,
+  faite une fois, par les Workers d'appariement.
 
 Vérifié par `tests/seuil-de-note.test.ts` : la ligne sous seuil contre les
 survivants filtrés par la note, la borne contre la note de chaque build
-collecté, et les builds gardés sous seuil contre ceux de la recherche
-entière, en séquentiel, en morceaux et par de vrais fils. Pour PV effectifs,
+collecté, la colonne `note` contre cette même note, et les builds gardés
+sous seuil contre ceux de la recherche entière, en séquentiel, en morceaux
+et par de vrais fils. Pour PV effectifs,
 sur des espaces qui portent chaque terme de la note (bonus et auras de set,
 joker, artéfacts, effet unique de chaque groupe, relique cherchée), avec ce
 qui retire la borne et la demande que le hook de l'écran envoie. Pour
@@ -1119,21 +1143,29 @@ builds, en 3,3 s :
 
 En PV effectifs, même compte et même condition. Au préréglage Bas, plafond
 de 100 000 : sans la borne, l'appariement valide 399,3 millions de builds en
-1 003 s ; avec elle, il en transmet 1,1 million en 4,5 s, pour les mêmes
+1 003 s ; avec elle, il en transmet 0,83 million en 3 s, pour les mêmes
 100 000 builds gardés. Au préréglage Extrême, plafond d'un million, les
-51 milliards de paires s'épuisent en 49 s, dont 46 s d'appariement, pour
-10 millions de builds transmis.
+51 milliards de paires s'épuisent en 39 s, dont 36 s d'appariement, pour
+7,1 millions de builds transmis ; sur un monstre de défense, VIT ≥ 200,
+125 milliards de paires s'épuisent en 23 s, dont 19 s d'appariement.
 
 En Dégâts réels, même compte et même condition, sur un sort dont les dégâts
 suivent l'ATQ et la VIT. Au préréglage Bas, plafond de 100 000 : sans la
-borne, l'appariement valide et note 349,5 millions de builds en 2 012 s ;
-avec elle, il en transmet 0,75 million en 6 s, pour les mêmes 100 000 builds
-gardés. Au préréglage Extrême, plafond d'un million, les 52,5 milliards de
-paires s'épuisent en 56 s, dont 52 s d'appariement, pour 6,6 millions de
-builds transmis ; sur un autre monstre et deux de ses sorts, 147 et
-35 milliards de paires s'épuisent en 86 et 96 s. Juste au-dessus d'un
-plafond de 3 000 builds (254 000 builds valides, 100 millions de paires), la
-recherche prend 1,8 s avec la borne, 2,6 s sans elle.
+borne, l'appariement valide 349,5 millions de builds, notés un à un par la
+sélection, en 2 012 s ; avec elle, il en transmet 0,76 million en 3,7 s,
+pour les mêmes 100 000 builds gardés. Au préréglage Extrême, plafond d'un
+million, les 52,5 milliards de paires s'épuisent en 28 s, dont 25 s
+d'appariement, pour 6,6 millions de builds transmis ; sur un autre monstre
+et deux de ses sorts, 147 et 35 milliards de paires s'épuisent en 76 et
+80 s. Juste au-dessus d'un plafond de 3 000 builds (254 000 builds valides,
+100 millions de paires), la recherche prend 1,9 s avec la borne, 2,6 s sans
+elle.
 
-Dans ces deux objectifs, la sélection note un à un les builds transmis :
-[pistes-optimizer-vitesse.md § Une colonne de note pour PV effectifs et Dégâts réels](../../../05-feuille-de-route/pistes-optimizer-vitesse.md#une-colonne-de-note-pour-pv-effectifs-et-dégâts-réels).
+Dans ces deux objectifs, la colonne `note` compte dans ces temps. Notés un à
+un par la sélection, les builds transmis portent les recherches au
+préréglage Extrême à 48 et 39 s en PV effectifs, à 54, 86 et 93 s en Dégâts
+réels : l'écart est le plus grand là où la sélection, sur un seul fil,
+retenait l'appariement. Une recherche qui ne dépasse pas son plafond y gagne
+aussi, ses builds étant notés par plusieurs Workers au lieu d'un fil : pour
+254 000 builds en Dégâts réels, 1,7 s au lieu de 2,8 s ; pour 245 000 en PV
+effectifs, 1,3 s au lieu de 1,6 s.

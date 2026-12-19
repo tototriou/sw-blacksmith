@@ -104,12 +104,15 @@ export function noteDuLancement(contexte: ContexteResultat): NoterSelection {
  *   suppose un identifiant par rune du pool : la note relit chaque rune par
  *   son identifiant.
  * - Vitesse : le total de VIT de la fiche, celui que la note lit.
- *
- * PV effectifs et Dégâts réels se calculent build par build : `null`.
+ * - PV effectifs et Dégâts réels : la colonne `note`, que l'appariement
+ *   remplit quand il a ce que la note lit hors de la recherche
+ *   (`ValidationTypee.noteExacte`, `SearchParams.noteHorsRecherche`) ; un bloc
+ *   qui ne la porte pas se note build par build.
  */
 export function colonneDuLancement(contexte: ContexteResultat): ColonneDeNote | null {
   const critere = triDesResultats(contexte.recherche.objective ?? 'efficience');
   if (critere === 'efficience') return runesDuContexte(contexte).size === contexte.recherche.pool.length ? (b) => b.efficience : null;
+  if (critere === 'ehp' || critere === 'degats_reels') return (b) => b.note ?? null;
   if (!estColonneDeStat(critere)) return null;
   return (b) => { const j = b.gabarits.findIndex((g) => g.key === critere); return j < 0 ? null : b.totaux[j]; };
 }
