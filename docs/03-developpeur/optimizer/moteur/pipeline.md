@@ -941,7 +941,11 @@ plafond, comme avant.
   build, reste. Ce qu'il a lu des blocs de la sélection (`blocsRecus`)
   avant elle ne vaut plus : l'index recopie ses colonnes, il ne les
   partage pas. Il ne garde pas les blocs reçus tels quels : un bloc
-  retransmis se reconnaît à sa plage.
+  retransmis se reconnaît à sa plage. Au scellé, la dernière réduction
+  laisse le reclassement à `activer`, qui reclasse alors tous les builds
+  gardés, même quand l'aperçu en tenait déjà autant que le plafond (un
+  plafond sous les 3 000 lignes de l'aperçu : le reste de plafond d'un
+  palier d'« Exhaustif »).
 - **L'instantané** porte `depassement` (`plafond`, `trouves`) dès que la
   recherche a trouvé plus que le plafond, pendant la collecte comme après ;
   les comptes de la page sont ceux des builds gardés. Après un arrêt sur la

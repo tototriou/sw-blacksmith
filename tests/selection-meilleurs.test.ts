@@ -337,6 +337,24 @@ export function testSelectionMeilleursClasseur() {
   finir(arret);
   const publie = derniere as InstantaneClassement | null;
   egal([publie?.arretMemoire?.trouves, publie?.depassement], [5000, null], 'après l’arrêt, tout le trouvé est compté, et seul l’avis de la mémoire le dit');
+
+  titre('Sélection des meilleurs — le scellé reclasse, même quand l’aperçu tenait déjà tout le plafond');
+  // Un plafond sous la taille de l'aperçu, et des notes presque toutes distinctes (PV effectifs) : des builds
+  // entrent jusqu'au dernier bloc, et la dernière réduction se fait au scellé.
+  const ehp = demandeClassementTest({ objective: 'ehp' }, false, false);
+  const lignes = fluxDeLignes(12_000, mulberry32(5), [300, 700, 1500]);
+  derniere = null;
+  const petit = nouveauCorps((p) => { derniere = p; });
+  petit.ouvrir(ehp.photo, 4, ehp.vue, 4);
+  petit.selectionner(4, 1000);
+  // Comme le Worker à chaque progression.
+  lignes.forEach((b, i) => { petit.ajouter(4, i, b); petit.activer(4); petit.pomper(0); });
+  petit.publier(1e6, true);
+  const avantScelle = petit.projection().candidats.length;
+  petit.sceller(4, 12_000, lignes.length - 1, BILAN(12_000));
+  finir(petit);
+  ok(avantScelle > 1000, `avant le scellé, l’aperçu classe tous les builds gardés, plus que le plafond (${avantScelle})`);
+  egal([petit.projection().candidats.length, (derniere as InstantaneClassement | null)?.comptes.recus], [1000, 1000], 'au scellé, les 1000 meilleurs sont classés et publiés');
 }
 
 export async function testSelectionMeilleursCli() {

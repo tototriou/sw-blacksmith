@@ -76,6 +76,7 @@ export const RELEASES: Release[] = [
     changes: [
       { kind: 'fix', scope: 'Accueil', text: 'Au téléphone, « Application Android » mène au téléchargement de l’APK.' },
       { kind: 'fix', scope: 'Optimizer', text: 'Au-delà du plafond de builds, une recherche en Efficience ou en Vitesse va au bout bien plus vite, pour les mêmes builds gardés.' },
+      { kind: 'fix', scope: 'Optimizer', text: 'En profondeur « Exhaustif », quand le palier précédent laisse moins de 3 000 builds de place sous le plafond, le palier qui la dépasse affiche bien ses meilleurs builds.' },
     ],
   },
   {

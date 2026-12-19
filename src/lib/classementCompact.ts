@@ -1339,7 +1339,9 @@ export class CorpsClassement {
     this.auFil = []; this.auFilEnAttente = this.flux.longueur > 0;
     this.apercu = null; this.repos = null; this.fondPropre = null; this.base = new Uint32Array(); this.curseurConfirmation = null;
     this.index?.invalider(); this.index = null; this.tache = null;
-    this.nombreCible = Math.min(this.nombreCible, this.flux.longueur);
+    // Sans reclassement ici (au scellé), `activer` reclasse tout : la cible repart de zéro, sans quoi
+    // il ne ferait rien quand l'aperçu tenait déjà autant de lignes que le plafond.
+    this.nombreCible = reclasser ? Math.min(this.nombreCible, this.flux.longueur) : 0;
     if (reclasser && this.nombreCible > 0) this.trierBase();
     this.versions.revisionDonnees = compteurSuivant(this.versions.revisionDonnees);
     this.sale = true;
