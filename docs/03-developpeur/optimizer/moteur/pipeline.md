@@ -1302,6 +1302,14 @@ la note du dernier gardé en remplacent d'autres. Sous
 `PAIRES_POUR_TRANCHER` paires et en Efficience, les temps ne changent pas
 (Extrême, plafond d'un million : 10,2 s et 10,7 s).
 
+Sur un PC de bureau à six Workers, par le chemin de l'écran (2026-12-19,
+Extrême, deux mesures en alternance, temps total jusqu'au bilan) : au
+plafond d'un million, PV effectifs passe de 27 s à 12 s et Dégâts réels de
+33 s à 17 s ; au plafond de l'application de bureau (14 millions de builds),
+de 190 s à 60 s et de 233 s à 87 s, pour 30 et 35 millions de builds
+transmis au lieu de 84 et 93 millions. Les notes gardées sont les mêmes, et
+Efficience ne change pas (45 s).
+
 **La limite** : un plafond à peine dépassé. Le seuil n'arrive alors qu'à la
 fin, et les tranches ne font rien sauter. Mesuré au préréglage Moyen,
 VIT ≥ 335, sous un plafond de 5 millions pour 5,8 millions de builds

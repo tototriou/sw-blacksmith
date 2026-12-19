@@ -44,7 +44,10 @@ la justesse : aucune sans la référence exhaustive qu'exige le skill
   transmet encore trois fois le plafond. Sur trois recherches au préréglage
   Extrême, plafond d'un million, il prend 15, 15 et 20 s ; avec le seuil
   final posé dès le départ, 6,4, 5,5 et 6,6 s. Au plafond de l'application
-  de bureau, plusieurs millions de builds, cette part grandit d'autant.
+  de bureau, cette part grandit d'autant : sur un PC à six Workers, pour
+  14 millions de builds gardés, l'appariement en transmet 30 et 35 millions
+  en 36 et 66 s (PV effectifs, Dégâts réels), puis 20 à 23 s séparent sa fin
+  du bilan.
 - **Idée** : un passage éclaireur, qui cherche d'abord une note que
   `plafond` builds valides atteignent, sans les garder, et la donne comme
   seuil de départ. Tout seuil de cette sorte laisse le résultat inchangé
