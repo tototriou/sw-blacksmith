@@ -40,6 +40,12 @@ export interface Taille extends DefinitionFormat {
   id: string;
   format: Format;
   preparation?: Etape[];
+  /**
+   * Taille d'une tablette : elle suit les restrictions d'états de cette autre
+   * taille de l'écran (un état réservé à l'ordinateur l'est aussi à l'iPad en
+   * paysage), sans être nommée dans chaque restriction.
+   */
+  comme?: string;
   optimizer?: {
     configuration: 'groupe-large' | 'groupe' | 'quatre-onglets';
     conteneur: [number, number];
@@ -52,6 +58,19 @@ export interface Taille extends DefinitionFormat {
 }
 
 export const TAILLES_PAR_DEFAUT: Taille[] = ORDRE_FORMATS.map((format) => ({ id: format, format, ...FORMATS[format] }));
+
+// Les tablettes, mesurées à chaque passe sur chaque écran : entre les deux
+// formats, elles ont trouvé ce qu'aucun des deux ne montrait (une page de
+// bureau tenue au doigt, autour de 1 024 px). Tactiles toutes deux ; en
+// portrait, sous `lg`, l'app prend le format téléphone, en paysage celui de
+// l'ordinateur (docs/03-developpeur/interface/deux-formats.md, « La tablette »).
+// Les tailles sont celles d'un iPad Air (ou d'un iPad de 10e génération) en
+// portrait et d'un iPad de 9,7 pouces (ou d'un iPad mini) en paysage : la plus
+// étroite des pages de bureau tenues au doigt.
+export const TAILLES_TABLETTE: Taille[] = [
+  { id: 'tablette-portrait', libelle: 'iPad 820×1180', format: 'telephone', largeur: 820, hauteur: 1180, tactile: true, comme: 'telephone' },
+  { id: 'tablette-paysage', libelle: 'iPad 1024×768', format: 'ordinateur', largeur: 1024, hauteur: 768, tactile: true, comme: 'ordinateur' },
+];
 
 /**
  * Rôles ARIA qu'une étape peut viser, ou `texte` : un élément dont le texte est
@@ -160,11 +179,24 @@ export interface Ecran {
    */
   motifs: string[];
   tailles?: Taille[];
+  /**
+   * La taille dont une tablette suit les restrictions d'états sur cet écran,
+   * quand ce n'est pas celle de son format (l'Optimizer : l'iPad en paysage a
+   * le conteneur de 752 px, quatre onglets et pas de colonne de résultats).
+   */
+  commeTablette?: Record<string, string>;
   etats: Etat[];
 }
 
+/** Les tailles mesurées d'un écran : les siennes (ou les deux formats), puis les deux tablettes. */
 export function taillesPour(ecran: Ecran): Taille[] {
-  return ecran.tailles ?? TAILLES_PAR_DEFAUT;
+  const tailles = ecran.tailles ?? TAILLES_PAR_DEFAUT;
+  return [...tailles, ...TAILLES_TABLETTE.map((t) => ({ ...t, comme: ecran.commeTablette?.[t.id] ?? t.comme }))];
+}
+
+/** Un état est mesuré à cette taille : sans restriction, ou la taille (ou celle qu'elle suit) y figure. */
+export function tailleAdmise(etat: Etat, taille: Taille): boolean {
+  return !etat.tailles || etat.tailles.includes(taille.id) || (!!taille.comme && etat.tailles.includes(taille.comme));
 }
 
 const DEFAUT: Etat = { id: 'defaut', libelle: 'à l’ouverture', preparation: [], atteint: [] };
@@ -534,6 +566,7 @@ export const ECRANS: Ecran[] = [
     hash: '#/outils/optimizer',
     alias: ['#/outils'],
     tailles: TAILLES_OPTIMIZER,
+    commeTablette: { 'tablette-paysage': 'conteneur-752' },
     motifs: [
       ...MOTIFS_OUTILS,
       'src/lib/runeBuildOptim',
