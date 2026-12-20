@@ -135,19 +135,20 @@ la justesse : aucune sans la référence exhaustive qu'exige le skill
   mais le bilan, les pages lointaines et un tri sur tous les builds
   l'attendent. À 14 millions (Efficience, deux Workers), le magasin
   (`initialiserDepuisBlocs`) prend 13 à 14 s, dont 7 s de hachage des groupes
-  et 6 s de rang des clés (`rangerCles`) ; l'ordre du fond, 4 à 6 s de tri
-  des notes ; l'arbre (`actualiserEtapes`), 8 s, dont 4 s à départager par
-  clé les notes égales (`departagerParCleEtapes`). Les notes égales sont la
-  règle : au million, 98 % des lignes en Efficience, 76 % en PV effectifs,
-  80 % en Dégâts réels, par plages de 162 à 2 782 lignes.
-- **Idée** : trier les notes par base plutôt que par comparaisons ; hacher
-  les groupes en une lecture des colonnes ; départager les notes égales
-  plage par plage, sans le rang de toutes les clés. Gains estimés, non
-  mesurés : 4 s, 2 s et 2 s à 14 millions.
-- **Bloque** : à mesurer, étape par étape. `tests/classement-au-fil.test.ts`
-  compte les comparaisons du tri des notes, qu'un tri par base ne fait plus.
-  Sauter le départage par clé ne gagne rien : presque toutes les lignes sont
-  en égalité.
+  et 6 s de rang des clés (`rangerCles`) ; l'arbre (`actualiserEtapes`), 8 s,
+  dont 4 s à départager par clé les notes égales
+  (`departagerParCleEtapes`). L'ordre du fond, rangé par base, n'en prend
+  plus que 0,8
+  ([03-developpeur/optimizer/moteur/optimiseur-artefacts.md § Classement incrémental](../03-developpeur/optimizer/moteur/optimiseur-artefacts.md#classement-incrémental)).
+  Les notes égales sont la règle : au million, 98 % des lignes en
+  Efficience, 76 % en PV effectifs, 80 % en Dégâts réels, par plages de 162
+  à 2 782 lignes.
+- **Idée** : hacher les groupes en une lecture des colonnes ; ranger les clés
+  en portant leurs chiffres d'une passe à l'autre ; départager les notes
+  égales plage par plage. Gains estimés sur des prototypes : 2 à 3 s chacun
+  à 14 millions.
+- **Bloque** : à mesurer, étape par étape. Sauter le départage par clé ne
+  gagne rien : presque toutes les lignes sont en égalité.
 
 ### Noter un build sans allouer
 

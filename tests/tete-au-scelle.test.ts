@@ -170,9 +170,9 @@ export function testTeteAuScelle() {
     ok(revision(apres[0]) > revisionAvant && revision(apres[premiereAvecBilan]) > revision(apres[premiereAvecBilan - 1]),
       `${objective} : la révision des données avance à la tête, puis au classement complet`);
     // L'ordre du fond se range une fois, derrière la file, sur les notes de la sélection : la tâche du classement complet le reprend.
-    const [notes, comparaisons] = [corps.travail.notes, corps.travail.comparaisons], sans = temoin.corps.travail;
-    ok(notes === sans.notes && comparaisons >= sans.comparaisons && comparaisons - sans.comparaisons <= sans.comparaisons / 2,
-      `${objective} : aucune note de plus que sans tête (${notes}), et le seul tri de la tête en plus (${comparaisons} comparaisons contre ${sans.comparaisons})`);
+    const [notes, rangees] = [corps.travail.notes, corps.travail.rangees], sans = temoin.corps.travail;
+    ok(notes === sans.notes && sans.rangees >= cas.plafond && rangees === sans.rangees + TETE,
+      `${objective} : aucune note de plus que sans tête (${notes}), et le seul tri de la tête en plus (${rangees} lignes rangées contre ${sans.rangees})`);
   }
 
   titre('Tête au scellé — la file résout les meilleurs builds pendant que le classement complet se prépare');

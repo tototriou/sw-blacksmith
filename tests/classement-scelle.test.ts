@@ -6,8 +6,8 @@
 // clés écrites (`cle`, comparées par `<`), l'ordre du comparateur de l'arbre ;
 // puis bornent le travail du scellé, qui doit rester linéaire.
 import { isDeepStrictEqual } from 'node:util';
-import { ajouterObjetCandidat, CandidatsCompacts, creerColonnesCandidats, extraireBlocs, terminerEtapes, type BlocCandidats } from '../src/lib/candidatsCompacts';
-import { ClassementCompact, CorpsClassement, type InstantaneClassement } from '../src/lib/classementCompact';
+import { ajouterObjetCandidat, CandidatsCompacts, creerColonnesCandidats, extraireBlocs, terminerEtapes, trierIndicesEtapes, type BlocCandidats } from '../src/lib/candidatsCompacts';
+import { ClassementCompact, CorpsClassement, trierNotesParBaseEtapes, type InstantaneClassement } from '../src/lib/classementCompact';
 import type { BuildCandidate } from '../src/lib/runeBuildOptim';
 import type { ResultatArtefacts } from '../src/lib/artifactQueue';
 import { computeStats } from '../src/lib/stats';
@@ -135,6 +135,57 @@ export function testArbreDUnCoup() {
     terminerEtapes(index.actualiserEtapes(cache, undefined, 'vit', vit, ordreBase ? 'vit' : undefined));
     ok(isDeepStrictEqual(index.page(0, liste.length), attendu), `${nom} : une seconde construction rend le même ordre`);
   }
+}
+
+/** La référence : le tri par fusion stable sous `notes[b] - notes[a]`, celui que le tri par base remplace. */
+function ordreParFusion(notes: Float64Array): Uint32Array {
+  return terminerEtapes(trierIndicesEtapes(Uint32Array.from(notes, (_, i) => i), (a, b) => notes[b] - notes[a]));
+}
+
+export function testTriDesNotesParBase() {
+  titre('Ordre de base — notes rangées par base : l’ordre du tri par fusion stable, sans comparaison');
+  const hasard = generateur(31), mots = new DataView(new ArrayBuffer(8));
+  // Un flottant fini quelconque : 64 bits au hasard, des deux signes, dénormalisés compris.
+  const fini = (): number => {
+    for (;;) {
+      mots.setUint32(0, Math.floor(hasard() * 4294967296)); mots.setUint32(4, Math.floor(hasard() * 4294967296));
+      const x = mots.getFloat64(0);
+      if (Number.isFinite(x)) return x;
+    }
+  };
+  const tirees = (n: number, tirer: (i: number) => number) => Float64Array.from({ length: n }, (_, i) => tirer(i));
+  const peu = [0, -0, 1, -1, 5e-324, -5e-324, 2.5, 2.5000000000000004, 1e300, -1e300, Number.MAX_VALUE, -Number.MAX_VALUE, Number.MIN_VALUE, 123456.75];
+  const decale = new Float64Array(new ArrayBuffer(8 * 7005), 8 * 5, 7000);
+  decale.forEach((_, i) => { decale[i] = Math.floor(hasard() * 50) / 7; });
+  const cas: [string, Float64Array][] = [
+    ['64 bits au hasard, des deux signes', tirees(20_000, fini)],
+    ['quatorze valeurs répétées, zéros des deux signes, extrêmes', tirees(30_000, () => peu[Math.floor(hasard() * peu.length)])],
+    ['zéros des deux signes seulement', tirees(5000, () => hasard() < 0.5 ? 0 : -0)],
+    ['une seule note', tirees(9000, () => 87.25)],
+    ['notes voisines, qui ne diffèrent que par leurs bits bas', tirees(12_000, () => 1000 + Math.floor(hasard() * 4000) * 2.3e-13)],
+    ['VIT entières, qui ne diffèrent que par leurs bits hauts', tirees(12_000, () => 100 + Math.floor(hasard() * 220))],
+    ['notes d’une même unité, dont le mot haut ne varie que par son chiffre bas', tirees(12_000, () => 1000 + hasard())],
+    ['notes négatives et positives autour de zéro', tirees(10_000, () => (hasard() - 0.5) * 1e-300)],
+    ['une vue décalée dans son tampon', decale],
+    ...[0, 1, 2, 3, 4095, 4096, 4097].map((n): [string, Float64Array] => [`${n} ligne(s)`, tirees(n, () => Math.floor(hasard() * 9) - 4)]),
+  ];
+  for (const [nom, notes] of cas) {
+    const etapes = trierNotesParBaseEtapes(notes);
+    let pas = 0, etape = etapes.next();
+    while (!etape.done) { pas++; etape = etapes.next(); }
+    ok(isDeepStrictEqual(etape.value, ordreParFusion(notes)), `${nom} : même ordre que le tri par fusion stable (${notes.length} notes)`);
+    // Des notes toutes positives : un chiffre de la clé varie quand ces bits de la note varient.
+    if (notes.length < 9000 || !notes.every((x) => x > 0)) continue;
+    const variables = [[4, 0, 11], [4, 11, 11], [4, 22, 10], [0, 0, 11], [0, 11, 11], [0, 22, 10]].filter(([mot, decalage, bits]) => {
+      const chiffre = (x: number) => { mots.setFloat64(0, x); return (mots.getUint32(mot) >>> decalage) & (2 ** bits - 1); };
+      return notes.some((x) => chiffre(x) !== chiffre(notes[0]));
+    }).length;
+    egal(pas, (1 + variables) * Math.ceil(notes.length / 4096),
+      `${nom} : une passe par chiffre qui varie (${variables}), et le tri rend la main toutes les 4096 lignes de chacune`);
+  }
+  const copie = cas[1][1].slice();
+  terminerEtapes(trierNotesParBaseEtapes(copie));
+  ok(copie.every((x, i) => Object.is(x, cas[1][1][i])), 'les notes ne sont pas modifiées, le signe de leurs zéros non plus');
 }
 
 /**

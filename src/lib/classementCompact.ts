@@ -36,8 +36,12 @@ export function ordreCollecte(candidats: ArrayLike<BuildCandidate>, critere: Sta
   return terminerEtapes(ordreCollecteEtapes(candidats, critere, options)).ordre;
 }
 
-/** Notes et appels de comparaison de l'ordre de base, au fil des blocs et au scellé. */
-export interface CompteOrdreDeBase { notes: number; comparaisons: number }
+/**
+ * Le travail de l'ordre de base, au fil des blocs et au scellé : notes
+ * calculées, comparaisons des tris et fusions au fil des blocs, lignes
+ * rangées d'un bloc par base (`trierNotesParBaseEtapes`).
+ */
+export interface CompteOrdreDeBase { notes: number; comparaisons: number; rangees: number }
 /** Le préfixe déjà noté au fil des blocs, et l'ordre complet quand il est rangé. */
 interface NotesConnues { nombre: number; note(i: number): number | null; ordre: Uint32Array | null }
 interface OrdreDeBase { ordre: Uint32Array; notes: Float64Array; calculable: boolean }
@@ -122,11 +126,85 @@ function* rangerNotesEtapes({ notes, calculable, nonFini }: NotesDeCritere, comp
   const n = notes.length;
   // Rangé au fil des blocs sur ces mêmes notes, toutes finies : le même ordre stable, sans rien allouer.
   if (calculable && !nonFini && connues?.ordre && connues.nombre === n && connues.ordre.length === n) return connues.ordre;
+  if (calculable && !nonFini) {
+    const ordre = yield* trierNotesParBaseEtapes(notes);
+    if (compte) compte.rangees += n;
+    return ordre;
+  }
   const ordre = new Uint32Array(n);
   for (let i = 0; i < n; i++) ordre[i] = i;
   if (!calculable) return ordre;
-  if (nonFini) return Uint32Array.from(Array.from(ordre).sort((a, b) => notes[b] - notes[a]));
-  return yield* trierIndicesEtapes(ordre, (a, b) => { if (compte) compte.comparaisons++; return notes[b] - notes[a]; });
+  return Uint32Array.from(Array.from(ordre).sort((a, b) => notes[b] - notes[a]));
+}
+
+/** Le mot de poids fort d'un flottant dans son tampon : le second sur une machine petit-boutiste. */
+const MOT_HAUT = new Uint32Array(new Float64Array([1]).buffer)[1] === 0x3ff00000 ? 1 : 0;
+/** Un tri par base rend la main toutes les 4096 lignes d'une passe : quelques dizaines de microsecondes. */
+const LIGNES_PAR_ETAPE_DE_BASE = 4096;
+/** Les six chiffres d'une clé de note : 11, 11 et 10 bits dans chacun de ses deux mots. */
+const CASES_DU_CHIFFRE = 2048;
+
+/**
+ * L'ordre stable de notes finies, décroissantes : celui que rend
+ * `trierIndicesEtapes` sous `notes[b] - notes[a]`, sans une comparaison. La
+ * clé d'une note est ses 64 bits, retournés pour que l'ordre non signé des
+ * clés soit l'ordre décroissant des notes : les bits d'un flottant positif
+ * croissent avec lui, ceux d'un négatif avec sa grandeur. `-0` prend la clé de
+ * `0`, que la soustraction ne distingue pas. Le tri va du chiffre de poids
+ * faible au chiffre de poids fort, chaque passe par dénombrement, donc
+ * stable ; elle porte la clé avec l'ordinal, pour que la passe suivante lise
+ * ses chiffres à la suite au lieu de les chercher ligne par ligne. Un chiffre
+ * que toutes les notes partagent ne se trie pas.
+ */
+export function* trierNotesParBaseEtapes(notes: Float64Array): Generator<void, Uint32Array> {
+  const n = notes.length, mots = new Uint32Array(notes.buffer, notes.byteOffset, 2 * n), PAS = LIGNES_PAR_ETAPE_DE_BASE;
+  let ordre: Uint32Array = new Uint32Array(n), hauts: Uint32Array | null = new Uint32Array(n), basses: Uint32Array | null = new Uint32Array(n);
+  const comptes = Array.from({ length: 6 }, () => new Uint32Array(CASES_DU_CHIFFRE));
+  for (let debut = 0; debut < n; debut += PAS) { poserLesClesDeNote(mots, ordre, hauts, basses, comptes, debut, Math.min(n, debut + PAS)); yield; }
+  const actifs = [0, 1, 2, 3, 4, 5].filter((chiffre) => !comptes[chiffre].includes(n));
+  // Deux jeux de tableaux, lus et écrits tour à tour ; un mot n'est porté que si une passe à venir le lit.
+  let versOrdre: Uint32Array | null = null, versHauts: Uint32Array | null = null, versBasses: Uint32Array | null = null;
+  for (let p = 0; p < actifs.length; p++) {
+    const chiffre = actifs[p], debuts = comptes[chiffre];
+    for (let c = 0, cumul = 0; c < CASES_DU_CHIFFRE; c++) { const x = debuts[c]; debuts[c] = cumul; cumul += x; }
+    const porterBas = p + 1 < actifs.length && actifs[p + 1] < 3, porterHaut = p + 1 < actifs.length && actifs[actifs.length - 1] >= 3;
+    const destOrdre: Uint32Array = versOrdre ?? new Uint32Array(n);
+    const destHauts: Uint32Array | null = porterHaut ? versHauts ?? new Uint32Array(n) : null;
+    const destBasses: Uint32Array | null = porterBas ? versBasses ?? new Uint32Array(n) : null;
+    const chiffres: Uint32Array = chiffre < 3 ? basses! : hauts!, decalage = 11 * (chiffre % 3);
+    for (let debut = 0; debut < n; debut += PAS) {
+      passeParBase(chiffres, decalage, debuts, debut, Math.min(n, debut + PAS), ordre, destOrdre, hauts, destHauts, basses, destBasses);
+      yield;
+    }
+    versOrdre = ordre; versHauts = porterHaut ? hauts : null; versBasses = porterBas ? basses : null;
+    ordre = destOrdre; hauts = destHauts; basses = destBasses;
+  }
+  return ordre;
+}
+
+/** Les lignes `debut` à `fin` : leur ordinal, les deux mots de leur clé, et chaque chiffre compté. */
+function poserLesClesDeNote(mots: Uint32Array, ordre: Uint32Array, hauts: Uint32Array, basses: Uint32Array, comptes: Uint32Array[], debut: number, fin: number): void {
+  const [c0, c1, c2, c3, c4, c5] = comptes;
+  for (let i = debut; i < fin; i++) {
+    let haut = mots[2 * i + MOT_HAUT], bas = mots[2 * i + 1 - MOT_HAUT];
+    // Un négatif garde ses bits, sauf `-0` ; un positif les retourne sous le bit de signe.
+    if (haut >>> 31) { if (haut === 0x80000000 && bas === 0) { haut = 0x7fffffff; bas = 0xffffffff; } }
+    else { haut = ~haut & 0x7fffffff; bas = ~bas >>> 0; }
+    ordre[i] = i; hauts[i] = haut; basses[i] = bas;
+    c0[bas & 2047]++; c1[(bas >>> 11) & 2047]++; c2[bas >>> 22]++;
+    c3[haut & 2047]++; c4[(haut >>> 11) & 2047]++; c5[haut >>> 22]++;
+  }
+}
+
+/** Une tranche d'une passe par dénombrement : chaque ligne lue va à la place suivante de la case de son chiffre, avec ce qu'elle porte. */
+function passeParBase(chiffres: Uint32Array, decalage: number, debuts: Uint32Array, debut: number, fin: number,
+  ordre: Uint32Array, versOrdre: Uint32Array, hauts: Uint32Array | null, versHauts: Uint32Array | null, basses: Uint32Array | null, versBasses: Uint32Array | null): void {
+  for (let k = debut; k < fin; k++) {
+    const place = debuts[(chiffres[k] >>> decalage) & 2047]++;
+    versOrdre[place] = ordre[k];
+    if (versHauts) versHauts[place] = hauts![k];
+    if (versBasses) versBasses[place] = basses![k];
+  }
 }
 
 /** Une plage triée couvre des ordinaux contigus ; les plages fusionnent comme un compteur binaire. */
@@ -1215,7 +1293,7 @@ export class CorpsClassement {
   private auFil: OrdreAuFil[] = [];
   private auFilEnAttente = false;
   /** Notes et comparaisons de l'ordre de base de cette recherche, au fil des blocs et au scellé. */
-  readonly travail: CompteOrdreDeBase = { notes: 0, comparaisons: 0 };
+  readonly travail: CompteOrdreDeBase = { notes: 0, comparaisons: 0, rangees: 0 };
   // Les notes et ordres de base déjà calculés sur l'index courant, par critère
   // (`tri|mesure|sens`) : ils ne lisent que les candidats collectés et le
   // contexte photographié, sans cache. L'objectif lancé (l'ordre du fond) et

@@ -547,6 +547,29 @@ ou par différence (un équipement retiré du cache), une ligne non résolue (au
 stats résolues) reprend sa note de base du même critère au lieu de la
 recalculer ; seules les lignes résolues sont renotées.
 
+**Ordre de base rangé par base.** Un ordre que les plages au fil des blocs
+ne portent pas (au-delà du plafond, où les notes sont celles de la
+sélection ; un tri ou une mesure choisis après le scellé) se range d'un
+bloc. Sur des notes finies, c'est un tri par base
+(`trierNotesParBaseEtapes`), sans une comparaison. La clé d'une note est
+ses 64 bits, retournés pour que l'ordre
+non signé des clés soit l'ordre décroissant des notes ; `-0` prend la clé de
+`0`, que la soustraction des notes ne distingue pas. Le tri va du chiffre de
+poids faible au chiffre de poids fort, six chiffres de 11, 11 et 10 bits par
+mot de 32 bits : chaque passe, par dénombrement, est stable et porte la clé
+avec l'ordinal, pour que la suivante lise ses chiffres à la suite. L'ordre
+rendu est donc exactement celui du tri stable par fusion sous
+`notes[b] - notes[a]`, que gardent les plages au fil des blocs. Un chiffre
+commun à toutes les notes ne se trie pas. Le tri rend la main toutes les
+4 096 lignes d'une passe, et `CompteOrdreDeBase.rangees` compte les lignes
+qu'il a rangées. Hors recherche, sur les 14 millions de lignes gardées d'une
+vraie recherche en Efficience, il prend 0,8 s là où la fusion en prenait 4 à
+5 ; sur un million, 0,1 s au lieu de 0,3. Ne pas y faire passer une note non
+finie : la soustraction de deux infinis n'ordonne rien, et la référence
+garde pour elles ses tris natifs. `testTriDesNotesParBase` compare les deux
+tris (64 bits au hasard, égalités, zéros des deux signes, notes qui ne
+diffèrent que par un mot).
+
 Cache vide : ordre de base inchangé. Cache non vide : note décroissante,
 relique croissante (absente en dernier), clé lexicographique, puis position
 dans l'ordre de base. Sans note calculable, seul le départage s'applique.

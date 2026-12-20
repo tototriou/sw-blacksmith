@@ -273,7 +273,7 @@ import { testClassementCreditsRelance, testClassementCadenceDifferee, testClasse
 import { testClassementAuFilDifferentiel, testClassementAuFilTravail } from './classement-au-fil.test';
 import { testProfondeurExhaustiveHook, testProfondeurExhaustiveRecette, testProfondeurExhaustiveRegle } from './profondeur-exhaustive.test';
 import { testRechercheSansHeuristiquePreFiltrage, testRechercheSansHeuristiqueRegle, testRechercheSansHeuristiqueRetention } from './recherche-sans-heuristique.test';
-import { testArbreDUnCoup, testMagasinDepuisBlocs, testScelleLineaire } from './classement-scelle.test';
+import { testArbreDUnCoup, testMagasinDepuisBlocs, testScelleLineaire, testTriDesNotesParBase } from './classement-scelle.test';
 import { testClassementNotesDeBaseGardees, testClassementNotesAuRepos } from './classement-notes-de-base.test';
 import { testClassementTempsMortApresLaFile } from './classement-temps-mort.test';
 import { testClassementApercuDifferentiel, testClassementApercuNonFinis, testClassementApercuSecondGeste, testClassementApercuPagePrioritaire,
@@ -1272,6 +1272,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testMagasinDepuisBlocs', testMagasinDepuisBlocs],
   ['testArbreDUnCoup', testArbreDUnCoup],
   ['testScelleLineaire', testScelleLineaire],
+  ['testTriDesNotesParBase', testTriDesNotesParBase],
   ['testClassementNotesDeBaseGardees', testClassementNotesDeBaseGardees],
   ['testClassementNotesAuRepos', testClassementNotesAuRepos],
   ['testClassementTempsMortApresLaFile', testClassementTempsMortApresLaFile],
