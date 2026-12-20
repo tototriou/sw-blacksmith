@@ -1008,8 +1008,8 @@ plus borné que par l'épuisement, le filet de temps et « Arrêter ».
 
 Au scellé, le classement de tous les builds gardés est une tâche du classeur
 (`trierBaseEtapes`), pendant laquelle rien ne se publie et la file ne résout
-rien ([§ File de résolution](#file-de-résolution)) : deux secondes pour un
-million de builds, une trentaine pour les 14 millions que garde un bureau.
+rien ([§ File de résolution](#file-de-résolution)) : une seconde pour un
+million de builds, une dizaine pour les 14 millions que garde un bureau.
 Une sélection d'au moins `LIGNES_POUR_UNE_TETE` lignes se classe donc en
 deux temps (`CorpsClassement.poserLaTete`) : ses `LIGNES_DE_L_APERCU`
 meilleures lignes d'abord, que la file résout et que la page montre aussitôt,
@@ -1093,23 +1093,27 @@ dite finale à la première publication dont les vingt cartes ne changent plus.
 
 | Recherche | D'un bloc : page finale, bilan | Avec la tête : page finale, bilan |
 | --- | --- | --- |
-| Efficience, un million de builds gardés | 2,4 s, 2,2 s | 0,5 s, 2,4 s |
-| PV effectifs, un million | 2,4 s, 2,1 s | 0,5 s, 2,4 s |
-| Dégâts réels, un million | 3,0 s, 2,2 s | 0,9 s, 2,2 s |
-| Efficience, 14 millions (plafond d'un bureau) | 29,6 s, 29,3 s | 1,3 s, 30,7 s |
+| Efficience, un million de builds gardés | 1,1 s, 0,8 s | 0,5 s, 1,2 s |
+| PV effectifs, un million | 1,3 s, 0,9 s | 0,5 s, 1,4 s |
+| Dégâts réels, un million | 1,7 s, 0,9 s | 1,4 s, 1,4 s |
+| Efficience, 14 millions (plafond d'un bureau) | 14,4 s, 14,0 s | 1,6 s, 15,0 s |
 
-Le bilan arrive au même moment, à la dispersion près : la tête ne raccourcit
-pas le classement complet
+Avec la tête, le bilan arrive 0,3 à 0,6 s plus tard au million et 1 s plus
+tard à 14 millions : la file passe avant la préparation du classement
+complet, que la tête ne raccourcit pas
 ([pistes-optimizer-vitesse.md § Le classement complet au scellé](../../../05-feuille-de-route/pistes-optimizer-vitesse.md#le-classement-complet-au-scellé)).
-Sa tâche finale, la seule part qui retient la file, dure 0,4 s pour un
-million de builds et 8,5 s pour 14 millions ; la page est alors déjà finale.
+Sa tâche finale, la seule part qui retient la file, dure 0,5 s pour un
+million de builds et 7 s pour 14 millions. En Efficience et en PV effectifs,
+la page est alors déjà finale ; en Dégâts réels, au million, la tâche arrive
+avant que la file ait résolu les vingt builds de la page, qui n'est finale
+qu'avec le bilan.
 
 Sur un PC à six Workers d'appariement et six de résolution (même protocole,
 une mesure chacun), à 14 millions de builds gardés, la page finale arrive
-0,7 s après le scellé au lieu de 17,5 s en Efficience, et 0,8 s au lieu de
-23,4 s en PV effectifs ; à un million, en Efficience, 0,3 s au lieu de 1,2 s.
-Le bilan arrive à 18,3 s au lieu de 17,1 s, à 23,5 s au lieu de 23,0 s et à
-1,2 s au lieu de 1,0 s. La page finale est la même avec et sans la tête.
+0,6 s après le scellé au lieu de 7,2 s en Efficience, et 0,8 s au lieu de
+9,3 s en PV effectifs ; à un million, en Efficience, 0,3 s au lieu de 0,6 s.
+Le bilan arrive à 7,0 s au lieu de 6,8 s, à 8,9 s au lieu de 8,5 s, et à
+0,5 s dans les deux cas. La page finale est la même avec et sans la tête.
 
 ### Le seuil de la sélection, renvoyé à l'appariement
 

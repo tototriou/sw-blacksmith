@@ -46,7 +46,7 @@ la justesse : aucune sans la référence exhaustive qu'exige le skill
   final posé dès le départ, 6,4, 5,5 et 6,6 s. Au plafond de l'application
   de bureau, cette part grandit d'autant : sur un PC à six Workers, pour
   14 millions de builds gardés, l'appariement en transmet 30 et 35 millions
-  en 36 et 66 s (PV effectifs, Dégâts réels), puis 20 à 23 s séparent sa fin
+  en 36 et 66 s (PV effectifs, Dégâts réels), puis 7 à 9 s séparent sa fin
   du bilan ([§ Le classement complet au scellé](#le-classement-complet-au-scellé)).
 - **Idée** : un passage éclaireur, qui cherche d'abord une note que
   `plafond` builds valides atteignent, sans les garder, et la donne comme
@@ -131,6 +131,9 @@ la justesse : aucune sans la référence exhaustive qu'exige le skill
   pages lointaines et un tri sur tous les builds. Une grande sélection
   montre avant lui la page de ses meilleurs builds
   ([03-developpeur/optimizer/moteur/pipeline.md § Au scellé d'une grande sélection, ses meilleures lignes d'abord](../03-developpeur/optimizer/moteur/pipeline.md#au-scellé-dune-grande-sélection-ses-meilleures-lignes-dabord)).
+  Par le chemin de l'écran, à deux Workers, le bilan arrive 14 à 15 s après
+  le scellé pour 14 millions de builds gardés, 0,8 à 1,4 s pour un million ;
+  sur un PC à six Workers, 7 à 9 s et 0,5 s.
   Hors recherche, sur les 14 millions de lignes gardées d'une vraie
   recherche en Efficience, il prend 10 à 12 s (0,6 à 0,8 s au million) : le
   magasin (`initialiserDepuisBlocs`), 4 à 5 s, dont 1 s à recopier les

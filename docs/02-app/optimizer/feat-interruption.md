@@ -69,8 +69,8 @@ dernier gardé, ceux qui restent dépendent de l'ordre d'examen
 
 À la fin d'une recherche qui garde au moins 500 000 builds, la page montre
 ses meilleurs builds vérifiés avant que le classement de tous les builds
-soit fini : la recherche ne passe à « terminée » qu'avec lui, deux secondes
-plus tard pour un million de builds, une trentaine pour le plafond d'une
+soit fini : la recherche ne passe à « terminée » qu'avec lui, une seconde
+plus tard pour un million de builds, une dizaine pour le plafond d'une
 machine de bureau. Jusque-là, une page lointaine, un autre tri ou une borne
 ne voient que les 3 000 meilleurs
 (../../03-developpeur/optimizer/moteur/pipeline.md § Au scellé d'une grande sélection, ses meilleures lignes d'abord).
