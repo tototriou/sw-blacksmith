@@ -10,7 +10,7 @@ import { ResolutionDistante, repliSurErreur, type PortsResolutionDistante } from
 import { CorpsResolution, type MessageVersResolution, type ReponseResolution, type EntreesResolutionSerialisables } from '../workers/resolutionBody';
 import type { SearchResult } from './runeBuildOptim';
 import { triDesResultats, type ColonneResultat } from './colonnesResultats';
-import { SelectionDesMeilleurs, type NoterSelection } from './selectionMeilleurs';
+import { SelectionDesMeilleurs, type ColonneDeNote, type NoterSelection } from './selectionMeilleurs';
 import { SENS_PAR_DEFAUT, signeTri, type SensTri } from './tri';
 import { CATEGORIE_LIGNE, NOMBRE_CATEGORIES, SANS_FILTRE, colonneDisponible, copierBornes, dansLaVue, estColonneDeStat, etatDesBornes, filtreDesLignes,
   valeurAffichee, valeurAfficheeDEfficience, valeurAfficheeDeStat,
@@ -92,6 +92,29 @@ export function noteDuLancement(contexte: ContexteResultat): NoterSelection {
   const critere = triDesResultats(contexte.recherche.objective ?? 'efficience');
   const options = optionsDuContexte(contexte, null, contexte.recherche.metric);
   return (c) => noteDansLeSens(scoreDuCandidat(c, critere, options), SENS_PAR_DEFAUT);
+}
+
+/**
+ * La colonne des blocs où `noteDuLancement` se lit déjà, quand l'objectif en
+ * a une : la sélection n'a plus à reconstruire un build par ligne pour le
+ * noter.
+ *
+ * - Efficience : la colonne `efficience`, la somme que le moteur a faite des
+ *   six runes, dans le même ordre et sous la même mesure que la note. Elle
+ *   suppose un identifiant par rune du pool : la note relit chaque rune par
+ *   son identifiant.
+ * - Vitesse : le total de VIT de la fiche, celui que la note lit.
+ * - PV effectifs et Dégâts réels : la colonne `note`, que l'appariement
+ *   remplit quand il a ce que la note lit hors de la recherche
+ *   (`ValidationTypee.noteExacte`, `SearchParams.noteHorsRecherche`) ; un bloc
+ *   qui ne la porte pas se note build par build.
+ */
+export function colonneDuLancement(contexte: ContexteResultat): ColonneDeNote | null {
+  const critere = triDesResultats(contexte.recherche.objective ?? 'efficience');
+  if (critere === 'efficience') return runesDuContexte(contexte).size === contexte.recherche.pool.length ? (b) => b.efficience : null;
+  if (critere === 'ehp' || critere === 'degats_reels') return (b) => b.note ?? null;
+  if (!estColonneDeStat(critere)) return null;
+  return (b) => { const j = b.gabarits.findIndex((g) => g.key === critere); return j < 0 ? null : b.totaux[j]; };
 }
 
 /** L'ordre de base de ces notes : tri stable décroissant, ou les tris natifs sous une note non finie. */
@@ -1078,10 +1101,12 @@ export interface InstantaneClassement {
  */
 export interface ArretMemoire { gardes: number; trouves: number }
 /**
- * « Plafond dépassé » : la recherche a trouvé plus de builds (`trouves`) que
- * le plafond (`plafond`) ; le classeur en garde les `plafond` meilleurs selon
- * l'objectif lancé (`SelectionDesMeilleurs`). Pendant la recherche comme
- * après : seuls ces builds se trient, se filtrent et se vérifient.
+ * « Plafond dépassé » : le classeur a reçu plus de builds (`trouves`) que le
+ * plafond (`plafond`) ; il en garde les `plafond` meilleurs selon l'objectif
+ * lancé (`SelectionDesMeilleurs`). Pendant la recherche comme après : seuls
+ * ces builds se trient, se filtrent et se vérifient. ⚠️ `trouves` n'est pas
+ * le nombre de builds valides de la recherche : l'appariement saute ceux que
+ * le seuil de la sélection écarte (src/lib/seuilDeNote.ts).
  */
 export interface DepassementDuPlafond { plafond: number; trouves: number }
 /**
@@ -1298,8 +1323,16 @@ export class CorpsClassement {
   selectionner(idRecherche: number, plafond: number): void {
     if (!this.courant(idRecherche)) return;
     if (this.plages.length || this.selection) throw new Error('Sélection posée après le premier bloc');
-    this.flux = this.selection = new SelectionDesMeilleurs(plafond, noteDuLancement(this.contexte!));
+    this.flux = this.selection = new SelectionDesMeilleurs(plafond, noteDuLancement(this.contexte!), undefined, colonneDuLancement(this.contexte!));
   }
+  /**
+   * Au-delà du plafond, la note qu'un build doit dépasser pour entrer encore
+   * dans la sélection (`−Infinity` avant qu'elle ne soit pleine) : le Worker
+   * la renvoie à la recherche, qui ne produit plus ce qui serait écarté ici.
+   * C'est la note de l'objectif lancé (`noteDuLancement`), la seule que
+   * l'appariement sait borner.
+   */
+  get seuilDeLaSelection(): number { return this.selection?.seuilDEntree ?? -Infinity; }
   /**
    * Une réduction a retiré des lignes : les ordinaux ne désignent plus les
    * mêmes builds. Notes au fil et aperçu se refont sur les lignes gardées ;
@@ -1309,7 +1342,9 @@ export class CorpsClassement {
     this.auFil = []; this.auFilEnAttente = this.flux.longueur > 0;
     this.apercu = null; this.repos = null; this.fondPropre = null; this.base = new Uint32Array(); this.curseurConfirmation = null;
     this.index?.invalider(); this.index = null; this.tache = null;
-    this.nombreCible = Math.min(this.nombreCible, this.flux.longueur);
+    // Sans reclassement ici (au scellé), `activer` reclasse tout : la cible repart de zéro, sans quoi
+    // il ne ferait rien quand l'aperçu tenait déjà autant de lignes que le plafond.
+    this.nombreCible = reclasser ? Math.min(this.nombreCible, this.flux.longueur) : 0;
     if (reclasser && this.nombreCible > 0) this.trierBase();
     this.versions.revisionDonnees = compteurSuivant(this.versions.revisionDonnees);
     this.sale = true;
@@ -1337,8 +1372,25 @@ export class CorpsClassement {
    */
   avancerAuFil(): boolean {
     if (!this.travailAuFil) return this.auFilEnAttente = false;
-    for (const [critere, metric, sens] of this.criteresDeBase()) if (this.ordreAuFil(critere, metric, sens).avancer()) return true;
+    for (const [critere, metric, sens] of this.criteresDeBase()) {
+      // Sous une sélection, l'objectif lancé est déjà noté : rien à préparer.
+      if (!this.notesDeLaSelection(critere, metric, sens, 0) && this.ordreAuFil(critere, metric, sens).avancer()) return true;
+    }
     return this.auFilEnAttente = false;
+  }
+  /**
+   * Au-delà du plafond, les notes de base de l'objectif lancé sont celles sur
+   * lesquelles la sélection a choisi ses lignes (`noteDuLancement`, même
+   * critère, même mesure, même sens) : elles se relisent, au lieu de renoter
+   * chaque build gardé. Rien quand une note manque, que la sélection range
+   * sans la garder telle quelle, ni une fois sa source libérée.
+   */
+  private notesDeLaSelection(critere: StatKey | Objective, metric: OptimMetric, sens: SensTri, n: number): NotesConnues | undefined {
+    const selection = this.selection, contexte = this.contexte;
+    if (!selection || !contexte || this.memoire || n > selection.longueur) return undefined;
+    if (critere !== this.triDuLancement() || metric !== contexte.recherche.metric || sens !== SENS_PAR_DEFAUT) return undefined;
+    const notes = selection.notesGardees;
+    return notes ? { nombre: n, note: (i) => notes[i], ordre: null } : undefined;
   }
   /**
    * Un objectif à noter en temps mort sur la population scellée : Dégâts
@@ -1397,6 +1449,8 @@ export class CorpsClassement {
     return true;
   }
   private *notesConnues(critere: StatKey | Objective, metric: OptimMetric, sens: SensTri, n: number): Generator<void, NotesConnues | undefined> {
+    const choisies = this.notesDeLaSelection(critere, metric, sens, n);
+    if (choisies) return choisies;
     // Source libérée après le scellé : l'ordre se refait sur le magasin, comme avant.
     // Après un arrêt sur la mémoire, aucun ordre au fil ne se recrée : il noterait tout le reçu.
     if (this.memoire || (this.collecteScellee && !this.lots.length)) return undefined;

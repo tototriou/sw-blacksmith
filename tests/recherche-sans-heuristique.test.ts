@@ -155,4 +155,13 @@ export function testRechercheSansHeuristiqueRegle() {
     ['...(r.sansHeuristique !== undefined ? { sansHeuristique: r.sansHeuristique } : {})', 'transmis au bilan (classeur et écran)'],
     ['...(r.poolsSurs !== undefined ? { poolsSurs: r.poolsSurs } : {})', 'les runes sûres transmises au bilan'],
   ] as const) ok(worker.includes(extrait), `Worker de recherche : ${quoi}`);
+  // Au-delà du plafond, le parcours se range par tranches de note (tranchesDeNote.ts), plus petites que les compartiments
+  // dont elles viennent : l'indicateur se relève avant elles, le relevé des lignes après, sur ce qui est parcouru.
+  const rangs = [
+    'const sansHeuristique = sansHeuristiqueDe(prepared, bucketsA, bucketsB);',
+    '({ bucketsA, bucketsB } = compartimentsDuParcours(prepared, params, bucketsA, bucketsB));',
+    'const espace = analyserEspace(prepared, bucketsA, bucketsB);',
+  ].map((extrait) => worker.indexOf(extrait));
+  ok(rangs.every((r, i) => r >= 0 && (i === 0 || r > rangs[i - 1])),
+    'Worker de recherche : l’indicateur relevé sur les compartiments de la construction, puis les tranches de note, puis le relevé des lignes');
 }

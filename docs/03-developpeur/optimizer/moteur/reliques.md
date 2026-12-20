@@ -531,6 +531,19 @@ vu. Une exception se signale à l'utilisateur, elle ne se
 corrige pas dans ce test. La règle R est une règle de jeu confirmée par
 l'utilisateur (non relevée en jeu) : le test vérifie que le code la suit.
 
+**La règle étendue.** La borne de note de « Dégâts réels »
+([pipeline.md § Le seuil de la sélection, renvoyé à l'appariement](pipeline.md#le-seuil-de-la-sélection-renvoyé-à-lappariement))
+suppose davantage : la note ne baisse pas non plus quand monte seul l'un des
+huit totaux de stat (VIT, taux et dégâts critiques, résistance et précision
+compris) ou un nombre d'auras propres, ce que le préfiltre de dominance des
+runes suppose déjà. Le même test le contrôle : chaque total et chaque aura
+propre augmentés seuls, sur six jeux de stats (les trois bases, nues puis
+avec ce que des runes ajoutent) et un troisième réglage, au coup non
+critique face à un adversaire dont la VIT tombe dans la plage des jeux de
+stats. Les exceptions sont les mêmes, et un sort en exception n'a pas de
+borne. La borne ne s'en remet pas à ce seul échantillon : sa table se refuse
+à la première baisse vue sur sa propre grille.
+
 ### Confirmation sans note
 
 `confirmerEquipementDuBuild` (`src/lib/resolutionRapide.ts`) répond à une

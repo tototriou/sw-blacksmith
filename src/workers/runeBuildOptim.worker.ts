@@ -36,6 +36,8 @@ import { nombreDeTravailleurs, regimeAppariement } from './parallelPairing';
 import { EmetteurCandidats, lancerAppariement, PROGRESS_THROTTLE_MS } from './pairingDriver';
 import { prepareOrRefuse } from './prepareForSearch';
 import { avecPlafondDeLaMachine } from '../lib/plafondBuilds';
+import { SeuilDeNote } from '../lib/seuilDeNote';
+import { compartimentsDuParcours } from '../lib/tranchesDeNote';
 
 // La demande d'une recherche : ses paramètres, et ce que la page sait de la
 // machine et que ce Worker ne peut pas lire lui-même — les cœurs physiques,
@@ -188,6 +190,10 @@ const lancerTravailleurNavigateur: LancerTravailleur<ColonnesCandidats> = (init,
       const arret: MessageVersAppariement = { type: 'arret' };
       worker.postMessage(arret);
     },
+    relever: (valeur) => {
+      const seuil: MessageVersAppariement = { type: 'seuil', valeur };
+      worker.postMessage(seuil);
+    },
     terminer: () => worker.terminate(),
   };
 };
@@ -238,11 +244,15 @@ async function traiterMessage(e: MessageEvent<WorkerRequest>) {
   const demandee = avecPlafondDeLaMachine(e.data.params, memoireTotale);
   const params = demandee.auDelaDuPlafond && !classement ? { ...demandee, auDelaDuPlafond: false } : demandee;
   let sequence = 0;
+  // Au-delà du plafond : le seuil de la sélection du classeur, que
+  // l'appariement suit pour sauter ce qui n'y entrerait plus (seuilDeNote.ts).
+  const seuil = params.auDelaDuPlafond ? new SeuilDeNote() : undefined;
   if (classement) {
-    // Du classeur : un crédit par bloc reçu, ou l'arrêt sur sa mémoire, qui
-    // s'applique comme « Arrêter » (ce qui est trouvé se scelle et reste).
+    // Du classeur : un crédit par bloc reçu, le seuil de sa sélection, ou
+    // l'arrêt sur sa mémoire, qui s'applique comme « Arrêter » (ce qui est
+    // trouvé se scelle et reste).
     classement.port.onmessage = (m: MessageEvent<unknown>) => routerMessageDuClasseur(m.data, {
-      acquitter: () => emetteur?.acquitter(), arreter: arreterRecherche });
+      acquitter: () => emetteur?.acquitter(), arreter: arreterRecherche, relever: (valeur) => seuil?.relever(valeur) });
     classement.port.start();
     // Le nombre de builds à garder part avant le premier bloc.
     if (params.auDelaDuPlafond) classement.port.postMessage({ type: 'selection', idRecherche: classement.idRecherche, plafond: params.maxCollected ?? MAX_COLLECTED });
@@ -355,9 +365,14 @@ async function traiterMessage(e: MessageEvent<WorkerRequest>) {
   // des lignes qui donne `totalPairs`. Les prédicats de ligne lisent chaque
   // demi-build A pour chaque paire de compartiments ouverte, jamais le
   // produit des demi-builds A × B.
+  // ⚠️ Le relevé se fait sur ce qui est parcouru : au-delà du plafond, les
+  // tranches de note des compartiments (tranchesDeNote.ts), mêmes paires dans
+  // un autre ordre. `sansHeuristique`, lui, se lit sur les compartiments de la
+  // construction : les tranches d'un compartiment plein sont plus petites que lui.
+  const sansHeuristique = sansHeuristiqueDe(prepared, bucketsA, bucketsB);
+  ({ bucketsA, bucketsB } = compartimentsDuParcours(prepared, params, bucketsA, bucketsB));
   const espace = analyserEspace(prepared, bucketsA, bucketsB);
   const totalPairs = espace.releve.total;
-  const sansHeuristique = sansHeuristiqueDe(prepared, bucketsA, bucketsB);
 
   // Le régime (parallelPairing.ts) : parallèle à partir du seuil, séquentiel
   // en dessous ET hors contrat numérique du noyau, où `apparier` parcourt
@@ -406,6 +421,7 @@ async function traiterMessage(e: MessageEvent<WorkerRequest>) {
           arreterAppariement = controle.arreter;
         },
         surProgression: postProgress,
+        ...(seuil ? { seuil } : {}),
       });
       resultatFinal = resultat;
     } catch (erreur) {
