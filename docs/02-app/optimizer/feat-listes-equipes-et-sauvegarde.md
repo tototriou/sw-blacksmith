@@ -514,7 +514,19 @@ runes du build validé ; à égalité ou sans build, le premier. Cela départage
 exemplaires, sans exiger que le build validé soit porté en jeu. Un exemplaire nu
 reste candidat. Sans exemplaire disponible, utiliser `unowned` avec l’espèce du
 bestiaire ; si sa clé est prise, ajouter `copie` (2, 3…). La résolution ignore
-ce champ, la clé du sélecteur l’inclut. Une référence `unowned` déjà valide reste.
+ce champ, la clé du sélecteur l’inclut.
+
+⚠️ **Un membre `unowned` bascule sur un exemplaire réel resté hors de la
+liste** (décision de l’utilisateur) : le réimport d’un compte à jour apporte
+l’exemplaire qui manquait, pour une espèce nouvelle comme pour un exemplaire de
+plus. Les références réelles sont réservées avant lui, et les membres réels à
+rattacher passent avant lui. Il ne compte comme exemplaire que ce que la
+recherche ajouterait : la Box seule quand l’espèce y est (un preset RTA ou de
+siège d’un monstre de la Box n’est pas une copie de plus), sinon les
+représentants dans l’ordre du contenu. Chaque exemplaire libre ne sert qu’à un
+non possédé, dans l’ordre de la liste ; les autres gardent leur clé, sans
+message. Ses critères, son build validé et son équipe le suivent, comme pour
+tout rattachement.
 
 Une ancienne version garde le champ `copie` dans le sélecteur, mais voit des
 clés identiques pour ces copies : sélection et actions sont dégradées ; la

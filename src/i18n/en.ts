@@ -3478,8 +3478,8 @@ export const en: Dictionnaire = {
     },
     sourceEquipe: (source: string, n: number) => `${source} · team ${n}`,
     dejaDansLaListe: {
-      tousLesExemplaires: (n: number, nom: string) => `All ${n} ${nom} of your Box are in the list`,
-      unExemplaire: (nom: string) => `${nom} is already in the list`,
+      tousLesExemplaires: (n: number, nom: string) => `All ${n} ${nom} of your Box are in the list · add a not-owned copy`,
+      unExemplaire: (nom: string) => `${nom} is already in the list · add a not-owned copy`,
     },
     recherche: {
       placeholder: 'Search for a monster…',

@@ -13,7 +13,7 @@ import { useTraduction } from '../../../hooks/useLangue';
 export interface MonstreEquipementTelephoneProps {
   allMonsters: Monster[];
   pickSpecies: (monster: Monster) => void;
-  disponibiliteEspece: (monster: Monster) => { raison: string | null };
+  disponibiliteEspece: (monster: Monster) => { note: string | null };
   ligneMonstreTelephoneRef: RefObject<HTMLDivElement>;
   selected: { monster: Monster; gear: GearSet; } | null;
   selectionAffichee: { monster: Monster; gear: GearSet; } | null;

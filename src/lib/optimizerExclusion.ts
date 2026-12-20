@@ -346,14 +346,29 @@ export function exemplaireBoxHorsListe(
   return candidatsBox.find((c) => !pris.has(exclusionSelectorKey(c.selector))) ?? null;
 }
 
+// Le premier sélecteur non possédé de l'espèce dont la clé n'est pas prise :
+// sans `copie`, puis `copie` 2, 3… La résolution ignore `copie`, la clé
+// l'inclut : chaque copie est un membre distinct de la même espèce.
+export function nonPossedeLibre(monsterId: string, prises: ReadonlySet<string>): ExclusionSelector {
+  let selector: ExclusionSelector = { source: 'unowned', monsterId };
+  for (let copie = 2; prises.has(exclusionSelectorKey(selector)); copie++) selector = { source: 'unowned', monsterId, copie };
+  return selector;
+}
+
 export interface DisponibiliteEspece {
-  suivant: ExclusionSelector | null;
-  raison: string | null;
+  suivant: ExclusionSelector;
+  // Dit sous la ligne de l'espèce, sans la désactiver : tous ses exemplaires
+  // sont déjà dans la liste, la choisir ajoute un exemplaire non possédé.
+  note: string | null;
 }
 
 // La Box représente les exemplaires physiques. Ses presets RTA/siège ne
 // deviennent pas des copies supplémentaires quand toute la Box est membre.
 // Sans Box, les représentants se parcourent dans l'ordre des sources.
+// ⚠️ **Une espèce se choisit toujours** (demande d'Enzo) : quand tous ses
+// exemplaires sont dans la liste, le suivant est un exemplaire non possédé
+// de plus, numéroté par `copie` — l'export peut être en retard sur le jeu, ou
+// le joueur veut essayer un second exemplaire qu'il n'a pas encore.
 export function exemplaireSuivantEspece(
   monstre: Monster,
   candidats: Record<ExclusionSource, readonly ExclusionCandidate[]>,
@@ -363,17 +378,18 @@ export function exemplaireSuivantEspece(
 ): DisponibiliteEspece {
   const deja = t.optimizer.dejaDansLaListe;
   const membresListe = listeId == null ? [] : membres.filter(m => m.listId === listeId);
+  const prises = new Set(membresListe.map(m => exclusionSelectorKey(m.selector)));
   const possibles = candidats.box.length > 0 ? candidats.box : SOURCE_OPTIONS.flatMap(o => candidats[o.key]);
   if (possibles.length > 0) {
     const suivant = exemplaireBoxHorsListe(possibles, membresListe);
-    if (suivant) return { suivant: suivant.selector, raison: null };
-    const n = candidats.box.length;
-    return { suivant: null, raison: n > 1 ? deja.tousLesExemplaires(n, monstre.name) : deja.unExemplaire(monstre.name) };
+    if (suivant) return { suivant: suivant.selector, note: null };
   }
-  const suivant: ExclusionSelector = { source: 'unowned', monsterId: String(monstre.id) };
-  return membresListe.some(m => exclusionSelectorKey(m.selector) === exclusionSelectorKey(suivant))
-    ? { suivant: null, raison: deja.unExemplaire(monstre.name) }
-    : { suivant, raison: null };
+  const suivant = nonPossedeLibre(String(monstre.id), prises);
+  if (possibles.length === 0 && !prises.has(exclusionSelectorKey({ source: 'unowned', monsterId: String(monstre.id) }))) {
+    return { suivant, note: null };
+  }
+  const n = candidats.box.length;
+  return { suivant, note: n > 1 ? deja.tousLesExemplaires(n, monstre.name) : deja.unExemplaire(monstre.name) };
 }
 
 /* --------------------------------------------------------------------------

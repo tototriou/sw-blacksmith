@@ -3684,10 +3684,11 @@ export const fr = {
       unowned: 'Non possédé',
     },
     sourceEquipe: (source: string, n: number) => `${source} · équipe ${n}`,
-    // Pourquoi la recherche du monstre n'ajoute plus d'exemplaire de l'espèce.
+    // Sous une espèce dont tous les exemplaires sont dans la liste : la
+    // choisir ajoute un exemplaire non possédé de plus.
     dejaDansLaListe: {
-      tousLesExemplaires: (n: number, nom: string) => `Les ${n} ${nom} de ta Box sont dans la liste`,
-      unExemplaire: (nom: string) => `${nom} est déjà dans la liste`,
+      tousLesExemplaires: (n: number, nom: string) => `Les ${n} ${nom} de ta Box sont dans la liste · ajouter un exemplaire non possédé`,
+      unExemplaire: (nom: string) => `${nom} est déjà dans la liste · ajouter un exemplaire non possédé`,
     },
     recherche: {
       placeholder: 'Rechercher un monstre…',
