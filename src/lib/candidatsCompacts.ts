@@ -604,6 +604,11 @@ export class CandidatsCompacts {
       for (let rang = debut, fin = Math.min(m, debut + PAS); rang < fin; rang++) this.rangs[ordre[rang]] = rang;
       yield;
     }
+    // Chaque ligne porte le rang de son groupe : `rangCle` le lit sans passer par le chef.
+    if (m < n) for (let debut = 0; debut < n; debut += PAS) {
+      for (let i = debut, fin = Math.min(n, debut + PAS); i < fin; i++) { const chef = this.groupes[i] - 1; if (chef !== i) this.rangs[i] = this.rangs[chef]; }
+      yield;
+    }
   }
 
   /**
@@ -709,7 +714,8 @@ export class CandidatsCompacts {
   /** Le nombre de groupes du magasin : `rangCle` va de 0 à ce nombre exclu. */
   get nombreDeGroupes(): number { return this.chefsRanges; }
   groupe(i: number): number { return this.groupes[i] - 1; }
-  rangCle(i: number): number { return this.rangs[this.groupes[i] - 1]; }
+  /** Le rang de la clé de la ligne `i`, donc de son groupe, dans l'ordre des clés écrites. */
+  rangCle(i: number): number { return this.rangs[i]; }
   version(i: number): number { return this.versions[this.groupes[i] - 1]; }
   etat(i: number): number { return this.etats[this.groupes[i] - 1]; }
   rid(i: number): number | undefined {

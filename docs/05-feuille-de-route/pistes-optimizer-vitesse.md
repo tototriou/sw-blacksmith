@@ -132,20 +132,23 @@ la justesse : aucune sans la référence exhaustive qu'exige le skill
   montre avant lui la page de ses meilleurs builds
   ([03-developpeur/optimizer/moteur/pipeline.md § Au scellé d'une grande sélection, ses meilleures lignes d'abord](../03-developpeur/optimizer/moteur/pipeline.md#au-scellé-dune-grande-sélection-ses-meilleures-lignes-dabord)).
   Hors recherche, sur les 14 millions de lignes gardées d'une vraie
-  recherche en Efficience, il prend 12 à 13 s : le magasin
-  (`initialiserDepuisBlocs`), 4 à 5 s
+  recherche en Efficience, il prend 10 à 12 s (0,6 à 0,8 s au million) : le
+  magasin (`initialiserDepuisBlocs`), 4 à 5 s, dont 1 s à recopier les
+  colonnes des blocs
   ([03-developpeur/optimizer/moteur/optimiseur-artefacts.md § Magasin compact et publications versionnées](../03-developpeur/optimizer/moteur/optimiseur-artefacts.md#magasin-compact-et-publications-versionnées)) ;
-  l'ordre du fond, rangé par base, 0,8 s
-  ([§ Classement incrémental](../03-developpeur/optimizer/moteur/optimiseur-artefacts.md#classement-incrémental)) ;
-  l'arbre (`actualiserEtapes`), 7 s, dont 3 s à départager par clé les notes
-  égales (`departagerParCleEtapes`) et 2,5 s à ranger les membres et bâtir
-  l'arbre. Les notes égales sont la règle : au million, 98 % des lignes en
+  l'ordre du fond, rangé par base, 0,8 s ; l'arbre (`actualiserEtapes`),
+  4,5 à 5,5 s, dont 1,2 s à départager par clé les notes égales et 1,5 s à
+  bâtir l'arbre, six colonnes écrites nœud par nœud dans un ordre dispersé
+  ([§ Classement incrémental](../03-developpeur/optimizer/moteur/optimiseur-artefacts.md#classement-incrémental)).
+  Les notes égales sont la règle : au million, 98 % des lignes en
   Efficience, 76 % en PV effectifs, 80 % en Dégâts réels, par plages de 162
   à 2 782 lignes.
-- **Idée** : départager les notes égales plage par plage, chacune tenant
-  dans le cache. Gain estimé sur un prototype : 1 à 2 s à 14 millions.
-- **Bloque** : à mesurer. Sauter le départage par clé ne gagne rien :
-  presque toutes les lignes sont en égalité.
+- **Idée** : regrouper les colonnes de l'arbre par nœud, pour qu'un nœud
+  bâti n'écrive qu'à un endroit ; faire adopter au magasin les colonnes des
+  blocs reçus au lieu de les recopier.
+- **Bloque** : à mesurer. Les deux touchent des structures que tout le
+  classeur lit (`OrdreCompact`, `CandidatsCompacts`). Sauter le départage
+  par clé ne gagne rien : presque toutes les lignes sont en égalité.
 
 ### Noter un build sans allouer
 

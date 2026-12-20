@@ -199,10 +199,11 @@ export function testMagasinGroupesEtRangs() {
     ok(pas >= liste.length / 1024, `${nom} : le magasin rend la main au moins toutes les 1 024 lignes (${pas} étapes)`);
     if (new Set(liste.flatMap((c) => c.runeIds)).size > 32_768) continue;
     // Rangs sur quinze bits : une étape par tranche de 1 024 lignes, au groupement de chaque bloc, aux deux relevés des
-    // chefs, puis sur les chefs à la pose des chiffres, à chaque chiffre que les clés ne partagent pas toutes, et aux rangs.
+    // chefs, puis sur les chefs à la pose des chiffres, à chaque chiffre que les clés ne partagent pas toutes, et aux
+    // rangs ; enfin sur les lignes, quand un groupe en compte plusieurs, pour leur donner le rang de leur chef.
     const tries = liste.map((c) => [...c.runeIds].sort((a, b) => a - b)), tranches = (lignes: number) => Math.ceil(lignes / 1024);
-    const chiffres = [0, 1, 2, 3, 4, 5].filter((j) => tries.some((ids) => ids[j] !== tries[0][j])).length;
-    egal(pas, recus.reduce((somme, bloc) => somme + tranches(bloc.longueur), 0) + 2 * tranches(liste.length) + (2 + chiffres) * tranches(blocs.nombreDeGroupes),
+    const chiffres = [0, 1, 2, 3, 4, 5].filter((j) => tries.some((ids) => ids[j] !== tries[0][j])).length, groupes = blocs.nombreDeGroupes;
+    egal(pas, recus.reduce((somme, bloc) => somme + tranches(bloc.longueur), 0) + (groupes < liste.length ? 3 : 2) * tranches(liste.length) + (2 + chiffres) * tranches(groupes),
       `${nom} : une étape par tranche de 1 024 lignes à chaque parcours, ${chiffres} chiffres de clé triés`);
   }
 
@@ -252,6 +253,62 @@ export function testArbreDUnCoup() {
     ok(isDeepStrictEqual(recu, attendu), `${nom} : ordre de l’arbre = note décroissante, clé, rang de base — VIT entières, égalités partout`);
     terminerEtapes(index.actualiserEtapes(cache, undefined, 'vit', vit, ordreBase ? 'vit' : undefined));
     ok(isDeepStrictEqual(index.page(0, liste.length), attendu), `${nom} : une seconde construction rend le même ordre`);
+  }
+}
+
+export function testDepartageParPlage() {
+  titre('Arbre de la vue — notes égales départagées plage par plage : par clé, puis rang de base');
+  // Une plage de chaque sorte : une ligne ; l'insertion (2 et 24 lignes) ; le tri de la plage (25, 3 000 et 32 768
+  // lignes, la plus longue qu'il prend) ; au-delà, le comptage (32 769 et 40 000 lignes), en tête, au milieu et en fin.
+  const longueurs = [40_000, 1, 2, 24, 25, 3000, 32_768, 32_769, 1, 7, 32_769];
+  const hasard = generateur(31), n = longueurs.reduce((a, b) => a + b, 0);
+  // Deux lignes de plus, seules de leur clé et de leur note, en fin d'ordre : la vérifiée et l'écartée.
+  const plage = Uint32Array.from([...longueurs.flatMap((longueur, p) => Array.from({ length: longueur }, () => p)), longueurs.length, longueurs.length + 1]);
+  for (let i = n - 1; i > 0; i--) { const j = Math.floor(hasard() * (i + 1)), x = plage[i]; plage[i] = plage[j]; plage[j] = x; }
+  // La note d'une ligne : sa VIT, décroissante d'une plage à la suivante.
+  const stats = Array.from({ length: longueurs.length + 2 }, (_, p) => GABARIT.map((s) => s.key === 'spd' ? { ...s, total: s.base + longueurs.length - p, bonus: longueurs.length - p } : s));
+  // Des clés partagées dans chaque plage, les plus courtes comprises (sept clés pour 24 lignes) : le rang de base y départage.
+  const pool = [...POOL_PIEGE, ...Array.from({ length: 12 }, (_, k) => 20_000 + 37 * k)];
+  const tirer = (parmi: readonly number[]) => { const ids = new Set<number>(); while (ids.size < 6) ids.add(parmi[Math.floor(hasard() * parmi.length)]); return [...ids]; };
+  const liste: BuildCandidate[] = Array.from(plage, (p, i) => ({ runeIds: i >= n ? [1, 2, 3, 4, 5, 6].map((j) => 5000 + 10 * i + j) : tirer(longueurs[p] <= 25 ? pool.slice(0, 7) : pool), stats: stats[p], effTotal: i }));
+  const vit = (c: BuildCandidate) => c.stats.find((s) => s.key === 'spd')!.total;
+  // L'ordre de base : les notes décroissantes ; à note égale, un ordre qui n'est pas celui des lignes.
+  const alea = Float64Array.from(liste, hasard);
+  const ordreBase = Uint32Array.from(liste.map((_, i) => i).sort((a, b) => plage[a] - plage[b] || alea[a] - alea[b])), rangBase = new Uint32Array(liste.length);
+  ordreBase.forEach((i, rang) => { rangBase[i] = rang; });
+  const index = new ClassementCompact(liste, ordreBase), magasin = index.magasin;
+  const parDefinition = (a: number, b: number) => plage[a] - plage[b] || magasin.rangCle(a) - magasin.rangCle(b) || rangBase[a] - rangBase[b];
+  const clesDe = longueurs.map(() => new Set<number>());
+  for (let i = 0; i < n; i++) clesDe[plage[i]].add(magasin.rangCle(i));
+  ok(longueurs.every((longueur, p) => longueur < 24 || clesDe[p].size < longueur), 'dès 24 lignes, chaque plage a des lignes de même clé');
+  // Un build vérifié conforme, un autre écarté : la page se lit dans l'arbre, et la vérifiée fusionne avec les autres.
+  const resultat = (c: BuildCandidate, conforme: boolean): ResultatArtefacts => ({ paire: null, artefacts: [], stats: c.stats, meilleurSansVerrous: null, conforme });
+  const cache = new Map([[magasin.cle(n), resultat(liste[n], true)], [magasin.cle(n + 1), resultat(liste[n + 1], false)]]);
+  index.definirNotesDeBase('vit', Float64Array.from(liste, vit), true);
+  terminerEtapes(index.actualiserEtapes(cache, undefined, 'vit', vit, 'vit'));
+  const attendu = Array.from(ordreBase).filter((i) => i !== n + 1).sort(parDefinition);
+  ok(isDeepStrictEqual(index.page(0, liste.length), attendu), `l’arbre range ${n + 1} lignes par note, clé, puis rang de base, plages longues comprises`);
+
+  // Le départage seul, sur des suites de l'ordre de base : son résultat, et une étape toutes les 4 096 lignes.
+  const interne = index as unknown as { departagerParCleEtapes(lignes: Uint32Array): Generator<void, Uint32Array> };
+  const suites: [string, (p: number) => boolean][] = [
+    ['toutes les plages', (p) => p < longueurs.length], ['sans plage longue', (p) => longueurs[p] <= 32_768], ['les plages longues seules', (p) => longueurs[p] > 32_768],
+    ['une plage longue entre deux courtes', (p) => p >= 6 && p <= 8], ['une ligne', (p) => p === 1], ['aucune ligne', () => false],
+  ];
+  for (const [nom, garde] of suites) {
+    const suite = ordreBase.filter((i) => garde(plage[i])), etapes = interne.departagerParCleEtapes(suite);
+    let pas = 0, etape = etapes.next();
+    for (; !etape.done; etape = etapes.next()) pas++;
+    ok(isDeepStrictEqual(Array.from(etape.value), Array.from(suite).sort(parDefinition)), `${nom} : chaque plage rangée par clé, puis rang de base (${suite.length} lignes)`);
+    // Une étape dès que 4 096 lignes sont passées depuis la précédente ; les plages longues, réunies, en cinq parcours.
+    let attendues = 0, lues = 0, longues = 0;
+    longueurs.forEach((longueur, p) => {
+      if (!garde(p)) return;
+      if (longueur > 32_768) longues += longueur;
+      lues += longueur;
+      if (lues >= 4096) { lues = 0; attendues++; }
+    });
+    egal(pas, attendues + 5 * Math.ceil(longues / 4096), `${nom} : le départage rend la main toutes les 4 096 lignes`);
   }
 }
 

@@ -143,6 +143,14 @@ const MOT_HAUT = new Uint32Array(new Float64Array([1]).buffer)[1] === 0x3ff00000
 const LIGNES_PAR_ETAPE_DE_BASE = 4096;
 /** Les six chiffres d'une clé de note : 11, 11 et 10 bits dans chacun de ses deux mots. */
 const CASES_DU_CHIFFRE = 2048;
+/**
+ * Une plage de notes égales d'au plus 32 768 lignes se départage seule : ses
+ * clés de tri tiennent dans le cache, et les trier d'un trait retient
+ * quelques millisecondes au plus.
+ */
+const LIGNES_PAR_PLAGE_TRIEE = 1 << 15;
+/** Jusqu'à 24 lignes, une plage se trie par insertion. */
+const LIGNES_PAR_INSERTION = 24;
 
 /**
  * L'ordre stable de notes finies, décroissantes : celui que rend
@@ -745,9 +753,9 @@ export class ClassementCompact {
    * Le rangement suit `comparer` : note décroissante, relique, clé, rang de
    * base. Une ligne non vérifiée a sa note de base et pas de relique : prises
    * dans l'ordre de base (notes de base décroissantes, puis rang de base),
-   * les non vérifiées n'ont plus qu'à se départager par clé à note égale, ce
-   * que deux tris par comptage font en temps linéaire (`departagerParCle`),
-   * même sous des milliers d'égalités (une VIT entière). Les vérifiées, peu
+   * les non vérifiées n'ont plus qu'à se départager par clé à note égale,
+   * plage par plage (`departagerParCleEtapes`), en temps linéaire même sous
+   * des milliers d'égalités (une VIT entière). Les vérifiées, peu
    * nombreuses au scellé, se rangent par `comparer` et se fusionnent aux
    * autres. Un ordre de base qui ne suit pas les notes de l'index (critère
    * d'une autre vue) : tout se range par `comparer`, d'une suite presque
@@ -790,11 +798,57 @@ export class ClassementCompact {
   }
   /**
    * Des lignes non vérifiées dans l'ordre de base, leurs notes décroissantes :
-   * à note égale, par clé puis rang de base. Un tri par comptage sur la clé
-   * (lignes prises dans l'ordre de base, donc rang de base croissant à clé
-   * égale), puis un tri par comptage stable sur la plage de note égale.
+   * à note égale, par clé puis rang de base. Les notes égales se suivent :
+   * chaque plage se départage à sa place. Jusqu'à `LIGNES_PAR_PLAGE_TRIEE`
+   * lignes, sur un nombre par ligne, le rang de sa clé au-dessus de sa
+   * position dans la plage : les trier range par clé, puis par rang de base,
+   * et leurs bits bas rendent la ligne. Les plages plus longues (une note
+   * entière, que des milliers de builds partagent) se rangent ensemble par
+   * comptage, en temps linéaire.
    */
   private *departagerParCleEtapes(lignes: Uint32Array): Generator<void, Uint32Array> {
+    const m = lignes.length, magasin = this.magasin, notes = this.notes, PLAGE = LIGNES_PAR_PLAGE_TRIEE;
+    const sortie = new Uint32Array(m), cles = new Float64Array(Math.min(m, PLAGE)), longues: number[] = [];
+    let lues = 0, enAttente = 0;
+    for (let a = 0; a < m;) {
+      const note = notes[lignes[a]];
+      let b = a + 1;
+      while (b < m && notes[lignes[b]] === note) b++;
+      const longueur = b - a;
+      if (longueur === 1) sortie[a] = lignes[a];
+      else if (longueur > PLAGE) { longues.push(a, b); enAttente += longueur; }
+      else {
+        if (longueur <= LIGNES_PAR_INSERTION) {
+          for (let k = 0; k < longueur; k++) {
+            const cle = magasin.rangCle(lignes[a + k]) * PLAGE + k;
+            let place = k;
+            while (place > 0 && cles[place - 1] > cle) { cles[place] = cles[place - 1]; place--; }
+            cles[place] = cle;
+          }
+        } else {
+          for (let k = 0; k < longueur; k++) cles[k] = magasin.rangCle(lignes[a + k]) * PLAGE + k;
+          cles.subarray(0, longueur).sort();
+        }
+        for (let k = 0; k < longueur; k++) sortie[a + k] = lignes[a + (cles[k] & (PLAGE - 1))];
+      }
+      a = b; lues += longueur;
+      if (lues >= LIGNES_PAR_ETAPE_DE_BASE) { lues = 0; yield; }
+    }
+    if (enAttente > 0) {
+      const reunies = new Uint32Array(enAttente);
+      for (let p = 0, k = 0; p < longues.length; p += 2) { reunies.set(lignes.subarray(longues[p], longues[p + 1]), k); k += longues[p + 1] - longues[p]; }
+      const rangees = yield* this.departagerParComptageEtapes(reunies);
+      for (let p = 0, k = 0; p < longues.length; p += 2) { const fin = k + longues[p + 1] - longues[p]; sortie.set(rangees.subarray(k, fin), longues[p]); k = fin; }
+    }
+    return sortie;
+  }
+  /**
+   * Le même départage pour des plages de toute longueur : un tri par comptage
+   * sur la clé (lignes prises dans l'ordre de base, donc rang de base
+   * croissant à clé égale), puis un tri par comptage stable sur la plage de
+   * note égale.
+   */
+  private *departagerParComptageEtapes(lignes: Uint32Array): Generator<void, Uint32Array> {
     const m = lignes.length, magasin = this.magasin;
     const plageDe = new Uint32Array(magasin.longueur);
     let plages = 0;

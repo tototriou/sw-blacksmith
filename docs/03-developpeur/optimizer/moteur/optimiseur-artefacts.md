@@ -500,7 +500,9 @@ chiffres. Un tri par base, du sixième chiffre au premier, range les chefs
 chiffres que les suivantes liront (`passeParBase`), et un chiffre commun à
 toutes les clés ne se trie pas. Au-delà de 32 768 identifiants distincts,
 plus qu'aucun compte n'en porte, les rangs se cherchent identifiant par
-identifiant et chaque passe lit son chiffre ligne par ligne.
+identifiant et chaque passe lit son chiffre ligne par ligne. Chaque ligne
+porte le rang de son groupe : le départage des notes égales le lit sans
+passer par la première ligne du groupe.
 
 Au scellé, le magasin se bâtit directement depuis les colonnes des blocs
 reçus (`initialiserDepuisBlocs`), sans repasser par des objets. Hors
@@ -526,8 +528,15 @@ une à une. La reconstruction complète (`reconstruireOrdreEtapes`) trie donc
 les membres puis bâtit l'arbre. Les lignes non résolues gardent leur note
 de base et n'ont pas de relique : prises dans l'ordre de base (notes
 décroissantes), elles ne se départagent qu'à note égale, par clé puis
-position, ce que font deux tris par dénombrement stables
-(`departagerParCleEtapes`) ; les lignes résolues se trient par le
+position (`departagerParCleEtapes`). Les notes égales s'y suivent : chaque
+plage se départage à sa place, sur un nombre par ligne, le rang de sa clé
+au-dessus de sa position dans la plage, trié dans le cache. Au-delà de
+32 768 lignes de même note (une VIT entière, que des milliers de builds
+partagent), les plages se rangent ensemble par deux tris par dénombrement
+stables, en temps linéaire. Sur 14 millions de lignes en Efficience, dont
+les plages vont jusqu'à 24 000 lignes, le départage prend 1,2 s, et 2,6 s
+par les deux tris par dénombrement sur toutes les lignes
+(`testDepartageParPlage`). Les lignes résolues se trient par le
 comparateur, puis les deux suites fusionnent. Des notes présentes pour une
 partie des lignes seulement, ou un ordre de base incomplet, gardent les
 insertions une à une. Au million de builds, cela fait passer le classement
