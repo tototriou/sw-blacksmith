@@ -683,6 +683,25 @@ html {
      `body` était en `dvh`, qui change quand la barre d'adresse se replie (voir
      plus bas). La page raccourcissait sous le doigt pendant qu'on remontait. */
 }
+
+/* ⚠️ **Pas de zoom au DOUBLE TOUCHER — le zoom à deux doigts reste.**
+   Sur iPad, Safari ouvre les sites en « version ordinateur » par défaut, et
+   dans ce mode il IGNORE la balise `viewport` (WebKit,
+   `WebsiteMetaViewportPolicy::Ignore`) : le `maximum-scale=1` d'index.html n'y
+   protège de rien, et le double toucher zoome sur le bloc touché dès qu'il
+   ne tombe pas sur une cible cliquable (texte d'une fenêtre, marge d'une
+   carte, un toucher de trop après un menu). La page reste agrandie, et il
+   faut la rétrécir à la main pour la revoir en entier.
+   `manipulation` = tout ce que permet `auto` (défiler, pincer), moins le
+   double toucher. ⚠️ Sur `*` et pas sur `html` seul : WebKit, comme la
+   norme, repart de `auto` à chaque conteneur qui défile (fenêtre, colonne,
+   tableau), et le réglage de `html` n'y descend pas. `*` ne pèse rien face
+   à une classe : un `touch-none` posé par un composant l'emporte toujours.
+   Sans effet à la souris. Voir docs/03-developpeur/interface/deux-formats.md,
+   « La tablette ». */
+* {
+  touch-action: manipulation;
+}
 @media (prefers-color-scheme: dark) {
   html:not([data-theme='light']) {
     color-scheme: dark;

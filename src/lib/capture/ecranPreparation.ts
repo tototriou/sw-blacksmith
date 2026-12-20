@@ -94,21 +94,42 @@ export function hypothesesVit(zone: Image | null, lu: NombreLu | null, gabarits:
   return scores ? [...scores].sort((a, b) => b[1] - a[1]).slice(0, HYPOTHESES_MAX).map(([v]) => v) : [];
 }
 
+// La lecture en deux temps : les PORTRAITS d'abord (les cartes trouvées, les
+// monstres reconnus), qui suffisent à un counter ; la VIT de chaque attaquant
+// ensuite, à la demande. Lire une VIT coûte plus que reconnaître un portrait
+// (de l'ordre de 0,3 s, contre 0,05) : l'overlay montre les contre-équipes
+// sans l'attendre. `vit` : pour chaque attaquant, le cadre où lire sa VIT
+// (`lireVitesse`).
+export interface PortraitsLus {
+  attaquants: MonstreLu[];
+  defense: MonstreLu[];
+  vit: Rect[];
+}
+
 // `null` : les trois cartes des attaquants ne sont pas dans l'image.
 // `options.vitFacultative` : trois portraits sans VIT suffisent (l'app, pour
 // un counter ; le bot en second recours, pour une capture sans VIT — voir
 // cartes.ts).
-export function lireEcranPreparation(img: Image, banque: Banque, gabarits: Gabarits, options: OptionsCartes = {}): LectureEcran | null {
+export function lirePortraits(img: Image, banque: Banque, options: OptionsCartes = {}): PortraitsLus | null {
   const cartes = trouverCartesAToutesEchelles(img, options);
   if (!cartes) return null;
+  // Le portrait se reconnaît sur le contour de la carte.
   const monstre = (rect: Rect): MonstreLu => ({ rect, portrait: banque.reconnaitre(variantes(img, rect)) });
-  // La VIT se lit dans le cadre qui porte son nombre (`cartes.vit`), le
-  // portrait sur le contour de la carte.
-  const attaquant = (rect: Rect, k: number): AttaquantLu => {
-    const zone = zoneVitesse(img, cartes.vit[k]);
-    const lu = zone ? lireNombre(zone, gabarits) : null;
-    const vitesse = plausible(lu);
-    return { ...monstre(rect), vitesse, hypotheses: vitesse ? [vitesse.valeur] : hypothesesVit(zone, lu, gabarits) };
-  };
-  return { attaquants: cartes.attaquants.map(attaquant), defense: cartes.defense.map(monstre) };
+  return { attaquants: cartes.attaquants.map(monstre), defense: cartes.defense.map(monstre), vit: cartes.vit };
+}
+
+// La VIT d'un attaquant, lue dans le cadre qui porte son nombre (`vit` de
+// `PortraitsLus`) : la VIT sûre, ou à défaut ses hypothèses.
+export function lireVitesse(img: Image, cadre: Rect, gabarits: Gabarits): Pick<AttaquantLu, 'vitesse' | 'hypotheses'> {
+  const zone = zoneVitesse(img, cadre);
+  const lu = zone ? lireNombre(zone, gabarits) : null;
+  const vitesse = plausible(lu);
+  return { vitesse, hypotheses: vitesse ? [vitesse.valeur] : hypothesesVit(zone, lu, gabarits) };
+}
+
+// Les deux temps d'un coup : portraits et VIT.
+export function lireEcranPreparation(img: Image, banque: Banque, gabarits: Gabarits, options: OptionsCartes = {}): LectureEcran | null {
+  const lus = lirePortraits(img, banque, options);
+  if (!lus) return null;
+  return { attaquants: lus.attaquants.map((m, k) => ({ ...m, ...lireVitesse(img, lus.vit[k], gabarits) })), defense: lus.defense };
 }

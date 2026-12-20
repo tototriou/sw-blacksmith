@@ -146,6 +146,11 @@ export function testRenduEquipesDetail() {
   const [iRetour, iNom, iNote, iMenu] = ['>retour<', `value="Ma RTA"`, `value="contre Lushen"`, '>menu<'].map((x) => avecEntete.indexOf(x));
   ok(iRetour >= 0 && iRetour < iNom && iNom < iNote && iMenu > iRetour, 'retour, nom, note et menu dans l’en-tête');
   ok(!texteVisible(avecEntete).includes('Ma RTA'), 'le nom de l’équipe n’est pas répété en dur');
+  // Les quatre champs sur une rangée à partir de `xl` seulement : de 1 024 à
+  // 1 279 px (iPad en paysage), le nom et la note y étaient coupés à trois lettres.
+  const quatreColonnes = 'grid-cols-[minmax(0,1fr)_minmax(0,14rem)_minmax(0,11rem)_minmax(0,1fr)]';
+  ok(avecEntete.includes(`xl:${quatreColonnes}`) && !avecEntete.includes(`lg:${quatreColonnes}`),
+    'nom, rangement, groupe et note sur une rangée à partir de 1 280 px, deux rangées de deux en dessous');
   const melange = { ...EQUIPES[0], monstres: [{ ...EQUIPES[0].monstres[0], equipement: { ...eq1, runes: [...eq1.runes].reverse() } }, EQUIPES[0].monstres[1]] };
   const hMelange = rendre(<DetailEquipe equipe={melange} onChanger={() => {}} monstreDe={(c) => MONSTRES.find((m) => m.com2usId === c)}
     box={ctx().box} inventaire={INVENTAIRE} onAjouter={() => {}} retour={null} menu={null} />);

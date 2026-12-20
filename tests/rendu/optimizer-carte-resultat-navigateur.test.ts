@@ -134,6 +134,33 @@ export async function testRenduOptimizerCarteResultatTelephone() {
   } finally { await browser.close(); }
 }
 
+// Une tablette en paysage prend la page de bureau AU DOIGT (resultats.md) : sur
+// l'iPad de 1 024 × 768, la carte fait 338 px, et la relique à droite de la
+// roue (la disposition du téléphone) y débordait de 44 px des deux côtés, la
+// fiche de stats coupée à gauche. Sur la page de bureau, la relique passe sous
+// la roue quel que soit le pointeur ; au téléphone, elle reste à sa droite.
+export async function testRenduOptimizerCarteResultatTablette() {
+  titre('rendu · carte de résultat de l’Optimizer sur tablette — page de bureau au doigt, rien ne déborde');
+  const { browser, page } = await navigateurOptimizer(true, BANC);
+  const relique = () => page.evaluate(() => {
+    // Le groupe à droite de la fiche : artéfacts, roue, puis la relique.
+    const groupe = document.querySelector('[data-carte-resultat] table')!.closest('.sm\\:flex-row')!.lastElementChild!;
+    const roue = groupe.children[1].getBoundingClientRect();
+    const rel = groupe.lastElementChild!.getBoundingClientRect();
+    return rel.top >= roue.bottom - 0.5 ? 'sous la roue' : rel.left >= roue.right - 0.5 ? 'à droite de la roue' : 'ailleurs';
+  });
+  try {
+    for (const largeur of [328, 338]) {
+      await monter(page, { bureau: true, largeur, boutons: 2, objectif: 'ehp' });
+      const pose = await relever(page);
+      ok(pose.debordeCarte.length === 0, `tablette, page de bureau au doigt : à ${largeur} px, rien ne sort de la carte (${pose.debordeCarte.slice(0, 3).join(', ') || 'aucun'})`);
+      ok(await relique() === 'sous la roue', `tablette, page de bureau au doigt : à ${largeur} px, la relique sous la roue (${await relique()})`);
+    }
+    await monter(page, { bureau: false, largeur: 348, boutons: 2, objectif: 'ehp' });
+    ok(await relique() === 'à droite de la roue', `téléphone : la relique reste à droite de la roue (${await relique()})`);
+  } finally { await browser.close(); }
+}
+
 // « Épingler » entre « Comparer » et « Valider ce build » (resultats.md,
 // § Builds épinglés) : les trois tiennent sur une rangée dans la carte la plus
 // étroite du bureau (328 px) et dans celle du téléphone, et épingler ne déplace
