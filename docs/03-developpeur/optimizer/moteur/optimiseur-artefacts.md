@@ -472,17 +472,42 @@ L'ingestion vérifie chaque champ et `Object.is(bonus, total - base)` ; la
 reconstruction fait cette même soustraction, sans nouvel arrondi. Les
 identifiants bruts ne passent jamais en `Int32`, les valeurs en `Float32`.
 Les doublons partagent l'équipement, jamais leur identité de ligne ni leurs
-stats collectées. Le hachage vérifie les six identifiants triés en cas de
-collision ; une empreinte par case, gardée le temps de l'initialisation,
-écarte les collisions sans retrier les identifiants du chef. Les rangs de
-clés suivent l'ordre des chaînes jointes exactes sans les construire : les
-clés ont toutes six identifiants et la virgule précède les chiffres, donc
-cet ordre est celui des six identifiants comparés un à un par leur
-`String`. Chaque identifiant distinct reçoit son rang dans cet ordre, puis
-un tri par dénombrement, position par position de la sixième à la
-première, range les chefs (`rangerCles`). Au scellé, le magasin se bâtit
-directement depuis les colonnes des blocs reçus (`initialiserDepuisBlocs`),
-sans repasser par des objets.
+stats collectées.
+
+**Groupes.** Les lignes aux six mêmes identifiants forment un groupe, que
+porte sa première ligne (`grouperEtapes`). L'empreinte d'une ligne est la
+somme de ses six identifiants brassés : elle ne dépend pas de leur ordre,
+donc se calcule colonne par colonne, sans les trier. Ses bits bas donnent
+la case de la table ; ses bits hauts, une étiquette rangée dans la case
+au-dessus de l'adresse de la ligne. Deux lignes ne comparent leurs six
+identifiants triés que sous la même étiquette. Les cases d'une grande
+table ne sont presque jamais en cache : un lot de 128 lignes lit d'abord
+toutes les siennes, lectures que le processeur mène de front puisqu'aucune
+n'attend l'autre, puis se groupe. Chaque identifiant lu entre dans la table
+des identifiants distincts, qui refuse ce qui n'est pas un entier sûr ; son
+numéro se garde par ligne tant que la table ne dépasse pas 32 768
+identifiants.
+
+**Rangs de clés.** Ils suivent l'ordre des chaînes jointes exactes sans les
+construire : les clés ont toutes six identifiants et la virgule précède les
+chiffres, donc cet ordre est celui des six identifiants comparés un à un
+par leur `String`. Chaque identifiant distinct reçoit son rang dans cet
+ordre et son rang numérique, l'un au-dessus de l'autre dans un entier :
+trier les six entiers d'une clé, par un réseau de douze échanges sans
+branchement, range ses identifiants, et leurs bits bas sont alors ses six
+chiffres. Un tri par base, du sixième chiffre au premier, range les chefs
+(`rangerCles`) ; chaque passe, par dénombrement, porte avec la ligne les
+chiffres que les suivantes liront (`passeParBase`), et un chiffre commun à
+toutes les clés ne se trie pas. Au-delà de 32 768 identifiants distincts,
+plus qu'aucun compte n'en porte, les rangs se cherchent identifiant par
+identifiant et chaque passe lit son chiffre ligne par ligne.
+
+Au scellé, le magasin se bâtit directement depuis les colonnes des blocs
+reçus (`initialiserDepuisBlocs`), sans repasser par des objets. Hors
+recherche, sur les 14 millions de lignes gardées d'une vraie recherche, il
+prend 4 à 5 s : 1 s de recopie, 2 s de groupement, 1,5 s de rang des clés.
+`testMagasinGroupesEtRangs` compare groupes, chaînes et rangs à leur
+définition, des deux côtés de 32 768 identifiants.
 
 `classementCompact.ts` conserve l'ordre dans un AVL en colonnes typées.
 Une différence retire les anciennes clés, ingère les nouveaux équipements,

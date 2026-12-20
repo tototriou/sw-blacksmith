@@ -6,7 +6,7 @@
 // clés écrites (`cle`, comparées par `<`), l'ordre du comparateur de l'arbre ;
 // puis bornent le travail du scellé, qui doit rester linéaire.
 import { isDeepStrictEqual } from 'node:util';
-import { ajouterObjetCandidat, CandidatsCompacts, creerColonnesCandidats, extraireBlocs, terminerEtapes, trierIndicesEtapes, type BlocCandidats } from '../src/lib/candidatsCompacts';
+import { ajouterObjetCandidat, brasserId, CandidatsCompacts, creerColonnesCandidats, extraireBlocs, terminerEtapes, trierIndicesEtapes, type BlocCandidats } from '../src/lib/candidatsCompacts';
 import { ClassementCompact, CorpsClassement, trierNotesParBaseEtapes, type InstantaneClassement } from '../src/lib/classementCompact';
 import type { BuildCandidate } from '../src/lib/runeBuildOptim';
 import type { ResultatArtefacts } from '../src/lib/artifactQueue';
@@ -107,6 +107,124 @@ export function testMagasinDepuisBlocs() {
   let refus = '';
   try { for (const _ of new CandidatsCompacts(liste, true).initialiserDepuisBlocs([bloc])) { /* étapes */ } } catch (e) { refus = (e as Error).message; }
   egal(refus, 'Identifiant atypique', 'un identifiant non entier dans un bloc est refusé');
+}
+
+/** `n` lignes aux stats du gabarit, six identifiants distincts tirés du pool ; une part reprend les runes d'une ligne passée, dans un autre ordre. */
+function lignes(n: number, graine: number, pool: readonly number[], doublons = 0.1): BuildCandidate[] {
+  const hasard = generateur(graine), sortie: BuildCandidate[] = [];
+  for (let i = 0; i < n; i++) {
+    if (i > 0 && hasard() < doublons) {
+      const autre = sortie[Math.floor(hasard() * sortie.length)].runeIds, decalage = 1 + Math.floor(hasard() * 5);
+      sortie.push({ runeIds: autre.map((_, j) => autre[(j + decalage) % 6]), stats: GABARIT, effTotal: i });
+      continue;
+    }
+    const ids = new Set<number>();
+    while (ids.size < 6) ids.add(pool[Math.floor(hasard() * pool.length)]);
+    sortie.push({ runeIds: [...ids], stats: GABARIT, effTotal: i });
+  }
+  return sortie;
+}
+
+/**
+ * Les groupes et les rangs de clé d'un magasin contre leur définition, sans
+ * table ni tri par base : la clé écrite de chaque ligne, un groupe par clé
+ * dans l'ordre d'arrivée, le rang d'une clé dans l'ordre des chaînes.
+ */
+function contreLaDefinition(magasin: CandidatsCompacts, liste: readonly BuildCandidate[], cas: string): void {
+  const cles = liste.map((c) => [...c.runeIds].sort((a, b) => a - b).map((id) => String(id === 0 ? 0 : id)).join(','));
+  const membres = new Map<string, number[]>();
+  cles.forEach((cle, i) => { const connus = membres.get(cle); if (connus) connus.push(i); else membres.set(cle, [i]); });
+  const rangs = new Map([...membres.keys()].sort().map((cle, rang) => [cle, rang]));
+  let ecarts = 0;
+  for (let i = 0; i < liste.length; i++) {
+    const cle = cles[i];
+    if (magasin.cle(i) !== cle || magasin.groupe(i) !== membres.get(cle)![0] || magasin.rangCle(i) !== rangs.get(cle)) ecarts++;
+  }
+  for (const [cle, [chef, ...suite]] of membres) {
+    // La chaîne d'un groupe : sa première ligne, puis les suivantes de la dernière arrivée à la deuxième.
+    if (magasin.groupeDeCle(cle) !== chef || !isDeepStrictEqual([...magasin.lignesDuGroupe(chef)], [chef, ...suite.reverse()])) ecarts++;
+  }
+  egal(ecarts, 0, `${cas} : groupe, rang de clé, chaîne du groupe et recherche par clé conformes à la définition (${liste.length} lignes, ${membres.size} groupes)`);
+  egal(magasin.nombreDeGroupes, membres.size, `${cas} : ${membres.size} groupes comptés`);
+}
+
+export function testMagasinGroupesEtRangs() {
+  titre('Magasin du classeur — groupes et rangs de clé contre leur définition');
+  // Des longueurs d'écriture mêlées : l'ordre des chaînes n'est pas celui des nombres.
+  const distincts = (k: number) => 1 + k * 7919;
+  // 5 461 lignes de six identifiants neufs, puis des lignes qui en ajoutent deux, puis un : 32 768, puis 32 769 distincts.
+  const neufs = Array.from({ length: 5461 }, (_, i) => ({ runeIds: [0, 1, 2, 3, 4, 5].map((j) => distincts(6 * i + j)), stats: GABARIT, effTotal: i }));
+  const quinzeBits = [...neufs, { runeIds: [distincts(32766), distincts(32767), 1, 7920, 15839, 23758], stats: GABARIT, effTotal: 0 },
+    ...[17, 4000, 5460].map((i) => ({ runeIds: [...neufs[i].runeIds].reverse(), stats: GABARIT, effTotal: 1 }))];
+  const auDela = [...quinzeBits, { runeIds: [distincts(32768), 1, 7920, 15839, 23758, 31677], stats: GABARIT, effTotal: 2 }];
+  // Le rang d'écriture le plus haut ne tient plus sur quinze bits : deux clés que seul son identifiant sépare, en tête de clé.
+  const connus = Array.from({ length: 32_769 }, (_, k) => distincts(k));
+  const sommet = connus.reduce((a, b) => String(a) < String(b) ? b : a), grands = connus.filter((id) => id !== sommet).slice(-5);
+  auDela.push({ runeIds: [sommet, ...grands], stats: GABARIT, effTotal: 3 }, { runeIds: [7920, ...grands], stats: GABARIT, effTotal: 4 });
+  const larges = [-0, 0, 1, -1, 4294967295, 4294967296, 4294967297, 8589934592, 2 ** 40, 2 ** 40 + 1, 2 ** 52, Number.MAX_SAFE_INTEGER, -4294967296, -(2 ** 40), Number.MIN_SAFE_INTEGER];
+  // Deux identifiants de même brassage : deux clés qui ne diffèrent que par eux ont la même empreinte, donc la même
+  // case et la même étiquette. Seule la comparaison des identifiants les sépare, à chacune des six positions de la clé.
+  const hasard = generateur(92), vus = new Map<number, number>(), jumeaux: [number, number][] = [];
+  for (let k = 0; k < 2_000_000 && jumeaux.length < 3; k++) {
+    const id = 6 + Math.floor(hasard() * 16) * 2 ** 32 + Math.floor(hasard() * 2 ** 32), brassage = brasserId(id), autre = vus.get(brassage);
+    if (autre !== undefined && autre !== id) jumeaux.push([autre, id]); else vus.set(brassage, id);
+  }
+  egal(jumeaux.length, 3, 'trois paires d’identifiants de même brassage, pour des clés de même empreinte');
+  const autour = (x: number, y: number, position: number, id: number) => [
+    ...Array.from({ length: position }, (_, j) => Math.min(x, y) - 1 - j), id, ...Array.from({ length: 5 - position }, (_, j) => Math.max(x, y) + 1 + j)];
+  const uns: BuildCandidate[] = [], autres: BuildCandidate[] = [];
+  for (const [x, y] of jumeaux) for (let position = 0; position < 6; position++) {
+    uns.push({ runeIds: autour(x, y, position, x), stats: GABARIT, effTotal: position });
+    autres.push({ runeIds: autour(x, y, position, y), stats: GABARIT, effTotal: position }, { runeIds: autour(x, y, position, x).reverse(), stats: GABARIT, effTotal: position });
+  }
+  const cas: [string, BuildCandidate[]][] = [
+    ['clés de même empreinte, différentes par un seul identifiant', [...uns, ...autres]],
+    ['identifiants pièges, doublons', lignes(5000, 21, POOL_PIEGE)],
+    ['vingt-huit groupes pour 4 000 lignes', lignes(4000, 22, POOL_PIEGE.slice(0, 8), 0.5)],
+    ['zéros des deux signes, identifiants négatifs, au-delà de 32 bits', lignes(3000, 23, larges)],
+    ['32 768 identifiants distincts : les rangs tiennent encore sur quinze bits', quinzeBits],
+    ['32 769 identifiants distincts : les rangs se cherchent', auDela],
+    // Assez de lignes pour que deux clés différentes partagent case et étiquette : leurs identifiants se comparent.
+    ['300 000 lignes sur 3 000 runes', lignes(300_000, 24, Array.from({ length: 3000 }, (_, k) => 8_676_598_336 + k * 18_517_641))],
+    ['une ligne', lignes(1, 25, POOL_PIEGE)],
+    ['aucune ligne', []],
+  ];
+  for (const [nom, liste] of cas) {
+    contreLaDefinition(new CandidatsCompacts(liste), liste, `${nom}, lu candidat par candidat`);
+    const blocs = new CandidatsCompacts(liste, true), recus = blocsDe(liste, () => 1 + Math.floor(hasard() * 4096));
+    const etapes = blocs.initialiserDepuisBlocs(recus);
+    let pas = 0;
+    while (!etapes.next().done) pas++;
+    contreLaDefinition(blocs, liste, `${nom}, lu dans les blocs`);
+    ok(pas >= liste.length / 1024, `${nom} : le magasin rend la main au moins toutes les 1 024 lignes (${pas} étapes)`);
+    if (new Set(liste.flatMap((c) => c.runeIds)).size > 32_768) continue;
+    // Rangs sur quinze bits : une étape par tranche de 1 024 lignes, au groupement de chaque bloc, aux deux relevés des
+    // chefs, puis sur les chefs à la pose des chiffres, à chaque chiffre que les clés ne partagent pas toutes, et aux rangs.
+    const tries = liste.map((c) => [...c.runeIds].sort((a, b) => a - b)), tranches = (lignes: number) => Math.ceil(lignes / 1024);
+    const chiffres = [0, 1, 2, 3, 4, 5].filter((j) => tries.some((ids) => ids[j] !== tries[0][j])).length;
+    egal(pas, recus.reduce((somme, bloc) => somme + tranches(bloc.longueur), 0) + 2 * tranches(liste.length) + (2 + chiffres) * tranches(blocs.nombreDeGroupes),
+      `${nom} : une étape par tranche de 1 024 lignes à chaque parcours, ${chiffres} chiffres de clé triés`);
+  }
+
+  const magasin = new CandidatsCompacts(lignes(2000, 26, POOL_PIEGE));
+  const cle = magasin.cle(0), ids = cle.split(',');
+  ok(magasin.groupeDeCle(cle) !== undefined && magasin.groupeDeCle([...ids].reverse().join(',')) === undefined,
+    'une clé ne se retrouve que sous son écriture triée');
+  ok(magasin.groupeDeCle('3,4,5,6,7,8') === undefined && magasin.groupeDeCle(ids.slice(1).join(',')) === undefined && magasin.groupeDeCle(`${cle} `) === undefined,
+    'une clé absente, trop courte ou mal écrite ne désigne aucun groupe');
+  const seuls = new CandidatsCompacts(uns);
+  const absentes = jumeaux.flatMap(([x, y]) => [0, 1, 2, 3, 4, 5].map((position) => autour(x, y, position, y).sort((a, b) => a - b).join(',')));
+  ok(uns.every((_, i) => seuls.groupeDeCle(seuls.cle(i)) === i) && absentes.every((absente) => seuls.groupeDeCle(absente) === undefined),
+    'une clé absente de même empreinte qu’une clé présente ne désigne aucun groupe');
+
+  // Un identifiant qui n'est pas un entier sûr refuse le bloc, où qu'il soit.
+  for (const [nom, atypique] of [['non entier', 1.5], ['non fini', Infinity], ['absent', NaN], ['au-delà des entiers sûrs', 2 ** 53]] as const) {
+    const liste = lignes(3000, 27, POOL_PIEGE), bloc = blocsDe(liste, () => 3000);
+    bloc[0].ids[5][2999] = atypique;
+    let refus = '';
+    try { for (const _ of new CandidatsCompacts(liste, true).initialiserDepuisBlocs(bloc)) { /* étapes */ } } catch (e) { refus = (e as Error).message; }
+    egal(refus, 'Identifiant atypique', `un identifiant ${nom} dans un bloc est refusé`);
+  }
 }
 
 export function testArbreDUnCoup() {

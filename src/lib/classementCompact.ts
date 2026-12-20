@@ -1,4 +1,4 @@
-import { CandidatsCompacts, RecepteurCandidats, ajouterObjetCandidat, creerColonnesCandidats, extraireBlocs, terminerEtapes, trierIndicesEtapes, type BlocCandidats } from './candidatsCompacts';
+import { CandidatsCompacts, RecepteurCandidats, ajouterObjetCandidat, creerColonnesCandidats, extraireBlocs, passeParBase, terminerEtapes, trierIndicesEtapes, type BlocCandidats } from './candidatsCompacts';
 import { candidatAvecSaPaire, cibleDeLaFile, cleBuild, compteConfirmeDesComptes, type JournalResolution, type ResultatArtefacts } from './artifactQueue';
 import { scoreDuCandidat, type BuildCandidate, type Objective, type OptionsDeClassement } from './runeBuildOptim';
 import { CAPPED_STATS, type StatKey } from './effects';
@@ -173,7 +173,7 @@ export function* trierNotesParBaseEtapes(notes: Float64Array): Generator<void, U
     const destBasses: Uint32Array | null = porterBas ? versBasses ?? new Uint32Array(n) : null;
     const chiffres: Uint32Array = chiffre < 3 ? basses! : hauts!, decalage = 11 * (chiffre % 3);
     for (let debut = 0; debut < n; debut += PAS) {
-      passeParBase(chiffres, decalage, debuts, debut, Math.min(n, debut + PAS), ordre, destOrdre, hauts, destHauts, basses, destBasses);
+      passeParBase(chiffres, decalage, 2047, debuts, debut, Math.min(n, debut + PAS), ordre, destOrdre, hauts, destHauts, basses, destBasses);
       yield;
     }
     versOrdre = ordre; versHauts = porterHaut ? hauts : null; versBasses = porterBas ? basses : null;
@@ -193,17 +193,6 @@ function poserLesClesDeNote(mots: Uint32Array, ordre: Uint32Array, hauts: Uint32
     ordre[i] = i; hauts[i] = haut; basses[i] = bas;
     c0[bas & 2047]++; c1[(bas >>> 11) & 2047]++; c2[bas >>> 22]++;
     c3[haut & 2047]++; c4[(haut >>> 11) & 2047]++; c5[haut >>> 22]++;
-  }
-}
-
-/** Une tranche d'une passe par dénombrement : chaque ligne lue va à la place suivante de la case de son chiffre, avec ce qu'elle porte. */
-function passeParBase(chiffres: Uint32Array, decalage: number, debuts: Uint32Array, debut: number, fin: number,
-  ordre: Uint32Array, versOrdre: Uint32Array, hauts: Uint32Array | null, versHauts: Uint32Array | null, basses: Uint32Array | null, versBasses: Uint32Array | null): void {
-  for (let k = debut; k < fin; k++) {
-    const place = debuts[(chiffres[k] >>> decalage) & 2047]++;
-    versOrdre[place] = ordre[k];
-    if (versHauts) versHauts[place] = hauts![k];
-    if (versBasses) versBasses[place] = basses![k];
   }
 }
 

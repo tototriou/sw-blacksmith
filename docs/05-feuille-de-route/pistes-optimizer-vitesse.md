@@ -127,28 +127,25 @@ la justesse : aucune sans la référence exhaustive qu'exige le skill
 ### Le classement complet au scellé
 
 - **Constat** : au scellé, le classement de tous les builds gardés
-  (`trierBaseEtapes`, `src/lib/classementCompact.ts`) prend 2 s pour un
-  million de builds et 26 à 30 s pour les 14 millions d'un bureau (17 à 23 s
-  sur un PC à six Workers). Une grande sélection montre avant lui la page de
-  ses meilleurs builds
-  ([03-developpeur/optimizer/moteur/pipeline.md § Au scellé d'une grande sélection, ses meilleures lignes d'abord](../03-developpeur/optimizer/moteur/pipeline.md#au-scellé-dune-grande-sélection-ses-meilleures-lignes-dabord)),
-  mais le bilan, les pages lointaines et un tri sur tous les builds
-  l'attendent. À 14 millions (Efficience, deux Workers), le magasin
-  (`initialiserDepuisBlocs`) prend 13 à 14 s, dont 7 s de hachage des groupes
-  et 6 s de rang des clés (`rangerCles`) ; l'arbre (`actualiserEtapes`), 8 s,
-  dont 4 s à départager par clé les notes égales
-  (`departagerParCleEtapes`). L'ordre du fond, rangé par base, n'en prend
-  plus que 0,8
-  ([03-developpeur/optimizer/moteur/optimiseur-artefacts.md § Classement incrémental](../03-developpeur/optimizer/moteur/optimiseur-artefacts.md#classement-incrémental)).
-  Les notes égales sont la règle : au million, 98 % des lignes en
+  (`trierBaseEtapes`, `src/lib/classementCompact.ts`) retient le bilan, les
+  pages lointaines et un tri sur tous les builds. Une grande sélection
+  montre avant lui la page de ses meilleurs builds
+  ([03-developpeur/optimizer/moteur/pipeline.md § Au scellé d'une grande sélection, ses meilleures lignes d'abord](../03-developpeur/optimizer/moteur/pipeline.md#au-scellé-dune-grande-sélection-ses-meilleures-lignes-dabord)).
+  Hors recherche, sur les 14 millions de lignes gardées d'une vraie
+  recherche en Efficience, il prend 12 à 13 s : le magasin
+  (`initialiserDepuisBlocs`), 4 à 5 s
+  ([03-developpeur/optimizer/moteur/optimiseur-artefacts.md § Magasin compact et publications versionnées](../03-developpeur/optimizer/moteur/optimiseur-artefacts.md#magasin-compact-et-publications-versionnées)) ;
+  l'ordre du fond, rangé par base, 0,8 s
+  ([§ Classement incrémental](../03-developpeur/optimizer/moteur/optimiseur-artefacts.md#classement-incrémental)) ;
+  l'arbre (`actualiserEtapes`), 7 s, dont 3 s à départager par clé les notes
+  égales (`departagerParCleEtapes`) et 2,5 s à ranger les membres et bâtir
+  l'arbre. Les notes égales sont la règle : au million, 98 % des lignes en
   Efficience, 76 % en PV effectifs, 80 % en Dégâts réels, par plages de 162
   à 2 782 lignes.
-- **Idée** : hacher les groupes en une lecture des colonnes ; ranger les clés
-  en portant leurs chiffres d'une passe à l'autre ; départager les notes
-  égales plage par plage. Gains estimés sur des prototypes : 2 à 3 s chacun
-  à 14 millions.
-- **Bloque** : à mesurer, étape par étape. Sauter le départage par clé ne
-  gagne rien : presque toutes les lignes sont en égalité.
+- **Idée** : départager les notes égales plage par plage, chacune tenant
+  dans le cache. Gain estimé sur un prototype : 1 à 2 s à 14 millions.
+- **Bloque** : à mesurer. Sauter le départage par clé ne gagne rien :
+  presque toutes les lignes sont en égalité.
 
 ### Noter un build sans allouer
 
