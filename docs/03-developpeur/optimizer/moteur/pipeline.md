@@ -1079,8 +1079,9 @@ intacte. `testTeteAuScelle`, sur une horloge virtuelle : la tête posée au
 scellé et publiée avant le bilan ; ses lignes, dans l'ordre, sont le début du
 classement complet ; la file résout sous elle, et ses confirmations passent
 au classement complet ; le même état final qu'un classement d'un bloc, avec
-et sans file, après un geste de vue ou des bornes posées en route ; l'arrêt
-sur la mémoire pendant la suite et pendant la tâche ; une recherche libérée
+et sans file, après un geste de vue ou des bornes posées en route ; un
+résolveur distant sans réponse, qui ne retient pas le classement complet ;
+l'arrêt sur la mémoire pendant la suite et pendant la tâche ; une recherche libérée
 ou remplacée sous la tête ; chaque condition qui laisse le classement d'un
 bloc.
 

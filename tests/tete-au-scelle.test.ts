@@ -210,6 +210,21 @@ export function testTeteAuScelle() {
     egal(resume(corps.projection()), resume(temoin.corps.projection()), 'mêmes builds notés, mêmes builds confirmés, même classement que sans tête');
   }
 
+  titre('Tête au scellé — dans le Worker, un résolveur qui tarde ne retient pas le classement complet');
+  {
+    // Résolution distante, comme dans le Worker : les demandes partent et restent sans réponse. La file n'est
+    // donc ni au repos ni servie dans le classeur : seule la suite de la tête demande encore une tranche.
+    const cas = casDe('ehp', true);
+    const publications: InstantaneClassement[] = [];
+    let demandes = 0;
+    const corps = new CorpsClassement({ publier: (p) => { publications.push(p); }, resoudre: () => { demandes++; },
+      incident: (r) => { throw new Error(r); } }, true, 'distante', 4000);
+    corps.brancherVoies(1);
+    const apres = mener(corps, publications, cas);
+    ok(demandes > 0 && apres.some((p) => p.bilan === null) && apres[apres.length - 1]?.bilan != null && prive(corps).tete === null,
+      `sans aucune réponse du résolveur (${demandes} demandes parties), le classement complet va au bout et le bilan se publie`);
+  }
+
   titre('Tête au scellé — un geste de vue, pendant la préparation puis pendant la tâche du classement complet');
   for (const [nom, quand] of [['pendant la préparation', 'suite'], ['pendant la tâche du classement complet', 'pret']] as const) {
     const cas = casDe('ehp', false, 7);
