@@ -320,19 +320,19 @@ export function testClassementApercuTravail() {
   const depuis = d.publications.length;
   const index = (d.corps as unknown as { index: { travail: { comparaisons: number } } }).index;
   const comparaisons = () => index.travail.comparaisons + d.corps.travail.comparaisons;
-  const avant = comparaisons(), avantBase = d.corps.travail.comparaisons, lectures = { n: 0 };
+  const avant = comparaisons(), rangeesAvant = d.corps.travail.rangees, lectures = { n: 0 };
   const magasin = (index as unknown as { magasin: { candidat: (...a: unknown[]) => BuildCandidate } }).magasin, lire = magasin.candidat;
   magasin.candidat = (...a: unknown[]) => { lectures.n++; return lire.apply(magasin, a); };
   try {
     d.corps.changerVue({ ...vue, tri: 'atk' }, 2, 2);
     while (d.corps.travailEnCours && d.publications.length === depuis) { d.corps.avancer(); d.corps.pomper(tic()); }
-    const avantLaPage = comparaisons() - avant, lecturesAvantLaPage = lectures.n;
+    const avantLaPage = comparaisons() - avant, rangeesAvantLaPage = d.corps.travail.rangees - rangeesAvant, lecturesAvantLaPage = lectures.n;
     ok(d.publications.length === depuis + 1 && d.corps.travailEnCours, 'tri ATQ : la page part pendant la tâche');
     drainer(d);
-    // L'index repart de zéro à l'actualisation : ses comparaisons sont alors celles de l'arbre, plus le tri de base.
-    const total = index.travail.comparaisons + d.corps.travail.comparaisons - avantBase;
-    ok(avantLaPage < 4000 && total > 5 * avantLaPage,
-      `tri ATQ : ${avantLaPage} comparaisons avant la page (les 300 confirmées), ${total} pour l’ordre complet ensuite`);
+    // L'ordre de base se range par base, sans comparaison : ses lignes se comptent à part.
+    const rangees = d.corps.travail.rangees - rangeesAvant;
+    ok(avantLaPage < 4000 && rangeesAvantLaPage === 0 && rangees === candidats.length,
+      `tri ATQ : ${avantLaPage} comparaisons avant la page (les 300 confirmées) et aucune ligne rangée ; les ${rangees} lignes de l’ordre complet se rangent ensuite`);
     ok(lecturesAvantLaPage <= 320, `tri ATQ : ${lecturesAvantLaPage} candidats lus avant la page (confirmées et cartes), aucun pour les ${candidats.length} notes de base`);
   } finally { magasin.candidat = lire; }
 }

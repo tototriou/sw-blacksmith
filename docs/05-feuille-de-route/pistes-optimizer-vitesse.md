@@ -46,8 +46,8 @@ la justesse : aucune sans la référence exhaustive qu'exige le skill
   final posé dès le départ, 6,4, 5,5 et 6,6 s. Au plafond de l'application
   de bureau, cette part grandit d'autant : sur un PC à six Workers, pour
   14 millions de builds gardés, l'appariement en transmet 30 et 35 millions
-  en 36 et 66 s (PV effectifs, Dégâts réels), puis 20 à 23 s séparent sa fin
-  du bilan.
+  en 36 et 66 s (PV effectifs, Dégâts réels), puis 7 à 9 s séparent sa fin
+  du bilan ([§ Le classement complet au scellé](#le-classement-complet-au-scellé)).
 - **Idée** : un passage éclaireur, qui cherche d'abord une note que
   `plafond` builds valides atteignent, sans les garder, et la donne comme
   seuil de départ. Tout seuil de cette sorte laisse le résultat inchangé
@@ -123,6 +123,44 @@ la justesse : aucune sans la référence exhaustive qu'exige le skill
   reçoit, les mêmes pour tous : à tenir par un test avant de la partager.
   Le seuil d'un raffinement en cours de recherche est à caler sur plus de
   trois recherches.
+
+### Le classement complet au scellé
+
+- **Constat** : au scellé, le classement de tous les builds gardés
+  (`trierBaseEtapes`, `src/lib/classementCompact.ts`) retient le bilan, les
+  pages lointaines et un tri sur tous les builds. Une grande sélection
+  montre avant lui la page de ses meilleurs builds
+  ([03-developpeur/optimizer/moteur/pipeline.md § Au scellé d'une grande sélection, ses meilleures lignes d'abord](../03-developpeur/optimizer/moteur/pipeline.md#au-scellé-dune-grande-sélection-ses-meilleures-lignes-dabord)).
+  Par le chemin de l'écran, à deux Workers, le bilan arrive 14 à 15 s après
+  le scellé pour 14 millions de builds gardés, 0,8 à 1,4 s pour un million ;
+  sur un PC à six Workers, 7 à 9 s et 0,5 s.
+  Hors recherche, sur les 14 millions de lignes gardées d'une vraie
+  recherche en Efficience, il prend 10 à 12 s (0,6 à 0,8 s au million) : le
+  magasin (`initialiserDepuisBlocs`), 4 à 5 s, dont 1 s à recopier les
+  colonnes des blocs
+  ([03-developpeur/optimizer/moteur/optimiseur-artefacts.md § Magasin compact et publications versionnées](../03-developpeur/optimizer/moteur/optimiseur-artefacts.md#magasin-compact-et-publications-versionnées)) ;
+  l'ordre du fond, rangé par base, 0,8 s ; l'arbre (`actualiserEtapes`),
+  4,5 à 5,5 s, dont 1,2 s à départager par clé les notes égales et 1,5 s à
+  bâtir l'arbre, six colonnes écrites nœud par nœud dans un ordre dispersé
+  ([§ Classement incrémental](../03-developpeur/optimizer/moteur/optimiseur-artefacts.md#classement-incrémental)).
+  Les notes égales sont la règle : au million, 98 % des lignes en
+  Efficience, 76 % en PV effectifs, 80 % en Dégâts réels, par plages de 162
+  à 2 782 lignes. Les tris par base prennent des tableaux de travail (32
+  octets par groupe au rang des clés, 24 par ligne à l'ordre des notes),
+  que le moteur ne rend qu'à son ramassage suivant. Pour 14 millions de
+  builds gardés, le pic de mémoire du processus est de 5,6 Go sur un PC à
+  six Workers, contre 5,4 Go avec un tri par fusion et des rangs cherchés
+  identifiant par identifiant ; au cloud, à deux Workers, il est le même des
+  deux façons (7,2 Go, à la fin de la tâche finale).
+- **Idée** : regrouper les colonnes de l'arbre par nœud, pour qu'un nœud
+  bâti n'écrive qu'à un endroit ; faire adopter au magasin les colonnes des
+  blocs reçus au lieu de les recopier ; pour la mémoire, réemployer les
+  tableaux d'un tri au suivant, et ranger les numéros du groupement dans les
+  mots du tri des clés.
+- **Bloque** : à mesurer. Les deux premières touchent des structures que
+  tout le classeur lit (`OrdreCompact`, `CandidatsCompacts`). Sauter le
+  départage par clé ne gagne rien : presque toutes les lignes sont en
+  égalité. Sur le PC, l'étape qui atteint le pic n'est pas connue.
 
 ### Noter un build sans allouer
 

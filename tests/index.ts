@@ -122,6 +122,7 @@ import { testClassementCessionOrdre, testClassementCessionSansAffamement, testCl
 import { testPlafondCompactMillion, testRelancesCompactLiberation, testCacheRelanceBorne, testArretMemoireClassement,
   testArretMemoireBranchement, testArretMemoireCredits, testArretMemoireCollecte } from './plafond-million.test';
 import { testSelectionMeilleursDifferentiel, testSelectionMeilleursClasseur, testSelectionMeilleursCli } from './selection-meilleurs.test';
+import { testTeteAuScelle, testTeteDeLaSelection } from './tete-au-scelle.test';
 import { testSeuilDeNoteNoyau, testSeuilDeNotePvEffectifs, testSeuilDeNoteRecherche, testSeuilDeNoteFils } from './seuil-de-note.test';
 import { testTableDeMajorants, testSeuilDeNoteDegatsReels, testSeuilDeNoteDegatsReelsRecherche, testSeuilDeNoteDegatsReelsFils } from './seuil-de-note-degats-reels.test';
 import { testTranchesDeNoteDecoupe, testTranchesDeNoteRecherche, testTranchesDeNoteFils } from './tranches-de-note.test';
@@ -273,7 +274,7 @@ import { testClassementCreditsRelance, testClassementCadenceDifferee, testClasse
 import { testClassementAuFilDifferentiel, testClassementAuFilTravail } from './classement-au-fil.test';
 import { testProfondeurExhaustiveHook, testProfondeurExhaustiveRecette, testProfondeurExhaustiveRegle } from './profondeur-exhaustive.test';
 import { testRechercheSansHeuristiquePreFiltrage, testRechercheSansHeuristiqueRegle, testRechercheSansHeuristiqueRetention } from './recherche-sans-heuristique.test';
-import { testArbreDUnCoup, testMagasinDepuisBlocs, testScelleLineaire } from './classement-scelle.test';
+import { testArbreDUnCoup, testDepartageParPlage, testMagasinDepuisBlocs, testMagasinGroupesEtRangs, testScelleLineaire, testTriDesNotesParBase } from './classement-scelle.test';
 import { testClassementNotesDeBaseGardees, testClassementNotesAuRepos } from './classement-notes-de-base.test';
 import { testClassementTempsMortApresLaFile } from './classement-temps-mort.test';
 import { testClassementApercuDifferentiel, testClassementApercuNonFinis, testClassementApercuSecondGeste, testClassementApercuPagePrioritaire,
@@ -1271,8 +1272,11 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testRechercheSansHeuristiqueRetention', testRechercheSansHeuristiqueRetention],
   ['testRechercheSansHeuristiquePreFiltrage', testRechercheSansHeuristiquePreFiltrage],
   ['testMagasinDepuisBlocs', testMagasinDepuisBlocs],
+  ['testMagasinGroupesEtRangs', testMagasinGroupesEtRangs],
   ['testArbreDUnCoup', testArbreDUnCoup],
+  ['testDepartageParPlage', testDepartageParPlage],
   ['testScelleLineaire', testScelleLineaire],
+  ['testTriDesNotesParBase', testTriDesNotesParBase],
   ['testClassementNotesDeBaseGardees', testClassementNotesDeBaseGardees],
   ['testClassementNotesAuRepos', testClassementNotesAuRepos],
   ['testClassementTempsMortApresLaFile', testClassementTempsMortApresLaFile],
@@ -1304,6 +1308,8 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testSelectionMeilleursDifferentiel', testSelectionMeilleursDifferentiel],
   ['testSelectionMeilleursClasseur', testSelectionMeilleursClasseur],
   ['testSelectionMeilleursCli', testSelectionMeilleursCli],
+  ['testTeteDeLaSelection', testTeteDeLaSelection],
+  ['testTeteAuScelle', testTeteAuScelle],
   ['testSeuilDeNoteNoyau', testSeuilDeNoteNoyau],
   ['testSeuilDeNotePvEffectifs', testSeuilDeNotePvEffectifs],
   ['testSeuilDeNoteRecherche', testSeuilDeNoteRecherche],

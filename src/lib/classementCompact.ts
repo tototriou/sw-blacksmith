@@ -1,4 +1,4 @@
-import { CandidatsCompacts, RecepteurCandidats, ajouterObjetCandidat, creerColonnesCandidats, extraireBlocs, terminerEtapes, trierIndicesEtapes, type BlocCandidats } from './candidatsCompacts';
+import { CandidatsCompacts, RecepteurCandidats, ajouterObjetCandidat, creerColonnesCandidats, extraireBlocs, passeParBase, terminerEtapes, trierIndicesEtapes, type BlocCandidats } from './candidatsCompacts';
 import { candidatAvecSaPaire, cibleDeLaFile, cleBuild, compteConfirmeDesComptes, type JournalResolution, type ResultatArtefacts } from './artifactQueue';
 import { scoreDuCandidat, type BuildCandidate, type Objective, type OptionsDeClassement } from './runeBuildOptim';
 import { CAPPED_STATS, type StatKey } from './effects';
@@ -36,8 +36,12 @@ export function ordreCollecte(candidats: ArrayLike<BuildCandidate>, critere: Sta
   return terminerEtapes(ordreCollecteEtapes(candidats, critere, options)).ordre;
 }
 
-/** Notes et appels de comparaison de l'ordre de base, au fil des blocs et au scellé. */
-export interface CompteOrdreDeBase { notes: number; comparaisons: number }
+/**
+ * Le travail de l'ordre de base, au fil des blocs et au scellé : notes
+ * calculées, comparaisons des tris et fusions au fil des blocs, lignes
+ * rangées d'un bloc par base (`trierNotesParBaseEtapes`).
+ */
+export interface CompteOrdreDeBase { notes: number; comparaisons: number; rangees: number }
 /** Le préfixe déjà noté au fil des blocs, et l'ordre complet quand il est rangé. */
 interface NotesConnues { nombre: number; note(i: number): number | null; ordre: Uint32Array | null }
 interface OrdreDeBase { ordre: Uint32Array; notes: Float64Array; calculable: boolean }
@@ -122,11 +126,82 @@ function* rangerNotesEtapes({ notes, calculable, nonFini }: NotesDeCritere, comp
   const n = notes.length;
   // Rangé au fil des blocs sur ces mêmes notes, toutes finies : le même ordre stable, sans rien allouer.
   if (calculable && !nonFini && connues?.ordre && connues.nombre === n && connues.ordre.length === n) return connues.ordre;
+  if (calculable && !nonFini) {
+    const ordre = yield* trierNotesParBaseEtapes(notes);
+    if (compte) compte.rangees += n;
+    return ordre;
+  }
   const ordre = new Uint32Array(n);
   for (let i = 0; i < n; i++) ordre[i] = i;
   if (!calculable) return ordre;
-  if (nonFini) return Uint32Array.from(Array.from(ordre).sort((a, b) => notes[b] - notes[a]));
-  return yield* trierIndicesEtapes(ordre, (a, b) => { if (compte) compte.comparaisons++; return notes[b] - notes[a]; });
+  return Uint32Array.from(Array.from(ordre).sort((a, b) => notes[b] - notes[a]));
+}
+
+/** Le mot de poids fort d'un flottant dans son tampon : le second sur une machine petit-boutiste. */
+const MOT_HAUT = new Uint32Array(new Float64Array([1]).buffer)[1] === 0x3ff00000 ? 1 : 0;
+/** Un tri par base rend la main toutes les 4096 lignes d'une passe : quelques dizaines de microsecondes. */
+const LIGNES_PAR_ETAPE_DE_BASE = 4096;
+/** Les six chiffres d'une clé de note : 11, 11 et 10 bits dans chacun de ses deux mots. */
+const CASES_DU_CHIFFRE = 2048;
+/**
+ * Une plage de notes égales d'au plus 32 768 lignes se départage seule : ses
+ * clés de tri tiennent dans le cache, et les trier d'un trait retient
+ * quelques millisecondes au plus.
+ */
+const LIGNES_PAR_PLAGE_TRIEE = 1 << 15;
+/** Jusqu'à 24 lignes, une plage se trie par insertion. */
+const LIGNES_PAR_INSERTION = 24;
+
+/**
+ * L'ordre stable de notes finies, décroissantes : celui que rend
+ * `trierIndicesEtapes` sous `notes[b] - notes[a]`, sans une comparaison. La
+ * clé d'une note est ses 64 bits, retournés pour que l'ordre non signé des
+ * clés soit l'ordre décroissant des notes : les bits d'un flottant positif
+ * croissent avec lui, ceux d'un négatif avec sa grandeur. `-0` prend la clé de
+ * `0`, que la soustraction ne distingue pas. Le tri va du chiffre de poids
+ * faible au chiffre de poids fort, chaque passe par dénombrement, donc
+ * stable ; elle porte la clé avec l'ordinal, pour que la passe suivante lise
+ * ses chiffres à la suite au lieu de les chercher ligne par ligne. Un chiffre
+ * que toutes les notes partagent ne se trie pas.
+ */
+export function* trierNotesParBaseEtapes(notes: Float64Array): Generator<void, Uint32Array> {
+  const n = notes.length, mots = new Uint32Array(notes.buffer, notes.byteOffset, 2 * n), PAS = LIGNES_PAR_ETAPE_DE_BASE;
+  let ordre: Uint32Array = new Uint32Array(n), hauts: Uint32Array | null = new Uint32Array(n), basses: Uint32Array | null = new Uint32Array(n);
+  const comptes = Array.from({ length: 6 }, () => new Uint32Array(CASES_DU_CHIFFRE));
+  for (let debut = 0; debut < n; debut += PAS) { poserLesClesDeNote(mots, ordre, hauts, basses, comptes, debut, Math.min(n, debut + PAS)); yield; }
+  const actifs = [0, 1, 2, 3, 4, 5].filter((chiffre) => !comptes[chiffre].includes(n));
+  // Deux jeux de tableaux, lus et écrits tour à tour ; un mot n'est porté que si une passe à venir le lit.
+  let versOrdre: Uint32Array | null = null, versHauts: Uint32Array | null = null, versBasses: Uint32Array | null = null;
+  for (let p = 0; p < actifs.length; p++) {
+    const chiffre = actifs[p], debuts = comptes[chiffre];
+    for (let c = 0, cumul = 0; c < CASES_DU_CHIFFRE; c++) { const x = debuts[c]; debuts[c] = cumul; cumul += x; }
+    const porterBas = p + 1 < actifs.length && actifs[p + 1] < 3, porterHaut = p + 1 < actifs.length && actifs[actifs.length - 1] >= 3;
+    const destOrdre: Uint32Array = versOrdre ?? new Uint32Array(n);
+    const destHauts: Uint32Array | null = porterHaut ? versHauts ?? new Uint32Array(n) : null;
+    const destBasses: Uint32Array | null = porterBas ? versBasses ?? new Uint32Array(n) : null;
+    const chiffres: Uint32Array = chiffre < 3 ? basses! : hauts!, decalage = 11 * (chiffre % 3);
+    for (let debut = 0; debut < n; debut += PAS) {
+      passeParBase(chiffres, decalage, 2047, debuts, debut, Math.min(n, debut + PAS), ordre, destOrdre, hauts, destHauts, basses, destBasses);
+      yield;
+    }
+    versOrdre = ordre; versHauts = porterHaut ? hauts : null; versBasses = porterBas ? basses : null;
+    ordre = destOrdre; hauts = destHauts; basses = destBasses;
+  }
+  return ordre;
+}
+
+/** Les lignes `debut` à `fin` : leur ordinal, les deux mots de leur clé, et chaque chiffre compté. */
+function poserLesClesDeNote(mots: Uint32Array, ordre: Uint32Array, hauts: Uint32Array, basses: Uint32Array, comptes: Uint32Array[], debut: number, fin: number): void {
+  const [c0, c1, c2, c3, c4, c5] = comptes;
+  for (let i = debut; i < fin; i++) {
+    let haut = mots[2 * i + MOT_HAUT], bas = mots[2 * i + 1 - MOT_HAUT];
+    // Un négatif garde ses bits, sauf `-0` ; un positif les retourne sous le bit de signe.
+    if (haut >>> 31) { if (haut === 0x80000000 && bas === 0) { haut = 0x7fffffff; bas = 0xffffffff; } }
+    else { haut = ~haut & 0x7fffffff; bas = ~bas >>> 0; }
+    ordre[i] = i; hauts[i] = haut; basses[i] = bas;
+    c0[bas & 2047]++; c1[(bas >>> 11) & 2047]++; c2[bas >>> 22]++;
+    c3[haut & 2047]++; c4[(haut >>> 11) & 2047]++; c5[haut >>> 22]++;
+  }
 }
 
 /** Une plage triée couvre des ordinaux contigus ; les plages fusionnent comme un compteur binaire. */
@@ -678,9 +753,9 @@ export class ClassementCompact {
    * Le rangement suit `comparer` : note décroissante, relique, clé, rang de
    * base. Une ligne non vérifiée a sa note de base et pas de relique : prises
    * dans l'ordre de base (notes de base décroissantes, puis rang de base),
-   * les non vérifiées n'ont plus qu'à se départager par clé à note égale, ce
-   * que deux tris par comptage font en temps linéaire (`departagerParCle`),
-   * même sous des milliers d'égalités (une VIT entière). Les vérifiées, peu
+   * les non vérifiées n'ont plus qu'à se départager par clé à note égale,
+   * plage par plage (`departagerParCleEtapes`), en temps linéaire même sous
+   * des milliers d'égalités (une VIT entière). Les vérifiées, peu
    * nombreuses au scellé, se rangent par `comparer` et se fusionnent aux
    * autres. Un ordre de base qui ne suit pas les notes de l'index (critère
    * d'une autre vue) : tout se range par `comparer`, d'une suite presque
@@ -723,11 +798,57 @@ export class ClassementCompact {
   }
   /**
    * Des lignes non vérifiées dans l'ordre de base, leurs notes décroissantes :
-   * à note égale, par clé puis rang de base. Un tri par comptage sur la clé
-   * (lignes prises dans l'ordre de base, donc rang de base croissant à clé
-   * égale), puis un tri par comptage stable sur la plage de note égale.
+   * à note égale, par clé puis rang de base. Les notes égales se suivent :
+   * chaque plage se départage à sa place. Jusqu'à `LIGNES_PAR_PLAGE_TRIEE`
+   * lignes, sur un nombre par ligne, le rang de sa clé au-dessus de sa
+   * position dans la plage : les trier range par clé, puis par rang de base,
+   * et leurs bits bas rendent la ligne. Les plages plus longues (une note
+   * entière, que des milliers de builds partagent) se rangent ensemble par
+   * comptage, en temps linéaire.
    */
   private *departagerParCleEtapes(lignes: Uint32Array): Generator<void, Uint32Array> {
+    const m = lignes.length, magasin = this.magasin, notes = this.notes, PLAGE = LIGNES_PAR_PLAGE_TRIEE;
+    const sortie = new Uint32Array(m), cles = new Float64Array(Math.min(m, PLAGE)), longues: number[] = [];
+    let lues = 0, enAttente = 0;
+    for (let a = 0; a < m;) {
+      const note = notes[lignes[a]];
+      let b = a + 1;
+      while (b < m && notes[lignes[b]] === note) b++;
+      const longueur = b - a;
+      if (longueur === 1) sortie[a] = lignes[a];
+      else if (longueur > PLAGE) { longues.push(a, b); enAttente += longueur; }
+      else {
+        if (longueur <= LIGNES_PAR_INSERTION) {
+          for (let k = 0; k < longueur; k++) {
+            const cle = magasin.rangCle(lignes[a + k]) * PLAGE + k;
+            let place = k;
+            while (place > 0 && cles[place - 1] > cle) { cles[place] = cles[place - 1]; place--; }
+            cles[place] = cle;
+          }
+        } else {
+          for (let k = 0; k < longueur; k++) cles[k] = magasin.rangCle(lignes[a + k]) * PLAGE + k;
+          cles.subarray(0, longueur).sort();
+        }
+        for (let k = 0; k < longueur; k++) sortie[a + k] = lignes[a + (cles[k] & (PLAGE - 1))];
+      }
+      a = b; lues += longueur;
+      if (lues >= LIGNES_PAR_ETAPE_DE_BASE) { lues = 0; yield; }
+    }
+    if (enAttente > 0) {
+      const reunies = new Uint32Array(enAttente);
+      for (let p = 0, k = 0; p < longues.length; p += 2) { reunies.set(lignes.subarray(longues[p], longues[p + 1]), k); k += longues[p + 1] - longues[p]; }
+      const rangees = yield* this.departagerParComptageEtapes(reunies);
+      for (let p = 0, k = 0; p < longues.length; p += 2) { const fin = k + longues[p + 1] - longues[p]; sortie.set(rangees.subarray(k, fin), longues[p]); k = fin; }
+    }
+    return sortie;
+  }
+  /**
+   * Le même départage pour des plages de toute longueur : un tri par comptage
+   * sur la clé (lignes prises dans l'ordre de base, donc rang de base
+   * croissant à clé égale), puis un tri par comptage stable sur la plage de
+   * note égale.
+   */
+  private *departagerParComptageEtapes(lignes: Uint32Array): Generator<void, Uint32Array> {
     const m = lignes.length, magasin = this.magasin;
     const plageDe = new Uint32Array(magasin.longueur);
     let plages = 0;
@@ -1150,6 +1271,15 @@ type EntreeDeBase = NotesDeCritere & { cle: string; ordre: Uint32Array | null };
 const CRITERES_QUITTES_GARDES = 4;
 /** Les objectifs notés en temps mort, décroissants, sous la mesure de la vue, et gardés comme la vue (~8 octets par candidat chacun). */
 const OBJECTIFS_AU_REPOS: readonly ColonneResultat[] = ['degats_reels', 'ehp', 'efficience'];
+/** Les lignes de l'index d'aperçu pendant la recherche, et de la tête d'une grande sélection au scellé. */
+const LIGNES_DE_L_APERCU = 3000;
+/**
+ * Au scellé, une sélection d'au moins autant de lignes se classe en deux
+ * temps (`CorpsClassement.poserLaTete`) : ses meilleures lignes d'abord, le
+ * classement complet derrière la file. En dessous, le classement complet
+ * arrive avant qu'une page intermédiaire ne serve.
+ */
+export const LIGNES_POUR_UNE_TETE = 500_000;
 
 function compteurSuivant(n: number): number {
   if (!Number.isSafeInteger(n) || n >= Number.MAX_SAFE_INTEGER) throw new Error('Compteur du classeur épuisé ; recréer le propriétaire');
@@ -1206,7 +1336,7 @@ export class CorpsClassement {
   private auFil: OrdreAuFil[] = [];
   private auFilEnAttente = false;
   /** Notes et comparaisons de l'ordre de base de cette recherche, au fil des blocs et au scellé. */
-  readonly travail: CompteOrdreDeBase = { notes: 0, comparaisons: 0 };
+  readonly travail: CompteOrdreDeBase = { notes: 0, comparaisons: 0, rangees: 0 };
   // Les notes et ordres de base déjà calculés sur l'index courant, par critère
   // (`tri|mesure|sens`) : ils ne lisent que les candidats collectés et le
   // contexte photographié, sans cache. L'objectif lancé (l'ordre du fond) et
@@ -1228,6 +1358,13 @@ export class CorpsClassement {
   // Posé une fois par recherche (`arreterSurMemoire`) : plus de file, plus
   // d'index agrandi ; levé seulement par une nouvelle recherche ou `liberer`.
   private memoire: ArretMemoire | null = null;
+  // Du scellé d'une grande sélection (`poserLaTete`) au classement complet :
+  // l'index ne tient que les meilleures lignes de la sélection (`lignes`,
+  // leurs ordinaux dans le flux), le début exact de l'ordre du fond. Le
+  // magasin de toutes les lignes (`complet`) et leur ordre du fond (`fond`)
+  // se préparent par `etapes` derrière la file ; `pret`, la tâche du
+  // classement complet les prend.
+  private tete: { lignes: Uint32Array; complet: ClassementCompact | null; fond: EntreeDeBase | null; etapes: Generator<void> | null; pret: boolean } | null = null;
 
   constructor(private readonly sorties: {
     publier: (p: InstantaneClassement) => void;
@@ -1239,17 +1376,20 @@ export class CorpsClassement {
      * résolution reprend dans le classeur.
      */
     incident: (raison: string, detail: unknown, voie?: number) => void;
-  }, private readonly differe = false, modeResolution: 'distante' | 'directe' = 'distante') {
+  }, private readonly differe = false, modeResolution: 'distante' | 'directe' = 'distante',
+  /** Les lignes gardées à partir desquelles une sélection scellée se classe en deux temps (`poserLaTete`). */
+  private readonly lignesPourUneTete = LIGNES_POUR_UNE_TETE) {
     this.repli = modeResolution === 'directe';
   }
 
   get travailEnCours() { return this.tache !== null; }
   /**
    * Une tranche du Worker : la tâche par pas, visée 4 ms, puis la pompe
-   * (file et publication) ; la tâche finie, le travail au fil des blocs, puis
-   * le temps mort, dans ce qui reste d'au plus 1 ms. Vrai s'il reste du
-   * travail : le Worker relance une tranche par message de canal, derrière
-   * les messages déjà reçus (annulation, crédits, réponses du résolveur).
+   * (file et publication) ; la tâche finie, la suite d'une tête dans le reste
+   * de la tranche, puis le travail au fil des blocs et le temps mort, dans ce
+   * qui reste d'au plus 1 ms. Vrai s'il reste du travail : le Worker relance
+   * une tranche par message de canal, derrière les messages déjà reçus
+   * (annulation, crédits, réponses du résolveur).
    * `maintenant` : l'horloge, `performance.now` dans le Worker.
    */
   tranche(maintenant: () => number): boolean {
@@ -1257,11 +1397,12 @@ export class CorpsClassement {
     do { this.avancer(); } while (this.travailEnCours && maintenant() < limite);
     this.pomper(maintenant());
     if (!this.travailEnCours) {
+      if (this.suiteEnCours) for (let t = maintenant(); t < limite && this.avancerLaSuite(t); t = maintenant()) { /* tranche de la suite d'une tête */ }
       const fin = Math.min(limite, maintenant() + 1);
       while (this.avancerAuFil() && maintenant() < fin) { /* tranche au fil des blocs */ }
       while (maintenant() < fin && this.avancerAuRepos()) { /* tranche du temps mort */ }
     }
-    return this.travailEnCours || this.travailEnRepli || this.travailAuFil || this.travailAuRepos;
+    return this.travailEnCours || this.travailEnRepli || this.travailAuFil || this.travailAuRepos || this.suiteEnCours;
   }
   avancer(): void {
     if (this.tache?.next().done) this.tache = null;
@@ -1283,7 +1424,7 @@ export class CorpsClassement {
     this.index = null; this.fileExhaustive = null; this.base = new Uint32Array(); this.fondPropre = null; this.bilan = null; this.collecteScellee = false;
     this.auFil = []; this.auFilEnAttente = false; this.travail.notes = 0; this.travail.comparaisons = 0;
     this.ordresDeBase = { index: null, entrees: [] }; this.apercu = null; this.repos = null; this.reposAbandonnes = new Set(); this.fileAuRepos = false;
-    this.curseurConfirmation = null; this.memoire = null;
+    this.curseurConfirmation = null; this.memoire = null; this.tete = null;
     this.versions = { versionSchema: 1, idRecherche, idInventaire: contexte.idInventaire,
       idContexteResolution: this.versions.idContexteResolution, revisionDonnees: 0, idVue: 0, revisionPubliee: 0, idDemande };
     this.entrees = null;
@@ -1383,14 +1524,18 @@ export class CorpsClassement {
    * lesquelles la sélection a choisi ses lignes (`noteDuLancement`, même
    * critère, même mesure, même sens) : elles se relisent, au lieu de renoter
    * chaque build gardé. Rien quand une note manque, que la sélection range
-   * sans la garder telle quelle, ni une fois sa source libérée.
+   * sans la garder telle quelle, ni une fois sa source libérée. Les lignes de
+   * l'index d'une tête relisent chacune la note de leur ordinal du flux.
    */
   private notesDeLaSelection(critere: StatKey | Objective, metric: OptimMetric, sens: SensTri, n: number): NotesConnues | undefined {
     const selection = this.selection, contexte = this.contexte;
     if (!selection || !contexte || this.memoire || n > selection.longueur) return undefined;
     if (critere !== this.triDuLancement() || metric !== contexte.recherche.metric || sens !== SENS_PAR_DEFAUT) return undefined;
     const notes = selection.notesGardees;
-    return notes ? { nombre: n, note: (i) => notes[i], ordre: null } : undefined;
+    if (!notes) return undefined;
+    const lignes = this.tete && !this.tete.pret ? this.tete.lignes : null;
+    if (!lignes) return { nombre: n, note: (i) => notes[i], ordre: null };
+    return n > lignes.length ? undefined : { nombre: n, note: (j) => notes[lignes[j]], ordre: null };
   }
   /**
    * Un objectif à noter en temps mort sur la population scellée : Dégâts
@@ -1517,9 +1662,87 @@ export class CorpsClassement {
     if (!this.courant(idRecherche)) return;
     // Après un arrêt sur la mémoire, l'index ne s'agrandit plus : aucune allocation refusée ne se retente.
     if (this.memoire) { this.libererSourceScellee(); return; }
-    const nombre = this.collecteScellee ? this.flux.longueur : Math.min(3000, this.flux.longueur);
+    // Sous une tête, la cible est la sienne jusqu'à ce que sa suite pose celle du classement complet.
+    if (this.tete || (this.collecteScellee && this.poserLaTete())) return;
+    const nombre = this.collecteScellee ? this.flux.longueur : Math.min(LIGNES_DE_L_APERCU, this.flux.longueur);
     if (this.nombreCible !== nombre) { this.nombreCible = nombre; this.trierBase(); this.sale = true; }
     this.libererSourceScellee();
+  }
+  /**
+   * Au scellé d'une grande sélection (`lignesPourUneTete`), le classement de
+   * toutes ses lignes prend des secondes pendant lesquelles rien ne se publie
+   * ni ne se résout. L'index ne tient donc d'abord que ses
+   * `LIGNES_DE_L_APERCU` meilleures lignes (`SelectionDesMeilleurs.meilleures`),
+   * le début exact de l'ordre du fond : la file résout aussitôt les builds que
+   * le classement complet lui aurait donnés, et la page les montre. Le
+   * classement complet suit (`avancerLaSuite`) ; le bilan part avec lui.
+   *
+   * Seulement dans le Worker (`differe`), pour une vue qui suit l'objectif
+   * lancé sans borne active (une autre vue ne lit pas ces lignes en premier,
+   * des bornes peuvent les masquer toutes) et des notes que la sélection garde
+   * toutes. Vrai si la tête est posée.
+   */
+  private poserLaTete(): boolean {
+    const selection = this.selection, vue = this.vue;
+    if (!this.differe || !selection || !vue || this.nombreCible === selection.longueur) return false;
+    if (selection.longueur < this.lignesPourUneTete || selection.longueur <= LIGNES_DE_L_APERCU) return false;
+    if (!this.vueSuitLeLancement(vue) || this.bornes.actives.length > 0 || !selection.notesGardees) return false;
+    this.tete = { lignes: selection.meilleures(LIGNES_DE_L_APERCU), complet: null, fond: null, etapes: null, pret: false };
+    // L'index d'aperçu de la recherche tient d'autres lignes, sous d'autres ordinaux : rien ne s'en garde.
+    this.index?.invalider(); this.index = null; this.base = new Uint32Array(); this.fondPropre = null;
+    this.apercu = null; this.repos = null; this.curseurConfirmation = null;
+    this.nombreCible = this.tete.lignes.length;
+    this.versions.revisionDonnees = compteurSuivant(this.versions.revisionDonnees);
+    this.trierBase(); this.sale = true;
+    return true;
+  }
+  /** Le classement complet d'une tête reste à préparer derrière la file. */
+  private get suiteEnCours(): boolean { return this.tete !== null && !this.tete.pret; }
+  /**
+   * Un pas de la suite d'une tête : le magasin de toutes les lignes gardées
+   * et leur ordre du fond (`suiteEtapes`), préparés à côté de l'index de la
+   * tête, que la file et la page lisent pendant ce temps. Cela fait, ce que
+   * la file a résolu se publie (la tâche qui suit ne publie rien avant sa
+   * fin), puis la tâche du classement complet les prend (`trierBaseEtapes`).
+   * Faux quand il n'y a rien à faire dans cette tranche. Le Worker ne
+   * l'appelle qu'après sa tâche et sa file.
+   */
+  private avancerLaSuite(maintenant: number): boolean {
+    const tete = this.tete;
+    if (!tete || tete.pret || !this.index || !this.contexte || !this.vue) return false;
+    if (!tete.complet) {
+      const flux = this.flux;
+      tete.complet = new ClassementCompact(candidatsParIndice(flux.longueur, (i) => flux.lire(i)), undefined, true);
+      tete.etapes = this.suiteEtapes(tete, tete.complet);
+      return true;
+    }
+    if (tete.etapes) {
+      if (tete.etapes.next().done) tete.etapes = null;
+      return true;
+    }
+    // Refusée : l'index de la tête rattrape d'abord le cache, par une tâche ; la publication reste due.
+    if (!this.publier(maintenant, true)) return false;
+    tete.pret = true; this.nombreCible = this.flux.longueur;
+    this.trierBase(); this.sale = true; this.publicationForcee = true;
+    return true;
+  }
+  /**
+   * Ce que le classement complet d'une tête peut préparer sans toucher à
+   * l'index en place : le magasin de toutes les lignes, puis l'ordre du fond,
+   * rangé sur les notes de la sélection comme `notesDeBaseEtapes` et
+   * `ordreDeBaseEtapes` le feraient dans la tâche.
+   */
+  private *suiteEtapes(tete: NonNullable<CorpsClassement['tete']>, complet: ClassementCompact): Generator<void> {
+    yield* complet.magasin.initialiserDepuisBlocs(this.flux.blocsRecus);
+    const contexte = this.contexte, notes = this.selection?.notesGardees;
+    if (!contexte || !notes) return;
+    const n = complet.magasin.longueur, critere = this.triDuLancement(), metric = contexte.recherche.metric;
+    const connues: NotesConnues = { nombre: n, note: (i) => notes[i], ordre: null };
+    const source = candidatsParIndice(n, (i) => complet.magasin.candidat(i, false));
+    const deBase = yield* notesDeCollecteEtapes(source, critere, optionsDuContexte(contexte, null, metric), this.travail, connues);
+    const fond: EntreeDeBase = { ...deBase, cle: cleCritere(critere, metric, SENS_PAR_DEFAUT), ordre: null };
+    fond.ordre = yield* rangerNotesEtapes(fond, this.travail, connues);
+    tete.fond = fond;
   }
   sceller(idRecherche: number, nombre: number, derniereSequence: number, bilan: Omit<SearchResult, 'candidates'> | null): void {
     if (!this.courant(idRecherche)) return;
@@ -1545,7 +1768,8 @@ export class CorpsClassement {
   private libererSourceScellee(): void {
     // Le magasin n'adopte la source qu'une fois sa construction terminée.
     // Le travail au fil des blocs a servi : l'index porte désormais notes et ordre de base.
-    if (this.collecteScellee && this.index?.magasin.longueur === this.nombreCible && !this.tache) { this.flux.liberer(); this.lots = []; this.auFil = []; }
+    // Sous une tête, la source reste à lire : le classement complet n'est pas en place.
+    if (this.collecteScellee && !this.tete && this.index?.magasin.longueur === this.nombreCible && !this.tache) { this.flux.liberer(); this.lots = []; this.auFil = []; }
   }
   changerVue(vue: VueClassement, idVue: number, idDemande: number): void {
     if (!this.contexte || idVue <= this.versions.idVue) return;
@@ -1734,10 +1958,16 @@ export class CorpsClassement {
     if (!this.contexte || !this.vue) return;
     let index = this.index;
     const neuf = !index || index.magasin.longueur !== this.nombreCible;
-    if (!index || neuf) {
-      const source = candidatsParIndice(this.nombreCible, (i) => this.flux.lire(i));
+    const tete = this.tete;
+    if (tete?.pret && tete.complet && neuf) {
+      index = tete.complet;
+      if (tete.fond) this.garderEntree(index, tete.fond);
+    } else if (!index || neuf) {
+      // Sous une tête, la ligne `j` de l'index est la ligne `lignes[j]` du flux.
+      const lignes = tete?.lignes;
+      const source = candidatsParIndice(this.nombreCible, lignes ? (j) => this.flux.lire(lignes[j]) : (i) => this.flux.lire(i));
       index = new ClassementCompact(source, undefined, true);
-      yield* index.magasin.initialiserDepuisBlocs(this.flux.blocsRecus);
+      yield* lignes ? index.magasin.initialiser(source) : index.magasin.initialiserDepuisBlocs(this.flux.blocsRecus);
     }
     const indexTrie = index;
     const source = candidatsParIndice(index.magasin.longueur, (i) => indexTrie.magasin.candidat(i, false));
@@ -1760,10 +1990,29 @@ export class CorpsClassement {
       this.fondPropre = { index, ordre: fond };
     } else this.fondPropre = null;
     yield* this.actualiserEtapes(index, fond);
+    if (this.tete?.complet === index) this.quitterLaTete(index);
     this.index = index; this.base = base;
     this.visites = new Uint32Array(index.magasin.longueur); this.passage = 0;
     this.apercu = null;
     this.sale = true;
+  }
+  /**
+   * Le classement complet remplace l'index d'une tête. Ce que la file a noté
+   * est dans le cache, que `complet` vient de lire ; les confirmations en
+   * fond, elles, sont des drapeaux du magasin de la tête : elles passent à
+   * celui-ci, sans quoi la file les redemanderait. Les ordinaux changent.
+   */
+  private quitterLaTete(complet: ClassementCompact): void {
+    const tete = this.index?.magasin;
+    if (tete) {
+      for (const g of tete.chefs()) {
+        if (!tete.confirme(g)) continue;
+        const groupe = complet.magasin.groupeDeCle(tete.cle(g));
+        if (groupe !== undefined) complet.magasin.confirmer(groupe);
+      }
+    }
+    this.tete = null;
+    this.versions.revisionDonnees = compteurSuivant(this.versions.revisionDonnees);
   }
   private cacheLecture(): ReadonlyMap<string, ResultatArtefacts> {
     return this.cache;
@@ -2010,7 +2259,8 @@ export class CorpsClassement {
     this.abandonnerReponses(); this.fileExhaustive = null;
     const gardes = this.index?.magasin.longueur ?? 0;
     this.memoire = { gardes, trouves: this.recusDuMoteur };
-    this.nombreCible = gardes;
+    // Sous une tête, l'index gardé est le sien : le classement complet est abandonné avec son magasin.
+    this.nombreCible = gardes; this.tete = null;
     // L'index gardé se reclasse sur lui-même (aucune ligne ajoutée) ; les blocs au-delà sont rendus.
     if (this.index) this.trierBase();
     this.libererSourceScellee();
@@ -2019,7 +2269,7 @@ export class CorpsClassement {
   }
   liberer(): void {
     this.abandonnerReponses();
-    this.memoire = null;
+    this.memoire = null; this.tete = null;
     this.publicationForcee = false;
     this.collecteScellee = false;
     this.tache = null; this.nombreCible = 0; this.plages = []; this.reponsesEnAttente = [];
@@ -2126,7 +2376,8 @@ export class CorpsClassement {
       // Après un arrêt sur la mémoire, son avis dit seul ce qui est gardé sur ce qui est trouvé.
       depassement: !this.memoire && this.selection && this.selection.trouves > this.selection.plafond
         ? { plafond: this.selection.plafond, trouves: this.selection.trouves } : null,
-      bilan: this.bilan };
+      // Sous une tête, la recherche n'est pas finie pour l'écran : le bilan part avec le classement complet.
+      bilan: this.tete ? null : this.bilan };
   }
   private filtrePublie(parCategorie: number[][], total: number, confirmes: number, avecFile: boolean, recus: number): FiltrePublie {
     const [nonVerifies, confirmees, ecartes] = parCategorie.map((ligne) => ligne.reduce((s, n) => s + n, 0));
@@ -2140,8 +2391,9 @@ export class CorpsClassement {
       indeterminesNumeriques: de(CATEGORIE_LIGNE.indeterminee),
     };
     const b = this.bornes;
+    // Sous une tête, les lignes hors d'elle ne sont pas encore jugées : aucun verdict de vue vide.
     const vide = b.contradictoires.length ? 'bornes-contradictoires'
-      : b.actives.length && this.collecteScellee && comptes.visiblesConfirmes + comptes.potentielsNonVerifies + comptes.indeterminesNumeriques === 0
+      : b.actives.length && this.collecteScellee && !this.tete && comptes.visiblesConfirmes + comptes.potentielsNonVerifies + comptes.indeterminesNumeriques === 0
         && comptes.masquesConfirmes + comptes.masquesNonVerifies > 0 ? 'aucune-sous-filtre' : null;
     // La règle des pages des confirmées, sur la vue filtrée : confirmées visibles et potentiels.
     const pages = compteConfirmeDesComptes({ recus: total, resolus: confirmes, confirmees: confirmes, avecFile, trouves: total,
