@@ -145,13 +145,22 @@ la justesse : aucune sans la référence exhaustive qu'exige le skill
   ([§ Classement incrémental](../03-developpeur/optimizer/moteur/optimiseur-artefacts.md#classement-incrémental)).
   Les notes égales sont la règle : au million, 98 % des lignes en
   Efficience, 76 % en PV effectifs, 80 % en Dégâts réels, par plages de 162
-  à 2 782 lignes.
+  à 2 782 lignes. Les tris par base prennent des tableaux de travail (32
+  octets par groupe au rang des clés, 24 par ligne à l'ordre des notes),
+  que le moteur ne rend qu'à son ramassage suivant. Pour 14 millions de
+  builds gardés, le pic de mémoire du processus est de 5,6 Go sur un PC à
+  six Workers, contre 5,4 Go avec un tri par fusion et des rangs cherchés
+  identifiant par identifiant ; au cloud, à deux Workers, il est le même des
+  deux façons (7,2 Go, à la fin de la tâche finale).
 - **Idée** : regrouper les colonnes de l'arbre par nœud, pour qu'un nœud
   bâti n'écrive qu'à un endroit ; faire adopter au magasin les colonnes des
-  blocs reçus au lieu de les recopier.
-- **Bloque** : à mesurer. Les deux touchent des structures que tout le
-  classeur lit (`OrdreCompact`, `CandidatsCompacts`). Sauter le départage
-  par clé ne gagne rien : presque toutes les lignes sont en égalité.
+  blocs reçus au lieu de les recopier ; pour la mémoire, réemployer les
+  tableaux d'un tri au suivant, et ranger les numéros du groupement dans les
+  mots du tri des clés.
+- **Bloque** : à mesurer. Les deux premières touchent des structures que
+  tout le classeur lit (`OrdreCompact`, `CandidatsCompacts`). Sauter le
+  départage par clé ne gagne rien : presque toutes les lignes sont en
+  égalité. Sur le PC, l'étape qui atteint le pic n'est pas connue.
 
 ### Noter un build sans allouer
 
