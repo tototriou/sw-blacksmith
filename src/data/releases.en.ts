@@ -14,6 +14,8 @@ export const RELEASES_EN: Release[] = [
     title: 'The Android app is easy to find on your phone',
     changes: [
       { kind: 'fix', scope: 'Home', text: 'On a phone, “Android app” leads to the APK download.' },
+      { kind: 'feat', scope: 'Siege', text: 'Report: a suggested team for each attack, taken from recommendations or built by hand, posted on Discord.' },
+      { kind: 'fix', scope: 'Interface', text: 'Escape in a suggestion list closes it without closing the window or losing what you typed.' },
     ],
   },
   {
