@@ -10,8 +10,13 @@ import type { Release } from './releases';
 export const RELEASES_EN: Release[] = [
   {
     version: '2.8.1',
-    date: '2026-12-16',
-    title: 'The Android app is easy to find on your phone',
+    date: '2026-12-21',
+    title: 'The Optimizer finishes much faster, and tablets fit in landscape',
+    highlights: [
+      'Optimizer: past the build cap, a search finishes much faster, and the best builds show up as soon as it ends.',
+      'Siege: the report suggests a team for each attack, posted on Discord.',
+      'Tablets: iPad no longer zooms on a double tap, and screens fit in landscape.',
+    ],
     changes: [
       { kind: 'fix', scope: 'Home', text: 'On a phone, “Android app” leads to the APK download.' },
       { kind: 'fix', scope: 'Application', text: 'On iPad, a double tap no longer zooms the page; pinch-to-zoom still works.' },
@@ -19,10 +24,13 @@ export const RELEASES_EN: Release[] = [
       { kind: 'fix', scope: 'My account', text: 'My teams: on a tablet in landscape, an open team’s name and note are no longer cut off.' },
       { kind: 'fix', scope: 'My account', text: 'Rune summary: on a tablet in landscape, the cards move to two columns and their figures no longer spill out.' },
       { kind: 'fix', scope: 'Optimizer', text: 'Past the build cap, a search finishes much faster whatever the objective, keeping the same builds.' },
+      { kind: 'fix', scope: 'Optimizer', text: 'At the end of a large search, the best builds show up right away, before the full ranking.' },
       { kind: 'fix', scope: 'Optimizer', text: 'At “Exhaustive” depth, when the previous step leaves room for fewer than 3,000 builds under the cap, the step that overflows it does show its best builds.' },
       { kind: 'fix', scope: 'Optimizer', text: 'A monster whose copies are all in the list can still be added, as not owned.' },
       { kind: 'fix', scope: 'Optimizer', text: 'When you re-import your account, a not-owned monster in a list takes the new copy.' },
       { kind: 'feat', scope: 'Siege', text: 'Report: a suggested team for each attack, taken from recommendations or built by hand, posted on Discord.' },
+      { kind: 'fix', scope: 'Recommendations', text: 'The channel column and “Hidden” name channels without “blacksmith-reco-”; hovering shows the full name.' },
+      { kind: 'fix', scope: 'Speed tuning', text: '/speedtune and “Add a counter” read a screenshot five times faster.' },
       { kind: 'fix', scope: 'Interface', text: 'Escape in a suggestion list closes it without closing the window or losing what you typed.' },
     ],
   },
