@@ -54,8 +54,8 @@ des résultats — changeait d'une machine à l'autre.
 Pour « Exemplaire », [optimizer-recherche.test.ts](rendu/optimizer-recherche.test.ts)
 vérifie aux deux formats les vues et l'aperçu sans effet sur l'équipement
 optimisé (artéfacts et relique transmis compris), la comparaison avec la
-fiche regardée et sa validation pour le membre. Le choix successif et la
-ligne indisponible au clavier comme à la souris vivent dans
+fiche regardée et sa validation pour le membre. Le choix successif et
+l'exemplaire non possédé en plus, au clavier comme à la souris, vivent dans
 [optimizer-recherche.test.ts](rendu/optimizer-recherche.test.ts) ; la
 décision d'ajout pure dans [liste-exemplaires.test.ts](liste-exemplaires.test.ts).
 

@@ -94,7 +94,7 @@ import {
 import { testMemoireOptimizerRejetsConserves, testMemoireOptimizerTextesCriteresStricts } from './optimizer-member-rejections.test';
 import { testOptimizerRattachementReferenceConservee } from './optimizer-rattachement-attribution.test';
 import { testOptimizerRattachementIdentites, verificationsOptimizerRattachementOrdres, testOptimizerRattachementDepartageEtPrises,
-  testOptimizerRattachementCopiesSansExemplaire, testOptimizerRattachementPermutationEtProprietaire,
+  testOptimizerRattachementCopiesSansExemplaire, testOptimizerRattachementNonPossedeVersExemplaireReel, testOptimizerRattachementPermutationEtProprietaire,
   testOptimizerRattachementRuneVendue, testOptimizerRattachementDefensesComplet, testOptimizerRattachementBranchement, testOptimizerRattachementSpeedTune } from './optimizer-rattachement.test';
 import testMeules, { testGemmeMemeStat, testRegemmeDifferent, testPlanFaisable, testGemmesMemeGain, testReserveDesGrades, testGainAvecReserve, testPalier, testRegistre, testSansDowngrade } from './meules.test';
 import { testCourbesRunesParRang, testCourbesRunesRuneARune, testCourbesRunesSansGemmeSimulee } from './rune-courbes.test';
@@ -301,7 +301,7 @@ import { testRenduOptimizerEquipeImpossibleZeroLibre, testRenduTelephoneOptimize
 import { testRenduOptimizerRechercheBoxResolu, testRenduTelephoneOptimizerRechercheBoxResolu,
   testRenduOptimizerRechercheDejaMembre, testRenduTelephoneOptimizerRechercheDejaMembre,
   testRenduOptimizerRechercheExemplaireSuivant, testRenduTelephoneOptimizerRechercheExemplaireSuivant,
-  testRenduExemplaireLigneIndisponibleClavierSouris, testRenduTelephoneExemplaireLigneIndisponibleClavierSouris } from './rendu/optimizer-recherche.test';
+  testRenduExemplaireNonPossedeEnPlusClavierSouris, testRenduTelephoneExemplaireNonPossedeEnPlusClavierSouris } from './rendu/optimizer-recherche.test';
 import { testRenduOptimizerRechercheSourceRta, testRenduTelephoneOptimizerRechercheSourceRta,
   testRenduOptimizerRechercheSourceSiege, testRenduTelephoneOptimizerRechercheSourceSiege,
   testRenduOptimizerRechercheDesambiguise, testRenduTelephoneOptimizerRechercheDesambiguise,
@@ -589,8 +589,8 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testRenduOptimizerRechercheDejaMembre', testRenduOptimizerRechercheDejaMembre],
   ['testRenduTelephoneOptimizerRechercheDejaMembre', testRenduTelephoneOptimizerRechercheDejaMembre],
   ['testRenduOptimizerRechercheExemplaireSuivant', testRenduOptimizerRechercheExemplaireSuivant],
-  ['testRenduExemplaireLigneIndisponibleClavierSouris', testRenduExemplaireLigneIndisponibleClavierSouris],
-  ['testRenduTelephoneExemplaireLigneIndisponibleClavierSouris', testRenduTelephoneExemplaireLigneIndisponibleClavierSouris],
+  ['testRenduExemplaireNonPossedeEnPlusClavierSouris', testRenduExemplaireNonPossedeEnPlusClavierSouris],
+  ['testRenduTelephoneExemplaireNonPossedeEnPlusClavierSouris', testRenduTelephoneExemplaireNonPossedeEnPlusClavierSouris],
   ['testRenduExemplaireBuildOrigineEquipementOptimise', testRenduExemplaireBuildOrigineEquipementOptimise],
   ['testRenduTelephoneExemplaireBuildOrigineEquipementOptimise', testRenduTelephoneExemplaireBuildOrigineEquipementOptimise],
   ['testRenduExemplaireComparerFicheBuildOrigine', testRenduExemplaireComparerFicheBuildOrigine],
@@ -1531,6 +1531,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ...verificationsOptimizerRattachementOrdres,
   ['testOptimizerRattachementDepartageEtPrises', testOptimizerRattachementDepartageEtPrises],
   ['testOptimizerRattachementCopiesSansExemplaire', testOptimizerRattachementCopiesSansExemplaire],
+  ['testOptimizerRattachementNonPossedeVersExemplaireReel', testOptimizerRattachementNonPossedeVersExemplaireReel],
   ['testOptimizerRattachementPermutationEtProprietaire', testOptimizerRattachementPermutationEtProprietaire],
   ['testOptimizerRattachementRuneVendue', testOptimizerRattachementRuneVendue],
   ['testOptimizerRattachementDefensesComplet', testOptimizerRattachementDefensesComplet],

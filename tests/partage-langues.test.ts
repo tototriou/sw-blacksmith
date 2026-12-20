@@ -76,8 +76,8 @@ export function testPartageLangues() {
   const lushen = { id: 1, name: 'Lushen' } as Monster;
   const sansExemplaire = { box: [], rta: [], 'siege-defense': [], 'siege-offense': [] };
   egal(
-    exemplaireSuivantEspece(lushen, sansExemplaire, [{ listId: 'L', selector: { source: 'unowned', monsterId: '1' } }], 'L', en).raison,
-    'Lushen is already in the list',
+    exemplaireSuivantEspece(lushen, sansExemplaire, [{ listId: 'L', selector: { source: 'unowned', monsterId: '1' } }], 'L', en).note,
+    'Lushen is already in the list · add a not-owned copy',
     'Optimizer : espèce déjà dans la liste, en anglais'
   );
   egal(

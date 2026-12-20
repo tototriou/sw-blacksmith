@@ -34,7 +34,9 @@ interface BestiaryModeProps {
   mode: 'bestiary';
   candidates: Monster[];
   onPick: (monster: Monster) => void;
-  disponibilite?: (monster: Monster) => { raison: string | null };
+  // Une note sous le nom (l'Optimizer : « déjà dans la liste · ajouter un
+  // exemplaire non possédé ») ; la ligne reste choisissable.
+  disponibilite?: (monster: Monster) => { note: string | null };
   placeholder?: string;
 }
 
@@ -136,7 +138,6 @@ function BestiaryPicker({ candidates, onPick, placeholder, disponibilite }: Best
     setQuery,
     idBase,
     onValider: (r) => onPick(r.monster),
-    estDesactive: (r) => !!disponibilite?.(r.monster).raison,
   });
 
   return (
@@ -161,25 +162,23 @@ function BestiaryPicker({ candidates, onPick, placeholder, disponibilite }: Best
           ) : (
             results.map((r, i) => {
               const estActif = i === nav.actif;
-              const raison = disponibilite?.(r.monster).raison;
+              const note = disponibilite?.(r.monster).note;
               return (
                 <div
                   key={r.monster.id}
                   {...nav.optionProps(i)}
-                  aria-disabled={!!raison}
                   onMouseDown={(e) => {
                     e.preventDefault();
-                    if (raison) return;
                     onPick(r.monster);
                     nav.reinitialiser();
                   }}
-                  className={`flex w-full items-center gap-2.5 px-3 py-1.5 text-left transition ${raison ? 'cursor-default text-ink-dim' : 'cursor-pointer'}
+                  className={`flex w-full cursor-pointer items-center gap-2.5 px-3 py-1.5 text-left transition
                     ${estActif ? 'bg-accent-soft' : ''}`}
                 >
                   <MonsterAvatar monster={r.monster} size={28} className="flex-none" />
                   <span className="min-w-0 flex-1 text-[13px] font-medium">
                     <span className="block truncate">{r.monster.name}</span>
-                    {raison && <span className="block text-micro text-ink-dim">{raison}</span>}
+                    {note && <span className="block text-micro text-ink-dim">{note}</span>}
                   </span>
                 </div>
               );

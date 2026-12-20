@@ -21,14 +21,17 @@ const egal = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const visible = (e: Element) => e.getBoundingClientRect().width > 0 && getComputedStyle(e).visibility !== 'hidden';
 const bouton = (texte: string) => [...document.querySelectorAll<HTMLButtonElement>('button')]
   .find(e => visible(e) && e.textContent?.trim().startsWith(texte))!;
-async function rechercher(b: Banc, nom = 'Premier') {
+async function taper(b: Banc, nom: string) {
   const champ = [...document.querySelectorAll<HTMLInputElement>('[placeholder="Rechercher un monstre…"]')].find(visible)!;
   await b.geste(() => {
     champ.focus();
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(champ, nom);
     champ.dispatchEvent(new Event('input', { bubbles: true }));
   });
-  const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(e => visible(e) && e.textContent?.includes(nom))!;
+  return [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(e => visible(e) && e.textContent?.includes(nom))!;
+}
+async function rechercher(b: Banc, nom = 'Premier') {
+  const option = await taper(b, nom);
   await b.geste(() => option.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true })));
 }
 async function creer(b: Banc) {
@@ -88,14 +91,21 @@ export async function preuvesRechercheOptimizer(b: Banc, nom: string): Promise<[
     verifier(b.etat().resultsPage === 1 && JSON.stringify(photoCriteres(b.etat(), { type: 'personnel' })) === criteresAvant
       && JSON.stringify(memoire(b.troisieme)?.criteres) === criteresAvant,
       'transition Box suivante de l’espèce affichée : pagination effacée, critères et combat gardés et immédiatement capturés');
-    await rechercher(b);
-    verifier(membres().length === 2 && egal(b.etat().sourceSelector, b.troisieme), 'Box complète : clic refusé, sélection inchangée');
-    const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(e => visible(e) && e.textContent?.includes('Premier'))!;
-    verifier(option.getAttribute('aria-disabled') === 'true' && option.textContent?.includes('Les 2 Premier de ta Box sont dans la liste') === true,
-      'ligne indisponible : affichée avec sa raison et aria-disabled');
+    const option = await taper(b, 'Premier');
+    verifier(option.getAttribute('aria-disabled') === null
+      && option.textContent?.includes('Les 2 Premier de ta Box sont dans la liste · ajouter un exemplaire non possédé') === true,
+      'Box complète : ligne choisissable, qui annonce l’exemplaire non possédé');
+    await b.geste(() => option.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true })));
+    const enPlus: ExclusionSelector = { source: 'unowned', monsterId: '1' };
+    verifier(membres().length === 3 && egal(b.etat().sourceSelector, enPlus) && memoire(enPlus)?.criteres.minStats.spd === 235,
+      'Box complète : un exemplaire non possédé ajouté, critères capturés');
+    await taper(b, 'Premier');
     const champ = [...document.querySelectorAll<HTMLInputElement>('[placeholder="Rechercher un monstre…"]')].find(visible)!;
     await b.geste(() => champ.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })));
-    verifier(membres().length === 2 && egal(b.etat().sourceSelector, b.troisieme) && champ.value === 'Premier', 'ligne indisponible au clavier : Entrée refusée, champ conservé');
+    const copie2: ExclusionSelector = { source: 'unowned', monsterId: '1', copie: 2 };
+    verifier(membres().length === 4 && egal(b.etat().sourceSelector, copie2), 'au clavier : un second non possédé, numéroté');
+    verifier(memoire(enPlus)?.criteres.minStats.spd === 235 && memoire(copie2)?.criteres.minStats.spd === 235,
+      'deux non possédés : deux membres distincts, chacun sa mémoire');
   } else if (nom === 'source-rta' || nom === 'source-siege' || nom === 'desambiguise' || nom === 'creation-sans-source') {
     await b.geste(() => b.changerBox(b.data().box.filter(m => m.monster.com2usId !== 10101)));
     if (nom === 'desambiguise') await b.geste(() => {

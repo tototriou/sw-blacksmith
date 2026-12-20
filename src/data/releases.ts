@@ -81,6 +81,8 @@ export const RELEASES: Release[] = [
       { kind: 'fix', scope: 'Mon compte', text: 'Résumé des runes : sur tablette en paysage, les cartes passent sur deux colonnes et leurs chiffres n’en sortent plus.' },
       { kind: 'fix', scope: 'Optimizer', text: 'Au-delà du plafond de builds, la recherche va au bout bien plus vite, quel que soit l’objectif, pour les mêmes builds gardés.' },
       { kind: 'fix', scope: 'Optimizer', text: 'En profondeur « Exhaustif », quand le palier précédent laisse moins de 3 000 builds de place sous le plafond, le palier qui la dépasse affiche bien ses meilleurs builds.' },
+      { kind: 'fix', scope: 'Optimizer', text: 'Un monstre dont tous les exemplaires sont déjà dans la liste s’y ajoute encore, en non possédé.' },
+      { kind: 'fix', scope: 'Optimizer', text: 'Au réimport du compte, un monstre non possédé d’une liste prend le nouvel exemplaire.' },
     ],
   },
   {

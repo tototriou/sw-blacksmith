@@ -987,7 +987,6 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
   // d'un membre déjà présent. La disponibilité est revérifiée au geste.
   function pickSpecies(monster: Monster) {
     const selector = disponibiliteEspece(monster).suivant;
-    if (!selector) return;
     if (String(monster.id) === selectedId) {
       choisirExemplaire(selector, monster);
       if (!lists.activeListId) setAddListPromptOpen('recherche');
