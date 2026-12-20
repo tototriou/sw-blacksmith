@@ -472,17 +472,46 @@ L'ingestion vérifie chaque champ et `Object.is(bonus, total - base)` ; la
 reconstruction fait cette même soustraction, sans nouvel arrondi. Les
 identifiants bruts ne passent jamais en `Int32`, les valeurs en `Float32`.
 Les doublons partagent l'équipement, jamais leur identité de ligne ni leurs
-stats collectées. Le hachage vérifie les six identifiants triés en cas de
-collision ; une empreinte par case, gardée le temps de l'initialisation,
-écarte les collisions sans retrier les identifiants du chef. Les rangs de
-clés suivent l'ordre des chaînes jointes exactes sans les construire : les
-clés ont toutes six identifiants et la virgule précède les chiffres, donc
-cet ordre est celui des six identifiants comparés un à un par leur
-`String`. Chaque identifiant distinct reçoit son rang dans cet ordre, puis
-un tri par dénombrement, position par position de la sixième à la
-première, range les chefs (`rangerCles`). Au scellé, le magasin se bâtit
-directement depuis les colonnes des blocs reçus (`initialiserDepuisBlocs`),
-sans repasser par des objets.
+stats collectées.
+
+**Groupes.** Les lignes aux six mêmes identifiants forment un groupe, que
+porte sa première ligne (`grouperEtapes`). L'empreinte d'une ligne est la
+somme de ses six identifiants brassés : elle ne dépend pas de leur ordre,
+donc se calcule colonne par colonne, sans les trier. Ses bits bas donnent
+la case de la table ; ses bits hauts, une étiquette rangée dans la case
+au-dessus de l'adresse de la ligne. Deux lignes ne comparent leurs six
+identifiants triés que sous la même étiquette. Les cases d'une grande
+table ne sont presque jamais en cache : un lot de 128 lignes lit d'abord
+toutes les siennes, lectures que le processeur mène de front puisqu'aucune
+n'attend l'autre, puis se groupe. Chaque identifiant lu entre dans la table
+des identifiants distincts, qui refuse ce qui n'est pas un entier sûr ; son
+numéro se garde par ligne tant que la table ne dépasse pas 32 768
+identifiants.
+
+**Rangs de clés.** Ils suivent l'ordre des chaînes jointes exactes sans les
+construire : les clés ont toutes six identifiants et la virgule précède les
+chiffres, donc cet ordre est celui des six identifiants comparés un à un
+par leur `String`. Chaque identifiant distinct reçoit son rang dans cet
+ordre et son rang numérique, l'un au-dessus de l'autre dans un entier :
+trier les six entiers d'une clé, par un réseau de douze échanges sans
+branchement, range ses identifiants, et leurs bits bas sont alors ses six
+chiffres. Un tri par base, du sixième chiffre au premier, range les chefs
+(`rangerCles`) ; chaque passe, par dénombrement, porte avec la ligne les
+chiffres que les suivantes liront (`passeParBase`), et un chiffre commun à
+toutes les clés ne se trie pas. Au-delà de 32 768 identifiants distincts,
+plus qu'aucun compte n'en porte, les rangs se cherchent identifiant par
+identifiant et chaque passe lit son chiffre ligne par ligne. Chaque ligne
+porte le rang de son groupe : le départage des notes égales le lit sans
+passer par la première ligne du groupe. Les numéros gardés par ligne (douze
+octets) se lâchent dès les chiffres posés : le tri des chefs, qui tient 32
+octets par groupe à sa première passe, ne s'y ajoute pas.
+
+Au scellé, le magasin se bâtit directement depuis les colonnes des blocs
+reçus (`initialiserDepuisBlocs`), sans repasser par des objets. Hors
+recherche, sur les 14 millions de lignes gardées d'une vraie recherche, il
+prend 4 à 5 s : 1 s de recopie, 2 s de groupement, 1,5 s de rang des clés.
+`testMagasinGroupesEtRangs` compare groupes, chaînes et rangs à leur
+définition, des deux côtés de 32 768 identifiants.
 
 `classementCompact.ts` conserve l'ordre dans un AVL en colonnes typées.
 Une différence retire les anciennes clés, ingère les nouveaux équipements,
@@ -501,8 +530,15 @@ une à une. La reconstruction complète (`reconstruireOrdreEtapes`) trie donc
 les membres puis bâtit l'arbre. Les lignes non résolues gardent leur note
 de base et n'ont pas de relique : prises dans l'ordre de base (notes
 décroissantes), elles ne se départagent qu'à note égale, par clé puis
-position, ce que font deux tris par dénombrement stables
-(`departagerParCleEtapes`) ; les lignes résolues se trient par le
+position (`departagerParCleEtapes`). Les notes égales s'y suivent : chaque
+plage se départage à sa place, sur un nombre par ligne, le rang de sa clé
+au-dessus de sa position dans la plage, trié dans le cache. Au-delà de
+32 768 lignes de même note (une VIT entière, que des milliers de builds
+partagent), les plages se rangent ensemble par deux tris par dénombrement
+stables, en temps linéaire. Sur 14 millions de lignes en Efficience, dont
+les plages vont jusqu'à 24 000 lignes, le départage prend 1,2 s, et 2,6 s
+par les deux tris par dénombrement sur toutes les lignes
+(`testDepartageParPlage`). Les lignes résolues se trient par le
 comparateur, puis les deux suites fusionnent. Des notes présentes pour une
 partie des lignes seulement, ou un ordre de base incomplet, gardent les
 insertions une à une. Au million de builds, cela fait passer le classement
@@ -546,6 +582,29 @@ classe sur le magasin comme avant. À chaque notation de l'index, complète
 ou par différence (un équipement retiré du cache), une ligne non résolue (aucune entrée de cache, donc ni paire, ni relique, ni
 stats résolues) reprend sa note de base du même critère au lieu de la
 recalculer ; seules les lignes résolues sont renotées.
+
+**Ordre de base rangé par base.** Un ordre que les plages au fil des blocs
+ne portent pas (au-delà du plafond, où les notes sont celles de la
+sélection ; un tri ou une mesure choisis après le scellé) se range d'un
+bloc. Sur des notes finies, c'est un tri par base
+(`trierNotesParBaseEtapes`), sans une comparaison. La clé d'une note est
+ses 64 bits, retournés pour que l'ordre
+non signé des clés soit l'ordre décroissant des notes ; `-0` prend la clé de
+`0`, que la soustraction des notes ne distingue pas. Le tri va du chiffre de
+poids faible au chiffre de poids fort, six chiffres de 11, 11 et 10 bits par
+mot de 32 bits : chaque passe, par dénombrement, est stable et porte la clé
+avec l'ordinal, pour que la suivante lise ses chiffres à la suite. L'ordre
+rendu est donc exactement celui du tri stable par fusion sous
+`notes[b] - notes[a]`, que gardent les plages au fil des blocs. Un chiffre
+commun à toutes les notes ne se trie pas. Le tri rend la main toutes les
+4 096 lignes d'une passe, et `CompteOrdreDeBase.rangees` compte les lignes
+qu'il a rangées. Hors recherche, sur les 14 millions de lignes gardées d'une
+vraie recherche en Efficience, il prend 0,8 s là où la fusion en prenait 4 à
+5 ; sur un million, 0,1 s au lieu de 0,3. Ne pas y faire passer une note non
+finie : la soustraction de deux infinis n'ordonne rien, et la référence
+garde pour elles ses tris natifs. `testTriDesNotesParBase` compare les deux
+tris (64 bits au hasard, égalités, zéros des deux signes, notes qui ne
+diffèrent que par un mot).
 
 Cache vide : ordre de base inchangé. Cache non vide : note décroissante,
 relique croissante (absente en dernier), clé lexicographique, puis position

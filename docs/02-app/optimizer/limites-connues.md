@@ -89,7 +89,8 @@ ici.
   classement à la fin de la recherche. Si l'appareil refuse une de ces
   allocations, le classement garde ce qu'il avait déjà classé (au plus
   l'aperçu des 3 000 premiers trouvés, quand le refus tombe pendant la
-  recherche ou à sa fin), cesse de vérifier en fond, arrête la
+  recherche ou à sa fin ; les 3 000 meilleurs builds, à la fin d'une
+  recherche qui en garde au moins 500 000), cesse de vérifier en fond, arrête la
   recherche si elle collecte encore, et l'écran dit « Arrêt : mémoire — N
   builds gardés sur M trouvés ». Rien n'est retenté ; une nouvelle
   recherche repart entière. Ce refus n'est reconnu à coup sûr que sous

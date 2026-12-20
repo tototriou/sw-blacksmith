@@ -128,7 +128,7 @@ function rejouer(s: Scenario) {
 
 /**
  * La référence indépendante du travail au fil : `ordreCollecte`, l'ancien
- * chemin, qui note les N lignes et les trie d'un bloc (`trierIndicesEtapes`),
+ * chemin, qui note les N lignes et les range d'un bloc (`trierNotesParBaseEtapes`),
  * pour l'ordre de base de la vue et, quand la vue ne suit pas le lancement,
  * pour l'ordre du fond.
  */
@@ -209,6 +209,7 @@ export function testClassementAuFilTravail() {
       egal(notesApres, n, 'sans travail au fil : les N notes de base se calculent au scellé');
       ok(comparaisonsApres > 10 * n, `sans travail au fil : le tri entier se fait au scellé (${comparaisonsApres} comparaisons)`);
     }
+    egal(p.corps.travail.rangees, avant.rangees, 'l’ordre des plages est repris au scellé : aucune ligne rangée une seconde fois, par base');
     ok(resolues > 0 && index.travail.reprises === n - resolues && index.travail.notes <= resolues,
       `index : ${index.travail.reprises} lignes non résolues reprises sans recalcul, ${index.travail.notes} notes calculées pour ${resolues} résolues`);
   }
