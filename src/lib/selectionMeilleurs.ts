@@ -144,6 +144,29 @@ export class SelectionDesMeilleurs {
    * `liberer`.
    */
   get notesGardees(): Float64Array | null { return this.absences || this.notes.length < this.gardes ? null : this.notes; }
+  /**
+   * Les ordinaux des `k` premières lignes gardées dans l'ordre (note
+   * décroissante, ordre d'arrivée), croissants : la tête de l'ordre de base du
+   * classement sous l'objectif lancé, sans rien trier ni déplacer
+   * (`valeurDeRang` sur une copie des notes, comme `reduire`). Toutes les
+   * lignes quand il y en a moins de `k`.
+   */
+  meilleures(k: number): Uint32Array {
+    const n = this.gardes, notes = this.notes;
+    exiger(Number.isSafeInteger(k) && k >= 0 && notes.length >= n, 'Tête de sélection invalide');
+    const sortie = new Uint32Array(Math.min(k, n));
+    if (k >= n) { for (let i = 0; i < n; i++) sortie[i] = i; return sortie; }
+    if (k === 0) return sortie;
+    const seuil = valeurDeRang(notes.slice(0, n), n, n - k);
+    let auDessus = 0;
+    for (let i = 0; i < n; i++) if (notes[i] > seuil) auDessus++;
+    let egalesAPrendre = k - auDessus;
+    for (let i = 0, prises = 0; prises < k; i++) {
+      const note = notes[i];
+      if (note > seuil || (note === seuil && egalesAPrendre-- > 0)) sortie[prises++] = i;
+    }
+    return sortie;
+  }
 
   recevoir(blocs: BlocCandidats[]): void {
     exiger(!this.scelle, 'Flux déjà scellé');

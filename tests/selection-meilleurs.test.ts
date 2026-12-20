@@ -46,7 +46,7 @@ const ordinal = (c: BuildCandidate) => (c.runeIds[0] - 1) / 6;
 const cle = (c: BuildCandidate) => c.runeIds.join(',');
 
 /** La référence : les `k` premiers par (note décroissante, arrivée), rendus dans l'ordre d'arrivée ; sans note ou NaN = −∞. */
-function reference(notes: readonly (number | null)[], k: number): number[] {
+export function reference(notes: readonly (number | null)[], k: number): number[] {
   const rang = (v: number | null) => (v === null || Number.isNaN(v) ? -Infinity : v);
   const ordre = notes.map((_, i) => i).sort((a, b) => {
     const ra = rang(notes[a]), rb = rang(notes[b]);

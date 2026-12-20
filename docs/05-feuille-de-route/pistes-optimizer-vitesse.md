@@ -47,7 +47,7 @@ la justesse : aucune sans la référence exhaustive qu'exige le skill
   de bureau, cette part grandit d'autant : sur un PC à six Workers, pour
   14 millions de builds gardés, l'appariement en transmet 30 et 35 millions
   en 36 et 66 s (PV effectifs, Dégâts réels), puis 20 à 23 s séparent sa fin
-  du bilan.
+  du bilan ([§ Le classement complet au scellé](#le-classement-complet-au-scellé)).
 - **Idée** : un passage éclaireur, qui cherche d'abord une note que
   `plafond` builds valides atteignent, sans les garder, et la donne comme
   seuil de départ. Tout seuil de cette sorte laisse le résultat inchangé
@@ -123,6 +123,31 @@ la justesse : aucune sans la référence exhaustive qu'exige le skill
   reçoit, les mêmes pour tous : à tenir par un test avant de la partager.
   Le seuil d'un raffinement en cours de recherche est à caler sur plus de
   trois recherches.
+
+### Le classement complet au scellé
+
+- **Constat** : au scellé, le classement de tous les builds gardés
+  (`trierBaseEtapes`, `src/lib/classementCompact.ts`) prend 2 s pour un
+  million de builds et 26 à 30 s pour les 14 millions d'un bureau (20 à 23 s
+  sur un PC à six Workers). Une grande sélection montre avant lui la page de
+  ses meilleurs builds
+  ([03-developpeur/optimizer/moteur/pipeline.md § Au scellé d'une grande sélection, ses meilleures lignes d'abord](../03-developpeur/optimizer/moteur/pipeline.md#au-scellé-dune-grande-sélection-ses-meilleures-lignes-dabord)),
+  mais le bilan, les pages lointaines et un tri sur tous les builds
+  l'attendent. À 14 millions (Efficience, deux Workers), le magasin
+  (`initialiserDepuisBlocs`) prend 13 à 14 s, dont 7 s de hachage des groupes
+  et 6 s de rang des clés (`rangerCles`) ; l'ordre du fond, 4 à 6 s de tri
+  des notes ; l'arbre (`actualiserEtapes`), 8 s, dont 4 s à départager par
+  clé les notes égales (`departagerParCleEtapes`). Les notes égales sont la
+  règle : au million, 98 % des lignes en Efficience, 76 % en PV effectifs,
+  80 % en Dégâts réels, par plages de 162 à 2 782 lignes.
+- **Idée** : trier les notes par base plutôt que par comparaisons ; hacher
+  les groupes en une lecture des colonnes ; départager les notes égales
+  plage par plage, sans le rang de toutes les clés. Gains estimés, non
+  mesurés : 4 s, 2 s et 2 s à 14 millions.
+- **Bloque** : à mesurer, étape par étape. `tests/classement-au-fil.test.ts`
+  compte les comparaisons du tri des notes, qu'un tri par base ne fait plus.
+  Sauter le départage par clé ne gagne rien : presque toutes les lignes sont
+  en égalité.
 
 ### Noter un build sans allouer
 

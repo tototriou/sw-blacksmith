@@ -412,7 +412,11 @@ candidats. Dans l'app, le port de recherche scelle ce flux chez le classeur ;
 sa publication du bilan fait enregistrer le résultat par le hook, effacer
 la progression et passer en `done`. Le hook ne garde du bilan que ses
 comptes et quasi-succès, avec le nombre de candidats reçus : aucun
-candidat ne quitte le classeur. Une plage
+candidat ne quitte le classeur. Le bilan part avec le classement de tous les
+builds gardés ; une grande sélection publie avant lui la page de ses
+meilleurs builds
+([§ Au scellé d'une grande sélection, ses meilleures lignes d'abord](#au-scellé-dune-grande-sélection-ses-meilleures-lignes-dabord)).
+Une plage
 manquante, répétée ou hors schéma est refusée par le récepteur.
 Ce refus est journalisé, passe le hook en `error` et termine le Worker avec
 ses enfants ; toute réponse tardive est invalidée. Un rejet de publication
@@ -584,6 +588,10 @@ réponse du résolveur ou un bloc n'attend pas davantage. Le crédit d'un bloc
 part dès son ingestion, avant tout travail sur lui : la recherche n'attend
 jamais la notation. Aucun message ni aucune copie de plus n'est demandé aux
 Workers : le classeur note les blocs qu'il garde déjà jusqu'au scellé.
+Au scellé d'une grande sélection, le classement de toutes ses lignes se
+prépare de la même façon derrière la tâche et la file, dans le reste de la
+tranche de 4 ms
+([§ Au scellé d'une grande sélection, ses meilleures lignes d'abord](#au-scellé-dune-grande-sélection-ses-meilleures-lignes-dabord)).
 
 Le résolveur reste séparé. La panne d'un Worker du pool termine ce Worker
 et son canal ; ses demandes en vol redeviennent à faire sur les autres
@@ -684,6 +692,8 @@ résolution. Ce qui en découle :
   noté rejeté contredit la confirmation : `console.error`, le noté fait foi.
   Les drapeaux vivent avec l'index de la recherche : une relance aux mêmes
   réglages garde les équipements notés, pas les confirmations, refaites.
+  Seul le passage de la tête d'une grande sélection à son classement complet
+  les reporte d'un magasin à l'autre, par clé de build (`quitterLaTete`).
 - **Comptes.** `ComptesClassement.confirmees` compte les notées conformes
   et les confirmées sans note, `resolus` les deux et les rejets : en fin de
   fond, chaque reçu est jugé, il ne reste aucun non vérifié, le nombre de
@@ -892,7 +902,10 @@ application de bureau) est établie ; celle de Firefox et de Safari n'a pas
 classeur (page gardée, marquée interrompue).
 `CorpsClassement.arreterSurMemoire` abandonne la tâche qui allouait, garde
 l'index déjà construit (au plus l'aperçu des 3 000 premiers trouvés quand le
-refus tombe pendant la collecte ou au scellé), ne l'agrandit plus
+refus tombe pendant la collecte ou au scellé ; au scellé d'une grande
+sélection, ses 3 000 meilleurs,
+[§ Au scellé d'une grande sélection, ses meilleures lignes d'abord](#au-scellé-dune-grande-sélection-ses-meilleures-lignes-dabord)),
+ne l'agrandit plus
 (`activer`, `sceller`), arrête la fenêtre de fond, la confirmation en fond,
 « Vérifier toutes les combinaisons trouvées », le travail au fil des blocs
 et le temps mort ; la page demandée se vérifie encore. Les réponses du
@@ -976,7 +989,8 @@ plafond, comme avant.
   laisse le reclassement à `activer`, qui reclasse alors tous les builds
   gardés, même quand l'aperçu en tenait déjà autant que le plafond (un
   plafond sous les 3 000 lignes de l'aperçu : le reste de plafond d'un
-  palier d'« Exhaustif »).
+  palier d'« Exhaustif »), ou d'abord les meilleurs d'une grande sélection
+  ([§ Au scellé d'une grande sélection, ses meilleures lignes d'abord](#au-scellé-dune-grande-sélection-ses-meilleures-lignes-dabord)).
 - **L'instantané** porte `depassement` (`plafond`, `trouves`) dès que la
   recherche a trouvé plus que le plafond, pendant la collecte comme après ;
   les comptes de la page sont ceux des builds gardés. Après un arrêt sur la
@@ -989,6 +1003,105 @@ plafond, comme avant.
 La mémoire du classeur reste bornée par le plafond : `plafond + lot` lignes
 au plus, plus un bloc. Le temps d'une recherche qui dépasse le plafond n'est
 plus borné que par l'épuisement, le filet de temps et « Arrêter ».
+
+### Au scellé d'une grande sélection, ses meilleures lignes d'abord
+
+Au scellé, le classement de tous les builds gardés est une tâche du classeur
+(`trierBaseEtapes`), pendant laquelle rien ne se publie et la file ne résout
+rien ([§ File de résolution](#file-de-résolution)) : deux secondes pour un
+million de builds, une trentaine pour les 14 millions que garde un bureau.
+Une sélection d'au moins `LIGNES_POUR_UNE_TETE` lignes se classe donc en
+deux temps (`CorpsClassement.poserLaTete`) : ses `LIGNES_DE_L_APERCU`
+meilleures lignes d'abord, que la file résout et que la page montre aussitôt,
+puis toutes.
+
+- **La tête.** `SelectionDesMeilleurs.meilleures(k)` rend les ordinaux des
+  `k` premières lignes gardées par (note décroissante, ordre d'arrivée), sans
+  rien trier ni déplacer : la note de coupe par partition (`valeurDeRang`)
+  sur une copie des notes, puis un passage. L'index ne tient d'abord que ces
+  lignes, lues dans la sélection par leur ordinal. Leur ordre du fond est le
+  début exact de celui de toutes les lignes : mêmes notes, celles de la
+  sélection, même départage par l'ordre d'arrivée. L'index d'aperçu de la
+  recherche, qui tenait d'autres lignes, est abandonné ; le cache des
+  vérifiés, lu par clé de build, reste.
+- **Sous la tête.** La file résout, la confirmation en fond juge et la page
+  se publie comme sur tout index scellé, sur ces seules lignes : les builds
+  que la file demande sont ceux que le classement complet lui aurait donnés
+  en premier. L'instantané ne porte pas le bilan : pour l'écran, la recherche
+  se termine avec le classement complet. La source (les blocs de la
+  sélection) reste à lire, elle n'est pas libérée.
+- **La suite.** Derrière la tâche et la file, dans le reste de chaque
+  tranche de 4 ms (`avancerLaSuite`), le classeur prépare à côté de l'index
+  de la tête le magasin de toutes les lignes gardées et leur ordre du fond
+  (`suiteEtapes`), rangé sur les notes de la sélection comme la tâche le
+  ferait. Une réponse du résolveur attend au plus une tranche. Cela fait,
+  une publication forcée montre ce que la file a résolu, puis la tâche du
+  classement complet prend le magasin et l'ordre préparés : il ne lui reste
+  qu'à poser l'ordre de base et à bâtir l'arbre. Cette tâche seule retient
+  la file et les publications.
+- **Le passage.** À la fin de la tâche (`quitterLaTete`), les drapeaux de la
+  confirmation en fond passent du magasin de la tête à celui de toutes les
+  lignes, par clé de build ; les équipements notés sont dans le cache. La
+  révision des données avance (elle avait avancé à la pose de la tête), la
+  source est libérée, et la publication qui suit porte le bilan.
+- **Quand.** Dans le Worker de classement (`differe` ; `classerEnLocal`
+  classe d'un bloc) ; la sélection tient au moins `LIGNES_POUR_UNE_TETE`
+  lignes, qu'elle ait dépassé son plafond ou non ; la vue suit l'objectif
+  lancé (`vueSuitLeLancement`), sans borne active, car une autre vue ne lit
+  pas ces lignes en premier et des bornes pourraient les masquer toutes ; la
+  sélection garde toutes ses notes (`notesGardees`). Sinon le scellé classe
+  tout d'un bloc. Une activation reçue sous la tête ne la repose pas.
+- **L'état final** est celui du classement d'un bloc : mêmes lignes, même
+  ordre, mêmes comptes, même bilan.
+- **Ce qui reste provisoire sous la tête.** La page se compose des builds
+  notés parmi ces lignes : une page au-delà d'elles est vide jusqu'au
+  classement complet. Un geste de vue (tri, mesure, bornes) publie sa page
+  sur ces seules lignes, puis le classement complet le reprend sur toutes ;
+  des bornes posées sous la tête n'annoncent jamais une vue vide
+  (`aucune-sous-filtre`), que seules toutes les lignes peuvent établir.
+- **Arrêt sur la mémoire.** Une allocation refusée pendant la suite ou la
+  tâche du classement complet garde l'index de la tête : les
+  `LIGNES_DE_L_APERCU` meilleurs builds, avec le bilan
+  ([§ Arrêt sur la mémoire du classeur](#arrêt-sur-la-mémoire-du-classeur)).
+- **La mémoire.** Le pic est celui du classement d'un bloc : le magasin de
+  toutes les lignes se construit, dans les deux cas, pendant que la source
+  est encore gardée ; l'index de la tête pèse 3 000 lignes.
+- Ne pas ranger les meilleures lignes en tête de la sélection : les déplacer
+  change les ordinaux, donc l'ordre d'arrivée qui départage les notes égales.
+- Ne pas attendre que la page de la tête soit vérifiée pour lancer le
+  classement complet d'une seule tâche : le délai serait arbitraire, et la
+  file s'arrêterait encore le temps de toute la tâche. Préparé derrière la
+  file, il ne la retient que le temps de bâtir l'arbre.
+
+Vérifié par `tests/tete-au-scelle.test.ts`. `testTeteDeLaSelection` : la tête
+contre un tri stable de référence, avant et après des réductions, sélection
+intacte. `testTeteAuScelle`, sur une horloge virtuelle : la tête posée au
+scellé et publiée avant le bilan ; ses lignes, dans l'ordre, sont le début du
+classement complet ; la file résout sous elle, et ses confirmations passent
+au classement complet ; le même état final qu'un classement d'un bloc, avec
+et sans file, après un geste de vue ou des bornes posées en route ; l'arrêt
+sur la mémoire pendant la suite et pendant la tâche ; une recherche libérée
+ou remplacée sous la tête ; chaque condition qui laisse le classement d'un
+bloc.
+
+**Mesuré** sur un vrai compte (2026-12-20, deux Workers d'appariement, le
+vrai Worker de classement et deux vrais Workers de résolution hébergés en
+Node, préréglage Extrême), le classement d'un bloc et la tête l'un après
+l'autre, une mesure chacun. Temps comptés depuis le scellé ; la page est
+dite finale à la première publication dont les vingt cartes ne changent plus.
+
+| Recherche | D'un bloc : page finale, bilan | Avec la tête : page finale, bilan |
+| --- | --- | --- |
+| Efficience, un million de builds gardés | 2,4 s, 2,2 s | 0,5 s, 2,4 s |
+| PV effectifs, un million | 2,4 s, 2,1 s | 0,5 s, 2,4 s |
+| Dégâts réels, un million | 3,0 s, 2,2 s | 0,9 s, 2,2 s |
+| Efficience, 14 millions (plafond d'un bureau) | 29,6 s, 29,3 s | 1,3 s, 30,7 s |
+
+Le bilan arrive au même moment, à la dispersion près : la tête ne raccourcit
+pas le classement complet
+([pistes-optimizer-vitesse.md § Le classement complet au scellé](../../../05-feuille-de-route/pistes-optimizer-vitesse.md#le-classement-complet-au-scellé)).
+Sa tâche finale, la seule part qui retient la file, dure 0,4 s pour un
+million de builds et 8,5 s pour 14 millions ; la page est alors déjà finale.
 
 ### Le seuil de la sélection, renvoyé à l'appariement
 
