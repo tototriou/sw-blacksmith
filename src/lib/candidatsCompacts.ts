@@ -593,13 +593,13 @@ export class CandidatsCompacts {
     for (let i = 0, k = 0; i < n; i++) { if (this.groupes[i] === i + 1) chefs[k++] = i; if (i % PAS === 0) yield; }
     this.chefsRanges = m;
     // Les identifiants de toutes les lignes sont ceux des chefs : notés au groupement.
-    const table = this.identifiants!, numeros = this.numerosDesIds;
-    this.identifiants = null; this.numerosDesIds = null;
+    const table = this.identifiants!;
+    this.identifiants = null;
     const ecritures = table.identifiants().map((id, numero) => ({ numero, texte: String(id) }))
       .sort((a, b) => a.texte < b.texte ? -1 : a.texte > b.texte ? 1 : 0);
     const rangDuNumero = new Uint32Array(ecritures.length);
     ecritures.forEach(({ numero }, rang) => { rangDuNumero[numero] = rang; });
-    const ordre = numeros ? yield* this.chefsParClePortee(chefs, numeros, table.identifiants(), rangDuNumero) : yield* this.chefsParCleCherchee(chefs, table, rangDuNumero);
+    const ordre = this.numerosDesIds ? yield* this.chefsParClePortee(chefs, table.identifiants(), rangDuNumero) : yield* this.chefsParCleCherchee(chefs, table, rangDuNumero);
     for (let debut = 0; debut < m; debut += PAS) {
       for (let rang = debut, fin = Math.min(m, debut + PAS); rang < fin; rang++) this.rangs[ordre[rang]] = rang;
       yield;
@@ -622,14 +622,16 @@ export class CandidatsCompacts {
    * chiffre que toutes les clés partagent ne se trie pas. `chefs` sert de
    * premier tableau du tri : il n'est plus lisible ensuite.
    */
-  private *chefsParClePortee(chefs: Uint32Array, numeros: Uint16Array[], identifiants: readonly number[], rangDuNumero: Uint32Array): Generator<void, Uint32Array> {
+  private *chefsParClePortee(chefs: Uint32Array, identifiants: readonly number[], rangDuNumero: Uint32Array): Generator<void, Uint32Array> {
     const m = chefs.length, PAS = LIGNES_PAR_TRANCHE;
     const entiers = new Int32Array(identifiants.length);
     Array.from(identifiants.keys()).sort((a, b) => identifiants[a] - identifiants[b])
       .forEach((numero, rang) => { entiers[numero] = (rang << 15) | rangDuNumero[numero]; });
     let mots: (Uint32Array | null)[] = [new Uint32Array(m), new Uint32Array(m), new Uint32Array(m)];
     const comptes = Array.from({ length: 6 }, () => new Uint32Array(identifiants.length));
-    for (let debut = 0; debut < m; debut += PAS) { poserLesChiffresDeCle(chefs, numeros, entiers, mots as Uint32Array[], comptes, debut, Math.min(m, debut + PAS)); yield; }
+    for (let debut = 0; debut < m; debut += PAS) { poserLesChiffresDeCle(chefs, this.numerosDesIds!, entiers, mots as Uint32Array[], comptes, debut, Math.min(m, debut + PAS)); yield; }
+    // Les numéros sont lus : lâchés ici, sans autre nom qui les retienne, ils se rendent avant que le tri ne prenne ses tableaux.
+    this.numerosDesIds = null;
     let ordre = chefs;
     // Le chiffre `d` d'une clé : la moitié haute (pair) ou basse (impair) du mot `d >> 1`.
     const actifs = [5, 4, 3, 2, 1, 0].filter((chiffre) => !comptes[chiffre].includes(m));

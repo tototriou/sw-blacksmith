@@ -502,7 +502,9 @@ toutes les clés ne se trie pas. Au-delà de 32 768 identifiants distincts,
 plus qu'aucun compte n'en porte, les rangs se cherchent identifiant par
 identifiant et chaque passe lit son chiffre ligne par ligne. Chaque ligne
 porte le rang de son groupe : le départage des notes égales le lit sans
-passer par la première ligne du groupe.
+passer par la première ligne du groupe. Les numéros gardés par ligne (douze
+octets) se lâchent dès les chiffres posés : le tri des chefs, qui tient 32
+octets par groupe à sa première passe, ne s'y ajoute pas.
 
 Au scellé, le magasin se bâtit directement depuis les colonnes des blocs
 reçus (`initialiserDepuisBlocs`), sans repasser par des objets. Hors
