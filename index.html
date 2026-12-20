@@ -17,7 +17,12 @@
          cette restriction pour un geste de l'utilisateur, et ne l'applique
          qu'au zoom qu'il déclenche lui-même. Rien n'est retiré à qui a besoin
          d'agrandir — c'est ce qui rend cette valeur acceptable, là où un
-         `user-scalable=no` ne le serait pas. -->
+         `user-scalable=no` ne le serait pas.
+         ⚠️ Sur IPAD, cette balise ENTIÈRE est ignorée : Safari y ouvre les
+         sites en « version ordinateur » par défaut. Ce n'est pas un trou pour
+         les champs (Safari sur iPad ne zoome jamais à la mise au point d'un
+         champ), mais c'en est un pour le zoom au double toucher, coupé par
+         `touch-action` dans src/index.css. -->
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1, viewport-fit=cover"

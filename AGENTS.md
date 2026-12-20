@@ -100,8 +100,9 @@ node tests/run.mjs --depuis origin/<base>   # celles que touchent les fichiers m
 node tests/run.mjs --lister <filtre>        # prévisualise la sélection finale sans lancer de vérification
 node tests/run.mjs --max-entrees 30 <filtre> # refuse avant lancement si la sélection dépasse 30 entrées
 node tests/run.mjs --silencieux …           # sortie réduite aux échecs et au bilan (ajoutable aux lignes ci-dessus)
-node tests/banc/run.mjs --ecrans <id>       # le banc d'affichage, aux deux formats (il construit l'app)
+node tests/banc/run.mjs --ecrans <id>       # le banc d'affichage, aux deux formats et sur deux iPad (il construit l'app)
 node tests/banc/run.mjs --ecrans <id> --etats <id> --tailles <id>   # un état, une taille : environ 30 s
+node tests/banc/run.mjs --tous --parallele 4  # 4 cases à la fois (défaut : la moitié des cœurs, 4 au plus)
 npm test                       # TOUTES les vérifications — la CI les passe sur chaque PR ; en local, seulement sur demande
 npm run test:suivi [-- …]      # les mêmes, suivies en direct dans le terminal (--web : aussi dans le navigateur)
 npm run fetch-data             # régénère les données SWARFARM de public/data

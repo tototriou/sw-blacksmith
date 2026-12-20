@@ -5,6 +5,7 @@
 //   node tests/banc/run.mjs --tous
 //   node tests/banc/run.mjs --ecrans optimizer
 //   node tests/banc/run.mjs --ecrans optimizer --etats resultats-tableau --tailles ordinateur
+//   node tests/banc/run.mjs --tous --tailles tablette-portrait,tablette-paysage --parallele 4
 //
 // Codes de sortie : 0 rien ne déborde ; 1 un débordement ; 2 le banc n'a pas
 // pu mesurer (Chromium absent, construction ou serveur en échec, état
@@ -18,10 +19,10 @@ import { spawn } from 'child_process';
 import { createHash } from 'crypto';
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'fs';
 import net from 'net';
-import { tmpdir } from 'os';
+import { availableParallelism, tmpdir } from 'os';
 import { dirname, join, relative, resolve, sep, isAbsolute } from 'path';
 import { fileURLToPath } from 'url';
-import { atteintPour, ECRANS, FORMATS, ORDRE_FORMATS, preparationPour, taillesPour } from './ecrans.ts';
+import { atteintPour, ECRANS, FORMATS, ORDRE_FORMATS, preparationPour, tailleAdmise, taillesPour } from './ecrans.ts';
 import { casesExercees, formatsRetenus, lireFiltres, motifFiltre, RefusFiltre } from './filtres.ts';
 import { ecransPourFichiers } from './selection.ts';
 import {
@@ -61,7 +62,12 @@ const PONT_BUREAU_SIMULE = () => {
   globalThis.swblacksmithBureau = new Proxy(pont, { get: (cible, nom) => (nom in cible || typeof nom !== 'string' || nom === 'then' ? cible[nom] : rien) });
 };
 
-const AIDE = `Banc d'affichage — rien ne déborde, aux deux formats.
+// Au-delà, la recherche de l'Optimizer (ses propres workers) et l'attente
+// d'une page posée se disputent les cœurs : les délais des étapes sautent.
+const PARALLELE_MAX = 4;
+const PARALLELE_DEFAUT = Math.min(PARALLELE_MAX, Math.max(1, Math.floor(availableParallelism() / 2)));
+
+const AIDE = `Banc d'affichage — rien ne déborde, aux deux formats et sur deux tablettes.
 
   node tests/banc/run.mjs (--tous | --ecrans <id,…> | --depuis <réf> | --plage <a>..<b>) [options]
 
@@ -75,11 +81,15 @@ Sélection (une seule, obligatoire) :
 
 Filtres (facultatifs, avec toute sélection) :
   --etats <id,…>       seulement ces états (identifiants de tests/banc/ecrans.ts)
-  --tailles <id,…>     seulement ces tailles (telephone, ordinateur, bureau-portable…) ;
-                       un identifiant inconnu des écrans retenus est refusé, et ce
-                       qui est écarté figure dans les non exercés du manifeste
+  --tailles <id,…>     seulement ces tailles (telephone, ordinateur, tablette-portrait,
+                       tablette-paysage, bureau-portable…) ; un identifiant inconnu
+                       des écrans retenus est refusé, et ce qui est écarté figure
+                       dans les non exercés du manifeste
 
 Options :
+  --parallele <n>      cases mesurées à la fois dans le même Chromium (défaut : la
+                       moitié des cœurs logiques, ${PARALLELE_MAX} au plus ; 1 : l'une après
+                       l'autre)
   --racine <dossier>  l'arbre à construire et mesurer (défaut : le dépôt qui contient
                        ce lanceur, quel que soit le dossier courant)
   --compte <fichier>   l'export importé (défaut : tests/fixtures/compte-banc.json) ;
@@ -98,7 +108,7 @@ Codes : 0 rien ne déborde · 1 débordement · 2 le banc n'a pas pu mesurer.`;
 class Refus extends Error {}
 
 function lireArguments(argv) {
-  const args = { tous: false, ecrans: null, etats: null, tailles: null, depuis: null, plage: null, racine: null, compte: null, sortie: null, aide: false };
+  const args = { tous: false, parallele: null, ecrans: null, etats: null, tailles: null, depuis: null, plage: null, racine: null, compte: null, sortie: null, aide: false };
   const AVEC_VALEUR = {
     '--ecrans': 'ecrans',
     '--etats': 'etats',
@@ -108,6 +118,7 @@ function lireArguments(argv) {
     '--racine': 'racine',
     '--compte': 'compte',
     '--sortie': 'sortie',
+    '--parallele': 'parallele',
   };
   for (let i = 0; i < argv.length; i++) {
     const brut = argv[i];
@@ -306,6 +317,8 @@ async function principal(etat) {
     console.log(AIDE);
     return 0;
   }
+  const parallele = args.parallele === null ? PARALLELE_DEFAUT : Number(args.parallele);
+  if (!Number.isInteger(parallele) || parallele < 1 || parallele > 16) throw new Refus(`--parallele attend un entier de 1 à 16, reçu : ${args.parallele}`);
   const modes = [args.tous && '--tous', args.ecrans && '--ecrans', args.depuis && '--depuis', args.plage && '--plage'].filter(Boolean);
   if (modes.length > 1) throw new Refus(`${modes.join(', ')} s'excluent : une seule sélection\n\n${AIDE}`);
   if (modes.length === 0) throw new Refus(`aucune sélection d'écrans\n\n${AIDE}`);
@@ -417,6 +430,7 @@ async function principal(etat) {
     compte: { nature, sha256: compteEmpreinte },
     ecrans: selection.map((e) => e.id),
     filtres,
+    parallele,
     etats: selection.flatMap((e) => e.etats.filter((s) => !filtres.etats || filtres.etats.includes(s.id)).map((s) => `${e.id}/${s.id}`)),
     formats: {},
     tailles: selection.map((e) => ({ ecran: e.id, tailles: taillesPour(e) })),
@@ -432,7 +446,7 @@ async function principal(etat) {
   }
 
   console.log(
-    `banc d'affichage — ${selection.length} écran(s), ${manifeste.etats.length} état(s), ${formats.length} format(s), tailles propres à chaque écran (voir manifeste) ; ` +
+    `banc d'affichage — ${selection.length} écran(s), ${manifeste.etats.length} état(s), ${formats.length} format(s), tailles propres à chaque écran (voir manifeste), deux tablettes comprises ; ${parallele} case(s) à la fois ; ` +
       (filtres.etats || filtres.tailles ? `filtré (${[filtres.etats && `états ${filtres.etats.join(',')}`, filtres.tailles && `tailles ${filtres.tailles.join(',')}`].filter(Boolean).join(' ; ')}) ; ` : '') +
       `compte ${nature === 'exemple' ? 'd’exemple' : 'réel'} (sha256 ${compteEmpreinte.slice(0, 12)}…)`,
   );
@@ -498,7 +512,13 @@ async function principal(etat) {
   manifeste.durees.importMs = Date.now() - debutImport;
 
   // ── Mesures ──
+  // Chaque case (écran, état, taille) part d'un contexte neuf, stockage
+  // restauré : les cases sont indépendantes, et `parallele` d'entre elles
+  // tournent à la fois dans le même Chromium. Le manifeste garde l'ordre de la
+  // table ; la sortie écrit les lignes d'une case d'un seul tenant, quand elle
+  // finit.
   const debutMesures = Date.now();
+  const cases = [];
   for (const ecran of selection) {
     for (const taille of taillesPour(ecran)) {
       const format = taille.format;
@@ -509,7 +529,7 @@ async function principal(etat) {
         // centaines de cases sur l'Optimizer).
         const motifFiltrage = motifFiltre(filtres, st.id, taille.id);
         const motif = motifFiltrage
-          ?? (st.tailles && !st.tailles.includes(taille.id) ? 'état réservé à d’autres tailles' : !Array.isArray(preparation) ? preparation.nonExerce : null);
+          ?? (!tailleAdmise(st, taille) ? 'état réservé à d’autres tailles' : !Array.isArray(preparation) ? preparation.nonExerce : null);
         if (motif) {
           manifeste.nonExerces.push({ ecran: ecran.id, etat: st.id, format, taille: taille.id, motif });
           if (!motifFiltrage) console.log(`${nom.padEnd(64)} non exercé : ${motif}`);
@@ -519,85 +539,109 @@ async function principal(etat) {
         const capture = `${ecran.id}--${st.id}--${taille.id}.png`;
         const resultat = { ecran: ecran.id, etat: st.id, format, taille: taille.id, attendu: taille.optimizer, statut: null, capture: null };
         manifeste.resultats.push(resultat);
-        const { contexte, messages } = await ouvrirContexte(navigateur, taille, { etatStockage: stockages[format], garderTextes });
-        try {
-          const page = await contexte.newPage();
-          if (st.appBureau) await page.addInitScript(PONT_BUREAU_SIMULE);
-          await page.goto(`${base}/${ecran.hash}`, { waitUntil: 'networkidle' });
-          try {
-            // L'état part de la page posée, compte chargé : un écran mesuré
-            // sans compte passerait pour « rien ne déborde » sur un écran vide.
-            await attendrePose(page);
-            if (await compteAbsent(page)) throw new ErreurBanc('le compte importé n’est pas chargé sur cet écran');
-            resultat.clicsRejoues = (await preparer(page, prep)).clicsRejoues;
-            // Postcondition : l'état montre bien ce qu'il déclare (panneau,
-            // modale ouverts). Un clic rejoué qui n'a rien ouvert s'arrête ici.
-            // Sans préparation, la page est déjà posée : pas de seconde attente
-            // (l'accueil, toujours en mouvement, y perdrait 6 s par format).
-            if (prep.length) await attendrePose(page);
-            await verifierAtteint(page, atteintPour(st, format));
-            resultat.medias = await page.evaluate(medias);
-            // En tableau, la page choisit la configuration qui lui laisse sa
-            // largeur : celle que la taille déclare pour ce cas.
-            const enTableau = st.tableau ? taille.optimizer?.enTableau : null;
-            const attenduOptimizer = enTableau
-              ? { ...taille.optimizer, ...enTableau }
-              : taille.optimizer;
-            resultat.optimizer = await verifierOptimizer(page, attenduOptimizer, st.id === 'guidage-set');
-          } catch (err) {
-            resultat.statut = 'non atteint';
-            resultat.cause =
-              err instanceof ErreurBanc ? err.message : `préparation en échec${garderTextes ? ` (${String(err.message).split('\n')[0]})` : ''}`;
-            // La capture de l'écran où la préparation s'est arrêtée : de quoi
-            // voir ce qui manquait, sans relancer.
-            resultat.capture = `${ecran.id}--${st.id}--${taille.id}--non-atteint.png`;
-            const image = await page.screenshot({ timeout: 15000 }).catch(() => null);
-            if (image) ecrireExclusif(join(sortie, resultat.capture), image);
-            else resultat.capture = null;
-            resultat.messages = compter(messages, garderTextes);
-            console.log(`${nom.padEnd(64)} NON ATTEINT : ${resultat.cause}`);
-            continue;
-          }
-          // Compte réel : descriptions structurelles seulement (ni `id` ni
-          // classes), dans le manifeste comme sur la sortie standard.
-          const { posee, mesure, image } = await mesurerEtCapturer(page, { detail: garderTextes });
-          ecrireExclusif(join(sortie, capture), image);
-          resultat.statut = 'mesure';
-          resultat.capture = capture;
-          resultat.posee = posee;
-          resultat.mesure = mesure;
-          resultat.deborde = mesure.deborde;
-          resultat.messages = compter(messages, garderTextes);
-          const notes = [
-            posee ? null : 'page encore en mouvement',
-            resultat.clicsRejoues.length ? `clic rejoué par element.click() : ${resultat.clicsRejoues.join(' ; ')}` : null,
-            messages.erreursPage + messages.erreursConsole > 0 ? `${messages.erreursPage + messages.erreursConsole} message(s) d'erreur de la page` : null,
-          ].filter(Boolean);
-          const suffixe = notes.length ? ` (${notes.join(' ; ')})` : '';
-          if (!mesure.deborde) {
-            console.log(`${nom.padEnd(64)} ok${suffixe}`);
-          } else {
-            const parPage = mesure.page.deborde ? `page ${mesure.page.scrollWidth} > ${mesure.largeur} ; ` : '';
-            console.log(`${nom.padEnd(64)} DÉBORDE : ${parPage}${mesure.signalements.length} signalement(s)${suffixe}`);
-            for (const s of mesure.signalements.slice(0, 6)) {
-              console.log(
-                `    ${{ contenu: 'contenu  ', geometrie: 'géométrie', chevauchement: 'chevauchement', voisins: 'voisins  ' }[s.regle] ?? s.regle} ${s.element.chemin}` +
-                  `\n              [${s.gauche} → ${s.droite}] scroll ${s.scrollWidth} / client ${s.clientWidth}` +
-                  (s.element.classes ? ` · ${s.element.classes}` : '') +
-                  (s.avec ? `\n              avec ${s.avec.chemin}${s.avec.classes ? ` · ${s.avec.classes}` : ''} ; ${s.aire} px²` : '') +
-                  (s.causes
-                    ? `\n              cause : ${s.causes.length ? s.causes.map((c) => `<${c.balise}> ${c.classes.slice(0, 90)}`).join(' | ') : 'pseudo-élément ou texte'}`
-                    : ''),
-              );
-            }
-            if (mesure.signalements.length > 6) console.log(`    … ${mesure.signalements.length - 6} autre(s) dans le manifeste`);
-          }
-        } finally {
-          await contexte.close();
-        }
+        cases.push({ taille, format, st, prep, nom, capture, resultat, ecran });
       }
     }
   }
+
+  async function mesurerCase({ taille, format, st, prep, nom, capture, resultat, ecran }) {
+    const lignes = [];
+    const { contexte, messages } = await ouvrirContexte(navigateur, taille, { etatStockage: stockages[format], garderTextes });
+    try {
+      const page = await contexte.newPage();
+      if (st.appBureau) await page.addInitScript(PONT_BUREAU_SIMULE);
+      await page.goto(`${base}/${ecran.hash}`, { waitUntil: 'networkidle' });
+      try {
+        // L'état part de la page posée, compte chargé : un écran mesuré
+        // sans compte passerait pour « rien ne déborde » sur un écran vide.
+        await attendrePose(page);
+        if (await compteAbsent(page)) throw new ErreurBanc('le compte importé n’est pas chargé sur cet écran');
+        resultat.clicsRejoues = (await preparer(page, prep)).clicsRejoues;
+        // Postcondition : l'état montre bien ce qu'il déclare (panneau,
+        // modale ouverts). Un clic rejoué qui n'a rien ouvert s'arrête ici.
+        // Sans préparation, la page est déjà posée : pas de seconde attente
+        // (l'accueil, toujours en mouvement, y perdrait 6 s par format).
+        if (prep.length) await attendrePose(page);
+        await verifierAtteint(page, atteintPour(st, format));
+        resultat.medias = await page.evaluate(medias);
+        // En tableau, la page choisit la configuration qui lui laisse sa
+        // largeur : celle que la taille déclare pour ce cas.
+        const enTableau = st.tableau ? taille.optimizer?.enTableau : null;
+        const attenduOptimizer = enTableau
+          ? { ...taille.optimizer, ...enTableau }
+          : taille.optimizer;
+        resultat.optimizer = await verifierOptimizer(page, attenduOptimizer, st.id === 'guidage-set');
+      } catch (err) {
+        resultat.statut = 'non atteint';
+        resultat.cause =
+          err instanceof ErreurBanc ? err.message : `préparation en échec${garderTextes ? ` (${String(err.message).split('\n')[0]})` : ''}`;
+        // La capture de l'écran où la préparation s'est arrêtée : de quoi
+        // voir ce qui manquait, sans relancer.
+        resultat.capture = `${ecran.id}--${st.id}--${taille.id}--non-atteint.png`;
+        const image = await page.screenshot({ timeout: 15000 }).catch(() => null);
+        if (image) ecrireExclusif(join(sortie, resultat.capture), image);
+        else resultat.capture = null;
+        resultat.messages = compter(messages, garderTextes);
+        lignes.push(`${nom.padEnd(64)} NON ATTEINT : ${resultat.cause}`);
+        return lignes;
+      }
+      // Compte réel : descriptions structurelles seulement (ni `id` ni
+      // classes), dans le manifeste comme sur la sortie standard.
+      const { posee, mesure, image } = await mesurerEtCapturer(page, { detail: garderTextes });
+      ecrireExclusif(join(sortie, capture), image);
+      resultat.statut = 'mesure';
+      resultat.capture = capture;
+      resultat.posee = posee;
+      resultat.mesure = mesure;
+      resultat.deborde = mesure.deborde;
+      resultat.messages = compter(messages, garderTextes);
+      const notes = [
+        posee ? null : 'page encore en mouvement',
+        resultat.clicsRejoues.length ? `clic rejoué par element.click() : ${resultat.clicsRejoues.join(' ; ')}` : null,
+        messages.erreursPage + messages.erreursConsole > 0 ? `${messages.erreursPage + messages.erreursConsole} message(s) d'erreur de la page` : null,
+      ].filter(Boolean);
+      const suffixe = notes.length ? ` (${notes.join(' ; ')})` : '';
+      if (!mesure.deborde) {
+        lignes.push(`${nom.padEnd(64)} ok${suffixe}`);
+      } else {
+        const parPage = mesure.page.deborde ? `page ${mesure.page.scrollWidth} > ${mesure.largeur} ; ` : '';
+        lignes.push(`${nom.padEnd(64)} DÉBORDE : ${parPage}${mesure.signalements.length} signalement(s)${suffixe}`);
+        for (const s of mesure.signalements.slice(0, 6)) {
+          lignes.push(
+            `    ${{ contenu: 'contenu  ', geometrie: 'géométrie', chevauchement: 'chevauchement', voisins: 'voisins  ' }[s.regle] ?? s.regle} ${s.element.chemin}` +
+              `\n              [${s.gauche} → ${s.droite}] scroll ${s.scrollWidth} / client ${s.clientWidth}` +
+              (s.element.classes ? ` · ${s.element.classes}` : '') +
+              (s.avec ? `\n              avec ${s.avec.chemin}${s.avec.classes ? ` · ${s.avec.classes}` : ''} ; ${s.aire} px²` : '') +
+              (s.causes
+                ? `\n              cause : ${s.causes.length ? s.causes.map((c) => `<${c.balise}> ${c.classes.slice(0, 90)}`).join(' | ') : 'pseudo-élément ou texte'}`
+                : ''),
+          );
+        }
+        if (mesure.signalements.length > 6) lignes.push(`    … ${mesure.signalements.length - 6} autre(s) dans le manifeste`);
+      }
+    } finally {
+      await contexte.close();
+    }
+    return lignes;
+  }
+  let suivante = 0;
+  let arret = false;
+  const travailleur = async () => {
+    while (!arret && suivante < cases.length) {
+      const c = cases[suivante++];
+      try {
+        for (const ligne of await mesurerCase(c)) console.log(ligne);
+      } catch (err) {
+        // Une case qui échoue hors de sa préparation arrête le banc (code 2) :
+        // les autres finissent la leur, aucune ne commence.
+        arret = true;
+        throw err;
+      }
+    }
+  };
+  const resultatsTravailleurs = await Promise.allSettled(Array.from({ length: Math.min(parallele, cases.length) }, travailleur));
+  const echec = resultatsTravailleurs.find((r) => r.status === 'rejected');
+  if (echec) throw echec.reason;
   manifeste.durees.mesuresMs = Date.now() - debutMesures;
 
   // Un état demandé et non atteint : le banc n'a pas mesuré ce qu'on lui a
