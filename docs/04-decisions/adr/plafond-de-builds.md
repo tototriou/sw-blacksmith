@@ -46,11 +46,25 @@ vérification). À note égale, le premier trouvé reste. Les N gardés sont
 exactement les N premiers de tout ce qui a été trouvé dans cet ordre
 (`SelectionDesMeilleurs`, src/lib/selectionMeilleurs.ts). La mémoire reste
 celle du plafond, à un huitième près le temps d'un tri. L'écran annonce
-« Plafond dépassé : les N meilleurs builds selon l'objectif, gardés sur M
-trouvés », pendant la recherche comme après. Les harnais, les mesures et
+« Plafond dépassé : seuls les N meilleurs builds selon l'objectif sont
+gardés », pendant la recherche comme après. Les harnais, les mesures et
 les scripts de diagnostic, qui ne tiennent pas cette sélection, s'arrêtent
 au plafond comme avant. Mécanisme :
 [pipeline.md § Au-delà du plafond, les meilleurs selon l'objectif](../../03-developpeur/optimizer/moteur/pipeline.md#au-delà-du-plafond-les-meilleurs-selon-lobjectif).
+
+Aller au bout en validant chaque build ne tient pas à l'échelle : une
+recherche qui trouve des centaines de millions de builds atteint le filet
+de temps avant son terme, et rend alors les meilleurs de la part visitée,
+pas ceux de la recherche. Demande de l'utilisateur (2026-12-18) : la
+sélection renvoie donc à l'appariement la note de son dernier build gardé,
+et l'appariement saute, sans les valider, les paires dont la note ne peut
+pas la dépasser. Les N builds gardés restent exactement les mêmes, pour les
+quatre objectifs : l'Efficience, la Vitesse et les PV effectifs, dont la
+note se borne par moitié, et Dégâts réels, dont la note se borne par une
+table du calcul de dégâts lui-même. Seul un sort dont les dégâts peuvent
+baisser quand une stat monte valide tout. Le nombre de builds
+valides de la recherche n'est pas compté, donc pas annoncé. Mécanisme :
+[pipeline.md § Le seuil de la sélection, renvoyé à l'appariement](../../03-developpeur/optimizer/moteur/pipeline.md#le-seuil-de-la-sélection-renvoyé-à-lappariement).
 
 ## Raisons
 
@@ -110,8 +124,6 @@ au plafond comme avant. Mécanisme :
   l'objectif. Resserrer les critères reste le moyen d'avoir tout.
 - **Une recherche qui dépasse le plafond dure jusqu'à son terme** :
   l'épuisement, le filet de temps ou « Arrêter », plus le plafond.
-- **Pas encore** : le seuil de la sélection ne remonte pas aux Workers
-  d'appariement, qui valident encore les builds qu'il écarterait.
 - **Un onglet que le système ferme pour manque de mémoire n'a pas de
   reprise** : seul un refus d'allocation se rattrape.
 - **Ce qui croît avec le nombre de builds doit rester linéaire** :

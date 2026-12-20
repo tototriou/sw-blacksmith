@@ -20,7 +20,7 @@ export default function AvisRechercheTronquee({ result, stoppedManually, arretMe
     <>
       {depassement && (
         <p className="mb-2 text-micro text-warn" data-plafond-depasse="">
-          {a.depasse(n(depassement.plafond), n(depassement.trouves))}
+          {a.depasse(n(depassement.plafond))}
         </p>
       )}
       {(arretMemoire || result?.truncated) && (

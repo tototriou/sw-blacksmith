@@ -18,6 +18,8 @@ export const RELEASES_EN: Release[] = [
       { kind: 'fix', scope: 'Optimizer', text: 'On a tablet in landscape, result cards are no longer cut off on the left.' },
       { kind: 'fix', scope: 'My account', text: 'My teams: on a tablet in landscape, an open team’s name and note are no longer cut off.' },
       { kind: 'fix', scope: 'My account', text: 'Rune summary: on a tablet in landscape, the cards move to two columns and their figures no longer spill out.' },
+      { kind: 'fix', scope: 'Optimizer', text: 'Past the build cap, a search finishes much faster whatever the objective, keeping the same builds.' },
+      { kind: 'fix', scope: 'Optimizer', text: 'At “Exhaustive” depth, when the previous step leaves room for fewer than 3,000 builds under the cap, the step that overflows it does show its best builds.' },
       { kind: 'fix', scope: 'Optimizer', text: 'A monster whose copies are all in the list can still be added, as not owned.' },
       { kind: 'fix', scope: 'Optimizer', text: 'When you re-import your account, a not-owned monster in a list takes the new copy.' },
     ],

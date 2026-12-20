@@ -281,6 +281,10 @@ en garder le résultat passe par un canal différent, coopératif :
   visitées par potentiel combiné décroissant (`orderedCompartmentPairs`) :
   les plus prometteuses d'abord, ce qui compte dès que le temps ou le
   plafond de candidats arrête la recherche avant d'avoir tout exploré.
+  Au-delà du plafond, en PV effectifs et en Dégâts réels, une grande
+  recherche parcourt de la même façon les tranches de note de ces
+  compartiments, dont le potentiel est la plus grande clé de note
+  ([pipeline.md § Au-delà du plafond, les paires les mieux notées d'abord](pipeline.md#au-delà-du-plafond-les-paires-les-mieux-notées-dabord)).
 - **Savoir si l'heuristique a joué** (`SearchResult.sansHeuristique`, lu par
   la profondeur « Exhaustif ») : vrai quand le pré-filtrage a gardé toutes
   les runes sûres de chaque emplacement (`PreparedSearch.preFiltrageComplet`,
@@ -290,7 +294,9 @@ en garder le résultat passe par un canal différent, coopératif :
   compartiment et une tranche n'évince qu'une fois pleine : sous le plafond,
   la rétention n'a rien écarté ; l'union des préréglages emboîtés n'ajoute
   rien à un préréglage qui n'a rien écarté. Un compartiment pile au plafond
-  compte comme plein, jamais un faux « oui ». Vérifié contre une référence
+  compte comme plein, jamais un faux « oui ». L'indicateur se lit sur les
+  compartiments de la construction, avant leurs tranches de note : celles
+  d'un compartiment plein sont plus petites que lui. Vérifié contre une référence
   exhaustive à rétention étroite (`tests/recherche-sans-heuristique.test.ts`).
   Les runes sûres de chaque emplacement (`PreparedSearch.poolsSurs`) voyagent
   avec l'indicateur (`SearchResult.poolsSurs`) : « Exhaustif » en déduit si

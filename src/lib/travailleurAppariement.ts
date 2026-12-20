@@ -29,7 +29,12 @@ import {
 /** Travail continu d'un Worker entre deux lectures de ses messages, en millisecondes. */
 export const TRANCHE_MS = 100;
 
-export type MessageVersTravailleur = { type: 'init'; init: InitTravailleur } | Morceau | { type: 'arret' } | { type: 'credit' };
+/**
+ * `seuil` : au-delà du plafond, le seuil de la sélection des meilleurs
+ * (seuilDeNote.ts), que le coordinateur envoie à chaque montée. Lu entre deux
+ * tranches comme l'arrêt, il vaut dès la ligne suivante.
+ */
+export type MessageVersTravailleur = { type: 'init'; init: InitTravailleur } | Morceau | { type: 'arret' } | { type: 'credit' } | { type: 'seuil'; valeur: number };
 
 export function tamponsResultatMorceau(r: ResultatMorceau<SortieCandidats>): ArrayBuffer[] {
   if (Array.isArray(r.candidats)) return [];
@@ -142,6 +147,11 @@ export function servirAppariement<C extends SortieCandidats = BuildCandidate[]>(
         const rendre = rendreCredit;
         rendreCredit = null;
         rendre?.();
+        return;
+      }
+      if (message.type === 'seuil') {
+        // Un seuil ne fait que monter : un message en retard ne le baisse pas.
+        if (contexte && message.valeur > contexte.seuil) contexte.seuil = message.valeur;
         return;
       }
       enAttente.push(message);

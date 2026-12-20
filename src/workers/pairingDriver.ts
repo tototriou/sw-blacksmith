@@ -35,7 +35,12 @@ export async function lancerAppariement(
     const parallele = await apparierRapideEnParallele({ ...options, collecte, surProgression: publier });
     return { resultat: enResultatDeRecherche(parallele), parallele };
   }
-  const source = apparierRapide(options.prepared, options.bucketsA, options.bucketsB, { collecte, ...(options.espace ? { espace: options.espace } : {}) });
+  const source = apparierRapide(options.prepared, options.bucketsA, options.bucketsB, {
+    collecte, ...(options.espace ? { espace: options.espace } : {}),
+    ...(options.params.auDelaDuPlafond
+      ? { auDela: { objectif: options.params.objective ?? 'efficience', horsRecherche: options.params.noteHorsRecherche, ...(options.seuil ? { seuil: options.seuil } : {}) } }
+      : {}),
+  });
   const observer = function* () {
     let step = source.next();
     while (!step.done) {
@@ -53,7 +58,7 @@ export async function lancerAppariement(
   return { resultat };
 }
 
-/** Fenêtre de transport : 16 × 4096 × 120 octets au plus, sans file illimitée. */
+/** Fenêtre de transport : 16 × 4096 × 128 octets au plus (120 sans colonne `note`), sans file illimitée. */
 export const BLOCS_EN_VOL_VERS_PAGE = 16;
 
 /** Crédits de la page, distincts de ceux des Workers producteurs. */

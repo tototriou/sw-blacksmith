@@ -139,12 +139,23 @@ combinaison A ouverte face à un compartiment B ouvert, avec les prédicats de
   (`auDelaDuPlafond`, l'écran), `maxCollected` vaut l'infini : la fusion ne
   coupe plus, et le consommateur du flux garde les meilleurs
   ([pipeline.md § Au-delà du plafond, les meilleurs selon l'objectif](pipeline.md#au-delà-du-plafond-les-meilleurs-selon-lobjectif)).
+- Au-delà du plafond, le seuil de la sélection du consommateur
+  (`OptionsParallele.seuil`) part à tous les Workers à chaque montée
+  (`PoigneeTravailleur.relever`, message `{ type: 'seuil' }`), avant la
+  distribution des morceaux suivants. Un Worker le lit entre deux tranches,
+  comme l'arrêt, et chaque ligne le relit : les paires dont la note ne peut
+  pas le dépasser sont sautées
+  ([pipeline.md § Le seuil de la sélection, renvoyé à l'appariement](pipeline.md#le-seuil-de-la-sélection-renvoyé-à-lappariement)).
+  Un lanceur sans `relever` ne saute rien : même résultat, sans le gain.
 
 Ce que le plafond global change :
 
 - Le parallèle rend EXACTEMENT le résultat du séquentiel, non tronqué ou
   coupé par le plafond : mêmes candidats dans le même ordre, mêmes paires
-  traitées, même quasi-succès, quel que soit le nombre de Workers.
+  traitées, même quasi-succès, quel que soit le nombre de Workers. Sous un
+  seuil de sélection (au-delà du plafond), ce qui est transmis dépend du
+  moment où chaque Worker le reçoit ; les builds que la sélection garde,
+  eux, sont ceux du séquentiel, dans le même ordre.
 - Le filet de temps et l'arrêt manuel le font différer, de la même façon :
   chaque morceau déjà parti revient et se fusionne, coupé ou non
   (§ Fusion des résultats). Le résultat est une SOUS-SUITE des candidats du
@@ -221,6 +232,9 @@ préparé du Worker, pour la validation et son repli de référence.
    Un `{ type: 'arret' }` reçu arrête le morceau en cours à la ligne
    suivante, rendu avec ce qu'il a trouvé (issue `arret`), et chaque
    morceau qui attendait est rendu aussitôt, vide (`resultatVide`). Un
+   `{ type: 'seuil', valeur }` monte le seuil de la sélection du contexte
+   (`ContexteTravailleur.seuil`), qui vaut dès la ligne suivante ; une
+   valeur qui ne le dépasse pas est ignorée. Un
    morceau d'un bloc, sans arrêt manuel (`traiterMorceau`), sert aux tests.
 
 Un morceau n'a aucune borne propre au parallèle : il s'arrête sur le filet
