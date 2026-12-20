@@ -22,6 +22,8 @@ export const RELEASES_EN: Release[] = [
       { kind: 'fix', scope: 'Optimizer', text: 'At “Exhaustive” depth, when the previous step leaves room for fewer than 3,000 builds under the cap, the step that overflows it does show its best builds.' },
       { kind: 'fix', scope: 'Optimizer', text: 'A monster whose copies are all in the list can still be added, as not owned.' },
       { kind: 'fix', scope: 'Optimizer', text: 'When you re-import your account, a not-owned monster in a list takes the new copy.' },
+      { kind: 'feat', scope: 'Siege', text: 'Report: a suggested team for each attack, taken from recommendations or built by hand, posted on Discord.' },
+      { kind: 'fix', scope: 'Interface', text: 'Escape in a suggestion list closes it without closing the window or losing what you typed.' },
     ],
   },
   {

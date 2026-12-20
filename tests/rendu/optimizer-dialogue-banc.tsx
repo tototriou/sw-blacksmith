@@ -166,6 +166,19 @@ export async function scenario(nom: string): Promise<[boolean, string][]> {
     await preparer(true);
     // L'enregistrement vit dans la bande de l'équipe (MonstresDeLaListe), plus dans sa fenêtre.
     verifier(!bouton('Enregistrer dans Mes équipes'), 'modification : pas d’enregistrement dans Mes équipes dans la fenêtre');
+  } else if (nom === 'echap') {
+    // Le contrat de la `Modale` : un Échap déjà pris par un contrôle du contenu
+    // (`preventDefault`, comme un champ à suggestions qui ferme sa liste) la laisse
+    // ouverte ; un Échap libre la ferme.
+    await preparer(false);
+    const echap = () => new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    const prendre = (e: Event) => e.preventDefault();
+    const cible = dialogue().querySelector<HTMLElement>('input, button')!;
+    cible.addEventListener('keydown', prendre, { once: true });
+    await geste(() => cible.dispatchEvent(echap()));
+    verifier(!fermee && !!document.querySelector('[role="dialog"]'), 'un Échap pris par un contrôle du contenu ne ferme pas la fenêtre');
+    await geste(() => dialogue().querySelector<HTMLElement>('input, button')!.dispatchEvent(echap()));
+    verifier(fermee, 'un Échap libre ferme la fenêtre');
   } else throw new Error(`Scénario de dialogue inconnu : ${nom}`);
   return preuves;
 }

@@ -24,6 +24,9 @@ export interface AttaqueRecue {
   defense: (number | null)[];
   victoire: boolean | null;
   note: string;
+  // L'équipe conseillée (`com2usId`, le chef en premier ; `null` : place vide) ;
+  // `null` : aucun conseil.
+  conseil: (number | null)[] | null;
 }
 export interface CompteRenduRecu {
   joueur: string;
@@ -51,8 +54,12 @@ export function lireCompteRendu(brut: unknown): CompteRenduRecu | null {
     const attaque = equipe(x.attaque);
     const defense = equipe(x.defense);
     const note = texte(x.note, BORNES.note);
+    // Absent (une page d'avant les conseils) ou `null` : aucun conseil ; trois
+    // places vides n'en sont pas un.
+    const conseil = x.conseil === undefined || x.conseil === null ? null : equipe(x.conseil);
     if (!attaque || !defense || note === null || !(x.victoire === null || typeof x.victoire === 'boolean')) return null;
-    attaques.push({ attaque, defense, victoire: x.victoire as boolean | null, note });
+    if (x.conseil != null && !conseil) return null;
+    attaques.push({ attaque, defense, victoire: x.victoire as boolean | null, note, conseil: conseil?.some((id) => id !== null) ? conseil : null });
   }
   if (!synthese && attaques.length === 0) return null;
   return { joueur, siege, synthese, attaques };
@@ -75,11 +82,13 @@ const TEXTES = {
     titre: (joueur: string) => `Compte rendu de siège · ${joueur}`,
     publie: (qui: string) => `Publié par ${qui}`,
     attaque: (n: number, victoire: boolean | null) => `Attaque ${n}${victoire === true ? ' · ✅ Victoire' : victoire === false ? ' · ❌ Défaite' : ''}`,
+    conseil: (icones: string) => `💡 Conseil : ${icones}`,
   },
   en: {
     titre: (joueur: string) => `Siege report · ${joueur}`,
     publie: (qui: string) => `Posted by ${qui}`,
     attaque: (n: number, victoire: boolean | null) => `Attack ${n}${victoire === true ? ' · ✅ Win' : victoire === false ? ' · ❌ Loss' : ''}`,
+    conseil: (icones: string) => `💡 Suggested team: ${icones}`,
   },
 };
 
@@ -93,18 +102,26 @@ export function encadresCompteRendu(cr: CompteRenduRecu, membreId: string, langu
   const t = TEXTES[(langueServeur ?? '').startsWith('fr') ? 'fr' : 'en'];
   const tete = [cr.siege ? sansMiseEnForme(cr.siege) : null, t.publie(`<@${membreId}>`)].filter(Boolean).join('\n');
 
-  // Une attaque : les deux équipes sur une ligne, la note dessous ; une note trop
-  // longue pour un champ continue dans le suivant, sans titre.
+  // Une attaque : les deux équipes sur une ligne, la note dessous, puis l'équipe
+  // conseillée ; une note trop longue pour un champ continue dans le suivant, sans
+  // titre, et le conseil la suit.
   const champs: Encadre['fields'][] = cr.attaques.map((a, i) => {
     const icones = (ids: (number | null)[]) => {
       const v = ids.map(icone);
       return v.every((x) => x.startsWith('<:')) ? v.join(' ') : v.join(', ');
     };
     const ligne = `${icones(a.attaque)}  ⚔️  ${icones(a.defense)}`;
-    const valeur = a.note ? `${ligne}\n${a.note}` : ligne;
+    // Une place vide du conseil n'est pas un monstre inconnu : elle ne s'écrit pas.
+    const conseil = a.conseil ? t.conseil(icones(a.conseil.filter((id) => id !== null))) : '';
+    const valeur = [ligne, a.note, conseil].filter(Boolean).join('\n');
     if (valeur.length <= LIMITES.valeur) return [{ name: t.attaque(i + 1, a.victoire), value: valeur }];
     const out = [{ name: t.attaque(i + 1, a.victoire), value: ligne }];
     for (let k = 0; k < a.note.length; k += LIMITES.valeur) out.push({ name: '​', value: a.note.slice(k, k + LIMITES.valeur) });
+    if (conseil) {
+      const dernier = out[out.length - 1];
+      if (dernier.value.length + 1 + conseil.length <= LIMITES.valeur) dernier.value += `\n${conseil}`;
+      else out.push({ name: '​', value: conseil });
+    }
     return out;
   });
 

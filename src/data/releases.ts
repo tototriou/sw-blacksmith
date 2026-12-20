@@ -83,6 +83,8 @@ export const RELEASES: Release[] = [
       { kind: 'fix', scope: 'Optimizer', text: 'En profondeur « Exhaustif », quand le palier précédent laisse moins de 3 000 builds de place sous le plafond, le palier qui la dépasse affiche bien ses meilleurs builds.' },
       { kind: 'fix', scope: 'Optimizer', text: 'Un monstre dont tous les exemplaires sont déjà dans la liste s’y ajoute encore, en non possédé.' },
       { kind: 'fix', scope: 'Optimizer', text: 'Au réimport du compte, un monstre non possédé d’une liste prend le nouvel exemplaire.' },
+      { kind: 'feat', scope: 'Siège', text: 'Compte rendu : une équipe conseillée par attaque, tirée des recommandations ou composée, publiée sur Discord.' },
+      { kind: 'fix', scope: 'Interface', text: 'Échap dans une liste de suggestions la ferme sans fermer la fenêtre ni perdre la saisie.' },
     ],
   },
   {

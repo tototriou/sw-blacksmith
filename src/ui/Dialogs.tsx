@@ -268,6 +268,10 @@ export function Modale({
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        // ⚠️ Un Échap déjà pris par un contrôle du contenu (un champ à suggestions
+        // ferme sa liste, puis se vide : `useComboboxNav`) ne ferme pas la fenêtre :
+        // on y perdrait la saisie en cours.
+        if (e.defaultPrevented) return;
         // Via la `ref` : l'effet ne se rejoue plus quand `onClose` change
         // d'identité, il doit donc lire la version courante au moment du clic.
         fermerRef.current();

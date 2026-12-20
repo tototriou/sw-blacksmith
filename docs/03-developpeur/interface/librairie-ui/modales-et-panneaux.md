@@ -118,6 +118,11 @@ pages.
 > fond, et fermait la modale sous la main ; l'inverse ne ferme pas non plus.
 > Éprouvé au navigateur (`testRenduUiModaleClicACote`).
 >
+> ⚠️ **Échap ne ferme pas la fenêtre quand un contrôle du contenu l'a déjà pris**
+> (`preventDefault`) : un champ à suggestions (`useComboboxNav`) ferme d'abord sa
+> liste, puis se vide. Sans cela, refermer une liste de monstres jetterait la
+> saisie en cours avec la fenêtre.
+>
 > Une copie de la coquille, au lieu de l'import, perdrait ces cinq-là **en
 > silence** : rien ne le signalerait à l'écran — et sur la fenêtre qui demande
 > si l'on conserve ses données, c'est la pire des fenêtres à pouvoir
