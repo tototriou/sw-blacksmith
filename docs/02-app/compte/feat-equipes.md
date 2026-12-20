@@ -317,7 +317,10 @@ sinon « N pièces modifiées », « N pièces disparues ». Le détail marque c
   la barre de recherche et de la grille, sans modale : une ligne d'en-tête,
   « Toutes les équipes » (retour à la grille), le nom et la note éditables, puis le
   menu d'actions de la carte (sans « Ouvrir ») ; le nom n'est écrit que dans son
-  champ. Ensuite, **une ligne par monstre** :
+  champ. Les quatre champs (nom, rangement, groupe, note) sont sur une rangée à
+  partir de 1 280 px, sur deux rangées de deux en dessous : de 1 024 à 1 279 px
+  (un iPad en paysage), le nom et la note n'avaient plus qu'une quarantaine de
+  pixels. Ensuite, **une ligne par monstre** :
   à gauche son identité (avatar, nom suivi de la croix de retrait, provenance,
   leader et, dessous, la position, reprise de l'équipement, état de chaque pièce
   qui n'est pas identique), dans une colonne à la largeur de son contenu (au plus

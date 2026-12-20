@@ -3705,10 +3705,11 @@ export const fr = {
       unowned: 'Non possédé',
     },
     sourceEquipe: (source: string, n: number) => `${source} · équipe ${n}`,
-    // Pourquoi la recherche du monstre n'ajoute plus d'exemplaire de l'espèce.
+    // Sous une espèce dont tous les exemplaires sont dans la liste : la
+    // choisir ajoute un exemplaire non possédé de plus.
     dejaDansLaListe: {
-      tousLesExemplaires: (n: number, nom: string) => `Les ${n} ${nom} de ta Box sont dans la liste`,
-      unExemplaire: (nom: string) => `${nom} est déjà dans la liste`,
+      tousLesExemplaires: (n: number, nom: string) => `Les ${n} ${nom} de ta Box sont dans la liste · ajouter un exemplaire non possédé`,
+      unExemplaire: (nom: string) => `${nom} est déjà dans la liste · ajouter un exemplaire non possédé`,
     },
     recherche: {
       placeholder: 'Rechercher un monstre…',
@@ -4419,8 +4420,8 @@ export const fr = {
       troncature: {
         memoire: (gardes: string, trouves: string) =>
           `Arrêt : mémoire — ${gardes} builds gardés sur ${trouves} trouvés. Resserre tes critères pour un résultat complet.`,
-        depasse: (gardes: string, trouves: string) =>
-          `Plafond dépassé : les ${gardes} meilleurs builds selon l'objectif, gardés sur ${trouves} trouvés. Un autre tri ou une borne ne voit que ceux-là.`,
+        depasse: (gardes: string) =>
+          `Plafond dépassé : seuls les ${gardes} meilleurs builds selon l'objectif sont gardés. Un autre tri ou une borne ne voit que ceux-là.`,
         arretee: (n: string) => `Recherche arrêtée après examen de ${n} combinaisons — voici le meilleur trouvé jusque-là.`,
         interrompue: (n: string) =>
           `Recherche interrompue après examen de ${n} combinaisons — resserre tes critères pour un résultat exhaustif.`,

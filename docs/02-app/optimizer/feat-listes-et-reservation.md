@@ -132,7 +132,8 @@ jeu, n'ont RIEN à voir l'un avec l'autre.
   liste active, le résultat de la recherche ajoute l'exemplaire suivant de
   l'espèce (la Box d'abord) et capture ses critères comme un ajout
   ordinaire ; quand tous les exemplaires de l'espèce sont dans la liste, la
-  ligne de l'espèce est désactivée, avec sa raison. Les puces
+  ligne le dit et ajoute un exemplaire non possédé de plus (§ Monstre non
+  possédé et auto-exemption). Les puces
   d'« Exemplaire » ne font que regarder
   ([ecran/equipement-actuel.md](ecran/equipement-actuel.md)). Au
   téléphone, le sélecteur de liste reste au-dessus des puces et les cartes
@@ -271,13 +272,17 @@ jeu, n'ont RIEN à voir l'un avec l'autre.
   fonctionne à l'identique, réservant réellement ces 6 runes pour les
   autres monstres de la MÊME liste — c'est justement ce qui permet
   d'essayer un runage d'ÉQUIPE (plusieurs monstres, certains possédés,
-  certains non) sans qu'un même jeu de runes soit proposé deux fois. Ce
-  sélecteur n'est l'exemplaire ajouté QUE pour une espèce qui n'a
-  d'exemplaire dans AUCUNE des 4 sources : possédée ne serait-ce que
-  quelque part, la recherche ajoute un exemplaire réel. Au réimport, aucun membre
+  certains non) sans qu'un même jeu de runes soit proposé deux fois. La
+  recherche ajoute d'abord les exemplaires réels : possédée ne serait-ce que
+  quelque part, l'espèce donne un exemplaire réel tant qu'il en reste un hors
+  de la liste. ⚠️ **Quand tous sont dans la liste, choisir l'espèce ajoute un
+  exemplaire non possédé de plus** (demande de l'utilisateur : l'export est
+  en retard sur le jeu, ou on veut essayer un exemplaire de plus), autant de
+  fois qu'on la choisit, numéroté par `copie`. Au réimport, aucun membre
   ni build n'est retiré : une référence d'une autre espèce ou introuvable se
   rattache par l'identité indépendante du membre, jusqu'à `unowned` si aucun
-  exemplaire n'est disponible. Plusieurs membres de même espèce sans exemplaire
+  exemplaire n'est disponible ; à l'inverse, un membre non possédé bascule sur
+  l'exemplaire réel que le réimport apporte, s'il est hors de la liste. Plusieurs membres de même espèce sans exemplaire
   restent distincts par le champ facultatif `copie`. Voir
   [feat-listes-equipes-et-sauvegarde.md](feat-listes-equipes-et-sauvegarde.md)
   § Revérification commune pour l'ordre, la compatibilité et les messages.

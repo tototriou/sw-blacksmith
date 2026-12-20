@@ -105,7 +105,7 @@ sans relance automatique ni reconstruction d'un résultat depuis l'écran.
     texte inchangée (interligne `snug`, 2 px de rembourrage au lieu de 4).
     Mesuré : le panneau passe de 241 à 197 px, la carte d'autant. La
     fiche d'« Exemplaire » et le téléphone gardent le pas de 27 px.
-    ⚠️ **À la souris, la relique est toujours SOUS LA ROUE** (carte de
+    ⚠️ **Sur la page de bureau, la relique est toujours SOUS LA ROUE** (carte de
     résultat seulement —
     `MonsterGear` garde la sienne à droite) : fiche, artéfacts et roue font
     332 px à l'échelle 0,45 (306 au bureau, fiche de 174 px, dans une carte
@@ -115,9 +115,13 @@ sans relance automatique ni reconstruction d'un résultat depuis l'écran.
     sur la roue. La colonne vaut la largeur de la roue (`min-content`) : la
     relique et ses marques s'y replient en entier, sans l'élargir — aucun
     libellé raccourci — et la relique ne change jamais de place quand la
-    file la résout. Au doigt (`COMPACT`, pointeur seul), la relique reste à
-    droite de la roue : la disposition du téléphone, gardée telle quelle
+    file la résout. Au téléphone (au doigt, sous `lg`), la relique reste à
+    droite de la roue : sa disposition, gardée telle quelle
     ([README.md § Au format téléphone](README.md#au-format-téléphone)).
+    ⚠️ Une tablette en paysage prend la page de bureau AU DOIGT : la relique
+    y passe sous la roue comme à la souris. À droite, sur l'iPad de
+    1 024 × 768, le contenu (354 px) débordait d'une carte de 310 px et la
+    fiche de stats était coupée à gauche.
     ⚠️ **Détail à la souris vs au doigt — même bascule que « Équipement
     actuel »/RTA/Siège** (voir `MonsterGear.tsx`) : à la souris, un flottant
     ancré à la pièce ; au doigt, le détail s'affiche **en ligne sous la
@@ -855,7 +859,7 @@ ci-dessous, sans la réserver) : la fiche la reprend, et « Comparer » ce
 build à lui-même ne donne aucun écart.
 
 ⚠️ **Relique, un emplacement, quatre états** — un emplacement « Relique »,
-sous la roue à la souris, à sa droite au doigt (voir plus haut), même
+sous la roue sur la page de bureau, à sa droite au téléphone (voir plus haut), même
 modèle que celui de la fiche d'équipement
 (`MonsterGear.tsx`) : composant partagé `RelicSlot`, jamais une copie.
 Hors mode `recherche` (interrupteur coupé, « Comme équipée »), la relique

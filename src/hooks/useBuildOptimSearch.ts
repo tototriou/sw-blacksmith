@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { MAX_COLLECTED, type SearchParams, type SearchResult } from '../lib/runeBuildOptim';
 import type { RelicContext, RelicVide } from '../lib/relicOptim';
 import { coeursPhysiques, memoireTotale } from '../lib/bureau';
-import type { ContexteResultat } from '../lib/contexteResultat';
+import { noteHorsRechercheDe, type ContexteResultat } from '../lib/contexteResultat';
 import type { InstantaneClassement, VueClassement } from '../lib/classementCompact';
 import { ClassementDistant, type ReponseClassement } from '../workers/classementDistant';
 import { nombreDeResolveurs } from '../workers/parallelPairing';
@@ -201,7 +201,9 @@ export function useBuildOptimSearch() {
           worker.onmessageerror = (e) => { if (runIdRef.current === myRunId) echouer(e); };
           const canal = new MessageChannel();
           distant.worker.postMessage({ type: 'portRecherche', idRecherche, port: canal.port1 }, [canal.port1]);
-          const demande: DemandeDeRecherche = { type: 'recherche', params, coeursPhysiques: coeursPhysiquesRef.current,
+          // Ce que la note lit hors de la recherche part avec elle : la borne de l'appariement s'en sert au-delà du plafond.
+          const demande: DemandeDeRecherche = { type: 'recherche', params: { ...params, noteHorsRecherche: noteHorsRechercheDe(photo) },
+            coeursPhysiques: coeursPhysiquesRef.current,
             memoireTotale: memoireTotaleRef.current,
             classement: { port: canal.port2, idRecherche } };
           worker.postMessage(demande, [canal.port2]);

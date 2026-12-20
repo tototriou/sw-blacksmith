@@ -987,7 +987,6 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
   // d'un membre déjà présent. La disponibilité est revérifiée au geste.
   function pickSpecies(monster: Monster) {
     const selector = disponibiliteEspece(monster).suivant;
-    if (!selector) return;
     if (String(monster.id) === selectedId) {
       choisirExemplaire(selector, monster);
       if (!lists.activeListId) setAddListPromptOpen('recherche');
@@ -2395,7 +2394,7 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
   // Le compte du MOTEUR : le nombre du bilan à la fin, le compte de la
   // progression pendant l'appariement (non plafonné, contrairement à l'aperçu).
   // Au-delà du plafond, le classeur ne garde que les meilleurs : les trouvées
-  // affichées s'arrêtent au plafond (la ligne « Plafond dépassé » dit le reste).
+  // affichées s'arrêtent au plafond (la ligne « Plafond dépassé » le dit).
   const recus = instantane?.comptes.recus ?? 0;
   const plafondGarde = instantane?.depassement?.plafond ?? Infinity;
   const trouvesParLeMoteur = result ? result.nombre : Math.min(plafondGarde,

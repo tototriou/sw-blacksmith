@@ -537,7 +537,10 @@ du scellé, qui ne fait plus que les dernières fusions. Une note non finie ou
 absente laisse l'ordre au tri du scellé, avec ses tris natifs ; une note qui
 lève abandonne le travail au fil et le scellé recalcule tout. Changer de tri
 ou de mesure pendant la recherche abandonne le critère quitté ; l'aperçu ne
-reprend que les notes déjà prêtes. Le travail au fil s'arrête au scellé et
+reprend que les notes déjà prêtes. Au-delà du plafond, l'objectif lancé ne
+se prépare pas ainsi : ses notes sont celles de la sélection
+([pipeline.md § Au-delà du plafond, les meilleurs selon l'objectif](pipeline.md#au-delà-du-plafond-les-meilleurs-selon-lobjectif)).
+Le travail au fil s'arrête au scellé et
 disparaît quand la source est libérée ; un changement de vue ultérieur se
 classe sur le magasin comme avant. À chaque notation de l'index, complète
 ou par différence (un équipement retiré du cache), une ligne non résolue (aucune entrée de cache, donc ni paire, ni relique, ni

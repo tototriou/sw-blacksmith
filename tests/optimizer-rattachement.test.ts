@@ -128,6 +128,44 @@ export function testOptimizerRattachementCopiesSansExemplaire() {
   egal(new Set(anciennesCles).size, 1, 'limite documentée : anciennes clés identiques, tableaux toujours conservés');
 }
 
+export function testOptimizerRattachementNonPossedeVersExemplaireReel() {
+  titre('Rattachement · un non possédé bascule sur l’exemplaire réel apporté par le réimport');
+  const nonPossede: ExclusionSelector = { source: 'unowned', monsterId: '1' }, copie2: ExclusionSelector = { ...nonPossede, copie: 2 };
+  const a: ExclusionSelector = { source: 'box', unitKey: 'a' }, b: ExclusionSelector = { source: 'box', unitKey: 'b' };
+  const cles = (r: ReturnType<typeof reverifierStockageOptimizer>) => r.stockage.members.map(m => exclusionSelectorKey(m.selector));
+  const avec = (...unites: string[]) => { const compte = data(); compte.box.push(...unites.map(u => box(u))); return compte; };
+
+  const nouvelle = stockage([nonPossede]);
+  const criteres = baseCompleteCriteres(undefined); criteres.minStats.spd = 231;
+  nouvelle.memories.set(cleMemoireMembre('l', nonPossede), { listId: 'l', selector: nonPossede, com2usId: 1001, criteres });
+  nouvelle.validated = [{ listId: 'l', selector: nonPossede, runeIds: [1, 2, 3, 4, 5, 6] }];
+  nouvelle.teams = [{ id: 'e', listId: 'l', members: [nonPossede], leader: nonPossede, lead: null }];
+  const r1 = reverifierStockageOptimizer(nouvelle, avec('a'), runeIds, fr);
+  egal(cles(r1), ['box:a'], 'espèce nouvelle dans le compte : le non possédé devient l’exemplaire Box');
+  egal(r1.rapport.rattachements.length, 1, 'bascule dite au rapport');
+  egal(r1.stockage.memories.get(cleMemoireMembre('l', a))?.criteres.minStats.spd, 231, 'ses critères le suivent');
+  egal(findValidatedBuild(r1.stockage.validated, 'l', 'box:a')?.runeIds, [1, 2, 3, 4, 5, 6], 'son build validé le suit');
+  egal(r1.stockage.teams[0].members, [a], 'son équipe le suit');
+
+  const enPlus = stockage([a, nonPossede]);
+  const r2 = reverifierStockageOptimizer(enPlus, avec('a'), runeIds, fr);
+  ok(r2.stockage === enPlus && r2.rapport.rattachements.length === 0, 'Box toujours complète : le non possédé en plus reste, sans message');
+  egal(cles(reverifierStockageOptimizer(enPlus, avec('a', 'b'), runeIds, fr)), ['box:a', 'box:b'], 'exemplaire de plus dans le compte : le non possédé le prend');
+
+  const deux = reverifierStockageOptimizer(stockage([a, nonPossede, copie2]), avec('a', 'b'), runeIds, fr);
+  egal(cles(deux), ['box:a', 'box:b', 'unowned:1:2'], 'un seul exemplaire nouveau : un seul non possédé bascule, l’autre garde sa clé');
+  egal(deux.rapport.rattachements.length, 1, 'le non possédé resté en place n’est pas dit rattaché');
+
+  const preset = avec('a'); preset.rtaEntries['1'] = { monsterId: '1', section: 'swift', runeSpeed: 0, gear: gear() };
+  egal(cles(reverifierStockageOptimizer(stockage([a, nonPossede], 'arene'), preset, runeIds, fr)), ['box:a', 'unowned:1'],
+    'espèce en Box : un preset RTA n’est pas un exemplaire de plus');
+  const sansBox = data(); sansBox.rtaEntries['1'] = { monsterId: '1', section: 'swift', runeSpeed: 0, gear: gear() };
+  egal(cles(reverifierStockageOptimizer(stockage([nonPossede]), sansBox, runeIds, fr)), ['rta:1'], 'espèce hors Box : son représentant RTA');
+
+  const priorite = reverifierStockageOptimizer(stockage([nonPossede, ancien]), avec('b'), runeIds, fr);
+  egal(cles(priorite), ['unowned:1', 'box:b'], 'un membre réel dont le slot a disparu passe avant le non possédé');
+}
+
 export function testOptimizerRattachementPermutationEtProprietaire() {
   titre('Rattachement · permutation atomique des identités, mémoires, équipes, builds et propriétaire');
   const second: ExclusionSelector = { ...ancien, slotIndex: 1 }, s = stockage([ancien, second], 'guilde');

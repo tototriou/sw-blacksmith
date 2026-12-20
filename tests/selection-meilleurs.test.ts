@@ -3,10 +3,11 @@
 // seule contre un tri complet stable (la référence) ; le classeur de l'écran
 // qui sélectionne contre un classeur nourri des seuls meilleurs ; le chemin du
 // CLI contre la même recherche sans plafond.
-import { SelectionDesMeilleurs, type NoterSelection } from '../src/lib/selectionMeilleurs';
+import { SelectionDesMeilleurs, valeurDeRang, type NoterSelection } from '../src/lib/selectionMeilleurs';
 import { LIGNES_PAR_BLOC, ajouterObjetCandidat, candidatDuBloc, creerColonnesCandidats, extraireBlocs, type BlocCandidats, type GabaritCandidat } from '../src/lib/candidatsCompacts';
-import { CorpsClassement, noteDuLancement, reprendreSurMemoire, type InstantaneClassement } from '../src/lib/classementCompact';
+import { CorpsClassement, colonneDuLancement, noteDuLancement, reprendreSurMemoire, type InstantaneClassement } from '../src/lib/classementCompact';
 import { MAX_COLLECTED, prepareSearch, type BuildCandidate } from '../src/lib/runeBuildOptim';
+import { triDesResultats } from '../src/lib/colonnesResultats';
 import { computeStats } from '../src/lib/stats';
 import { runSearchToCompletion } from '../scripts/lib/runSearch';
 import { configDuProfil, trouverProfil } from '../scripts/lib/diagnosticProfils';
@@ -67,32 +68,54 @@ export function testSelectionMeilleursDifferentiel() {
   const PLAFONDS = [1, 2, 7, 64, 500, 5000];
   const LOTS = [1, 3, 0];
   const TAILLES = [[1], [1, 2, 3], [50, 700], [LIGNES_PAR_BLOC]];
-  let cas = 0, divergences = 0, entrees = 0, bornes = 0, notations = 0, contigus = 0, reductions = 0;
+  let cas = 0, divergences = 0, entrees = 0, bornes = 0, notations = 0, contigus = 0, reductions = 0, seuilsJustes = 0, seuilsMontes = 0;
+  let surPlace = 0, reductionsDesGrands = 0, colonnes = 0, notationsColonne = 0, colonnesIntactes = 0;
   const premieres: string[] = [];
-  for (let graine = 1; graine <= 60; graine++) {
-    const alea = mulberry32(graine);
-    const n = graine % 10 === 0 ? 0 : Math.floor(alea() * 3000);
-    const plafond = PLAFONDS[graine % PLAFONDS.length];
-    const lot = LOTS[Math.floor(graine / PLAFONDS.length) % LOTS.length];
-    const tailles = TAILLES[graine % TAILLES.length];
-    // Quelques valeurs seulement : beaucoup d'égalités, au seuil compris.
-    const valeurs = 1 + Math.floor(alea() * 12);
-    const notes: (number | null)[] = Array.from({ length: n }, () => {
+  const rang = (v: number | null) => (v === null || Number.isNaN(v) ? -Infinity : v);
+  // Les six derniers flux gardent plusieurs blocs : la réduction sur place y passe d'un bloc à l'autre, plafond au bord d'un bloc compris.
+  const GRANDS = { plafonds: [LIGNES_PAR_BLOC, 9000, 2 * LIGNES_PAR_BLOC], lots: [1, 1000, 0], tailles: [[LIGNES_PAR_BLOC], [100, 3000], [LIGNES_PAR_BLOC, 1]] };
+  for (let graine = 1; graine <= 66; graine++) {
+    const alea = mulberry32(graine), grand = graine > 60;
+    const n = grand ? 30_000 + Math.floor(alea() * 30_000) : graine % 10 === 0 ? 0 : Math.floor(alea() * 3000);
+    const plafond = grand ? GRANDS.plafonds[graine % 3] : PLAFONDS[graine % PLAFONDS.length];
+    const lot = grand ? GRANDS.lots[Math.floor(graine / 3) % 3] : LOTS[Math.floor(graine / PLAFONDS.length) % LOTS.length];
+    const tailles = grand ? GRANDS.tailles[Math.floor(graine / 2) % 3] : TAILLES[graine % TAILLES.length];
+    // Quelques valeurs seulement : beaucoup d'égalités, au seuil compris. Sur un grand flux, assez pour que le seuil monte longtemps.
+    const valeurs = grand ? 3000 : 1 + Math.floor(alea() * 12);
+    const notes: (number | null)[] = Array.from({ length: n }, (_, i) => {
       const t = alea();
-      return t < 0.04 ? null : t < 0.08 ? NaN : Math.floor(alea() * valeurs) - 3;
+      if (t < 0.04) return null;
+      if (t < 0.08) return NaN;
+      if (t < 0.1) return t < 0.09 ? Infinity : -Infinity;
+      const v = Math.floor(alea() * valeurs) - 3;
+      return v === 0 && i % 2 ? -0 : v;
     });
     const blocs = fluxDeLignes(n, alea, tailles);
     const avant = colonnesDe(blocs);
     let appels = 0;
     const noter: NoterSelection = (c) => { appels++; return notes[ordinal(c)]; };
     const s = lot ? new SelectionDesMeilleurs(plafond, noter, lot) : new SelectionDesMeilleurs(plafond, noter);
-    let borne = true, generation = 0;
+    // La même sélection, la note lue dans une colonne de chaque bloc ; un bloc sur cinq n'en a pas, et se note ligne à ligne.
+    const notesDuBloc = new Map(blocs.map((b, rang) => [b, rang % 5 === 4 ? null : Float64Array.from({ length: b.longueur }, (_, i) => notes[b.debut + i] ?? NaN)]));
+    const colonnesAvant = [...notesDuBloc.values()].map((c) => (c ? Array.from(c) : null));
+    let appelsColonne = 0;
+    const enColonne = new SelectionDesMeilleurs(plafond, (c) => { appelsColonne++; return notes[ordinal(c)]; }, lot || undefined, (b) => notesDuBloc.get(b) ?? null);
+    let borne = true, generation = 0, seuil = -Infinity, seuilJuste = s.seuilDEntree === -Infinity, pareil = true;
     for (const b of blocs) {
-      s.recevoir([b]);
+      s.recevoir([b]); enColonne.recevoir([b]);
+      if (enColonne.seuilDEntree !== s.seuilDEntree || enColonne.generation !== s.generation || enColonne.longueur !== s.longueur || enColonne.trouves !== s.trouves) pareil = false;
       if (s.longueur >= plafond + s.lot) borne = false;
       if (s.generation < generation) borne = false;
+      // Le seuil d'entrée ne bouge qu'à une réduction : il vaut alors la note du dernier des `plafond` meilleurs reçus.
+      if (s.generation !== generation) {
+        const recues = notes.slice(0, s.trouves).map(rang).sort((x, y) => y - x);
+        if (s.seuilDEntree !== recues[plafond - 1] || s.seuilDEntree < seuil) seuilJuste = false;
+        if (s.seuilDEntree > seuil) seuilsMontes++;
+      } else if (s.seuilDEntree !== seuil) seuilJuste = false;
+      seuil = s.seuilDEntree;
       generation = s.generation;
     }
+    if (seuilJuste) seuilsJustes++;
     const attendus = reference(notes, plafond);
     let obtenus: number[];
     if (graine % 2) {
@@ -114,13 +137,102 @@ export function testSelectionMeilleursDifferentiel() {
     if (borne) bornes++;
     if (appels === n) notations++;
     if (s.trouves === n && s.generation > 0) reductions++;
+    if (s.generation > 1) surPlace++;
+    if (grand) reductionsDesGrands += s.generation;
+    // En colonne : mêmes lignes, mêmes stats ; `noter` ne sert qu'à vérifier le premier bloc qui a une colonne, et aux blocs qui n'en ont pas.
+    let lues: BuildCandidate[];
+    if (graine % 2) { enColonne.scellerColonnes(n); lues = Array.from({ length: enColonne.longueur }, (_, i) => enColonne.lire(i)); } else lues = enColonne.sceller(n);
+    const tous = blocs.flatMap((b) => Array.from({ length: b.longueur }, (_, i) => candidatDuBloc(b, i)));
+    if (pareil && JSON.stringify(lues) === JSON.stringify(attendus.map((o) => tous[o]))) colonnes++;
+    const sansColonne = blocs.filter((b) => !notesDuBloc.get(b)), verifie = blocs.find((b) => notesDuBloc.get(b));
+    if (appelsColonne === sansColonne.reduce((t, b) => t + b.longueur, 0) + (verifie?.longueur ?? 0)) notationsColonne++;
+    if (JSON.stringify([...notesDuBloc.values()].map((c) => (c ? Array.from(c) : null))) === JSON.stringify(colonnesAvant)) colonnesIntactes++;
   }
   egal(divergences, 0, `${cas} flux : exactement les plafond premiers par (note, arrivée), dans l'ordre d'arrivée${premieres.length ? ` — ${premieres.join(' ; ')}` : ''}`);
   egal(entrees, cas, 'les blocs reçus ne sont jamais réécrits');
   egal(bornes, cas, 'après chaque bloc : moins de plafond + lot lignes gardées, générations croissantes');
-  egal(notations, cas, 'une note par ligne reçue, une seule');
+  egal(notations, cas, 'sans colonne : une note par ligne reçue, une seule');
   egal(contigus, cas, 'les blocs gardés se suivent sans trou, comme le magasin les lit');
   ok(reductions > cas / 3, `des réductions ont eu lieu (${reductions} flux sur ${cas})`);
+  ok(surPlace > cas / 4 && reductionsDesGrands > 60, `dont plusieurs de suite, la seconde sur place (${surPlace} flux), ${reductionsDesGrands} sur les six flux de plusieurs blocs`);
+  egal(seuilsJustes, cas, 'le seuil d’entrée : sans valeur avant la première réduction, puis la note du dernier des plafond meilleurs reçus, jamais en baisse');
+  ok(seuilsMontes > cas, `le seuil d’entrée est monté ${seuilsMontes} fois`);
+  egal(colonnes, cas, 'note lue en colonne : mêmes lignes gardées avec les mêmes valeurs, même seuil, même génération et même compte après chaque bloc');
+  egal(notationsColonne, cas, 'note lue en colonne : `noter` ne sert qu’à vérifier le premier bloc et à noter les blocs sans colonne');
+  egal(colonnesIntactes, cas, 'les colonnes de notes ne sont jamais réécrites');
+
+  titre('Sélection des meilleurs — une colonne qui ne dit pas la note est écartée');
+  for (const [nom, fausser] of [['dès la première ligne', 0], ['à la dernière ligne du premier bloc', -1]] as const) {
+    const alea = mulberry32(41), n = 2500, plafond = 300;
+    const blocs = fluxDeLignes(n, alea, [200, 400]);
+    const notes = Array.from({ length: n }, () => Math.floor(alea() * 50));
+    let appels = 0;
+    const fausse = new SelectionDesMeilleurs(plafond, (c) => { appels++; return notes[ordinal(c)]; }, undefined, (b) => {
+      const colonne = Float64Array.from({ length: b.longueur }, (_, i) => notes[b.debut + i]);
+      if (b.debut === 0) colonne[fausser < 0 ? b.longueur - 1 : fausser] += 1;
+      // Au-delà du premier bloc, une colonne sans rapport : lue, elle changerait les builds gardés.
+      else colonne.fill(0);
+      return colonne;
+    });
+    fausse.recevoir(blocs);
+    ok(JSON.stringify(fausse.sceller(n).map(ordinal)) === JSON.stringify(reference(notes, plafond)) && appels >= n,
+      `écart ${nom} : tout le flux est noté par \`noter\` (${appels} notes pour ${n} lignes), mêmes builds gardés`);
+  }
+
+  titre('Sélection des meilleurs — la colonne `note` que portent les blocs');
+  {
+    const alea = mulberry32(57), n = 2500, blocs = fluxDeLignes(n, alea, [200, 400]);
+    const notes = Array.from({ length: n }, () => Math.floor(alea() * 50));
+    for (const b of blocs) b.note = Float64Array.from({ length: b.longueur }, (_, i) => notes[b.debut + i]);
+    const avant = blocs.map((b) => Array.from(b.note!));
+    // Sous le plafond, les blocs reçus sont gardés tels quels ; au-dessus, la sélection les recopie dans les siens.
+    for (const plafond of [5000, 300]) {
+      let appels = 0;
+      const s = new SelectionDesMeilleurs(plafond, (c) => { appels++; return notes[ordinal(c)]; }, undefined, (b) => b.note ?? null);
+      s.recevoir(blocs);
+      s.scellerColonnes(n);
+      const gardes = Array.from({ length: s.longueur }, (_, i) => ordinal(s.lire(i)));
+      ok(JSON.stringify(gardes) === JSON.stringify(reference(notes, plafond)) && appels === blocs[0].longueur,
+        `plafond ${plafond} : les builds gardés sont ceux de \`noter\`, qui n’a servi qu’à vérifier le premier bloc (${appels} notes pour ${n} lignes)`);
+      ok(s.blocsRecus.every((b) => b.note === undefined) && s.notesGardees !== null && gardes.every((o, i) => s.notesGardees![i] === notes[o]),
+        `plafond ${plafond} : les blocs gardés ne portent plus la colonne, leurs notes sont tenues par la sélection`);
+    }
+    ok(blocs.every((b, i) => b.note !== undefined && JSON.stringify(Array.from(b.note)) === JSON.stringify(avant[i])), 'les blocs reçus gardent leur colonne `note`, jamais réécrite');
+    const courte = new SelectionDesMeilleurs(5, () => 1);
+    ok(leve(() => courte.recevoir([{ ...blocs[0], note: new Float64Array(blocs[0].longueur - 1) }])), 'une colonne `note` plus courte que son bloc est refusée');
+  }
+
+  titre('Sélection des meilleurs — la note de rang donné, sans tri (`valeurDeRang`)');
+  let rangs = 0, faux = 0, permutations = 0, essais = 0;
+  const formes: ((n: number, alea: () => number) => number[])[] = [
+    (n, alea) => Array.from({ length: n }, () => Math.floor(alea() * 7)),
+    (n, alea) => Array.from({ length: n }, () => alea() * 1e6 - 5e5),
+    (n) => Array.from({ length: n }, (_, i) => i),
+    (n) => Array.from({ length: n }, (_, i) => n - i),
+    (n) => Array.from({ length: n }, (_, i) => Math.min(i, n - 1 - i)),
+    (n) => Array.from({ length: n }, () => 4),
+    (n, alea) => Array.from({ length: n }, () => [Infinity, -Infinity, 0, -0, 1.5][Math.floor(alea() * 5)]),
+  ];
+  for (let graine = 1; graine <= 70; graine++) {
+    const alea = mulberry32(1000 + graine), n = graine % 7 === 0 ? 1 : 1 + Math.floor(alea() * (graine % 5 === 0 ? 20_000 : 300));
+    const valeurs = formes[graine % formes.length](n, alea), triees = Float64Array.from(valeurs).sort();
+    const aChercher = n <= 300 ? Array.from({ length: n }, (_, r) => r) : [0, n - 1, n >> 1, Math.floor(alea() * n), Math.floor(alea() * n)];
+    // Le travail accordé : celui du réglage, puis de quoi forcer le tri de ce qui reste, d'emblée ou après une partition.
+    for (const travail of [undefined, -1, 0]) {
+      for (const rang of aChercher) {
+        const t = Float64Array.from(valeurs);
+        const v = travail === undefined ? valeurDeRang(t, n, rang) : valeurDeRang(t, n, rang, travail);
+        rangs++;
+        if (v !== triees[rang]) faux++;
+        if (rang === aChercher[0]) { essais++; if (t.slice().sort().every((x, i) => Object.is(x, triees[i]))) permutations++; }
+      }
+    }
+  }
+  egal(faux, 0, `${rangs} rangs sur des tableaux aléatoires, triés, renversés, en dents, constants et à valeurs infinies : la valeur que rend le tri`);
+  egal(permutations, essais, 'le tableau est réordonné, jamais altéré');
+  const court = new Float64Array([3, 1, 2]);
+  ok(leve(() => valeurDeRang(court, 3, 3)) && leve(() => valeurDeRang(court, 3, -1)) && leve(() => valeurDeRang(court, 4, 0)) && leve(() => valeurDeRang(court, 3, 0.5)),
+    'un rang hors du tableau est refusé');
 
   titre('Sélection des meilleurs — refus');
   ok(leve(() => new SelectionDesMeilleurs(0, () => 0)) && leve(() => new SelectionDesMeilleurs(5, () => 0, 0)), 'plafond ou lot nul refusé');
@@ -151,12 +263,16 @@ function sansChemin(p: InstantaneClassement | null) {
 
 export function testSelectionMeilleursClasseur() {
   titre('Sélection des meilleurs — le classeur qui sélectionne publie ce que publie un classeur nourri des seuls meilleurs');
-  for (const [nom, optimiser, toutVerifier] of [['efficience', false, false], ['efficience, file vers K', true, false]] as const) {
-    const { photo, vue } = demandeClassementTest({}, optimiser, toutVerifier);
+  // Vitesse : des notes variées (la VIT de la fiche), là où l'efficience de ce flux sans runes vaut partout zéro.
+  // PV effectifs : des blocs sans colonne `note`, notés build par build, puis des blocs qui la portent, comme ceux de l'appariement.
+  for (const [nom, optimiser, objective, enColonne] of [['efficience', false, 'efficience', false], ['efficience, file vers K', true, 'efficience', false],
+    ['vitesse', false, 'vitesse', false], ['PV effectifs', false, 'ehp', false], ['PV effectifs, note portée par les blocs', false, 'ehp', true]] as const) {
+    const { photo, vue } = demandeClassementTest({ objective }, optimiser, false);
     const n = 12_000, plafond = 1000;
     const blocs = fluxDeLignes(n, mulberry32(99), [300, 700, 1500]);
     const noter = noteDuLancement(photo);
     const notes = blocs.flatMap((b) => Array.from({ length: b.longueur }, (_, i) => noter(candidatDuBloc(b, i))));
+    if (enColonne) for (const b of blocs) b.note = Float64Array.from({ length: b.longueur }, (_, i) => notes[b.debut + i] ?? NaN);
     const gardes = reference(notes, plafond);
 
     // Le classeur qui sélectionne, publié et travaillé en cours de collecte.
@@ -164,14 +280,25 @@ export function testSelectionMeilleursClasseur() {
     const pendant: InstantaneClassement[] = [];
     const a = nouveauCorps((p) => { derniere = p; });
     a.ouvrir(photo, 1, vue, 1);
+    const sansSelection = a.seuilDeLaSelection;
     a.selectionner(1, plafond);
-    let recus = 0;
+    let recus = 0, seuil = a.seuilDeLaSelection, seuilJuste = sansSelection === -Infinity && seuil === -Infinity, montees = 0;
     blocs.forEach((b, i) => {
       a.ajouter(1, i, b); recus += b.longueur;
+      // Le seuil que le Worker renvoie à la recherche : quand il monte, c'est la note du dernier des `plafond` meilleurs reçus.
+      const nouveau = a.seuilDeLaSelection;
+      if (nouveau !== seuil) {
+        montees++;
+        const recues = notes.slice(0, recus).map((v) => v ?? -Infinity).sort((x, y) => y - x);
+        if (nouveau < seuil || nouveau !== recues[plafond - 1]) seuilJuste = false;
+        seuil = nouveau;
+      }
       if (i === 1) a.activer(1);
       a.pomper(0); a.publier(1e6 + i, true);
       if (derniere) pendant.push(derniere);
     });
+    ok(seuilJuste && montees >= (objective === 'vitesse' ? 3 : 1),
+      `${nom} : le seuil de la sélection, absent avant le plafond, monte ${montees} fois sur la note du dernier build gardé`);
     a.sceller(1, n, blocs.length - 1, BILAN(n));
     finir(a);
     const publieA = derniere as InstantaneClassement | null;
@@ -198,13 +325,36 @@ export function testSelectionMeilleursClasseur() {
     if (!optimiser) {
       const avis = (result: BilanRecherche | null) => renderToStaticMarkup(createElement(AvisRechercheTronquee, { result, stoppedManually: true, depassement: publieA?.depassement }));
       const seul = avis(null), arretee = avis({ ...BILAN(n), truncated: true, nombre: plafond });
-      ok(seul.includes('data-plafond-depasse') && /Plafond dépassé : les 1.000 meilleurs builds/.test(seul) && /gardés sur 12.000 trouvés/.test(seul) && !seul.includes('Recherche arrêtée'),
+      // Le nombre de builds trouvés n'est plus annoncé : sous le seuil renvoyé à l'appariement, il ne compte que ce qui est transmis.
+      ok(seul.includes('data-plafond-depasse') && /Plafond dépassé : seuls les 1.000 meilleurs builds selon l.+objectif sont gardés/.test(seul) && !/trouvés/.test(seul) && !seul.includes('Recherche arrêtée'),
         `l’écran annonce le plafond dépassé, seul quand la recherche est allée au bout (${seul})`);
       ok(arretee.includes('data-plafond-depasse') && arretee.includes('Recherche arrêtée'), 'arrêtée en route : les deux avis, chacun vrai');
     }
     const enCours = pendant.filter((p) => p.depassement !== null);
     ok(enCours.length > 3 && enCours.every((p) => p.depassement!.plafond === plafond && p.depassement!.trouves <= recus && p.comptes.recus <= plafond + Math.ceil(plafond / 8)),
       `${nom} : le dépassement se publie pendant la collecte, la page jamais au-delà de plafond + lot (${enCours.length} publications)`);
+  }
+
+  titre('Sélection des meilleurs — le classeur relit les notes de la sélection au lieu de renoter les builds gardés');
+  for (const [nom, objective, tri, sansNote] of [['PV effectifs', 'ehp', 'ehp', false], ['Vitesse', 'vitesse', 'spd', false], ['PV effectifs, vue triée par PV', 'ehp', 'hp', false],
+    ['PV effectifs, une note absente', 'ehp', 'ehp', true]] as const) {
+    const { photo, vue } = demandeClassementTest({ objective }, false, false);
+    const n = 12_000, plafond = 1000, blocs = fluxDeLignes(n, mulberry32(5), [300, 700, 1500]);
+    // Une note `NaN` dans le premier bloc : la sélection la range après toutes les autres, sans la garder telle quelle.
+    if (sansNote) blocs[0].totaux[GABARITS.findIndex((g) => g.key === 'hp')][5] = NaN;
+    const corps = nouveauCorps();
+    corps.ouvrir(photo, 1, { ...vue, tri }, 1); corps.selectionner(1, plafond);
+    let auFil = 0;
+    blocs.forEach((b, i) => { corps.ajouter(1, i, b); if (i === 1) corps.activer(1); corps.pomper(0); while (corps.avancerAuFil()) auFil++; });
+    const pendant = corps.travail.notes;
+    corps.sceller(1, n, blocs.length - 1, BILAN(n));
+    finir(corps);
+    const auScelle = corps.travail.notes - pendant, autreVue = tri !== triDesResultats(objective);
+    egal(corps.projection().candidats.length, plafond, `${nom} : les ${plafond} builds gardés sont classés`);
+    // Une vue triée autrement note son propre critère, pendant la recherche comme au scellé ; l'objectif lancé, lui, se relit.
+    if (sansNote) ok(auScelle === plafond && pendant > 0 && auFil > 0, `${nom} : rien n’est relu, les ${plafond} builds gardés sont notés au scellé (${auScelle} notes, ${pendant} pendant la recherche)`);
+    else if (autreVue) ok(auScelle === plafond && pendant > 0 && auFil > 0, `${nom} : seul le critère de la vue est noté au scellé (${auScelle} notes pour ${plafond} builds), l’objectif lancé est relu`);
+    else egal([pendant, auScelle, auFil], [0, 0, 0], `${nom} : aucune note de base calculée, ni pendant la recherche, ni au scellé, ni au fil des blocs`);
   }
 
   titre('Sélection des meilleurs — ordre des messages et arrêt sur la mémoire');
@@ -236,6 +386,24 @@ export function testSelectionMeilleursClasseur() {
   finir(arret);
   const publie = derniere as InstantaneClassement | null;
   egal([publie?.arretMemoire?.trouves, publie?.depassement], [5000, null], 'après l’arrêt, tout le trouvé est compté, et seul l’avis de la mémoire le dit');
+
+  titre('Sélection des meilleurs — le scellé reclasse, même quand l’aperçu tenait déjà tout le plafond');
+  // Un plafond sous la taille de l'aperçu, et des notes presque toutes distinctes (PV effectifs) : des builds
+  // entrent jusqu'au dernier bloc, et la dernière réduction se fait au scellé.
+  const ehp = demandeClassementTest({ objective: 'ehp' }, false, false);
+  const lignes = fluxDeLignes(12_000, mulberry32(5), [300, 700, 1500]);
+  derniere = null;
+  const petit = nouveauCorps((p) => { derniere = p; });
+  petit.ouvrir(ehp.photo, 4, ehp.vue, 4);
+  petit.selectionner(4, 1000);
+  // Comme le Worker à chaque progression.
+  lignes.forEach((b, i) => { petit.ajouter(4, i, b); petit.activer(4); petit.pomper(0); });
+  petit.publier(1e6, true);
+  const avantScelle = petit.projection().candidats.length;
+  petit.sceller(4, 12_000, lignes.length - 1, BILAN(12_000));
+  finir(petit);
+  ok(avantScelle > 1000, `avant le scellé, l’aperçu classe tous les builds gardés, plus que le plafond (${avantScelle})`);
+  egal([petit.projection().candidats.length, (derniere as InstantaneClassement | null)?.comptes.recus], [1000, 1000], 'au scellé, les 1000 meilleurs sont classés et publiés');
 }
 
 export async function testSelectionMeilleursCli() {
@@ -257,6 +425,42 @@ export async function testSelectionMeilleursCli() {
   egal([gardee.truncated, gardee.trouves, gardee.explored, gardee.candidates.length], [false, entiere.candidates.length, entiere.explored, plafond],
     'au-delà du plafond : recherche complète, tout le trouvé compté, plafond builds gardés');
   ok(JSON.stringify(gardee.candidates.map(cle)) === JSON.stringify(attendus), `les ${plafond} gardés sont les meilleurs de la recherche entière selon l’objectif, dans l’ordre d’arrivée`);
+  // Le seuil de la sélection renvoyé à l'appariement (seuilDeNote.ts) : mêmes builds, moins de builds transmis.
+  const sousSeuil = await runSearchToCompletion({ ...params, maxCollected: plafond, auDelaDuPlafond: true }, { noter, noteDeLObjectif: true });
+  ok(JSON.stringify(sousSeuil.candidates) === JSON.stringify(gardee.candidates),
+    `seuil renvoyé à l’appariement : les ${plafond} mêmes builds gardés, dans le même ordre, mêmes stats`);
+  egal([sousSeuil.truncated, sousSeuil.explored], [false, entiere.explored], 'seuil renvoyé à l’appariement : recherche complète, mêmes paires traitées');
+  ok(sousSeuil.trouves !== undefined && sousSeuil.trouves >= plafond && sousSeuil.trouves < entiere.candidates.length,
+    `seuil renvoyé à l’appariement : ${sousSeuil.trouves} builds transmis au lieu de ${entiere.candidates.length}`);
+
+  // La note lue dans la colonne des blocs (`colonneDuLancement`) : celle de `noteDuLancement` au bit près, sur chaque build de la recherche entière.
+  const colonnes = creerColonnesCandidats(); entiere.candidates.forEach((c) => ajouterObjetCandidat(colonnes, c));
+  const blocs = extraireBlocs(colonnes);
+  for (const objective of ['efficience', 'vitesse'] as const) {
+    const photo = demandeClassementTest({ ...params, objective }).photo;
+    const note = noteDuLancement(photo), colonne = colonneDuLancement(photo), distinctes = new Set<number>();
+    let ecarts = 0, lignes = 0;
+    for (const b of blocs) {
+      const lue = colonne?.(b);
+      for (let i = 0; i < b.longueur; i++, lignes++) {
+        if (lue && Object.is(lue[i], note(candidatDuBloc(b, i)))) distinctes.add(lue[i]); else ecarts++;
+      }
+    }
+    ok(ecarts === 0 && lignes === entiere.candidates.length && distinctes.size > 10,
+      `${objective} : la colonne du bloc porte la note de l’objectif, au bit près, sur les ${lignes} builds trouvés (${distinctes.size} notes distinctes)`);
+  }
+  // PV effectifs et Dégâts réels : la colonne `note` que l'appariement remplit, sur les seuls blocs qui la portent.
+  const parNote = (['ehp', 'degats_reels'] as const).map((objective) => colonneDuLancement(demandeClassementTest({ ...params, objective }).photo));
+  const avecNote: BlocCandidats = { ...blocs[0], note: new Float64Array(blocs[0].longueur) };
+  ok(parNote.every((c) => c !== null && blocs.every((b) => c(b) === null) && c(avecNote) === avecNote.note),
+    'PV effectifs et Dégâts réels lisent la colonne `note` du bloc qui la porte ; un bloc sans elle se note build par build');
+  const doublon = colonneDuLancement(demandeClassementTest({ ...params, objective: 'efficience', pool: [...params.pool, params.pool[0]] }).photo);
+  ok(doublon === null, 'l’Efficience n’a pas de colonne quand deux runes du pool portent le même identifiant');
+  let notees = 0;
+  const enColonne = await runSearchToCompletion({ ...params, maxCollected: plafond, auDelaDuPlafond: true },
+    { noter: (c) => { notees++; return noter(c); }, colonne: colonneDuLancement(demandeClassementTest(params).photo), noteDeLObjectif: true });
+  ok(JSON.stringify(enColonne.candidates) === JSON.stringify(gardee.candidates) && notees > 0 && notees <= LIGNES_PAR_BLOC,
+    `note lue en colonne : les ${plafond} mêmes builds gardés, mêmes stats, ${notees} builds notés un à un (le premier bloc) sur ${enColonne.trouves} transmis`);
   let refus = false;
   try { await runSearchToCompletion({ ...params, auDelaDuPlafond: true }); } catch { refus = true; }
   ok(refus, 'au-delà du plafond sans note : refus, plutôt qu’une collecte sans borne');

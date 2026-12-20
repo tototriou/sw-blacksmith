@@ -9,7 +9,7 @@ const monstre: Monster = { id: 14104, com2usId: 14104, name: 'Lushen', element: 
 const candidat = (unitKey: string): ExclusionCandidate => ({ selector: { source: 'box', unitKey }, monster: monstre, gear: { runes: [], artifacts: [] } as unknown as GearSet });
 
 export function testListeExemplaires() {
-  titre('Liste · exemplaire suivant par espèce, Box complète et représentants');
+  titre('Liste · exemplaire suivant par espèce, Box complète et non possédé en plus');
   const a = candidat('a'), b = candidat('b');
   const candidats: Record<ExclusionSource, ExclusionCandidate[]> = { box: [a, b], rta: [], 'siege-defense': [], 'siege-offense': [] };
   const membre = (c: ExclusionCandidate, listId = 'L'): OptimizerListMember => ({ listId, selector: c.selector });
@@ -22,8 +22,18 @@ export function testListeExemplaires() {
   const rta = { ...a, selector: { source: 'rta' as const, monsterId: '14104' } };
   candidats.rta = [rta];
   egal(suivant([membre(rta)]).suivant, a.selector, 'membre RTA : Box encore ajoutable');
-  egal(suivant([membre(a), membre(b)]), { suivant: null, raison: 'Les 2 Lushen de ta Box sont dans la liste' },
-    'Box complète : ligne désactivée avec sa raison, aucun preset compté comme une copie Box');
+  candidats.box = [a];
+  egal(suivant([membre(a)]).note, 'Lushen est déjà dans la liste · ajouter un exemplaire non possédé', 'un seul exemplaire Box, membre : note au singulier');
+  candidats.box = [a, b];
+  const enPlus = { source: 'unowned' as const, monsterId: '14104' };
+  egal(suivant([membre(a), membre(b)]), { suivant: enPlus, note: 'Les 2 Lushen de ta Box sont dans la liste · ajouter un exemplaire non possédé' },
+    'Box complète : un exemplaire non possédé en plus, annoncé ; aucun preset compté comme une copie Box');
+  egal(suivant([membre(a), membre(b), { listId: 'L', selector: enPlus }]).suivant, { ...enPlus, copie: 2 },
+    'Box complète et un non possédé : le suivant est numéroté');
+  egal(suivant([membre(a), membre(b), { listId: 'M', selector: enPlus }]).suivant, enPlus, 'non possédé d’une autre liste sans influence');
+  egal(suivant([membre(a), membre(b), { listId: 'L', selector: { ...enPlus, copie: 2 } }]).suivant, enPlus,
+    'copie libérée : le premier numéro libre, sans numéro d’abord');
+  egal(suivant([membre(a)]).note, null, 'exemplaire encore libre : aucune note');
   candidats.box = [];
   egal(suivant([]).suivant, rta.selector, 'sans Box : premier RTA');
   candidats.rta = [];
@@ -37,7 +47,9 @@ export function testListeExemplaires() {
   candidats['siege-offense'] = [];
   const nonPossede = suivant([]).suivant!;
   egal(nonPossede, { source: 'unowned', monsterId: '14104' }, 'absent des quatre sources : non possédé');
-  egal(suivant([{ listId: 'L', selector: nonPossede }]), { suivant: null, raison: 'Lushen est déjà dans la liste' }, 'non possédé ajouté une fois');
+  egal(suivant([]).note, null, 'non possédé : premier ajout sans note');
+  egal(suivant([{ listId: 'L', selector: nonPossede }]), { suivant: { ...nonPossede, copie: 2 }, note: 'Lushen est déjà dans la liste · ajouter un exemplaire non possédé' },
+    'espèce non possédée déjà membre : un second exemplaire, numéroté et annoncé');
   const ecran = readFileSync('src/components/outils/OptimizerSection.tsx', 'utf8');
   const chemin = ecran.slice(ecran.indexOf('function choisirExemplaire('), ecran.indexOf('const ligneMonstreTelephoneRef'));
   ok(chemin.includes('effacerResultats()') && chemin.includes('setSourceSelector(selector);'), 'transition même espèce : chemin partagé, résultats effacés');

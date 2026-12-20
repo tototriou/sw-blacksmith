@@ -54,8 +54,8 @@ des résultats — changeait d'une machine à l'autre.
 Pour « Exemplaire », [optimizer-recherche.test.ts](rendu/optimizer-recherche.test.ts)
 vérifie aux deux formats les vues et l'aperçu sans effet sur l'équipement
 optimisé (artéfacts et relique transmis compris), la comparaison avec la
-fiche regardée et sa validation pour le membre. Le choix successif et la
-ligne indisponible au clavier comme à la souris vivent dans
+fiche regardée et sa validation pour le membre. Le choix successif et
+l'exemplaire non possédé en plus, au clavier comme à la souris, vivent dans
 [optimizer-recherche.test.ts](rendu/optimizer-recherche.test.ts) ; la
 décision d'ajout pure dans [liste-exemplaires.test.ts](liste-exemplaires.test.ts).
 
@@ -82,13 +82,14 @@ node tests/banc/run.mjs --ecrans optimizer      # un seul écran
 node tests/banc/run.mjs --depuis origin/main    # les écrans que touchent les fichiers modifiés
 node tests/banc/run.mjs --plage <a>..<b>        # idem, entre deux révisions
 node tests/banc/run.mjs --ecrans optimizer --etats resultats-tableau --tailles ordinateur,volet-groupe
+node tests/banc/run.mjs --tous --tailles tablette-portrait,tablette-paysage   # les iPad seuls
 node tests/banc/cas.mjs                         # la règle sur ses pages de cas
 ```
 
 `--etats <id,…>` et `--tailles <id,…>` restreignent n'importe quelle
 sélection à ces états et à ces tailles (identifiants de
 [banc/ecrans.ts](banc/ecrans.ts) : `telephone`, `ordinateur`,
-`bureau-portable`…) : un état rejoué à une taille prend environ 30 s, la
+`tablette-portrait`, `bureau-portable`…) : un état rejoué à une taille prend environ 30 s, la
 grille complète de l'Optimizer plus d'un quart d'heure. Un identifiant
 inconnu des écrans retenus est refusé (code 2, les connus listés), comme des
 filtres qui ne laissent aucune case exerçable (un état réservé à d'autres
@@ -97,10 +98,31 @@ exercés du manifeste, motif « non retenu », et le compte n'est importé
 qu'aux formats encore utilisés. Rejouer un état ne remplace pas le passage
 complet avant une fusion.
 
+Plusieurs cases (écran, état, taille) se mesurent à la fois dans le même
+Chromium, chacune dans son contexte neuf : `--parallele <n>`, par défaut la
+moitié des cœurs logiques et 4 au plus (au-delà, la recherche de
+l'Optimizer et l'attente d'une page posée se disputent les cœurs et les
+délais des étapes sautent ; `--parallele 1` mesure l'une après l'autre). Le
+manifeste garde l'ordre de la table et la sortie écrit chaque case d'un
+seul tenant, dans l'ordre où elles finissent. Mesuré sur 4 cœurs, toutes
+les cases des deux tablettes (140) : 432 s à 1, 222 s à 2, 124 s à 4, avec
+les mêmes résultats.
+
+Chaque écran est aussi mesuré sur deux tablettes, tactiles :
+`tablette-portrait` (820 × 1180, iPad Air, format téléphone) et
+`tablette-paysage` (1024 × 768, format ordinateur : une page de bureau
+tenue au doigt, là où la carte de résultat de l'Optimizer, le détail de Mes
+équipes et le résumé des runes débordaient). Elles suivent les restrictions
+d'états d'une taille du même format (`comme` : le téléphone, l'ordinateur,
+et pour l'Optimizer le conteneur de 752 px, qui a la même fenêtre). Ce n'est
+pas Safari : Chromium, et aucun geste d'iOS
+([deux-formats.md](../docs/03-developpeur/interface/deux-formats.md),
+« La tablette »).
+
 Il construit l'app (`vite build` dans un dossier temporaire), la sert
 (`vite preview`), l'ouvre dans Chromium sans fenêtre (Playwright) au
-téléphone (360 × 800, tactile) et à l'ordinateur (1400 × 1000 par défaut,
-plusieurs tailles propres à l'Optimizer), amène chaque
+téléphone (360 × 800, tactile), à l'ordinateur (1400 × 1000 par défaut,
+plusieurs tailles propres à l'Optimizer) et sur deux tablettes, amène chaque
 écran dans chacun de ses états ([banc/ecrans.ts](banc/ecrans.ts)) et vérifie
 un **invariant** : rien ne déborde à l'horizontale, une pastille posée en
 coin d'un portrait de monstre ne recouvre rien d'autre que son portrait, et

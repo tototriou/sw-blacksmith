@@ -242,13 +242,16 @@ export default function RunesSummary({ runes }: Props) {
         />
       </div>
 
-      {/* ⚠️ **À la SOURIS, TROIS colonnes** (la maquette) : Distribution ·
-          Qualité du stock · Marge de progression, puis Par emplacement et Stats
-          principales (sur deux colonnes), puis Par set (toute la largeur, il
-          n'est pas dans la maquette mais reste). L'ORDRE de la souris est posé
-          par `lg:order-*` ; au doigt, une colonne, dans l'ordre du code — celui
-          d'avant. */}
-      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-3">
+      {/* ⚠️ **Sur la page de bureau, TROIS colonnes à partir de 1 280 px** (la
+          maquette) : Distribution · Qualité du stock · Marge de progression,
+          puis Par emplacement et Stats principales (sur deux colonnes), puis
+          Par set (toute la largeur, il n'est pas dans la maquette mais reste).
+          De 1 024 à 1 279 px (un iPad en paysage, une petite fenêtre), DEUX :
+          à trois, une colonne n'a pas la place du libellé, de la barre et de
+          l'effectif d'une `BarRow`, qui sortaient de leur carte. L'ORDRE est
+          posé par `lg:order-*` ; au téléphone, une colonne, dans l'ordre du
+          code — celui d'avant. */}
+      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 xl:grid-cols-3" data-resume-runes>
         {/* ---- Distribution d'efficience -------------------------------- */}
         <Panel title={textes.artefactsCompte.distribution} className="lg:order-1">
           <div className="flex flex-col gap-1.5">
@@ -402,7 +405,7 @@ export default function RunesSummary({ runes }: Props) {
         </Panel>
 
       {/* ---- Par set ----------------------------------------------------- */}
-      <Panel title={r.parSet(s.sets.length)} className="lg:order-6 lg:col-span-3">
+      <Panel title={r.parSet(s.sets.length)} className="lg:order-6 lg:col-span-2 xl:col-span-3">
         <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,148px),1fr))] gap-2">
           {s.sets.map(({ set, agg }) => (
             <div
@@ -428,7 +431,7 @@ export default function RunesSummary({ runes }: Props) {
 
       {/* ---- Builds les plus rapides -------------------------------------- */}
       {/* Toute la largeur, après Par set, aux deux formats. */}
-      <BuildsRapides runes={runes} className="lg:order-7 lg:col-span-3" />
+      <BuildsRapides runes={runes} className="lg:order-7 lg:col-span-2 xl:col-span-3" />
       </div>
     </div>
   );

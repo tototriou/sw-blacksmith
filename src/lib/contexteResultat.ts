@@ -1,9 +1,10 @@
 import type { GearSet } from '../types';
-import { aurasPropresParRunes, optionsDeClassement, type SearchParams, type RealDamageContext } from './runeBuildOptim';
+import { aurasPropresParRunes, optionsDeClassement, type NoteHorsRecherche, type SearchParams, type RealDamageContext } from './runeBuildOptim';
 import { PreparationReglage, artifactDamageProfile, type DamageSetup } from './damage';
 import { regimeArtefacts, regimeEquipementDe } from './artifactEvaluation';
 import { cleBuild, type ResultatArtefacts } from './artifactQueue';
 import { etatReliqueDuBuild } from './relicQueue';
+import { estExceptionRegleR } from './resolutionRapide';
 import { entreesSerialisables, type EntreesResolutionSerialisables } from '../workers/resolutionBody';
 import type { OptimMetric } from './runeOptim';
 
@@ -100,4 +101,24 @@ export function optionsDuContexte(c: ContexteResultat, cache: ReadonlyMap<string
     artefactsDuBuild: (b) => { const r = cache?.get(cleBuild(b)); return r ? artifactDamageProfile(r.artefacts) : null; },
     etatReliqueDe: (b) => etatReliqueDuBuild(cache?.get(cleBuild(b)), c.recherche.relicContext, c.fiche.relic),
     contexteExclusive: c.exclusive });
+}
+
+/**
+ * Ce que la note du lancement (`noteDuLancement`, classementCompact.ts) lit de
+ * ce contexte hors de sa recherche, pour `SearchParams.noteHorsRecherche` :
+ * les champs d'`optionsDuContexte`, lus comme elle les lit sans résultat de
+ * file (la relique de la fiche, sauf quand une relique est cherchée).
+ * `undefined` quand deux runes du pool portent le même identifiant : la note
+ * relit les runes par identifiant (`runesDuContexte`), et l'appariement ne
+ * peut pas répondre de celle qu'elle retrouverait.
+ *
+ * `degats` : le contexte de « Dégâts réels » de la note, sauf pour un sort en
+ * exception à la règle R (`estExceptionRegleR`) : sa note peut baisser quand
+ * une stat monte, ce que sa borne exclut.
+ */
+export function noteHorsRechercheDe(c: ContexteResultat): NoteHorsRecherche | undefined {
+  if (runesDuContexte(c).size !== c.recherche.pool.length) return undefined;
+  const etat = etatReliqueDuBuild(undefined, c.recherche.relicContext, c.fiche.relic);
+  const degats = c.realDamage && !estExceptionRegleR(c.realDamage.profile.skillCom2usId) ? c.realDamage : null;
+  return { damageSetup: c.damageSetup, exclusive: c.exclusive, relique: etat.etat === 'fixe' ? etat.relique ?? null : null, degats };
 }
