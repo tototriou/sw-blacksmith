@@ -15,9 +15,12 @@ dessinent des runes, 6 par carte et au plus 10 cartes par combinaison). Fichier 
 - un **en-tête** : « Résumé » et le nombre de runes ;
 - les six chiffres clés dans **un bandeau** (`Kpi bandeau`) : des cases
   séparées par un filet ;
-- **trois colonnes** : Distribution · Qualité du stock · Marge de
-  progression, puis Par emplacement et Stats principales (sur deux
-  colonnes), puis Par set sur toute la largeur ;
+- **trois colonnes** à partir de 1 280 px (`xl`) : Distribution · Qualité du
+  stock · Marge de progression, puis Par emplacement et Stats principales
+  (sur deux colonnes), puis Par set sur toute la largeur ; **deux** de 1 024
+  à 1 279 px (un iPad en paysage, une petite fenêtre), dans le même ordre, où
+  Stats principales et Par set prennent toute la largeur : à trois, une
+  colonne n'avait pas la place du libellé, de la barre et de l'effectif ;
 - **Par emplacement** en barres verticales : la hauteur suit l'efficience
   moyenne ; le nombre de runes et le maximum sont écrits sous chaque barre ;
 - **Builds les plus rapides** en dernier, sur toute la largeur.

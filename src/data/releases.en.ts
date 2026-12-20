@@ -14,6 +14,10 @@ export const RELEASES_EN: Release[] = [
     title: 'The Android app is easy to find on your phone',
     changes: [
       { kind: 'fix', scope: 'Home', text: 'On a phone, “Android app” leads to the APK download.' },
+      { kind: 'fix', scope: 'Application', text: 'On iPad, a double tap no longer zooms the page; pinch-to-zoom still works.' },
+      { kind: 'fix', scope: 'Optimizer', text: 'On a tablet in landscape, result cards are no longer cut off on the left.' },
+      { kind: 'fix', scope: 'My account', text: 'My teams: on a tablet in landscape, an open team’s name and note are no longer cut off.' },
+      { kind: 'fix', scope: 'My account', text: 'Rune summary: on a tablet in landscape, the cards move to two columns and their figures no longer spill out.' },
       { kind: 'fix', scope: 'Optimizer', text: 'A monster whose copies are all in the list can still be added, as not owned.' },
       { kind: 'fix', scope: 'Optimizer', text: 'When you re-import your account, a not-owned monster in a list takes the new copy.' },
     ],
