@@ -128,7 +128,7 @@ la justesse : aucune sans la référence exhaustive qu'exige le skill
 
 - **Constat** : au scellé, le classement de tous les builds gardés
   (`trierBaseEtapes`, `src/lib/classementCompact.ts`) prend 2 s pour un
-  million de builds et 26 à 30 s pour les 14 millions d'un bureau (20 à 23 s
+  million de builds et 26 à 30 s pour les 14 millions d'un bureau (17 à 23 s
   sur un PC à six Workers). Une grande sélection montre avant lui la page de
   ses meilleurs builds
   ([03-developpeur/optimizer/moteur/pipeline.md § Au scellé d'une grande sélection, ses meilleures lignes d'abord](../03-developpeur/optimizer/moteur/pipeline.md#au-scellé-dune-grande-sélection-ses-meilleures-lignes-dabord)),

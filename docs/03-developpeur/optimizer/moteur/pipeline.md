@@ -1104,6 +1104,13 @@ pas le classement complet
 Sa tâche finale, la seule part qui retient la file, dure 0,4 s pour un
 million de builds et 8,5 s pour 14 millions ; la page est alors déjà finale.
 
+Sur un PC à six Workers d'appariement et six de résolution (même protocole,
+une mesure chacun), à 14 millions de builds gardés, la page finale arrive
+0,7 s après le scellé au lieu de 17,5 s en Efficience, et 0,8 s au lieu de
+23,4 s en PV effectifs ; à un million, en Efficience, 0,3 s au lieu de 1,2 s.
+Le bilan arrive à 18,3 s au lieu de 17,1 s, à 23,5 s au lieu de 23,0 s et à
+1,2 s au lieu de 1,0 s. La page finale est la même avec et sans la tête.
+
 ### Le seuil de la sélection, renvoyé à l'appariement
 
 Une fois la sélection pleine, la note de son dernier build gardé est un
