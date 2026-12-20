@@ -14,6 +14,8 @@ export const RELEASES_EN: Release[] = [
     title: 'The Android app is easy to find on your phone',
     changes: [
       { kind: 'fix', scope: 'Home', text: 'On a phone, “Android app” leads to the APK download.' },
+      { kind: 'fix', scope: 'Optimizer', text: 'A monster whose copies are all in the list can still be added, as not owned.' },
+      { kind: 'fix', scope: 'Optimizer', text: 'When you re-import your account, a not-owned monster in a list takes the new copy.' },
     ],
   },
   {
