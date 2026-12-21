@@ -21,7 +21,7 @@ avant terme rend. Les contraintes à ne pas casser sont dans
 | Lancement | `src/hooks/useBuildOptimSearch.ts` | `useBuildOptimSearch` (`run`, `stop`, `cancel`) | [02-app/optimizer/feat-interruption.md](../../../02-app/optimizer/feat-interruption.md) |
 | Préparation | `src/workers/prepareForSearch.ts`, `src/lib/runeBuildOptim.ts` | `prepareOrRefuse`, `prepareSearch` | [elagages.md](elagages.md) |
 | Construction des moitiés | `src/workers/runeBuildOptim.worker.ts`, `src/workers/buildHalf.worker.ts`, `src/lib/rechercheRunes.ts`, `src/lib/constructionRapide.ts`, `src/lib/demiBuildsTypes.ts` | `buildHalfInWorker`, `construireMoitieTypee`, `construireMoitieRapideTypee` | [elagages.md](elagages.md) |
-| Choix du régime | `src/workers/runeBuildOptim.worker.ts`, `src/workers/parallelPairing.ts`, `src/lib/appariementRapide.ts` | `analyserEspace` (`releverLignes`, `verifierEtEncoder`), `regimeAppariement`, `nombreDeTravailleurs` | [parallelisation.md](parallelisation.md) |
+| Choix du régime | `src/workers/runeBuildOptim.worker.ts`, `src/workers/parallelPairing.ts`, `src/lib/appariementRapide.ts`, `src/lib/tranchesDeNote.ts` | `compartimentsDuParcours`, `analyserEspace` (`releverLignes`, `verifierEtEncoder`), `regimeAppariement`, `nombreDeTravailleurs` | [parallelisation.md](parallelisation.md) |
 | Appariement séquentiel | `src/workers/pairingDriver.ts`, `src/lib/rechercheRunes.ts`, `src/lib/appariementRapide.ts` | `lancerAppariement`, `drivePairing`, `apparier`, `apparierRapide` | [elagages.md](elagages.md), [02-app/optimizer/feat-interruption.md](../../../02-app/optimizer/feat-interruption.md) |
 | Appariement parallèle | `src/lib/appariementRapideParallele.ts`, `src/workers/appariementRapide.worker.ts`, `src/lib/travailleurAppariement.ts`, `src/lib/appariementRapide.ts` | `apparierRapideEnParallele`, `servirAppariement`, `parcourirMorceau` | [parallelisation.md](parallelisation.md) |
 | Fin de l'appariement | `src/workers/runeBuildOptim.worker.ts`, `src/hooks/useBuildOptimSearch.ts` | `useBuildOptimSearch` | — |
@@ -237,8 +237,16 @@ statut `error`.
 
 ## Choix du régime
 
-Les deux moitiés construites, le Worker analyse une seule fois l'espace à
-parcourir, `analyserEspace(prepared, bucketsA, bucketsB)` (`EspaceAppariement`) :
+Les deux moitiés construites, le Worker relève l'indicateur « sans
+heuristique » sur leurs compartiments (`sansHeuristiqueDe`), puis fixe ce que
+l'appariement parcourt (`compartimentsDuParcours`, src/lib/tranchesDeNote.ts) :
+ces compartiments, ou, pour une grande recherche au-delà du plafond en PV
+effectifs et en Dégâts réels, leurs tranches de note
+([§ Au-delà du plafond, les paires les mieux notées d'abord](#au-delà-du-plafond-les-paires-les-mieux-notées-dabord)).
+Tout ce qui suit se fait sur ce qui est parcouru.
+
+Le Worker analyse une seule fois l'espace à parcourir,
+`analyserEspace(prepared, bucketsA, bucketsB)` (`EspaceAppariement`) :
 
 - le relevé des lignes (`releverLignes`) : dans l'ordre de `pairBuckets`,
   chaque paire de compartiments ouverte et, pour chacun de ses comboA, le
@@ -254,6 +262,9 @@ L'appariement reprend cette analyse telle quelle (`espace`, passé à
 des morceaux du parallèle se découpe sur le relevé, sans réévaluer un
 prédicat. Le CLI (`runSearchToCompletion`) et `perf-battery` font de même ;
 le harnais aussi, sauf en séquentiel avec un traceur, qui sort du contrat.
+Le CLI fixe son parcours par le même `compartimentsDuParcours` que le
+Worker ; `perf-battery` et le harnais, qui s'arrêtent au plafond, parcourent
+les compartiments de la construction.
 ⚠️ Ce compte, `totalPairCount` sur la référence objet et l'appariement
 doivent rester égaux : leurs prédicats sont partagés, et le différentiel
 `tests/construction-colonnes.test.ts` compare leurs comptes ;
@@ -275,15 +286,19 @@ Détail du régime parallèle et de la règle du nombre de Workers :
 
 La collecte du Worker écrit directement les six identifiants, huit totaux et
 l'efficience en colonnes Float64, selon le schéma de `candidatsCompacts.ts`.
+Au-delà du plafond, en PV effectifs et en Dégâts réels, une seizième colonne,
+`note`, porte la note de l'objectif lancé de chaque ligne
+([§ Au-delà du plafond, les meilleurs selon l'objectif](#au-delà-du-plafond-les-meilleurs-selon-lobjectif)).
 La validation typée partage son expression des totaux avec `lignes` ; le
 repli objet n'en garde qu'un candidat temporaire. Les quasi-succès restent
 des objets. Les outils gardent les colonnes jusqu'au scellement ; leurs
 objets de sortie servent au classement et au différentiel.
 
 Les blocs scellés portent des ordinaux contigus et sont transférés une seule
-fois. Leurs quinze colonnes sont ajustées à la longueur écrite avant de
-quitter le collecteur : exactement `15 × 8 × longueur` octets de tampons,
-même pour un bloc d'une ligne ou coupé à la fusion. Une sous-vue d'un tampon
+fois. Leurs colonnes, quinze, ou seize avec `note`, sont ajustées à la
+longueur écrite avant de quitter le collecteur : exactement `8 × longueur`
+octets de tampon chacune, `15 × 8 × longueur` sans `note`, même pour un bloc
+d'une ligne ou coupé à la fusion. Une sous-vue d'un tampon
 plus grand ne respecte pas ce contrat et le récepteur la refuse. Le bilan
 final scelle leur nombre sans réémettre l'aperçu. La page
 matérialise les 3 000 premières lignes pour l'aperçu, puis les suivantes à la
@@ -397,7 +412,11 @@ candidats. Dans l'app, le port de recherche scelle ce flux chez le classeur ;
 sa publication du bilan fait enregistrer le résultat par le hook, effacer
 la progression et passer en `done`. Le hook ne garde du bilan que ses
 comptes et quasi-succès, avec le nombre de candidats reçus : aucun
-candidat ne quitte le classeur. Une plage
+candidat ne quitte le classeur. Le bilan part avec le classement de tous les
+builds gardés ; une grande sélection publie avant lui la page de ses
+meilleurs builds
+([§ Au scellé d'une grande sélection, ses meilleures lignes d'abord](#au-scellé-dune-grande-sélection-ses-meilleures-lignes-dabord)).
+Une plage
 manquante, répétée ou hors schéma est refusée par le récepteur.
 Ce refus est journalisé, passe le hook en `error` et termine le Worker avec
 ses enfants ; toute réponse tardive est invalidée. Un rejet de publication
@@ -569,6 +588,10 @@ réponse du résolveur ou un bloc n'attend pas davantage. Le crédit d'un bloc
 part dès son ingestion, avant tout travail sur lui : la recherche n'attend
 jamais la notation. Aucun message ni aucune copie de plus n'est demandé aux
 Workers : le classeur note les blocs qu'il garde déjà jusqu'au scellé.
+Au scellé d'une grande sélection, le classement de toutes ses lignes se
+prépare de la même façon derrière la tâche et la file, dans le reste de la
+tranche de 4 ms
+([§ Au scellé d'une grande sélection, ses meilleures lignes d'abord](#au-scellé-dune-grande-sélection-ses-meilleures-lignes-dabord)).
 
 Le résolveur reste séparé. La panne d'un Worker du pool termine ce Worker
 et son canal ; ses demandes en vol redeviennent à faire sur les autres
@@ -669,6 +692,8 @@ résolution. Ce qui en découle :
   noté rejeté contredit la confirmation : `console.error`, le noté fait foi.
   Les drapeaux vivent avec l'index de la recherche : une relance aux mêmes
   réglages garde les équipements notés, pas les confirmations, refaites.
+  Seul le passage de la tête d'une grande sélection à son classement complet
+  les reporte d'un magasin à l'autre, par clé de build (`quitterLaTete`).
 - **Comptes.** `ComptesClassement.confirmees` compte les notées conformes
   et les confirmées sans note, `resolus` les deux et les rejets : en fin de
   fond, chaque reçu est jugé, il ne reste aucun non vérifié, le nombre de
@@ -877,7 +902,10 @@ application de bureau) est établie ; celle de Firefox et de Safari n'a pas
 classeur (page gardée, marquée interrompue).
 `CorpsClassement.arreterSurMemoire` abandonne la tâche qui allouait, garde
 l'index déjà construit (au plus l'aperçu des 3 000 premiers trouvés quand le
-refus tombe pendant la collecte ou au scellé), ne l'agrandit plus
+refus tombe pendant la collecte ou au scellé ; au scellé d'une grande
+sélection, ses 3 000 meilleurs,
+[§ Au scellé d'une grande sélection, ses meilleures lignes d'abord](#au-scellé-dune-grande-sélection-ses-meilleures-lignes-dabord)),
+ne l'agrandit plus
 (`activer`, `sceller`), arrête la fenêtre de fond, la confirmation en fond,
 « Vérifier toutes les combinaisons trouvées », le travail au fil des blocs
 et le temps mort ; la page demandée se vérifie encore. Les réponses du
@@ -919,19 +947,510 @@ plafond, comme avant.
   résultat scellé est exactement les `plafond` premiers de tout le flux dans
   cet ordre, quel que soit le lot (`testSelectionMeilleursDifferentiel`).
   Une note absente ou `NaN` passe après toutes les autres.
+- **La note se lit dans le bloc quand elle y est.** Une colonne du bloc
+  reçu porte déjà la note (`colonneDuLancement`) : la sélection la lit, sans
+  reconstruire un build par ligne. En Efficience et en Vitesse, c'est une
+  colonne de tout bloc : l'efficience totale que le moteur a sommée, le
+  total de VIT de la fiche. En PV effectifs et en Dégâts réels, c'est la
+  colonne `note`, où le Worker d'appariement écrit la note même de chaque
+  build qu'il retient (`ValidationTypee.noteExacte`) : il la calcule sur les
+  lignes et les auras propres de sa validation, avec ce que la note lit hors
+  de la recherche (`SearchParams.noteHorsRecherche`). Un bloc porte la note
+  de toutes ses lignes ou d'aucune (`ajouterValeursCandidat`) ; la sélection
+  ne la garde pas avec ses lignes. Sans ce champ, sous la validation de
+  référence, ou pour un sort en exception à la règle R, les blocs ne portent
+  pas la colonne et leurs builds se notent un à un. Une colonne n'est qu'un
+  raccourci de `noteDuLancement` : le premier bloc reçu est noté des deux
+  façons, et au moindre écart tout le flux est noté par `noteDuLancement`.
+  La colonne est comparée à la note sur chaque build d'une recherche entière
+  (`testSelectionMeilleursCli`, `testColonneDeNote`) et sur chaque bloc que
+  transmettent de vrais fils (`testFilsSousSeuil`), et la sélection qui la
+  lit à celle qui note ligne à ligne (`testSelectionMeilleursDifferentiel`).
+- **Une réduction ne trie pas.** Le seuil est la note de rang `plafond`,
+  trouvée par partition (`valeurDeRang`) ; les lignes gardées se resserrent
+  ensuite bloc par bloc, colonne par colonne. La première réduction écrit
+  dans des blocs à elle, car les blocs reçus ne se réécrivent pas ; les
+  suivantes resserrent ces blocs sur place.
+- **Le classement relit les notes de la sélection.** Pour l'objectif lancé
+  (même critère, même mesure, sens par défaut), les notes de base de l'index
+  sont celles sur lesquelles la sélection a choisi ses lignes
+  (`SelectionDesMeilleurs.notesGardees`, `CorpsClassement.notesDeLaSelection`) :
+  le classeur ne renote aucun build gardé, ni pour l'aperçu, ni au scellé, et
+  ne prépare pas ce critère au fil des blocs. Un autre critère de vue se
+  note comme sans sélection. Une note absente ou `NaN`, que la sélection
+  range après les autres sans la garder telle quelle, fait tout renoter.
 - **Une réduction change les ordinaux** : le classeur abandonne sa tâche,
   son index, son aperçu et ses ordres au fil (`apresReduction`), puis
   reclasse sur les lignes gardées ; le cache des vérifiés, lu par clé de
-  build, reste. Il ne garde pas les blocs reçus tels quels : un bloc
-  retransmis se reconnaît à sa plage.
+  build, reste. Ce qu'il a lu des blocs de la sélection (`blocsRecus`)
+  avant elle ne vaut plus : l'index recopie ses colonnes, il ne les
+  partage pas. Il ne garde pas les blocs reçus tels quels : un bloc
+  retransmis se reconnaît à sa plage. Au scellé, la dernière réduction
+  laisse le reclassement à `activer`, qui reclasse alors tous les builds
+  gardés, même quand l'aperçu en tenait déjà autant que le plafond (un
+  plafond sous les 3 000 lignes de l'aperçu : le reste de plafond d'un
+  palier d'« Exhaustif »), ou d'abord les meilleurs d'une grande sélection
+  ([§ Au scellé d'une grande sélection, ses meilleures lignes d'abord](#au-scellé-dune-grande-sélection-ses-meilleures-lignes-dabord)).
 - **L'instantané** porte `depassement` (`plafond`, `trouves`) dès que la
   recherche a trouvé plus que le plafond, pendant la collecte comme après ;
   les comptes de la page sont ceux des builds gardés. Après un arrêt sur la
   mémoire, seul `arretMemoire` le dit.
-- **Le CLI** (`runSearchToCompletion(params, { noter })`) tient la même
-  sélection en réception d'`apparierNode`, notée par la même
-  `noteDuLancement` ; `TimedSearchResult.trouves` compte tout le trouvé.
+- **Le CLI** (`runSearchToCompletion(params, { noter, colonne })`) tient la
+  même sélection en réception d'`apparierNode`, notée par la même
+  `noteDuLancement` et la même `colonneDuLancement` ;
+  `TimedSearchResult.trouves` compte tout ce que la sélection a reçu.
 
 La mémoire du classeur reste bornée par le plafond : `plafond + lot` lignes
 au plus, plus un bloc. Le temps d'une recherche qui dépasse le plafond n'est
 plus borné que par l'épuisement, le filet de temps et « Arrêter ».
+
+### Au scellé d'une grande sélection, ses meilleures lignes d'abord
+
+Au scellé, le classement de tous les builds gardés est une tâche du classeur
+(`trierBaseEtapes`), pendant laquelle rien ne se publie et la file ne résout
+rien ([§ File de résolution](#file-de-résolution)) : une seconde pour un
+million de builds, une dizaine pour les 14 millions que garde un bureau.
+Une sélection d'au moins `LIGNES_POUR_UNE_TETE` lignes se classe donc en
+deux temps (`CorpsClassement.poserLaTete`) : ses `LIGNES_DE_L_APERCU`
+meilleures lignes d'abord, que la file résout et que la page montre aussitôt,
+puis toutes.
+
+- **La tête.** `SelectionDesMeilleurs.meilleures(k)` rend les ordinaux des
+  `k` premières lignes gardées par (note décroissante, ordre d'arrivée), sans
+  rien trier ni déplacer : la note de coupe par partition (`valeurDeRang`)
+  sur une copie des notes, puis un passage. L'index ne tient d'abord que ces
+  lignes, lues dans la sélection par leur ordinal. Leur ordre du fond est le
+  début exact de celui de toutes les lignes : mêmes notes, celles de la
+  sélection, même départage par l'ordre d'arrivée. L'index d'aperçu de la
+  recherche, qui tenait d'autres lignes, est abandonné ; le cache des
+  vérifiés, lu par clé de build, reste.
+- **Sous la tête.** La file résout, la confirmation en fond juge et la page
+  se publie comme sur tout index scellé, sur ces seules lignes : les builds
+  que la file demande sont ceux que le classement complet lui aurait donnés
+  en premier. L'instantané ne porte pas le bilan : pour l'écran, la recherche
+  se termine avec le classement complet. La source (les blocs de la
+  sélection) reste à lire, elle n'est pas libérée.
+- **La suite.** Derrière la tâche et la file, dans le reste de chaque
+  tranche de 4 ms (`avancerLaSuite`), le classeur prépare à côté de l'index
+  de la tête le magasin de toutes les lignes gardées et leur ordre du fond
+  (`suiteEtapes`), rangé sur les notes de la sélection comme la tâche le
+  ferait. Une réponse du résolveur attend au plus une tranche. Cela fait,
+  une publication forcée montre ce que la file a résolu, puis la tâche du
+  classement complet prend le magasin et l'ordre préparés : il ne lui reste
+  qu'à poser l'ordre de base et à bâtir l'arbre. Cette tâche seule retient
+  la file et les publications.
+- **Le passage.** À la fin de la tâche (`quitterLaTete`), les drapeaux de la
+  confirmation en fond passent du magasin de la tête à celui de toutes les
+  lignes, par clé de build ; les équipements notés sont dans le cache. La
+  révision des données avance (elle avait avancé à la pose de la tête), la
+  source est libérée, et la publication qui suit porte le bilan.
+- **Quand.** Dans le Worker de classement (`differe` ; `classerEnLocal`
+  classe d'un bloc) ; la sélection tient au moins `LIGNES_POUR_UNE_TETE`
+  lignes, qu'elle ait dépassé son plafond ou non ; la vue suit l'objectif
+  lancé (`vueSuitLeLancement`), sans borne active, car une autre vue ne lit
+  pas ces lignes en premier et des bornes pourraient les masquer toutes ; la
+  sélection garde toutes ses notes (`notesGardees`). Sinon le scellé classe
+  tout d'un bloc. Une activation reçue sous la tête ne la repose pas.
+- **L'état final** est celui du classement d'un bloc : mêmes lignes, même
+  ordre, mêmes comptes, même bilan.
+- **Ce qui reste provisoire sous la tête.** La page se compose des builds
+  notés parmi ces lignes : une page au-delà d'elles est vide jusqu'au
+  classement complet. Un geste de vue (tri, mesure, bornes) publie sa page
+  sur ces seules lignes, puis le classement complet le reprend sur toutes ;
+  des bornes posées sous la tête n'annoncent jamais une vue vide
+  (`aucune-sous-filtre`), que seules toutes les lignes peuvent établir.
+- **Arrêt sur la mémoire.** Une allocation refusée pendant la suite ou la
+  tâche du classement complet garde l'index de la tête : les
+  `LIGNES_DE_L_APERCU` meilleurs builds, avec le bilan
+  ([§ Arrêt sur la mémoire du classeur](#arrêt-sur-la-mémoire-du-classeur)).
+- **La mémoire.** Le pic est celui du classement d'un bloc : le magasin de
+  toutes les lignes se construit, dans les deux cas, pendant que la source
+  est encore gardée ; l'index de la tête pèse 3 000 lignes.
+- Ne pas ranger les meilleures lignes en tête de la sélection : les déplacer
+  change les ordinaux, donc l'ordre d'arrivée qui départage les notes égales.
+- Ne pas attendre que la page de la tête soit vérifiée pour lancer le
+  classement complet d'une seule tâche : le délai serait arbitraire, et la
+  file s'arrêterait encore le temps de toute la tâche. Préparé derrière la
+  file, il ne la retient que le temps de bâtir l'arbre.
+
+Vérifié par `tests/tete-au-scelle.test.ts`. `testTeteDeLaSelection` : la tête
+contre un tri stable de référence, avant et après des réductions, sélection
+intacte. `testTeteAuScelle`, sur une horloge virtuelle : la tête posée au
+scellé et publiée avant le bilan ; ses lignes, dans l'ordre, sont le début du
+classement complet ; la file résout sous elle, et ses confirmations passent
+au classement complet ; le même état final qu'un classement d'un bloc, avec
+et sans file, après un geste de vue ou des bornes posées en route ; un
+résolveur distant sans réponse, qui ne retient pas le classement complet ;
+l'arrêt sur la mémoire pendant la suite et pendant la tâche ; une recherche libérée
+ou remplacée sous la tête ; chaque condition qui laisse le classement d'un
+bloc.
+
+**Mesuré** sur un vrai compte (2026-12-20, deux Workers d'appariement, le
+vrai Worker de classement et deux vrais Workers de résolution hébergés en
+Node, préréglage Extrême), le classement d'un bloc et la tête l'un après
+l'autre, une mesure chacun. Temps comptés depuis le scellé ; la page est
+dite finale à la première publication dont les vingt cartes ne changent plus.
+
+| Recherche | D'un bloc : page finale, bilan | Avec la tête : page finale, bilan |
+| --- | --- | --- |
+| Efficience, un million de builds gardés | 1,1 s, 0,8 s | 0,5 s, 1,2 s |
+| PV effectifs, un million | 1,3 s, 0,9 s | 0,5 s, 1,4 s |
+| Dégâts réels, un million | 1,7 s, 0,9 s | 1,4 s, 1,4 s |
+| Efficience, 14 millions (plafond d'un bureau) | 14,4 s, 14,0 s | 1,6 s, 15,0 s |
+
+Avec la tête, le bilan arrive 0,3 à 0,6 s plus tard au million et 1 s plus
+tard à 14 millions : la file passe avant la préparation du classement
+complet, que la tête ne raccourcit pas
+([pistes-optimizer-vitesse.md § Le classement complet au scellé](../../../05-feuille-de-route/pistes-optimizer-vitesse.md#le-classement-complet-au-scellé)).
+Sa tâche finale, la seule part qui retient la file, dure 0,5 s pour un
+million de builds et 7 s pour 14 millions. En Efficience et en PV effectifs,
+la page est alors déjà finale ; en Dégâts réels, au million, la tâche arrive
+avant que la file ait résolu les vingt builds de la page, qui n'est finale
+qu'avec le bilan.
+
+Sur un PC à six Workers d'appariement et six de résolution (même protocole,
+une mesure chacun), à 14 millions de builds gardés, la page finale arrive
+0,6 s après le scellé au lieu de 7,2 s en Efficience, et 0,8 s au lieu de
+9,3 s en PV effectifs ; à un million, en Efficience, 0,3 s au lieu de 0,6 s.
+Le bilan arrive à 7,0 s au lieu de 6,8 s, à 8,9 s au lieu de 8,5 s, et à
+0,5 s dans les deux cas. La page finale est la même avec et sans la tête.
+
+### Le seuil de la sélection, renvoyé à l'appariement
+
+Une fois la sélection pleine, la note de son dernier build gardé est un
+seuil : un build trouvé ensuite n'y entre que si sa note le dépasse
+strictement. Ce seuil remonte à l'appariement, qui saute sans les valider
+les paires dont la note ne peut pas le dépasser (src/lib/seuilDeNote.ts).
+Les builds gardés sont les mêmes, dans le même ordre ; la recherche ne
+valide et ne transmet plus que ce qui peut encore entrer, et s'épuise
+d'autant plus vite que le plafond est largement dépassé.
+
+- **Le trajet.** Le classeur poste `{ seuil }` à la recherche à chaque
+  montée (`CorpsClassement.seuilDeLaSelection`, `messageDeSeuil`), sur le
+  port des crédits, sans compter pour un crédit
+  (`routerMessageDuClasseur`). Le Worker de recherche le pose dans un
+  `SeuilDeNote`, que suit l'appariement : en séquentiel, `apparierRapide`
+  le relit à chaque ligne ; en parallèle, le coordinateur l'envoie à chaque
+  Worker (`{ type: 'seuil' }`), qui le lit entre deux tranches, comme
+  l'arrêt. Au CLI, `apparierNode` le monte après chaque bloc reçu par sa
+  sélection (`runSearchToCompletion(params, { noter, colonne, noteDeLObjectif: true })`).
+- **La borne.** `ValidationTypee.bornesDeNote` majore la note de tout build
+  retenu (`BornesDeNote`). Efficience et Vitesse : deux parts,
+  `note ≤ a[demi-build A] + b[demi-build B]`. Efficience : la somme des
+  valeurs des runes de chaque moitié, sans perte. Vitesse : la VIT des runes
+  de chaque moitié, plus, du côté A, la VIT de base, les apports fixes et
+  chaque set de VIT compté à son plus grand nombre d'activations
+  (`activationsAuPlus` : celles que la recherche demande, plus ce que
+  tiennent les emplacements que les sets demandés laissent libres). Sous la
+  validation de référence, aucune borne : l'appariement n'y saute rien.
+- **PV effectifs : un produit.** La note vaut
+  `PV · (C + K · DEF) / 1000 · ténacité` (`pvEffectifs`, `facteurTenacite`),
+  où PV et DEF sont les totaux de la fiche, leurs points d'aura, externes et
+  propres, et l'apport de l'effet unique de la relique. Chaque facteur se
+  majore en deux parts, et `note ≤ (xA + xB) · (yA + yB)`
+  (`BornesDeNote.produit`, `bornesPvEffectifs`) :
+  - le `ceil` du bonus en % et celui de l'aura comptent chacun pour un
+    point ;
+  - un bonus de set (Énergie, Gardien) et une aura propre (Amélioration,
+    Détermination) se partagent entre les runes du set, `valeur / pièces`
+    par rune ; le joker, qui complète au plus un set, reçoit la plus grande
+    part. Un set qui s'active le même nombre de fois dans chaque build
+    retenu (les sets demandés ne laissent la place d'aucune activation de
+    plus) compte pour une constante, et un set qui n'a la place d'aucune
+    activation ne compte pas ;
+  - l'effet unique de la relique se majore par `apportExclusive` elle-même,
+    appelée sur les plus grands totaux et sur trois activations de chaque
+    aura propre : elle est croissante en chacun ;
+  - une valeur négative (base, voie fixe, bonus de set, somme d'une moitié,
+    aura externe, pourcentage de l'effet unique) ou une réduction des dégâts
+    reçus qui peut atteindre 100 % retirent la borne : le produit de deux
+    majorants ne majore que des facteurs positifs.
+- **Dégâts réels : une table.** La note est le calcul de dégâts du sort
+  lancé (`computeTotalDamage`), sans forme fermée. Elle se borne par ce
+  calcul lui-même, appelé sur des majorants de ce que la paire lui donne à
+  lire : `note ≤ D(x)` (`BornesDeNote.table`, `bornesDegatsReels`,
+  [noyau-appariement.md § Une borne par table](noyau-appariement.md#une-borne-par-table)).
+  - Les coordonnées : les huit totaux de stat de la fiche, majorés comme
+    ceux des PV effectifs ; le nombre d'activations de chaque set d'aura
+    propre ; et celui de chaque set à bonus de stat dont les activations
+    changent d'un build retenu à l'autre, que `D` ajoute au total de sa
+    stat. Un bonus de set compte ainsi par activation entière, jamais par
+    pièce : trois runes d'un set de quatre ne donnent rien. Un demi-build
+    compte ses runes du set, plus une pour un Intangible, divisées par les
+    pièces du set ; la table lit la partie entière de la somme des deux
+    moitiés, au plus `activationsAuPlus`.
+  - L'effet unique de la relique se calcule sur ces mêmes majorants
+    (`apportExclusive`, croissante en chaque total et en chaque aura propre) :
+    une stat que le sort ne lit pas, mais que l'effet unique compte, garde
+    ainsi sa coordonnée. Un pourcentage négatif retire la borne.
+  - La borne vaut parce que la note ne baisse jamais quand un total, un
+    nombre d'activations ou l'apport de la relique monte : la règle de jeu
+    R, étendue aux huit stats et aux auras propres
+    ([reliques.md § Dominance des reliques dans la résolution](reliques.md#dominance-des-reliques-dans-la-résolution)).
+    Un sort en exception à cette règle n'a pas de borne
+    (`NoteHorsRecherche.degats` vaut `null`), et la table se refuse d'elle-même
+    à la première baisse qu'elle voit sur sa grille : la recherche continue
+    alors sans saut.
+- **La note même de chaque build.** Une borne ne dit que ce qu'une paire
+  peut valoir au plus. En PV effectifs et en Dégâts réels, le Worker
+  d'appariement calcule donc la note même de chaque build qu'il valide
+  (`ValidationTypee.noteExacte`, la note de `noteDuLancement` au bit près),
+  que la borne soit tenue ou refusée. Il ne transmet pas le build qu'elle
+  laisse sous le seuil (`Collecteur.ecarterSousLeSeuil`), et l'écrit dans la
+  colonne `note` du bloc de ceux qu'il transmet : la sélection ne les renote
+  pas
+  ([§ Au-delà du plafond, les meilleurs selon l'objectif](#au-delà-du-plafond-les-meilleurs-selon-lobjectif)).
+  Un sort en exception à la règle R n'a pas cette note : son contexte de
+  dégâts ne part pas avec la recherche.
+- **Ce que la note lit hors de la recherche.** Les notes « PV effectifs » et
+  « Dégâts réels » lisent le réglage de combat, l'élément et la relique de
+  la fiche, que la recherche ne reçoit pas ; « Dégâts réels » lit aussi le
+  contexte de dégâts du sort (`RealDamageContext`). Ils l'accompagnent dans
+  `SearchParams.noteHorsRecherche`, produit par `noteHorsRechercheDe`
+  (contexteResultat.ts) depuis la photo du lancement, celle qui note. Deux
+  appelants le posent, le hook de l'écran à l'envoi de la demande (`lancer`,
+  useBuildOptimSearch.ts, paliers d'« Exhaustif » compris) et le CLI. Absent
+  (harnais, scripts de diagnostic), ou quand deux runes du pool portent le
+  même identifiant, ces deux objectifs n'ont ni borne ni note à
+  l'appariement.
+- **Le saut.** Pour une ligne, `seuilDeLigne(seuil, a)` est la part `b` sous
+  laquelle aucune paire ne dépasse le seuil ; la part de chaque demi-build B
+  se traite comme une stat contrainte de plus, au seul minimum
+  ([noyau-appariement.md § Le seuil de la sélection](noyau-appariement.md#le-seuil-de-la-sélection-une-clé-de-plus)).
+  Une marge relative de 10⁻⁹ couvre l'arrondi des sommes : une paire sautée
+  a une note strictement sous le seuil. Un produit passe par la même clé
+  après une relaxation en somme, `x · y ≤ ((λ·x + y/λ) / 2)²`, comparée à
+  `seuilDeSomme(seuil) = 2·√seuil` ; les survivants de la ligne repassent
+  ensuite au produit lui-même (`survivantsAuDessusDuProduit`,
+  `seuilDeProduit`). Une table passe par la même clé sous une forme affine
+  de son logarithme, comparée à `seuilEnLog(seuil)` et refaite quand le
+  seuil sort de la plage où elle vaut ; les survivants de la ligne relisent
+  ensuite leur cellule (`survivantsAuDessusDeLaTable`). En PV effectifs et
+  en Dégâts réels, un build validé n'est collecté que si sa note même
+  dépasse `seuilDeProduit(seuil)`.
+- **Pourquoi le résultat ne change pas.** Le seuil est une note que
+  `plafond` builds déjà reçus égalent ou dépassent. Une paire sautée, de
+  note strictement inférieure, n'est donc jamais parmi les `plafond`
+  premiers par (note décroissante, ordre d'arrivée), quel que soit le
+  moment où le seuil atteint l'appariement ; et les builds transmis gardent
+  leur ordre. Le seuil ne fait que monter : un seuil reçu en retard fait
+  seulement sauter moins.
+- **Ce qui change.** `trouves` (`depassement`, `arretMemoire`,
+  `TimedSearchResult.trouves`) compte les builds transmis au consommateur,
+  pas ceux qu'une recherche sans seuil aurait validés : l'écran n'annonce
+  pas de nombre de builds trouvés à côté du plafond. Les paires visitées,
+  les compteurs du noyau et le quasi-succès, qui ne voit plus les paires
+  sautées, dépendent du moment où le seuil arrive ; les paires traitées
+  (`explored`), non.
+- **Sans dépassement, aucun coût.** Les colonnes de saut de la note
+  (`NotesDeSaut`) et la table de « Dégâts réels » se construisent dans
+  chaque Worker à son premier seuil reçu : une recherche qui ne dépasse pas
+  le plafond ne les paie pas. La note de chaque build, elle, se calcule dès
+  le premier : c'est celle que la sélection calculerait à sa réception,
+  faite une fois, par les Workers d'appariement.
+
+Vérifié par `tests/seuil-de-note.test.ts` : la ligne sous seuil contre les
+survivants filtrés par la note, la borne contre la note de chaque build
+collecté, la colonne `note` contre cette même note, et les builds gardés
+sous seuil contre ceux de la recherche entière, en séquentiel, en morceaux
+et par de vrais fils. Pour PV effectifs,
+sur des espaces qui portent chaque terme de la note (bonus et auras de set,
+joker, artéfacts, effet unique de chaque groupe, relique cherchée), avec ce
+qui retire la borne et la demande que le hook de l'écran envoie. Pour
+Dégâts réels, par `tests/seuil-de-note-degats-reels.test.ts`, de la même
+façon, sur des sorts qui lisent chaque stat, des paliers et des sets
+demandés ; la croissance de la note en chaque stat et en chaque aura propre,
+sur tout le corpus des sorts, par `testMonotonieDegatsCorpus`.
+
+**Mesuré** sur un vrai compte (2026-12-19, CLI, deux Workers d'appariement,
+objectif Efficience, VIT ≥ 300). Au préréglage Bas, plafond de 100 000 :
+sans le seuil, l'appariement valide 259,5 millions de builds en 436 s ; avec
+lui, il en transmet 0,44 million et la recherche prend 1,4 s, pour les mêmes
+100 000 builds gardés. Au préréglage Extrême, plafond d'un million : sans le
+seuil, le filet de dix minutes coupe la recherche à 2,5 % de ses
+23,5 milliards de paires ; avec lui, elle s'épuise en 8 s, dont 6 s
+d'appariement, 4,4 millions de builds transmis. Notée build par build et
+réduite par un tri complet, la même sélection porte cette recherche à 18 s :
+la note lue dans la colonne et la réduction sans tri
+(§ Au-delà du plafond, les meilleurs selon l'objectif) en font l'écart. Avec
+le seuil final posé dès le départ, l'appariement ne transmet qu'un million de
+builds, en 3,3 s :
+[pistes-optimizer-vitesse.md § Un seuil d'entrée avant la première réduction](../../../05-feuille-de-route/pistes-optimizer-vitesse.md#un-seuil-dentrée-avant-la-première-réduction).
+
+Les temps qui suivent, en PV effectifs et en Dégâts réels, sont ceux du
+parcours de la construction ; les tranches de note les abaissent
+([§ Au-delà du plafond, les paires les mieux notées d'abord](#au-delà-du-plafond-les-paires-les-mieux-notées-dabord)).
+
+En PV effectifs, même compte et même condition. Au préréglage Bas, plafond
+de 100 000 : sans la borne, l'appariement valide 399,3 millions de builds en
+1 003 s ; avec elle, il en transmet 0,83 million en 3 s, pour les mêmes
+100 000 builds gardés. Au préréglage Extrême, plafond d'un million, les
+51 milliards de paires s'épuisent en 39 s, dont 36 s d'appariement, pour
+7,1 millions de builds transmis ; sur un monstre de défense, VIT ≥ 200,
+125 milliards de paires s'épuisent en 23 s, dont 19 s d'appariement.
+
+En Dégâts réels, même compte et même condition, sur un sort dont les dégâts
+suivent l'ATQ et la VIT. Au préréglage Bas, plafond de 100 000 : sans la
+borne, l'appariement valide 349,5 millions de builds, notés un à un par la
+sélection, en 2 012 s ; avec elle, il en transmet 0,76 million en 3,7 s,
+pour les mêmes 100 000 builds gardés. Au préréglage Extrême, plafond d'un
+million, les 52,5 milliards de paires s'épuisent en 28 s, dont 25 s
+d'appariement, pour 6,6 millions de builds transmis ; sur un autre monstre
+et deux de ses sorts, 147 et 35 milliards de paires s'épuisent en 76 et
+80 s. Juste au-dessus d'un plafond de 3 000 builds (254 000 builds valides,
+100 millions de paires), la recherche prend 1,9 s avec la borne, 2,6 s sans
+elle.
+
+Dans ces deux objectifs, la colonne `note` compte dans ces temps. Notés un à
+un par la sélection, les builds transmis portent les recherches au
+préréglage Extrême à 48 et 39 s en PV effectifs, à 54, 86 et 93 s en Dégâts
+réels : l'écart est le plus grand là où la sélection, sur un seul fil,
+retenait l'appariement. Une recherche qui ne dépasse pas son plafond y gagne
+aussi, ses builds étant notés par plusieurs Workers au lieu d'un fil : pour
+254 000 builds en Dégâts réels, 1,7 s au lieu de 2,8 s ; pour 245 000 en PV
+effectifs, 1,3 s au lieu de 1,6 s.
+
+### Au-delà du plafond, les paires les mieux notées d'abord
+
+Le saut sous le seuil vaut ce que vaut le seuil au moment où une paire se
+présente. Dans les compartiments de la construction, l'ordre des lignes ne
+suit pas la note : la sélection se remplit d'abord de builds quelconques, et
+son seuil reste bas pendant que l'appariement valide et note presque tout ce
+qu'il visite. En PV effectifs et en Dégâts réels, une grande recherche
+au-delà du plafond parcourt donc d'abord les paires dont la note peut être
+la plus haute (`compartimentsDuParcours`, src/lib/tranchesDeNote.ts) : le
+seuil monte dès les premières paires, et le reste de l'espace se saute. Les
+paires et les builds sont les mêmes ; seul leur ordre change.
+
+- **La clé.** `ValidationTypee.clesDeParcours` rend un nombre par
+  demi-build : plus la somme des clés de deux demi-builds est grande, plus
+  la note de leur paire a des chances de l'être. PV effectifs : la somme qui
+  relâche le produit de la borne (`bornesPvEffectifs`). Dégâts réels : la
+  clé sans ancrage d'une table de `BUDGET_DE_PARCOURS` cellules
+  ([noyau-appariement.md § Une borne par table](noyau-appariement.md#une-borne-par-table)),
+  bien plus petite que celle de la borne : elle se construit sur le fil du
+  Worker de recherche, avant l'appariement. La clé n'est pas une borne et
+  n'écarte rien : un ordre moins bon ne coûte que du temps.
+- **Les tranches.** Chaque compartiment est rangé par clé décroissante, à
+  clé égale dans l'ordre de la construction, puis coupé en tranches de note
+  (`trancherParCle`) : la première de `premiereTranche(plafond)` lignes, la
+  racine du plafond de builds et au moins un bloc du noyau, puis chacune
+  aussi grande que toutes celles d'avant (`taillesDesTranches`) ; un reste
+  de moins d'une demi-tranche rejoint la dernière. Une tranche est un
+  compartiment : les sets, les jokers et les majorants du compartiment dont
+  elle vient, ses lignes recopiées, et pour `potential` sa plus grande clé.
+  Les tranches fines du haut isolent les meilleures paires ; les larges du
+  bas gardent de longues lignes, que le noyau saute par blocs.
+- **Le parcours.** Les tranches sont rangées par potentiel décroissant, et
+  l'appariement visite leurs paires par potentiel combiné décroissant, comme
+  celles des compartiments
+  ([§ Appariement séquentiel](#appariement-séquentiel)). Tout l'aval reçoit
+  des compartiments et ne distingue pas une tranche : relevé des lignes,
+  contrat et encodage, plan des morceaux, noyau, Workers, seuil.
+- **Quand.** La recherche va au-delà du plafond (`auDelaDuPlafond`), en PV
+  effectifs ou en Dégâts réels, sans build traceur ; elle ouvre au moins
+  `PAIRES_POUR_TRANCHER` paires (`compterPaires`) ; et chaque demi-build a
+  une clé finie. Sinon l'appariement parcourt les compartiments de la
+  construction, tels quels. La clé manque sans ce que la note lit hors de la
+  recherche (`noteHorsRecherche`), hors du contrat de la validation typée
+  et quand la borne de l'objectif est refusée ; elle n'est pas finie quand
+  la note de dégâts est nulle partout. Efficience et Vitesse sortent avant
+  tout calcul : le potentiel des compartiments y range déjà les paires, et
+  les tranches n'y gagnent presque rien.
+- **L'ordre des appels.** `sansHeuristiqueDe` se lit sur les compartiments
+  de la construction, avant les tranches : celles d'un compartiment plein
+  sont plus petites que lui, et l'indicateur deviendrait vrai à tort.
+  `analyserEspace` vient après, sur ce qui est parcouru. Le Worker de
+  recherche et le CLI (`runSearchToCompletion`) suivent cet ordre.
+- **Ce que la sélection garde.** Les mêmes notes : les builds valides sont
+  les mêmes, et le résultat reste les `plafond` premiers du flux par (note
+  décroissante, ordre d'arrivée). Ce qui suit l'ordre d'arrivée suit donc le
+  parcours : l'ordre des builds gardés avant leur classement ; parmi des
+  builds de note égale à celle du dernier gardé, lesquels le sont ; le
+  quasi-succès gardé à distance égale, le premier vu ; et ce que montre une
+  recherche arrêtée en route (« Arrêter », filet de temps, mémoire), les
+  mieux notés de la part parcourue, qui est la plus prometteuse.
+- **Le coût.** Une clé par demi-build, un tri par compartiment et la recopie
+  des lignes, sur le fil du Worker de recherche ; puis un relevé des lignes
+  plus long, chaque ligne de A se relevant contre chaque tranche de B. Sous
+  `PAIRES_POUR_TRANCHER` paires, ce coût dépasse ce que le seuil fait
+  gagner : la recherche garde le parcours de la construction.
+- **La mémoire.** Le temps de la découpe, le fil du Worker de recherche
+  tient, en plus des compartiments de la construction, la validation typée
+  qui donne les clés, puis leurs tranches. La validation est lâchée avant la
+  recopie (`clesDeNote`), et l'appelant remplace les compartiments de la
+  construction par leurs tranches, sans les garder. Pour 900 000 demi-builds
+  (PV effectifs, Extrême) : 72 Mo de compartiments, 78 Mo de validation,
+  72 Mo de tranches. Ensuite, seul le relevé des lignes grandit, d'un octet
+  par ligne de A et par tranche de B ouverte (9,6 Mo au lieu de 1,3 Mo) : les
+  Workers d'appariement ne tiennent rien de plus, tas utilisé et tampons
+  relevés par Worker. Le pic du processus monte pourtant au plafond d'un
+  million : à six Workers, 2,1 à 2,2 Go sans les tranches, 2,2 à 2,55 Go
+  avec, à 0,3 Go près d'une mesure à l'autre. Ce que le moteur JavaScript
+  réserve au tas de chaque Worker est alors plus gros (150 à 180 Mo au lieu
+  de 85 à 110, pour 20 à 90 Mo utilisés dans les deux cas) : chaque build
+  noté alloue, et ils arrivent deux à trois fois plus vite
+  ([pistes-optimizer-vitesse.md § Noter un build sans allouer](../../../05-feuille-de-route/pistes-optimizer-vitesse.md#noter-un-build-sans-allouer)).
+  Au plafond de l'application de bureau, où le classement domine, le pic ne
+  change pas (5,1 à 5,4 Go pour 14 millions de builds).
+- Ne pas ranger seulement les lignes de chaque compartiment par leur clé :
+  l'ordre des paires de compartiments reste le même, et le temps aussi
+  (36 s → 35 s mesurés en PV effectifs).
+- Ne pas couper en tranches égales : huit tranches par compartiment
+  ralentissent la recherche dont les builds valides sont les plus denses
+  (25 s → 29 s) ; fines en haut et larges en bas, elles la font gagner.
+- Ne pas chercher le seuil par un passage éclaireur sur les demi-builds les
+  mieux notés : il ne fait pas mieux que les tranches en PV effectifs, au
+  prix d'un second passage, et ne gagne rien en Dégâts réels.
+
+Vérifié par `tests/tranches-de-note.test.ts` : les tailles et la découpe ;
+chaque condition qui laisse les compartiments de la construction ; sur les
+espaces de PV effectifs et de Dégâts réels des bornes de note, les mêmes
+paires et les mêmes builds qu'en parcourant la construction, les mêmes notes
+gardées sous le seuil en visitant moins de paires, et tout ce que le seuil
+garantit en séquentiel, en morceaux et dans la colonne `note` ; puis de
+vrais fils et le lanceur du CLI sur un espace de 1,5 milliard de paires.
+L'ordre des appels dans le Worker de recherche est gardé par
+`tests/recherche-sans-heuristique.test.ts`.
+
+**Mesuré** sur un vrai compte (2026-12-19, CLI, deux Workers d'appariement),
+le parcours de la construction et les tranches de note en alternance, temps
+total, le meilleur de deux mesures. Cette série est plus lente d'un dixième
+à un cinquième que celle de la section précédente, prise à un autre moment :
+seuls les temps d'une même série se comparent.
+
+| Recherche | Parcours de la construction | Tranches de note |
+| --- | --- | --- |
+| PV effectifs, Extrême, plafond d'un million (51 milliards de paires) | 47,0 s, 7,1 millions de builds transmis | 18,4 s, 2,9 millions |
+| PV effectifs, Extrême, monstre de défense (125 milliards) | 28,3 s | 19,3 s |
+| Dégâts réels, Extrême, plafond d'un million (52,5 milliards) | 31,2 s, 6,6 millions | 23,3 s, 3,1 millions |
+| Dégâts réels, Extrême, autre monstre, deux sorts (147 et 35 milliards) | 87,8 s et 92,8 s | 49,4 s et 37,2 s |
+| PV effectifs, Bas, plafond de 100 000, deux monstres (1,3 et 2,1 milliards) | 4,3 s et 3,0 s | 2,6 s et 2,7 s |
+| Dégâts réels, Bas, plafond de 100 000, trois sorts (1,2 à 3,2 milliards) | 4,7 s, 7,7 s et 8,3 s | 4,1 s, 6,3 s et 5,4 s |
+| Moyen, plafond de 100 000 (4,8 et 5,1 milliards) | 5,9 s en PV effectifs, 7,1 s en Dégâts réels | 4,7 s et 6,2 s |
+| Moyen, VIT ≥ 335, plafond d'un million (1,1 milliard) | 7,1 s en PV effectifs, 12,7 s en Dégâts réels | 6,4 s et 10,8 s |
+
+Les notes gardées sont les mêmes dans les dix-sept comparaisons ; les builds
+gardés aussi, sauf sur deux recherches au préréglage Moyen, où des builds de
+la note du dernier gardé en remplacent d'autres. Sous
+`PAIRES_POUR_TRANCHER` paires et en Efficience, les temps ne changent pas
+(Extrême, plafond d'un million : 10,2 s et 10,7 s).
+
+Sur un PC de bureau à six Workers, par le chemin de l'écran (2026-12-19,
+Extrême, deux mesures en alternance, temps total jusqu'au bilan) : au
+plafond d'un million, PV effectifs passe de 27 s à 12 s et Dégâts réels de
+33 s à 17 s ; au plafond de l'application de bureau (14 millions de builds),
+de 190 s à 60 s et de 233 s à 87 s, pour 30 et 35 millions de builds
+transmis au lieu de 84 et 93 millions. Les notes gardées sont les mêmes, et
+Efficience ne change pas (45 s).
+
+**La limite** : un plafond à peine dépassé. Le seuil n'arrive alors qu'à la
+fin, et les tranches ne font rien sauter. Mesuré au préréglage Moyen,
+VIT ≥ 335, sous un plafond de 5 millions pour 5,8 millions de builds
+valides : PV effectifs gagne encore (19,7 s → 16,5 s, le meilleur de trois
+mesures) ; Dégâts réels perd 2 s d'appariement sur 16. La note de ce sort suit la stat
+contrainte : les builds valides se concentrent en tête du parcours, où les
+Workers s'attendent davantage
+([pistes-optimizer-vitesse.md § Des morceaux plus fins là où les builds valides sont denses](../../../05-feuille-de-route/pistes-optimizer-vitesse.md#des-morceaux-plus-fins-là-où-les-builds-valides-sont-denses)).
+L'écart qui reste au seuil final posé dès le départ :
+[pistes-optimizer-vitesse.md § Un seuil d'entrée avant la première réduction](../../../05-feuille-de-route/pistes-optimizer-vitesse.md#un-seuil-dentrée-avant-la-première-réduction).

@@ -44,6 +44,14 @@ function ecart(a: unknown, b: unknown, chemin = ''): string | null {
 }
 const identique = (a: unknown, b: unknown, libelle: string) => { const d = ecart(a, b); ok(d === null, d === null ? libelle : `${libelle} — ${d}`); };
 
+// Ce que la validation porte en plus de l'oracle, hors de la comparaison champ
+// par champ : les clés des sets, que lisent les bornes de note (`partsDeStat`),
+// et les auras propres de la paire validée, que lit la note exacte de
+// l'objectif lancé (`noteExacte` : `aurasSuivies`, `aurasDeLaPaire`).
+// Tout autre champ ajouté fait échouer la comparaison.
+const AJOUTS_DEPUIS_L_ORACLE: readonly string[] = ['clesDesSets', 'aurasSuivies', 'aurasDeLaPaire'];
+const sansAjouts = (v: object) => Object.fromEntries(Object.entries(v).filter(([k]) => !AJOUTS_DEPUIS_L_ORACLE.includes(k)));
+
 interface Cas { nom: string; prepared: PreparedSearch; runesA: RuneDetail[]; runesB: RuneDetail[] }
 
 function cas(): Cas[] {
@@ -99,8 +107,11 @@ export default function testValidationParRune(): void {
   for (const c of liste) {
     const nouvelle = new ValidationTypee(c.prepared, c.runesA, c.runesB);
     egal(nouvelle.motif, null, `${c.nom} : contrat tenu`);
-    identique(nouvelle, new ValidationAvant(c.prepared, c.runesA, c.runesB),
+    identique(sansAjouts(nouvelle), new ValidationAvant(c.prepared, c.runesA, c.runesB),
       `${c.nom} : tous les champs identiques à la validation d’avant (tables, sets, conditions, tampons)`);
+    const { clesDesSets, pieces } = nouvelle as unknown as { clesDesSets: readonly string[]; pieces: Uint8Array };
+    ok(clesDesSets.length === pieces.length && new Set(clesDesSets.slice(2)).size === clesDesSets.length - 2,
+      `${c.nom} : en plus de l’oracle, une clé par indice de set (${clesDesSets.length})`);
 
     // Trois lectures des sous-stats par rune jugée : le contrat, les lignes, la valeur (efficience ou score).
     const k = compteur(c.runesA, c.runesB);

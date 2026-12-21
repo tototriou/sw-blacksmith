@@ -23,12 +23,24 @@ function rendreAccueil(stats: HomeStats, monstres: Monster[] = []): string {
 }
 
 // Chaque lien : sa destination et ce qu'il dit.
-function liens(html: string): { href: string; texte: string; nouvelOnglet: boolean }[] {
+function liens(html: string): { href: string; texte: string; nouvelOnglet: boolean; classes: string[] }[] {
   return [...html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)].map(([, attrs, contenu]) => ({
     href: attrs.match(/\shref="([^"]*)"/)?.[1] ?? '',
     texte: texteVisible(contenu),
     nouvelOnglet: /\starget="_blank"/.test(attrs),
+    classes: (attrs.match(/\sclass="([^"]*)"/)?.[1] ?? '').split(/\s+/),
   }));
+}
+
+// Dans l'application Android : son pont posé, le temps du rendu.
+function dansLAppAndroid<T>(f: () => T): T {
+  const pont = globalThis as { swblacksmithMobile?: unknown };
+  pont.swblacksmithMobile = { mobile: true };
+  try {
+    return f();
+  } finally {
+    delete pont.swblacksmithMobile;
+  }
 }
 
 // Dans le bureau (Electron) : le pont posé, le temps du rendu.
@@ -54,7 +66,7 @@ export function testRenduAccueil() {
   // Héros : le nom, l'accroche, la promesse, les actions.
   for (const s of [NOM_APP, a.accroche, `${a.promesse}${a.promesseNavigateur}`]) ok(t.includes(ordinaire(s)), `héros : « ${ordinaire(s)} »`);
   ok(!!bouton(html, a.importerMonCompte), `bouton « ${a.importerMonCompte} »`);
-  ok(tous.some((l) => l.href === '#/telecharger' && l.texte === v.application && !l.nouvelOnglet), `« ${v.application} » → #/telecharger`);
+  ok(tous.some((l) => l.href === '#/telecharger' && l.texte === v.application && !l.nouvelOnglet && l.classes.includes('max-lg:hidden')), `« ${v.application} » → #/telecharger`);
   ok(t.indexOf(ordinaire(a.accroche)) < t.indexOf(a.importerMonCompte) && t.indexOf(a.importerMonCompte) < t.indexOf(a.deposerIci), 'héros : le texte, les actions, puis la zone de dépôt');
 
   // Zone de dépôt : un bouton (clavier compris), ses textes, son champ fichier.
@@ -96,8 +108,14 @@ export function testRenduAccueil() {
     '#/sw-exporter',
     '#/telecharger',
   ];
-  const autres = tous.filter((l) => PASTILLES.includes(l.href) && l.texte !== v.application).map((l) => l.href);
-  egal(autres, PASTILLES, 'les autres outils, en pastilles, dans l’ordre');
+  // Hors boutons du héros ; aux deux formats, « Télécharger » a sa pastille
+  // propre (voir testRenduAccueilBureau), à la même place.
+  // Les deux premiers liens vers « Télécharger » sont ceux du héros.
+  const heros = tous.filter((l) => l.href === '#/telecharger').slice(0, 2);
+  const pastilles = tous.filter((l) => PASTILLES.includes(l.href) && !heros.includes(l));
+  for (const [format, cache] of [['à l’ordinateur', 'lg:hidden'], ['au téléphone', 'max-lg:hidden']] as const) {
+    egal(pastilles.filter((l) => !l.classes.includes(cache)).map((l) => l.href), PASTILLES, `les autres outils, en pastilles, dans l’ordre, ${format}`);
+  }
   ok(
     tous.some((l) => l.href === '#/arene/defense' && l.texte === a.cartes.arene.titre) &&
       tous.some((l) => l.href === '#/arene-dimensionnelle/defense' && l.texte === a.cartes.areneDimensionnelle.titre),
@@ -139,13 +157,21 @@ export function testRenduAccueilExemples() {
   ok(html.includes('select-none'), 'les exemples ne se sélectionnent pas');
 }
 
-// Application de bureau : sur le SITE, le lien vers « Télécharger » ; dans
-// l'app, rien.
+// Les applications : sur le SITE, le lien vers « Télécharger », nommé par
+// l'application qu'on peut installer sur l'appareil (Android au téléphone,
+// Windows et Linux à l'ordinateur) ; dans une application, rien.
 export function testRenduAccueilBureau() {
   titre('rendu · Accueil — le lien vers « Télécharger »');
-  ok(liens(rendreAccueil(VIDE)).filter((l) => l.href === '#/telecharger').length === 2, 'sur le site : le bouton du héros et la pastille');
+  const site = liens(rendreAccueil(VIDE)).filter((l) => l.href === '#/telecharger');
+  egal(site.length, 4, 'sur le site : le bouton du héros et la pastille, chacun dans les deux formats');
+  const auTelephone = site.filter((l) => l.classes.includes('lg:hidden'));
+  const aLOrdinateur = site.filter((l) => l.classes.includes('max-lg:hidden'));
+  egal(auTelephone.map((l) => l.texte), [v.applicationAndroid, a.application.titreAndroid], 'au téléphone : « Application Android », au héros et en pastille');
+  egal(aLOrdinateur.map((l) => l.texte), [v.application, a.application.titre], 'à l’ordinateur : les libellés de l’application de bureau, inchangés');
   const app = dansLeBureau(() => rendreAccueil(VIDE));
   ok(!liens(app).some((l) => l.href === '#/telecharger'), 'dans l’app de bureau : ni bouton ni pastille');
+  const android = dansLAppAndroid(() => rendreAccueil(VIDE));
+  ok(!liens(android).some((l) => l.href === '#/telecharger'), 'dans l’app Android : ni bouton ni pastille');
   // La page SW Exporter, elle, sert surtout au bureau : sa pastille y reste.
   ok(liens(app).some((l) => l.href === '#/sw-exporter'), 'dans l’app de bureau : la pastille SW Exporter');
 }

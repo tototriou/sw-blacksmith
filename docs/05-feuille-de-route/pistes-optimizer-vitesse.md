@@ -27,6 +27,159 @@ résultat), couper plus tôt, autre partition des moitiés, GPU — et touchent
 la justesse : aucune sans la référence exhaustive qu'exige le skill
 `algo-verify` ([03-developpeur/optimizer/verification/runes.md § Référence exhaustive : le test différentiel](../03-developpeur/optimizer/verification/runes.md#référence-exhaustive--le-test-différentiel)).
 
+### Un seuil d'entrée avant la première réduction
+
+- **Constat** : au-delà du plafond, l'appariement saute ce que le seuil de
+  la sélection écarte
+  ([03-developpeur/optimizer/moteur/pipeline.md § Le seuil de la sélection, renvoyé à l'appariement](../03-developpeur/optimizer/moteur/pipeline.md#le-seuil-de-la-sélection-renvoyé-à-lappariement)),
+  mais la sélection n'a de seuil qu'après sa première réduction, donc après
+  `plafond + lot` builds reçus, et ce seuil monte ensuite par paliers :
+  jusque-là, l'appariement valide et transmet plus qu'il ne faut. En
+  Efficience, sur la mesure de cette section (Extrême, plafond d'un
+  million), il transmet 4,4 millions de builds en 6 s ; avec le seuil final
+  posé dès le départ, un million, en 3,3 s. En PV effectifs et en Dégâts
+  réels, une grande recherche parcourt d'abord les paires les mieux notées
+  ([03-developpeur/optimizer/moteur/pipeline.md § Au-delà du plafond, les paires les mieux notées d'abord](../03-developpeur/optimizer/moteur/pipeline.md#au-delà-du-plafond-les-paires-les-mieux-notées-dabord)) :
+  le seuil y monte plus tôt, sans être posé d'avance, et l'appariement
+  transmet encore trois fois le plafond. Sur trois recherches au préréglage
+  Extrême, plafond d'un million, il prend 15, 15 et 20 s ; avec le seuil
+  final posé dès le départ, 6,4, 5,5 et 6,6 s. Au plafond de l'application
+  de bureau, cette part grandit d'autant : sur un PC à six Workers, pour
+  14 millions de builds gardés, l'appariement en transmet 30 et 35 millions
+  en 36 et 66 s (PV effectifs, Dégâts réels), puis 7 à 9 s séparent sa fin
+  du bilan ([§ Le classement complet au scellé](#le-classement-complet-au-scellé)).
+- **Idée** : un passage éclaireur, qui cherche d'abord une note que
+  `plafond` builds valides atteignent, sans les garder, et la donne comme
+  seuil de départ. Tout seuil de cette sorte laisse le résultat inchangé
+  (`testSeuilDeNoteRecherche`, le seuil connu d'avance). En Efficience et en
+  Vitesse, les tranches de note elles-mêmes : mesurées en Efficience, elles
+  gagnent peu (9,5 s → 9 s) et changent les builds gardés à note égale.
+- **Bloque** : à mesurer. Compter des builds valides au-dessus d'une note
+  demande de les valider : le passage n'est gagnant que s'il vise des
+  paires de forte note en visitant peu de l'espace. En PV effectifs et en
+  Dégâts réels, un passage sur les demi-builds les mieux notés ne fait pas
+  mieux que les tranches ; il faudrait une note de départ qui ne coûte pas
+  un passage.
+
+### Des morceaux plus fins là où les builds valides sont denses
+
+- **Constat** : la fusion du parallèle suit l'ordre des morceaux, et un
+  Worker dont le morceau n'est pas en tête s'arrête dès que sa réception
+  tient quatre blocs pleins (`LIGNES_EN_ATTENTE_PAR_TRAVAILLEUR`,
+  16 384 lignes ;
+  [03-developpeur/optimizer/moteur/parallelisation.md § Fusion des résultats](../03-developpeur/optimizer/moteur/parallelisation.md#fusion-des-résultats)).
+  Un morceau porte au moins `TAILLE_MIN_MORCEAU` paires : s'il donne plus de
+  builds valides que cette réception, les autres Workers l'attendent, et là
+  où les builds valides sont denses ils avancent l'un après l'autre. Mesuré
+  sur un vrai compte, deux Workers, en Dégâts réels au préréglage Moyen,
+  1,1 milliard de paires et 5,8 millions de builds valides sous un plafond
+  de 5 millions, une mesure par réglage : l'appariement prend 16,2 s avec
+  les morceaux du plan (8,7 millions de paires) et 11,1 s avec des morceaux
+  de 200 000 paires. Le parcours par tranches de note concentre les builds
+  valides en tête quand la note suit une stat contrainte : sur la même
+  recherche, 18,1 s avec les morceaux du plan, 14,1 s à 200 000 paires,
+  15,7 s à 50 000
+  ([03-developpeur/optimizer/moteur/pipeline.md § Au-delà du plafond, les paires les mieux notées d'abord](../03-developpeur/optimizer/moteur/pipeline.md#au-delà-du-plafond-les-paires-les-mieux-notées-dabord)).
+- **Idée** : une cible de morceau plus basse, un morceau recoupé quand il
+  sature sa réception, ou une réception plus large pour les Workers qui
+  suivent la tête.
+- **Bloque** : à mesurer sur des recherches peu denses, où des morceaux
+  fins ajoutent des messages sans rien débloquer, et avec plus de deux
+  Workers. La réception borne la mémoire en transit : l'élargir déplace
+  cette borne.
+
+### Une table de majorants pour tous les Workers
+
+- **Constat** : en Dégâts réels, chaque Worker d'appariement construit sa
+  table de majorants à son premier seuil reçu (`notesDuSeuil`,
+  appariementRapide.ts), à une note par cellule : environ une seconde pour
+  les 250 000 cellules de `BUDGET_TABLE`
+  ([03-developpeur/optimizer/moteur/noyau-appariement.md § Une borne par table](../03-developpeur/optimizer/moteur/noyau-appariement.md#une-borne-par-table)).
+  Une table plus fine écarte plus de paires avant la note même du build,
+  mais son coût se paie dans chaque Worker quand son gain se partage entre
+  eux. Mesuré sur un vrai compte, deux Workers, trois recherches au
+  préréglage Extrême, plafond d'un million, une mesure par réglage (bruit
+  de 10 à 25 %) : à 250 000 cellules, 28, 74 et 89 s ; à 500 000, 29, 68 et
+  86 s ; à un million, 37, 58 et 71 s ; à deux notes par demi-build sans
+  plafond, 32, 61 et 67 s. La première recherche, reprise deux fois en
+  alternance : 28 et 31 s à 250 000 cellules, 33 et 31 s à un million. Les
+  deux recherches qui gagnent sont celles où la table laisse le plus de
+  builds à la note même : 15 et 21 millions de builds validés puis écartés
+  sur leur note (`buildsSousNote`), contre 0,4 million pour la première. Au
+  préréglage Moyen, plafond de 100 000, deux notes par demi-build sans
+  plafond donnent 6,9, 11,6 et 11,9 s, contre 5,9, 11,4 et 10,9 s à
+  250 000 cellules. Le pas de réancrage de la clé (`PAS_DE_REANCRAGE`) ne
+  pèse pas : à 1,03 au lieu de 1,1, la table relit 3 à 7 % de survivants de
+  moins, sans gain net de temps (31, 81 et 84 s, contre 35, 75 et 90 s dans
+  la même série).
+- **Idée** : calculer les valeurs de la grille une fois pour tous les
+  Workers et leur en envoyer une copie (huit octets par cellule) ; le budget
+  de la table peut alors monter avec la taille de l'espace. Ou garder la
+  table de départ et la refaire plus fine en cours de recherche, quand le
+  nombre de builds écartés sur leur note dépasse un multiple de ses
+  cellules : seules les recherches qui en ont l'usage la paient.
+- **Bloque** : à mesurer avec plus de deux Workers, où le gain d'une table
+  fine se partage davantage ; la grille dépend des moitiés que chaque Worker
+  reçoit, les mêmes pour tous : à tenir par un test avant de la partager.
+  Le seuil d'un raffinement en cours de recherche est à caler sur plus de
+  trois recherches.
+
+### Le classement complet au scellé
+
+- **Constat** : au scellé, le classement de tous les builds gardés
+  (`trierBaseEtapes`, `src/lib/classementCompact.ts`) retient le bilan, les
+  pages lointaines et un tri sur tous les builds. Une grande sélection
+  montre avant lui la page de ses meilleurs builds
+  ([03-developpeur/optimizer/moteur/pipeline.md § Au scellé d'une grande sélection, ses meilleures lignes d'abord](../03-developpeur/optimizer/moteur/pipeline.md#au-scellé-dune-grande-sélection-ses-meilleures-lignes-dabord)).
+  Par le chemin de l'écran, à deux Workers, le bilan arrive 14 à 15 s après
+  le scellé pour 14 millions de builds gardés, 0,8 à 1,4 s pour un million ;
+  sur un PC à six Workers, 7 à 9 s et 0,5 s.
+  Hors recherche, sur les 14 millions de lignes gardées d'une vraie
+  recherche en Efficience, il prend 10 à 12 s (0,6 à 0,8 s au million) : le
+  magasin (`initialiserDepuisBlocs`), 4 à 5 s, dont 1 s à recopier les
+  colonnes des blocs
+  ([03-developpeur/optimizer/moteur/optimiseur-artefacts.md § Magasin compact et publications versionnées](../03-developpeur/optimizer/moteur/optimiseur-artefacts.md#magasin-compact-et-publications-versionnées)) ;
+  l'ordre du fond, rangé par base, 0,8 s ; l'arbre (`actualiserEtapes`),
+  4,5 à 5,5 s, dont 1,2 s à départager par clé les notes égales et 1,5 s à
+  bâtir l'arbre, six colonnes écrites nœud par nœud dans un ordre dispersé
+  ([§ Classement incrémental](../03-developpeur/optimizer/moteur/optimiseur-artefacts.md#classement-incrémental)).
+  Les notes égales sont la règle : au million, 98 % des lignes en
+  Efficience, 76 % en PV effectifs, 80 % en Dégâts réels, par plages de 162
+  à 2 782 lignes. Les tris par base prennent des tableaux de travail (32
+  octets par groupe au rang des clés, 24 par ligne à l'ordre des notes),
+  que le moteur ne rend qu'à son ramassage suivant. Pour 14 millions de
+  builds gardés, le pic de mémoire du processus est de 5,6 Go sur un PC à
+  six Workers, contre 5,4 Go avec un tri par fusion et des rangs cherchés
+  identifiant par identifiant ; au cloud, à deux Workers, il est le même des
+  deux façons (7,2 Go, à la fin de la tâche finale).
+- **Idée** : regrouper les colonnes de l'arbre par nœud, pour qu'un nœud
+  bâti n'écrive qu'à un endroit ; faire adopter au magasin les colonnes des
+  blocs reçus au lieu de les recopier ; pour la mémoire, réemployer les
+  tableaux d'un tri au suivant, et ranger les numéros du groupement dans les
+  mots du tri des clés.
+- **Bloque** : à mesurer. Les deux premières touchent des structures que
+  tout le classeur lit (`OrdreCompact`, `CandidatsCompacts`). Sauter le
+  départage par clé ne gagne rien : presque toutes les lignes sont en
+  égalité. Sur le PC, l'étape qui atteint le pic n'est pas connue.
+
+### Noter un build sans allouer
+
+- **Constat** : au-delà du plafond, en PV effectifs et en Dégâts réels,
+  chaque Worker d'appariement calcule la note même de chaque build qu'il
+  valide (`ValidationTypee.noteExacte`, validationRapide.ts) par le calcul
+  de `noteDuLancement` : les lignes de stats, les auras propres, le
+  candidat et l'apport de la relique s'allouent à chaque build. Relevé sur
+  un vrai compte (Extrême, plafond d'un million, six Workers) : le tas
+  utilisé de chaque Worker oscille entre 20 et 90 Mo pendant l'appariement,
+  et le moteur JavaScript lui en réserve jusqu'à 180 Mo quand les builds à
+  noter arrivent vite
+  ([03-developpeur/optimizer/moteur/pipeline.md § Au-delà du plafond, les paires les mieux notées d'abord](../03-developpeur/optimizer/moteur/pipeline.md#au-delà-du-plafond-les-paires-les-mieux-notées-dabord)).
+- **Idée** : une note qui lit les stats de la paire là où la validation les
+  tient et réutilise ses objets d'un build à l'autre.
+- **Bloque** : à mesurer. La part du ramasse-miettes dans le temps d'un
+  Worker n'est pas connue, et la note doit rester celle de
+  `noteDuLancement` au bit près (`testColonneDeNote`).
+
 ### Le temps relu à chaque paire
 
 - **Constat** : dans la boucle la plus interne de `pairBuckets`

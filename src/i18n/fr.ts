@@ -340,6 +340,7 @@ export const fr = {
     // montré avec un exemple figé, la communauté.
     vitrine: {
       application: 'Application Windows et Linux',
+      applicationAndroid: 'Application Android',
       sansExport: "Pas encore d'export ? Génère-le en lançant le jeu une fois avec",
       swExporter: 'SW Exporter ↗',
       outilsTitre: 'Ce que propose',
@@ -422,6 +423,7 @@ export const fr = {
     },
     application: {
       titre: 'Application de bureau',
+      titreAndroid: 'Application Android',
     },
     pretTitre: 'Prêt à préparer tes équipes ?',
     pretTexte: 'Importe ton fichier SWEX et retrouve ta box, tes runes, ta prépa RTA et tes équipes de siège en quelques secondes.',
@@ -1027,6 +1029,27 @@ export const fr = {
       noteIndice: 'Ce qui a marché, ce qui a manqué…',
       noteDe: (n: number) => `Note de l’attaque ${n}`,
       aucuneAttaque: 'Aucune attaque de ce membre relevée sur ce siège.',
+      // L'équipe conseillée d'une attaque : choisie dans les recommandations, ou composée.
+      conseiller: 'Conseiller une équipe',
+      conseillerAide: (n: number) => `Conseiller une équipe pour l’attaque ${n}`,
+      conseil: 'Conseil',
+      modifierConseil: (n: number) => `Modifier l’équipe conseillée pour l’attaque ${n}`,
+      retirerConseil: (n: number) => `Retirer l’équipe conseillée pour l’attaque ${n}`,
+      titreConseil: (n: number) => `Conseiller une équipe · Attaque ${n}`,
+      equipeConseillee: 'Équipe conseillée',
+      equipeConseilleeAide: 'Le premier monstre est le chef. Reprends une offense ci-dessus, ou compose l’équipe ici.',
+      monstreN: (n: number) => `Monstre ${n}`,
+      retirerMonstre: (nom: string) => `Retirer ${nom}`,
+      depuisRecos: 'Contre cette défense, d’après tes recommandations',
+      depuisRecosAide: (equipe: string) => `Reprendre ${equipe}`,
+      aucuneReco: 'Aucune de tes recommandations ne vise cette défense : compose l’équipe ci-dessous.',
+      defenseInconnue: 'Les monstres de cette défense n’ont pas été vus en jeu : compose l’équipe ci-dessous.',
+      recoSansNom: 'Recommandation sans nom',
+      valider: 'Valider',
+      validerAide: 'Garder cette équipe comme conseil de l’attaque',
+      validerVide: 'Choisis au moins un monstre',
+      // Des recommandations ne sont parfois que dans un salon : le dire, sans connexion.
+      conseilHorsConnexion: 'Les recommandations partagées dans tes salons Discord ne sont proposées qu’une fois connecté.',
       // Les deux temps de la fenêtre : écrire, puis publier sur Discord.
       fermer: 'Fermer',
       suivant: 'Publier…',
@@ -1045,7 +1068,7 @@ export const fr = {
       serveur: 'Serveur',
       salon: 'Salon',
       apercu: 'Aperçu',
-      apercuAide: 'Le bot poste un encadré, comme /speedtune : pour chaque attaque, son résultat, les icônes des deux équipes, puis ta note ; en plusieurs messages si c’est long.',
+      apercuAide: 'Le bot poste un encadré, comme /speedtune : pour chaque attaque, son résultat, les icônes des deux équipes, puis ta note et l’équipe conseillée ; en plusieurs messages si c’est long.',
       enTete: (joueur: string) => `Compte rendu de siège · ${joueur}`,
       publiePar: 'Publié par toi',
       attaqueN: (n: number, victoire: boolean | null) => `Attaque ${n}${victoire === true ? ' · Victoire' : victoire === false ? ' · Défaite' : ''}`,
@@ -3682,10 +3705,11 @@ export const fr = {
       unowned: 'Non possédé',
     },
     sourceEquipe: (source: string, n: number) => `${source} · équipe ${n}`,
-    // Pourquoi la recherche du monstre n'ajoute plus d'exemplaire de l'espèce.
+    // Sous une espèce dont tous les exemplaires sont dans la liste : la
+    // choisir ajoute un exemplaire non possédé de plus.
     dejaDansLaListe: {
-      tousLesExemplaires: (n: number, nom: string) => `Les ${n} ${nom} de ta Box sont dans la liste`,
-      unExemplaire: (nom: string) => `${nom} est déjà dans la liste`,
+      tousLesExemplaires: (n: number, nom: string) => `Les ${n} ${nom} de ta Box sont dans la liste · ajouter un exemplaire non possédé`,
+      unExemplaire: (nom: string) => `${nom} est déjà dans la liste · ajouter un exemplaire non possédé`,
     },
     recherche: {
       placeholder: 'Rechercher un monstre…',
@@ -4396,8 +4420,8 @@ export const fr = {
       troncature: {
         memoire: (gardes: string, trouves: string) =>
           `Arrêt : mémoire — ${gardes} builds gardés sur ${trouves} trouvés. Resserre tes critères pour un résultat complet.`,
-        depasse: (gardes: string, trouves: string) =>
-          `Plafond dépassé : les ${gardes} meilleurs builds selon l'objectif, gardés sur ${trouves} trouvés. Un autre tri ou une borne ne voit que ceux-là.`,
+        depasse: (gardes: string) =>
+          `Plafond dépassé : seuls les ${gardes} meilleurs builds selon l'objectif sont gardés. Un autre tri ou une borne ne voit que ceux-là.`,
         arretee: (n: string) => `Recherche arrêtée après examen de ${n} combinaisons — voici le meilleur trouvé jusque-là.`,
         interrompue: (n: string) =>
           `Recherche interrompue après examen de ${n} combinaisons — resserre tes critères pour un résultat exhaustif.`,

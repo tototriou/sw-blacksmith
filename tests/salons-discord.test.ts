@@ -2,7 +2,7 @@
 // réunis des deux lectures du service, rangés par catégorie, favoris en tête,
 // masqués. Données fabriquées.
 
-import { cleCategorie, cleServeur, estDeplie, estMasque, parCategorie, reunirSalons, salonsAffiches, salonsProposes, PREFERENCES_VIDES } from '../src/lib/salonsDiscord';
+import { cleCategorie, cleServeur, estDeplie, estMasque, nomCourtSalon, parCategorie, reunirSalons, salonsAffiches, salonsProposes, PREFERENCES_VIDES } from '../src/lib/salonsDiscord';
 import type { ServeurDuService, ServeurEcriture } from '../src/lib/discordClient';
 import { lireMasques } from '../src/hooks/useReglagesDiscord';
 import { egal, ok, titre } from './outils';
@@ -73,4 +73,12 @@ export function testSalonsDiscord() {
     'pendant une recherche ou un filtre, tout est déplié');
   ok(!estDeplie({ [cleServeur('G')]: false }, cleServeur('G'), { filtrant: true, nServeurs: 1 }), 'le geste du membre l’emporte');
   ok(cleCategorie('G', 'Infos') !== cleCategorie('H', 'Infos'), 'deux serveurs, la même catégorie : deux accordéons');
+
+  titre('Recommandations — le nom court d’un salon dans la colonne');
+  egal(nomCourtSalon('blacksmith-reco-black'), 'black', 'sans le préfixe commun : ce qui distingue le salon');
+  egal(nomCourtSalon('blacksmith-reco-offs-g3'), 'offs-g3', 'seul le préfixe part : les tirets suivants restent');
+  egal(nomCourtSalon('blacksmith-reco'), 'blacksmith-reco', 'rien après le préfixe : le nom entier');
+  egal(nomCourtSalon('blacksmith-reco-'), 'blacksmith-reco-', 'un préfixe suivi de rien : le nom entier, jamais une ligne vide');
+  egal(nomCourtSalon('blacksmith-recos'), 'blacksmith-recos', 'un autre nom qui commence pareil : entier');
+  egal(nomCourtSalon('general'), 'general', 'un autre salon : entier');
 }

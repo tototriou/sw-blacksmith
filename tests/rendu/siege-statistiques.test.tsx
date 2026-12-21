@@ -14,9 +14,9 @@ import type { RecosPourAjout } from '../../src/components/siege/AjoutOffenseReco
 import { fr } from '../../src/i18n/fr';
 import Tableau from '../../src/ui/Tableau';
 import { Legende } from '../../src/components/siege/SiegeGraphes';
-import type { Monster } from '../../src/types';
-import { cleAttaque } from '../../src/lib/compteRenduSiege';
-import { CorpsCompteRendu, CorpsPublication } from '../../src/components/siege/SiegeCompteRendu';
+import type { Monster, Reco } from '../../src/types';
+import { cleAttaque, type Conseil } from '../../src/lib/compteRenduSiege';
+import { CorpsCompteRendu, CorpsConseil, CorpsPublication } from '../../src/components/siege/SiegeCompteRendu';
 import { ChoixSource, SOURCE_PLUGIN, ZoneDiscord } from '../../src/components/siege/SiegeSourcesDiscord';
 import { CorpsPublicationSieges } from '../../src/components/siege/SiegePublication';
 import type { IndexSieges } from '../../src/hooks/useSiegesDiscord';
@@ -281,6 +281,7 @@ const MONSTRES: Monster[] = [
   monstre(101, 'Gardien Un'), monstre(102, 'Gardien Deux'), monstre(103, 'Gardien Trois'),
   monstre(201, 'Défenseur Un'), monstre(202, 'Défenseur Deux'), monstre(203, 'Défenseur Trois'),
 ];
+const PAR_COM2US = new Map(MONSTRES.map((m) => [m.com2usId!, m]));
 
 // La vue d'ensemble, ouverte par défaut : les chiffres et les graphes.
 function verifierEnsemble(html: string, format: string) {
@@ -648,14 +649,28 @@ export function testRenduSiegeCompteRendu() {
     ok(html.includes('Bon siège dans l’ensemble') && html.includes('Belle victoire en tour 5★'), `${format} : ce qui est gardé est relu`);
     ok(html.indexOf(`data-attaque="${cleAttaque(premiere)}"`) < html.indexOf(`data-attaque="${cleAttaque(siege(true).attaques[1])}"`), `${format} : les attaques dans l’ordre où il les a jouées`);
   };
-  const Ecrire = () => <CorpsCompteRendu siege={siege(true)} joueur={MOI} maGuilde={10} guildes={new Map()} parCom2us={new Map()} edition={useComptesRendusSiege()} />;
+  const Ecrire = () => <CorpsCompteRendu siege={siege(true)} joueur={MOI} maGuilde={10} guildes={new Map()} parCom2us={PAR_COM2US} edition={useComptesRendusSiege()} onConseiller={() => {}} />;
   corps('ordinateur', () => rendre(<Ecrire />));
   corps('téléphone', () => auTelephone(() => rendre(<Ecrire />)));
 
-  // Le second temps : où publier, l'aperçu, l'issue.
-  const p = c;
-  const cr = { synthese: 'Bon siège dans l’ensemble', notes: { [cleAttaque(premiere)]: 'Belle victoire en tour 5★' } };
-  const discord = (statut: 'inactif' | 'code' | 'connecte') => ({
+  // L'équipe conseillée : sous chaque note, victoire comme défaite, le bouton ou
+  // l'équipe et ses gestes.
+  for (const [format, html] of [['ordinateur', rendre(<Ecrire />)], ['téléphone', auTelephone(() => rendre(<Ecrire />))]] as const) {
+    const conseiller = boutons(html).filter((b) => b.texte === c.conseiller);
+    ok(conseiller.length === 2 && conseiller[0].title === c.conseillerAide(1) && conseiller[1].title === c.conseillerAide(2), `${format} : « Conseiller une équipe » sous chacune des deux attaques`);
+  }
+  faussLocalStorage({ [CLE_COMPTES_RENDUS_SIEGE]: JSON.stringify({ [UN]: { [MOI]: { synthese: '', notes: {}, conseils: { [cleAttaque(premiere)]: [101, null, 103] } } } }) });
+  for (const [format, html] of [['ordinateur', rendre(<Ecrire />)], ['téléphone', auTelephone(() => rendre(<Ecrire />))]] as const) {
+    const b = boutons(html);
+    const conseil = html.slice(html.indexOf('data-conseil="true"'), html.indexOf(`data-attaque="${cleAttaque(siege(true).attaques[1])}"`));
+    ok((html.match(/data-conseil="true"/g) ?? []).length === 1 && conseil.includes('Gardien Un') && conseil.includes('Gardien Trois') && !conseil.includes('Gardien Deux'),
+      `${format} : l’équipe conseillée de la première attaque, ses deux monstres`);
+    ok(b.some((x) => x.ariaLabel === c.modifierConseil(1)) && b.some((x) => x.ariaLabel === c.retirerConseil(1)) && b.filter((x) => x.texte === c.conseiller).length === 1,
+      `${format} : la modifier, la retirer ; la seconde attaque garde son bouton`);
+  }
+
+  // Discord, simulé : son état, et ce que la fenêtre en appelle.
+  const discord = (statut: 'inactif' | 'code' | 'lecture' | 'connecte' | 'indisponible') => ({
     etat: { statut, utilisateur: null, sources: null, salons: [], luA: null, conservable: true },
     salonsEcriture: async () => ({ ok: true as const, valeur: [] }),
     publierCompteRendu: async () => ({ type: 'indisponible' as const }),
@@ -663,6 +678,52 @@ export function testRenduSiegeCompteRendu() {
     validerCode: async () => 'connecte' as const,
     annulerCode: () => {},
   });
+
+  // L'étape « Conseiller une équipe » : les offenses des recommandations contre la
+  // défense attaquée, au-dessus des trois places de l'équipe.
+  const recosConseil: Reco[] = [{
+    id: 'r1', origin: 'mine', name: 'Siège GW', author: '', note: '',
+    decks: [{ name: '', note: '', slots: [101, 102, 103].map((com2usId) => ({ com2usId, name: '', stats: {}, setOptions: [], artifacts: { element: [], archetype: [] } })),
+      counters: [{ monsters: [203, 202, 201].map((com2usId) => ({ com2usId, name: '' })), note: 'si le chef est lent', fiabilite: 4 }] }],
+  }];
+  const conseil = (equipe: Conseil, attaque = premiere, recos: Reco[] = recosConseil, statut: Parameters<typeof discord>[0] = 'connecte') =>
+    rendre(<CorpsConseil attaque={attaque} equipe={equipe} onEquipe={() => {}} recos={recos} monsters={MONSTRES} parCom2us={PAR_COM2US} discord={discord(statut)} />);
+  for (const [format, html] of [['ordinateur', conseil([null, null, null])], ['téléphone', auTelephone(() => conseil([null, null, null]))]] as const) {
+    const t = texteVisible(html);
+    const possibles = boutons(html).filter((x) => x.title === c.depuisRecosAide('Gardien Un - Gardien Deux - Gardien Trois'));
+    ok(possibles.length === 1 && possibles[0].texte.includes('Siège GW') && possibles[0].texte.includes('si le chef est lent') && possibles[0].presse === false,
+      `${format} : l’offense de la recommandation qui bat cette défense (dans un autre ordre), sa reco, sa précision`);
+    ok(html.indexOf('data-conseils-possibles') < html.indexOf('data-equipe-conseillee') && [1, 2, 3].every((n) => html.includes(`placeholder="${c.monstreN(n)}"`)),
+      `${format} : les offenses au-dessus, puis trois places à composer`);
+    ok(t.includes(c.equipeConseilleeAide), `${format} : le premier monstre est le chef`);
+  }
+  const choisie = conseil([101, 102, 103]);
+  ok(boutons(choisie).find((x) => x.title?.startsWith(c.depuisRecosAide('')))?.presse === true && (choisie.match(/data-place-conseil=/g) ?? []).length === 3,
+    'l’offense reprise : elle est marquée, et remplit les trois places');
+  const partielle = conseil([101, null, null]);
+  ok((partielle.match(/data-place-conseil=/g) ?? []).length === 1 && boutons(partielle).some((x) => x.ariaLabel === c.retirerMonstre('Gardien Un')) && partielle.includes(`placeholder="${c.monstreN(2)}"`),
+    'une place remplie (le monstre, le retirer), les autres à composer');
+  ok(texteVisible(conseil([null, null, null], siege(true).attaques[1])).includes(c.defenseInconnue), 'une défense aux monstres inconnus : composer l’équipe soi-même');
+  ok(texteVisible(conseil([null, null, null], premiere, [])).includes(c.aucuneReco), 'aucune recommandation ne vise la défense : c’est dit');
+
+  // Des recommandations ne sont parfois que sur Discord : sans connexion, c'est dit,
+  // et l'on se connecte depuis l'étape, au-dessus des offenses.
+  for (const [format, html] of [['ordinateur', conseil([null, null, null], premiere, [], 'inactif')], ['téléphone', auTelephone(() => conseil([null, null, null], premiere, [], 'inactif'))]] as const) {
+    ok(texteVisible(html).includes(c.conseilHorsConnexion) && boutons(html).some((b) => b.texte === fr.recosDiscord.connexion.bouton)
+      && html.indexOf('data-etat-discord-conseil') < html.indexOf('data-aucune-reco') && !html.includes('href="#/siege/recommandations"'),
+      `${format} : pas connecté à Discord — c’est dit, « Se connecter à Discord » dans l’étape, au-dessus des offenses`);
+  }
+  ok(conseil([null, null, null], premiere, [], 'code').includes('data-code-discord'), 'la connexion en cours (application de bureau) : le code se colle dans l’étape');
+  egal(
+    (['lecture', 'connecte', 'indisponible'] as const).map((statut) => conseil([null, null, null], premiere, [], statut).includes('data-etat-discord-conseil')),
+    [false, false, false],
+    'connecté, en lecture ou Discord injoignable : rien n’en est dit — une zone qui disparaîtrait à la fin de la lecture ferait remonter les offenses'
+  );
+  faussLocalStorage({});
+
+  // Le second temps : où publier, l'aperçu, l'issue.
+  const p = c;
+  const cr = { synthese: 'Bon siège dans l’ensemble', notes: { [cleAttaque(premiere)]: 'Belle victoire en tour 5★' } };
   const SERVEURS = [{ id: 'G1', nom: 'Ma guilde', icone: null, salons: [{ id: '1', nom: 'general' }, { id: '2', nom: 'comptes-rendus' }] }];
   const publier = (props: Partial<Parameters<typeof CorpsPublication>[0]> = {}) =>
     rendre(
@@ -688,6 +749,14 @@ export function testRenduSiegeCompteRendu() {
   ok(texteVisible(fait).includes(p.publie('comptes-rendus', 2)) && fait.includes('href="https://discord.com/channels/1/2/3"'), 'publié : où, en combien de messages, et le lien');
   ok(texteVisible(publier({ envoi: { type: 'bot-sans-droit' } })).includes(p.erreurs.botSansDroit), 'le bot sans droit : c’est dit');
   ok(publier({ cr: { ...cr, publie: { date: Date.UTC(2026, 10, 18, 9), salon: 'general', lien: 'https://discord.com/channels/1/2/3' } } }).includes('data-deja-publie'), 'déjà publié : c’est rappelé');
+  for (const [format, html] of [
+    ['ordinateur', publier({ cr: { ...cr, conseils: { [cleAttaque(premiere)]: [101, null, 103] } }, parCom2us: PAR_COM2US })],
+    ['téléphone', auTelephone(() => publier({ cr: { ...cr, conseils: { [cleAttaque(premiere)]: [101, null, 103] } }, parCom2us: PAR_COM2US }))],
+  ] as const) {
+    const apercu = html.slice(html.indexOf('data-apercu-conseil'));
+    ok((html.match(/data-apercu-conseil/g) ?? []).length === 1 && html.indexOf('Belle victoire en tour 5★') < html.indexOf('data-apercu-conseil') && apercu.includes('Gardien Un') && apercu.includes('Gardien Trois'),
+      `${format} : l’aperçu — sous la note, l’équipe conseillée`);
+  }
   faussLocalStorage({});
 }
 

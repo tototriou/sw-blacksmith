@@ -524,7 +524,7 @@ export function creerRouteur(d: Dependances) {
 
       // Le compte rendu de siège d'un membre : le bot le poste en un encadré par
       // message, comme `/speedtune` — pour chaque attaque, les icônes des deux
-      // équipes, puis la note (compteRendu.ts).
+      // équipes, la note, puis l'équipe conseillée (compteRendu.ts).
       if (route === 'POST compte-rendu') {
         const texte = await requete.text();
         if (texte.length > TAILLE_MAX_COMPTE_RENDU) return repondre(413, { erreur: 'trop-gros' });
@@ -539,7 +539,7 @@ export function creerRouteur(d: Dependances) {
         const langue = (await serveur(a.serveurId)).serveur.preferred_locale;
         // Les monstres viennent des DONNÉES du service, jamais de la page : leur nom,
         // leur portrait. Les icônes, seulement si le bot peut utiliser ses émojis ici.
-        const ids3 = [...new Set(cr.attaques.flatMap((x) => [...x.attaque, ...x.defense]).filter((x): x is number => x !== null))];
+        const ids3 = [...new Set(cr.attaques.flatMap((x) => [...x.attaque, ...x.defense, ...(x.conseil ?? [])]).filter((x): x is number => x !== null))];
         const monstres = ids3.flatMap((id) => (d.monstre?.(id) ? [d.monstre(id)!] : []));
         const icones = a.botForme.emojis && d.emojis ? await d.emojis(monstres) : new Map<number, string>();
         const icone = (id: number | null) => (id === null ? '?' : icones.get(id) ?? d.monstre?.(id)?.name ?? `#${id}`);

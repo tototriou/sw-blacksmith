@@ -6,8 +6,8 @@
 // clés écrites (`cle`, comparées par `<`), l'ordre du comparateur de l'arbre ;
 // puis bornent le travail du scellé, qui doit rester linéaire.
 import { isDeepStrictEqual } from 'node:util';
-import { ajouterObjetCandidat, CandidatsCompacts, creerColonnesCandidats, extraireBlocs, terminerEtapes, type BlocCandidats } from '../src/lib/candidatsCompacts';
-import { ClassementCompact, CorpsClassement, type InstantaneClassement } from '../src/lib/classementCompact';
+import { ajouterObjetCandidat, brasserId, CandidatsCompacts, creerColonnesCandidats, extraireBlocs, terminerEtapes, trierIndicesEtapes, type BlocCandidats } from '../src/lib/candidatsCompacts';
+import { ClassementCompact, CorpsClassement, trierNotesParBaseEtapes, type InstantaneClassement } from '../src/lib/classementCompact';
 import type { BuildCandidate } from '../src/lib/runeBuildOptim';
 import type { ResultatArtefacts } from '../src/lib/artifactQueue';
 import { computeStats } from '../src/lib/stats';
@@ -109,6 +109,125 @@ export function testMagasinDepuisBlocs() {
   egal(refus, 'Identifiant atypique', 'un identifiant non entier dans un bloc est refusé');
 }
 
+/** `n` lignes aux stats du gabarit, six identifiants distincts tirés du pool ; une part reprend les runes d'une ligne passée, dans un autre ordre. */
+function lignes(n: number, graine: number, pool: readonly number[], doublons = 0.1): BuildCandidate[] {
+  const hasard = generateur(graine), sortie: BuildCandidate[] = [];
+  for (let i = 0; i < n; i++) {
+    if (i > 0 && hasard() < doublons) {
+      const autre = sortie[Math.floor(hasard() * sortie.length)].runeIds, decalage = 1 + Math.floor(hasard() * 5);
+      sortie.push({ runeIds: autre.map((_, j) => autre[(j + decalage) % 6]), stats: GABARIT, effTotal: i });
+      continue;
+    }
+    const ids = new Set<number>();
+    while (ids.size < 6) ids.add(pool[Math.floor(hasard() * pool.length)]);
+    sortie.push({ runeIds: [...ids], stats: GABARIT, effTotal: i });
+  }
+  return sortie;
+}
+
+/**
+ * Les groupes et les rangs de clé d'un magasin contre leur définition, sans
+ * table ni tri par base : la clé écrite de chaque ligne, un groupe par clé
+ * dans l'ordre d'arrivée, le rang d'une clé dans l'ordre des chaînes.
+ */
+function contreLaDefinition(magasin: CandidatsCompacts, liste: readonly BuildCandidate[], cas: string): void {
+  const cles = liste.map((c) => [...c.runeIds].sort((a, b) => a - b).map((id) => String(id === 0 ? 0 : id)).join(','));
+  const membres = new Map<string, number[]>();
+  cles.forEach((cle, i) => { const connus = membres.get(cle); if (connus) connus.push(i); else membres.set(cle, [i]); });
+  const rangs = new Map([...membres.keys()].sort().map((cle, rang) => [cle, rang]));
+  let ecarts = 0;
+  for (let i = 0; i < liste.length; i++) {
+    const cle = cles[i];
+    if (magasin.cle(i) !== cle || magasin.groupe(i) !== membres.get(cle)![0] || magasin.rangCle(i) !== rangs.get(cle)) ecarts++;
+  }
+  for (const [cle, [chef, ...suite]] of membres) {
+    // La chaîne d'un groupe : sa première ligne, puis les suivantes de la dernière arrivée à la deuxième.
+    if (magasin.groupeDeCle(cle) !== chef || !isDeepStrictEqual([...magasin.lignesDuGroupe(chef)], [chef, ...suite.reverse()])) ecarts++;
+  }
+  egal(ecarts, 0, `${cas} : groupe, rang de clé, chaîne du groupe et recherche par clé conformes à la définition (${liste.length} lignes, ${membres.size} groupes)`);
+  egal(magasin.nombreDeGroupes, membres.size, `${cas} : ${membres.size} groupes comptés`);
+}
+
+export function testMagasinGroupesEtRangs() {
+  titre('Magasin du classeur — groupes et rangs de clé contre leur définition');
+  // Des longueurs d'écriture mêlées : l'ordre des chaînes n'est pas celui des nombres.
+  const distincts = (k: number) => 1 + k * 7919;
+  // 5 461 lignes de six identifiants neufs, puis des lignes qui en ajoutent deux, puis un : 32 768, puis 32 769 distincts.
+  const neufs = Array.from({ length: 5461 }, (_, i) => ({ runeIds: [0, 1, 2, 3, 4, 5].map((j) => distincts(6 * i + j)), stats: GABARIT, effTotal: i }));
+  const quinzeBits = [...neufs, { runeIds: [distincts(32766), distincts(32767), 1, 7920, 15839, 23758], stats: GABARIT, effTotal: 0 },
+    ...[17, 4000, 5460].map((i) => ({ runeIds: [...neufs[i].runeIds].reverse(), stats: GABARIT, effTotal: 1 }))];
+  const auDela = [...quinzeBits, { runeIds: [distincts(32768), 1, 7920, 15839, 23758, 31677], stats: GABARIT, effTotal: 2 }];
+  // Le rang d'écriture le plus haut ne tient plus sur quinze bits : deux clés que seul son identifiant sépare, en tête de clé.
+  const connus = Array.from({ length: 32_769 }, (_, k) => distincts(k));
+  const sommet = connus.reduce((a, b) => String(a) < String(b) ? b : a), grands = connus.filter((id) => id !== sommet).slice(-5);
+  auDela.push({ runeIds: [sommet, ...grands], stats: GABARIT, effTotal: 3 }, { runeIds: [7920, ...grands], stats: GABARIT, effTotal: 4 });
+  const larges = [-0, 0, 1, -1, 4294967295, 4294967296, 4294967297, 8589934592, 2 ** 40, 2 ** 40 + 1, 2 ** 52, Number.MAX_SAFE_INTEGER, -4294967296, -(2 ** 40), Number.MIN_SAFE_INTEGER];
+  // Deux identifiants de même brassage : deux clés qui ne diffèrent que par eux ont la même empreinte, donc la même
+  // case et la même étiquette. Seule la comparaison des identifiants les sépare, à chacune des six positions de la clé.
+  const hasard = generateur(92), vus = new Map<number, number>(), jumeaux: [number, number][] = [];
+  for (let k = 0; k < 2_000_000 && jumeaux.length < 3; k++) {
+    const id = 6 + Math.floor(hasard() * 16) * 2 ** 32 + Math.floor(hasard() * 2 ** 32), brassage = brasserId(id), autre = vus.get(brassage);
+    if (autre !== undefined && autre !== id) jumeaux.push([autre, id]); else vus.set(brassage, id);
+  }
+  egal(jumeaux.length, 3, 'trois paires d’identifiants de même brassage, pour des clés de même empreinte');
+  const autour = (x: number, y: number, position: number, id: number) => [
+    ...Array.from({ length: position }, (_, j) => Math.min(x, y) - 1 - j), id, ...Array.from({ length: 5 - position }, (_, j) => Math.max(x, y) + 1 + j)];
+  const uns: BuildCandidate[] = [], autres: BuildCandidate[] = [];
+  for (const [x, y] of jumeaux) for (let position = 0; position < 6; position++) {
+    uns.push({ runeIds: autour(x, y, position, x), stats: GABARIT, effTotal: position });
+    autres.push({ runeIds: autour(x, y, position, y), stats: GABARIT, effTotal: position }, { runeIds: autour(x, y, position, x).reverse(), stats: GABARIT, effTotal: position });
+  }
+  const cas: [string, BuildCandidate[]][] = [
+    ['clés de même empreinte, différentes par un seul identifiant', [...uns, ...autres]],
+    ['identifiants pièges, doublons', lignes(5000, 21, POOL_PIEGE)],
+    ['vingt-huit groupes pour 4 000 lignes', lignes(4000, 22, POOL_PIEGE.slice(0, 8), 0.5)],
+    ['zéros des deux signes, identifiants négatifs, au-delà de 32 bits', lignes(3000, 23, larges)],
+    ['32 768 identifiants distincts : les rangs tiennent encore sur quinze bits', quinzeBits],
+    ['32 769 identifiants distincts : les rangs se cherchent', auDela],
+    // Assez de lignes pour que deux clés différentes partagent case et étiquette : leurs identifiants se comparent.
+    ['300 000 lignes sur 3 000 runes', lignes(300_000, 24, Array.from({ length: 3000 }, (_, k) => 8_676_598_336 + k * 18_517_641))],
+    ['une ligne', lignes(1, 25, POOL_PIEGE)],
+    ['aucune ligne', []],
+  ];
+  for (const [nom, liste] of cas) {
+    contreLaDefinition(new CandidatsCompacts(liste), liste, `${nom}, lu candidat par candidat`);
+    const blocs = new CandidatsCompacts(liste, true), recus = blocsDe(liste, () => 1 + Math.floor(hasard() * 4096));
+    const etapes = blocs.initialiserDepuisBlocs(recus);
+    let pas = 0;
+    while (!etapes.next().done) pas++;
+    contreLaDefinition(blocs, liste, `${nom}, lu dans les blocs`);
+    ok(pas >= liste.length / 1024, `${nom} : le magasin rend la main au moins toutes les 1 024 lignes (${pas} étapes)`);
+    if (new Set(liste.flatMap((c) => c.runeIds)).size > 32_768) continue;
+    // Rangs sur quinze bits : une étape par tranche de 1 024 lignes, au groupement de chaque bloc, aux deux relevés des
+    // chefs, puis sur les chefs à la pose des chiffres, à chaque chiffre que les clés ne partagent pas toutes, et aux
+    // rangs ; enfin sur les lignes, quand un groupe en compte plusieurs, pour leur donner le rang de leur chef.
+    const tries = liste.map((c) => [...c.runeIds].sort((a, b) => a - b)), tranches = (lignes: number) => Math.ceil(lignes / 1024);
+    const chiffres = [0, 1, 2, 3, 4, 5].filter((j) => tries.some((ids) => ids[j] !== tries[0][j])).length, groupes = blocs.nombreDeGroupes;
+    egal(pas, recus.reduce((somme, bloc) => somme + tranches(bloc.longueur), 0) + (groupes < liste.length ? 3 : 2) * tranches(liste.length) + (2 + chiffres) * tranches(groupes),
+      `${nom} : une étape par tranche de 1 024 lignes à chaque parcours, ${chiffres} chiffres de clé triés`);
+  }
+
+  const magasin = new CandidatsCompacts(lignes(2000, 26, POOL_PIEGE));
+  const cle = magasin.cle(0), ids = cle.split(',');
+  ok(magasin.groupeDeCle(cle) !== undefined && magasin.groupeDeCle([...ids].reverse().join(',')) === undefined,
+    'une clé ne se retrouve que sous son écriture triée');
+  ok(magasin.groupeDeCle('3,4,5,6,7,8') === undefined && magasin.groupeDeCle(ids.slice(1).join(',')) === undefined && magasin.groupeDeCle(`${cle} `) === undefined,
+    'une clé absente, trop courte ou mal écrite ne désigne aucun groupe');
+  const seuls = new CandidatsCompacts(uns);
+  const absentes = jumeaux.flatMap(([x, y]) => [0, 1, 2, 3, 4, 5].map((position) => autour(x, y, position, y).sort((a, b) => a - b).join(',')));
+  ok(uns.every((_, i) => seuls.groupeDeCle(seuls.cle(i)) === i) && absentes.every((absente) => seuls.groupeDeCle(absente) === undefined),
+    'une clé absente de même empreinte qu’une clé présente ne désigne aucun groupe');
+
+  // Un identifiant qui n'est pas un entier sûr refuse le bloc, où qu'il soit.
+  for (const [nom, atypique] of [['non entier', 1.5], ['non fini', Infinity], ['absent', NaN], ['au-delà des entiers sûrs', 2 ** 53]] as const) {
+    const liste = lignes(3000, 27, POOL_PIEGE), bloc = blocsDe(liste, () => 3000);
+    bloc[0].ids[5][2999] = atypique;
+    let refus = '';
+    try { for (const _ of new CandidatsCompacts(liste, true).initialiserDepuisBlocs(bloc)) { /* étapes */ } } catch (e) { refus = (e as Error).message; }
+    egal(refus, 'Identifiant atypique', `un identifiant ${nom} dans un bloc est refusé`);
+  }
+}
+
 export function testArbreDUnCoup() {
   titre('Arbre de la vue — bâti d’un coup sur ses membres triés : l’ordre du comparateur');
   const liste = candidats(6000, 12, POOL_PIEGE);
@@ -135,6 +254,113 @@ export function testArbreDUnCoup() {
     terminerEtapes(index.actualiserEtapes(cache, undefined, 'vit', vit, ordreBase ? 'vit' : undefined));
     ok(isDeepStrictEqual(index.page(0, liste.length), attendu), `${nom} : une seconde construction rend le même ordre`);
   }
+}
+
+export function testDepartageParPlage() {
+  titre('Arbre de la vue — notes égales départagées plage par plage : par clé, puis rang de base');
+  // Une plage de chaque sorte : une ligne ; l'insertion (2 et 24 lignes) ; le tri de la plage (25, 3 000 et 32 768
+  // lignes, la plus longue qu'il prend) ; au-delà, le comptage (32 769 et 40 000 lignes), en tête, au milieu et en fin.
+  const longueurs = [40_000, 1, 2, 24, 25, 3000, 32_768, 32_769, 1, 7, 32_769];
+  const hasard = generateur(31), n = longueurs.reduce((a, b) => a + b, 0);
+  // Deux lignes de plus, seules de leur clé et de leur note, en fin d'ordre : la vérifiée et l'écartée.
+  const plage = Uint32Array.from([...longueurs.flatMap((longueur, p) => Array.from({ length: longueur }, () => p)), longueurs.length, longueurs.length + 1]);
+  for (let i = n - 1; i > 0; i--) { const j = Math.floor(hasard() * (i + 1)), x = plage[i]; plage[i] = plage[j]; plage[j] = x; }
+  // La note d'une ligne : sa VIT, décroissante d'une plage à la suivante.
+  const stats = Array.from({ length: longueurs.length + 2 }, (_, p) => GABARIT.map((s) => s.key === 'spd' ? { ...s, total: s.base + longueurs.length - p, bonus: longueurs.length - p } : s));
+  // Des clés partagées dans chaque plage, les plus courtes comprises (sept clés pour 24 lignes) : le rang de base y départage.
+  const pool = [...POOL_PIEGE, ...Array.from({ length: 12 }, (_, k) => 20_000 + 37 * k)];
+  const tirer = (parmi: readonly number[]) => { const ids = new Set<number>(); while (ids.size < 6) ids.add(parmi[Math.floor(hasard() * parmi.length)]); return [...ids]; };
+  const liste: BuildCandidate[] = Array.from(plage, (p, i) => ({ runeIds: i >= n ? [1, 2, 3, 4, 5, 6].map((j) => 5000 + 10 * i + j) : tirer(longueurs[p] <= 25 ? pool.slice(0, 7) : pool), stats: stats[p], effTotal: i }));
+  const vit = (c: BuildCandidate) => c.stats.find((s) => s.key === 'spd')!.total;
+  // L'ordre de base : les notes décroissantes ; à note égale, un ordre qui n'est pas celui des lignes.
+  const alea = Float64Array.from(liste, hasard);
+  const ordreBase = Uint32Array.from(liste.map((_, i) => i).sort((a, b) => plage[a] - plage[b] || alea[a] - alea[b])), rangBase = new Uint32Array(liste.length);
+  ordreBase.forEach((i, rang) => { rangBase[i] = rang; });
+  const index = new ClassementCompact(liste, ordreBase), magasin = index.magasin;
+  const parDefinition = (a: number, b: number) => plage[a] - plage[b] || magasin.rangCle(a) - magasin.rangCle(b) || rangBase[a] - rangBase[b];
+  const clesDe = longueurs.map(() => new Set<number>());
+  for (let i = 0; i < n; i++) clesDe[plage[i]].add(magasin.rangCle(i));
+  ok(longueurs.every((longueur, p) => longueur < 24 || clesDe[p].size < longueur), 'dès 24 lignes, chaque plage a des lignes de même clé');
+  // Un build vérifié conforme, un autre écarté : la page se lit dans l'arbre, et la vérifiée fusionne avec les autres.
+  const resultat = (c: BuildCandidate, conforme: boolean): ResultatArtefacts => ({ paire: null, artefacts: [], stats: c.stats, meilleurSansVerrous: null, conforme });
+  const cache = new Map([[magasin.cle(n), resultat(liste[n], true)], [magasin.cle(n + 1), resultat(liste[n + 1], false)]]);
+  index.definirNotesDeBase('vit', Float64Array.from(liste, vit), true);
+  terminerEtapes(index.actualiserEtapes(cache, undefined, 'vit', vit, 'vit'));
+  const attendu = Array.from(ordreBase).filter((i) => i !== n + 1).sort(parDefinition);
+  ok(isDeepStrictEqual(index.page(0, liste.length), attendu), `l’arbre range ${n + 1} lignes par note, clé, puis rang de base, plages longues comprises`);
+
+  // Le départage seul, sur des suites de l'ordre de base : son résultat, et une étape toutes les 4 096 lignes.
+  const interne = index as unknown as { departagerParCleEtapes(lignes: Uint32Array): Generator<void, Uint32Array> };
+  const suites: [string, (p: number) => boolean][] = [
+    ['toutes les plages', (p) => p < longueurs.length], ['sans plage longue', (p) => longueurs[p] <= 32_768], ['les plages longues seules', (p) => longueurs[p] > 32_768],
+    ['une plage longue entre deux courtes', (p) => p >= 6 && p <= 8], ['une ligne', (p) => p === 1], ['aucune ligne', () => false],
+  ];
+  for (const [nom, garde] of suites) {
+    const suite = ordreBase.filter((i) => garde(plage[i])), etapes = interne.departagerParCleEtapes(suite);
+    let pas = 0, etape = etapes.next();
+    for (; !etape.done; etape = etapes.next()) pas++;
+    ok(isDeepStrictEqual(Array.from(etape.value), Array.from(suite).sort(parDefinition)), `${nom} : chaque plage rangée par clé, puis rang de base (${suite.length} lignes)`);
+    // Une étape dès que 4 096 lignes sont passées depuis la précédente ; les plages longues, réunies, en cinq parcours.
+    let attendues = 0, lues = 0, longues = 0;
+    longueurs.forEach((longueur, p) => {
+      if (!garde(p)) return;
+      if (longueur > 32_768) longues += longueur;
+      lues += longueur;
+      if (lues >= 4096) { lues = 0; attendues++; }
+    });
+    egal(pas, attendues + 5 * Math.ceil(longues / 4096), `${nom} : le départage rend la main toutes les 4 096 lignes`);
+  }
+}
+
+/** La référence : le tri par fusion stable sous `notes[b] - notes[a]`, celui que le tri par base remplace. */
+function ordreParFusion(notes: Float64Array): Uint32Array {
+  return terminerEtapes(trierIndicesEtapes(Uint32Array.from(notes, (_, i) => i), (a, b) => notes[b] - notes[a]));
+}
+
+export function testTriDesNotesParBase() {
+  titre('Ordre de base — notes rangées par base : l’ordre du tri par fusion stable, sans comparaison');
+  const hasard = generateur(31), mots = new DataView(new ArrayBuffer(8));
+  // Un flottant fini quelconque : 64 bits au hasard, des deux signes, dénormalisés compris.
+  const fini = (): number => {
+    for (;;) {
+      mots.setUint32(0, Math.floor(hasard() * 4294967296)); mots.setUint32(4, Math.floor(hasard() * 4294967296));
+      const x = mots.getFloat64(0);
+      if (Number.isFinite(x)) return x;
+    }
+  };
+  const tirees = (n: number, tirer: (i: number) => number) => Float64Array.from({ length: n }, (_, i) => tirer(i));
+  const peu = [0, -0, 1, -1, 5e-324, -5e-324, 2.5, 2.5000000000000004, 1e300, -1e300, Number.MAX_VALUE, -Number.MAX_VALUE, Number.MIN_VALUE, 123456.75];
+  const decale = new Float64Array(new ArrayBuffer(8 * 7005), 8 * 5, 7000);
+  decale.forEach((_, i) => { decale[i] = Math.floor(hasard() * 50) / 7; });
+  const cas: [string, Float64Array][] = [
+    ['64 bits au hasard, des deux signes', tirees(20_000, fini)],
+    ['quatorze valeurs répétées, zéros des deux signes, extrêmes', tirees(30_000, () => peu[Math.floor(hasard() * peu.length)])],
+    ['zéros des deux signes seulement', tirees(5000, () => hasard() < 0.5 ? 0 : -0)],
+    ['une seule note', tirees(9000, () => 87.25)],
+    ['notes voisines, qui ne diffèrent que par leurs bits bas', tirees(12_000, () => 1000 + Math.floor(hasard() * 4000) * 2.3e-13)],
+    ['VIT entières, qui ne diffèrent que par leurs bits hauts', tirees(12_000, () => 100 + Math.floor(hasard() * 220))],
+    ['notes d’une même unité, dont le mot haut ne varie que par son chiffre bas', tirees(12_000, () => 1000 + hasard())],
+    ['notes négatives et positives autour de zéro', tirees(10_000, () => (hasard() - 0.5) * 1e-300)],
+    ['une vue décalée dans son tampon', decale],
+    ...[0, 1, 2, 3, 4095, 4096, 4097].map((n): [string, Float64Array] => [`${n} ligne(s)`, tirees(n, () => Math.floor(hasard() * 9) - 4)]),
+  ];
+  for (const [nom, notes] of cas) {
+    const etapes = trierNotesParBaseEtapes(notes);
+    let pas = 0, etape = etapes.next();
+    while (!etape.done) { pas++; etape = etapes.next(); }
+    ok(isDeepStrictEqual(etape.value, ordreParFusion(notes)), `${nom} : même ordre que le tri par fusion stable (${notes.length} notes)`);
+    // Des notes toutes positives : un chiffre de la clé varie quand ces bits de la note varient.
+    if (notes.length < 9000 || !notes.every((x) => x > 0)) continue;
+    const variables = [[4, 0, 11], [4, 11, 11], [4, 22, 10], [0, 0, 11], [0, 11, 11], [0, 22, 10]].filter(([mot, decalage, bits]) => {
+      const chiffre = (x: number) => { mots.setFloat64(0, x); return (mots.getUint32(mot) >>> decalage) & (2 ** bits - 1); };
+      return notes.some((x) => chiffre(x) !== chiffre(notes[0]));
+    }).length;
+    egal(pas, (1 + variables) * Math.ceil(notes.length / 4096),
+      `${nom} : une passe par chiffre qui varie (${variables}), et le tri rend la main toutes les 4096 lignes de chacune`);
+  }
+  const copie = cas[1][1].slice();
+  terminerEtapes(trierNotesParBaseEtapes(copie));
+  ok(copie.every((x, i) => Object.is(x, cas[1][1][i])), 'les notes ne sont pas modifiées, le signe de leurs zéros non plus');
 }
 
 /**

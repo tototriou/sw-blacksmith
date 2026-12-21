@@ -17,8 +17,8 @@ export const testRenduOptimizerRechercheDejaMembre = () => verifier('deja-membre
 export const testRenduTelephoneOptimizerRechercheDejaMembre = () => verifier('deja-membre', true);
 export const testRenduOptimizerRechercheExemplaireSuivant = () => verifier('exemplaire-suivant');
 export const testRenduTelephoneOptimizerRechercheExemplaireSuivant = () => verifier('exemplaire-suivant', true);
-export const testRenduExemplaireLigneIndisponibleClavierSouris = () => verifier('exemplaire-suivant');
-export const testRenduTelephoneExemplaireLigneIndisponibleClavierSouris = () => verifier('exemplaire-suivant', true);
+export const testRenduExemplaireNonPossedeEnPlusClavierSouris = () => verifier('exemplaire-suivant');
+export const testRenduTelephoneExemplaireNonPossedeEnPlusClavierSouris = () => verifier('exemplaire-suivant', true);
 export const testRenduOptimizerRechercheSourceRta = () => verifier('source-rta');
 export const testRenduTelephoneOptimizerRechercheSourceRta = () => verifier('source-rta', true);
 export const testRenduOptimizerRechercheSourceSiege = () => verifier('source-siege');

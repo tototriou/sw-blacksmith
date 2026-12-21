@@ -320,6 +320,7 @@ export const en: Dictionnaire = {
     },
     vitrine: {
       application: 'Windows and Linux app',
+      applicationAndroid: 'Android app',
       sansExport: 'No export yet? Generate it by launching the game once with',
       swExporter: 'SW Exporter ↗',
       outilsTitre: 'What the tool',
@@ -398,6 +399,7 @@ export const en: Dictionnaire = {
     },
     application: {
       titre: 'Desktop app',
+      titreAndroid: 'Android app',
     },
     pretTitre: 'Ready to prepare your teams?',
     pretTexte: 'Import your SWEX file and find your box, your runes, your RTA prep and your siege teams in a few seconds.',
@@ -975,6 +977,25 @@ export const en: Dictionnaire = {
       noteIndice: 'What worked, what was missing…',
       noteDe: (n: number) => `Note for attack ${n}`,
       aucuneAttaque: 'No attack from this member recorded in this siege.',
+      conseiller: 'Suggest a team',
+      conseillerAide: (n: number) => `Suggest a team for attack ${n}`,
+      conseil: 'Suggested team',
+      modifierConseil: (n: number) => `Change the suggested team for attack ${n}`,
+      retirerConseil: (n: number) => `Remove the suggested team for attack ${n}`,
+      titreConseil: (n: number) => `Suggest a team · Attack ${n}`,
+      equipeConseillee: 'Suggested team',
+      equipeConseilleeAide: 'The first monster is the leader. Use an offense above, or build the team here.',
+      monstreN: (n: number) => `Monster ${n}`,
+      retirerMonstre: (nom: string) => `Remove ${nom}`,
+      depuisRecos: 'Against this defense, from your recommendations',
+      depuisRecosAide: (equipe: string) => `Use ${equipe}`,
+      aucuneReco: 'None of your recommendations targets this defense: build the team below.',
+      defenseInconnue: 'The monsters of this defense were not seen in game: build the team below.',
+      recoSansNom: 'Unnamed recommendation',
+      valider: 'Confirm',
+      validerAide: 'Keep this team as the suggestion for this attack',
+      validerVide: 'Pick at least one monster',
+      conseilHorsConnexion: 'Recommendations shared in your Discord channels are only offered once you are signed in with Discord.',
       fermer: 'Close',
       suivant: 'Publish…',
       suivantAide: 'Choose where to publish this report on Discord',
@@ -992,7 +1013,7 @@ export const en: Dictionnaire = {
       serveur: 'Server',
       salon: 'Channel',
       apercu: 'Preview',
-      apercuAide: 'The bot posts a box, like /speedtune: for each attack, its result, the icons of both teams, then your note; in several messages if it is long.',
+      apercuAide: 'The bot posts a box, like /speedtune: for each attack, its result, the icons of both teams, then your note and the suggested team; in several messages if it is long.',
       enTete: (joueur: string) => `Siege report · ${joueur}`,
       publiePar: 'Posted by you',
       attaqueN: (n: number, victoire: boolean | null) => `Attack ${n}${victoire === true ? ' · Win' : victoire === false ? ' · Loss' : ''}`,
@@ -3476,8 +3497,8 @@ export const en: Dictionnaire = {
     },
     sourceEquipe: (source: string, n: number) => `${source} · team ${n}`,
     dejaDansLaListe: {
-      tousLesExemplaires: (n: number, nom: string) => `All ${n} ${nom} of your Box are in the list`,
-      unExemplaire: (nom: string) => `${nom} is already in the list`,
+      tousLesExemplaires: (n: number, nom: string) => `All ${n} ${nom} of your Box are in the list · add a not-owned copy`,
+      unExemplaire: (nom: string) => `${nom} is already in the list · add a not-owned copy`,
     },
     recherche: {
       placeholder: 'Search for a monster…',
@@ -4132,8 +4153,8 @@ export const en: Dictionnaire = {
       troncature: {
         memoire: (gardes: string, trouves: string) =>
           `Stopped: memory — ${gardes} builds kept out of ${trouves} found. Narrow your criteria for a complete result.`,
-        depasse: (gardes: string, trouves: string) =>
-          `Cap exceeded: the ${gardes} best builds for the objective, kept out of ${trouves} found. Another sort or a bound only sees these.`,
+        depasse: (gardes: string) =>
+          `Cap exceeded: only the ${gardes} best builds for the objective are kept. Another sort or a bound only sees these.`,
         arretee: (n: string) => `Search stopped after examining ${n} combinations — here is the best found so far.`,
         interrompue: (n: string) => `Search interrupted after examining ${n} combinations — narrow your criteria for an exhaustive result.`,
       },

@@ -287,6 +287,10 @@ function pont(): PontBureau | null {
 
 export const estBureau = (): boolean => pont() !== null;
 
+// Dans une application, de bureau ou Android, et non sur le site : ce qui mène
+// à la page « Télécharger » n'y a pas de sens, on a déjà l'app.
+export const estApplication = (): boolean => estBureau() || estMobile();
+
 // Le nombre de cœurs PHYSIQUES de la machine, que seule l'application de
 // bureau sait lire (bureau/coeurs.ts) : le Worker de recherche en dérive son
 // nombre de Workers d'appariement (`nombreDeTravailleurs`). `null` sur le

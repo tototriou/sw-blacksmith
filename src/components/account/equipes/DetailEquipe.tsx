@@ -107,11 +107,16 @@ export default function DetailEquipe({ equipe, brouillon = false, onChanger, mon
     <div className="grid grid-cols-1 gap-4">
       {/* Le nom de l'équipe n'est écrit que dans son champ. Bureau : retour,
           nom, note et menu sur une ligne. Téléphone : retour et menu, puis
-          les deux champs dessous. */}
+          les deux champs dessous.
+          ⚠️ Les quatre champs côte à côte à partir de `xl` seulement : de
+          1 024 à 1 279 px (un iPad en paysage, une petite fenêtre), le
+          rangement (14rem) et le groupe (11rem) laissaient une quarantaine de
+          pixels au nom et à la note, coupés à trois lettres. Ils y passent
+          sur deux rangées de deux, toujours à côté du retour et du menu. */}
       <div className="flex flex-wrap items-end gap-3">
         {retour}
         <div className="ml-auto lg:order-last lg:ml-0">{menu}</div>
-        <div className={`grid basis-full grid-cols-1 gap-3 sm:grid-cols-2 lg:min-w-0 lg:flex-1 lg:basis-0 ${prepa ? '' : 'lg:grid-cols-[minmax(0,1fr)_minmax(0,14rem)_minmax(0,11rem)_minmax(0,1fr)]'}`}>
+        <div className={`grid basis-full grid-cols-1 gap-3 sm:grid-cols-2 lg:min-w-0 lg:flex-1 lg:basis-0 ${prepa ? '' : 'xl:grid-cols-[minmax(0,1fr)_minmax(0,14rem)_minmax(0,11rem)_minmax(0,1fr)]'}`}>
           <ChampTexte libelle={d.nom} valeur={equipe.nom} onValider={(nom) => onChanger((e, n) => modifierTextes(e, { nom }, n))} />
           {!prepa && <>
           <label className="flex min-w-0 flex-col gap-1 text-xs text-ink-dim">

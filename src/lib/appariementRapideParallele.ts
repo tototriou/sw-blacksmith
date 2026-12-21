@@ -27,6 +27,7 @@
 import { BuildCandidate, NearMiss, PreparedSearch, SearchParams, SearchResult } from './runeBuildOptim';
 import { ColonnesCandidats, LIGNES_PAR_BLOC, SortieCandidats, creerColonnesCandidats, fusionnerCandidats } from './candidatsCompacts';
 import { Compartiment } from './demiBuildsTypes';
+import type { SeuilDeNote } from './seuilDeNote';
 import {
   AvancementMorceau,
   CompteursNoyau,
@@ -59,6 +60,12 @@ export interface PoigneeTravailleur<C = BuildCandidate[]> {
   surErreur(rappel: (erreur: unknown) => void): void;
   /** L'arrêt manuel : le morceau en cours rend ce qu'il a trouvé, les suivants rien (`servirAppariement`). */
   arreter(): void;
+  /**
+   * Au-delà du plafond : le seuil de la sélection des meilleurs vient de
+   * monter (seuilDeNote.ts). Absent (Workers simulés des tests), le Worker
+   * ne saute rien sous le seuil : même résultat, sans le gain.
+   */
+  relever?(seuil: number): void;
   terminer(): void;
 }
 
@@ -260,6 +267,15 @@ export interface OptionsParallele<C extends SortieCandidats = BuildCandidate[]> 
    * dépasser les paires traitées du résultat. Rien ne se décide dessus.
    */
   surProgression?: (traitees: number, candidats: C, avancement: number) => void | Promise<void>;
+  /**
+   * Au-delà du plafond (`params.auDelaDuPlafond`) : le seuil de la sélection
+   * des meilleurs, que le consommateur du flux monte à mesure qu'il reçoit.
+   * Chaque montée part à tous les Workers, qui sautent les paires dont la
+   * note ne peut pas le dépasser (seuilDeNote.ts). Sans effet sur les builds
+   * gardés ; les comptes de paires visitées et de builds trouvés, eux, ne
+   * portent plus que sur ce qui n'a pas été sauté.
+   */
+  seuil?: SeuilDeNote;
 }
 
 /**
@@ -548,6 +564,15 @@ export async function apparierRapideEnParallele(o: OptionsParallele<ColonnesCand
         receptionsANotifier++;
         programmerFusion();
       });
+    }
+    // Le seuil de la sélection : chaque montée part à tous les Workers, et un
+    // seuil déjà connu au lancement aussi.
+    if (o.seuil && o.params.auDelaDuPlafond) {
+      const relever = (valeur: number) => {
+        if (!termine) for (const p of poignees) p.relever?.(valeur);
+      };
+      o.seuil.ecouter(relever);
+      if (o.seuil.valeur > -Infinity) relever(o.seuil.valeur);
     }
     for (let k = 0; k < EN_VOL_PAR_TRAVAILLEUR; k++) for (let w = 0; w < nbTravailleurs; w++) distribuer(w);
     // Rien de parti (filet de temps déjà dépassé) : aucun message ne viendra

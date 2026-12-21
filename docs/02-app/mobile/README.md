@@ -65,9 +65,9 @@ changent pas. Ce qui en dépend :
 | Symboles de la barre d'état, réglés par le navigateur | accordés au thème de l'app (voir « L'habillage ») |
 
 Tout le reste se comporte comme le site au téléphone : l'import d'un export
-par le sélecteur de fichiers, « Garder mes données », la page
-« Télécharger », l'arène dimensionnelle et la sauvegarde de session
-réservées au bureau. Un lien externe (GitHub, Discord, SWARFARM) s'ouvre
+par le sélecteur de fichiers, « Garder mes données », l'arène dimensionnelle et
+la sauvegarde de session réservées au bureau. Seule la page « Télécharger »
+manque, comme dans l'app de bureau : on a déjà l'app (`estApplication()`). Un lien externe (GitHub, Discord, SWARFARM) s'ouvre
 dans le navigateur du téléphone.
 
 Le site et l'application ne partagent pas leurs données (deux origines) : le

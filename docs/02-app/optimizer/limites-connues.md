@@ -73,18 +73,24 @@ ici.
   tous les builds trouvés sont gardés, jamais un top K. Au-delà, la
   recherche continue jusqu'à son terme et ne garde que les meilleurs selon
   l'objectif lancé, autant que le plafond ; l'écran dit « Plafond dépassé :
-  les N meilleurs builds selon l'objectif, gardés sur M trouvés ». Un autre
+  seuls les N meilleurs builds selon l'objectif sont gardés ». Un autre
   tri, une borne posée après coup ou « Vérifier toutes les combinaisons
   trouvées » ne voient que ceux-là, et une recherche qui dépasse le plafond
   dure jusqu'à l'épuisement, le filet de temps ou « Arrêter » :
-  [ADR](../../04-decisions/adr/plafond-de-builds.md).
+  [ADR](../../04-decisions/adr/plafond-de-builds.md). La recherche saute
+  les builds qui ne peuvent pas entrer dans ces N meilleurs et atteint son
+  terme bien plus vite, quel que soit l'objectif. Seule exception : en
+  Dégâts réels, un sort dont les dégâts peuvent baisser quand une stat monte
+  (Ceres, Last Shot) les construit tous
+  ([feat-interruption.md § Plafond dépassé](feat-interruption.md#plafond-dépassé)).
 - **La mémoire peut arrêter une recherche avant le plafond.** Au million,
   les résultats occupent environ 281 Mio (443 Mio avec « Vérifier toutes
   les combinaisons trouvées »), plus 114 Mio le temps de construire le
   classement à la fin de la recherche. Si l'appareil refuse une de ces
   allocations, le classement garde ce qu'il avait déjà classé (au plus
   l'aperçu des 3 000 premiers trouvés, quand le refus tombe pendant la
-  recherche ou à sa fin), cesse de vérifier en fond, arrête la
+  recherche ou à sa fin ; les 3 000 meilleurs builds, à la fin d'une
+  recherche qui en garde au moins 500 000), cesse de vérifier en fond, arrête la
   recherche si elle collecte encore, et l'écran dit « Arrêt : mémoire — N
   builds gardés sur M trouvés ». Rien n'est retenté ; une nouvelle
   recherche repart entière. Ce refus n'est reconnu à coup sûr que sous

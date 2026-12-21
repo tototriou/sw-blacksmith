@@ -31,6 +31,7 @@ import { verificationsFenetreImport } from './fenetre-import.test';
 import { testRenduFenetreImportSources, testRenduTelephoneFenetreImportSources } from './rendu/fenetre-import-navigateur.test';
 import { testRenduGraphesZoom, testRenduTelephoneGraphesZoom } from './rendu/graphes-zoom.test';
 import { testZoomGrapheFenetres, testZoomGrapheGraduations } from './zoom-graphe.test';
+import { testZoomDoubleToucher } from './rendu/zoom-double-toucher.test';
 import { verificationsRenduEquipes } from './rendu/equipes.test';
 import { testOptimizerImportNavigation } from './optimizer-import-navigation.test';
 import { testOptimizerColonnes, testOptimizerColonnesOnglet, testOptimizerColonnesGuidages, testOptimizerColonnesAttenteResultats, testOptimizerColonnesCoffreSets, testOptimizerColonnesTableau } from './optimizer-colonnes.test';
@@ -79,7 +80,7 @@ import { testRenduOptimizerDialogueLeaderSkill, testRenduTelephoneOptimizerDialo
   testRenduOptimizerDialogueDefilement, testRenduTelephoneOptimizerDialogueDefilement,
   testRenduOptimizerDialogueHauteur400, testRenduOptimizerDialogueHauteur600,
   testRenduOptimizerDialogueReferencesLeader, testRenduTelephoneOptimizerDialogueReferencesLeader,
-  testRenduOptimizerDialogueMesEquipes, testRenduTelephoneOptimizerDialogueMesEquipes,
+  testRenduOptimizerDialogueMesEquipes, testRenduTelephoneOptimizerDialogueMesEquipes, testRenduOptimizerDialogueEchapPris,
   testRenduOptimizerDialogueChangementFormat } from './rendu/optimizer-dialogue.test';
 import {
   testMemoireOptimizerJson, testMemoireOptimizerCopie, testMemoireOptimizerLecteurListes,
@@ -93,7 +94,7 @@ import {
 import { testMemoireOptimizerRejetsConserves, testMemoireOptimizerTextesCriteresStricts } from './optimizer-member-rejections.test';
 import { testOptimizerRattachementReferenceConservee } from './optimizer-rattachement-attribution.test';
 import { testOptimizerRattachementIdentites, verificationsOptimizerRattachementOrdres, testOptimizerRattachementDepartageEtPrises,
-  testOptimizerRattachementCopiesSansExemplaire, testOptimizerRattachementPermutationEtProprietaire,
+  testOptimizerRattachementCopiesSansExemplaire, testOptimizerRattachementNonPossedeVersExemplaireReel, testOptimizerRattachementPermutationEtProprietaire,
   testOptimizerRattachementRuneVendue, testOptimizerRattachementDefensesComplet, testOptimizerRattachementBranchement, testOptimizerRattachementSpeedTune } from './optimizer-rattachement.test';
 import testMeules, { testGemmeMemeStat, testRegemmeDifferent, testPlanFaisable, testGemmesMemeGain, testReserveDesGrades, testGainAvecReserve, testPalier, testRegistre, testSansDowngrade } from './meules.test';
 import { testCourbesRunesParRang, testCourbesRunesRuneARune, testCourbesRunesSansGemmeSimulee } from './rune-courbes.test';
@@ -121,6 +122,10 @@ import { testClassementCessionOrdre, testClassementCessionSansAffamement, testCl
 import { testPlafondCompactMillion, testRelancesCompactLiberation, testCacheRelanceBorne, testArretMemoireClassement,
   testArretMemoireBranchement, testArretMemoireCredits, testArretMemoireCollecte } from './plafond-million.test';
 import { testSelectionMeilleursDifferentiel, testSelectionMeilleursClasseur, testSelectionMeilleursCli } from './selection-meilleurs.test';
+import { testTeteAuScelle, testTeteDeLaSelection } from './tete-au-scelle.test';
+import { testSeuilDeNoteNoyau, testSeuilDeNotePvEffectifs, testSeuilDeNoteRecherche, testSeuilDeNoteFils } from './seuil-de-note.test';
+import { testTableDeMajorants, testSeuilDeNoteDegatsReels, testSeuilDeNoteDegatsReelsRecherche, testSeuilDeNoteDegatsReelsFils } from './seuil-de-note-degats-reels.test';
+import { testTranchesDeNoteDecoupe, testTranchesDeNoteRecherche, testTranchesDeNoteFils } from './tranches-de-note.test';
 import { testRetraitAdaptationMigrations } from './retrait-adaptation.test';
 import { testTriSansNouvelleResolution, testToutVerifierPhotographie, testPlacesEnAttenteToujoursTravaillees } from './classement-non-relance.test';
 import { testObjectifVitesseMigration } from './objectif-vitesse.test';
@@ -269,7 +274,7 @@ import { testClassementCreditsRelance, testClassementCadenceDifferee, testClasse
 import { testClassementAuFilDifferentiel, testClassementAuFilTravail } from './classement-au-fil.test';
 import { testProfondeurExhaustiveHook, testProfondeurExhaustiveRecette, testProfondeurExhaustiveRegle } from './profondeur-exhaustive.test';
 import { testRechercheSansHeuristiquePreFiltrage, testRechercheSansHeuristiqueRegle, testRechercheSansHeuristiqueRetention } from './recherche-sans-heuristique.test';
-import { testArbreDUnCoup, testMagasinDepuisBlocs, testScelleLineaire } from './classement-scelle.test';
+import { testArbreDUnCoup, testDepartageParPlage, testMagasinDepuisBlocs, testMagasinGroupesEtRangs, testScelleLineaire, testTriDesNotesParBase } from './classement-scelle.test';
 import { testClassementNotesDeBaseGardees, testClassementNotesAuRepos } from './classement-notes-de-base.test';
 import { testClassementTempsMortApresLaFile } from './classement-temps-mort.test';
 import { testClassementApercuDifferentiel, testClassementApercuNonFinis, testClassementApercuSecondGeste, testClassementApercuPagePrioritaire,
@@ -297,7 +302,7 @@ import { testRenduOptimizerEquipeImpossibleZeroLibre, testRenduTelephoneOptimize
 import { testRenduOptimizerRechercheBoxResolu, testRenduTelephoneOptimizerRechercheBoxResolu,
   testRenduOptimizerRechercheDejaMembre, testRenduTelephoneOptimizerRechercheDejaMembre,
   testRenduOptimizerRechercheExemplaireSuivant, testRenduTelephoneOptimizerRechercheExemplaireSuivant,
-  testRenduExemplaireLigneIndisponibleClavierSouris, testRenduTelephoneExemplaireLigneIndisponibleClavierSouris } from './rendu/optimizer-recherche.test';
+  testRenduExemplaireNonPossedeEnPlusClavierSouris, testRenduTelephoneExemplaireNonPossedeEnPlusClavierSouris } from './rendu/optimizer-recherche.test';
 import { testRenduOptimizerRechercheSourceRta, testRenduTelephoneOptimizerRechercheSourceRta,
   testRenduOptimizerRechercheSourceSiege, testRenduTelephoneOptimizerRechercheSourceSiege,
   testRenduOptimizerRechercheDesambiguise, testRenduTelephoneOptimizerRechercheDesambiguise,
@@ -500,7 +505,7 @@ import { testRenduOptimizerGabaritsComposants, testRenduOptimizerGabaritsVue, te
 import { testRenduOptimizerGabaritsColonnes, testRenduOptimizerGabaritsDroite, testRenduOptimizerPageBureauDroite } from './rendu/optimizer-gabarits-droite.test';
 import { testRenduSpeedTuneEncart } from './rendu/speed-tune-encart.test';
 import { testRenduOptimizerGabaritsGestes, testRenduOptimizerGabaritsLargeurs } from './rendu/optimizer-gabarits-navigateur.test';
-import { testRenduOptimizerCarteResultatBureau, testRenduOptimizerCarteResultatTelephone, testRenduOptimizerCarteEpingle } from './rendu/optimizer-carte-resultat-navigateur.test';
+import { testRenduOptimizerCarteResultatBureau, testRenduOptimizerCarteResultatTelephone, testRenduOptimizerCarteResultatTablette, testRenduOptimizerCarteEpingle } from './rendu/optimizer-carte-resultat-navigateur.test';
 import { testRenduOptimizerComparerValidationBureau, testRenduOptimizerComparerValidationTelephone,
   testRenduOptimizerComparerValidationReliqueBureau, testRenduOptimizerComparerValidationReliqueTelephone } from './rendu/optimizer-comparer-validation.test';
 import { testRenduOptimizerNonRelanceBureau, testRenduOptimizerNonRelanceTelephone, testRenduOptimizerPageInterrompueBureau, testRenduOptimizerPageInterrompueTelephone } from './rendu/optimizer-non-relance.test';
@@ -585,8 +590,8 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testRenduOptimizerRechercheDejaMembre', testRenduOptimizerRechercheDejaMembre],
   ['testRenduTelephoneOptimizerRechercheDejaMembre', testRenduTelephoneOptimizerRechercheDejaMembre],
   ['testRenduOptimizerRechercheExemplaireSuivant', testRenduOptimizerRechercheExemplaireSuivant],
-  ['testRenduExemplaireLigneIndisponibleClavierSouris', testRenduExemplaireLigneIndisponibleClavierSouris],
-  ['testRenduTelephoneExemplaireLigneIndisponibleClavierSouris', testRenduTelephoneExemplaireLigneIndisponibleClavierSouris],
+  ['testRenduExemplaireNonPossedeEnPlusClavierSouris', testRenduExemplaireNonPossedeEnPlusClavierSouris],
+  ['testRenduTelephoneExemplaireNonPossedeEnPlusClavierSouris', testRenduTelephoneExemplaireNonPossedeEnPlusClavierSouris],
   ['testRenduExemplaireBuildOrigineEquipementOptimise', testRenduExemplaireBuildOrigineEquipementOptimise],
   ['testRenduTelephoneExemplaireBuildOrigineEquipementOptimise', testRenduTelephoneExemplaireBuildOrigineEquipementOptimise],
   ['testRenduExemplaireComparerFicheBuildOrigine', testRenduExemplaireComparerFicheBuildOrigine],
@@ -786,6 +791,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testRenduOptimizerGabaritsLargeurs', testRenduOptimizerGabaritsLargeurs],
   ['testRenduOptimizerCarteResultatBureau', testRenduOptimizerCarteResultatBureau],
   ['testRenduOptimizerCarteResultatTelephone', testRenduOptimizerCarteResultatTelephone],
+  ['testRenduOptimizerCarteResultatTablette', testRenduOptimizerCarteResultatTablette],
   ['testRenduOptimizerCarteEpingle', testRenduOptimizerCarteEpingle],
   ['testRenduOptimizerComparerValidationBureau', testRenduOptimizerComparerValidationBureau],
   ['testRenduOptimizerNonRelanceBureau', testRenduOptimizerNonRelanceBureau],
@@ -1266,8 +1272,11 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testRechercheSansHeuristiqueRetention', testRechercheSansHeuristiqueRetention],
   ['testRechercheSansHeuristiquePreFiltrage', testRechercheSansHeuristiquePreFiltrage],
   ['testMagasinDepuisBlocs', testMagasinDepuisBlocs],
+  ['testMagasinGroupesEtRangs', testMagasinGroupesEtRangs],
   ['testArbreDUnCoup', testArbreDUnCoup],
+  ['testDepartageParPlage', testDepartageParPlage],
   ['testScelleLineaire', testScelleLineaire],
+  ['testTriDesNotesParBase', testTriDesNotesParBase],
   ['testClassementNotesDeBaseGardees', testClassementNotesDeBaseGardees],
   ['testClassementNotesAuRepos', testClassementNotesAuRepos],
   ['testClassementTempsMortApresLaFile', testClassementTempsMortApresLaFile],
@@ -1299,6 +1308,19 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testSelectionMeilleursDifferentiel', testSelectionMeilleursDifferentiel],
   ['testSelectionMeilleursClasseur', testSelectionMeilleursClasseur],
   ['testSelectionMeilleursCli', testSelectionMeilleursCli],
+  ['testTeteDeLaSelection', testTeteDeLaSelection],
+  ['testTeteAuScelle', testTeteAuScelle],
+  ['testSeuilDeNoteNoyau', testSeuilDeNoteNoyau],
+  ['testSeuilDeNotePvEffectifs', testSeuilDeNotePvEffectifs],
+  ['testSeuilDeNoteRecherche', testSeuilDeNoteRecherche],
+  ['testSeuilDeNoteFils', testSeuilDeNoteFils],
+  ['testTableDeMajorants', testTableDeMajorants],
+  ['testSeuilDeNoteDegatsReels', testSeuilDeNoteDegatsReels],
+  ['testSeuilDeNoteDegatsReelsRecherche', testSeuilDeNoteDegatsReelsRecherche],
+  ['testSeuilDeNoteDegatsReelsFils', testSeuilDeNoteDegatsReelsFils],
+  ['testTranchesDeNoteDecoupe', testTranchesDeNoteDecoupe],
+  ['testTranchesDeNoteRecherche', testTranchesDeNoteRecherche],
+  ['testTranchesDeNoteFils', testTranchesDeNoteFils],
   ['testRetraitAdaptationMigrations', testRetraitAdaptationMigrations],
   ['testObjectifVitesseMigration', testObjectifVitesseMigration],
   ['testColonnesTriAscendant', testColonnesTriAscendant],
@@ -1484,6 +1506,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testZoomGrapheGraduations', testZoomGrapheGraduations],
   ['testRenduGraphesZoom', testRenduGraphesZoom],
   ['testRenduTelephoneGraphesZoom', testRenduTelephoneGraphesZoom],
+  ['testZoomDoubleToucher', testZoomDoubleToucher],
   ['testRenduOptimizerImportDefenses', testRenduOptimizerImportDefenses],
   ['testRenduTelephoneOptimizerImportDefenses', testRenduTelephoneOptimizerImportDefenses],
   ['testRenduOptimizerImportOffense', testRenduOptimizerImportOffense],
@@ -1514,6 +1537,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ...verificationsOptimizerRattachementOrdres,
   ['testOptimizerRattachementDepartageEtPrises', testOptimizerRattachementDepartageEtPrises],
   ['testOptimizerRattachementCopiesSansExemplaire', testOptimizerRattachementCopiesSansExemplaire],
+  ['testOptimizerRattachementNonPossedeVersExemplaireReel', testOptimizerRattachementNonPossedeVersExemplaireReel],
   ['testOptimizerRattachementPermutationEtProprietaire', testOptimizerRattachementPermutationEtProprietaire],
   ['testOptimizerRattachementRuneVendue', testOptimizerRattachementRuneVendue],
   ['testOptimizerRattachementDefensesComplet', testOptimizerRattachementDefensesComplet],
@@ -1562,6 +1586,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testRenduTelephoneOptimizerDialogueReferencesLeader', testRenduTelephoneOptimizerDialogueReferencesLeader],
   ['testRenduOptimizerDialogueMesEquipes', testRenduOptimizerDialogueMesEquipes],
   ['testRenduTelephoneOptimizerDialogueMesEquipes', testRenduTelephoneOptimizerDialogueMesEquipes],
+  ['testRenduOptimizerDialogueEchapPris', testRenduOptimizerDialogueEchapPris],
   ['testRenduOptimizerDialogueChangementFormat', testRenduOptimizerDialogueChangementFormat],
   ['testRenduOptimizerCreationContenu', testRenduOptimizerCreationContenu],
   ['testRenduTelephoneOptimizerCreationContenu', testRenduTelephoneOptimizerCreationContenu],

@@ -151,7 +151,9 @@ Le compte rendu d'un membre, écrit dans Siège › Statistiques
   l'encadré d'un message du bot). La modération est celle de Discord.
 - **Ce que la page envoie** : le nom du joueur (40 caractères), le siège (120), la synthèse
   (1 500) et, pour chaque attaque (20 au plus), les trois monstres de chaque équipe par leur
-  `com2usId` (`null` : inconnu), son résultat et la note (1 000). ⚠️ **Le nom et l'icône d'un
+  `com2usId` (`null` : inconnu), son résultat, la note (1 000) et, facultative, l'équipe
+  conseillée (`conseil` : trois places, `null` pour une place vide ; absente, nulle ou vide :
+  aucun conseil). ⚠️ **Le nom et l'icône d'un
   monstre viennent des données du service** (`public/data/monsters.json`, empaqueté), jamais de la
   page. Une forme inattendue refuse tout (400) ; un texte trop long est coupé ; 128 Ko au plus.
 - ⚠️ **La mise en page de `/speedtune`** (décision de l'utilisateur, après un essai en grandes
@@ -160,7 +162,8 @@ Le compte rendu d'un membre, écrit dans Siège › Statistiques
   « Publié par @membre » — une mention, sans notification (`allowed_mentions` vide), l'identifiant
   venu de la session, jamais du contenu : le message est celui du bot —, puis la synthèse. Puis
   **un champ par attaque** : « Attaque n · ✅ Victoire » (ou ❌ Défaite), les trois attaquants ⚔️
-  les trois défenseurs **en petites icônes dans le texte**, la note dessous. Dans la langue du
+  les trois défenseurs **en petites icônes dans le texte**, la note dessous, puis l'équipe
+  conseillée (« 💡 Conseil : » et ses icônes, sans ses places vides). Dans la langue du
   serveur (français, sinon anglais).
 - **Les icônes** sont les **émojis de l'application**, ceux de `/speedtune`
   ([speedtune/emojis.ts](../../../../api/_source/speedtune/emojis.ts)), nommés `m<com2usId>`,
@@ -170,7 +173,8 @@ Le compte rendu d'un membre, écrit dans Siège › Statistiques
   sans « Utiliser des émojis externes » dans le salon, les monstres s'écrivent par leur nom. Un
   monstre inconnu : « ? » ; hors des données : son numéro.
 - **Découpé en plusieurs messages** au-delà des limites d'un encadré (25 champs, 6 000 caractères ;
-  une valeur de champ de 1 024 caractères, une note plus longue continuant dans le champ suivant),
+  une valeur de champ de 1 024 caractères, une note plus longue continuant dans le champ suivant,
+  le conseil à sa suite),
   chacun avec son en-tête (« (2/3) »). Dix attaques notées et une synthèse tiennent en un message.
   Les messages partent l'un après l'autre.
 - **Réponses** : 201 `{ messages, lien, salon }` (le lien du premier message) ; 403 sans le droit

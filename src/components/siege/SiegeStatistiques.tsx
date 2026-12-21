@@ -500,6 +500,8 @@ function RelevesAvecDiscord({
           parCom2us={parCom2us}
           libelleSiege={libelleSiege}
           discord={discord}
+          recos={recos.state.recos}
+          monsters={monsters}
           onClose={() => setCompteRenduOuvert(false)}
         />
       )}

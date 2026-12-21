@@ -4,7 +4,7 @@
 // refusée (aucune relance, l'index déjà construit gardé).
 import { MAX_COLLECTED } from '../src/lib/runeBuildOptim';
 import { CorpsClassement, estEchecAllocation, reprendreSurMemoire, type InstantaneClassement } from '../src/lib/classementCompact';
-import { ARRET_MEMOIRE, ajouterObjetCandidat, ajouterValeursCandidat, creerColonnesCandidats, extraireBlocs, routerMessageDuClasseur, type GabaritCandidat } from '../src/lib/candidatsCompacts';
+import { ARRET_MEMOIRE, ajouterObjetCandidat, ajouterValeursCandidat, creerColonnesCandidats, extraireBlocs, messageDeSeuil, routerMessageDuClasseur, type GabaritCandidat } from '../src/lib/candidatsCompacts';
 import { CorpsResolution, type ReponseResolution } from '../src/workers/resolutionBody';
 import type { ResolutionDistante } from '../src/workers/resolutionDistante';
 import { computeStats } from '../src/lib/stats';
@@ -212,6 +212,12 @@ export function testArretMemoireBranchement() {
   routerMessageDuClasseur(ARRET_MEMOIRE, recherche);
   routerMessageDuClasseur(undefined, recherche);
   egal(appels, ['crédit', 'arrêt', 'crédit'], 'côté recherche : un crédit reste un crédit, l’arrêt mémoire arrête comme « Arrêter »');
+  // Le seuil de la sélection (au-delà du plafond) n'est pas un crédit : il ne rend aucune place au flux.
+  appels.length = 0;
+  routerMessageDuClasseur(messageDeSeuil(712.5), { ...recherche, relever: (seuil) => appels.push(`seuil ${seuil}`) });
+  routerMessageDuClasseur(messageDeSeuil(0), { ...recherche, relever: (seuil) => appels.push(`seuil ${seuil}`) });
+  routerMessageDuClasseur(messageDeSeuil(3), recherche);
+  egal(appels, ['seuil 712.5', 'seuil 0'], 'côté recherche : le seuil du classeur monte le seuil de l’appariement, sans compter pour un crédit, même sans destinataire');
   let instantane: InstantaneClassement | null = null;
   const corps = nouveauCorps((p) => { instantane = p; });
   const { photo, vue } = demandeClassementTest({}, false, false);

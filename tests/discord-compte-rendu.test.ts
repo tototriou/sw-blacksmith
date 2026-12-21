@@ -13,7 +13,7 @@ import { bits, monde, S, simulateur, type Monde } from './discord-simule';
 import { egal, ok, titre } from './outils';
 
 const attaque = (note = '', victoire: boolean | null = true, ids: (number | null)[] = [11, 12, 13]) => ({ attaque: ids, defense: [21, 22, 23], victoire, note });
-const cr = (attaques: ReturnType<typeof attaque>[], synthese = 'Bon siège') => ({ joueur: 'Moi_même', siege: 'lun. 17 nov. · contre Les Autres', synthese, attaques });
+const cr = (attaques: (ReturnType<typeof attaque> & { conseil?: unknown })[], synthese = 'Bon siège') => ({ joueur: 'Moi_même', siege: 'lun. 17 nov. · contre Les Autres', synthese, attaques });
 const emoji = (id: number | null) => (id === null ? '?' : `<:m${id}:9${id}>`);
 
 export function testDiscordCompteRenduMessages() {
@@ -54,6 +54,23 @@ export function testDiscordCompteRenduMessages() {
   ok(longues.length > 1 && longues.every((x) => poids(x) <= LIMITES.encadre && x.fields.every((f) => f.value.length <= LIMITES.valeur)), `dix notes de 1 000 caractères : ${longues.length} messages, chacun sous les limites de Discord`);
   ok(longues[1].title.endsWith(`(2/${longues.length})`) && longues[1].description.includes('<@U>'), 'chaque message dit sa place et qui l’a publié');
   egal(longues.flatMap((x) => x.fields.filter((f) => f.name !== '​').map((f) => f.name)), Array.from({ length: 10 }, (_, i) => `Attaque ${i + 1} · ✅ Victoire`), 'les attaques gardent leur ordre d’un message à l’autre');
+
+  // L'équipe conseillée : sous la note, ses icônes, sans ses places vides.
+  const conseillee = lireCompteRendu(cr([{ ...attaque('Ratée de peu', false), conseil: [31, null, 33] }, attaque(), { ...attaque(), conseil: null }]));
+  egal(conseillee?.attaques.map((a) => a.conseil), [[31, null, 33], null, null], 'le conseil lu ; absent (une page d’avant) ou nul : aucun');
+  egal(lireCompteRendu(cr([{ ...attaque(), conseil: [null, null, null] }]))?.attaques[0].conseil, null, 'trois places vides : pas un conseil');
+  egal(
+    [lireCompteRendu(cr([{ ...attaque(), conseil: [31, 32] }])), lireCompteRendu(cr([{ ...attaque(), conseil: ['31', null, null] }])), lireCompteRendu(cr([{ ...attaque(), conseil: 'Lushen' }]))],
+    [null, null, null],
+    'refusés : un conseil qui n’a pas trois places, un monstre qui n’est pas un numéro, un conseil qui n’est pas une équipe'
+  );
+  const [k] = encadresCompteRendu(conseillee as CompteRenduRecu, 'U', 'fr', emoji);
+  egal(k.fields[0].value.split('\n').slice(1), ['Ratée de peu', '💡 Conseil : <:m31:931> <:m33:933>'], 'la note, puis le conseil et ses icônes');
+  ok(!k.fields[1].value.includes('💡'), 'une attaque sans conseil : aucune ligne de conseil');
+  ok(encadresCompteRendu(conseillee as CompteRenduRecu, 'U', 'en', emoji)[0].fields[0].value.endsWith('💡 Suggested team: <:m31:931> <:m33:933>'), 'serveur anglophone : en anglais');
+  // Une note de 1 000 caractères : le conseil suit sa fin, sous les limites.
+  const longue = encadresCompteRendu(lireCompteRendu(cr([{ ...attaque('x'.repeat(1000)), conseil: [31, 32, 33] }]))!, 'U', 'fr', emoji)[0];
+  ok(longue.fields.every((f) => f.value.length <= LIMITES.valeur) && longue.fields[longue.fields.length - 1].value.endsWith('💡 Conseil : <:m31:931> <:m32:932> <:m33:933>'), 'une note longue : le conseil après sa fin, chaque champ sous la limite');
 }
 
 const CLE: Cle = new Uint8Array(32).fill(4);
@@ -118,6 +135,13 @@ export async function testDiscordCompteRenduRoutes() {
   egal([poste?.salon, poste?.charge.embeds.length, poste?.charge.allowed_mentions], ['1002', 1, { parse: [] }], 'un encadré, sans notifier personne');
   egal(poste?.charge.embeds[0].fields[1].value, '<:m11:911>, ?, #99  ⚔️  <:m21:921> <:m22:922> <:m23:923>', 'les icônes des monstres connus du service ; un inconnu « ? », un monstre hors des données par son numéro');
   egal(demandes, [[11, 12, 13, 21, 22, 23]], 'les émojis des monstres des données, une fois chacun');
+
+  // Les monstres conseillés : leurs émojis aussi, tirés des données du service.
+  demandes.length = 0;
+  const avecConseil = { salon: '1002', compteRendu: cr([{ ...attaque('Ratée', false), conseil: [21, null, 13] }]) };
+  egal((await r.traiter(await requete('compte-rendu', avecConseil))).status, 201, 'publié avec un conseil');
+  egal(w.encadres?.[w.encadres.length - 1].charge.embeds[0].fields[0].value.split('\n')[2], '💡 Conseil : <:m21:921> <:m13:913>', 'le conseil sous la note, en icônes');
+  egal(demandes, [[11, 12, 13, 21, 22, 23]], 'les monstres conseillés déjà parmi les équipes : pas d’émoji demandé deux fois');
 
   egal((await r.traiter(await requete('compte-rendu', { ...corps, compteRendu: cr([attaque('', true, [0, null, null])]) }))).status, 400, 'un monstre qui n’en est pas un : refusé');
   egal((await r.traiter(await requete('compte-rendu', { ...corps, salon: '../1002' }))).status, 400, 'un salon qui n’est pas un identifiant : refusé');

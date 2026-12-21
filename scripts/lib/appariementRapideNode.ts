@@ -57,6 +57,7 @@ export function lancerTravailleurNode<C extends SortieCandidats = BuildCandidate
         });
       },
       arreter: () => worker.postMessage({ type: 'arret' }),
+      relever: (valeur) => worker.postMessage({ type: 'seuil', valeur }),
       // Fin coopérative (voir la coquille) ; le fil sort seul une fois son port fermé.
       terminer: () => {
         worker.postMessage({ type: 'fin' });
@@ -72,14 +73,21 @@ export async function apparierNode(
     cheminBundle?: string;
     observer?: (explored: number, candidats: ColonnesCandidats) => void;
     estArrete?: () => boolean;
-    /** Au-delà du plafond (`SearchParams.auDelaDuPlafond`) : la réception qui garde les meilleurs, comme le classeur de l'écran. */
+    /**
+     * Au-delà du plafond (`SearchParams.auDelaDuPlafond`) : la réception qui garde les meilleurs, comme le classeur de l'écran.
+     * Avec `seuil`, son seuil d'entrée remonte à l'appariement : à ne passer que si la sélection note par l'objectif lancé
+     * (`noteDuLancement`), la seule note que l'appariement sait borner.
+     */
     selection?: SelectionDesMeilleurs;
   }
 ): Promise<{ resultat: SearchResult; parallele?: ResultatParallele }> {
   if (options.params.auDelaDuPlafond && !options.selection) throw new Error('Au-delà du plafond sans sélection : les candidats grandiraient sans borne');
+  if (options.seuil && !options.selection) throw new Error('Seuil de note sans sélection pour le monter');
   const recepteur = options.selection ?? new RecepteurCandidats(0);
   const flux = new EmetteurCandidats((bloc, transfert) => {
     recepteur.recevoir([structuredClone(bloc, { transfer: transfert })]);
+    // Le seuil de la sélection remonte à l'appariement dès qu'il change.
+    if (options.selection) options.seuil?.relever(options.selection.seuilDEntree);
     flux.acquitter();
   });
   const r = await lancerAppariement({

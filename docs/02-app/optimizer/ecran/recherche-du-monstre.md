@@ -23,20 +23,29 @@ Ce document décrit la recherche du monstre à optimiser et ce qu'elle ajoute
    **Avec une liste active, choisir une espèce ajoute son exemplaire
    suivant** : le premier exemplaire de l'espèce absent de la liste, la
    Box d'abord, dans l'ordre du compte, puis RTA, Défenses siège et
-   Offenses siège ; une espèce absente des quatre sources s'ajoute une fois,
-   par son sélecteur non possédé (`unowned`), sur les seules stats de base.
+   Offenses siège ; une espèce absente des quatre sources s'ajoute par son
+   sélecteur non possédé (`unowned`), sur les seules stats de base.
    Si l'espèce a des exemplaires Box, eux seuls comptent comme copies à
-   ajouter : une Box entièrement membre désactive la ligne, même si des
-   presets RTA ou siège existent. Sans exemplaire Box, les représentants
+   ajouter : les presets RTA ou siège d'une Box entièrement membre n'en sont
+   pas. Sans exemplaire Box, les représentants
    absents de la liste se parcourent dans l'ordre RTA, Défenses, Offenses.
    Avec deux Lushen en Box, choisir deux fois « Lushen » ajoute « Box 1 »,
    puis « Box 2 ». L'exemplaire ajouté devient le membre affiché et
    l'exemplaire **réellement optimisé**. ⚠️ **Quand tous les exemplaires de
-   l'espèce sont dans la liste, sa ligne reste affichée, désactivée, avec sa
-   raison** (« Les 2 Lushen de ta Box sont dans la liste », « Lushen est
-   déjà dans la liste ») : elle se lit, et ne se choisit ni à la souris ni
-   au clavier (`estDesactive` de `useComboboxNav`, voir
-   [feat-recherche-clavier.md](../../transverse/feat-recherche-clavier.md)).
+   l'espèce sont dans la liste, sa ligne reste choisissable et ajoute un
+   exemplaire non possédé de plus** (demande de l'utilisateur : l'export
+   n'est pas à jour, ou on veut essayer un exemplaire qu'on n'a pas encore).
+   La ligne l'annonce sous le nom (« Les 2 Lushen de ta Box sont dans la
+   liste · ajouter un exemplaire non possédé », « Lushen est déjà dans la
+   liste · ajouter un exemplaire non possédé »), à la souris comme au
+   clavier. Chaque choix en ajoute un, numéroté par le champ `copie` du
+   sélecteur (sans numéro, puis 2, 3…, le premier libre dans la liste) ; la
+   zone C le montre « (non possédé) », comme tout non possédé. Une espèce
+   jamais possédée suit la même règle dès son deuxième ajout.
+   Au réimport d'un compte à jour, un membre non possédé prend l'exemplaire
+   réel qui lui manquait, s'il est hors de la liste
+   ([feat-listes-equipes-et-sauvegarde.md](../feat-listes-equipes-et-sauvegarde.md)
+   § Revérification commune).
    Le choix de l'exemplaire suivant est une fonction pure
    d'[optimizerExclusion.ts](src/lib/optimizerExclusion.ts), testée. La
    recherche du bestiaire et l'import de recette appellent

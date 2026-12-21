@@ -1,4 +1,4 @@
-import { comptePeutJuger, exclusionCandidatesFor, exclusionSelectorKey, resolveExclusionEntry, revalidateBuilds,
+import { comptePeutJuger, exclusionCandidatesFor, exclusionSelectorKey, nonPossedeLibre, resolveExclusionEntry, revalidateBuilds,
   type ExclusionSelector, type ExclusionSource, type ExclusionSourceData } from './optimizerExclusion';
 import { cleMemoireMembre, type ContenuListeOptimizer, type IdentiteMembreOptimizer, type StockageOptimizer } from './optimizerMemberStorage';
 import type { Dictionnaire } from '../i18n/fr';
@@ -70,14 +70,41 @@ export function rattacherStockageOptimizer(stockage: StockageOptimizer, data: Ex
     if (!prises.has(listId)) prises.set(listId, new Set());
     return prises.get(listId)!;
   };
+  // Les sources où chercher l'exemplaire d'un membre. ⚠️ Un membre non possédé
+  // ne prend un exemplaire réel que comme la recherche en ajoute un : la Box
+  // seule si l'espèce y est (ses presets RTA ou siège ne sont pas des copies de
+  // plus), sinon les représentants dans l'ordre du contenu.
+  const sourcesPour = (membre: StockageOptimizer['members'][number], com2usId: number): readonly ExclusionSource[] => {
+    const ordre = ORDRES[acquis.listContents.get(membre.listId) ?? 'absent'];
+    if (membre.selector.source !== 'unowned') return ordre;
+    return exclusionCandidatesFor('box', data, null, null, false).some(c => c.monster.com2usId === com2usId) ? ['box'] : ordre;
+  };
+  const exemplairesLibres = (membre: StockageOptimizer['members'][number], com2usId: number) => sourcesPour(membre, com2usId)
+    .flatMap(source => exclusionCandidatesFor(source, data, null, null, false))
+    .filter(c => c.monster.com2usId === com2usId && !occupees(membre.listId).has(exclusionSelectorKey(c.selector)));
   // Réserver d'abord les références valides ; les références sans destination
-  // seront bloquées avant de publier les rattachements.
-  for (const membre of acquis.members) {
+  // seront bloquées avant de publier les rattachements. ⚠️ **Un membre non
+  // possédé bascule sur un exemplaire réel resté hors de la liste** (demande
+  // de l'utilisateur) : un réimport à jour apporte l'exemplaire qui manquait,
+  // pour une espèce nouvelle comme pour un exemplaire de plus. Les références
+  // réelles sont donc réservées avant lui, puis chaque non possédé prend un
+  // exemplaire libre tant qu'il en reste ; les autres gardent leur clé.
+  const gardable = (membre: StockageOptimizer['members'][number]) => {
     const cle = cleMemoireMembre(membre.listId, membre.selector), identite = acquis.identities.get(cle);
     const resolu = resolveExclusionEntry(membre.selector, data), key = exclusionSelectorKey(membre.selector);
-    if (identite && resolu?.monster.com2usId === identite.com2usId && !occupees(membre.listId).has(key)) {
-      clesGardees.add(cle); occupees(membre.listId).add(key);
-    }
+    return identite && resolu?.monster.com2usId === identite.com2usId && !occupees(membre.listId).has(key) ? identite : null;
+  };
+  for (const membre of acquis.members) if (membre.selector.source !== 'unowned' && gardable(membre)) {
+    clesGardees.add(cleMemoireMembre(membre.listId, membre.selector)); occupees(membre.listId).add(exclusionSelectorKey(membre.selector));
+  }
+  const promis = new Map<string, Set<string>>();
+  for (const membre of acquis.members) {
+    const identite = membre.selector.source === 'unowned' ? gardable(membre) : null;
+    if (!identite) continue;
+    const dejaPromis = promis.get(membre.listId) ?? new Set<string>();
+    const libre = exemplairesLibres(membre, identite.com2usId).find(c => !dejaPromis.has(exclusionSelectorKey(c.selector)));
+    if (libre) { promis.set(membre.listId, dejaPromis.add(exclusionSelectorKey(libre.selector))); continue; }
+    clesGardees.add(cleMemoireMembre(membre.listId, membre.selector)); occupees(membre.listId).add(exclusionSelectorKey(membre.selector));
   }
   function destinationPour(membre: StockageOptimizer['members'][number]): ExclusionSelector | undefined {
     const cle = cleMemoireMembre(membre.listId, membre.selector), identite = acquis.identities.get(cle);
@@ -85,7 +112,7 @@ export function rattacherStockageOptimizer(stockage: StockageOptimizer, data: Ex
     const prisesListe = occupees(membre.listId);
     const runesBuild = new Set(acquis.validated.filter(b => cleMemoireMembre(b.listId, b.selector) === cle).flatMap(b => b.runeIds));
     let selector: ExclusionSelector | undefined;
-    for (const source of ORDRES[acquis.listContents.get(membre.listId) ?? 'absent']) {
+    for (const source of sourcesPour(membre, identite.com2usId)) {
       let meilleur = -1;
       for (const candidat of exclusionCandidatesFor(source, data, null, null, false)) {
         if (candidat.monster.com2usId !== identite.com2usId || prisesListe.has(exclusionSelectorKey(candidat.selector))) continue;
@@ -95,36 +122,42 @@ export function rattacherStockageOptimizer(stockage: StockageOptimizer, data: Ex
       if (selector) break;
     }
     const monstre = [...data.monsterById.values()].find(m => m.com2usId === identite.com2usId);
-    if (!selector && monstre) {
-      selector = { source: 'unowned', monsterId: String(monstre.id) };
-      let copie = 2;
-      while (prisesListe.has(exclusionSelectorKey(selector))) selector = { source: 'unowned', monsterId: String(monstre.id), copie: copie++ };
-    }
+    // Un non possédé sans exemplaire réel libre garde sa clé si personne ne l'a prise.
+    if (!selector && membre.selector.source === 'unowned' && !prisesListe.has(exclusionSelectorKey(membre.selector))
+      && resolveExclusionEntry(membre.selector, data)?.monster.com2usId === identite.com2usId) selector = membre.selector;
+    if (!selector && monstre) selector = nonPossedeLibre(String(monstre.id), prisesListe);
     return selector;
   }
-  const clesBloquees = new Set(clesGardees), migrations = new Map<string, ExclusionSelector>();
+  // `inchangees` : un non possédé sans exemplaire libre qui retrouve sa propre clé.
+  const clesBloquees = new Set(clesGardees), migrations = new Map<string, ExclusionSelector>(), inchangees = new Set<string>();
   // Une référence gardée faute de destination reste occupée. Recalculer le
   // plan avec cette réservation évite qu'un autre membre l'ait déjà prise.
   // Chaque reprise bloque au moins une clé supplémentaire : au plus autant
   // de reprises que de membres, sans publier de stockage ni de rapport provisoire.
+  // Les membres réels d'abord : un non possédé ne prend jamais l'exemplaire
+  // qu'un membre réel dont la référence a disparu aurait retrouvé.
+  const ordreDesDestinations = [...acquis.members.filter(m => m.selector.source !== 'unowned'),
+    ...acquis.members.filter(m => m.selector.source === 'unowned')];
   let nouvellesReferencesGardees: boolean;
   do {
-    nouvellesReferencesGardees = false; prises.clear(); migrations.clear();
+    nouvellesReferencesGardees = false; prises.clear(); migrations.clear(); inchangees.clear();
     for (const membre of acquis.members) if (clesBloquees.has(cleMemoireMembre(membre.listId, membre.selector))) {
       occupees(membre.listId).add(exclusionSelectorKey(membre.selector));
     }
-    for (const membre of acquis.members) {
+    for (const membre of ordreDesDestinations) {
       const cle = cleMemoireMembre(membre.listId, membre.selector);
       if (clesBloquees.has(cle)) continue;
       const selector = destinationPour(membre);
       if (selector) {
-        occupees(membre.listId).add(exclusionSelectorKey(selector)); migrations.set(cle, selector);
+        occupees(membre.listId).add(exclusionSelectorKey(selector));
+        if (exclusionSelectorKey(selector) === exclusionSelectorKey(membre.selector)) inchangees.add(cle);
+        else migrations.set(cle, selector);
       } else { clesBloquees.add(cle); nouvellesReferencesGardees = true; }
     }
   } while (nouvellesReferencesGardees);
   const members = acquis.members.map(membre => {
     const cle = cleMemoireMembre(membre.listId, membre.selector), identite = acquis.identities.get(cle);
-    if (clesGardees.has(cle)) return membre;
+    if (clesGardees.has(cle) || inchangees.has(cle)) return membre;
     if (!identite) {
       rapport.messages.push(m.membreConserve(liste(membre.listId), exclusionSelectorKey(membre.selector)));
       return membre;

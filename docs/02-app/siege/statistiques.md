@@ -400,6 +400,40 @@ rendu part des attaques qu'on vient de relire.
   attaques**, dans l'ordre où il les a jouées (`attaquesDuCompteRendu`) : la carte du combat, et
   une note dessous (1 000 caractères, `NOTE_MAX`). Les textes sont des `ZoneTexte`, trimés à la
   sortie du champ.
+- **Une équipe conseillée par attaque** (demande de l'utilisateur : conseiller une équipe après
+  un loupé), victoire comme défaite. Sous la note, « Conseiller une équipe » ; une fois choisie,
+  l'équipe prend la place du bouton, à la même hauteur, avec « Modifier » et « Retirer ».
+  - ⚠️ **Une étape de la même fenêtre** (« Conseiller une équipe · Attaque n »), pas une fenêtre
+    de plus : deux `Modale` empilées se fermeraient ensemble à Échap. Pied : « Retour »,
+    « Valider » — à la place de « Publier… ». ⚠️ La croix, Échap et le voile y ramènent à
+    l'écriture, comme « Retour » : sortir de l'étape (aucune recommandation ne vise la défense,
+    par exemple) ne ferme jamais le compte rendu. Revenu à l'écriture, l'attaque est remise sous
+    les yeux, son geste de conseil focalisé.
+  - **D'abord les offenses des recommandations** de la page qui battent la défense attaquée
+    (`conseilsPossibles`) : reconnue comme dans la vue Défenses (`cleEquipe` : même chef, les
+    deux autres dans n'importe quel ordre), la plus fiable d'abord, une équipe donnée par
+    plusieurs recommandations une seule fois, avec leurs noms, la précision de la défense et les
+    étoiles. Les recommandations masquées ne sont pas proposées. Défense inconnue (journal jamais
+    ouvert) ou que rien ne vise : c'est dit.
+  - ⚠️ **Sans connexion à Discord, c'est dit au-dessus des offenses** (demande de
+    l'utilisateur : des recommandations ne sont parfois que dans un salon), avec « Se connecter à
+    Discord » — dans l'application de bureau, le code se colle dans l'étape, comme pour publier ;
+    sur le site, Discord ramène à Siège › Statistiques. Connecté, la lecture des salons de la page
+    ajoute leurs recommandations à la liste sans rien en dire (décision de l'utilisateur) ; rien
+    non plus pendant la lecture : une zone qui disparaîtrait à sa fin ferait remonter les offenses.
+    Une fois montrée, sa place reste jusqu'à la fin de l'étape : le clic qui connecte ne fait pas
+    remonter les offenses sous le pointeur.
+  - **Puis les trois places de l'équipe**, le chef en premier : reprendre une offense les
+    remplit, ou chacune se compose au sélecteur de monstre (sans les monstres perso, qui n'ont
+    pas de `com2usId` à publier). ⚠️ Les offenses sont AU-DESSUS : en
+    reprendre une remplit les places, sous elle — la ligne touchée ne bouge pas.
+  - Une place peut rester vide ; trois places vides ne font pas un conseil (« Valider »
+    désactivé, avec sa raison). Place vide et place remplie ont la même hauteur : placer un
+    monstre ne fait pas descendre les suivantes.
+  - **Le clavier** : l'étape reçoit le focus à son ouverture ; un monstre choisi passe à la
+    place vide suivante, puis, le trio complet, à « Valider » ; retirer un monstre rend le
+    focus à sa place, retirer un conseil au bouton qui le remplace. Échap dans un sélecteur
+    de monstre ferme sa liste, puis le vide, sans quitter l'étape.
 - **Un siège choisi** : sur « Tous les sièges », le bouton reste affiché, désactivé, et dit
   pourquoi. La fenêtre, hors du flux, laisse le détail à sa page ; le siège en sous-titre, croix de
   fermeture.
@@ -412,7 +446,7 @@ rendu part des attaques qu'on vient de relire.
      `useDiscord`, route `salons-ecriture`), le dernier choisi retenu le temps de la session ;
      puis l'**aperçu** de ce que le bot postera, à son image : l'en-tête, la synthèse, et pour
      chaque attaque son résultat, les petites icônes des deux équipes sur une ligne, puis la
-     note. Pied : « Retour », « Publier ».
+     note et l'équipe conseillée. Pied : « Retour », « Publier ».
   - ⚠️ **Pas connecté à Discord : on se connecte DANS la fenêtre** (demande de l'utilisateur :
     ne pas quitter le compte rendu en cours). Une zone à hauteur réservée le dit, avec ce que
     Discord donnera à l'app ; « Se connecter à Discord » ouvre le navigateur du système
@@ -428,16 +462,18 @@ rendu part des attaques qu'on vient de relire.
     à la fois suivante : publier à nouveau poste de nouveaux messages, sans toucher aux anciens.
   - **Ce qui part** (`compteRenduAPublier`) : le nom du joueur et le siège tels que la page les
     affiche, la synthèse, et pour chaque attaque les six monstres par leur `com2usId` (un
-    journal jamais ouvert : inconnus), son résultat et la note. Le message (noms et icônes
+    journal jamais ouvert : inconnus), son résultat, la note et l'équipe conseillée s'il y en a
+    une. Le message (noms et icônes
     tirés des données du service) et son découpage se font sur le service
     ([service-discord.md](feat-recommandations/service-discord.md) § « Compte rendu de siège »).
-- **Une note reste attachée à son combat** (`cleAttaque`) : son heure, l'attaquant et le
+- **Une note et un conseil restent attachés à leur combat** (`cleAttaque`) : son heure, l'attaquant et le
   défenseur — ni la base ni les monstres, qu'un journal ouvert plus tard complète.
 - **Conservée comme le reste du travail** (`useComptesRendusSiege`, clé
   `swblacksmith-siege-comptes-rendus-v1`, par `saveLocal`), seulement si le joueur garde ses
   données, et dans une session de l'application de bureau. Relue avec méfiance
-  (`lireComptesRendus`) : une entrée qui n'a pas la forme attendue est écartée, un texte trop long
-  coupé. Un compte rendu vidé disparaît du stockage.
+  (`lireComptesRendus`) : une entrée qui n'a pas la forme attendue est écartée (un conseil : trois
+  places, chacune un `com2usId` ou vide, au moins une remplie), un texte trop long coupé. Un compte
+  rendu gardé avant les conseils se relit sans eux. Un compte rendu vidé disparaît du stockage.
 
 ## Les sièges sur Discord
 

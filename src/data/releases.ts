@@ -70,6 +70,32 @@ export function journal(langue: Langue): Release[] {
 // Si une ligne dépasse ~15 mots, c'est qu'elle raconte l'implémentation.
 export const RELEASES: Release[] = [
   {
+    version: '2.8.1',
+    date: '2026-12-21',
+    title: 'L’Optimizer va au bout bien plus vite, et la tablette tient en paysage',
+    highlights: [
+      'Optimizer : au-delà du plafond de builds, la recherche va au bout bien plus vite, et les meilleurs builds s’affichent dès sa fin.',
+      'Siège : le compte rendu conseille une équipe pour chaque attaque, publiée sur Discord.',
+      'Tablette : l’iPad ne zoome plus au double toucher, et les écrans tiennent en paysage.',
+    ],
+    changes: [
+      { kind: 'fix', scope: 'Accueil', text: 'Au téléphone, « Application Android » mène au téléchargement de l’APK.' },
+      { kind: 'fix', scope: 'Application', text: 'Sur iPad, un double toucher ne zoome plus la page ; le zoom à deux doigts reste.' },
+      { kind: 'fix', scope: 'Optimizer', text: 'Sur tablette en paysage, les cartes de résultats ne sont plus coupées à gauche.' },
+      { kind: 'fix', scope: 'Mon compte', text: 'Mes équipes : sur tablette en paysage, le nom et la note d’une équipe ouverte ne sont plus coupés.' },
+      { kind: 'fix', scope: 'Mon compte', text: 'Résumé des runes : sur tablette en paysage, les cartes passent sur deux colonnes et leurs chiffres n’en sortent plus.' },
+      { kind: 'fix', scope: 'Optimizer', text: 'Au-delà du plafond de builds, la recherche va au bout bien plus vite, quel que soit l’objectif, pour les mêmes builds gardés.' },
+      { kind: 'fix', scope: 'Optimizer', text: 'À la fin d’une grande recherche, les meilleurs builds s’affichent aussitôt, avant le classement complet.' },
+      { kind: 'fix', scope: 'Optimizer', text: 'En profondeur « Exhaustif », quand le palier précédent laisse moins de 3 000 builds de place sous le plafond, le palier qui la dépasse affiche bien ses meilleurs builds.' },
+      { kind: 'fix', scope: 'Optimizer', text: 'Un monstre dont tous les exemplaires sont déjà dans la liste s’y ajoute encore, en non possédé.' },
+      { kind: 'fix', scope: 'Optimizer', text: 'Au réimport du compte, un monstre non possédé d’une liste prend le nouvel exemplaire.' },
+      { kind: 'feat', scope: 'Siège', text: 'Compte rendu : une équipe conseillée par attaque, tirée des recommandations ou composée, publiée sur Discord.' },
+      { kind: 'fix', scope: 'Recommandations', text: 'La colonne des salons et « Masquées » les nomment sans « blacksmith-reco- » ; le nom entier reste au survol.' },
+      { kind: 'fix', scope: 'Speed tuning', text: '/speedtune et « Ajouter un counter » lisent une capture cinq fois plus vite.' },
+      { kind: 'fix', scope: 'Interface', text: 'Échap dans une liste de suggestions la ferme sans fermer la fenêtre ni perdre la saisie.' },
+    ],
+  },
+  {
     version: '2.8.0',
     date: '2026-12-16',
     title: 'L’application Android, et l’Optimizer va plus loin au bureau',

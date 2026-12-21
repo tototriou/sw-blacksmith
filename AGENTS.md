@@ -100,8 +100,9 @@ node tests/run.mjs --depuis origin/<base>   # celles que touchent les fichiers m
 node tests/run.mjs --lister <filtre>        # prévisualise la sélection finale sans lancer de vérification
 node tests/run.mjs --max-entrees 30 <filtre> # refuse avant lancement si la sélection dépasse 30 entrées
 node tests/run.mjs --silencieux …           # sortie réduite aux échecs et au bilan (ajoutable aux lignes ci-dessus)
-node tests/banc/run.mjs --ecrans <id>       # le banc d'affichage, aux deux formats (il construit l'app)
+node tests/banc/run.mjs --ecrans <id>       # le banc d'affichage, aux deux formats et sur deux iPad (il construit l'app)
 node tests/banc/run.mjs --ecrans <id> --etats <id> --tailles <id>   # un état, une taille : environ 30 s
+node tests/banc/run.mjs --tous --parallele 4  # 4 cases à la fois (défaut : la moitié des cœurs, 4 au plus)
 npm test                       # TOUTES les vérifications — la CI les passe sur chaque PR ; en local, seulement sur demande
 npm run test:suivi [-- …]      # les mêmes, suivies en direct dans le terminal (--web : aussi dans le navigateur)
 npm run fetch-data             # régénère les données SWARFARM de public/data
@@ -144,7 +145,7 @@ npm run mobile:publication     # l'APK signé à publier (clé : ANDROID_CLE_FIC
 | `src/pages/AccountPage.tsx`, `src/components/account/`, `src/lib/runeOptim.ts`, `src/lib/artifacts.ts`, les `equipes…` de `src/lib/` et `src/hooks/useEquipesEnregistrees.ts` | [compte/](docs/02-app/compte/README.md) |
 | `src/pages/OutilsPage.tsx`, la garde d'accès aux outils | [outils/](docs/02-app/outils/README.md) |
 | les `Optimizer…` de `src/components/outils/`, `src/components/outils/optimizer/`, `src/hooks/useOptimizerState.ts`, `src/hooks/useOptimizerLists.ts`, les `optimizer…` de `src/lib/`, `src/lib/equipesOptimizer.ts`, `src/lib/importEquipes.ts` | [optimizer/](docs/02-app/optimizer/README.md) |
-| `src/lib/runeBuildOptim.ts`, `src/lib/rechercheRunes.ts`, `src/lib/constructionRapide.ts`, `src/lib/appariementRapide.ts`, `src/lib/validationRapide.ts`, `src/lib/appariementRapideParallele.ts`, `src/lib/travailleurAppariement.ts`, `src/lib/demiBuildsTypes.ts`, `src/lib/candidatsCompacts.ts`, `src/lib/selectionMeilleurs.ts`, `src/lib/classementCompact.ts`, `src/lib/artifactOptim.ts`, `src/lib/relicOptim.ts`, `src/lib/relicQueue.ts`, `src/workers/` | [03-developpeur/optimizer/](docs/03-developpeur/optimizer/README.md) |
+| `src/lib/runeBuildOptim.ts`, `src/lib/rechercheRunes.ts`, `src/lib/constructionRapide.ts`, `src/lib/appariementRapide.ts`, `src/lib/validationRapide.ts`, `src/lib/appariementRapideParallele.ts`, `src/lib/travailleurAppariement.ts`, `src/lib/demiBuildsTypes.ts`, `src/lib/candidatsCompacts.ts`, `src/lib/selectionMeilleurs.ts`, `src/lib/seuilDeNote.ts`, `src/lib/tableDeMajorants.ts`, `src/lib/tranchesDeNote.ts`, `src/lib/classementCompact.ts`, `src/lib/artifactOptim.ts`, `src/lib/relicOptim.ts`, `src/lib/relicQueue.ts`, `src/workers/` | [03-developpeur/optimizer/](docs/03-developpeur/optimizer/README.md) |
 | `src/lib/damage.ts`, `src/components/outils/DamageSetupCard.tsx` | [degats-reels/](docs/02-app/degats-reels/README.md) |
 | `src/components/outils/SpeedTuningSection.tsx`, `src/hooks/useSpeedTune.ts`, les `speedTune…` de `src/lib/` | [speed-tuning/](docs/02-app/speed-tuning/README.md) |
 | `src/lib/speed.ts`, `src/lib/stats.ts` | [transverse/feat-calcul-vitesse.md](docs/02-app/transverse/feat-calcul-vitesse.md) |

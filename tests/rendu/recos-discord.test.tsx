@@ -37,7 +37,8 @@ export function testRenduRecosDiscordPage() {
   const t = texteVisible(html);
   ok(t.includes('Toutes les recommandations 3') && t.includes('Sur cet appareil 2'), 'colonne : « Toutes » et « Sur cet appareil », avec leurs comptes');
   ok(t.includes('Suivis 1'), 'colonne : « Suivis », avec le compte des recommandations liées');
-  ok(t.includes('Ma guilde') && t.includes('blacksmith-reco-siege À jour'), 'colonne : le serveur, son salon et son état');
+  ok(t.includes('Ma guilde') && t.includes('Suivis 1 Ma guilde siege À jour'), 'colonne : le serveur, son salon et son état');
+  ok(html.includes('title="blacksmith-reco-siege">siege</span>'), 'colonne : le salon sans le préfixe commun, le nom entier en infobulle');
   ok(/aria-current="true"[^>]*>(?:(?!<\/button>)[\s\S])*Toutes les recommandations/.test(html), '« Toutes les recommandations » choisie à l\'ouverture');
   ok(t.includes('Contres des défenses feu') && t.includes('Defs de guilde') && t.includes('Défenses GvO'), '« Toutes » montre les recommandations locales et celle du salon');
   ok(html.includes('data-provenance-liste'), 'la liste porte la provenance de chaque recommandation quand il y a des salons');
