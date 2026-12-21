@@ -9,6 +9,14 @@ import type { Release } from './releases';
 
 export const RELEASES_EN: Release[] = [
   {
+    version: null,
+    date: '2026-12-21',
+    title: 'The “Exhaustive” depth shows its results along the way',
+    changes: [
+      { kind: 'fix', scope: 'Optimizer', text: 'At the “Exhaustive” depth, the Extreme results show up and stay usable during the wider search, which starts right away without intermediate steps.' },
+    ],
+  },
+  {
     version: '2.8.1',
     date: '2026-12-21',
     title: 'The Optimizer finishes much faster, and tablets fit in landscape',
