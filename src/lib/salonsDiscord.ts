@@ -157,3 +157,50 @@ export function salonParDefaut<T extends { salonId: string }>(proposes: T[], p: 
   const ok = proposes.filter(permis);
   return ok.find((c) => c.salonId === retenu) ?? ok.find((c) => p.favoris.includes(c.salonId)) ?? ok[0] ?? null;
 }
+
+// Le compte rendu de siège d'un joueur : le salon qui porte son nom d'invocateur
+// (docs/02-app/siege/statistiques.md § « Le compte rendu d'un membre »). Les noms
+// se comparent mis à plat — sans majuscules, accents, tirets, espaces ni emojis :
+// Discord écrit « 🔥-dark-rider » ce que le jeu écrit « DarkRider ». Le meilleur
+// d'abord : le nom exact ; puis un nom qui contient l'autre (« revue-black » pour
+// « Black »), le plus court en tête ; puis un nom à une ou deux lettres près (une
+// lettre par tranche de quatre, deux au plus). Rien qui ressemble assez : `null`,
+// et la fenêtre garde le salon retenu — un salon « proche » de rien serait un
+// salon au hasard. À égalité, l'ordre reçu (celui des serveurs).
+// ⚠️ Les salons du service (`blacksmith-reco…`, `blacksmith-siege…`) ne se
+// choisissent jamais ainsi : le service les lit comme des fichiers, un compte
+// rendu n'y a pas sa place, même au nom du joueur.
+export const aPlat = (s: string) => s.normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+function distance(a: string, b: string): number {
+  let prec = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cour = [i];
+    for (let j = 1; j <= b.length; j++) cour[j] = Math.min(prec[j] + 1, cour[j - 1] + 1, prec[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prec = cour;
+  }
+  return prec[b.length];
+}
+
+// Le rang d'un salon pour un nom : 0 exact, 1 contenu, 2 à quelques lettres près ;
+// le second terme départage dans le rang. `null` : trop loin.
+function rangSalon(nom: string, salon: string): [number, number] | null {
+  if (!salon) return null;
+  if (salon === nom) return [0, 0];
+  const court = Math.min(nom.length, salon.length);
+  if (court >= 3 && (salon.includes(nom) || nom.includes(salon))) return [1, Math.abs(salon.length - nom.length)];
+  const d = distance(nom, salon);
+  return d <= Math.min(2, Math.max(1, Math.floor(nom.length / 4))) && nom.length >= 3 ? [2, d] : null;
+}
+
+export function salonDuJoueur<T extends { nom: string }>(nomJoueur: string | null, salons: readonly T[]): T | null {
+  const nom = aPlat(nomJoueur ?? '');
+  if (!nom) return null;
+  let meilleur: { salon: T; rang: [number, number] } | null = null;
+  for (const c of salons) {
+    if (usageSalon(c.nom) !== 'autre') continue;
+    const rang = rangSalon(nom, aPlat(c.nom));
+    if (rang && (!meilleur || rang[0] < meilleur.rang[0] || (rang[0] === meilleur.rang[0] && rang[1] < meilleur.rang[1]))) meilleur = { salon: c, rang };
+  }
+  return meilleur?.salon ?? null;
+}
