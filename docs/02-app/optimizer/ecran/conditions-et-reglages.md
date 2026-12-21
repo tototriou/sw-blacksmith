@@ -168,10 +168,11 @@ Ce document décrit les conditions, l'inventaire et les réglages avancés.
    ne garde que les meilleurs selon l'objectif), elle peut rendre d'autres
    builds. **« Exhaustif »**, cinquième cran après Extrême,
    **dans l'application de bureau seulement** (`profondeursOffertes`, aux deux
-   formats de sa fenêtre), part d'Extrême et double le pré-filtrage à chaque
-   palier jusqu'à une recherche sans élimination heuristique ; un palier
-   coupé cède la place au dernier complet, Extrême coupé garde ses builds, et
-   un palier qui dépasse le plafond de builds clôt la série avec ses meilleurs ;
+   formats de sa fenêtre), part d'Extrême, dont les résultats restent à
+   l'écran, puis lance directement le palier le plus large, qui vise une
+   recherche sans élimination heuristique ; coupé, il cède la place à
+   Extrême, Extrême coupé garde ses builds, et un palier qui dépasse le
+   plafond de builds clôt la série avec ses meilleurs ;
    sur le site, une valeur « Exhaustif » reçue se montre et cherche en Moyen
    ([feat-profondeur-exhaustive.md](../feat-profondeur-exhaustive.md)).
    ⚠️ **Au doigt, dans le panneau « Options »** (bouton de la barre de nav,

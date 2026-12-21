@@ -33,6 +33,7 @@ export default function ProgressionRecherche({ status, progress, refusal, compte
       ? px.garde(nomDe(e.coupe.palier), px.raisons[e.coupe.raison], nomDe(e.palier))
       : e.fin === 'exhaustif' ? px.complete(nomDe(e.palier))
       : e.fin ? px.fin(nomDe(e.palier), px.raisons[e.fin])
+      : e.affiche ? px.affiche(nomDe(e.palier), nomDe(e.affiche))
       : px.palier(nomDe(e.palier));
     return e.resserrer ? `${ligne} ${px.resserrer}` : ligne;
   };

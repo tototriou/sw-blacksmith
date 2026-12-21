@@ -159,25 +159,28 @@ export function testRenduOptimizerProfondeurExhaustive() {
   const ligne = (status: BuildOptimStatus, exhaustif: EtatExhaustif | null) =>
     texteVisible(rendre(<ProgressionRecherche status={status} progress={null} refusal={null} compteAffiche={{ compte: 0 }} exhaustif={exhaustif} />));
   const RESSERRER = 'Resserre les critères pour que la recherche puisse être exhaustive.';
-  const P600: Palier = { rang: 1, cap: 600, tout: false }, P1200: Palier = { rang: 2, cap: 1200, tout: false };
+  const PMAX: Palier = { rang: 1, cap: 38_400, tout: false };
   ok(ligne('running', etatExhaustif(PREMIER_PALIER)).includes('Recherche exhaustive : palier Extrême'), 'en cours, premier palier : nommé par son préréglage');
-  ok(ligne('running', etatExhaustif(P1200)).includes('Recherche exhaustive : palier 1 200 runes par emplacement'), 'en cours, au-delà : nommé par son pré-filtrage');
+  const enAttente = ligne('running', etatExhaustif(PMAX, null, null, PREMIER_PALIER));
+  ok(enAttente.includes('Recherche exhaustive : palier 38 400 runes par emplacement ; résultats du palier Extrême affichés en attendant.'),
+    `en cours, au-delà : nommé par son pré-filtrage, et le palier gardé dont les résultats sont à l’écran (${enAttente})`);
+  ok(ligne('running', etatExhaustif(PMAX)).includes('Recherche exhaustive : palier 38 400 runes par emplacement'), 'en cours, sans palier gardé : le palier seul');
   ok(ligne('done', etatExhaustif({ rang: 1, cap: 400, tout: true }, 'exhaustif'))
     .includes('Recherche exhaustive : complète au palier toutes les runes, compartiments sans limite, sans aucune élimination heuristique.'),
   '« toutes les runes » : nommé par ce qu’il fait');
   const sature = ligne('done', etatExhaustif(PREMIER_PALIER, 'plafond'));
   ok(sature.includes('Recherche exhaustive : arrêtée au palier Extrême, plafond de builds atteint.') && sature.includes(RESSERRER),
     'Extrême saturé : arrêt nommé, et l’invitation à resserrer les critères');
-  const coupe = ligne('done', etatExhaustif(P600, 'plafond', { palier: P1200, raison: 'plafond' }));
-  ok(coupe.includes('Recherche exhaustive : plafond de builds atteint au palier 1 200 runes par emplacement ; résultats du palier 600 runes par emplacement, le dernier complet.')
+  const coupe = ligne('done', etatExhaustif(PREMIER_PALIER, 'plafond', { palier: PMAX, raison: 'plafond' }));
+  ok(coupe.includes('Recherche exhaustive : plafond de builds atteint au palier 38 400 runes par emplacement ; résultats du palier Extrême, le dernier complet.')
     && coupe.includes(RESSERRER), 'palier coupé : son nom, la raison, le palier gardé qui fait le résultat, et resserrer');
-  ok(ligne('done', etatExhaustif(P600, 'exhaustif')).includes('Recherche exhaustive : complète au palier 600 runes par emplacement, sans aucune élimination heuristique.'),
+  ok(ligne('done', etatExhaustif(PMAX, 'exhaustif')).includes('Recherche exhaustive : complète au palier 38 400 runes par emplacement, sans aucune élimination heuristique.'),
     'palier sans heuristique : la recherche est exhaustive');
-  const arret = ligne('done', etatExhaustif(PREMIER_PALIER, 'arret', { palier: P600, raison: 'arret' }));
-  ok(arret.includes('recherche arrêtée au palier 600 runes par emplacement ; résultats du palier Extrême') && !arret.includes(RESSERRER),
+  const arret = ligne('done', etatExhaustif(PREMIER_PALIER, 'arret', { palier: PMAX, raison: 'arret' }));
+  ok(arret.includes('recherche arrêtée au palier 38 400 runes par emplacement ; résultats du palier Extrême') && !arret.includes(RESSERRER),
     '« Arrêter » pendant un palier : même phrase, raison nommée, sans invitation à resserrer');
-  ok(ligne('done', etatExhaustif({ rang: 7, cap: 38_400, tout: false }, 'dernier')).includes('arrêtée au palier 38 400 runes par emplacement, dernier palier atteint.'), 'dernier palier complet : son nom');
-  ok(!ligne('done', null).includes('Recherche exhaustive') && !ligne('running', etatExhaustif(P600, 'plafond')).includes('Recherche exhaustive'),
+  ok(ligne('done', etatExhaustif(PMAX, 'dernier')).includes('arrêtée au palier 38 400 runes par emplacement, dernier palier atteint.'), 'dernier palier complet : son nom');
+  ok(!ligne('done', null).includes('Recherche exhaustive') && !ligne('running', etatExhaustif(PMAX, 'plafond')).includes('Recherche exhaustive'),
     'sans Exhaustif, ou un état fini pendant une recherche : aucune ligne');
 }
 

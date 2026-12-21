@@ -3,9 +3,10 @@
 « Exhaustif » est le cinquième cran de la « Profondeur de recherche », après
 Extrême
 ([ecran/conditions-et-reglages.md § Réglages avancés](ecran/conditions-et-reglages.md)).
-La recherche part d'Extrême et monte palier par palier, jusqu'à une recherche
-qu'aucune heuristique n'a amputée : son résultat contient alors tous les builds
-valides, et l'optimum. Moyen reste le défaut.
+La recherche part d'Extrême, dont les résultats s'affichent aussitôt, puis
+lance un seul palier de plus, le plus large qu'elle s'autorise, qui vise une
+recherche qu'aucune heuristique n'a amputée : son résultat contient alors tous
+les builds valides, et l'optimum. Moyen reste le défaut.
 
 **Dans l'application de bureau seulement**, aux deux formats de sa fenêtre
 (décision de l'utilisateur). Sur le site, « Exhaustif » n'est pas proposé ; une
@@ -17,10 +18,10 @@ en Moyen (`profondeurPermise`), et l'import d'une recette le dit
 ## Paliers
 
 Le premier palier est Extrême, 300 runes par emplacement (`PREMIER_PALIER`,
-`src/lib/profondeurExhaustive.ts`). Après lui, deux façons de monter, choisies
-par l'espace des demi-builds que les élagages sûrs laissent
-(`espaceDesMoities` : le produit des runes sûres des trois emplacements de
-chaque moitié, `SearchResult.poolsSurs`) :
+`src/lib/profondeurExhaustive.ts`). Après lui, un seul palier, choisi par
+l'espace des demi-builds que les élagages sûrs laissent (`espaceDesMoities` :
+le produit des runes sûres des trois emplacements de chaque moitié,
+`SearchResult.poolsSurs`) :
 
 - **espace d'au plus 6 millions** (`ESPACE_TOUT_MAX`) : un seul palier
   « toutes les runes, compartiments sans limite », au pré-filtrage du plus
@@ -28,11 +29,23 @@ chaque moitié, `SearchResult.poolsSurs`) :
   `parametresDuPalier`). Il est sans heuristique par construction : complet,
   il fait la recherche exhaustive. Les préréglages emboîtés n'y sont pas
   construits : la rétention sans limite garde déjà tout ce qu'ils retiendraient ;
-- **au-delà** : le pré-filtrage double à chaque palier (600, 1 200, 2 400…
-  jusqu'à 38 400, `CAP_MAX`), la rétention avec lui (`bucketCapFor` : chaque
-  tranche d'un compartiment garde 22 500 demi-builds à 300, 45 000 à 600,
-  90 000 à 1 200 ; 25 fois moins sous « Interdire les broken sets »,
+- **au-delà** (ou runes sûres inconnues) : le palier de 38 400 runes par
+  emplacement (`CAP_MAX`), au-delà des plus gros comptes connus, la rétention
+  avec lui (`bucketCapFor` : chaque tranche d'un compartiment garde 22 500
+  demi-builds à 300, 2 880 000 à 38 400 ; 25 fois moins sous « Interdire les
+  broken sets »,
   [elagages.md § Interdire les broken sets](../../03-developpeur/optimizer/moteur/elagages.md#interdire-les-broken-sets)).
+  Il peut rester amputé par la rétention : la série s'arrête là
+  (`fin: 'dernier'`).
+
+**Pas de paliers intermédiaires** (décision de l'utilisateur, 2026-12-21).
+La série doublait le pré-filtrage d'Extrême jusqu'à 38 400 (600, 1 200…),
+chaque palier une recherche entière dont rien ne s'affichait. Mesuré sur un
+export réel (Lushen, Rage, Dégâts réels, CLI, un cœur) : 124 millions de
+demi-builds sûrs, huit paliers et 7 minutes sans rien à l'écran ; les cinq
+meilleurs builds étaient les mêmes à chaque palier (le 1 000e passait de
+51 704 à 51 851) ; le palier de 38 400 lancé seul prend 2 minutes, au même
+pic de mémoire que dans la série (environ 8 Go au CLI, atteint dès 19 200).
 
 Mesures sur un export réel (CLI, plafond d'un million, efficience, VIT ≥ 320) :
 après les élagages sûrs, 94 à 215 runes par emplacement, déjà toutes gardées
@@ -93,8 +106,9 @@ La règle est `suiteExhaustive`, la même à l'écran et au CLI :
   trouverait encore plus de builds que le plafond n'en garde. S'il est aussi
   sans heuristique, la recherche reste exhaustive : ses meilleurs sont ceux de
   la recherche exacte ;
-- **le dernier palier qui double**, complet, ou un palier « toutes les
-  runes » qui ne se dirait pas sans heuristique (jamais une boucle).
+- **le palier après Extrême**, complet mais amputé par la rétention, ou un
+  palier « toutes les runes » qui ne se dirait pas sans heuristique : il fait
+  le résultat, et rien au-delà (jamais une boucle).
 
 Coupée par le plafond de builds ou par la mémoire, ou arrêtée au-delà du plafond
 sans être sans heuristique, la recherche n'a pas pu être exhaustive : l'écran demande de **resserrer les critères**
@@ -108,21 +122,26 @@ qu'il en reste (`filetDuPalier`).
 build 701,3 ; Moyen, complet, 732,9. D'où le repli sur le dernier palier
 complet, jamais sur le palier coupé.
 
-## Le palier complet est gardé, pas relancé
+## Le palier complet est gardé, affiché, pas relancé
 
 Pendant qu'un palier tourne, le précédent, complet, est **gardé** : son
-classeur (le Worker qui tient le classement, avec ses résolveurs) est mis de
-côté et le nouveau palier reçoit le sien (`useBuildOptimSearch`, `Garde`).
+classeur (le Worker qui tient le classement, avec ses résolveurs) reste à
+l'écran et le nouveau palier reçoit le sien (`useBuildOptimSearch`, `Garde`).
 
-- Le palier finit complet : l'ancien classeur est libéré, le nouveau est
-  gardé à son tour pendant le palier suivant.
-- Le palier est coupé : son classeur est libéré, le gardé revient à l'écran
-  tel quel, avec sa dernière page, son bilan et sa photo ; si l'écran a changé
-  de tri pendant le palier coupé, le gardé reçoit la vue courante. Rien ne se
-  relance.
-- Le gardé continue son travail hors de l'écran (sa file de résolution) : ses
-  pages attendent son retour, aucune ne s'affiche. Perdu (panne de son
-  Worker), il est oublié et le palier en cours continue, sans repli.
+- **Ses résultats restent affichés et utilisables** pendant le palier
+  suivant (demande de l'utilisateur, 2026-12-21) : ses pages, sa photo (les
+  chiffres des cartes), sa file de résolution qui continue ; un changement de
+  tri ou de page va à son classeur, et à celui du palier en cours. Les pages
+  du palier en cours attendent sa fin, aucune ne s'affiche avant
+  (`enCoursRef` : la dernière page de la recherche en cours, affichée ou
+  non ; `publicationRef` : la page à l'écran).
+- Le palier finit complet : ses résultats remplacent ceux du gardé à
+  l'écran, et l'ancien classeur est libéré.
+- Le palier est coupé : son classeur est libéré, le gardé, déjà à l'écran,
+  le reste tel quel, avec sa dernière page, son bilan et sa photo. Rien ne
+  se relance.
+- Perdu (panne de son Worker), le gardé est oublié et le palier en cours
+  continue, sans repli.
 
 **Mémoire** : le palier lancé pendant qu'un autre est gardé reçoit le reste
 du plafond de builds (`plafondDuPalier` : le plafond moins les builds
@@ -136,10 +155,12 @@ gardé, pour le même pic de mémoire pendant le palier suivant.
 
 ## À l'écran
 
-Pendant la recherche, chaque palier repart des résultats en direct ; une
-ligne au-dessus de la progression nomme le palier (« Recherche exhaustive :
-palier Extrême », puis « … palier toutes les runes, compartiments sans
-limite » ou « … palier 600 runes par emplacement »). À la fin, elle
+Pendant Extrême, les résultats arrivent en direct ; pendant le palier
+suivant, ceux d'Extrême restent à l'écran. Une ligne au-dessus de la
+progression nomme le palier (« Recherche exhaustive : palier Extrême », puis
+« … palier toutes les runes, compartiments sans limite ; résultats du palier
+Extrême affichés en attendant. » ou « … palier 38 400 runes par
+emplacement ; … »). À la fin, elle
 dit le palier complet sans heuristique, ou le palier atteint et la raison, ou
 le palier coupé, sa raison et le palier gardé qui fait le résultat ; suivie,
 sur le plafond ou la mémoire, de l'invitation à resserrer les critères
@@ -155,9 +176,10 @@ pré-filtrage du dernier (`capDeProfondeur`), et `chargerRecette` le signale.
 ## Tests
 
 `tests/profondeur-exhaustive.test.ts` (règle, recette, CLI, source de l'écran,
-hook avec Workers simulés : paliers, palier gardé et rendu, plafond réduit, vue
-transmise, palier « toutes les runes », arrêt sans heuristique, Extrême saturé,
-palier au-delà du plafond, « Arrêter ») ; `tests/recherche-sans-heuristique.test.ts` (l'indicateur contre
+hook avec Workers simulés : paliers, palier gardé affiché pendant le suivant
+et rendu, pages du palier en cours retenues jusqu'à sa fin, plafond réduit,
+vue servie aux deux classeurs, palier « toutes les runes », arrêt sans
+heuristique, Extrême saturé, palier au-delà du plafond, « Arrêter ») ; `tests/recherche-sans-heuristique.test.ts` (l'indicateur contre
 une référence exhaustive à rétention étroite et sans limite, les runes sûres
 et le pré-filtrage complet à 120 runes par emplacement, la source du Worker) ; `tests/rendu/optimizer-ecran.test.tsx`,
 `testRenduOptimizerProfondeurExhaustive` (cran au bureau seulement, lignes de

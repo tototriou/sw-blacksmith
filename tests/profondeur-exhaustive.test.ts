@@ -17,8 +17,8 @@ import { egal, ok, titre } from './outils';
 
 const FILET = 10 * 60 * 1000;
 const EXTREME = SLOT_FILTER_PRESETS.find((p) => p.key === 'extreme')!.cap;
-const P600: Palier = { rang: 1, cap: 600, tout: false };
-const P1200: Palier = { rang: 2, cap: 1200, tout: false };
+// Le palier qui suit Extrême quand l'espace est trop grand pour « toutes les runes ».
+const PMAX: Palier = { rang: 1, cap: CAP_MAX, tout: false };
 const fini = (p: Partial<PalierTermine>): PalierTermine =>
   ({ palier: PREMIER_PALIER, tronque: false, arrete: false, memoire: false, depasse: false, sansHeuristique: false, poolsSurs: null, ecouleMs: 1000, filetMs: FILET, ...p });
 
@@ -26,11 +26,12 @@ export function testProfondeurExhaustiveRegle() {
   titre('Optimizer · profondeur « Exhaustif » — paliers et règle d’arrêt');
 
   egal(PREMIER_PALIER, { rang: 0, cap: EXTREME, tout: false }, 'premier palier : Extrême');
-  egal(CAP_MAX, 38_400, 'dernier palier qui double : 38 400 runes par emplacement');
+  egal(CAP_MAX, 38_400, 'palier après Extrême, espace trop grand : 38 400 runes par emplacement');
   egal(capDeProfondeur('exhaustif'), CAP_MAX, '« Exhaustif » : le pré-filtrage de son dernier palier (estimation, scripts)');
 
-  egal(suiteExhaustive(fini({})), { suivant: P600 }, 'palier complet, une heuristique a joué, runes sûres inconnues : le pré-filtrage double');
-  egal(suiteExhaustive(fini({ poolsSurs: [300, 300, 300, 300, 300, 300] })), { suivant: P600 }, 'espace trop grand (54 millions) : le pré-filtrage double');
+  egal(suiteExhaustive(fini({})), { suivant: PMAX }, 'Extrême complet, une heuristique a joué, runes sûres inconnues : directement le palier le plus large');
+  egal(suiteExhaustive(fini({ poolsSurs: [300, 300, 300, 300, 300, 300] })), { suivant: PMAX },
+    'espace trop grand (54 millions) : directement le palier le plus large, sans palier intermédiaire');
   egal(suiteExhaustive(fini({ poolsSurs: [143, 215, 124, 94, 127, 98] })), { suivant: { rang: 1, cap: EXTREME, tout: true } },
     'espace de 5 millions de demi-builds : palier « toutes les runes »');
   egal(suiteExhaustive(fini({ poolsSurs: [50, 50, 1000, 10, 10, 10] })), { suivant: { rang: 1, cap: 1000, tout: true } },
@@ -38,32 +39,33 @@ export function testProfondeurExhaustiveRegle() {
   egal(espaceDesMoities([100, 100, 300, 100, 100, 300]), ESPACE_TOUT_MAX, 'espace : la somme des produits des deux moitiés');
   const auSeuil = suiteExhaustive(fini({ poolsSurs: [100, 100, 300, 100, 100, 300] }));
   ok('suivant' in auSeuil && auSeuil.suivant.tout, 'espace au seuil : « toutes les runes »');
-  egal(suiteExhaustive(fini({ poolsSurs: [100, 100, 301, 100, 100, 300] })), { suivant: P600 }, 'espace au-delà du seuil : le pré-filtrage double');
+  egal(suiteExhaustive(fini({ poolsSurs: [100, 100, 301, 100, 100, 300] })), { suivant: PMAX }, 'espace au-delà du seuil : le palier le plus large');
   egal(suiteExhaustive(fini({ palier: { rang: 1, cap: 300, tout: true }, sansHeuristique: true })), { fin: 'exhaustif' }, '« toutes les runes » complet : recherche exhaustive');
   egal(suiteExhaustive(fini({ palier: { rang: 1, cap: 300, tout: true }, poolsSurs: [1, 1, 1, 1, 1, 1] })), { fin: 'dernier' },
     '« toutes les runes » qui ne se dirait pas sans heuristique : rien au-delà, jamais une boucle');
-  egal(suiteExhaustive(fini({ palier: P1200, sansHeuristique: true })), { fin: 'exhaustif' }, 'palier complet sans heuristique : fin, recherche exhaustive');
+  egal(suiteExhaustive(fini({ palier: PMAX, sansHeuristique: true })), { fin: 'exhaustif' }, 'palier le plus large complet sans heuristique : fin, recherche exhaustive');
+  egal(suiteExhaustive(fini({ palier: PMAX, poolsSurs: [10, 10, 10, 10, 10, 10] })), { fin: 'dernier' },
+    'palier le plus large complet, une heuristique a joué : fin, aucun palier de plus, même sur un petit espace');
   egal(suiteExhaustive(fini({ sansHeuristique: true })), { fin: 'exhaustif' }, 'Extrême déjà sans heuristique : fin dès le premier palier');
   egal(suiteExhaustive(fini({ tronque: true })), { fin: 'plafond' }, 'Extrême saturé : la série s’arrête là, ses builds restent');
   egal(suiteExhaustive(fini({ tronque: true, sansHeuristique: true })), { fin: 'plafond' }, 'tronqué : jamais exhaustif, même sans heuristique');
-  egal(suiteExhaustive(fini({ tronque: true, palier: P1200 })), { garde: true, fin: 'plafond' }, 'palier saturé : le palier complet gardé fait le résultat');
+  egal(suiteExhaustive(fini({ tronque: true, palier: PMAX })), { garde: true, fin: 'plafond' }, 'palier saturé : le palier complet gardé fait le résultat');
   egal(suiteExhaustive(fini({ depasse: true })), { fin: 'plafond' }, 'Extrême au-delà du plafond : complet, ses meilleurs restent, la série s’arrête là');
-  egal(suiteExhaustive(fini({ depasse: true, palier: P1200, poolsSurs: [10, 10, 10, 10, 10, 10] })), { fin: 'plafond' },
+  egal(suiteExhaustive(fini({ depasse: true, palier: PMAX, poolsSurs: [10, 10, 10, 10, 10, 10] })), { fin: 'plafond' },
     'palier au-delà du plafond : il fait le résultat (pas de repli sur le gardé), aucun palier de plus');
-  egal(suiteExhaustive(fini({ depasse: true, sansHeuristique: true, palier: P1200 })), { fin: 'exhaustif' },
+  egal(suiteExhaustive(fini({ depasse: true, sansHeuristique: true, palier: PMAX })), { fin: 'exhaustif' },
     'au-delà du plafond mais sans heuristique : ses meilleurs sont ceux de la recherche exacte');
-  egal(suiteExhaustive(fini({ depasse: true, tronque: true, palier: P1200, ecouleMs: FILET })), { garde: true, fin: 'temps' },
+  egal(suiteExhaustive(fini({ depasse: true, tronque: true, palier: PMAX, ecouleMs: FILET })), { garde: true, fin: 'temps' },
     'au-delà du plafond et coupé par le filet : le repli sur le gardé prime');
-  egal(etatExhaustif(P600, 'plafond').resserrer, true, 'au-delà du plafond : l’écran demande de resserrer les critères');
-  egal(suiteExhaustive(fini({ memoire: true, tronque: true, palier: P1200 })), { garde: true, fin: 'memoire' }, 'arrêt sur la mémoire : même repli, raison nommée');
-  egal(suiteExhaustive(fini({ tronque: true, palier: P1200, ecouleMs: FILET })), { garde: true, fin: 'temps' }, 'filet de temps écoulé : même repli');
-  egal(suiteExhaustive(fini({ arrete: true, tronque: true, palier: P1200 })), { garde: true, fin: 'arret' }, '« Arrêter » : même repli');
+  egal(etatExhaustif(PMAX, 'plafond').resserrer, true, 'au-delà du plafond : l’écran demande de resserrer les critères');
+  egal(suiteExhaustive(fini({ memoire: true, tronque: true, palier: PMAX })), { garde: true, fin: 'memoire' }, 'arrêt sur la mémoire : même repli, raison nommée');
+  egal(suiteExhaustive(fini({ tronque: true, palier: PMAX, ecouleMs: FILET })), { garde: true, fin: 'temps' }, 'filet de temps écoulé : même repli');
+  egal(suiteExhaustive(fini({ arrete: true, tronque: true, palier: PMAX })), { garde: true, fin: 'arret' }, '« Arrêter » : même repli');
   egal(suiteExhaustive(fini({ arrete: true, tronque: true })), { fin: 'arret' }, '« Arrêter » au premier palier : son résultat partiel');
-  egal(suiteExhaustive(fini({ arrete: true, palier: P1200 })), { fin: 'arret' }, '« Arrêter » après la fin d’un palier complet : il fait le résultat');
-  egal(suiteExhaustive(fini({ palier: { rang: 7, cap: CAP_MAX, tout: false } })), { fin: 'dernier' }, 'dernier palier qui double, complet : fin');
-  egal(suiteExhaustive(fini({ ecouleMs: FILET - 1 })), { suivant: P600 }, 'aucun budget de temps : le suivant part tant que le filet n’est pas écoulé');
+  egal(suiteExhaustive(fini({ arrete: true, palier: PMAX })), { fin: 'arret' }, '« Arrêter » après la fin d’un palier complet : il fait le résultat');
+  egal(suiteExhaustive(fini({ ecouleMs: FILET - 1 })), { suivant: PMAX }, 'aucun budget de temps : le suivant part tant que le filet n’est pas écoulé');
 
-  egal(parametresDuPalier(P600), { slotFilterCap: 600 }, 'palier qui double : son pré-filtrage, la rétention qui en dérive');
+  egal(parametresDuPalier(PMAX), { slotFilterCap: CAP_MAX }, 'palier le plus large : son pré-filtrage, la rétention qui en dérive');
   egal(parametresDuPalier({ rang: 1, cap: 300, tout: true }), { slotFilterCap: 300, bucketCap: Infinity }, '« toutes les runes » : rétention sans limite');
   egal(filetDuPalier(0, FILET), FILET, 'premier palier : tout le filet');
   egal(filetDuPalier(90_000, FILET), FILET - 90_000, 'palier suivant : ce qu’il reste du filet de l’ensemble');
@@ -71,7 +73,9 @@ export function testProfondeurExhaustiveRegle() {
   egal(plafondDuPalier(1_000_000, 452_950), 547_050, 'palier lancé avec un palier gardé : le reste du plafond');
   egal(plafondDuPalier(1_000, 1_000), 1, 'plafond déjà pris par le gardé : 1, jamais 0');
 
-  egal(etatExhaustif(P600, 'plafond', { palier: P1200, raison: 'plafond' }).coupe, { palier: P1200, raison: 'plafond' }, 'état : le palier coupé et sa raison');
+  egal(etatExhaustif(PREMIER_PALIER, 'plafond', { palier: PMAX, raison: 'plafond' }).coupe, { palier: PMAX, raison: 'plafond' }, 'état : le palier coupé et sa raison');
+  egal(etatExhaustif(PMAX, null, null, PREMIER_PALIER).affiche, PREMIER_PALIER, 'état : le palier gardé dont les résultats sont à l’écran pendant le palier en cours');
+  egal(etatExhaustif(PMAX).affiche, null, 'état : rien de gardé par défaut');
   egal((['plafond', 'memoire', 'temps', 'arret', 'exhaustif', 'dernier', null] as const).map((f) => etatExhaustif(PREMIER_PALIER, f).resserrer),
     [true, true, false, false, false, false, false], 'resserrer les critères : sur le plafond de builds ou la mémoire seulement');
 
@@ -113,9 +117,9 @@ export function testProfondeurExhaustiveRecette() {
 }
 
 // Le vrai hook, Workers simulés : chaque palier est une recherche entière au
-// pré-filtrage du palier, dans son propre classeur ; le dernier palier complet
-// est gardé pendant le suivant et revient, sans relance, si celui-ci est coupé ;
-// la série s'arrête au premier palier complet sans heuristique.
+// pré-filtrage du palier, dans son propre classeur ; Extrême, complet, est
+// gardé pendant le palier suivant, ses résultats à l'écran, et revient, sans
+// relance, si celui-ci est coupé ; après Extrême, un seul palier.
 export function testProfondeurExhaustiveHook() {
   titre('Optimizer · profondeur « Exhaustif » — paliers enchaînés par le hook de recherche');
   const banc = monterRecherche(), ancienWorker = globalThis.Worker;
@@ -153,7 +157,9 @@ export function testProfondeurExhaustiveHook() {
     c.onmessage({ data: { type: 'ouverte', versionSchema: 1, idRecherche: ouverture.idRecherche, idDemande: ouverture.idDemande } });
     const demande = recherches()[recherches().length - 1].envoyes.find((m: any) => m.type === 'recherche');
     const vues = c.envoyes.filter((m: any) => m.type === 'vue' && m.idRecherche === ouverture.idRecherche);
-    const publication = transport(ouverture.idRecherche, ouverture.idDemande, tronque, n, sansHeuristique, poolsSurs, vues[vues.length - 1], plafond);
+    // Une révision de plus que celle du classeur de test : une page sans bilan (révision 1) peut la précéder.
+    const scellee = transport(ouverture.idRecherche, ouverture.idDemande, tronque, n, sansHeuristique, poolsSurs, vues[vues.length - 1], plafond);
+    const publication = { ...scellee, versions: { ...scellee.versions, revisionPubliee: scellee.versions.revisionPubliee + 1 } };
     c.onmessage({ data: { type: 'publication', versionSchema: 1, publication } });
     await Promise.resolve();
     return { params: demande.params as { slotFilterCap: number; maxMs: number; maxCollected?: number; bucketCap?: number }, publication, classeur: c };
@@ -169,54 +175,78 @@ export function testProfondeurExhaustiveHook() {
         && extreme.params.bucketCap === undefined,
         `palier Extrême : son pré-filtrage, tout le filet, plafond de la recherche (${JSON.stringify(extreme.params)})`);
       const apres = banc.rendre();
-      ok(apres.status === 'running' && apres.result === null && isDeepStrictEqual(apres.exhaustif, etatExhaustif(P600)),
-        `Extrême complet, une heuristique a joué : toujours en cours, palier 600 lancé (${apres.status}, ${JSON.stringify(apres.exhaustif)})`);
-      ok(!extreme.classeur.termine && classeur() !== extreme.classeur, 'Extrême gardé : son classeur vit, 600 a le sien');
-      const p600 = await finirPalier(false);
-      ok(p600.params.slotFilterCap === 600 && p600.params.maxMs > 0 && p600.params.maxMs <= FILET, 'palier 600 : son pré-filtrage, le reste du filet');
-      egal(p600.params.maxCollected, plafondDuPalier(MAX_COLLECTED, candidats.length), 'palier 600 : le plafond moins les builds d’Extrême, gardé');
-      ok(extreme.classeur.termine && !p600.classeur.termine, '600 complet : Extrême libéré, 600 gardé à son tour');
+      ok(apres.status === 'running' && apres.result === null && isDeepStrictEqual(apres.exhaustif, etatExhaustif(PMAX, null, null, PREMIER_PALIER)),
+        `Extrême complet, une heuristique a joué : toujours en cours, directement le palier le plus large, Extrême affiché (${apres.status}, ${JSON.stringify(apres.exhaustif)})`);
+      ok(!extreme.classeur.termine && classeur() !== extreme.classeur, 'Extrême gardé : son classeur vit, le palier le plus large a le sien');
+      ok(apres.classement === extreme.publication && apres.contexte?.recherche.slotFilterCap === EXTREME,
+        'pendant le palier le plus large, la page d’Extrême reste à l’écran, avec sa photo');
 
-      // Pendant 1200, le gardé publie encore (sa file de résolution) : la page attend, hors de l'écran.
-      const tardive = { ...p600.publication, versions: { ...p600.publication.versions, revisionPubliee: p600.publication.versions.revisionPubliee + 1 } };
-      p600.classeur.onmessage({ data: { type: 'publication', versionSchema: 1, publication: tardive } });
-      ok(banc.rendre().classement === null && banc.rendre().status === 'running', 'une page du gardé pendant 1200 ne s’affiche pas');
-      // Pendant 1200, l'écran change de tri : le gardé n'en sait rien jusqu'à son retour.
+      // Pendant le palier suivant, le gardé publie encore (sa file de résolution) : sa page s'affiche.
+      const tardive = { ...extreme.publication, versions: { ...extreme.publication.versions, revisionPubliee: extreme.publication.versions.revisionPubliee + 1 } };
+      extreme.classeur.onmessage({ data: { type: 'publication', versionSchema: 1, publication: tardive } });
+      ok(banc.rendre().classement === tardive && banc.rendre().status === 'running', 'une page du gardé pendant le palier suivant s’affiche');
+      // Une page du palier en cours, avant son bilan, attend : la page d'Extrême reste.
+      const enCours = classeur(), ouverturePmax = enCours.envoyes.filter((m: any) => m.type === 'ouvrir').pop();
+      enCours.onmessage({ data: { type: 'ouverte', versionSchema: 1, idRecherche: ouverturePmax.idRecherche, idDemande: ouverturePmax.idDemande } });
+      // Révision 1 : la page scellée de `finirPalier` vient après elle.
+      const pageEnCours = { ...tardive, bilan: null, versions: { ...tardive.versions, idRecherche: ouverturePmax.idRecherche, idDemande: ouverturePmax.idDemande,
+        idVue: 1, revisionPubliee: 1 } };
+      enCours.onmessage({ data: { type: 'publication', versionSchema: 1, publication: pageEnCours } });
+      ok(banc.rendre().classement === tardive && banc.rendre().status === 'running', 'une page du palier en cours, avant son bilan, ne remplace pas celle d’Extrême');
+      // L'écran change de tri : le gardé, à l'écran, la sert aussitôt ; le palier en cours aussi.
       const autreVue = { ...d.vue, page: 2 };
       banc.rendre().changerVue(autreVue);
-      ok(!p600.classeur.envoyes.some((m: any) => m.type === 'vue'), 'une vue changée pendant 1200 ne va qu’au classeur de 1200');
-      // 1200 sature : 600, gardé, revient tel quel ; rien ne se relance.
-      const p1200 = await finirPalier(true, 3);
-      egal(p1200.params.slotFilterCap, 1200, 'palier 1200 : son pré-filtrage');
+      const vuesGarde = extreme.classeur.envoyes.filter((m: any) => m.type === 'vue');
+      ok(vuesGarde.length === 1 && isDeepStrictEqual(vuesGarde[0].vue, autreVue) && enCours.envoyes.some((m: any) => m.type === 'vue' && isDeepStrictEqual(m.vue, autreVue)),
+        'une vue changée pendant le palier suivant va au gardé, à l’écran, et au palier en cours');
+      // Le palier le plus large sature : Extrême, gardé, fait le résultat ; rien ne se relance.
+      const pmax = await finirPalier(true, 3);
+      ok(pmax.params.slotFilterCap === CAP_MAX && pmax.params.bucketCap === undefined && pmax.params.maxMs > 0 && pmax.params.maxMs <= FILET,
+        `palier le plus large : son pré-filtrage, la rétention qui en dérive, le reste du filet (${JSON.stringify(pmax.params)})`);
+      egal(pmax.params.maxCollected, plafondDuPalier(MAX_COLLECTED, candidats.length), 'palier le plus large : le plafond moins les builds d’Extrême, gardé');
       const fin = banc.rendre();
-      ok(fin.status === 'done' && fin.result?.nombre === candidats.length && isDeepStrictEqual(fin.exhaustif, etatExhaustif(P600, 'plafond', { palier: P1200, raison: 'plafond' })),
-        `1200 saturé : le résultat de 600, gardé, arrêt sur le plafond de 1200 (${fin.result?.nombre}, ${JSON.stringify(fin.exhaustif)})`);
-      ok(fin.exhaustif?.resserrer === true, '1200 saturé : l’écran demande de resserrer les critères');
-      ok(fin.classement === tardive, '1200 saturé : la dernière page de 600 revient à l’écran');
-      egal(recherches().length, 3, 'trois recherches : Extrême, 600, 1200 ; aucune relance');
-      ok(p1200.classeur.termine && classeur() === p600.classeur && vivants('classement.worker').length === 1,
-        '1200 saturé : son classeur libéré, celui de 600 à l’écran, seul');
+      ok(fin.status === 'done' && fin.result?.nombre === candidats.length
+        && isDeepStrictEqual(fin.exhaustif, etatExhaustif(PREMIER_PALIER, 'plafond', { palier: PMAX, raison: 'plafond' })),
+        `palier le plus large saturé : le résultat d’Extrême, gardé, arrêt sur le plafond (${fin.result?.nombre}, ${JSON.stringify(fin.exhaustif)})`);
+      ok(fin.exhaustif?.resserrer === true, 'palier le plus large saturé : l’écran demande de resserrer les critères');
+      ok(fin.classement === tardive && fin.contexte?.recherche.slotFilterCap === EXTREME, 'palier le plus large saturé : la dernière page d’Extrême reste à l’écran');
+      egal(recherches().length, 2, 'deux recherches : Extrême, puis le palier le plus large ; aucun palier intermédiaire, aucune relance');
+      ok(pmax.classeur.termine && classeur() === extreme.classeur && vivants('classement.worker').length === 1,
+        'palier le plus large saturé : son classeur libéré, celui d’Extrême à l’écran, seul');
       egal(vivants('resolution.worker').length, resolveurs, 'résolveurs : ceux d’un seul classeur, aucun laissé derrière');
-      const vueRendue = p600.classeur.envoyes.filter((m: any) => m.type === 'vue');
-      ok(vueRendue.length === 1 && isDeepStrictEqual(vueRendue[0].vue, autreVue), 'au retour, 600 reçoit la vue courante de l’écran');
+      egal(extreme.classeur.envoyes.filter((m: any) => m.type === 'vue').length, 1, 'au retour, Extrême sert déjà la vue courante : rien de plus à lui envoyer');
+
+      // Le palier le plus large complet : ses résultats remplacent ceux d'Extrême à l'écran.
+      banc.rendre().run(d.params, d.photo, d.vue, { exhaustif: true });
+      const ext1 = await finirPalier(false);
+      ok(banc.rendre().classement === ext1.publication, 'Extrême complet : sa page à l’écran pendant le palier suivant');
+      const large = await finirPalier(false, 4);
+      const fl = banc.rendre();
+      ok(fl.status === 'done' && fl.result?.nombre === 4 && fl.classement === large.publication && isDeepStrictEqual(fl.exhaustif, etatExhaustif(PMAX, 'dernier'))
+        && fl.exhaustif?.resserrer === false,
+        `palier le plus large complet : sa page remplace celle d’Extrême, fin au dernier palier (${fl.result?.nombre}, ${JSON.stringify(fl.exhaustif)})`);
+      ok(ext1.classeur.termine && classeur() === large.classeur && vivants('classement.worker').length === 1, 'palier le plus large complet : Extrême libéré, lui seul à l’écran');
+      const suite = { ...large.publication, versions: { ...large.publication.versions, revisionPubliee: large.publication.versions.revisionPubliee + 1 } };
+      large.classeur.onmessage({ data: { type: 'publication', versionSchema: 1, publication: suite } });
+      ok(banc.rendre().classement === suite && banc.rendre().status === 'done', 'après la fin, les pages du palier le plus large s’affichent');
 
       // Sans « exhaustif », la photo est lancée telle quelle et l'état d'Exhaustif s'efface.
       banc.rendre().run(d.params, d.photo, d.vue);
       ok(banc.rendre().exhaustif === null, 'recherche à un préréglage : aucun état d’Exhaustif');
       const seule = await finirPalier(false, candidats.length, true);
       ok(seule.params.slotFilterCap === d.photo.recherche.slotFilterCap && seule.params.maxCollected === undefined && banc.rendre().status === 'done'
-        && recherches().length === 4, 'recherche à un préréglage : une seule recherche, son pré-filtrage, son plafond, même sans heuristique');
+        && recherches().length === 5, 'recherche à un préréglage : une seule recherche, son pré-filtrage, son plafond, même sans heuristique');
 
-      // 600 complet sans heuristique : la recherche est exhaustive, la série s'arrête là.
+      // Le palier le plus large complet sans heuristique : la recherche est exhaustive.
       banc.rendre().run(d.params, d.photo, d.vue, { exhaustif: true });
       const avantComplete = recherches().length;
       const ext2 = await finirPalier(false);
       const exhaustive = await finirPalier(false, 4, true);
       const fe = banc.rendre();
-      ok(fe.status === 'done' && fe.result?.nombre === 4 && isDeepStrictEqual(fe.exhaustif, etatExhaustif(P600, 'exhaustif')) && fe.exhaustif?.resserrer === false,
-        `600 sans heuristique : son résultat, recherche exhaustive (${fe.result?.nombre}, ${JSON.stringify(fe.exhaustif)})`);
+      ok(fe.status === 'done' && fe.result?.nombre === 4 && isDeepStrictEqual(fe.exhaustif, etatExhaustif(PMAX, 'exhaustif')) && fe.exhaustif?.resserrer === false,
+        `palier le plus large sans heuristique : son résultat, recherche exhaustive (${fe.result?.nombre}, ${JSON.stringify(fe.exhaustif)})`);
       ok(recherches().length === avantComplete + 2 && ext2.classeur.termine && classeur() === exhaustive.classeur && vivants('classement.worker').length === 1,
-        '600 sans heuristique : aucun palier de plus, Extrême libéré, 600 seul à l’écran');
+        'palier le plus large sans heuristique : aucun palier de plus, Extrême libéré, lui seul à l’écran');
 
       // Peu de runes sûres : après Extrême, un seul palier « toutes les runes », sans limite de compartiment.
       banc.rendre().run(d.params, d.photo, d.vue, { exhaustif: true });
@@ -237,27 +267,27 @@ export function testProfondeurExhaustiveHook() {
       ok(fs.status === 'done' && fs.result?.nombre === 2 && isDeepStrictEqual(fs.exhaustif, etatExhaustif(PREMIER_PALIER, 'plafond')) && fs.exhaustif?.resserrer === true
         && recherches().length === avantSature + 1, `Extrême saturé : ses builds, aucun palier de plus, resserrer les critères (${JSON.stringify(fs.exhaustif)})`);
 
-      // Au-delà du plafond : 600 va au bout et garde ses meilleurs ; il fait le résultat, la série s'arrête là.
+      // Au-delà du plafond : le palier le plus large va au bout et garde ses meilleurs ; il fait le résultat, la série s'arrête là.
       banc.rendre().run(d.params, d.photo, d.vue, { exhaustif: true });
       const avantDepasse = recherches().length;
       const extDepasse = await finirPalier(false);
       const depasse = await finirPalier(false, candidats.length, false, [10, 10, 10, 10, 10, 10], 2);
       const fd = banc.rendre();
       ok(depasse.publication.depassement?.plafond === 2 && depasse.publication.depassement?.trouves === candidats.length,
-        `600 au-delà du plafond : le classeur garde 2 builds sur ${candidats.length} (${JSON.stringify(depasse.publication.depassement)})`);
-      ok(fd.status === 'done' && isDeepStrictEqual(fd.exhaustif, etatExhaustif(P600, 'plafond')) && fd.exhaustif?.resserrer === true
+        `palier le plus large au-delà du plafond : le classeur garde 2 builds sur ${candidats.length} (${JSON.stringify(depasse.publication.depassement)})`);
+      ok(fd.status === 'done' && isDeepStrictEqual(fd.exhaustif, etatExhaustif(PMAX, 'plafond')) && fd.exhaustif?.resserrer === true
         && recherches().length === avantDepasse + 2 && extDepasse.classeur.termine && classeur() === depasse.classeur,
-        `600 au-delà du plafond : ses meilleurs, pas de repli sur Extrême, aucun palier de plus, resserrer (${JSON.stringify(fd.exhaustif)})`);
+        `palier le plus large au-delà du plafond : ses meilleurs, pas de repli sur Extrême, aucun palier de plus, resserrer (${JSON.stringify(fd.exhaustif)})`);
 
-      // « Arrêter » pendant 600 : Extrême, gardé, fait le résultat.
+      // « Arrêter » pendant le palier le plus large : Extrême, gardé, fait le résultat.
       banc.rendre().run(d.params, d.photo, d.vue, { exhaustif: true });
       const avant = recherches().length;
       await finirPalier(false);
       banc.rendre().stop();
       await finirPalier(true, 2);
       ok(banc.rendre().status === 'done' && banc.rendre().result?.nombre === candidats.length
-        && isDeepStrictEqual(banc.rendre().exhaustif, etatExhaustif(PREMIER_PALIER, 'arret', { palier: P600, raison: 'arret' })) && recherches().length === avant + 2,
-        `« Arrêter » pendant 600 : le résultat d’Extrême, gardé (${JSON.stringify(banc.rendre().exhaustif)})`);
+        && isDeepStrictEqual(banc.rendre().exhaustif, etatExhaustif(PREMIER_PALIER, 'arret', { palier: PMAX, raison: 'arret' })) && recherches().length === avant + 2,
+        `« Arrêter » pendant le palier le plus large : le résultat d’Extrême, gardé (${JSON.stringify(banc.rendre().exhaustif)})`);
 
       // « Arrêter » pendant Extrême : rien de gardé, son résultat partiel reste.
       banc.rendre().run(d.params, d.photo, d.vue, { exhaustif: true });

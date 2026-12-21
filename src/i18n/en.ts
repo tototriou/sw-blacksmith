@@ -3669,7 +3669,7 @@ export const en: Dictionnaire = {
       },
       exhaustif: {
         libelle: 'Exhaustive',
-        aide: 'Starts at Extreme and widens the search step by step, until a search with no heuristic elimination at all (all runes, unlimited compartments, when your inventory allows it). If the build cap is reached first, the search stops and keeps its results: tighten the criteria then.',
+        aide: 'Searches at Extreme first, whose results stay on screen, then runs a much wider search: all runes, unlimited compartments, when your inventory allows it, and the widest pre-filter otherwise. If the build cap is reached, the search stops and keeps its results: tighten the criteria then.',
       },
     },
     criteres: {
@@ -4126,6 +4126,7 @@ export const en: Dictionnaire = {
         attendez: 'Wait for the search to finish to be sure to find your optimal build.',
         exhaustif: {
           palier: (nom: string) => `Exhaustive search: ${nom} step`,
+          affiche: (nom: string, affiche: string) => `Exhaustive search: ${nom} step; results of the ${affiche} step shown meanwhile.`,
           runesParEmplacement: (n: string) => `${n} runes per slot`,
           toutesLesRunes: 'all runes, unlimited compartments',
           complete: (nom: string) => `Exhaustive search: complete at the ${nom} step, with no heuristic elimination at all.`,

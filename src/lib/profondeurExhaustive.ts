@@ -1,19 +1,26 @@
 // Profondeur de recherche « Exhaustif » : la recherche part d'Extrême, puis
-// monte jusqu'à un palier qu'aucune heuristique n'a amputé : toutes les runes
-// de chaque emplacement gardées par le pré-filtrage, aucun compartiment plein
-// à la rétention (`SearchResult.sansHeuristique`). Ce palier, complet, est le
-// résultat exact de la recherche (sous le plafond de builds).
+// passe à un palier qu'aucune heuristique ne devrait amputer : toutes les
+// runes de chaque emplacement gardées par le pré-filtrage, aucun compartiment
+// plein à la rétention (`SearchResult.sansHeuristique`). Ce palier, complet,
+// est le résultat exact de la recherche (sous le plafond de builds).
 //
-// Après Extrême, deux façons de monter. Si l'espace des demi-builds que les
-// élagages sûrs laissent est petit (`espaceDesMoities` ≤ `ESPACE_TOUT_MAX`),
-// un seul palier « toutes les runes » : pré-filtrage au-delà du plus grand
-// emplacement, rétention sans limite (`bucketCap` infini) ; il est sans
-// heuristique par construction. Sinon le pré-filtrage double à chaque palier
-// (600, 1 200… 38 400), la rétention avec lui (`bucketCapFor`). Mesuré sur un
-// export réel (VIT ≥ 320) : après les élagages sûrs, 94 à 215 runes par
-// emplacement, déjà toutes gardées par Extrême ; huit doublements (110 s
-// cumulées) n'y prouvaient rien, un palier « toutes les runes » le prouve en
-// 25 s (5 millions de demi-builds possibles, pic de 2,6 Go au CLI).
+// Après Extrême, un seul palier de plus, le plus haut que la recherche
+// s'autorise. Si l'espace des demi-builds que les élagages sûrs laissent est
+// petit (`espaceDesMoities` ≤ `ESPACE_TOUT_MAX`), le palier « toutes les
+// runes » : pré-filtrage au-delà du plus grand emplacement, rétention sans
+// limite (`bucketCap` infini) ; il est sans heuristique par construction.
+// Sinon le palier de `CAP_MAX` runes par emplacement, la rétention avec lui
+// (`bucketCapFor`). Mesuré sur un export réel (VIT ≥ 320) : après les élagages
+// sûrs, 94 à 215 runes par emplacement, déjà toutes gardées par Extrême ; un
+// palier « toutes les runes » prouve la recherche exhaustive en 25 s (5
+// millions de demi-builds possibles, pic de 2,6 Go au CLI).
+//
+// Pas de paliers intermédiaires (décision de l'utilisateur, 2026-12-21) : ils
+// doublaient le pré-filtrage d'Extrême à `CAP_MAX`, chacun une recherche
+// entière. Mesuré sur un export réel (Lushen, Rage, Dégâts réels, 124 millions
+// de demi-builds sûrs, CLI) : huit paliers et 7 minutes, les cinq meilleurs
+// builds identiques à chaque palier, et le dernier seul en 2 minutes, au même
+// pic de mémoire que dans la série.
 //
 // Les paliers sont emboîtés (docs/03-developpeur/optimizer/moteur/elagages.md
 // § Préréglages emboîtés) : un palier complet trouve tous les builds valides
@@ -24,12 +31,13 @@
 // ne garde que les premiers builds visités, et peut être moins bon que le
 // palier complet qui le précède (mesuré sur un export réel, VIT ≥ 300 : 600
 // runes par emplacement, saturé, meilleur build 701,3 ; Moyen, complet,
-// 732,9). Le dernier palier complet est donc GARDÉ pendant le suivant (son
-// classeur, à l'écran ; son résultat, au CLI), et c'est lui qui fait le
-// résultat quand le suivant est coupé : rien ne se relance. Extrême coupé
-// n'a rien de gardé : la série s'arrête là et garde ses builds. Coupée par le
-// plafond ou la mémoire, la recherche n'a pas pu être exhaustive : l'écran
-// demande de resserrer les critères (`EtatExhaustif.resserrer`).
+// 732,9). Extrême, complet, est donc GARDÉ pendant le palier suivant (son
+// classeur, à l'écran, où ses résultats restent affichés ; son résultat, au
+// CLI), et c'est lui qui fait le résultat quand le suivant est coupé : rien
+// ne se relance. Extrême coupé n'a rien de gardé : la série s'arrête là et
+// garde ses builds. Coupée par le plafond ou la mémoire, la recherche n'a pas
+// pu être exhaustive : l'écran demande de resserrer les critères
+// (`EtatExhaustif.resserrer`).
 //
 // Au-delà du plafond de builds (`SearchParams.auDelaDuPlafond`), un palier
 // n'est plus coupé : il va au bout et ne garde que les meilleurs selon
@@ -49,7 +57,7 @@ export type ProfondeurRecherche = SlotFilterPresetKey | 'exhaustif';
 
 const EXTREME = SLOT_FILTER_PRESETS.find((p) => p.key === 'extreme')!.cap;
 
-/** Le plus large pré-filtrage d'un palier qui double : 38 400 runes par emplacement, au-delà des plus gros comptes connus. */
+/** Le pré-filtrage du palier qui suit Extrême quand l'espace est trop grand pour « toutes les runes » : 38 400 runes par emplacement, au-delà des plus gros comptes connus. */
 export const CAP_MAX = EXTREME * 2 ** 7;
 
 /**
@@ -107,7 +115,7 @@ export function profondeurPermise(profondeur: ProfondeurRecherche, appBureau: bo
 
 /**
  * Le pré-filtrage par emplacement d'une profondeur. Pour « Exhaustif », celui
- * du dernier palier qui double : ce que la recherche peut atteindre au plus
+ * du palier le plus large qui ne garde pas toutes les runes : ce que la recherche peut atteindre au plus
  * (l'estimation du pool à l'écran, un script qui ne déroule pas les paliers).
  * Les paliers eux-mêmes passent leur propre valeur.
  */
@@ -161,14 +169,13 @@ export function suiteExhaustive(p: PalierTermine): SuiteExhaustive {
   if (p.sansHeuristique) return { fin: 'exhaustif' };
   // Complet mais au-delà du plafond : ses meilleurs font le résultat, et la recette est à resserrer.
   if (p.depasse) return { fin: 'plafond' };
-  if (p.palier.tout) return { fin: 'dernier' };
-  const rang = p.palier.rang + 1;
+  // Un seul palier après Extrême : complet, il fait le résultat.
+  if (p.palier.rang > 0) return { fin: 'dernier' };
   if (p.poolsSurs && espaceDesMoities(p.poolsSurs) <= ESPACE_TOUT_MAX) {
     // Au-delà du plus grand emplacement, le pré-filtrage garde tout.
-    return { suivant: { rang, cap: Math.max(p.palier.cap, ...p.poolsSurs), tout: true } };
+    return { suivant: { rang: 1, cap: Math.max(p.palier.cap, ...p.poolsSurs), tout: true } };
   }
-  if (p.palier.cap * 2 > CAP_MAX) return { fin: 'dernier' };
-  return { suivant: { rang, cap: p.palier.cap * 2, tout: false } };
+  return { suivant: { rang: 1, cap: CAP_MAX, tout: false } };
 }
 
 /** Le filet de temps d'un palier : ce qu'il reste de celui de l'ensemble. */
@@ -187,18 +194,22 @@ export function plafondDuPalier(plafond: number, gardes: number): number {
 
 /**
  * L'état d'« Exhaustif » que l'écran montre : le palier en cours, puis la
- * raison de l'arrêt. `coupe` : le palier coupé et pourquoi, quand `palier`
- * est le palier gardé qui fait le résultat à sa place. `resserrer` : la série
- * a buté sur le plafond de builds ou sur la mémoire (une recette trop peu
- * contrainte) ; l'écran demande de resserrer les critères.
+ * raison de l'arrêt. `affiche` : pendant le palier en cours, le palier gardé
+ * dont les résultats restent à l'écran. `coupe` : le palier coupé et
+ * pourquoi, quand `palier` est le palier gardé qui fait le résultat à sa
+ * place. `resserrer` : la série a buté sur le plafond de builds ou sur la
+ * mémoire (une recette trop peu contrainte) ; l'écran demande de resserrer
+ * les critères.
  */
 export interface EtatExhaustif {
   palier: Palier;
   fin: FinExhaustive | null;
+  affiche: Palier | null;
   coupe: { palier: Palier; raison: RaisonCoupe } | null;
   resserrer: boolean;
 }
 
-export function etatExhaustif(palier: Palier, fin: FinExhaustive | null = null, coupe: { palier: Palier; raison: RaisonCoupe } | null = null): EtatExhaustif {
-  return { palier, fin, coupe, resserrer: fin === 'plafond' || fin === 'memoire' };
+export function etatExhaustif(palier: Palier, fin: FinExhaustive | null = null, coupe: { palier: Palier; raison: RaisonCoupe } | null = null,
+  affiche: Palier | null = null): EtatExhaustif {
+  return { palier, fin, affiche, coupe, resserrer: fin === 'plafond' || fin === 'memoire' };
 }
