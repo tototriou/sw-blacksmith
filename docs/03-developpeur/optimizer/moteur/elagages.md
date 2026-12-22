@@ -325,9 +325,9 @@ en garder le résultat passe par un canal différent, coopératif :
   joker et les bornes de sets de l'autre moitié tirées de son pool. Aucun
   `bucketCap` n'est agrandi.
 - **La profondeur « Exhaustif »** (application de bureau, CLI) n'est pas un
-  préréglage du moteur : elle enchaîne des recherches entières à des
-  pré-filtrages croissants, à partir d'Extrême, et s'appuie sur cet
-  emboîtement pour garder le dernier palier complet ([feat-profondeur-exhaustive.md](../../../02-app/optimizer/feat-profondeur-exhaustive.md)).
+  préréglage du moteur : elle enchaîne deux recherches entières, Extrême puis
+  un pré-filtrage bien plus large, et s'appuie sur cet emboîtement pour
+  garder Extrême, complet, si la seconde est coupée ([feat-profondeur-exhaustive.md](../../../02-app/optimizer/feat-profondeur-exhaustive.md)).
 - **Les préréglages plus étroits** sont ceux de `SLOT_FILTER_PRESETS` dont le
   `slotFilterCap` est strictement inférieur à celui de la recherche : aucun
   pour Bas (ou un `slotFilterCap` omis, 40), Bas pour Moyen, Moyen et Bas

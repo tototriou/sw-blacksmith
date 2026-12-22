@@ -70,6 +70,14 @@ export function journal(langue: Langue): Release[] {
 // Si une ligne dépasse ~15 mots, c'est qu'elle raconte l'implémentation.
 export const RELEASES: Release[] = [
   {
+    version: null,
+    date: '2026-12-21',
+    title: 'La profondeur « Exhaustif » montre ses résultats en cours de route',
+    changes: [
+      { kind: 'fix', scope: 'Optimizer', text: 'En profondeur « Exhaustif », les résultats d’Extrême s’affichent et restent utilisables pendant la recherche plus large, qui part aussitôt sans paliers intermédiaires.' },
+    ],
+  },
+  {
     version: '2.8.1',
     date: '2026-12-21',
     title: 'L’Optimizer va au bout bien plus vite, et la tablette tient en paysage',

@@ -31,7 +31,7 @@ ici.
   préréglage plus étroit :
   [03-developpeur/optimizer/moteur/elagages.md § Préréglages emboîtés](../../03-developpeur/optimizer/moteur/elagages.md#préréglages-emboîtés).
   Sous le plafond de builds, ces autres builds peuvent être moins bons : la
-  profondeur « Exhaustif » s'arrête donc au premier palier coupé et montre le
+  profondeur « Exhaustif » s'arrête donc au palier coupé et montre le
   palier complet d'avant ([feat-profondeur-exhaustive.md](feat-profondeur-exhaustive.md)).
   Une recherche « sans heuristique » (`SearchResult.sansHeuristique`) n'a, elle,
   rien écarté que les élagages sûrs : son optimum est garanti, avec la réserve
@@ -101,11 +101,13 @@ ici.
   de reprise.
 - **La construction des moitiés n'a pas de garde-fou mémoire.** Seul le
   classement en a un. Les compartiments grandissent avec la rétention : la
-  profondeur « Exhaustif » double la sienne à chaque palier, et son palier
-  « toutes les runes » n'en a pas
+  profondeur « Exhaustif » la porte à celle de 38 400 runes par emplacement
+  après Extrême, et son palier « toutes les runes » n'en a pas
   ([feat-profondeur-exhaustive.md](feat-profondeur-exhaustive.md)). Le
   seuil de 6 millions de demi-builds borne ce dernier (2,6 Go au pic sur un
-  export réel) ; les doublements restent exposés sur un très gros compte.
+  export réel) ; le palier de 38 400 reste exposé sur un très gros compte
+  (environ 8 Go au pic au CLI sur un export réel de 4 426 runes, Dégâts
+  réels, 124 millions de demi-builds sûrs).
 - **Aucun bonus de set ne pèse au pré-filtrage ni à la rétention.** Une
   rune y vaut par sa principale, son innée et ses sous-propriétés
   (`runeContribution`), plus, pour RES et PRÉ, la part EXTERNE d'aura

@@ -262,6 +262,11 @@ export function testRenduLangueOptimizerResultats() {
   ok(exhaustif.includes('Exhaustive search: build cap reached at the 600 runes per slot step; results of the Extreme step, the last complete one.')
     && exhaustif.includes('Tighten the criteria so the search can be exhaustive.'),
   'profondeur Exhaustif : le palier coupé, la raison, le palier gardé et l’invitation à resserrer, en anglais');
+  const enAttente = enAnglais(() => texteVisible(rendre(
+    <ProgressionRecherche status="running" progress={null} refusal={null} compteAffiche={{ compte: 0 }}
+      exhaustif={etatExhaustif({ rang: 1, cap: 38_400, tout: false }, null, null, PREMIER_PALIER)} />)));
+  ok(enAttente.includes('Exhaustive search: 38,400 runes per slot step; results of the Extreme step shown meanwhile.'),
+    `profondeur Exhaustif : le palier en cours et le palier gardé à l’écran, en anglais (${enAttente})`);
   const pages = enAnglais(() => rendre(
     <PaginationResultats setResultsPage={() => {}} resultsPage={1} pageDraft={null} setPageDraft={() => {}} totalResultsPages={3} />));
   ok(boutons(pages).some((b) => b.texte === 'Next page' || b.ariaLabel === 'Next page'), 'pagination : « Next page »');

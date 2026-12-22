@@ -35,8 +35,9 @@ type Classement = { worker: Worker; resolutions: (Worker | null)[]; pilote: Clas
 // (src/lib/profondeurExhaustive.ts).
 type Paliers = { photo: ContexteResultat; vue: VueClassement; palier: Palier; debut: number };
 // Le dernier palier complet d'« Exhaustif », gardé pendant le suivant : son
-// classeur, sa photo, la vue qu'il sert, sa dernière page et son bilan. Il
-// revient tel quel si le suivant est coupé.
+// classeur, sa photo, la vue qu'il sert, sa dernière page et son bilan. Ses
+// résultats restent à l'écran pendant que le suivant tourne ; il revient tel
+// quel si le suivant est coupé.
 type Garde = { classement: Classement; palier: Palier; photo: ContexteResultat; vue: VueClassement | null;
   publication: InstantaneClassement; resultat: BilanRecherche };
 
@@ -47,7 +48,10 @@ export function useBuildOptimSearch() {
   const runIdRef = useRef(0);
   const demarrerRef = useRef<((idRecherche: number) => void) | null>(null);
   const arretDemandeRef = useRef(false);
+  // La page à l'écran : celle de la recherche en cours, ou celle du palier gardé pendant le suivant.
   const publicationRef = useRef<InstantaneClassement | null>(null);
+  // La dernière page de la recherche en cours, affichée ou non : son bilan dit qu'elle est finie.
+  const enCoursRef = useRef<InstantaneClassement | null>(null);
   const vueRef = useRef<VueClassement | null>(null);
   const [status, setStatus] = useState<BuildOptimStatus>('idle');
   const [result, setResult] = useState<BilanRecherche | null>(null);
@@ -107,28 +111,37 @@ export function useBuildOptimSearch() {
     terminerRecherche();
     const myRunId = runIdRef.current;
     setStatus('running'); setResult(null); setProgress(null); setRefusal(null); setClassementInterrompu(false);
-    setRelicContext(params.relicContext); setContexte(photo); photoRef.current = photo; vueRef.current = vue;
-    publicationRef.current = null; setClassement(null);
+    photoRef.current = photo; vueRef.current = vue; enCoursRef.current = null;
+    // Un palier gardé reste à l'écran, avec sa photo, jusqu'à la fin de celui-ci.
+    if (!gardeRef.current) { setRelicContext(params.relicContext); setContexte(photo); publicationRef.current = null; setClassement(null); }
     try {
       let d = classementRef.current;
       if (!d) {
         const worker = new Worker(new URL('../workers/classement.worker.ts', import.meta.url), { type: 'module' });
-        // Le classeur à l'écran, ou celui d'un palier d'« Exhaustif » gardé, qui
-        // continue son travail hors de l'écran.
+        // Le classeur de la recherche en cours, ou celui d'un palier
+        // d'« Exhaustif » gardé, dont les pages restent à l'écran pendant le suivant.
         const garde = () => gardeRef.current?.classement.worker === worker;
         const vivant = () => classementRef.current?.worker === worker || garde();
         // Le pool de résolveurs, pour la vie du classeur, indexé par voie ; une case vide est un Worker retiré.
         const pool: (Worker | null)[] = [];
         const pilote = new ClassementDistant({ envoyer: (m) => worker.postMessage(m),
           publier: (p) => {
-            // Gardé : sa dernière page attend son retour éventuel.
+            // Gardé : ses pages (sa file de résolution) s'affichent, et la dernière attend son retour éventuel.
             const g = gardeRef.current;
-            if (g?.classement.worker === worker) { if (p) g.publication = p; return; }
-            const precedent = publicationRef.current;
-            publicationRef.current = p; setClassement(p);
+            if (g?.classement.worker === worker) { if (p) { g.publication = p; publicationRef.current = p; setClassement(p); } return; }
+            const precedent = enCoursRef.current;
+            enCoursRef.current = p;
+            // Pendant qu'un palier gardé est à l'écran, les pages de celui-ci attendent sa fin.
+            if (!gardeRef.current) { publicationRef.current = p; setClassement(p); }
             if (!p?.bilan) return;
             if (!precedent?.bilan || precedent.versions.idRecherche !== p.versions.idRecherche) {
               if (poursuivrePaliersRef.current?.(p)) return;
+              // Ce palier fait le résultat : il remplace à l'écran le palier gardé, oublié.
+              if (publicationRef.current !== p) {
+                const photo = photoRef.current;
+                publicationRef.current = p; setClassement(p);
+                if (photo) { setContexte(photo); setRelicContext(photo.recherche.relicContext); }
+              }
               setResult(bilanDe(p.bilan, p)); setProgress(null); setStatus('done');
             }
           }, ouverte: (id) => demarrerRef.current?.(id),
@@ -183,7 +196,7 @@ export function useBuildOptimSearch() {
             if (runIdRef.current !== myRunId) return;
             const data = e.data;
             if (data.type === 'progress') {
-              if (publicationRef.current?.bilan) return;
+              if (enCoursRef.current?.bilan) return;
               if (data.phase === 'building') setProgress((prev) => ({ phase: 'building', halves: {
                 ...(prev?.phase === 'building' ? prev.halves : { A: null, B: null }),
                 [data.half]: { scanned: data.scanned, total: data.total, pct: data.pct },
@@ -195,7 +208,7 @@ export function useBuildOptimSearch() {
               distant.pilote.liberer(); setRefusal({ motif: data.motif, vide: data.vide }); setProgress(null); setStatus('refused');
             } else if (data.type === 'error') echouer(new Error(data.message));
             // Le bilan arrive dans la publication atomique du classeur ; d'ici là, l'écran dit qu'il range.
-            else if (data.type === 'result' && !publicationRef.current?.bilan) setProgress({ phase: 'classement', trouves: data.nombre });
+            else if (data.type === 'result' && !enCoursRef.current?.bilan) setProgress({ phase: 'classement', trouves: data.nombre });
           };
           worker.onerror = (e) => { if (runIdRef.current === myRunId) echouer(e.message || e); };
           worker.onmessageerror = (e) => { if (runIdRef.current === myRunId) echouer(e); };
@@ -222,7 +235,7 @@ export function useBuildOptimSearch() {
     const recherche = { ...base, ...parametresDuPalier(a.palier),
       maxMs: filetDuPalier(performance.now() - a.debut, base.maxMs ?? Infinity),
       ...(g ? { maxCollected: plafondDuPalier(base.maxCollected ?? MAX_COLLECTED, g.resultat.nombre) } : {}) };
-    setExhaustif(etatExhaustif(a.palier));
+    setExhaustif(etatExhaustif(a.palier, null, null, g?.palier ?? null));
     lancer({ ...a.photo, recherche }, a.vue);
   }, [lancer]);
 
@@ -235,21 +248,20 @@ export function useBuildOptimSearch() {
       ecouleMs: performance.now() - a.debut, filetMs: a.photo.recherche.maxMs ?? Infinity });
     const g = gardeRef.current;
     if ('garde' in suite && g) {
-      // Le palier coupé cède la place au palier gardé, tel qu'il était : sa
-      // page, son bilan, et la vue courante s'il en sert une autre.
+      // Le palier coupé cède la place au palier gardé, déjà à l'écran, tel
+      // qu'il était : sa page, son bilan, sa photo et la vue courante.
       paliersRef.current = null; gardeRef.current = null;
       const coupe = classementRef.current; classementRef.current = g.classement;
       if (coupe) detruire(coupe);
-      publicationRef.current = g.publication; setClassement(g.publication);
+      publicationRef.current = g.publication; enCoursRef.current = g.publication; setClassement(g.publication);
       setContexte(g.photo); photoRef.current = g.photo; setRelicContext(g.photo.recherche.relicContext);
-      const vue = vueRef.current;
-      if (vue && JSON.stringify(vue) !== JSON.stringify(g.vue)) g.classement.pilote.changerVue(vue);
       setResult(g.resultat); setProgress(null); setStatus('done');
       setExhaustif(etatExhaustif(g.palier, suite.fin, { palier: a.palier, raison: suite.fin }));
       return true;
     }
     if ('suivant' in suite) {
-      // Ce palier, complet, est gardé pendant le suivant, qui reçoit son propre classeur.
+      // Ce palier, complet, est gardé pendant le suivant, qui reçoit son propre
+      // classeur ; sa page, déjà à l'écran, y reste.
       oublierGarde();
       const d = classementRef.current, photo = photoRef.current;
       if (d && photo) {
@@ -279,6 +291,9 @@ export function useBuildOptimSearch() {
   const changerVue = useCallback((vue: VueClassement) => {
     if (JSON.stringify(vueRef.current) === JSON.stringify(vue)) return;
     vueRef.current = vue; classementRef.current?.pilote.changerVue(vue);
+    // Le palier gardé est à l'écran : il sert la vue aussi, et la sert encore s'il revient.
+    const g = gardeRef.current;
+    if (g) { g.vue = vue; g.classement.pilote.changerVue(vue); }
   }, []);
   const stop = useCallback(() => { arretDemandeRef.current = true; workerRef.current?.postMessage({ stop: true }); }, []);
   const cancel = useCallback(() => { paliersRef.current = null; oublierGarde(); terminerRecherche(); classementRef.current?.pilote.liberer(); }, [terminerRecherche, oublierGarde]);

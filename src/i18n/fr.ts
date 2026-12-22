@@ -3900,7 +3900,7 @@ export const fr = {
       },
       exhaustif: {
         libelle: 'Exhaustif',
-        aide: 'Part d’Extrême et élargit la recherche palier par palier, jusqu’à une recherche sans aucune élimination heuristique (toutes les runes, compartiments sans limite, quand ton inventaire le permet). Si le plafond de builds est atteint avant, la recherche s’arrête en gardant ses résultats : resserre alors les critères.',
+        aide: 'Cherche d’abord en Extrême, dont les résultats restent affichés, puis relance une recherche bien plus large : toutes les runes, compartiments sans limite, quand ton inventaire le permet, et sinon le pré-filtrage le plus large. Si le plafond de builds est atteint, la recherche s’arrête en gardant ses résultats : resserre alors les critères.',
       },
     },
     criteres: {
@@ -4388,6 +4388,8 @@ export const fr = {
         // Profondeur « Exhaustif » (src/lib/profondeurExhaustive.ts) : le palier en cours, puis la raison de l'arrêt.
         exhaustif: {
           palier: (nom: string) => `Recherche exhaustive : palier ${nom}`,
+          // Le palier en cours, et le palier complet d'avant, gardé, dont les résultats restent à l'écran en attendant.
+          affiche: (nom: string, affiche: string) => `Recherche exhaustive : palier ${nom} ; résultats du palier ${affiche} affichés en attendant.`,
           // Un palier au-delà d'Extrême se nomme par son pré-filtrage.
           runesParEmplacement: (n: string) => `${n} runes par emplacement`,
           // Le palier qui garde toutes les runes et tous les demi-builds (compartiments sans limite).
