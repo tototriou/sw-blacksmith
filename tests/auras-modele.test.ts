@@ -58,11 +58,12 @@ function avecExternes(nombres: Partial<Record<SetAura, number>>): DamageSetup {
 const atkDebut = (auras: number) => 101 + Math.ceil((101 * (20 + 8 * auras)) / 100);
 const hpDebut = (auras: number) => 1001 + Math.ceil((1001 * (20 + 8 * auras)) / 100);
 const defDebut = (auras: number) => 101 + Math.ceil((101 * (20 + 8 * auras)) / 100);
-// PV effectifs à la main : politique EHP sans lead ni invocateur, UN ceil par
-// stat sur l'aura effective, constantes 1142 / 3,572 du facteur de défense.
-const ehpMain = (enhance: number, determination: number) => {
-  const hp = 1001 + Math.ceil((1001 * 8 * enhance) / 100);
-  const def = 101 + Math.ceil((101 * 8 * determination) / 100);
+// PV effectifs à la main, sur les PV et la DEF du début du combat : UN ceil par
+// stat sur invocateur (20 % par défaut) + lead + 8 % par aura effective,
+// constantes 1142 / 3,572 du facteur de défense.
+const ehpMain = (enhance: number, determination: number, { invocateur = 20, leadPv = 0, leadDef = 0 } = {}) => {
+  const hp = 1001 + Math.ceil((1001 * (invocateur + leadPv + 8 * enhance)) / 100);
+  const def = 101 + Math.ceil((101 * (invocateur + leadDef + 8 * determination)) / 100);
   return (hp * (1142 + 3.572 * def)) / 1000;
 };
 const proche = (a: number | undefined, b: number) => a != null && Math.abs(a - b) < 1e-9;
@@ -208,17 +209,18 @@ export function testAurasArrondiCommunLeadInvocateur() {
 
 export function testAurasChoixEffectifReliqueEhp() {
   titre('Auras · choix effectif entre deux reliques EHP avec Enhance/Determination');
-  // Attentes indépendantes du score du moteur : base 1001 PV / 101 DEF ;
-  // Enhance ajoute ceil(1001 × 8 %) = 81 PV, Determination ceil(101 × 8 %) = 9 DEF.
-  // PV +10 % : (1102 + 81) × (1142 + 3,572 × (101 + 9)) / 1000 = 1815,81036.
-  // DEF +40 % : (1001 + 81) × (1142 + 3,572 × (142 + 9)) / 1000 = 1819,244504.
-  // Sans aura, les scores sont 1656,054744 et 1650,873224 : l'ordre s'inverse.
+  // Attentes indépendantes du score du moteur : base 1001 PV / 101 DEF,
+  // invocateur 20 %. Avec Enhance et Determination : ceil(1001 × 28 %) = 281 PV,
+  // ceil(101 × 28 %) = 29 DEF ; sans aura : 201 PV et 21 DEF.
+  // PV +10 % : (1102 + 281) × (1142 + 3,572 × (101 + 29)) / 1000 = 2221,59588.
+  // DEF +35 % : (1001 + 281) × (1142 + 3,572 × (137 + 29)) / 1000 = 2224,208464.
+  // Sans aura, les scores sont 2055,852552 et 2051,063952 : l'ordre s'inverse.
   const attendu = {
-    avecAura: { pv: 1815.81036, def: 1819.244504, retenue: 102 },
-    sansAura: { pv: 1656.054744, def: 1650.873224, retenue: 101 },
+    avecAura: { pv: 2221.59588, def: 2224.208464, retenue: 102 },
+    sansAura: { pv: 2055.852552, def: 2051.063952, retenue: 101 },
   };
   const pv: RelicDetail = { id: 101, upgrade: 9, main: { code: 100, value: 10 } };
-  const def: RelicDetail = { id: 102, upgrade: 9, main: { code: 102, value: 40 } };
+  const def: RelicDetail = { id: 102, upgrade: 9, main: { code: 102, value: 35 } };
   const candidates = [pv, def]; // La meilleure avec aura est la seconde, pas la première du pool.
   const ctx = resoudreContexteRelique({ mode: 'recherche', principale: 'libre', type: 'libre', seuil: 0 }, undefined, candidates);
   const gear = { base: BASE, runes: [], artifacts: [] };
@@ -588,17 +590,54 @@ export function testAurasPropresCombatEtScore() {
 
 export function testAurasPvEffectifsCeilUnique() {
   titre('Auras propres · pvEffectifs : un seul ceil sur externes + propres');
-  // Base 1001 PV / 101 DEF, 1 externe + 1 propre de chaque : ceil(1001 × 16 %)
-  // = 161 contre 81 + 81 = 162 en deux ceil ; ceil(101 × 16 %) = 17 contre 18.
+  // Base 1001 PV / 101 DEF, invocateur 20 %, 1 externe + 1 propre de chaque :
+  // ceil(1001 × 36 %) = 361 contre 201 + 81 + 81 = 363 en trois ceil ;
+  // ceil(101 × 36 %) = 37 contre 21 + 9 + 9 = 39.
   const runes = runesDeSets(6000, ['enhance', 'enhance', 'determination', 'determination', 'will', 'will']);
   const stats = computeStats({ base: BASE, runes, artifacts: [] });
   const propres = aurasPropresDesRunes(runes);
   const setup = avecExternes({ enhance: 1, determination: 1 });
-  const separes = ((1001 + 81 + 81) * (1142 + 3.572 * (101 + 9 + 9))) / 1000;
-  ok(ehpMain(2, 2) !== separes, 'la base distingue un ceil unique de deux ceil');
-  egal(pvEffectifs(stats, propres, setup), ehpMain(2, 2), 'pvEffectifs : un seul ceil sur base × 8 × (externes + propres)');
+  const separes = ((1001 + 201 + 81 + 81) * (1142 + 3.572 * (101 + 21 + 9 + 9))) / 1000;
+  ok(ehpMain(2, 2) !== separes, 'la base distingue un ceil unique de trois ceil');
+  egal(pvEffectifs(stats, propres, setup), ehpMain(2, 2), 'pvEffectifs : un seul ceil sur base × (invocateur + 8 × (externes + propres))');
   egal(pvEffectifs(stats, AUCUNE_AURA_PROPRE, avecExternes({ enhance: 2, determination: 2 })), ehpMain(2, 2),
     'même valeur que deux auras externes : la part propre rejoint le même terme');
+}
+
+export function testPvEffectifsLeadEtInvocateur() {
+  titre('PV effectifs · compétences d’invocateur et lead de PV ou de DEF');
+  const avecLead = (stat: 'HP' | 'Defense' | 'Attack Power' | 'Attack Speed', pct: number, plus: Partial<DamageSetup> = {}): DamageSetup =>
+    ({ ...DEFAULT_DAMAGE_SETUP, leaderSkill: { stat, pct }, ...plus });
+  const note = (setup: DamageSetup) => pvEffectifs(STATS, AUCUNE_AURA_PROPRE, setup);
+  const guilde = { summonerSkills: 'guilde' as const };
+  egal(note(DEFAULT_DAMAGE_SETUP), ehpMain(0, 0), 'contenu normal, sans lead : 20 % de PV et de DEF d’invocateur');
+  egal(pvEffectifs(STATS, AUCUNE_AURA_PROPRE), note(DEFAULT_DAMAGE_SETUP), 'sans réglage : le réglage par défaut');
+  egal(note({ ...DEFAULT_DAMAGE_SETUP, ...guilde }), ehpMain(0, 0, { invocateur: 40 }), 'contenu de guilde : 40 %');
+  egal(note(avecLead('HP', 33)), ehpMain(0, 0, { leadPv: 33 }), 'lead de PV 33 % : sur les PV seuls');
+  egal(note(avecLead('Defense', 44)), ehpMain(0, 0, { leadDef: 44 }), 'lead de DEF 44 % : sur la DEF seule');
+  egal([note(avecLead('Attack Power', 33)), note(avecLead('Attack Speed', 33))], [ehpMain(0, 0), ehpMain(0, 0)], 'un lead d’ATQ ou de VIT n’y change rien');
+  egal(note({ ...DEFAULT_DAMAGE_SETUP, defBuff: true }), ehpMain(0, 0), 'le buff de DEF n’y entre pas');
+
+  // Tout ensemble, runes comprises : une aura propre et une externe de chaque.
+  const runes = runesDeSets(6100, ['enhance', 'enhance', 'determination', 'determination', 'will', 'will']);
+  const stats = computeStats({ base: BASE, runes, artifacts: [] });
+  const propres = aurasPropresDesRunes(runes);
+  const complet = avecLead('HP', 33, { ...guilde, setsAuraExternes: [{ set: 'enhance', nombre: 1 }, { set: 'determination', nombre: 1 }] });
+  egal(pvEffectifs(stats, propres, complet), ehpMain(2, 2, { invocateur: 40, leadPv: 33 }), 'invocateur, lead et auras : un seul ceil par stat');
+  const debut = statsDebutCombat(stats, complet, propres);
+  egal(pvEffectifs(stats, propres, complet), (debut.hp * (1142 + 3.572 * debut.def)) / 1000, 'les PV et la DEF sont ceux du début du combat');
+  egal(evaluerPourRegime('ehp', () => stats, propres, { relique: undefined, setup: complet, element: null })([]), pvEffectifs(stats, propres, complet),
+    'le choix des artéfacts et de la relique lit la même note');
+
+  // Le lead départage deux builds : l'un porte de la DEF, l'autre des PV.
+  const candidat = (id: number, hp: number, def: number): BuildCandidate => ({ runeIds: [id], effTotal: 0,
+    stats: STATS.map((s) => (s.key === 'hp' ? { ...s, total: s.total + hp } : s.key === 'def' ? { ...s, total: s.total + def } : s)) });
+  const enPv = candidat(1, 100, 0);
+  const enDef = candidat(2, 0, 37);
+  const premier = (setup: DamageSetup) =>
+    sortCandidates([enPv, enDef], 'ehp', { damageSetup: setup, aurasPropresDe: () => AUCUNE_AURA_PROPRE })[0].runeIds;
+  egal([premier(avecLead('HP', 50)), premier(avecLead('Defense', 50))], [[2], [1]],
+    'un lead de PV fait passer devant le build en DEF, un lead de DEF le build en PV');
 }
 
 export function testAurasPropresNoteDesCouples() {
@@ -606,11 +645,11 @@ export function testAurasPropresNoteDesCouples() {
   // Les chiffres de testAurasChoixEffectifReliqueEhp, mais l'Enhance et la
   // Determination viennent des RUNES du build, sans aucune aura externe.
   const pv: RelicDetail = { id: 101, upgrade: 9, main: { code: 100, value: 10 } };
-  const def: RelicDetail = { id: 102, upgrade: 9, main: { code: 102, value: 40 } };
-  const attendu = { pv: 1815.81036, def: 1819.244504, pvSansAura: 1656.054744 };
-  // PV +10 % : fiche 1102 PV / 101 DEF, + ceil(1001 × 8 %) = 81 PV et
-  // ceil(101 × 8 %) = 9 DEF d'aura propre.
-  ok(proche(((1102 + 81) * (1142 + 3.572 * (101 + 9))) / 1000, attendu.pv), 'attente PV +10 % recalculée à la main');
+  const def: RelicDetail = { id: 102, upgrade: 9, main: { code: 102, value: 35 } };
+  const attendu = { pv: 2221.59588, def: 2224.208464, pvSansAura: 2055.852552 };
+  // PV +10 % : fiche 1102 PV / 101 DEF, + ceil(1001 × 28 %) = 281 PV et
+  // ceil(101 × 28 %) = 29 DEF d'invocateur et d'aura propre.
+  ok(proche(((1102 + 281) * (1142 + 3.572 * (101 + 29))) / 1000, attendu.pv), 'attente PV +10 % recalculée à la main');
   const ctx = resoudreContexteRelique({ mode: 'recherche', principale: 'libre', type: 'libre', seuil: 0 }, undefined, [pv, def]);
   const runesAura = runesDeSets(4000, ['enhance', 'enhance', 'determination', 'determination', 'will', 'will']);
   const runesSans = runesDeSets(4100, ['violent', 'violent', 'violent', 'violent', 'will', 'will']);
@@ -629,7 +668,7 @@ export function testAurasPropresNoteDesCouples() {
   const notes = [pv, def].map((relique) => chercherPaires(e.faireParams(relique)).paires[0]?.score);
   ok(proche(notes[0], attendu.pv) && proche(notes[1], attendu.def), `note des couples essayés avec l’aura propre : ${notes.join(' / ')}`);
   const retenu = resoudreEquipementDuBuild(e);
-  egal(retenu.relique?.id, def.id, 'couple retenu : la DEF +40 %, grâce aux auras propres');
+  egal(retenu.relique?.id, def.id, 'couple retenu : la DEF +35 %, grâce aux auras propres');
   ok(proche(retenu.paire?.score, attendu.def), 'note du couple retenu = meilleure note attendue');
   const sans = resoudreCandidat(p, cSans, ctx, r);
   egal(sans.relique?.id, pv.id, 'mêmes fiches, runes sans aura : la PV +10 % reste retenue');
@@ -637,12 +676,12 @@ export function testAurasPropresNoteDesCouples() {
 
   // Usage « conditions » inchangé : les couples y sont jugés sur la
   // FICHE. PV max 1150 : la fiche PV +10 % (1102) passe, alors que ses PV de
-  // combat (1102 + 81 = 1183) échoueraient ; DEF max 141 écarte la DEF +40 %
-  // (fiche 142), pourtant la mieux notée.
-  const pMax = params(pool, { sets: [], minStats: {}, maxStats: { def: 141, hp: 1150 } }, { base: BASE, objective: 'ehp' });
+  // combat (1102 + 281 = 1383) échoueraient ; DEF max 136 écarte la DEF +35 %
+  // (fiche 137), pourtant la mieux notée.
+  const pMax = params(pool, { sets: [], minStats: {}, maxStats: { def: 136, hp: 1150 } }, { base: BASE, objective: 'ehp' });
   const sousMax = resoudreCandidat(pMax, cAura, ctx, r);
   egal(sousMax.conforme, true, 'conditions : un couple faisable reste retenu');
-  egal(sousMax.relique?.id, pv.id, 'conditions : la DEF +40 % écartée par le maximum DEF de la fiche');
+  egal(sousMax.relique?.id, pv.id, 'conditions : la DEF +35 % écartée par le maximum DEF de la fiche');
   ok(proche(sousMax.paire?.score, attendu.pv), 'conditions : la note du couple retenu garde l’aura propre');
   egal(sousMax.stats, computeStats({ base: BASE, runes: runesAura, artifacts: [], relic: pv }),
     'conditions : couple transmis = stats de fiche du build avec la relique essayée, sans aura');

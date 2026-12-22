@@ -79,6 +79,7 @@ export const RELEASES: Release[] = [
       { kind: 'fix', scope: 'Optimizer', text: 'Les sets Tolérance et Précision apportent 10 % par set, comme en jeu, et non plus 8 %.' },
       { kind: 'feat', scope: 'Siège', text: 'Les sorts et les cibles choisis dans « Voir le speed tune » restent à l’équipe, même après un réimport, et « Vérifier mes speed » en tient compte.' },
       { kind: 'fix', scope: 'Siège', text: '« Vérifier mes speed » ne reste plus sur « Vitesses en cours de chargement… » quand l’app s’ouvre sur tes équipes.' },
+      { kind: 'feat', scope: 'Optimizer', text: 'Les PV effectifs comptent le lead de PV ou de DEF et les compétences d’invocateur, comme les Dégâts réels.' },
     ],
   },
   {

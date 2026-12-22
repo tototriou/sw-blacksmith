@@ -1148,12 +1148,13 @@ d'autant plus vite que le plafond est largement dépassé.
   validation de référence, aucune borne : l'appariement n'y saute rien.
 - **PV effectifs : un produit.** La note vaut
   `PV · (C + K · DEF) / 1000 · ténacité` (`pvEffectifs`, `facteurTenacite`),
-  où PV et DEF sont les totaux de la fiche, leurs points d'aura, externes et
-  propres, et l'apport de l'effet unique de la relique. Chaque facteur se
+  où PV et DEF sont les totaux de la fiche, leurs points du début du combat
+  (invocateur, lead, auras externes et propres, `pctPvEtDefDebutCombat`) et
+  l'apport de l'effet unique de la relique. Chaque facteur se
   majore en deux parts, et `note ≤ (xA + xB) · (yA + yB)`
   (`BornesDeNote.produit`, `bornesPvEffectifs`) :
-  - le `ceil` du bonus en % et celui de l'aura comptent chacun pour un
-    point ;
+  - le `ceil` du bonus en % et celui des points du début du combat comptent
+    chacun pour un point ;
   - un bonus de set (Énergie, Gardien) et une aura propre (Amélioration,
     Détermination) se partagent entre les runes du set, `valeur / pièces`
     par rune ; le joker, qui complète au plus un set, reçoit la plus grande
@@ -1165,7 +1166,8 @@ d'autant plus vite que le plafond est largement dépassé.
     appelée sur les plus grands totaux et sur trois activations de chaque
     aura propre : elle est croissante en chacun ;
   - une valeur négative (base, voie fixe, bonus de set, somme d'une moitié,
-    aura externe, pourcentage de l'effet unique) ou une réduction des dégâts
+    aura externe, invocateur et lead ensemble, pourcentage de l'effet
+    unique) ou une réduction des dégâts
     reçus qui peut atteindre 100 % retirent la borne : le produit de deux
     majorants ne majore que des facteurs positifs.
 - **Dégâts réels : une table.** La note est le calcul de dégâts du sort

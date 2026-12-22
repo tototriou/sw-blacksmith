@@ -26,11 +26,18 @@ Ce document décrit la carte « Objectif de recherche » et ses quatre objectifs
 - **Efficience** (par défaut) — pas de biais particulier, la mesure
   choisie globalement (Efficience ou Score SW, voir
   [compte/feat-runes/README.md](../../compte/feat-runes/README.md)).
-- **PV effectifs** — considère PV et DEF ensemble. Les auras Enhance et
-  Determination apportent chacune 8 % de leur base au score, à son tri et
-  à sa comparaison, sans ajouter les autres bonus de début de combat —
+- **PV effectifs** — considère PV et DEF ensemble, tels qu'ils sont au
+  **début du combat** : la fiche, plus un pourcentage de la base, dans un
+  seul arrondi par stat. Ce pourcentage additionne les compétences
+  d'invocateur (20 % de PV et de DEF, 40 % en contenu de guilde), le **lead**
+  de PV ou de DEF choisi dans « État de mon monstre » (pour un membre
+  d'équipe, celui de son équipe) et 8 % par aura Enhance ou Determination,
   celles des autres monstres comme celles que forment les runes de chaque
-  build, dans un seul arrondi.
+  build. Il compte partout où cette valeur s'écrit ou classe : recherche,
+  tri, filtres, cartes, « Comparer », choix des artéfacts et de la relique.
+  Le buff de DEF n'y entre pas ; les minimums et maximums de PV et de DEF
+  jugent toujours la fiche hors combat. Modèle :
+  [effets d'équipe § Sets d'aura d'équipe](../../degats-reels/feat-effets-equipe-et-leaders.md#sets-daura-déquipe--modèle).
 - **Vitesse** — VIT seule. Ses résultats se trient par la colonne VIT
   (même note, même ordre) : l'objectif reste un choix de recherche, il
   n'est plus un tri des résultats ([resultats.md § Tri des résultats](resultats.md#tri-des-résultats)).

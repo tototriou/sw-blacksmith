@@ -40,7 +40,7 @@ import { ARTIFACT_MAIN, INTANGIBLE_SET, RELIC_MAIN, RUNE_EFFECT, SET_STAT_BONUS,
 import { StatRow, computeStats } from './stats';
 import { NoteHorsRecherche, Objective, PreparedSearch, StatShortfall, objectiveScore } from './runeBuildOptim';
 import { ColonnesCandidats, GabaritCandidat, ajouterValeursCandidat } from './candidatsCompacts';
-import { AUCUNE_AURA_PROPRE, AurasPropres, DEF_FACTOR_COEF, DEF_FACTOR_CONST, POINTS_RES_PRE_PAR_AURA, PreparationReglage, SetAura, nombreAura } from './damage';
+import { AUCUNE_AURA_PROPRE, AurasPropres, DEF_FACTOR_COEF, DEF_FACTOR_CONST, POINTS_RES_PRE_PAR_AURA, PreparationReglage, SetAura, nombreAura, pctPvEtDefDebutCombat } from './damage';
 import { apportExclusive, facteurTenacite } from './relicExclusive';
 import { AxeDeMajorant, BUDGET_DE_PARCOURS, TableDeMajorants, construireTableDeMajorants } from './tableDeMajorants';
 import { PLAFONDS_EFFICIENCE, echelle, ratioDeLaRune, retenueDeLaStat, supplementDuPlafond, type PlafondEfficience } from './efficiencePlafonnee';
@@ -1009,14 +1009,15 @@ export class ValidationTypee {
    *
    *   note = PV · (C + K · DEF) / 1000 · ténacité,
    *
-   * où PV et DEF sont les totaux de la fiche, plus leurs points d'aura
-   * (`ceil(base × 8 × activations / 100)`, externes et propres) et l'apport
-   * de l'effet unique de la relique, et où la ténacité est son facteur de
-   * réduction (`facteurTenacite`).
+   * où PV et DEF sont les totaux de la fiche, plus leurs points du début du
+   * combat (`ceil(base × pct / 100)` : invocateur, lead, auras externes et
+   * propres, `pctPvEtDefDebutCombat`) et l'apport de l'effet unique de la
+   * relique, et où la ténacité est son facteur de réduction
+   * (`facteurTenacite`).
    *
    * Chaque facteur se majore en parts : `partsDeStat` pour le total, l'aura
-   * propre comptée comme un bonus de set de plus, un point pour le `ceil` de
-   * l'aura, l'apport de la relique à son plus haut (`apportMajore`). Avec
+   * propre comptée comme un bonus de set de plus, un point pour ce
+   * `ceil`, l'apport de la relique à son plus haut (`apportMajore`). Avec
    * `x = K · ténacité / 1000 · PV` et `y = C / K + DEF`, la note vaut `x · y`,
    * et le produit des majorants la majore parce que rien n'est négatif
    * (`contributionsPositives`).
@@ -1024,15 +1025,16 @@ export class ValidationTypee {
   private bornesPvEffectifs(hors: NoteHorsRecherche): BornesDeNote | null {
     if (this.nA === 0 || this.nB === 0 || !this.contributionsPositives()) return null;
     const iH = voiePlate('hp'), iD = voiePlate('def');
-    const externesH = nombreAura(hors.damageSetup, 'enhance'), externesD = nombreAura(hors.damageSetup, 'determination');
-    if (!(externesH >= 0 && externesD >= 0)) return null;
+    // Ce qui ne dépend pas de la paire : les auras propres viennent de ses runes (`partsDeStat`).
+    const pct = pctPvEtDefDebutCombat(hors.damageSetup, AUCUNE_AURA_PROPRE);
+    if (!(nombreAura(hors.damageSetup, 'enhance') >= 0 && nombreAura(hors.damageSetup, 'determination') >= 0 && pct.hp >= 0 && pct.def >= 0)) return null;
     const apport = this.apportMajore(hors);
     if (!apport) return null;
     const auraH = (this.base[iH] * 8) / 100, auraD = (this.base[iD] * 8) / 100;
     const h = this.partsDeStat(iH, { set: 'enhance', points: auraH });
     const d = this.partsDeStat(iD, { set: 'determination', points: auraD });
-    const cH = h.cst + auraH * externesH + 1 + apport.hp;
-    const cD = d.cst + auraD * externesD + 1 + apport.def;
+    const cH = h.cst + (this.base[iH] * pct.hp) / 100 + 1 + apport.hp;
+    const cD = d.cst + (this.base[iD] * pct.def) / 100 + 1 + apport.def;
     const echelle = (DEF_FACTOR_COEF * apport.tenacite) / 1000;
     const xA = h.a.map((v) => echelle * (cH + v)), xB = h.b.map((v) => echelle * v);
     const yA = d.a.map((v) => DEF_FACTOR_CONST / DEF_FACTOR_COEF + cD + v), yB = d.b;

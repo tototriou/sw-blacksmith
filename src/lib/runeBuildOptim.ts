@@ -73,7 +73,8 @@ import {
   aurasPropresDesRunes,
   aurasPropresDesSetsActifs,
   artifactDamageProfile,
-  nombreAura,
+  DEFAULT_DAMAGE_SETUP,
+  pctPvEtDefDebutCombat,
   pointsAuraResPre,
   pointsAuraResPrePropres,
   MonsterWideDamageModifiers,
@@ -1000,17 +1001,20 @@ export function objectiveScore(
  * effectifs » d'une carte de résultat en ont besoin, et recopier la formule
  * là-bas aurait donné deux nombres qui divergent au premier ajustement.
  *
+ * Les PV et la DEF sont ceux du DÉBUT DU COMBAT, les mêmes que
+ * `statsDebutCombat` : compétences d'invocateur, lead et auras rejoignent les
+ * stats de fiche, sans les muter, dans UN seul `ceil` par stat. Le buff de DEF
+ * n'y entre pas.
+ *
  * `propres` — activations d'aura des runes de ce build, obligatoires ;
- * `setup` absent = aucune aura externe.
+ * `setup` absent = le réglage par défaut (contenu normal, ni lead ni aura
+ * externe).
  */
-export function pvEffectifs(stats: StatRow[], propres: AurasPropres, setup?: DamageSetup): number {
-  // La politique EHP préexistante ne comptait ni lead ni invocateur : seul le
-  // gain d'aura rejoint ici les stats de fiche, sans les muter. ⚠️ UN seul
-  // `ceil` sur `base × 8 × (externes + propres)`, comme le `ceil` commun de
-  // `statsDebutCombat` : jamais `ceil(externe) + ceil(propre)`.
-  const aura = (set: 'enhance' | 'determination') => (setup ? nombreAura(setup, set) : 0) + propres[set];
-  const hp = statTotal(stats, 'hp') + Math.ceil((stats.find((s) => s.key === 'hp')?.base ?? 0) * 8 * aura('enhance') / 100);
-  const def = statTotal(stats, 'def') + Math.ceil((stats.find((s) => s.key === 'def')?.base ?? 0) * 8 * aura('determination') / 100);
+export function pvEffectifs(stats: StatRow[], propres: AurasPropres, setup: DamageSetup = DEFAULT_DAMAGE_SETUP): number {
+  const pct = pctPvEtDefDebutCombat(setup, propres);
+  const debutCombat = (key: 'hp' | 'def') => statTotal(stats, key) + Math.ceil(((stats.find((s) => s.key === key)?.base ?? 0) * pct[key]) / 100);
+  const hp = debutCombat('hp');
+  const def = debutCombat('def');
   // ⚠️ Constantes importées de damage.ts, seule source du facteur de défense
   // pour toute l'app — l'arithmétique reste écrite TELLE QUELLE (et non
   // `hp / defenseFactor(def)`, pourtant mathématiquement identique) : passer
