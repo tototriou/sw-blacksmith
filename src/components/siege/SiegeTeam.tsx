@@ -190,10 +190,14 @@ export default function SiegeTeam({
   // Le LEAD suit la même règle que l'import : celui du leader s'il vaut pour
   // tout le monde (General/Guild), sinon aucun — un lead d'élément ne se
   // transpose pas au modèle « un lead par camp » de l'outil.
+  //
+  // ⚠️ `monsterById` en fait partie : le catalogue arrive APRÈS le premier rendu
+  // quand la page s'ouvre sur ses équipes gardées. Sans lui, l'équipe restait
+  // vide et la card disait « en cours de chargement » sans jamais en sortir.
   const deck = useMemo(
     () => deckPourSpeedTune(team, monsterById, regleLead),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [JSON.stringify(team.slots.map((sl) => [sl.monsterId, sl.runeSpeed, sl.sets, !!sl.gear, !!sl.gearPartage])), regleLead]
+    [JSON.stringify(team.slots.map((sl) => [sl.monsterId, sl.runeSpeed, sl.sets, !!sl.gear, !!sl.gearPartage])), regleLead, monsterById]
   );
   const equipeAuto = useMemo<EntreeAuto[]>(
     () =>

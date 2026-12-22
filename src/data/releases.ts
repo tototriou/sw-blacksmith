@@ -75,6 +75,7 @@ export const RELEASES: Release[] = [
     title: 'La profondeur « Exhaustif » montre ses résultats en cours de route',
     changes: [
       { kind: 'fix', scope: 'Optimizer', text: 'En profondeur « Exhaustif », les résultats d’Extrême s’affichent et restent utilisables pendant la recherche plus large, qui part aussitôt sans paliers intermédiaires.' },
+      { kind: 'fix', scope: 'Siège', text: '« Vérifier mes speed » ne reste plus sur « Vitesses en cours de chargement… » quand l’app s’ouvre sur tes équipes.' },
     ],
   },
   {
