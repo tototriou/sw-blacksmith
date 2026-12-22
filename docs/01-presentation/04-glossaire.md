@@ -120,7 +120,8 @@ fiche qui fait foi : les règles détaillées et les valeurs chiffrées restent 
 - **Objectif de recherche** : ce que l'Optimizer maximise : Efficience, PV effectifs, Vitesse ou
   Dégâts réels. Code : `Objective`.
   → [objectif-de-recherche.md](../02-app/optimizer/ecran/objectif-de-recherche.md)
-- **PV effectifs** : PV et DEF considérés ensemble. Anglais : EHP. Code : `'ehp'`.
+- **PV effectifs** : PV et DEF considérés ensemble, au début du combat (lead, compétences
+  d'invocateur et auras compris). Anglais : EHP. Code : `'ehp'`.
 - **Dégâts réels** : les dégâts d'un sort sur un adversaire choisi, calculés par l'app.
   Code : `RealDamageContext`. → [degats-reels/](../02-app/degats-reels/README.md)
 - **Bucket Additionnel** : un terme de la formule des dégâts réels. À éviter : le confondre avec

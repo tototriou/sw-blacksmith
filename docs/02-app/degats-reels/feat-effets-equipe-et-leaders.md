@@ -147,11 +147,14 @@ Tolerance donnent chacun **8 points** de PRE/RES par set effectif, même si la
 base vaut zéro. Aucun de ces cinq effets ne modifie `computeStats`, qui reste
 la fiche hors combat : aucun set d'aura n'y a de bonus.
 
-L'objectif PV effectifs compte Enhance et Determination dans ses scores,
-son choix de paire d'artéfacts et de relique, son tri et sa comparaison,
-avec un seul `ceil` par stat sur `base × 8 × (externes + propres)`.
-Cette extension n'ajoute pas implicitement le lead ou l'invocateur aux PV
-effectifs. La note d'une paire, celle qui choisit la relique et celle qui
+L'objectif PV effectifs lit les PV et la DEF du **début du combat**
+(`pvEffectifs`, `pctPvEtDefDebutCombat`) dans ses scores, son choix de paire
+d'artéfacts et de relique, son tri et sa comparaison : compétences
+d'invocateur, lead de PV ou de DEF, Enhance et Determination, avec le même
+`ceil` unique par stat que `statsDebutCombat`, sur
+`base × (invocateur + lead + 8 × (externes + propres))` (décision de
+l'utilisateur, 2026-12-22 ; avant elle, seules les auras comptaient). Le buff
+de DEF n'y entre pas. La note d'une paire, celle qui choisit la relique et celle qui
 classe reçoivent les activations propres du build noté, constantes pour
 toutes ses paires et reliques (aucune ne porte de set) ; les couples restent
 jugés sur leurs conditions avec la fiche hors combat. Pour les conditions

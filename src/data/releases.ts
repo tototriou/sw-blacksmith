@@ -75,6 +75,7 @@ export const RELEASES: Release[] = [
     title: 'La profondeur « Exhaustif » montre ses résultats en cours de route',
     changes: [
       { kind: 'fix', scope: 'Optimizer', text: 'En profondeur « Exhaustif », les résultats d’Extrême s’affichent et restent utilisables pendant la recherche plus large, qui part aussitôt sans paliers intermédiaires.' },
+      { kind: 'feat', scope: 'Optimizer', text: 'Les PV effectifs comptent le lead de PV ou de DEF et les compétences d’invocateur, comme les Dégâts réels.' },
     ],
   },
   {

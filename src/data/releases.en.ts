@@ -14,6 +14,7 @@ export const RELEASES_EN: Release[] = [
     title: 'The “Exhaustive” depth shows its results along the way',
     changes: [
       { kind: 'fix', scope: 'Optimizer', text: 'At the “Exhaustive” depth, the Extreme results show up and stay usable during the wider search, which starts right away without intermediate steps.' },
+      { kind: 'feat', scope: 'Optimizer', text: 'Effective HP counts the HP or DEF leader skill and the summoner skills, like Real damage.' },
     ],
   },
   {

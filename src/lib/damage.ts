@@ -7833,6 +7833,42 @@ function termesVides(): TermesDuReglage {
 // survit d'un appel à l'autre.
 const TERMES_SANS_MEMOIRE: TermesDuReglage = termesVides();
 
+// Le lead et l'aura de chaque stat à pourcentage de la base.
+const LEAD_ET_AURA = {
+  atk: { lead: 'Attack Power', aura: 'fight' },
+  def: { lead: 'Defense', aura: 'determination' },
+  hp: { lead: 'HP', aura: 'enhance' },
+} as const satisfies Record<string, { lead: LeaderSkillStat; aura: SetAura }>;
+
+/**
+ * Le pourcentage de la stat de BASE gagné au début du combat : compétences
+ * d'invocateur, lead et auras (externes et `propres`), à poser dans UN seul
+ * `ceil` (`statsDebutCombat`). `bonus` et `leader` : ceux de `setup`, résolus
+ * une fois par l'appelant.
+ */
+function pctDeLaBase(
+  key: 'atk' | 'def' | 'hp',
+  setup: DamageSetup,
+  propres: AurasPropres,
+  bonus: ReturnType<typeof summonerSkillBonus>,
+  leader: ReturnType<typeof resolvedLeaderSkill>
+): number {
+  const { lead, aura } = LEAD_ET_AURA[key];
+  return bonus.pct[key] + ((leader?.stat === lead ? leader.pct : 0) + 8 * nombreAuraEffectif(setup, propres, aura));
+}
+
+/**
+ * Ce même pourcentage pour les PV et la DEF, les deux stats des PV effectifs
+ * (`pvEffectifs`, runeBuildOptim.ts) et de leur borne (`bornesPvEffectifs`,
+ * validationRapide.ts). L'élément du monstre n'y entre pas : sa compétence
+ * d'invocateur ne donne que de l'ATQ.
+ */
+export function pctPvEtDefDebutCombat(setup: DamageSetup, propres: AurasPropres): { hp: number; def: number } {
+  const bonus = summonerSkillBonus(setup.summonerSkills, null);
+  const leader = resolvedLeaderSkill(setup);
+  return { hp: pctDeLaBase('hp', setup, propres, bonus, leader), def: pctDeLaBase('def', setup, propres, bonus, leader) };
+}
+
 /**
  * Les stats **au DÉBUT DU COMBAT** — base + runes + artéfacts + principale de
  * relique + effets de set (tout ce que `computeStats` a déjà posé), puis les
@@ -7867,16 +7903,16 @@ export function statsDebutCombat(
   const bonus = summonerSkillBonus(setup.summonerSkills, element);
   const leader = resolvedLeaderSkill(setup);
   const aura = (set: SetAura) => 8 * nombreAuraEffectif(setup, propres, set);
-  const avecInvocateur = (key: 'atk' | 'def' | 'hp' | 'spd', extraBasePct = 0) => {
+  const avecPctDeBase = (key: 'atk' | 'def' | 'hp' | 'spd', pct: number) => {
     const row = stats.find((s) => s.key === key);
     if (!row) return 0;
-    return row.total + Math.ceil((row.base * (bonus.pct[key] + extraBasePct)) / 100);
+    return row.total + Math.ceil((row.base * pct) / 100);
   };
   return {
-    atk: avecInvocateur('atk', (leader?.stat === 'Attack Power' ? leader.pct : 0) + aura('fight')),
-    def: avecInvocateur('def', (leader?.stat === 'Defense' ? leader.pct : 0) + aura('determination')),
-    hp: avecInvocateur('hp', (leader?.stat === 'HP' ? leader.pct : 0) + aura('enhance')),
-    spd: avecInvocateur('spd', leader?.stat === 'Attack Speed' ? leader.pct : 0),
+    atk: avecPctDeBase('atk', pctDeLaBase('atk', setup, propres, bonus, leader)),
+    def: avecPctDeBase('def', pctDeLaBase('def', setup, propres, bonus, leader)),
+    hp: avecPctDeBase('hp', pctDeLaBase('hp', setup, propres, bonus, leader)),
+    spd: avecPctDeBase('spd', bonus.pct.spd + (leader?.stat === 'Attack Speed' ? leader.pct : 0)),
     res: (stats.find((s) => s.key === 'res')?.total ?? 0) + aura('tolerance'),
     acc: (stats.find((s) => s.key === 'acc')?.total ?? 0) + aura('accuracy'),
   };
