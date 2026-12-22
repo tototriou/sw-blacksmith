@@ -203,10 +203,10 @@ export async function testBureauSwexDirect() {
     egal(cleEquipes(s), '1000:1', 'un deck changé : une clé, la connexion et le rang du changement');
     ajouter(PARTIE_EQUIPES.slice(1));
     s = await suivreEquipes(live, s);
-    egal(cleEquipes(s), '1000:3', 'deux changements d’un coup : la clé avance ; les marqueurs ne comptent pas');
-    egal(cleEquipes(await suivreEquipes(live, null)), '1000:3', 'le fichier entier (app relancée) : la même clé');
+    egal(cleEquipes(s), '1000:5', 'plusieurs changements d’un coup : la clé avance ; les marqueurs ne comptent pas');
+    egal(cleEquipes(await suivreEquipes(live, null)), '1000:5', 'le fichier entier (app relancée) : la même clé');
     const lu = await exportDuLive(live);
-    egal([JSON.parse(lu!.texte), lu!.t], [versExport(etat), 1440], 'le compte du fichier live, sous la forme d’un export');
+    egal([JSON.parse(lu!.texte), lu!.t], [versExport(etat), 1460], 'le compte du fichier live, sous la forme d’un export');
     ecrire(0, [JSON.stringify(ligneConnexion(depuisConnexion({ ...connexionEquipes(), tvalue: 2000 }), '9.9.9'))]);
     s = await suivreEquipes(live, s);
     egal([s.connexion, cleEquipes(s)], [2000, null], 'nouvelle connexion : le compte repart de zéro');

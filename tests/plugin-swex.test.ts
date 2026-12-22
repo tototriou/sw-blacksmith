@@ -329,8 +329,21 @@ export function connexionEquipes(): Json {
     ],
     rune_lock_list: [{ wizard_id: MOI, rune_id: 12, lock_type: 2 }],
     markers: [{ type: 1, sub_type: 2, description: 'A garder' }],
+    guildsiege_defense_deck_unit_list: [defenseSiege(501, [1, 2, 0]), defenseSiege(502, [2, 0, 0])],
+    guildsiege_defense_deck_equip_list: { 501: equipSiege(501, [[1, [11]], [2, [12]]]), 502: equipSiege(502, [[2, []]]) },
   };
 }
+
+// Une défense de siège, et son préréglage : `[monstre, runes]` par place.
+const defenseSiege = (deck: number, unites: number[]): Json => ({ guild_id: 7, deck_id: deck, wizard_id: MOI, unit_id_list: unites });
+const equipSiege = (deck: number, places: [number, number[]][]): Json => ({
+  wizard_id: MOI,
+  deck_id: deck,
+  equip: places.map(([unite, runes]) => ({ unit_id: unite, rune_id_list: runes, artifact_id_list: [] })),
+});
+// Les monstres d'une défense dans la réponse du serveur : `[place, monstre]`.
+const placesSiege = (deck: number, places: [number, number][]): Json[] =>
+  places.map(([pos, unite]) => ({ deck_id: deck, pos_id: pos, unit_info: { unit_id: unite, unit_master_id: 10000 + unite, class: 6, unit_level: 40 } }));
 export const PARTIE_EQUIPES: [string, Json, Json][] = [
   // Le deck 1 reruné, le 2 supprimé (le 3 prend son rang), un nouveau.
   ['setDeckList', req({ deck_type: 22 }), ok0({ deck_info: { wizard_id: MOI, deck_type: 22, deck_list: [deck(22, 1, [1], [13]), deck(22, 2, [1, 2]), deck(22, 3, [2], [12])] }, tvalue: 1400 })],
@@ -339,15 +352,50 @@ export const PARTIE_EQUIPES: [string, Json, Json][] = [
   ['updateFavoriteUnitIdList', req({ type: 1, favorite_unit_id_list: [[1, 2], []] }), ok0({ tvalue: 1420 })],
   ['setRuneMarker', req({ rune_id_list: [11], lock_type: 3 }), ok0({ rune_lock_list: [{ wizard_id: MOI, rune_id: 11, lock_type: 3 }], tvalue: 1430 })],
   ['setRuneMarker', req({ rune_id_list: [12], lock_type: 0 }), ok0({ rune_lock_list: [{ wizard_id: MOI, rune_id: 12, lock_type: 0 }], tvalue: 1440 })],
+  // La défense 501 enregistrée : les deux monstres échangés (places dans le
+  // désordre, la 3ᵉ vide), le 2 reruné. Le préréglage de 502 revient tel quel.
+  [
+    'ModifyGuildSiegeDefenseDeck',
+    req({ defense_deck_id: 501, target_req_type: 0 }),
+    ok0({
+      defense_deck_id: 501,
+      defense_deck: { guild_id: 7, wizard_id: MOI, deck_id: 501 },
+      defense_unit_list: placesSiege(501, [[2, 1], [1, 2]]),
+      defense_deck_equip_list: { 501: equipSiege(501, [[2, [13]], [1, [11]]]), 502: equipSiege(502, [[2, []]]) },
+      tvalue: 1450,
+    }),
+  ],
+  // La défense 502 rerunée seule.
+  [
+    'modifyGuildSiegeDefenseDeckEquip',
+    req({ defense_deck_id: 502 }),
+    ok0({
+      defense_deck_id: 502,
+      defense_deck_equip_list: { 501: equipSiege(501, [[2, [13]], [1, [11]]]), 502: equipSiege(502, [[2, [12]]]) },
+      defense_unit_list: placesSiege(502, [[1, 2]]),
+      tvalue: 1460,
+    }),
+  ],
 ];
 
 export function testPluginSwexEquipes() {
   titre('Plugin SWEX — les équipes du jeu et les marqueurs');
   const depart = connexionEquipes();
   const x0 = versExport(depuisConnexion(depart));
-  for (const cle of ['deck_list', 'world_arena_rune_equip_list', 'favorite_unit_list', 'rune_lock_list'])
+  for (const cle of [
+    'deck_list',
+    'world_arena_rune_equip_list',
+    'favorite_unit_list',
+    'rune_lock_list',
+    'guildsiege_defense_deck_unit_list',
+    'guildsiege_defense_deck_equip_list',
+  ])
     egal(x0[cle], depart[cle], `sans commande, ${cle} est celle de la connexion`);
-  ok(!('deck_list' in versExport(depuisConnexion(connexion()))), 'une liste absente de la connexion ne s’écrit pas');
+  const sansListes = versExport(depuisConnexion(connexion()));
+  ok(
+    !('deck_list' in sansListes) && !('guildsiege_defense_deck_unit_list' in sansListes) && !('guildsiege_defense_deck_equip_list' in sansListes),
+    'une liste absente de la connexion ne s’écrit pas'
+  );
 
   const e = depuisConnexion(depart);
   const lignes = [JSON.stringify(ligneConnexion(e, '9.9.9'))];
@@ -368,6 +416,22 @@ export function testPluginSwexEquipes() {
   egal([idsPortees(x, 1), idsInventaire(x)], [[11], [12, 13]], 'build RTA : les runes portées hors RTA ne bougent pas');
   egal(x.favorite_unit_list.map((f: Json) => f.unit_id_list), [[[1, 2], []], [[], [2]]], 'favoris : la liste de ce type seulement');
   egal(x.rune_lock_list.map((m: Json) => [m.rune_id, m.lock_type]), [[11, 3]], 'marqueurs : posé, puis retiré (0)');
+  egal(
+    x.guildsiege_defense_deck_unit_list.map((d: Json) => [d.deck_id, d.unit_id_list, d.guild_id]),
+    [[501, [2, 1, 0], 7], [502, [2, 0, 0], 7]],
+    'défense de siège enregistrée : ses monstres rangés par place, le leader en tête, une place absente vide'
+  );
+  egal(
+    Object.values(x.guildsiege_defense_deck_equip_list).map((q: any) => [q.deck_id, q.equip.map((p: Json) => [p.unit_id, p.rune_id_list])]),
+    [[501, [[2, [13]], [1, [11]]]], [502, [[2, [12]]]]],
+    'défense de siège : le préréglage de chacune, rerunée avec ses monstres ou seule'
+  );
+  const [modif, reequip] = changements.slice(-2);
+  egal(
+    [Object.keys(modif!.maj).sort(), modif!.maj.equipDefensesSiege?.length, Object.keys(reequip!.maj)],
+    [['defensesSiege', 'equipDefensesSiege'], 1, ['equipDefensesSiege']],
+    'défense de siège : seule celle qui change s’écrit — ni le préréglage revenu tel quel, ni les monstres d’une défense rerunée seule'
+  );
 
   // Une suppression renumérote : la dernière place disparaît.
   const suppression = appliquer(e, 'setDeckList', req(), ok0({ deck_info: { deck_type: 22, deck_list: [deck(22, 1, [1], [13])] } }));
@@ -384,14 +448,20 @@ export function testPluginSwexEquipes() {
     appliquer(e, 'updateFavoriteUnitIdList', req({ type: 1, favorite_unit_id_list: [[1, 2], []] }), ok0()),
     appliquer(e, 'updateFavoriteUnitIdList', req({ type: 1 }), ok0()),
     appliquer(e, 'UpdateRuneEquip', req({ content_type: 2, type: 1, occupied_id: 1 }), ok0({ equip_rune_id_list: [11] })),
+    appliquer(e, ...PARTIE_EQUIPES[PARTIE_EQUIPES.length - 1]),
+    appliquer(e, 'ModifyGuildSiegeDefenseDeck', req(), ok0({ defense_deck_id: 0, defense_unit_list: placesSiege(0, [[1, 1]]) })),
   ];
-  egal(rien, rien.map(() => null), 'même deck, réponse vide, commande refusée, mêmes favoris, contenu inconnu : aucune ligne');
+  egal(
+    rien,
+    rien.map(() => null),
+    'même deck, réponse vide, commande refusée, mêmes favoris, contenu inconnu, même défense, défense sans identifiant : aucune ligne'
+  );
   egal(JSON.stringify(versExport(e)), fige, 'et rien ne bouge');
 
   egal(
     lignes.map(changeLesEquipes),
-    [false, true, true, true, false, false, true],
-    'les lignes qui changent les équipes : decks, builds et favoris RTA — ni la connexion, ni un marqueur'
+    [false, true, true, true, false, false, true, true, true],
+    'les lignes qui changent les équipes : decks, builds, favoris RTA et défenses de siège — ni la connexion, ni un marqueur'
   );
   const meule = appliquer(e, 'AmplifyRune_v2', req(), ok0({ rune: rune(12, {}) }));
   ok(!changeLesEquipes(JSON.stringify(meule)) && !changeLesEquipes('{"type":"chan'), 'ni une meule, ni une ligne abîmée');

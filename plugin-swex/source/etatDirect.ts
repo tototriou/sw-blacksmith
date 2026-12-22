@@ -52,6 +52,11 @@ export interface EtatDirect {
   runesRta: Map<number, Json>;
   favoris: Map<number, Json>;
   marqueurs: Map<number, Json>;
+  // Les DÉFENSES de siège, par `deck_id` : ses monstres
+  // (`guildsiege_defense_deck_unit_list`), et le préréglage de runes et
+  // d'artéfacts de chacun (`guildsiege_defense_deck_equip_list`).
+  defensesSiege: Map<number, Json>;
+  equipDefensesSiege: Map<number, Json>;
   // Heure serveur de la dernière réponse appliquée : la fraîcheur affichée.
   tvalue: number | null;
   // Ce que la commande en cours a touché, par registre : l'objet final, ou
@@ -60,11 +65,23 @@ export interface EtatDirect {
 }
 
 // Les registres, sous les noms du fichier écrit.
-export const REGISTRES = ['runes', 'artefacts', 'unites', 'crafts', 'reliques', 'decks', 'runesRta', 'favoris', 'marqueurs'] as const;
+export const REGISTRES = [
+  'runes',
+  'artefacts',
+  'unites',
+  'crafts',
+  'reliques',
+  'decks',
+  'runesRta',
+  'favoris',
+  'marqueurs',
+  'defensesSiege',
+  'equipDefensesSiege',
+] as const;
 export type NomRegistre = (typeof REGISTRES)[number];
-// Ceux qui décrivent les équipes : un changement de l'un d'eux tient les pages
-// de l'app à jour (bureau/swexEquipes.ts).
-export const REGISTRES_EQUIPES: readonly NomRegistre[] = ['decks', 'runesRta', 'favoris'];
+// Ceux qui décrivent les équipes : un changement de l'un d'eux change les
+// runes que les équipes utilisent (src/lib/compteDirect.ts).
+export const REGISTRES_EQUIPES: readonly NomRegistre[] = ['decks', 'runesRta', 'favoris', 'defensesSiege', 'equipDefensesSiege'];
 
 // La clé d'un deck : son type, et son rang dans ce type (101, 601… pour les
 // contenus à étages).
@@ -184,6 +201,8 @@ export function depuisConnexion(connexion: Json): EtatDirect {
     runesRta: new Map(),
     favoris: new Map(),
     marqueurs: new Map(),
+    defensesSiege: new Map(),
+    equipDefensesSiege: new Map(),
     tvalue: typeof connexion.tvalue === 'number' ? connexion.tvalue : null,
     touches: null,
   };
@@ -200,6 +219,8 @@ export function depuisConnexion(connexion: Json): EtatDirect {
   for (const r of objets(connexion.world_arena_rune_equip_list)) etat.runesRta.set(Number(r.rune_id), r);
   for (const f of objets(connexion.favorite_unit_list)) etat.favoris.set(Number(f.type), f);
   for (const m of objets(connexion.rune_lock_list)) etat.marqueurs.set(Number(m.rune_id), m);
+  for (const d of objets(connexion.guildsiege_defense_deck_unit_list)) etat.defensesSiege.set(Number(d.deck_id), d);
+  for (const q of objets(connexion.guildsiege_defense_deck_equip_list)) etat.equipDefensesSiege.set(Number(q.deck_id), q);
   return etat;
 }
 
@@ -349,7 +370,36 @@ const REGLES: Record<string, (etat: EtatDirect, req: Json, res: Json) => void> =
       else oter(e, 'marqueurs', Number(m.rune_id));
     }
   },
+  // Une défense de siège enregistrée (monstres et runes), ou rerunée seule.
+  ModifyGuildSiegeDefenseDeck: (e, _req, res) => poserDefensesSiege(e, res),
+  modifyGuildSiegeDefenseDeckEquip: (e, _req, res) => poserDefensesSiege(e, res),
 };
+
+// Les défenses de siège d'une réponse. Elle donne les monstres du deck touché
+// par place (`pos_id` 1 à 3 : le leader en 1, l'index 0 de `unit_id_list`), et
+// le préréglage de TOUTES les défenses.
+// ⚠️ Aucune suppression : le jeu en donne un nombre fixe, aux mêmes
+// identifiants d'une connexion à l'autre — un deck absent d'une réponse n'est
+// pas un deck supprimé.
+const PLACES_DEFENSE_SIEGE = 3;
+function poserDefensesSiege(e: EtatDirect, res: Json) {
+  const id = Number(res.defense_deck_id);
+  const places = objets(res.defense_unit_list).filter((p) => Number(p.deck_id ?? id) === id);
+  if (id > 0 && places.length) {
+    const unit_id_list: number[] = Array(PLACES_DEFENSE_SIEGE).fill(0);
+    for (const p of places) {
+      const i = Number(p.pos_id) - 1;
+      if (i >= 0 && i < PLACES_DEFENSE_SIEGE) unit_id_list[i] = Number(p.unit_info?.unit_id) || 0;
+    }
+    const avant = e.defensesSiege.get(id);
+    const deck = { ...(avant ?? { guild_id: res.defense_deck?.guild_id, deck_id: id, wizard_id: e.wizardId }), unit_id_list };
+    if (JSON.stringify(avant) !== JSON.stringify(deck)) mettre(e, 'defensesSiege', id, deck);
+  }
+  for (const q of objets(res.defense_deck_equip_list)) {
+    const cle = Number(q.deck_id);
+    if (cle > 0 && JSON.stringify(e.equipDefensesSiege.get(cle)) !== JSON.stringify(q)) mettre(e, 'equipDefensesSiege', cle, q);
+  }
+}
 
 function poserCraft(etat: EtatDirect, c: Json) {
   if (Number(c.amount) > 0) mettre(etat, 'crafts', Number(c.craft_item_id), c);
@@ -475,6 +525,9 @@ const cleDe = (nom: NomRegistre, o: Json) => {
       return cleDeck(o);
     case 'favoris':
       return o.type;
+    case 'defensesSiege':
+    case 'equipDefensesSiege':
+      return o.deck_id;
     default:
       return o.rid;
   }
@@ -582,8 +635,13 @@ export function versExport(etat: EtatDirect): Json {
     ['world_arena_rune_equip_list', [...etat.runesRta.values()]],
     ['favorite_unit_list', [...etat.favoris.values()]],
     ['rune_lock_list', [...etat.marqueurs.values()]],
+    ['guildsiege_defense_deck_unit_list', [...etat.defensesSiege.values()]],
   ];
   for (const [cle, liste] of listes) if (liste.length || etat.connexion[cle]) sortie[cle] = liste;
+  // Les préréglages des défenses : un objet indexé par `deck_id`, comme le
+  // donne le serveur.
+  if (etat.equipDefensesSiege.size || etat.connexion.guildsiege_defense_deck_equip_list)
+    sortie.guildsiege_defense_deck_equip_list = Object.fromEntries([...etat.equipDefensesSiege].map(([id, q]) => [String(id), q]));
   if (etat.tvalue !== null) sortie.tvalue = etat.tvalue;
   for (const k of SECRETS) delete sortie[k];
   return sortie;

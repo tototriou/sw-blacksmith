@@ -7,7 +7,7 @@ SW Exporter (SWEX) n'écrit l'export du compte qu'à la **connexion** au jeu
 équipées n'apparaissent donc dans « Mon compte » qu'à la connexion suivante.
 Le plugin **SW Blacksmith Live** tient le compte à jour **pendant la partie**,
 à partir de ce que le serveur renvoie à chaque commande : les objets du compte,
-et les **équipes du jeu** (decks, builds et favoris RTA). Il garde aussi les
+et les **équipes du jeu** (decks, builds et favoris RTA, défenses de siège). Il garde aussi les
 combats de guilde et l'**arène dimensionnelle**, que l'export ne décrit pas :
 aucun autre plugin de SWEX n'est nécessaire.
 
@@ -396,8 +396,10 @@ toute autre est dans l'inventaire ; de même pour un artéfact (`occupied_id`).
   lui : son objet dit son nouveau porteur.
 - Les **équipes du jeu** et les marqueurs de runes sont des registres comme les
   autres, sous les entrées de l'export : `deck_list` (clé : type et rang),
-  `world_arena_rune_equip_list`, `favorite_unit_list`, `rune_lock_list`. Une
-  liste absente de la connexion et restée vide ne s'écrit pas.
+  `world_arena_rune_equip_list`, `favorite_unit_list`, `rune_lock_list`, et les
+  défenses de siège, `guildsiege_defense_deck_unit_list` et
+  `guildsiege_defense_deck_equip_list` (clé : `deck_id`). Une liste absente de
+  la connexion et restée vide ne s'écrit pas.
 - ⚠️ **Une relique n'est pas exclusive** : plusieurs monstres portent la même,
   et la liste du compte (`relics`) les contient toutes, portées ou non. Elle se
   tient à part, mise à jour à chaque relique vue.
@@ -447,6 +449,7 @@ pas d'objet du compte.
 | `UpdateRuneEquip` (`content_type` 1, `type` 1) | un build RTA : les runes posées quittent le build qui les avait, les retirées n'en ont plus. Ce que le monstre porte hors RTA ne bouge pas. |
 | `updateFavoriteUnitIdList` | une liste de favoris (type 1 : RTA), en entier dans la **requête** : la réponse ne la redit pas. |
 | `setRuneMarker` | le marqueur d'une rune ; `lock_type` 0, retiré. |
+| `ModifyGuildSiegeDefenseDeck`, `modifyGuildSiegeDefenseDeckEquip` | une défense de siège enregistrée, ou rerunée seule. La réponse donne les monstres du deck touché par place (`pos_id` 1 à 3, le leader en 1 : l'index 0 de `unit_id_list` ; une place absente est vide), et le préréglage de **toutes** les défenses. ⚠️ Aucune suppression : le jeu en donne un nombre fixe, aux mêmes identifiants d'une connexion à l'autre. Seules celles qui diffèrent s'écrivent. |
 
 ⚠️ **Le rachat** (`RepurchaseRune`) est hors lecture générale, comme tout ce
 qui touche aux listes de rachat (des runes vendues) ; sa règle pose la rune
@@ -485,6 +488,11 @@ connexions (48 changements d'équipes) : decks, builds RTA, favoris et marqueurs
 fichier live relu égalent ceux que le serveur renvoie à **19 connexions sur les 20**
 précédées d'une session suivie. La vingtième suit six jours joués sans SW Exporter :
 aucune commande n'en est au journal.
+
+**Les défenses de siège**, sur un journal de 55 connexions (13 défenses enregistrées
+et 2 rerunées seules) : monstres, places et préréglages tenus par le moteur égalent
+ceux que le serveur renvoie aux **3 connexions sur 3** précédées d'une défense
+changée.
 
 Trois écarts relevés ainsi ont été corrigés : les monstres rangés dans le
 stockage, les runes gagnées en combat, le rachat (voir plus haut).
@@ -574,8 +582,8 @@ contenus ne sont pas lus : voir [pistes-guilde.md](../../05-feuille-de-route/pis
   d'un journal réel »). Rattrapé à la connexion suivante.
 - L'expérience gagnée **hors combat** (bâtiments) n'apparaît qu'à la
   connexion suivante.
-- **Pas encore suivis** : les défenses de siège, d'arène et d'arène de serveur,
-  les artéfacts des builds RTA. Le journal réel relevé ne contient aucune de ces
+- **Pas encore suivis** : les défenses d'arène et d'arène de serveur, les
+  artéfacts des builds RTA. Le journal réel relevé ne contient aucune de ces
   actions : sans leurs commandes, pas de règle. « Mettre à jour mon compte » les
   laisse tels qu'à la connexion ; une mise à jour du plugin les ajoutera, sur un
   journal où ils se produisent.
