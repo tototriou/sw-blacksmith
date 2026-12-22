@@ -36,6 +36,7 @@ Fichiers :
 Le board et la carte d'équipe sont ceux du siège ([siege/README.md](../siege/README.md),
 [feat-equipes.md](../siege/feat-equipes.md), [feat-speed-tick.md](../siege/feat-speed-tick.md)) :
 composition, leader en place 1, vitesse de combat, « Vérifier mes speed »,
+sorts et cibles de speed tuning gardés avec l'équipe,
 recherche d'équipe par monstre, carte d'ajout, retrait annulable, « Tout
 effacer », création d'un monstre.
 

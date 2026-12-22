@@ -253,7 +253,10 @@ interface SiegeSlot {
   gearPartage?: GearSet; // celui de l'auteur d'un fichier d'équipes — affichage seulement
   unitId?: number;       // l'exemplaire du jeu du deck importé, retiré quand le monstre change
 }
-interface SiegeTeam { id: string; slots: SiegeSlot[]; lead: number; tickAlertDismissed: boolean }
+interface SiegeTeam {
+  id: string; slots: SiegeSlot[]; lead: number; tickAlertDismissed: boolean;
+  sortsSpeedTune?: SortsSpeedTune; // sorts et cibles choisis dans « Voir le speed tune »
+}
 interface SiegeState { teams: SiegeTeam[] }
 ```
 
@@ -263,6 +266,8 @@ interface SiegeState { teams: SiegeTeam[] }
 - `lead` : champ présent dans le modèle mais **le lead effectif est déduit
   automatiquement du leader** (voir [feat-speed-tick.md](feat-speed-tick.md)) ; le lead
   manuel n'est pas exposé dans l'UI actuelle.
+- `sortsSpeedTune` : ce qui en est gardé, et quand, est dans
+  [feat-speed-tick.md](feat-speed-tick.md), « Les sorts et les cibles gardés avec l'équipe ».
 
 ## Persistance & robustesse
 

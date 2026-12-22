@@ -87,6 +87,10 @@ tours du lanceur (`rejoueCooldown`), sans simulation.
 
 #### Ce que l'analyse remplit, et ce qui la relance
 
+Ouvert depuis une équipe de siège ou d'arène, l'outil **garde ces choix avec
+elle** ([feat-speed-tick.md](../siege/feat-speed-tick.md), « Les sorts et les
+cibles gardés avec l'équipe »).
+
 ⚠️ **C'est l'analyse qui la remplit.** Cliquer sur « Analyser » y écrit l'ordre
 que les vitesses produisent et, pour chacun, le sort que son kit a retenu —
 exactement comme elle écrit dans les grilles. Ces choix deviennent alors des

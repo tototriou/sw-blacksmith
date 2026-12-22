@@ -193,7 +193,9 @@ choix n'appartient qu'au joueur**. L'analyse retombe sur « la barre la plus
 basse » : un défaut raisonnable pour **calculer**, jamais assez pour
 **déclarer**. L'équipe reste donc **orange**, et la card dit seulement
 « **Vérifier le speed tuning** » — « Voir le speed tune », juste à côté, ouvre
-l'outil où la cible se désigne (`ResultatAuto.cibleIndecise`).
+l'outil où la cible se désigne (`ResultatAuto.cibleIndecise`). Un tour ajouté
+qui vise sans cible compte de même. Désignée, la cible reste à l'équipe et la
+card tranche : voir « Les sorts et les cibles gardés avec l'équipe ».
 
 ⚠️ **Un sort dont le JEU choisit la cible ne laisse rien d'indécis** (*Breeze* :
 « the ally with the lowest Attack Bar », `EffetSort.cibleDuJeu`). Personne ne
@@ -213,6 +215,39 @@ décision qui n'est pas la sienne.
 ⚠️ Une équipe **sans Swift** se juge au **tick** : les sorts n'y changent rien,
 donc l'indécision ne la concerne pas. Et dans l'**outil**, la question ne se pose
 plus — la cible s'y désigne.
+
+### Les sorts et les cibles gardés avec l'équipe
+
+Ce qu'on choisit dans « Voir le speed tune » **reste à l'équipe**
+(`SiegeTeam.sortsSpeedTune`, [sortsSpeedTune.ts](src/lib/sortsSpeedTune.ts)) :
+la card juge avec, et la modale rouvre dessus. Vaut au siège comme en arène,
+depuis la card ou la palette.
+
+- **Gardé** : le sort de chacun (« Aucun sort » compris), celui du tour rendu, le
+  ou les alliés visés, la valeur au choix (buffs retirés, barre équipe), les tours
+  ajoutés et l'ordre **rangé à la main**.
+- **Pas gardé** : Swift, « SPD buff effect », vitesse de runes, cases des grilles,
+  adversaires, contenu. Ils viennent de l'équipe ou servent à un essai.
+- **À chaque geste**, sans bouton : fermer la modale suffit.
+- ⚠️ **Seulement ce que l'utilisateur a choisi** : l'analyse écrit aussi dans
+  l'outil le sort qu'elle retient d'elle-même, et le garder figerait un choix que
+  personne n'a fait. Ouvrir et fermer sans rien changer n'écrit donc rien.
+- ⚠️ **Seulement tant que « Ton équipe » est cette équipe** : un monstre ajouté,
+  retiré ou masqué, ou un autre deck importé dans l'outil, et rien ne s'écrit.
+- ⚠️ **Rangés par monstre**, pas par place : déplacer un monstre n'y change rien.
+  En changer un oublie **ses** choix et les cibles qui le visaient, pas ceux des
+  autres.
+- **Un réimport du compte les garde** pour une équipe qui a les mêmes monstres,
+  même à un autre rang ou avec d'autres runes (`sortsApresReimport`). L'export
+  **suivi** aussi ; un deck où le jeu a remplacé un monstre garde les choix des
+  autres.
+- **Un choix changé rend l'alerte** (`tickAlertDismissed`) : la validation à la
+  main portait sur le verdict d'avant.
+- Ils **ne partent pas** dans un fichier d'équipes exporté. La sauvegarde de
+  session les porte, avec les équipes.
+
+Testés par `sorts-speed-tune` (calcul) et, dans l'app entière aux deux formats,
+par `SpeedTuneSortsGardes` (modale, card, rechargement, réimport).
 
 La card affiche donc le **verdict** — quand elle en a un —, et sa couleur le
 suit :

@@ -1,5 +1,5 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Monster, SiegeTeam } from '../types';
+import { Monster, SiegeTeam, SortsSpeedTune } from '../types';
 import { LeadInfo, runeSpeedForTarget, type RegleLead } from '../lib/speed';
 import {
   ArtefactRequis,
@@ -22,6 +22,7 @@ import {
   litOccurrence,
 } from '../lib/speedTune';
 import { deckPourSpeedTune } from '../lib/speedTuneDeck';
+import { choixDeLEquipe, sortsAMemoriser } from '../lib/sortsSpeedTune';
 import {
   Ligne,
   Leads,
@@ -129,6 +130,7 @@ export function useSpeedTune({
   siegeDefenseTeams,
   siegeOffenseTeams,
   deckInitial,
+  onMemoriserSorts,
   ouverture,
 }: {
   allMonsters: Monster[];
@@ -137,6 +139,9 @@ export function useSpeedTune({
   // L'équipe à charger dans « Ton équipe » à l'ouverture — l'outil ouvert
   // DEPUIS un deck. ⚠️ Une PROP, pas un message stocké : voir l'effet plus bas.
   deckInitial?: DeckInitial | null;
+  // Les sorts et les cibles de cette équipe viennent de changer : à garder avec
+  // elle (lib/sortsSpeedTune.ts). `undefined` = plus rien de choisi.
+  onMemoriserSorts?: (sorts: SortsSpeedTune | undefined) => void;
   // Ouvert depuis l'Optimizer : un état à part, chargé depuis l'équipe.
   ouverture?: OuvertureOptimizer | null;
 }) {
@@ -267,13 +272,21 @@ export function useSpeedTune({
   // autre donnée — de parent à enfant.
   const arrivee = useRef(false);
   const [analyseALOuverture, setAnalyseALOuverture] = useState(false);
+  // Les monstres de l'équipe d'où l'on vient, dont les sorts se gardent ; `null`
+  // dès qu'un autre deck prend sa place dans « Ton équipe ».
+  const equipeOuverte = useRef<string[] | null>(null);
+  // L'analyse d'ouverture est passée : ce qui change ensuite vient d'un geste.
+  const [suivre, setSuivre] = useState(false);
   useEffect(() => {
     if (arrivee.current || !deckInitial) return;
     arrivee.current = true;
     const teams = equipesDeSource(deckInitial.source, siegeDefenseTeams, siegeOffenseTeams, equipesArene);
     const team =
       teams.find((t) => t.id === deckInitial.teamId) ?? teams[Number(deckInitial.teamId)];
-    if (team && importerDeck('allie', team, regleDeSource(deckInitial.source))) setAnalyseALOuverture(true);
+    if (team && importerDeck('allie', team, regleDeSource(deckInitial.source))) {
+      equipeOuverte.current = team.slots.flatMap((sl) => (sl.monsterId && monsterById.has(sl.monsterId) ? [sl.monsterId] : []));
+      setAnalyseALOuverture(true);
+    }
   }, [deckInitial, siegeDefenseTeams, siegeOffenseTeams, equipesArene]);
 
 
@@ -417,13 +430,21 @@ export function useSpeedTune({
     // rejouait le choix fait pour l'équipe PRÉCÉDENTE — y compris un sort qu'une
     // version antérieure avait posé d'office. L'outil comptait alors un effet
     // que le siège, lui, écarte : deux verdicts sur la même équipe.
-    setSortChoisi((m) => oublierCamp(m, camp));
-    setSortChoisi2((m) => oublierCamp(m, camp));
-    setCibleSort((m) => oublierCamp(m, camp));
-    setAtbChoisi((m) => oublierCamp(m, camp));
+    //
+    // ⚠️ Ceux que l'équipe importée a GARDÉS (« Voir le speed tune ») prennent
+    // leur place : la carte juge avec eux, l'outil doit répondre pareil. En face,
+    // personne ne lance rien : rien à reprendre.
+    const gardes = camp === 'allie' ? choixDeLEquipe(team.sortsSpeedTune, (id) => uidDe(camp, id)) : {};
+    setSortChoisi((m) => ({ ...oublierCamp(m, camp), ...gardes.sort }));
+    setSortChoisi2((m) => ({ ...oublierCamp(m, camp), ...gardes.sort2 }));
+    setCibleSort((m) => ({ ...oublierCamp(m, camp), ...gardes.cible }));
+    setAtbChoisi((m) => ({ ...oublierCamp(m, camp), ...gardes.atbChoisi }));
+    if (camp === 'allie') equipeOuverte.current = null;
     // ⚠️ L'ordre rangé à la main s'en va aussi : il portait sur l'équipe
     // précédente, et le nouveau deck y entrait dans l'ordre de ses slots.
-    const ordre = ordreApresImport(camp, { voulu: ordreVoulu, range: ordreRange });
+    const ordre = gardes.ordre
+      ? { voulu: gardes.ordre, range: true }
+      : ordreApresImport(camp, { voulu: ordreVoulu, range: ordreRange });
     setOrdreVoulu(ordre.voulu);
     setOrdreRange(ordre.range);
     setLignes((prev) => [
@@ -757,7 +778,33 @@ export function useSpeedTune({
     if (!allies.every((l) => l.monster.com2usId == null || kits.has(l.monster.com2usId))) return;
     setAnalyseALOuverture(false);
     analyser();
+    setSuivre(true);
   }, [analyseALOuverture, lignesVisibles, kits]);
+
+  // ⚠️ **Les sorts et les cibles changés ici se gardent avec l'équipe ouverte**,
+  // à chaque geste : on ferme la modale sans rien valider. Le premier passage ne
+  // fait que photographier ce qu'on vient de charger : ouvrir n'est pas choisir,
+  // et ne doit pas défaire une validation à la main.
+  //
+  // ⚠️ Seulement tant que « Ton équipe » EST cette équipe : un monstre ajouté,
+  // retiré ou masqué, et l'on essaie autre chose.
+  const sortsVus = useRef<string | null>(null);
+  useEffect(() => {
+    if (!suivre || !onMemoriserSorts || !equipeOuverte.current) return;
+    const allies = new Map(lignesVisibles.filter((l) => l.camp === 'allie').map((l) => [l.uid, l] as const));
+    const ici = [...allies.values()].map((l) => String(l.monster.id)).sort().join(',');
+    if (ici !== [...equipeOuverte.current].sort().join(',')) return;
+    const sorts = sortsAMemoriser(
+      choixSorts,
+      ordreRange ? ordreVoulu : null,
+      (uid) => (allies.has(uid) ? String(allies.get(uid)!.monster.id) : null),
+      (uid) => (allies.has(uid) ? (sortAuto(allies.get(uid)!)?.nom ?? '') : '')
+    );
+    const vus = JSON.stringify(sorts ?? null);
+    const avant = sortsVus.current;
+    sortsVus.current = vus;
+    if (avant !== null && avant !== vus) onMemoriserSorts(sorts);
+  }, [suivre, choixSorts, ordreRange, ordreVoulu, lignesVisibles, donneesKit, onMemoriserSorts]);
 
   // ⚠️ **Le lead d'un camp suit sa composition, tant qu'on ne l'a pas choisi.**
   // Poser un monstre à lead de vitesse et devoir ensuite aller le redire dans
@@ -824,7 +871,9 @@ export function useSpeedTune({
         ...parVitesse.filter((id) => alliesVisibles.includes(id)),
         ...alliesVisibles.filter((id) => !parVitesse.includes(id)),
       ];
-      if (attendu.join('|') !== ordreVoulu.join('|')) setOrdreVoulu(attendu);
+      // ⚠️ Sauf si un import vient de poser le sien dans la même passe : cet
+      // effet lit encore l'équipe d'avant.
+      if (attendu.join('|') !== ordreVoulu.join('|')) setOrdreVoulu((prev) => (prev === ordreVoulu ? attendu : prev));
       return;
     }
     // ⚠️ **On garde une ligne selon SON MONSTRE, pas selon sa clé.** Une
@@ -837,7 +886,7 @@ export function useSpeedTune({
     // qu'on cherche.
     const manquants = alliesVisibles.filter((id) => !garde.includes(id));
     if (manquants.length === 0 && garde.length === ordreVoulu.length) return;
-    setOrdreVoulu([...garde, ...manquants]);
+    setOrdreVoulu((prev) => (prev === ordreVoulu ? [...garde, ...manquants] : prev));
   }, [alliesVisibles, ordreVoulu, setOrdreVoulu, ordreRange, premiers]);
 
   // Verdict de l'analyse poussée : l'ordre est-il tenu, et quelle FENÊTRE de
