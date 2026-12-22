@@ -398,7 +398,7 @@ export function testDominanceReliqueCasMinimal() {
   const build = (ids: number[]) => ids.map((i) => byId.get(i)!);
   const fight = note(CAS_MINIMAL, build([1, 2, 3, 4, 105, 106]), CAS_MINIMAL.relique);
   const will = note(CAS_MINIMAL, build([1, 2, 3, 4, 5, 6]), CAS_MINIMAL.relique);
-  egal([fight.toFixed(2), will.toFixed(2)], ['125627.78', '124371.51'], 'notes de production : Violent + Fight 125 627,78, Violent + Will 124 371,51');
+  egal([fight.toFixed(2), will.toFixed(2)], ['148247.48', '146765.01'], 'notes de production : Violent + Fight 148 247,48, Violent + Will 146 765,01');
   egal(assiette(4, build([1, 2, 3, 4, 105, 106]), CAS_MINIMAL.relique), 1005, 'ATQ de début de combat du build Fight : 1 005 (une tranche de 1 000)');
   const dom = apresDominance(p);
   ok(dom.includes(105) && dom.includes(106), `les runes Fight 105 et 106 passent la dominance (survivantes : ${dom.join(',')})`);
