@@ -837,9 +837,11 @@ function Application() {
   }, [allMonsters]);
 
   // Application de bureau : le compte EN DIRECT, lu dans le fichier live du
-  // plugin SWEX. Donné à « Mon compte » seulement, interrupteur activé ; le
-  // compte de l'app ne change qu'à « Mettre à jour » (page SW Exporter), qui
-  // l'applique comme un nouvel export du dossier SWEX.
+  // plugin SWEX, interrupteur « Direct » activé. Donné à « Mon compte » ; la
+  // prépa RTA, le siège et l'arène suivent par `appliquerEquipes` (et le speed
+  // tuning, par les équipes qu'il en ouvre). Le compte de l'app, celui de l'Optimizer, ne change
+  // qu'à « Mettre à jour » (page SW Exporter), qui l'applique comme un nouvel
+  // export du dossier SWEX.
   const { direct, enDirect } = useCompteDirect(monsterByCom2us, rafraichirCompte);
 
   // « Mes équipes » : ses sources, l'inventaire de comparaison et les listes
@@ -1232,9 +1234,9 @@ function Application() {
     return { ok: true, nom: compte.nomJoueur };
   }
 
-  // Les équipes du jeu, changées pendant la partie (le plugin SWEX) : les pages s'actualisent
-  // du compte du fichier live, comme d'un nouvel export. ⚠️ « Mon compte » ne bouge pas : chaque
-  // deck changé en jeu remettrait l'Optimizer à zéro.
+  // « Direct » activé, chaque changement de la partie (le plugin SWEX) : les pages d'équipes
+  // s'actualisent du compte du fichier live, comme d'un nouvel export. ⚠️ Le compte de l'app ne
+  // bouge pas : chaque action en jeu remettrait l'Optimizer à zéro (« Mon compte » suit `enDirect`).
   function appliquerEquipes(text: string): boolean {
     const data = parseAccountSource(text);
     if (!data) return false;

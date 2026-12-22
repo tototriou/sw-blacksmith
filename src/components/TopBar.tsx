@@ -3,13 +3,14 @@ import { ChevronRight, Columns2, FilePlus, FolderOpen, LogOut, Save, Search } fr
 import { IconeParametres } from './IconesAtelier';
 import { Bouton, BoutonIcone } from '../ui';
 import { useTraduction } from '../hooks/useLangue';
+import InterrupteurDirect from './InterrupteurDirect';
 
 // Barre SUPÉRIEURE, fixe.
 //
 // ⚠️ **Trois zones, et rien de plus** : à gauche le menu des actions de la page
-// (mobile) ou l'identité, OÙ L'ON EST au centre, à droite « Sauvegarder » la
-// session (application de bureau) et les PARAMÈTRES (mobile) ou la
-// déconnexion (bureau).
+// (mobile) ou l'identité, OÙ L'ON EST au centre, à droite « Direct » et
+// « Sauvegarder » la session (application de bureau) et les PARAMÈTRES
+// (mobile) ou la déconnexion (bureau).
 //
 // Elle a d'abord porté l'import. Il n'y avait pas sa place : c'est un geste
 // RARE, et la barre est ce qu'on lit en permanence. Il vit dans les
@@ -194,6 +195,12 @@ export default function TopBar({
             CET espace, et non le premier bouton, qui pousse la zone à droite
             — sur le site, aucun bouton fixe n'ouvre la zone aux deux formats. */}
         <span aria-hidden className="ml-auto" />
+        {/* « Direct » (application de bureau) : toute l'application suit la
+            partie. Aux DEUX formats, en tête du groupe : il n'apparaît qu'une
+            fois l'état du plugin connu, et les boutons à sa droite, collés au
+            bord, ne bougent pas. Son libellé ne change jamais
+            (InterrupteurDirect.tsx). Absent sur le site. */}
+        <InterrupteurDirect className="relative z-10" />
         {ecranPartage && (
           <Bouton
             onClick={ecranPartage.onBasculer}

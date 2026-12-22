@@ -62,22 +62,19 @@ sous-section.
 
 ## En direct (application de bureau)
 
-Avec le plugin SWEX « SW Blacksmith Live », l'interrupteur **« Direct »**
-([InterrupteurDirect.tsx](src/components/account/InterrupteurDirect.tsx)) fait
-suivre la partie à « Mon compte » : chaque meule, gemme, amélioration, vente
-ou rune posée y arrive en quelques instants, sans notification.
+Avec le plugin SWEX « SW Blacksmith Live », l'interrupteur **« Direct »** de la
+barre du haut ([InterrupteurDirect.tsx](src/components/InterrupteurDirect.tsx),
+[barre-superieure.md](../transverse/feat-navigation/barre-superieure.md)) fait
+suivre la partie à toute l'application, « Mon compte » compris : chaque meule,
+gemme, amélioration, vente ou rune posée y arrive en quelques instants, sans
+notification.
 
-- **Parmi les filtres de chaque vue**, en tête : la box (et son panneau au
-  doigt), la liste, les courbes et l'optimisation des runes (`FiltresRunes` à
-  la souris, la rangée ou le panneau au doigt), la liste des artéfacts. Les
-  vues sans filtres (Résumé des runes et des artéfacts, Comparaison) le
-  portent au bout de leur en-tête à la souris, seul sur une ligne au doigt.
-- **Coupé par défaut**, le même pour toutes les vues, retenu par l'app.
-  Absent sur le site, et sans plugin ni session.
+- **Coupé par défaut**, retenu par l'app. Absent sur le site, et sans plugin
+  ni session.
 - Activé, App.tsx donne à `AccountPage` le compte en direct
-  (`useCompteDirect`) à la place du compte de l'app ; **les autres pages
-  gardent le compte de l'app**, que seul « Mettre à jour mon compte » (page
-  SW Exporter) change.
+  (`useCompteDirect`) à la place du compte de l'app. ⚠️ **« Mes équipes »
+  garde le compte de l'app**, comme l'Optimizer avec lequel elle échange ses
+  builds : seul « Mettre à jour mon compte » (page SW Exporter) le change.
 
 Détail : [bureau/feat-swex-direct.md](../bureau/feat-swex-direct.md) § « Dans
 l'application de bureau ».

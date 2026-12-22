@@ -12,6 +12,11 @@ import { gearSpeedMismatch } from './gearSync';
 export const listeDeTextes = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string');
 const CLES_SETS = new Set(RUNE_SETS.map((s) => s.key));
 
+// ⚠️ **Rien de changé, le même état** : « Direct » activé, chaque action en jeu réapplique
+// l'export du fichier live. Une meule qui ne touche aucune équipe ne doit ni redessiner la page,
+// ni la réenregistrer.
+const memeSiEgal = <T>(avant: T, apres: T): T => (JSON.stringify(apres) === JSON.stringify(avant) ? avant : apres);
+
 // La vitesse saisie à la main (celle que ses anciennes runes ne donnaient pas) reste ; sinon
 // elle suit les nouvelles.
 function vitesse(avant: { gear?: GearSet; runeSpeed: number | null; unitId?: number }, nouvelle: number | null): number | null {
@@ -66,7 +71,7 @@ export function actualiserRta(s: RtaState, items: readonly MonstreRtaImporte[]):
       };
     }
   }
-  return { ...s, sections, entries, importes: items.map((x) => x.monsterId) };
+  return memeSiEgal(s, { ...s, sections, entries, importes: items.map((x) => x.monsterId) });
 }
 
 /* ---- Équipes de siège et d'arène ------------------------------------------ */
@@ -192,5 +197,5 @@ export function actualiserEquipes(s: SiegeState, decks: readonly EquipeImportee[
   });
   const jeu = [...duRang].sort((a, b) => a[0] - b[0]).map(([, t]) => t);
   const suivantes = jeu.slice(teams.filter((t) => t === null).length);
-  return { ...s, teams: [...teams.map((t) => t ?? jeu.shift()!), ...suivantes], importes: neufs.map((d) => d.cle) };
+  return memeSiEgal(s, { ...s, teams: [...teams.map((t) => t ?? jeu.shift()!), ...suivantes], importes: neufs.map((d) => d.cle) });
 }

@@ -195,16 +195,13 @@ export async function testBureauSwexDirect() {
         if (c) appendFileSync(live, `${JSON.stringify(c)}\n`);
       }
     };
-    ajouter(PARTIE.slice(0, 3));
+    ajouter(PARTIE.slice(0, 1));
     s = await suivreEquipes(live, s);
-    egal(cleEquipes(s), null, 'meule, vente : toujours rien');
-    ajouter(PARTIE_EQUIPES.slice(0, 1));
+    egal(cleEquipes(s), '1000:1', 'une meule : une clé, la connexion et le rang du changement — une rune améliorée change l’équipe qui la porte');
+    ajouter(PARTIE_EQUIPES);
     s = await suivreEquipes(live, s);
-    egal(cleEquipes(s), '1000:1', 'un deck changé : une clé, la connexion et le rang du changement');
-    ajouter(PARTIE_EQUIPES.slice(1));
-    s = await suivreEquipes(live, s);
-    egal(cleEquipes(s), '1000:5', 'plusieurs changements d’un coup : la clé avance ; les marqueurs ne comptent pas');
-    egal(cleEquipes(await suivreEquipes(live, null)), '1000:5', 'le fichier entier (app relancée) : la même clé');
+    egal(cleEquipes(s), `1000:${1 + PARTIE_EQUIPES.length}`, 'plusieurs changements d’un coup : la clé avance de chacun');
+    egal(cleEquipes(await suivreEquipes(live, null)), `1000:${1 + PARTIE_EQUIPES.length}`, 'le fichier entier (app relancée) : la même clé');
     const lu = await exportDuLive(live);
     egal([JSON.parse(lu!.texte), lu!.t], [versExport(etat), 1460], 'le compte du fichier live, sous la forme d’un export');
     ecrire(0, [JSON.stringify(ligneConnexion(depuisConnexion({ ...connexionEquipes(), tvalue: 2000 }), '9.9.9'))]);

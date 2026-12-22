@@ -533,15 +533,14 @@ const cleDe = (nom: NomRegistre, o: Json) => {
   }
 };
 
-// Une ligne du fichier live qui change les ÉQUIPES du jeu. Illisible : non.
-export function changeLesEquipes(ligne: string): boolean {
-  let c: Json;
+// Une ligne du fichier live qui CHANGE le compte (pas la connexion). Illisible :
+// non.
+export function estChangement(ligne: string): boolean {
   try {
-    c = JSON.parse(ligne);
+    return JSON.parse(ligne)?.type === 'changement';
   } catch {
     return false;
   }
-  return c?.type === 'changement' && REGISTRES_EQUIPES.some((nom) => c.maj?.[nom]?.length || c.retires?.[nom]?.length);
 }
 
 // L'état tenu, relu depuis les lignes d'un fichier live. `null` si la première

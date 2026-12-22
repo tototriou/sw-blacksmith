@@ -76,9 +76,9 @@ Le plugin SWEX du dépôt, **`plugin-swex/`**, tient le compte à jour pendant l
 connexion (`plugin-swex/source/archive.ts`), garde le contenu des combats de guilde
 (`plugin-swex/source/guilde.ts`) et tient la saison de l'arène dimensionnelle
 (`plugin-swex/source/dimension.ts`). L'app de bureau lit son fichier live (`bureau/swexLive.ts`) :
-« Mon compte » en direct (`src/lib/compteDirect.ts`, `src/hooks/useCompteDirect.ts`) et « Mettre à
-jour mon compte » (page SW Exporter) ; les équipes du jeu qui changent pendant la partie
-(`bureau/swexEquipes.ts`) actualisent la prépa RTA, le siège et l'arène. Elle lit aussi ses fichiers de guilde (`bureau/swexGuilde.ts`) :
+« Direct » activé (barre du haut), « Mon compte » en direct (`src/lib/compteDirect.ts`,
+`src/hooks/useCompteDirect.ts`), et le compte changé pendant la partie (`bureau/swexEquipes.ts`) qui
+actualise la prépa RTA, le siège et l'arène ; « Mettre à jour mon compte » (page SW Exporter). Elle lit aussi ses fichiers de guilde (`bureau/swexGuilde.ts`) :
 les sièges, relevés par `src/lib/siegeStatistiques.ts` ; l'archive du compte
 (`bureau/swexHistorique.ts`) : l'historique des runes de Comparaison › Historique (hook
 `useHistoriqueSwex`, `src/lib/historiqueRunes.ts`) ; et sa saison dimensionnelle

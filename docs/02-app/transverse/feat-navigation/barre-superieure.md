@@ -35,8 +35,8 @@ endroits où les deux se séparent (voir
 
 | | Zone droite |
 |---|---|
-| **Bureau** | « Écran partagé », puis « Sauvegarder » et « Sauvegarder sous… » (application de bureau) ou « Se déconnecter » (site) |
-| **Mobile** | « Sauvegarder » (icône, application de bureau), la loupe, ⚙ **Paramètres** |
+| **Bureau** | « Direct » (application de bureau), « Écran partagé », puis « Sauvegarder » et « Sauvegarder sous… » (application de bureau) ou « Se déconnecter » (site) |
+| **Mobile** | « Direct » (application de bureau), « Sauvegarder » (icône, application de bureau), la loupe, ⚙ **Paramètres** |
 
 - Un espace vide (`ml-auto`) ouvre la zone, aux deux formats : « Sauvegarder »
   n'existant que dans l'application de bureau, aucun bouton ne s'en charge
@@ -48,6 +48,14 @@ endroits où les deux se séparent (voir
   **absent du site**, aux deux formats. Au téléphone, une icône de 32 px
   nommée « Sauvegarder la session (Ctrl+S) », du même gabarit que la loupe et
   le ⚙.
+- **« Direct »** ([InterrupteurDirect.tsx](src/components/InterrupteurDirect.tsx)),
+  dans l'application de bureau seulement : toute l'application suit la partie
+  par le plugin SWEX ([feat-swex-direct.md](../../bureau/feat-swex-direct.md) § « Le
+  direct »). La même pastille aux deux formats, **en tête** de la zone : elle
+  n'apparaît qu'une fois l'état du plugin connu, et les boutons à sa droite,
+  collés au bord, ne bougent pas. Son libellé ne change jamais : activée, elle
+  s'enfonce ; l'heure de la dernière action est dans son infobulle. Absente
+  tant que ni plugin, ni session, ni interrupteur activé ne la justifient.
 - ⚠️ **En écran partagé, le fil d'Ariane du bureau se tait** : chaque volet
   porte le sien dans son en-tête ([ecran-partage.md](ecran-partage.md#le-volet-actif)).
 - ⚠️ **Les paramètres et la déconnexion ne sont pas du même côté.** Sur bureau,

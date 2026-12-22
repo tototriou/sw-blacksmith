@@ -841,19 +841,19 @@ export const fr = {
     utiliserTitre: 'Utiliser le plugin',
     utilisation: [
       {
-        titre: 'Active « Direct » dans « Mon compte »',
+        titre: 'Active « Direct » dans la barre du haut',
         texte:
-          "Parmi les filtres des monstres, des runes et des artéfacts. Coupé par défaut. Activé, « Mon compte » suit ta partie : chaque meule, gemme, amélioration, vente ou rune posée y apparaît en quelques instants, sans notification.",
+          "À côté de « Sauvegarder », pour toute l'application. Coupé par défaut. Activé, l'application suit ta partie : chaque meule, gemme, amélioration, vente ou rune posée apparaît en quelques instants dans « Mon compte », sans notification.",
       },
       {
-        titre: 'Le direct ne change que « Mon compte »',
+        titre: 'Tes équipes suivent aussi',
         texte:
-          "L'Optimizer et le speed tuning gardent le compte chargé dans l'application. Couper « Direct » ramène « Mon compte » à ce compte-là.",
+          "Enregistre en jeu une défense ou une attaque de siège, une attaque d'arène, un build RTA, ou améliore une de leurs runes : sa page se met à jour en quelques instants. Ton classement, tes leads et tes ticks restent. « Direct » coupé, rien ne bouge avant ta prochaine connexion au jeu.",
       },
       {
-        titre: 'Tes équipes suivent toutes seules',
+        titre: "L'Optimizer garde son compte",
         texte:
-          "« Direct » activé ou non : change en jeu une attaque de siège ou d'arène, ou un build RTA, et sa page se met à jour en quelques instants. Ton classement, tes leads et tes ticks restent.",
+          "Pour ne pas perdre ta recherche à chaque action en jeu, l'Optimizer garde le compte chargé dans l'application. Couper « Direct » y ramène aussi « Mon compte ».",
       },
       {
         titre: 'Mets ton compte à jour sans te reconnecter',
@@ -903,7 +903,7 @@ export const fr = {
     ],
     limitesTitre: "Ce qui attend la connexion suivante",
     limites:
-      "Les défenses de siège et d'arène, les artéfacts des builds RTA et l'expérience gagnée hors combat : le plugin ne les suit pas encore, ils arrivent à la prochaine connexion au jeu.",
+      "Les défenses d'arène, les artéfacts des builds RTA et l'expérience gagnée hors combat : le plugin ne les suit pas encore, ils arrivent à la prochaine connexion au jeu.",
     miseAJourTitre: 'Mettre à jour le plugin',
     miseAJour:
       "Quand le plugin change, l'application de bureau te prévient par une notification : retélécharge-le, remplace l'ancien fichier, puis redémarre SW Exporter et reconnecte-toi au jeu. SW Exporter ne charge ses plugins qu'à son démarrage : sans redémarrage, l'ancien continue de tourner. Une nouvelle version de l'application ne change pas toujours le plugin.",

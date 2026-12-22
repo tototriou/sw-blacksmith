@@ -96,7 +96,8 @@ export default function testBureauSwex() {
   ok(/dernierLu: modifie \};\s*complet = false;/.test(principal), 'bureau/swex.ts : appliqué par la page, l’export suivant redevient « Mon compte »');
   ok(principal.includes("envoyer('bureau:swex-export', { texte, modifie, nouveau, fichier, complet });"), 'bureau/swex.ts : `complet` part avec l’export');
   ok(/pagePrete = true;[^]*?void donner\(pageIncomplete === true\)\.then\(\(\) => donnerEquipes\(pageIncomplete === true\)\);/.test(principal), 'bureau/swex.ts : à la page prête, l’export déjà lu est redonné si elle est incomplète, puis les équipes');
-  ok(principal.includes('if (!pagePrete || complet) return;'), 'bureau/swex.ts : jamais d’équipes avant l’import complet qui suit un choix');
+  ok(principal.includes('if (!pagePrete || complet || !reglage.direct) return;'), 'bureau/swex.ts : jamais d’équipes avant l’import complet qui suit un choix, ni « Direct » coupé');
+  ok(/reglage = \{ \.\.\.reglage, direct: oui \};[^}]*if \(oui\) donnerEquipes\(\);/.test(principal), 'bureau/swex.ts : « Direct » activé, ce qui a changé depuis la connexion part aux pages');
   ok(/complet = false;\s*ecrire\(\);[^}]*donnerEquipes\(\);/.test(principal), 'bureau/swex.ts : l’export appliqué, les équipes changées depuis le suivent');
   const pont = readFileSync('bureau/preload.ts', 'utf8');
   ok(pont.includes("'bureau:swex-equipes'") && pont.includes("'bureau:swex-equipes-lues'"), 'bureau/preload.ts : les deux canaux des équipes');

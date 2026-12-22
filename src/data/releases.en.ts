@@ -9,6 +9,16 @@ import type { Release } from './releases';
 
 export const RELEASES_EN: Release[] = [
   {
+    version: null,
+    date: '2026-12-21',
+    title: '“Live” makes the whole app follow your game',
+    changes: [
+      { kind: 'feat', scope: 'Application', text: '“Live”, in the top bar, makes the whole app follow your game, except the Optimizer.' },
+      { kind: 'feat', scope: 'Application', text: 'With Live on, a rune upgraded in game also updates the teams that use it.' },
+      { kind: 'fix', scope: 'Siege', text: 'A defense saved or reruned in game follows live, like attacks.' },
+    ],
+  },
+  {
     version: '2.8.1',
     date: '2026-12-21',
     title: 'The Optimizer finishes much faster, and tablets fit in landscape',

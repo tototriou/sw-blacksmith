@@ -1,10 +1,11 @@
 // Tests de rendu — le direct de l'application de bureau : l'interrupteur
-// « Direct » dans les vues de « Mon compte », et la carte du plugin de la page
+// « Direct » de la barre du haut, et la carte du plugin de la page
 // SW Exporter (état, téléchargement de la dernière version, « Mettre à jour
 // mon compte »). Principe dans tests/rendu/outils-rendu.tsx.
 
 import AccountPage from '../../src/pages/AccountPage';
-import InterrupteurDirect from '../../src/components/account/InterrupteurDirect';
+import InterrupteurDirect from '../../src/components/InterrupteurDirect';
+import TopBar from '../../src/components/TopBar';
 import { CartePlugin, lignePlugin } from '../../src/pages/SwExporterPage';
 import SwExporterPage from '../../src/pages/SwExporterPage';
 import { DirectSwexContext, type DirectSwex } from '../../src/hooks/useCompteDirect';
@@ -71,13 +72,28 @@ function rendreAvec(valeur: DirectSwex | null, sub: 'monstres' | 'runes' | 'arte
 
 const interrupteurs = (html: string) => [...html.matchAll(/<button\b[^>]*data-interrupteur-direct[^>]*>([\s\S]*?)<\/button>/g)];
 
+const barre = (valeur: DirectSwex | null, sauvegarde = true) =>
+  rendre(
+    <DirectSwexContext.Provider value={valeur}>
+      <TopBar
+        titre="Accueil"
+        parametresActifs={false}
+        onToggleParametres={() => {}}
+        onSauvegarder={sauvegarde ? () => {} : undefined}
+        decalage={248}
+      />
+    </DirectSwexContext.Provider>
+  );
+
 export function testRenduCompteDirect() {
-  titre('rendu · direct — l’interrupteur « Direct » dans chaque vue de « Mon compte »');
-  for (const [sub, vue] of VUES) {
-    const html = rendreAvec(direct(etat()), sub, vue);
-    ok(interrupteurs(html).length >= 1, `${sub} › ${vue} : l’interrupteur est parmi les filtres`);
-    egal(rendreAvec(null, sub, vue).includes('data-interrupteur-direct'), false, `${sub} › ${vue} : sur le site, aucun`);
-  }
+  titre('rendu · direct — l’interrupteur « Direct », dans la barre du haut pour toute l’application');
+  const avec = barre(direct(etat()));
+  egal(interrupteurs(avec).length, 1, 'application de bureau : un seul interrupteur, aux deux formats');
+  const [direct0, sauver] = [avec.indexOf('data-interrupteur-direct'), avec.indexOf(fr.barreHaut.sauvegarder)];
+  ok(direct0 > avec.indexOf('ml-auto') && direct0 < sauver, 'en tête du groupe de droite, avant « Sauvegarder »');
+  egal(barre(null, false).includes('data-interrupteur-direct'), false, 'sur le site : aucun');
+  for (const [sub, vue] of VUES)
+    egal(interrupteurs(rendreAvec(direct(etat()), sub, vue)).length, 0, `${sub} › ${vue} : plus parmi les filtres de « Mon compte »`);
 
   titre('rendu · direct — ce que dit l’interrupteur');
   const rendu = (e: EtatDirectSwex | null) => rendre(<DirectSwexContext.Provider value={direct(e)}><InterrupteurDirect /></DirectSwexContext.Provider>);
@@ -135,5 +151,6 @@ export function testRenduCompteDirect() {
   const positions = etapes.map((x) => page.indexOf(x));
   ok(positions.every((p, i) => p >= 0 && (i === 0 || p > positions[i - 1])), 'le tuto d’utilisation, après l’installation, dans l’ordre');
   ok(page.includes("Rien n'est écrit dans le dossier de SW Exporter"), 'le dossier de SWEX n’est jamais modifié : c’est dit');
-  ok(page.includes("Les défenses de siège et d'arène"), 'ce que le plugin ne suit pas encore : dit');
+  ok(page.includes("Les défenses d'arène"), 'ce que le plugin ne suit pas encore : dit');
+  ok(page.includes(fr.swExporter.utilisation[0].titre) && fr.swExporter.utilisation[0].titre.includes('barre du haut'), 'le tuto dit où est « Direct »');
 }

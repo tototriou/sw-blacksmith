@@ -25,19 +25,18 @@
 // attaques jouées, et la page confirme l'avoir appliquée
 // (`bureau:swex-dimension-lue`).
 //
-// Les ÉQUIPES : un deck changé en jeu n'est dans l'export qu'à la connexion
-// suivante. Le plugin les tient (`compte.live.jsonl`) : à chaque changement, le
-// compte du fichier live part à la page sous la forme d'un export
-// (`bureau:swex-equipes`, bureau/swexEquipes.ts), interrupteur « Direct » coupé
-// ou non. Elle actualise ses pages (prépa RTA, siège, arène), « Mon compte »
-// excepté, et le confirme (`bureau:swex-equipes-lues`).
-//
 // Le DIRECT : le plugin SWEX « SW Blacksmith Live » écrit le compte pendant
 // la partie (`SWBlacksmith/<nom>-<id>/compte.live.jsonl`). « Direct » activé
-// (page « Mon compte »), ses lignes partent à la page à mesure qu'elles
-// s'écrivent : le fichier entier d'abord, puis les seules lignes ajoutées
-// (`bureau:swex-direct-lignes`, src/lib/compteDirect.ts). Sans notification,
-// et sans rien enregistrer : « Mon compte » change, le compte de l'app non.
+// (barre du haut, toute l'application), deux envois :
+//  - ses lignes, à mesure qu'elles s'écrivent : le fichier entier d'abord,
+//    puis les seules lignes ajoutées (`bureau:swex-direct-lignes`,
+//    src/lib/compteDirect.ts) — « Mon compte » les suit ;
+//  - à chaque changement, le compte du fichier live sous la forme d'un export
+//    (`bureau:swex-equipes`, bureau/swexEquipes.ts) : la page actualise la
+//    prépa RTA, le siège et l'arène, et le confirme
+//    (`bureau:swex-equipes-lues`).
+// Sans notification, et sans rien enregistrer : le compte de l'app, celui de
+// l'Optimizer, ne change pas. « Direct » coupé, rien ne part.
 // « Mettre à jour » (page SW Exporter) rend le compte du fichier live sous la
 // forme d'un export, que la page applique comme un nouvel export. ⚠️ Rien
 // n'est jamais écrit dans le dossier de SWEX.
@@ -306,16 +305,17 @@ export function brancherSwex(fenetre: BrowserWindow, racine: string, preuve?: Pr
     return suite.catch(() => null);
   }
 
-  // Donne à la page les équipes du jeu, si elles ont changé depuis les
-  // dernières appliquées. Dans la file du direct : le même fichier, une lecture
-  // à la fois.
+  // Donne à la page le compte du fichier live, s'il a changé depuis le dernier
+  // appliqué. Dans la file du direct : le même fichier, une lecture à la fois.
+  // ⚠️ **« Direct » coupé, rien** : la page attend la connexion suivante ou
+  // « Mettre à jour » ; activé, ce qui a changé entre-temps lui est donné.
   // ⚠️ **Jamais avant l'import complet qui suit un choix** (`complet`) : la
   // page porte encore l'autre compte. Elle les reçoit une fois l'export
   // appliqué (`bureau:swex-lu`).
   function donnerEquipes(pageIncomplete = false) {
     fileDirect = fileDirect
       .then(async () => {
-        if (!pagePrete || complet) return;
+        if (!pagePrete || complet || !reglage.direct) return;
         const { chemin } = await calculerDirect();
         if (!chemin) {
           suiviEquipes = null;
@@ -563,7 +563,10 @@ export function brancherSwex(fenetre: BrowserWindow, racine: string, preuve?: Pr
     if (!deLaPage(e) || typeof oui !== 'boolean') return null;
     reglage = { ...reglage, direct: oui };
     ecrire();
-    return suivreDirect(true);
+    const suite = suivreDirect(true);
+    // Activé : ce que la partie a changé depuis la connexion gagne les pages.
+    if (oui) donnerEquipes();
+    return suite;
   });
 
   // « Mettre à jour » : le compte du fichier live, sous la forme d'un export,

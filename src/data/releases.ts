@@ -70,6 +70,16 @@ export function journal(langue: Langue): Release[] {
 // Si une ligne dépasse ~15 mots, c'est qu'elle raconte l'implémentation.
 export const RELEASES: Release[] = [
   {
+    version: null,
+    date: '2026-12-21',
+    title: '« Direct » fait suivre la partie à toute l’application',
+    changes: [
+      { kind: 'feat', scope: 'Application', text: '« Direct », dans la barre du haut, fait suivre la partie à toute l’application, sauf l’Optimizer.' },
+      { kind: 'feat', scope: 'Application', text: 'Direct activé, une rune améliorée en jeu met aussi à jour les équipes qui la portent.' },
+      { kind: 'fix', scope: 'Siège', text: 'Une défense enregistrée ou rerunée en jeu suit en direct, comme les attaques.' },
+    ],
+  },
+  {
     version: '2.8.1',
     date: '2026-12-21',
     title: 'L’Optimizer va au bout bien plus vite, et la tablette tient en paysage',

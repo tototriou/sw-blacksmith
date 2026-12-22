@@ -796,19 +796,19 @@ export const en: Dictionnaire = {
     utiliserTitre: 'Using the plugin',
     utilisation: [
       {
-        titre: 'Turn on “Live” in “My account”',
+        titre: 'Turn on “Live” in the top bar',
         texte:
-          'Among the monster, rune and artifact filters. Off by default. When on, “My account” follows your game: every grind, gem, upgrade, sale or rune you equip shows up within moments, without a notification.',
+          'Next to “Save”, for the whole app. Off by default. When on, the app follows your game: every grind, gem, upgrade, sale or rune you equip shows up within moments in “My account”, without a notification.',
       },
       {
-        titre: 'Live only changes “My account”',
+        titre: 'Your teams follow too',
         texte:
-          'The Optimizer and speed tuning keep the account loaded in the app. Turning “Live” off brings “My account” back to that account.',
+          'Save a siege defense or offense, an arena offense, an RTA build in the game, or upgrade one of their runes: its page updates within moments. Your ranking, leads and ticks stay. With “Live” off, nothing moves before your next login to the game.',
       },
       {
-        titre: 'Your teams follow on their own',
+        titre: 'The Optimizer keeps its account',
         texte:
-          'With “Live” on or off: change a siege or arena offense, or an RTA build, in the game, and its page updates within moments. Your ranking, leads and ticks stay.',
+          'So your search is not lost at every action in the game, the Optimizer keeps the account loaded in the app. Turning “Live” off also brings “My account” back to it.',
       },
       {
         titre: 'Update your account without logging in again',
@@ -856,7 +856,7 @@ export const en: Dictionnaire = {
     ],
     limitesTitre: 'What waits for the next login',
     limites:
-      'Siege and arena defenses, artifacts of RTA builds and experience gained outside battles: the plugin does not follow them yet, they arrive at your next login to the game.',
+      'Arena defenses, artifacts of RTA builds and experience gained outside battles: the plugin does not follow them yet, they arrive at your next login to the game.',
     miseAJourTitre: 'Updating the plugin',
     miseAJour:
       'When the plugin changes, the desktop app lets you know with a notification: download it again, replace the old file, then restart SW Exporter and log in to the game again. SW Exporter only loads its plugins when it starts: without a restart, the old one keeps running. A new app version does not always change the plugin.',

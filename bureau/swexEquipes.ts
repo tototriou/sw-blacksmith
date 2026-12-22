@@ -1,19 +1,19 @@
-// Les équipes du jeu, tenues par le plugin SWEX dans le fichier live — ce que
-// bureau/swex.ts en lit pour tenir les pages de l'app à jour pendant la partie
-// (docs/02-app/bureau/feat-swex-direct.md). Sans Electron :
+// Le compte du fichier live du plugin SWEX, pour les pages d'équipes — ce que
+// bureau/swex.ts en lit pour les tenir à jour pendant la partie, « Direct »
+// activé (docs/02-app/bureau/feat-swex-direct.md). Sans Electron :
 // tests/bureau-swex-direct.test.ts le lance sur un dossier temporaire.
 //
-// ⚠️ **Le compte entier ne se relit qu'à un changement d'équipe.** Une meule ou
-// une vente ajoute une ligne au même fichier, plusieurs fois par minute : seules
-// les lignes ajoutées se lisent, pour savoir si l'une touche les équipes.
+// ⚠️ **Chaque changement compte**, pas seulement ceux des decks : une rune
+// améliorée change l'équipe qui la porte. Seules les lignes ajoutées se lisent
+// pour les compter ; le fichier entier ne se relit que pour l'export.
 
 import { promises } from 'node:fs';
-import { changeLesEquipes, depuisLignesLive, versExport } from '../plugin-swex/source/etatDirect';
+import { estChangement, depuisLignesLive, versExport } from '../plugin-swex/source/etatDirect';
 import { lireLive, type LectureLive } from './swexLive';
 import { enteteLive } from './swexPur';
 
 // Ce qu'on a lu du fichier live : l'heure serveur de sa connexion, et combien
-// de ses lignes changent les équipes.
+// de changements il compte depuis.
 export interface SuiviEquipes {
   lecture: LectureLive;
   connexion: number | null;
@@ -28,7 +28,7 @@ export async function suivreEquipes(chemin: string, avant: SuiviEquipes | null):
     lecture,
     connexion: suite ? suite.connexion : enteteLive((lignes[0] ?? '').slice(0, 512))?.t ?? null,
     // La première ligne du fichier est la connexion, de plusieurs Mo.
-    changements: (suite?.changements ?? 0) + (suite ? lignes : lignes.slice(1)).filter(changeLesEquipes).length,
+    changements: (suite?.changements ?? 0) + (suite ? lignes : lignes.slice(1)).filter(estChangement).length,
   };
 }
 

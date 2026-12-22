@@ -24,9 +24,9 @@ import { useNotifier } from '../ui/Notification';
 // (`nouvelle`), et la saison marquée lue. Aucune équipe reconnue : rien n'est
 // marqué, la saison sera redonnée.
 //
-// Les équipes du jeu changées pendant la partie (decks, builds et favoris RTA ;
-// `surEquipes`) s'appliquent en silence (`appliquerEquipes`) : prépa RTA, siège
-// et arène suivent, « Mon compte » ne bouge pas.
+// « Direct » activé, le compte changé pendant la partie (`surEquipes`)
+// s'applique en silence (`appliquerEquipes`) : prépa RTA, siège et arène
+// suivent ; le compte de l'app, celui de l'Optimizer, ne bouge pas.
 export default function SuiviSwex({
   appliquer,
   appliquerDimension,

@@ -8,10 +8,12 @@ import type { Monster } from '../types';
 // Le compte EN DIRECT, côté page — application de bureau (bureau/swex.ts,
 // src/lib/compteDirect.ts). Sur le site : inerte, `etat` reste `null`.
 //
-// ⚠️ **« Mon compte » seulement.** Le compte en direct n'est donné qu'aux
-// pages de « Mon compte » (App.tsx) : l'Optimizer, le speed tuning, la RTA et
-// le siège gardent le compte de l'app, que seul « Mettre à jour » (page SW
-// Exporter) change. Aucune notification, rien d'enregistré.
+// ⚠️ **« Mon compte » seulement.** Le compte en direct n'est donné qu'à lui
+// (App.tsx) ; la prépa RTA, le siège et l'arène suivent la partie par les
+// exports du fichier live (`appliquerEquipes`). L'Optimizer garde le
+// compte de l'app, que seul « Mettre à jour » (page SW Exporter) change : chaque
+// action en jeu remettrait sa recherche à zéro. Aucune notification, rien
+// d'enregistré.
 
 export interface DirectSwex {
   etat: EtatDirectSwex | null;
@@ -96,7 +98,7 @@ export function useCompteDirect(
     () => ({ etat, activer, relire, mettreAJour }),
     [etat, activer, relire, mettreAJour]
   );
-  // Le compte à montrer dans « Mon compte » : seulement interrupteur ACTIVÉ et
+  // Le compte à montrer en direct : seulement interrupteur ACTIVÉ et
   // fichier live de la dernière connexion.
   const enDirect = etat?.actif && etat.disponible && compte ? { ...compte, box } : null;
   return { direct, enDirect };

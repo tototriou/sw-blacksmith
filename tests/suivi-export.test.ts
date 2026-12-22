@@ -37,6 +37,7 @@ export function testSuiviExportRta() {
   egal(r.entries['9'], etat.entries['9'], 'un monstre absent de l’export reste tel quel');
   egal(r.importes, ['1', '2', '3', '4', '5'], 'le dernier import est retenu');
   egal(actualiserRta(r, [item('1', 50), item('2', 50), item('3', 30), item('4', 60), item('5', 70)]), r, 'le même export deux fois : rien ne bouge');
+  ok(actualiserRta(r, [item('1', 50), item('2', 50), item('3', 30), item('4', 60), item('5', 70)]) === r, '… le même état : ni rendu ni enregistrement (« Direct » réapplique l’export à chaque action en jeu)');
   ok(!!actualiserRta({ ...etat, importes: undefined }, [item('5', 70)]).entries['5'], 'un état d’avant ce champ : ce qui manque s’ajoute');
   egal(actualiserRta(etat, [{ monsterId: '7', runeSpeed: 1 }]).entries['7'].section, RTA_UNASSIGNED, 'sans section : « Non classé »');
   egal([actualiserRta(etat, []), actualiserRta({ ...etat, importes: undefined }, []).importes], [etat, []], 'un export sans RTA : rien ne bouge, la page est dite suivie');
@@ -65,6 +66,7 @@ export function testSuiviExportEquipes() {
   egal([r.teams[0].lead, r.teams[0].slots.map((x) => x.tick), r.teams[0].slots.map((x) => x.runeSpeed), r.teams[0].slots.map((x) => runeSpeedFromGear(x.gear!))], [24, [286, 239, 239], [60, 150, 60], [60, 60, 60]], 'lead, ticks et vitesse saisie gardés ; runes et autres vitesses du jeu');
   egal(r.teams.map((t) => t.tickAlertDismissed), [false, true, true], 'une vitesse qui change redonne son alerte, les autres gardent leur validation');
   egal(maj(r, [deck([1, 2, 3], 60), B, C]), r, 'le même export deux fois : rien ne bouge');
+  ok(maj(r, [deck([1, 2, 3], 60), B, C]) === r, '… le même état : ni rendu ni enregistrement (« Direct » réapplique l’export à chaque action en jeu)');
   egal(JSON.stringify(travail), gele, 'rien n’est modifié en place');
 
   // Les decks du jeu changent.

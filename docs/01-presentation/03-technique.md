@@ -35,9 +35,9 @@ Code dans **`bureau/`** (hors de `src/` : il tourne dans Node) :
   `preload.ts` ;
 - `miseAJour.ts` + `miseAJourPur.ts` (mise à jour automatique, `electron-updater` : au lancement, puis chaque jour) ;
 - `swex.ts` + `swexPur.ts` (dossier SW Exporter : « Mon compte » suit les exports) ;
-  `swexLive.ts` (le fichier live du plugin SWEX, lu au fil de l'eau : « Mon compte » en direct,
+  `swexLive.ts` (le fichier live du plugin SWEX, lu au fil de l'eau : le compte en direct,
   « Mettre à jour mon compte », la version du plugin installé) ;
-  `swexEquipes.ts` (les équipes du jeu changées pendant la partie, tenues par le plugin) ;
+  `swexEquipes.ts` (le compte changé pendant la partie, pour les pages d'équipes, « Direct » activé) ;
   `swexDimension.ts` (la saison de l'arène dimensionnelle tenue par le plugin SWEX) ;
   `swexGuilde.ts` (les fichiers de guilde du plugin : les sièges) ;
   `swexHistorique.ts` (l'archive du compte du plugin : l'historique des runes) ;
@@ -63,8 +63,8 @@ mise à jour, cœurs physiques), `src/components/MiseAJourBureau.tsx` (la mise �
 `src/components/BlocApplication.tsx` (bloc « Application » des Réglages, en fin de la section
 Général des Paramètres : version, mise à jour à portée, dossier SW Exporter), `src/components/SuiviSwex.tsx` (applique l'export : tout après le
 choix d'un invocateur, « Mon compte » ensuite), `src/hooks/useCompteDirect.ts` +
-`src/lib/compteDirect.ts` (« Mon compte » en direct, objet par objet, et « Mettre à jour mon compte »),
-`src/components/account/InterrupteurDirect.tsx` (l'interrupteur « Direct » des vues de « Mon compte »),
+`src/lib/compteDirect.ts` (le compte en direct, objet par objet, et « Mettre à jour mon compte »),
+`src/components/InterrupteurDirect.tsx` (l'interrupteur « Direct » de la barre du haut, pour toute l'application),
 `src/hooks/useEtatSwex.ts` (l'état du dossier, lu
 par les Réglages et par `SidebarCompte`, dont la carte devient le menu des invocateurs ; ses choix
 passent par la garde `GardeChangementCompte`), `src/components/ChangementCompteDialog.tsx`

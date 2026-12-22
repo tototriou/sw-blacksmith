@@ -7,7 +7,7 @@ import {
   FORMAT_COMPTE_ARCHIVE,
   FORMAT_COMPTE_LIVE,
   appliquer,
-  changeLesEquipes,
+  estChangement,
   depuisConnexion,
   depuisLignesLive,
   ligneConnexion,
@@ -459,12 +459,12 @@ export function testPluginSwexEquipes() {
   egal(JSON.stringify(versExport(e)), fige, 'et rien ne bouge');
 
   egal(
-    lignes.map(changeLesEquipes),
-    [false, true, true, true, false, false, true, true, true],
-    'les lignes qui changent les équipes : decks, builds, favoris RTA et défenses de siège — ni la connexion, ni un marqueur'
+    lignes.map(estChangement),
+    [false, ...lignes.slice(1).map(() => true)],
+    'les lignes qui changent le compte : toutes, sauf la connexion'
   );
   const meule = appliquer(e, 'AmplifyRune_v2', req(), ok0({ rune: rune(12, {}) }));
-  ok(!changeLesEquipes(JSON.stringify(meule)) && !changeLesEquipes('{"type":"chan'), 'ni une meule, ni une ligne abîmée');
+  ok(estChangement(JSON.stringify(meule)) && !estChangement('{"type":"chan'), 'une meule aussi ; pas une ligne abîmée');
 }
 
 // Le compte écrit, rangé pour comparer : l'ordre de l'inventaire n'a pas de sens.

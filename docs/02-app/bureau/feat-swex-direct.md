@@ -260,17 +260,27 @@ dossier de SWEX** : l'app ne fait que lire.
   - Fermée, la carte de la page SW Exporter le dit encore. Un dossier
     SW Exporter suffit : elle n'attend pas le choix de l'invocateur.
 
-### « Mon compte » en direct
+### Le direct
 
-L'interrupteur **« Direct »**, parmi les filtres de chaque vue de « Mon
-compte » ([InterrupteurDirect.tsx](src/components/account/InterrupteurDirect.tsx)) :
-**coupé par défaut**, retenu par l'app (`swex.json`, comme le dossier), le
-même pour toutes les vues. Absent sur le site, et tant que ni plugin, ni
-session, ni interrupteur activé ne le justifient. Activable sans session : il
-suit la prochaine connexion. Son libellé ne change pas ; l'heure de la
-dernière action est dans son infobulle.
+L'interrupteur **« Direct »**, dans la barre du haut, pour **toute
+l'application** ([InterrupteurDirect.tsx](src/components/InterrupteurDirect.tsx),
+[barre-superieure.md](../transverse/feat-navigation/barre-superieure.md)) :
+**coupé par défaut**, retenu par l'app (`swex.json`, comme le dossier). Absent
+sur le site, et tant que ni plugin, ni session, ni interrupteur activé ne le
+justifient. Activable sans session : il suit la prochaine connexion. Son
+libellé ne change pas ; l'heure de la dernière action est dans son infobulle.
 
-Activé, et le fichier à jour :
+| Activé, la partie gagne… | Par |
+|---|---|
+| « Mon compte » (sauf « Mes équipes ») | le compte en direct, objet par objet (ci-dessous) |
+| la prépa RTA, le siège (défenses et attaques) et l'arène — et le speed tuning, par les équipes qu'il en ouvre | le compte du fichier live, appliqué comme un export à chaque changement (« Les équipes du jeu ») |
+| ⚠️ **pas l'Optimizer**, ni « Mes équipes » qui échange ses builds avec lui | ils gardent le compte de l'app : chaque action en jeu remettrait la recherche à zéro. « Mettre à jour mon compte » le change. |
+
+⚠️ **Coupé, rien ne suit** : les pages attendent l'export de la connexion
+suivante, ou « Mettre à jour mon compte ». Le réactiver leur donne ce que la
+partie a changé entre-temps.
+
+Pour « Mon compte », activé et le fichier à jour :
 
 1. **Le processus principal** ([bureau/swex.ts](bureau/swex.ts)) surveille
    le dossier `SWBlacksmith` (récursif, 0,3 s après la dernière écriture) et lit le
@@ -304,31 +314,33 @@ Activé, et le fichier à jour :
 - ⚠️ **Le résultat est celui de l'import**, dans le même ordre : à chaque ligne
   d'une partie, [tests/compte-direct.test.ts](tests/compte-direct.test.ts)
   compare le compte en direct à l'import de l'export que le plugin écrirait.
-- ⚠️ **« Mon compte » seulement.** L'Optimizer et le speed tuning gardent le
-  compte de l'app ; la RTA, le siège et l'arène suivent les équipes du jeu à
-  part (« Les équipes du jeu »). **Aucune notification**, rien
-  d'enregistré : le compte en direct vit en mémoire, et le fichier live se
-  relit au lancement. Couper « Direct » ramène « Mon compte » au compte de
+- ⚠️ **« Mon compte » seulement** (`enDirect`, App.tsx) ; la RTA, le siège et
+  l'arène suivent à part (« Les équipes du jeu »). **Aucune notification**,
+  rien d'enregistré : le compte en direct vit en mémoire, et le fichier live
+  se relit au lancement. Couper « Direct » ramène « Mon compte » au compte de
   l'app.
 
 ### Les équipes du jeu — [bureau/swexEquipes.ts](bureau/swexEquipes.ts)
 
 Un deck changé en jeu n'est dans l'export qu'à la connexion suivante. Le plugin
-le tient : les pages **prépa RTA, siège et arène** suivent pendant la partie,
-**interrupteur « Direct » coupé ou non**, en silence.
+le tient : « Direct » activé, les pages **prépa RTA, siège et arène** suivent
+pendant la partie, en silence.
 
-- **Quand** : une ligne ajoutée au fichier live touche un deck, un build RTA ou
-  un favori (`changeLesEquipes`). Le processus principal ne lit que les lignes
-  ajoutées ; le fichier entier ne se relit qu'alors (`exportDuLive`), et part à
-  la page sous la forme d'un export (`bureau:swex-equipes`).
+- **Quand** : à **chaque** ligne ajoutée au fichier live (`estChangement`), pas
+  seulement celles des decks : une rune améliorée change l'équipe qui la porte.
+  Le processus principal ne lit que les lignes ajoutées pour les compter ; le
+  fichier entier se relit alors (`exportDuLive`, ~75 ms sur un fichier de
+  3,5 Mo) et part à la page sous la forme d'un export (`bureau:swex-equipes`).
+  « Direct » coupé, rien ne part (`donnerEquipes`) ; activé, ce qui a changé
+  depuis la connexion part aussitôt.
 - **La page** (`appliquerEquipes`, [App.tsx](src/App.tsx)) l'applique comme un
   nouvel export du compte suivi : une page vide se remplit, une page pleine
   s'actualise, travail gardé
   ([bouton-import.md](../transverse/feat-import-compte/bouton-import.md)).
-  ⚠️ **« Mon compte » ne bouge pas** : chaque deck changé en jeu remettrait
+  ⚠️ **Le compte de l'app ne bouge pas** : chaque action en jeu remettrait
   l'Optimizer à zéro.
 - ⚠️ **La clé d'un changement** (`cleEquipes`) est l'heure de la connexion et le
-  nombre de lignes d'équipes depuis elle, pas l'heure : deux changements tiennent
+  nombre de changements depuis elle, pas l'heure : deux changements tiennent
   dans une seconde. La page la confirme une fois appliquée (`equipesLues`,
   `swex.json`) : au lancement, ce qui a changé app fermée lui est donné.
 - ⚠️ **Toujours après l'export** : celui du disque est d'avant elles. Une page

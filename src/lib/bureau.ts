@@ -237,8 +237,9 @@ export interface DimensionSwex {
   nouvelle: boolean;
 }
 
-// Les équipes du jeu, changées pendant la partie : le compte du fichier live
-// sous la forme d'un export, et la clé à renvoyer une fois appliqué.
+// Le compte changé pendant la partie (« Direct » activé), pour les pages
+// d'équipes : le compte du fichier live sous la forme d'un export, et la clé à
+// renvoyer une fois appliqué.
 export interface EquipesSwex {
   texte: string;
   cle: string;
