@@ -5,6 +5,7 @@ import { COLONNES_RESULTATS, type ColonneResultat } from '../../../lib/colonnesR
 import type { BornesResultats } from '../../../lib/filtresResultats';
 import type { CarteClassement } from '../../../lib/classementCompact';
 import { candidateMetricTotal, statTotal, type BuildCandidate } from '../../../lib/runeBuildOptim';
+import type { PlafondEfficience } from '../../../lib/efficiencePlafonnee';
 import type { OptimMetric } from '../../../lib/runeOptim';
 import type { StatKey } from '../../../lib/effects';
 import type { RuneDetail } from '../../../types';
@@ -66,9 +67,9 @@ const MIN_CHAMP: Record<string, string> = {
 
 /** Une valeur de colonne pour un build, celle que la carte écrit (et que la borne juge), en total. */
 export function valeurDeColonne(colonne: ColonneResultat, carte: Pick<CarteClassement, 'candidat' | 'pvEffectifs' | 'degatsReels'>,
-  runeById: Map<number, RuneDetail>, metric: OptimMetric, afficherDepassement: boolean): number | null {
+  runeById: Map<number, RuneDetail>, metric: OptimMetric, plafond: PlafondEfficience | null, afficherDepassement: boolean): number | null {
   const c: BuildCandidate = carte.candidat;
-  if (colonne === 'efficience') return moyenneParRune(candidateMetricTotal(c, runeById, metric));
+  if (colonne === 'efficience') return moyenneParRune(candidateMetricTotal(c, runeById, metric, plafond));
   if (colonne === 'ehp') return carte.pvEffectifs;
   if (colonne === 'degats_reels') return carte.degatsReels;
   return displayedTotal(colonne, statTotal(c.stats, colonne), afficherDepassement);
@@ -80,6 +81,8 @@ export interface TableauResultatsProps {
   placesEnAttente: number;
   runeById: Map<number, RuneDetail>;
   metric: OptimMetric;
+  // « Plafonner l'efficience » de la recherche des cartes (`SearchParams.plafondEfficience`).
+  plafondEfficience: PlafondEfficience | null;
   afficherDepassement: boolean;
   tri: TriResultats;
   trier: (suivant: TriResultats) => void;
@@ -115,10 +118,12 @@ export interface LigneEpinglee {
   numero: number;
   carte: CarteClassement;
   runeById: Map<number, RuneDetail>;
+  // Le plafond de SA recherche, comme ses runes.
+  plafondEfficience: PlafondEfficience | null;
   base: Partial<Record<StatKey, number>>;
 }
 
-export default function TableauResultats({ cartes, premierRang, placesEnAttente, runeById, metric, afficherDepassement, tri, trier,
+export default function TableauResultats({ cartes, premierRang, placesEnAttente, runeById, metric, plafondEfficience, afficherDepassement, tri, trier,
   bornes, poserBorne, disponible, ouvrirDetail, vide, inactif = false, enBonus = false, base = {}, fiche = null, epingles = [], ouvrirEpingle }: TableauResultatsProps) {
   const textes = useTraduction();
   const r = textes.optimizer.resultats;
@@ -253,7 +258,7 @@ export default function TableauResultats({ cartes, premierRang, placesEnAttente,
                 </ZoneCliquable>
               </td>
               {COLONNES_RESULTATS.map((c) => {
-                const v = disponible(c) ? valeurDeColonne(c, e.carte, e.runeById, metric, afficherDepassement) : null;
+                const v = disponible(c) ? valeurDeColonne(c, e.carte, e.runeById, metric, e.plafondEfficience, afficherDepassement) : null;
                 return (
                   <td key={c} data-colonne-tableau={c} className={`whitespace-nowrap px-1 py-1 text-center font-mono ${teinte(c)} ${
                     !disponible(c) ? 'text-ink-dimmer' : tri.tri === c ? 'font-semibold text-ink' : 'text-ink'}`}>
@@ -287,7 +292,7 @@ export default function TableauResultats({ cartes, premierRang, placesEnAttente,
                       </ZoneCliquable>
                     </td>
                     {COLONNES_RESULTATS.map((c) => {
-                      const v = disponible(c) ? valeurDeColonne(c, carte, runeById, metric, afficherDepassement) : null;
+                      const v = disponible(c) ? valeurDeColonne(c, carte, runeById, metric, plafondEfficience, afficherDepassement) : null;
                       return (
                         <td key={c} data-colonne-tableau={c} className={`whitespace-nowrap px-1 py-1 text-center font-mono ${teinte(c)} ${
                           !disponible(c) ? 'text-ink-dimmer' : tri.tri === c ? 'font-semibold text-ink' : 'text-ink'}`}>

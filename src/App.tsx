@@ -2960,6 +2960,8 @@ function Application() {
             allMonsters={allMonsters}
             siegeDefenseTeams={siegeDef.state.teams}
             siegeOffenseTeams={siegeOff.state.teams}
+            onMemoriserSorts={(sorts) =>
+              (speedTuneEquipe.source === 'offense' ? siegeOff : siegeDef).setSortsSpeedTune(speedTuneEquipe.teamId, sorts)}
             onClose={() => setSpeedTuneEquipe(null)}
           />
         )}

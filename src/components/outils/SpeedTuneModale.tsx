@@ -1,4 +1,4 @@
-import { Monster, SiegeTeam } from '../../types';
+import { Monster, SiegeTeam, SortsSpeedTune } from '../../types';
 import { DeckInitial } from '../../hooks/useSpeedTune';
 import type { OuvertureOptimizer } from '../../lib/speedTuneDepuisPlan';
 import type { PlanSpeedTune } from '../../lib/planSpeedTune';
@@ -14,6 +14,8 @@ interface Props {
   sourcesOptimizer?: ExclusionSourceData;
   compteCharge?: boolean;
   deck?: DeckInitial;
+  // Les sorts et les cibles changés dans l'outil, à garder avec `deck`.
+  onMemoriserSorts?: (sorts: SortsSpeedTune | undefined) => void;
   // Ouverte depuis une équipe de l'Optimizer : un état à part et « Appliquer à
   // l'équipe » (feat-speed-tune-depuis-optimizer.md). ⚠️ Exclusif de `deck`.
   appliquer?: { ouverture: OuvertureOptimizer; onAppliquer: (plan: PlanSpeedTune) => void };
@@ -45,6 +47,7 @@ export default function SpeedTuneModale({
   siegeDefenseTeams,
   siegeOffenseTeams,
   appliquer,
+  onMemoriserSorts,
   onClose,
 }: Props) {
   const st = useTraduction().speedTuning;
@@ -84,6 +87,7 @@ export default function SpeedTuneModale({
         siegeDefenseTeams={siegeDefenseTeams}
         siegeOffenseTeams={siegeOffenseTeams}
         deckInitial={deck}
+        onMemoriserSorts={onMemoriserSorts}
         entete={false}
         appliquer={appliquer}
       />

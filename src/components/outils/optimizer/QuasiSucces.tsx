@@ -1,5 +1,6 @@
 import { RECO_STATS, type RuneDetail } from '../../../types';
 import { candidateMetricTotal, pvEffectifs, type NearMiss, type Objective, type SearchResult, type StatShortfall } from '../../../lib/runeBuildOptim';
+import type { PlafondEfficience } from '../../../lib/efficiencePlafonnee';
 import { formatRuneMetric, type RuneMetric } from '../../../hooks/useRuneMetric';
 import { moyenneParRune } from '../../../lib/valeursAffichees';
 import { type StatKey } from '../../../lib/effects';
@@ -11,6 +12,8 @@ export interface QuasiSuccesProps {
   result: Pick<SearchResult, 'globalNearMiss' | 'nearMissByCondition'>;
   runeById: Map<number, RuneDetail>;
   metric: RuneMetric;
+  // « Plafonner l'efficience » de la recherche qui a produit le quasi-succès.
+  plafondEfficience: PlafondEfficience | null;
   objective: Objective;
   aurasPropresDe: (c: { runeIds: number[] }) => Readonly<Record<SetAura, number>>;
   damageSetup: DamageSetup;
@@ -18,7 +21,7 @@ export interface QuasiSuccesProps {
   bureau?: boolean;
 }
 
-export default function QuasiSucces({ result, runeById, metric, objective, aurasPropresDe, damageSetup, bureau = false }: QuasiSuccesProps) {
+export default function QuasiSucces({ result, runeById, metric, plafondEfficience, objective, aurasPropresDe, damageSetup, bureau = false }: QuasiSuccesProps) {
   const textes = useTraduction();
   const langue = useLangue();
   const jeu = textes.jeu;
@@ -36,7 +39,7 @@ export default function QuasiSucces({ result, runeById, metric, objective, auras
   // affiché pour une recherche PV effectifs n'aurait aucun rapport
   // avec ce qui est cherché).
   const nearMissScoreText = (miss: NearMiss): string => {
-    const moyenne = moyenneParRune(candidateMetricTotal(miss, runeById, metric));
+    const moyenne = moyenneParRune(candidateMetricTotal(miss, runeById, metric, plafondEfficience));
     const base = `${metric === 'eff' ? q.efficienceMoyenne : q.scoreMoyen} ${formatRuneMetric(moyenne, metric)}`;
     if (objective !== 'ehp') return base;
     return `${base}${q.pvEffectifs(formatNombre(Math.round(pvEffectifs(miss.stats, aurasPropresDe(miss), damageSetup)), langue))}`;

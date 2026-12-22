@@ -184,8 +184,8 @@ export const runeSetIconFilter = (accentue: boolean, surAplat = false) =>
 
 // Bonus de set : le nombre de pièces, pour la ligne « X Set : … ». L'effet
 // est dans le lexique du jeu (`bonusSets`, src/i18n/jeu/), dans chaque langue.
-// ⚠️ Précision et Tolérance y valent +8 points, comme le calcul
-// (`pointsAuraResPre`, damage.ts) : le libellé suit le calcul.
+// ⚠️ Précision et Tolérance y valent +10 points, comme le calcul
+// (`POINTS_RES_PRE_PAR_AURA`, damage.ts) : le libellé suit le calcul.
 export const SET_BONUS: Record<string, { pieces: number }> = {
   swift: { pieces: 4 },
   violent: { pieces: 4 },

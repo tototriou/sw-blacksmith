@@ -344,8 +344,8 @@ export function testImportEquipesLeadsEtRelecture() {
   for (const stat of ['Resistance', 'Accuracy']) {
     data.monsterById.get('1')!.leaderSkill = { ...lead, stat };
     const rr = consommer(importerOffenseSiegeOptimizer('o1', data, fr), data);
-    egal(rr.stockage.teams[1].lead?.stat, stat, 'lead non calculable conservé');
-    ok(rr.rapport.messages.some(m => m.includes('sans effet calculé')), 'absence d’effet au rapport');
+    egal(rr.stockage.teams[1].lead?.stat, stat, 'lead de RES ou de Précision conservé');
+    ok(!rr.rapport.messages.some(m => m.includes('sans effet calculé')), 'lead de RES ou de Précision appliqué : aucune absence d’effet au rapport');
   }
   data.monsterById.get('1')!.leaderSkill = { ...lead, area: 'Arena' };
   ok(consommer(importerOffenseSiegeOptimizer('o1', data, fr), data).rapport.messages.some(m => m.includes('inactive')), 'lead Arène conservé mais inactif en Siège');

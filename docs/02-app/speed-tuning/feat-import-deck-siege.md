@@ -90,9 +90,15 @@ trois vitesses de runes. Calcul pur dans
 - ⚠️ **Les sorts choisis du camp sont OUBLIÉS** : ils sont rangés par monstre
   (`camp:id`) et survivraient sinon à un import — on rejouerait le choix fait pour
   l'équipe précédente, et l'outil compterait un effet que le siège écarte. Deux
-  verdicts sur la même équipe.
+  verdicts sur la même équipe. **Ceux que l'équipe importée a gardés prennent
+  leur place** (dans « Ton équipe » ; en face, personne ne lance rien) : la card
+  juge avec eux. Les changer ne les garde avec l'équipe que depuis « Voir le
+  speed tune »
+  ([feat-speed-tick.md](../siege/feat-speed-tick.md), « Les sorts et les cibles
+  gardés avec l'équipe »).
 - ⚠️ **Importer dans « Ton équipe » rend l'ordre des sorts aux VITESSES**
-  (`ordreApresImport`) : l'ordre voulu est vidé et n'est plus « rangé ». Sans
+  (`ordreApresImport`), sauf si l'équipe a gardé un ordre rangé : l'ordre voulu
+  est vidé et n'est plus « rangé ». Sans
   ça, un ordre figé par un ▲▼ — même sur une équipe d'il y a longtemps, il est
   conservé — ne suivait plus que la composition : le deck y entrait dans
   l'ordre de ses slots, leader en tête, et un monstre lent passait « premier »,

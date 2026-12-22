@@ -75,6 +75,10 @@ export const RELEASES: Release[] = [
     title: 'La profondeur « Exhaustif » montre ses résultats en cours de route',
     changes: [
       { kind: 'fix', scope: 'Optimizer', text: 'En profondeur « Exhaustif », les résultats d’Extrême s’affichent et restent utilisables pendant la recherche plus large, qui part aussitôt sans paliers intermédiaires.' },
+      { kind: 'feat', scope: 'Optimizer', text: 'Nouvelle option « Plafonner l’efficience » : Taux Crit et RES au-delà de 100 %, Précision au-delà de 85 %, lead et auras compris, ne comptent plus.' },
+      { kind: 'fix', scope: 'Optimizer', text: 'Les sets Tolérance et Précision apportent 10 % par set, comme en jeu, et non plus 8 %.' },
+      { kind: 'feat', scope: 'Siège', text: 'Les sorts et les cibles choisis dans « Voir le speed tune » restent à l’équipe, même après un réimport, et « Vérifier mes speed » en tient compte.' },
+      { kind: 'fix', scope: 'Siège', text: '« Vérifier mes speed » ne reste plus sur « Vitesses en cours de chargement… » quand l’app s’ouvre sur tes équipes.' },
       { kind: 'feat', scope: 'Optimizer', text: 'Les PV effectifs comptent le lead de PV ou de DEF et les compétences d’invocateur, comme les Dégâts réels.' },
     ],
   },

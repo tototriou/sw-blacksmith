@@ -39,7 +39,7 @@ import { testRenduRtaExportOptimizer, testRenduTelephoneRtaExportOptimizer, test
   testRenduTelephoneRecoExportOptimizer, testRenduOptimizerImportRecommandation, testRenduTelephoneOptimizerImportRecommandation,
   testOptimizerImportRtaRecoBranchement } from './rendu/rta-reco-export.test';
 import { testRenduSiegeExportOptimizer, testRenduTelephoneSiegeExportOptimizer, testOptimizerImportSiegeBranchement } from './rendu/siege-export.test';
-import { testRenduSpeedTuneResetAtbApp, testRenduSpeedTuneCiblesMultiplesApp, testRenduTelephoneSpeedTuneCiblesMultiplesApp, testRenduSpeedTuneCibleDuJeuApp, testRenduTelephoneSpeedTuneCibleDuJeuApp, testRenduTelephoneSpeedTuneResetAtbApp, testRenduSpeedTuneExportOptimizer, testRenduTelephoneSpeedTuneExportOptimizer, testOptimizerImportSpeedTuneBranchement, testRenduSpeedTuneExportAppOptimizer, testRenduTelephoneSpeedTuneExportAppOptimizer } from './rendu/speed-tune-export.test';
+import { testRenduSpeedTuneSortsGardesApp, testRenduTelephoneSpeedTuneSortsGardesApp, testRenduSpeedTuneResetAtbApp, testRenduSpeedTuneCiblesMultiplesApp, testRenduTelephoneSpeedTuneCiblesMultiplesApp, testRenduSpeedTuneCibleDuJeuApp, testRenduTelephoneSpeedTuneCibleDuJeuApp, testRenduTelephoneSpeedTuneResetAtbApp, testRenduSpeedTuneExportOptimizer, testRenduTelephoneSpeedTuneExportOptimizer, testOptimizerImportSpeedTuneBranchement, testRenduSpeedTuneExportAppOptimizer, testRenduTelephoneSpeedTuneExportAppOptimizer } from './rendu/speed-tune-export.test';
 import { testOptimizerImportActionDemontee, testOptimizerImportEcrituresGroupees, testOptimizerImportReverificationEnAttente, testOptimizerImportCollision, testRenduOptimizerImportDefenses, testRenduTelephoneOptimizerImportDefenses,
   testRenduOptimizerImportOffense, testRenduTelephoneOptimizerImportOffense, testRenduOptimizerImportRta,
   testRenduTelephoneOptimizerImportRta, testRenduOptimizerImportIndisponible, testRenduTelephoneOptimizerImportIndisponible, testRenduOptimizerImportRapportPartage, testRenduOptimizerImportDisponibiliteMemoisee } from './rendu/optimizer-import.test';
@@ -242,6 +242,7 @@ import {
 import testRuneOptim from './rune-optim.test';
 import testRuneOptimDifferential from './rune-optim-differential.test';
 import testRuneOptimSansBroken from './rune-optim-sans-broken.test';
+import { testEfficiencePlafonneeRetenue, testEfficiencePlafonneeDifferentiel, testEfficiencePlafonneeAuDelaDuPlafond, testEfficiencePlafonneeSousSeuil } from './efficience-plafonnee.test';
 import testBuildsRapides from './builds-rapides.test';
 import testObjectifsCompte, { testObjectifsMonstresCollab, testObjectifsSousSections } from './objectifs-compte.test';
 import testFarmObjectifs from './farm-objectifs.test';
@@ -425,6 +426,7 @@ import { testOptimizerPointAllerRetourComplet, testOptimizerPointMemoireMemeGest
 import { testOptimizerReliqueValideeMemorisee, testOptimizerReliqueValideePoint } from './optimizer-relique-validee.test';
 import testVitesse from './vitesse.test';
 import testSiegeStatut from './siege-statut.test';
+import testSortsSpeedTune from './sorts-speed-tune.test';
 import testSiegePastille from './siege-pastille.test';
 import testSiegeSlotSuivant from './siege-slot-suivant.test';
 import testRecoDefenses from './reco-defenses.test';
@@ -658,6 +660,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testSpeedTuneCibleDuJeu', testSpeedTuneCibleDuJeu],
   ['testSpeedTuneAllieATort', testSpeedTuneAllieATort],
   ['testSiegeStatut', testSiegeStatut],
+  ['testSortsSpeedTune', testSortsSpeedTune],
   ['testSiegePastille', testSiegePastille],
   ['testSiegeSlotSuivant', testSiegeSlotSuivant],
   ['testRecoDefenses', testRecoDefenses],
@@ -1057,6 +1060,10 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testRuneOptim', testRuneOptim],
   ['testRuneOptimDifferential', testRuneOptimDifferential],
   ['testRuneOptimSansBroken', testRuneOptimSansBroken],
+  ['testEfficiencePlafonneeRetenue', testEfficiencePlafonneeRetenue],
+  ['testEfficiencePlafonneeDifferentiel', testEfficiencePlafonneeDifferentiel],
+  ['testEfficiencePlafonneeAuDelaDuPlafond', async () => { await testEfficiencePlafonneeAuDelaDuPlafond(); }],
+  ['testEfficiencePlafonneeSousSeuil', async () => { await testEfficiencePlafonneeSousSeuil(); }],
   ['testBuildsRapides', testBuildsRapides],
   ['testObjectifsCompte', testObjectifsCompte],
   ['testObjectifsSousSections', testObjectifsSousSections],
@@ -1493,6 +1500,8 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testRenduTelephoneSpeedTuneResetAtbApp', testRenduTelephoneSpeedTuneResetAtbApp],
   ['testRenduSpeedTuneCiblesMultiplesApp', testRenduSpeedTuneCiblesMultiplesApp],
   ['testRenduTelephoneSpeedTuneCiblesMultiplesApp', testRenduTelephoneSpeedTuneCiblesMultiplesApp],
+  ['testRenduSpeedTuneSortsGardesApp', testRenduSpeedTuneSortsGardesApp],
+  ['testRenduTelephoneSpeedTuneSortsGardesApp', testRenduTelephoneSpeedTuneSortsGardesApp],
   ['testRenduSpeedTuneCibleDuJeuApp', testRenduSpeedTuneCibleDuJeuApp],
   ['testRenduTelephoneSpeedTuneCibleDuJeuApp', testRenduTelephoneSpeedTuneCibleDuJeuApp],
   ['testRenduTelephoneSpeedTuneExportAppOptimizer', testRenduTelephoneSpeedTuneExportAppOptimizer],

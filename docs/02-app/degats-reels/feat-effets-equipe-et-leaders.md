@@ -143,7 +143,7 @@ compté deux fois. Ils agissent ainsi sur le sort actif, ses passifs, les
 dégâts additionnels, les bonus lus sur l'ATQ ou la DEF de combat (Brita,
 Gideon : `atkCombatComplet` et `defCombat` dérivent de ce même
 préfixe) et l'assiette `Y` des propriétés uniques de relique. Accuracy et
-Tolerance donnent chacun **8 points** de PRE/RES par set effectif, même si la
+Tolerance donnent chacun **10 points** de PRE/RES par set effectif, même si la
 base vaut zéro. Aucun de ces cinq effets ne modifie `computeStats`, qui reste
 la fiche hors combat : aucun set d'aura n'y a de bonus.
 
@@ -161,7 +161,7 @@ jugés sur leurs conditions avec la fiche hors combat. Pour les conditions
 min **et** max, seul RES/PRE reçoit les points d'aura, ensemble, quand
 `compterAurasResPre` est activé (défaut `true`) : la part externe, constante
 sur toute la recherche, **et** les activations Tolerance/Accuracy propres du
-build (Intangible et set non demandé compris), 8 points chacune, ajoutées
+build (Intangible et set non demandé compris), 10 points chacune, ajoutées
 une seule fois à la fiche hors combat. Les contrôles exacts — filtre final
 de l'appariement sur les six runes, filtres de paire à relique fixe et de
 relique finale (`resoudreEquipementDuBuild`) — testent cette valeur réelle
@@ -181,14 +181,17 @@ ses valeurs présentes doivent être booléennes. L'interrupteur s'appelle
 
 ## Leader skill d'équipe
 
-Couvre **toute** stat de lead : PV, ATQ, DEF, VIT, Taux Crit et Dégâts
-Crit ; l'ancien champ VIT seule (`leaderSpeedPct`) est relu (voir
+Couvre **toute** stat de lead : PV, ATQ, DEF, VIT, Taux Crit, Dégâts
+Crit, RES et Précision. RES et Précision ne changent aucun dégât : elles ne
+servent qu'à « Plafonner l'efficience » de l'Optimizer, qui compte le lead
+dans le total jugé
+([conditions-et-reglages.md](../optimizer/ecran/conditions-et-reglages.md)) ; l'ancien champ VIT seule (`leaderSpeedPct`) est relu (voir
 « Compatibilité arrière »). Sélection dans « Effets actifs » : un type d'abord (avec
 l'icône OFFICIELLE du jeu, réutilisée depuis `src/components/siege/LeadPill.tsx` —
 `leadIconUrl`/`STAT_LABEL`, jamais dupliquée), puis une valeur — **une seule
 liste déroulante** (`DamageSetup.leaderSkill: { stat, pct }`).
 
-Une recette importée est validée comme l'écran écrit : `stat` parmi les six
+Une recette importée est validée comme l'écran écrit : `stat` parmi les huit
 de `LEADER_SKILL_STATS` (damage.ts), `pct` nombre fini. Un `pct` en texte est
 refusé avec son chemin, jamais additionné aux auras par concaténation.
 
@@ -207,6 +210,8 @@ qui déplace ce qu'on vient de cliquer.
 | VIT | 10, 15, 16, 19, 20, 21, 23, 24, 28, 30, 33 % |
 | Taux Crit | 10, 15, 16, 17, 19, 21, 23, 24, 28, 30, 33, 38 % |
 | Dégâts Crit | 25 % — un seul monstre du jeu porte ce lead |
+| RES | 15, 20, 25, 26, 28, 30, 33, 35, 38, 40, 41, 48, 50, 55 % |
+| Précision | 15, 21, 26, 30, 35, 40, 41, 48, 50, 55 % |
 
 ⚠️ **PV, ATQ et DEF n'ont pas la même liste.** ATQ a un 35 que PV n'a pas, PV a un 17 et un 18 absents de DEF, et DEF ne
 descend pas sous 20. Ne pas les refactoriser en une ligne « parce qu'elles se

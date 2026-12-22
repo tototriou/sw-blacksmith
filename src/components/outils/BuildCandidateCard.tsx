@@ -2,6 +2,7 @@ import { ReactNode, RefObject, useLayoutEffect, useState } from 'react';
 import { ArrowLeftRight, CheckCircle2, Pin, PinOff } from 'lucide-react';
 import { ArtifactDetail, RelicDetail, RuneDetail } from '../../types';
 import { BuildCandidate, candidateMetricTotal } from '../../lib/runeBuildOptim';
+import type { PlafondEfficience } from '../../lib/efficiencePlafonnee';
 import { activeSets } from '../../lib/effects';
 import { EtatRelique } from '../../lib/relicQueue';
 import { RuneMetric, formatRuneMetric } from '../../hooks/useRuneMetric';
@@ -46,6 +47,9 @@ interface Props {
   // affichée qu'une fois son équipement résolu — avant, sa place dit
   // « Vérification… » (`PlaceEnVerification`, plus bas).
   metric: RuneMetric;
+  // « Plafonner l'efficience » de la recherche qui a produit la carte
+  // (`SearchParams.plafondEfficience`), jamais l'interrupteur courant.
+  plafondEfficience: PlafondEfficience | null;
   // Identité de la pièce actuellement ouverte, PARTAGÉE entre tous les
   // résultats affichés — voir OptimizerSection.tsx / useOptimizerState.ts.
   // ⚠️ **UNE seule clé pour les runes ET les artéfacts**, partagée entre
@@ -213,6 +217,7 @@ export default function BuildCandidateCard({
   etatRelique,
   relicUsageById,
   metric,
+  plafondEfficience,
   openDetailKey,
   onToggleDetail,
   degatsReels,
@@ -244,7 +249,7 @@ export default function BuildCandidateCard({
   // recherche, il devient incohérent avec le popover d'une rune individuelle
   // (recalculé en direct) si l'utilisateur bascule Efficience ↔ Score après
   // coup sans relancer — voir runeBuildOptim.ts.
-  const liveTotal = candidateMetricTotal(candidate, runeById, metric);
+  const liveTotal = candidateMetricTotal(candidate, runeById, metric, plafondEfficience);
 
   // ⚠️ Les artéfacts avaient ici un état LOCAL, au motif qu'ils étaient
   // « identiques d'une carte à l'autre, donc pas besoin d'un état partagé ».

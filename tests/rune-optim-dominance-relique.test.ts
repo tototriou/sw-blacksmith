@@ -160,14 +160,14 @@ function note(cas: Cas, runes: RuneDetail[], rel: RelicDetail | undefined): numb
 }
 
 // Conditions jugées par l'oracle lui-même (relique fixe) : fiche
-// `computeStats`, plus 8 points RES/PRE par activation propre, toggle actif.
+// `computeStats`, plus 10 points RES/PRE par activation propre, toggle actif.
 function respecteOracle(cas: Cas, runes: RuneDetail[], rel: RelicDetail | undefined): boolean {
   const stats = computeStats({ base: BASE, runes, artifacts: cas.paire ?? [], relic: rel });
   const actifs = activeSets(runes.map((r) => r.set));
   const cond = (k: StatKey) => {
     const t = stats.find((s) => s.key === k)?.total ?? 0;
-    if ((cas.compter ?? true) && k === 'res') return t + 8 * actifs.filter((s) => s === 'tolerance').length;
-    if ((cas.compter ?? true) && k === 'acc') return t + 8 * actifs.filter((s) => s === 'accuracy').length;
+    if ((cas.compter ?? true) && k === 'res') return t + 10 * actifs.filter((s) => s === 'tolerance').length;
+    if ((cas.compter ?? true) && k === 'acc') return t + 10 * actifs.filter((s) => s === 'accuracy').length;
     return t;
   };
   for (const [k, v] of Object.entries(cas.minStats ?? {})) if (v != null && v > 0 && cond(k as StatKey) < v) return false;

@@ -6,8 +6,7 @@
 //     éléments, archétypes (`bestiary/models/base.py`), les sous-propriétés
 //     d'artéfact (`EFFECT_STRINGS`) et les bonus de set (`RUNE_SET_BONUSES`)
 //     (`bestiary/models/artifacts.py` et `runes.py`, à la révision 4ef036b7).
-// Exceptions, d'après le jeu : le bonus de Sceau (25 %, SWARFARM dit 15 %), et
-// Précision / Tolérance alliés à +8 %, la valeur du calcul de l'app (voir fr.ts).
+// Exception, d'après le jeu : le bonus de Sceau (25 %, SWARFARM dit 15 %).
 
 import type { LexiqueJeu } from './fr';
 
@@ -119,8 +118,8 @@ export const jeuEn: LexiqueJeu = {
     fight: 'Increase the Attack Power of all allies by 8%',
     determination: 'Increase the Defense of all allies by 8%',
     enhance: 'Increase the HP of all allies by 8%',
-    accuracy: 'Increase the Accuracy of all allies by 8%',
-    tolerance: 'Increase the Resistance of all allies by 8%',
+    accuracy: 'Increase the Accuracy of all allies by 10%',
+    tolerance: 'Increase the Resistance of all allies by 10%',
     seal: 'Seal effect on enemy with 25% chance',
     intangible: 'Wildcard (completes a set)',
   },

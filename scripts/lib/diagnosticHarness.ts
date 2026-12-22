@@ -689,7 +689,7 @@ function evaluerQuasiSucces(resultat: SearchResult, resolue: ConfigResolue): Non
   const metric = resolue.params.metric;
   const versQuasiSucces = (miss: NearMiss): QuasiSucces => ({
     runeIds: miss.runeIds,
-    total: candidateMetricTotal(miss, runeById, metric),
+    total: candidateMetricTotal(miss, runeById, metric, resolue.params.plafondEfficience ?? null),
     manques: miss.shortfalls.map((s) => ({ stat: s.key, borne: s.kind, demande: s.requested, atteint: s.actual, manque: s.shortfall })),
   });
   return {
@@ -1918,7 +1918,7 @@ export function classer(
   // mesure courante — jamais `effTotal`, figé au moment de la recherche. Il
   // est appliqué à la DEMANDE, pas à toute la liste : le classement peut
   // compter des dizaines de milliers d'entrées dont on n'affiche que vingt.
-  return { classes, total: (c) => candidateMetricTotal(c, runeById, resolue.params.metric) };
+  return { classes, total: (c) => candidateMetricTotal(c, runeById, resolue.params.metric, resolue.params.plafondEfficience ?? null) };
 }
 
 /* --------------------------------------------------------------------------
