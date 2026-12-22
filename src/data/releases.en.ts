@@ -14,6 +14,11 @@ export const RELEASES_EN: Release[] = [
     title: 'The “Exhaustive” depth shows its results along the way',
     changes: [
       { kind: 'fix', scope: 'Optimizer', text: 'At the “Exhaustive” depth, the Extreme results show up and stay usable during the wider search, which starts right away without intermediate steps.' },
+      { kind: 'feat', scope: 'Optimizer', text: 'New “Cap efficiency” option: Crit Rate and RES past 100% and Accuracy past 85%, leader skill and auras included, no longer count.' },
+      { kind: 'fix', scope: 'Optimizer', text: 'Tolerance and Accuracy sets now give 10% per set, as in the game, instead of 8%.' },
+      { kind: 'feat', scope: 'Siege', text: 'The skills and targets picked in “See the speed tune” stay with the team, even after a re-import, and “Check my speeds” uses them.' },
+      { kind: 'fix', scope: 'Siege', text: '“Check my speeds” no longer stays on its loading message when the app opens on your teams.' },
+      { kind: 'feat', scope: 'Optimizer', text: 'Effective HP counts the HP or DEF leader skill and the summoner skills, like Real damage.' },
       { kind: 'feat', scope: 'Optimizer', text: 'On a monster’s card, choose its rank in the turn order and its tick: the search only offers builds that keep them.' },
       { kind: 'feat', scope: 'Optimizer', text: 'A build that breaks the order, the tick or the speed tune is flagged before you validate it, and the monster’s card says by how much.' },
       { kind: 'feat', scope: 'Optimizer', text: 'Lists have two more contents, RTA and Rift Raid, with their own ticks.' },

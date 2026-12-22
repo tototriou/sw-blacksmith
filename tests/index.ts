@@ -40,7 +40,7 @@ import { testRenduRtaExportOptimizer, testRenduTelephoneRtaExportOptimizer, test
   testRenduTelephoneRecoExportOptimizer, testRenduOptimizerImportRecommandation, testRenduTelephoneOptimizerImportRecommandation,
   testOptimizerImportRtaRecoBranchement } from './rendu/rta-reco-export.test';
 import { testRenduSiegeExportOptimizer, testRenduTelephoneSiegeExportOptimizer, testOptimizerImportSiegeBranchement } from './rendu/siege-export.test';
-import { testRenduSpeedTuneResetAtbApp, testRenduSpeedTuneCiblesMultiplesApp, testRenduTelephoneSpeedTuneCiblesMultiplesApp, testRenduSpeedTuneCibleDuJeuApp, testRenduTelephoneSpeedTuneCibleDuJeuApp, testRenduTelephoneSpeedTuneResetAtbApp, testRenduSpeedTuneExportOptimizer, testRenduTelephoneSpeedTuneExportOptimizer, testOptimizerImportSpeedTuneBranchement, testRenduSpeedTuneExportAppOptimizer, testRenduTelephoneSpeedTuneExportAppOptimizer } from './rendu/speed-tune-export.test';
+import { testRenduSpeedTuneSortsGardesApp, testRenduTelephoneSpeedTuneSortsGardesApp, testRenduSpeedTuneResetAtbApp, testRenduSpeedTuneCiblesMultiplesApp, testRenduTelephoneSpeedTuneCiblesMultiplesApp, testRenduSpeedTuneCibleDuJeuApp, testRenduTelephoneSpeedTuneCibleDuJeuApp, testRenduTelephoneSpeedTuneResetAtbApp, testRenduSpeedTuneExportOptimizer, testRenduTelephoneSpeedTuneExportOptimizer, testOptimizerImportSpeedTuneBranchement, testRenduSpeedTuneExportAppOptimizer, testRenduTelephoneSpeedTuneExportAppOptimizer } from './rendu/speed-tune-export.test';
 import { testOptimizerImportActionDemontee, testOptimizerImportEcrituresGroupees, testOptimizerImportReverificationEnAttente, testOptimizerImportCollision, testRenduOptimizerImportDefenses, testRenduTelephoneOptimizerImportDefenses,
   testRenduOptimizerImportOffense, testRenduTelephoneOptimizerImportOffense, testRenduOptimizerImportRta,
   testRenduTelephoneOptimizerImportRta, testRenduOptimizerImportIndisponible, testRenduTelephoneOptimizerImportIndisponible, testRenduOptimizerImportRapportPartage, testRenduOptimizerImportDisponibiliteMemoisee } from './rendu/optimizer-import.test';
@@ -243,6 +243,7 @@ import {
 import testRuneOptim from './rune-optim.test';
 import testRuneOptimDifferential from './rune-optim-differential.test';
 import testRuneOptimSansBroken from './rune-optim-sans-broken.test';
+import { testEfficiencePlafonneeRetenue, testEfficiencePlafonneeDifferentiel, testEfficiencePlafonneeAuDelaDuPlafond, testEfficiencePlafonneeSousSeuil } from './efficience-plafonnee.test';
 import testBuildsRapides from './builds-rapides.test';
 import testObjectifsCompte, { testObjectifsMonstresCollab, testObjectifsSousSections } from './objectifs-compte.test';
 import testFarmObjectifs from './farm-objectifs.test';
@@ -320,7 +321,7 @@ import { testLeaderSkillPaliersCorpus } from './leader-skill-paliers.test';
 import { testOptimizerContenuListeCreationEtModification, testOptimizerEquipesHookModificationAvecOrpheline, testOptimizerContenuListeJsonEtAncienStockage, testOptimizerContenuListeSansContenu, verificationsOptimizerContenuListeElements, testOptimizerContenuListeRejetsConserves, testOptimizerContenuListeSuppressionEtSession, testOptimizerContenuListeImportPreserveEtCollisions } from './optimizer-list-content.test';
 import { testOptimizerEquipesAjoutEquipeOrphelineNeBloquePasEquipeSaine, verificationsOptimizerEquipesActivite, verificationsOptimizerEquipesCardinalites, testOptimizerEquipesElementsEtLeadPersonnel, testOptimizerEquipesSynchronisationLeadPersonnel, testOptimizerEquipesLeadsNonCalculablesEtHorsListe, testOptimizerEquipesOperationsEtExclusivite, testOptimizerEquipesRetraitEquipeDeDeux, testOptimizerEquipesCreationAvecOrphelines, testOptimizerEquipesBuildsValidesPourMesEquipes } from './optimizer-equipes.test';
 import { testOptimizerCriteresPhotos, testOptimizerCriteresBase, testOptimizerCriteresGarde, testOptimizerCritereArtefactsNavigation } from './optimizer-criteres.test';
-import { testAurasRecette, testAurasCombatEtExclusive, testAurasArrondiCommunLeadInvocateur, testAurasChoixEffectifReliqueEhp, testAurasPassifEtAdditionnel, testAurasEhpEtConditions, testAurasReliqueFinaleEtDiagnostics, testAurasPariteEcranCliEtCache, testAurasRechercheDifferentielle, testAurasPropresResolution, testAurasPropresCombatEtScore, testAurasPvEffectifsCeilUnique, testAurasPropresNoteDesCouples, testAurasConditionsPropresFonctions, testAurasConditionsPropresResolution, testAurasConditionsPropresPairBuckets, testAurasCarteEgaleTri, testAurasPariteRegimes } from './auras-modele.test';
+import { testAurasRecette, testAurasCombatEtExclusive, testAurasArrondiCommunLeadInvocateur, testAurasChoixEffectifReliqueEhp, testAurasPassifEtAdditionnel, testAurasEhpEtConditions, testAurasReliqueFinaleEtDiagnostics, testAurasPariteEcranCliEtCache, testAurasRechercheDifferentielle, testAurasPropresResolution, testAurasPropresCombatEtScore, testAurasPvEffectifsCeilUnique, testPvEffectifsLeadEtInvocateur, testAurasPropresNoteDesCouples, testAurasConditionsPropresFonctions, testAurasConditionsPropresResolution, testAurasConditionsPropresPairBuckets, testAurasCarteEgaleTri, testAurasPariteRegimes } from './auras-modele.test';
 import { testAurasEcranBornes, testAurasEcranEcriture, testAurasEcranValidationPartagee, testAurasEcranEcho, testAurasEcranInterrupteur, testAurasEcranRappel, testAurasEcranGuidage } from './auras-ecran.test';
 import {
   testRuneOptimAurasCoupesMinimum,
@@ -426,6 +427,7 @@ import { testOptimizerPointAllerRetourComplet, testOptimizerPointMemoireMemeGest
 import { testOptimizerReliqueValideeMemorisee, testOptimizerReliqueValideePoint } from './optimizer-relique-validee.test';
 import testVitesse from './vitesse.test';
 import testSiegeStatut from './siege-statut.test';
+import testSortsSpeedTune from './sorts-speed-tune.test';
 import testSiegePastille from './siege-pastille.test';
 import testSiegeSlotSuivant from './siege-slot-suivant.test';
 import testRecoDefenses from './reco-defenses.test';
@@ -659,6 +661,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testSpeedTuneCibleDuJeu', testSpeedTuneCibleDuJeu],
   ['testSpeedTuneAllieATort', testSpeedTuneAllieATort],
   ['testSiegeStatut', testSiegeStatut],
+  ['testSortsSpeedTune', testSortsSpeedTune],
   ['testSiegePastille', testSiegePastille],
   ['testSiegeSlotSuivant', testSiegeSlotSuivant],
   ['testRecoDefenses', testRecoDefenses],
@@ -1058,6 +1061,10 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testRuneOptim', testRuneOptim],
   ['testRuneOptimDifferential', testRuneOptimDifferential],
   ['testRuneOptimSansBroken', testRuneOptimSansBroken],
+  ['testEfficiencePlafonneeRetenue', testEfficiencePlafonneeRetenue],
+  ['testEfficiencePlafonneeDifferentiel', testEfficiencePlafonneeDifferentiel],
+  ['testEfficiencePlafonneeAuDelaDuPlafond', async () => { await testEfficiencePlafonneeAuDelaDuPlafond(); }],
+  ['testEfficiencePlafonneeSousSeuil', async () => { await testEfficiencePlafonneeSousSeuil(); }],
   ['testBuildsRapides', testBuildsRapides],
   ['testObjectifsCompte', testObjectifsCompte],
   ['testObjectifsSousSections', testObjectifsSousSections],
@@ -1159,6 +1166,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testAurasPropresResolution', testAurasPropresResolution],
   ['testAurasPropresCombatEtScore', testAurasPropresCombatEtScore],
   ['testAurasPvEffectifsCeilUnique', testAurasPvEffectifsCeilUnique],
+  ['testPvEffectifsLeadEtInvocateur', testPvEffectifsLeadEtInvocateur],
   ['testAurasPropresNoteDesCouples', testAurasPropresNoteDesCouples],
   ['testAurasConditionsPropresFonctions', testAurasConditionsPropresFonctions],
   ['testAurasConditionsPropresResolution', testAurasConditionsPropresResolution],
@@ -1494,6 +1502,8 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testRenduTelephoneSpeedTuneResetAtbApp', testRenduTelephoneSpeedTuneResetAtbApp],
   ['testRenduSpeedTuneCiblesMultiplesApp', testRenduSpeedTuneCiblesMultiplesApp],
   ['testRenduTelephoneSpeedTuneCiblesMultiplesApp', testRenduTelephoneSpeedTuneCiblesMultiplesApp],
+  ['testRenduSpeedTuneSortsGardesApp', testRenduSpeedTuneSortsGardesApp],
+  ['testRenduTelephoneSpeedTuneSortsGardesApp', testRenduTelephoneSpeedTuneSortsGardesApp],
   ['testRenduSpeedTuneCibleDuJeuApp', testRenduSpeedTuneCibleDuJeuApp],
   ['testRenduTelephoneSpeedTuneCibleDuJeuApp', testRenduTelephoneSpeedTuneCibleDuJeuApp],
   ['testRenduTelephoneSpeedTuneExportAppOptimizer', testRenduTelephoneSpeedTuneExportAppOptimizer],

@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Search, Plus, Users, Swords, X, Zap, Gauge, Eye, EyeOff, Download, Check, Scissors, Play, ChevronUp, ChevronDown, Sparkles, CopyPlus } from 'lucide-react';
 // Le chronomètre de l'entrée « Speed tuning » de la nav.
 import { IconeOptimizer, IconeSpeedTuning } from '../IconesAtelier';
-import { Monster, SiegeTeam } from '../../types';
+import { Monster, SiegeTeam, SortsSpeedTune } from '../../types';
 import { LeadInfo, combatSpeed, leadsDeVitesse, runeSpeedForTarget } from '../../lib/speed';
 import {
   simuler,
@@ -119,6 +119,8 @@ interface Props {
   // SpeedTuneModale). Absent sur la page d'outil, qui s'ouvre sur ce qu'on y a
   // laissé.
   deckInitial?: DeckInitial | null;
+  // Les sorts et les cibles changés pour cette équipe (voir useSpeedTune).
+  onMemoriserSorts?: (sorts: SortsSpeedTune | undefined) => void;
   // L'en-tête de la page (titre + rappel de la règle des ticks). ⚠️ Coupé en
   // modale, qui porte déjà les deux : deux titres « Speed tuning » l'un sous
   // l'autre, et on cherche lequel des deux se ferme.
@@ -207,6 +209,7 @@ export default function SpeedTuningSection({
   siegeDefenseTeams,
   siegeOffenseTeams,
   deckInitial,
+  onMemoriserSorts,
   entete = true,
   appliquer,
 }: Props) {
@@ -324,7 +327,7 @@ export default function SpeedTuningSection({
     restauration,
     bestiaire,
     kitsLus,
-  } = useSpeedTune({ allMonsters, siegeDefenseTeams, siegeOffenseTeams, deckInitial, ouverture: appliquer?.ouverture });
+  } = useSpeedTune({ allMonsters, siegeDefenseTeams, siegeOffenseTeams, deckInitial, onMemoriserSorts, ouverture: appliquer?.ouverture });
 
   const raisonExportOptimizer = useMemo(() => {
     if (deckDimensionnel(deckInitial ?? undefined)) return st.export.dimension;

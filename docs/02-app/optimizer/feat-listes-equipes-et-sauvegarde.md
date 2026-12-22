@@ -412,9 +412,11 @@ Guild agit exclusivement en Guilde, Dungeon en Donjon et Raid des mondes, Arena
 en Arène et RTA. Toute autre portée est inactive. La prépa RTA utilise le
 contenu RTA.
 
-Seules HP, Attack Power, Defense, Attack Speed, Critical Rate et Critical DMG
-sont calculables (`LEADER_SKILL_STATS`, `damage.ts`). Resistance et Accuracy
-restent conservées comme données sans application, avec un motif explicite.
+HP, Attack Power, Defense, Attack Speed, Critical Rate, Critical DMG,
+Resistance et Accuracy sont reconnues (`LEADER_SKILL_STATS`, `damage.ts`).
+Resistance et Accuracy n'ont aucun effet sur les dégâts : elles ne servent
+qu'à « Plafonner l'efficience », qui compte le lead dans le total jugé
+(conditions-et-reglages.md).
 Une statistique non calculable ou un montant non fini/négatif reste sans
 effet. Un montant numérique valide hors des paliers proposés est conservé
 tel quel : les paliers du menu ne sont pas une validation de lead importé.

@@ -58,11 +58,12 @@ function avecExternes(nombres: Partial<Record<SetAura, number>>): DamageSetup {
 const atkDebut = (auras: number) => 101 + Math.ceil((101 * (20 + 8 * auras)) / 100);
 const hpDebut = (auras: number) => 1001 + Math.ceil((1001 * (20 + 8 * auras)) / 100);
 const defDebut = (auras: number) => 101 + Math.ceil((101 * (20 + 8 * auras)) / 100);
-// PV effectifs à la main : politique EHP sans lead ni invocateur, UN ceil par
-// stat sur l'aura effective, constantes 1142 / 3,572 du facteur de défense.
-const ehpMain = (enhance: number, determination: number) => {
-  const hp = 1001 + Math.ceil((1001 * 8 * enhance) / 100);
-  const def = 101 + Math.ceil((101 * 8 * determination) / 100);
+// PV effectifs à la main, sur les PV et la DEF du début du combat : UN ceil par
+// stat sur invocateur (20 % par défaut) + lead + 8 % par aura effective,
+// constantes 1142 / 3,572 du facteur de défense.
+const ehpMain = (enhance: number, determination: number, { invocateur = 20, leadPv = 0, leadDef = 0 } = {}) => {
+  const hp = 1001 + Math.ceil((1001 * (invocateur + leadPv + 8 * enhance)) / 100);
+  const def = 101 + Math.ceil((101 * (invocateur + leadDef + 8 * determination)) / 100);
   return (hp * (1142 + 3.572 * def)) / 1000;
 };
 const proche = (a: number | undefined, b: number) => a != null && Math.abs(a - b) < 1e-9;
@@ -155,8 +156,8 @@ export function testAurasCombatEtExclusive() {
   egal(combat.atk, 101 + Math.ceil(101 * (20 + 16) / 100), 'ATQ : un ceil commun invocateur + deux Fight');
   egal(combat.def, 101 + Math.ceil(101 * (20 + 8) / 100), 'DEF : un ceil commun');
   egal(combat.hp, 1001 + Math.ceil(1001 * (20 + 8) / 100), 'PV : un ceil commun');
-  egal(combat.res, 8, 'Tolerance : 8 points depuis la base 0');
-  egal(combat.acc, 8, 'Accuracy : 8 points depuis la base 0');
+  egal(combat.res, 10, 'Tolerance : 10 points depuis la base 0');
+  egal(combat.acc, 10, 'Accuracy : 10 points depuis la base 0');
   const competence: Competence = { id: 1, com2usId: 1, nom: 'Test', description: null, slot: 1, passif: false, aoe: false,
     cooldown: null, coups: 1, niveauMax: 1, formule: '3.0*{ATK}', scale: [], ameliorations: [], icone: null, effets: [] };
   const sort = skillDamageProfile(competence);
@@ -208,17 +209,18 @@ export function testAurasArrondiCommunLeadInvocateur() {
 
 export function testAurasChoixEffectifReliqueEhp() {
   titre('Auras · choix effectif entre deux reliques EHP avec Enhance/Determination');
-  // Attentes indépendantes du score du moteur : base 1001 PV / 101 DEF ;
-  // Enhance ajoute ceil(1001 × 8 %) = 81 PV, Determination ceil(101 × 8 %) = 9 DEF.
-  // PV +10 % : (1102 + 81) × (1142 + 3,572 × (101 + 9)) / 1000 = 1815,81036.
-  // DEF +40 % : (1001 + 81) × (1142 + 3,572 × (142 + 9)) / 1000 = 1819,244504.
-  // Sans aura, les scores sont 1656,054744 et 1650,873224 : l'ordre s'inverse.
+  // Attentes indépendantes du score du moteur : base 1001 PV / 101 DEF,
+  // invocateur 20 %. Avec Enhance et Determination : ceil(1001 × 28 %) = 281 PV,
+  // ceil(101 × 28 %) = 29 DEF ; sans aura : 201 PV et 21 DEF.
+  // PV +10 % : (1102 + 281) × (1142 + 3,572 × (101 + 29)) / 1000 = 2221,59588.
+  // DEF +35 % : (1001 + 281) × (1142 + 3,572 × (137 + 29)) / 1000 = 2224,208464.
+  // Sans aura, les scores sont 2055,852552 et 2051,063952 : l'ordre s'inverse.
   const attendu = {
-    avecAura: { pv: 1815.81036, def: 1819.244504, retenue: 102 },
-    sansAura: { pv: 1656.054744, def: 1650.873224, retenue: 101 },
+    avecAura: { pv: 2221.59588, def: 2224.208464, retenue: 102 },
+    sansAura: { pv: 2055.852552, def: 2051.063952, retenue: 101 },
   };
   const pv: RelicDetail = { id: 101, upgrade: 9, main: { code: 100, value: 10 } };
-  const def: RelicDetail = { id: 102, upgrade: 9, main: { code: 102, value: 40 } };
+  const def: RelicDetail = { id: 102, upgrade: 9, main: { code: 102, value: 35 } };
   const candidates = [pv, def]; // La meilleure avec aura est la seconde, pas la première du pool.
   const ctx = resoudreContexteRelique({ mode: 'recherche', principale: 'libre', type: 'libre', seuil: 0 }, undefined, candidates);
   const gear = { base: BASE, runes: [], artifacts: [] };
@@ -270,12 +272,12 @@ export function testAurasEhpEtConditions() {
   egal(objectiveScore(candidat, 'ehp', AUCUNE_AURA_PROPRE, undefined, undefined, SETUP), pvEffectifs(STATS, AUCUNE_AURA_PROPRE, SETUP), 'score EHP identique à la comparaison');
   egal(evaluerPourRegime('ehp', () => STATS, AUCUNE_AURA_PROPRE, { relique: undefined, setup: SETUP, element: null })([]), pvEffectifs(STATS, AUCUNE_AURA_PROPRE, SETUP),
     'choix de paire EHP sur les stats avec aura');
-  const actif = avecAurasConditions({ sets: [], minStats: { res: 8, acc: 8 }, maxStats: { res: 8, acc: 8 } }, SETUP, true);
+  const actif = avecAurasConditions({ sets: [], minStats: { res: 10, acc: 10 }, maxStats: { res: 10, acc: 10 } }, SETUP, true);
   ok(respecteMinEtMax(STATS, actif, AUCUNE_AURA_PROPRE), 'min et max RES/PRE franchis à partir de zéro');
   const inactif = avecAurasConditions(actif, SETUP, false);
   ok(!respecteMinEtMax(STATS, inactif, AUCUNE_AURA_PROPRE), 'toggle désactivé : min RES/PRE non franchis');
   ok(pvEffectifs(STATS, AUCUNE_AURA_PROPRE, SETUP) > pvEffectifs(STATS, AUCUNE_AURA_PROPRE), 'toggle désactivé : EHP reste augmenté');
-  const tropBas = avecAurasConditions({ sets: [], minStats: {}, maxStats: { res: 7, acc: 7 } }, SETUP, true);
+  const tropBas = avecAurasConditions({ sets: [], minStats: {}, maxStats: { res: 9, acc: 9 } }, SETUP, true);
   ok(!respecteMinEtMax(STATS, tropBas, AUCUNE_AURA_PROPRE), 'max RES/PRE dépassés');
   const physiques = avecAurasConditions({ sets: [], minStats: { atk: 102 }, maxStats: {} }, SETUP, true);
   ok(!respecteMinEtMax(STATS, physiques, AUCUNE_AURA_PROPRE), 'Fight reste hors des conditions ATQ');
@@ -284,12 +286,12 @@ export function testAurasEhpEtConditions() {
 export function testAurasReliqueFinaleEtDiagnostics() {
   titre('Auras · filtre final de relique et diagnostics min/max');
   const gear = { base: BASE, runes: [], artifacts: [] };
-  const exact = avecAurasConditions({ sets: [], minStats: { res: 8, acc: 8 }, maxStats: { res: 8, acc: 8 } }, SETUP, true);
+  const exact = avecAurasConditions({ sets: [], minStats: { res: 10, acc: 10 }, maxStats: { res: 10, acc: 10 } }, SETUP, true);
   ok(respecteConditionsAvecRelique(gear, undefined, exact).respecte,
     'filtre final de relique : minimums et maximums franchis avec aura');
   ok(!respecteConditionsAvecRelique(gear, undefined, avecAurasConditions(exact, SETUP, false)).respecte,
     'filtre final de relique : toggle désactivé retire les points de condition');
-  const maximum = avecAurasConditions({ sets: [], minStats: {}, maxStats: { res: 7, acc: 7 } }, SETUP, true);
+  const maximum = avecAurasConditions({ sets: [], minStats: {}, maxStats: { res: 9, acc: 9 } }, SETUP, true);
   ok(!respecteConditionsAvecRelique(gear, undefined, maximum).respecte,
     'filtre final de relique : maximum seul bloque le résultat');
   ok(conditionsPaireFixePosees(maximum) && !respecteConditionsPaireFixe(STATS, maximum, AUCUNE_AURA_PROPRE),
@@ -298,10 +300,10 @@ export function testAurasReliqueFinaleEtDiagnostics() {
     'paire à relique fixe : les autres maximums restent hors de ce filtre');
   const diagnosticMin = diagnoseFeasibility({ base: BASE, artifacts: [], pool: [], requirement: exact, metric: 'eff' });
   egal(diagnosticMin.filter((d) => d.kind === 'min').map((d) => [d.key, d.bound, d.satisfiable]),
-    [['res', 8, true], ['acc', 8, true]], 'diagnostic de minimum : borne avec aura');
+    [['res', 10, true], ['acc', 10, true]], 'diagnostic de minimum : borne avec aura');
   const diagnosticMax = diagnoseFeasibility({ base: BASE, artifacts: [], pool: [], requirement: maximum, metric: 'eff' });
   egal(diagnosticMax.filter((d) => d.kind === 'max').map((d) => [d.key, d.bound, d.satisfiable]),
-    [['res', 8, false], ['acc', 8, false]], 'diagnostic de maximum : plancher avec aura');
+    [['res', 10, false], ['acc', 10, false]], 'diagnostic de maximum : plancher avec aura');
 }
 
 export function testAurasPariteEcranCliEtCache() {
@@ -314,7 +316,7 @@ export function testAurasPariteEcranCliEtCache() {
     'CLI et écran construisent les mêmes bonus de condition');
   egal(recipeToSearchParams({ ...r, compterAurasResPre: false }, loaded).requirement.auraResPre, { res: 0, acc: 0, compter: false },
     'CLI désactivé : les deux conditions sont hors aura');
-  egal(recipeToSearchParams({ ...r, compterAurasResPre: undefined }, loaded).requirement.auraResPre, { res: 8, acc: 8, compter: true },
+  egal(recipeToSearchParams({ ...r, compterAurasResPre: undefined }, loaded).requirement.auraResPre, { res: 10, acc: 10, compter: true },
     'ancienne recette : le défaut de condition est activé');
   const deux = [
     { runeIds: [1], stats: STATS, effTotal: 1 },
@@ -383,8 +385,8 @@ export function testAurasRechercheDifferentielle() {
       return slot[1];
     });
     const temoin = computeStats({ base: BASE, runes: runesTemoin, artifacts: [] });
-    const temoinRes = temoin.find((s) => s.key === 'res')!.total + (compter ? 8 : 0);
-    const temoinAcc = temoin.find((s) => s.key === 'acc')!.total + (compter ? 8 : 0);
+    const temoinRes = temoin.find((s) => s.key === 'res')!.total + (compter ? 10 : 0);
+    const temoinAcc = temoin.find((s) => s.key === 'acc')!.total + (compter ? 10 : 0);
     const minRes = seed % 4 === 0 ? 1000 : Math.max(1, temoinRes - Math.floor(rng() * 6));
     const minAcc = Math.max(1, temoinAcc - Math.floor(rng() * 6));
     const maxRes = temoinRes + Math.floor(rng() * 6);
@@ -397,8 +399,8 @@ export function testAurasRechercheDifferentielle() {
       for (const d of parSlot[3]) for (const e of parSlot[4]) for (const f of parSlot[5]) {
         if ([a, b, c, d, e, f].filter((r) => r.set === 'intangible').length > 1) continue;
         const stats = computeStats({ base: BASE, runes: [a, b, c, d, e, f], artifacts: [] });
-        const res = stats.find((s) => s.key === 'res')!.total + (compter ? 8 : 0);
-        const acc = stats.find((s) => s.key === 'acc')!.total + (compter ? 8 : 0);
+        const res = stats.find((s) => s.key === 'res')!.total + (compter ? 10 : 0);
+        const acc = stats.find((s) => s.key === 'acc')!.total + (compter ? 10 : 0);
         if (res >= minRes && res <= maxRes && acc >= minAcc && acc <= maxAcc) {
           reference++;
           meilleur = Math.max(meilleur, [a, b, c, d, e, f].reduce((s, r) => s + runeEfficiency(r), 0));
@@ -410,8 +412,8 @@ export function testAurasRechercheDifferentielle() {
     if (reference > 0 && !moteur.truncated) egal(Math.max(...moteur.candidates.map((c) => c.effTotal)), meilleur,
       `seed ${seed} : meilleur score identique à la référence`);
     ok(moteur.candidates.every((c) => {
-      const res = c.stats.find((s) => s.key === 'res')!.total + (compter ? 8 : 0);
-      const acc = c.stats.find((s) => s.key === 'acc')!.total + (compter ? 8 : 0);
+      const res = c.stats.find((s) => s.key === 'res')!.total + (compter ? 10 : 0);
+      const acc = c.stats.find((s) => s.key === 'acc')!.total + (compter ? 10 : 0);
       return res >= minRes && res <= maxRes && acc >= minAcc && acc <= maxAcc;
     }), `seed ${seed} : aucun faux positif`);
     const diagnostic = diagnoseFeasibility({ base: BASE, artifacts: [], pool, requirement, metric: 'eff' });
@@ -491,9 +493,9 @@ export function testAurasPropresCombatEtScore() {
   const runesRp = runesDeSets(3400, ['tolerance', 'tolerance', 'accuracy', 'accuracy', 'will', 'will']);
   const statsRp = computeStats({ base: BASE, runes: runesRp, artifacts: [] });
   const rp = statsDebutCombat(statsRp, DEFAULT_DAMAGE_SETUP, aurasPropresDesRunes(runesRp));
-  egal([rp.res, rp.acc], [8, 8], 'RES/PRE propres : 8 points depuis une base nulle');
+  egal([rp.res, rp.acc], [10, 10], 'RES/PRE propres : 10 points depuis une base nulle');
   const rp2 = statsDebutCombat(statsRp, avecExternes({ tolerance: 1, accuracy: 2 }), aurasPropresDesRunes(runesRp));
-  egal([rp2.res, rp2.acc], [16, 24], 'RES/PRE : points externes et propres additionnés');
+  egal([rp2.res, rp2.acc], [20, 30], 'RES/PRE : points externes et propres additionnés');
 
   // Dégâts : sort + passif, puis part additionnelle.
   const competence = (id: number, formule: string): Competence => ({ id, com2usId: id, nom: 'Test', description: null,
@@ -588,17 +590,54 @@ export function testAurasPropresCombatEtScore() {
 
 export function testAurasPvEffectifsCeilUnique() {
   titre('Auras propres · pvEffectifs : un seul ceil sur externes + propres');
-  // Base 1001 PV / 101 DEF, 1 externe + 1 propre de chaque : ceil(1001 × 16 %)
-  // = 161 contre 81 + 81 = 162 en deux ceil ; ceil(101 × 16 %) = 17 contre 18.
+  // Base 1001 PV / 101 DEF, invocateur 20 %, 1 externe + 1 propre de chaque :
+  // ceil(1001 × 36 %) = 361 contre 201 + 81 + 81 = 363 en trois ceil ;
+  // ceil(101 × 36 %) = 37 contre 21 + 9 + 9 = 39.
   const runes = runesDeSets(6000, ['enhance', 'enhance', 'determination', 'determination', 'will', 'will']);
   const stats = computeStats({ base: BASE, runes, artifacts: [] });
   const propres = aurasPropresDesRunes(runes);
   const setup = avecExternes({ enhance: 1, determination: 1 });
-  const separes = ((1001 + 81 + 81) * (1142 + 3.572 * (101 + 9 + 9))) / 1000;
-  ok(ehpMain(2, 2) !== separes, 'la base distingue un ceil unique de deux ceil');
-  egal(pvEffectifs(stats, propres, setup), ehpMain(2, 2), 'pvEffectifs : un seul ceil sur base × 8 × (externes + propres)');
+  const separes = ((1001 + 201 + 81 + 81) * (1142 + 3.572 * (101 + 21 + 9 + 9))) / 1000;
+  ok(ehpMain(2, 2) !== separes, 'la base distingue un ceil unique de trois ceil');
+  egal(pvEffectifs(stats, propres, setup), ehpMain(2, 2), 'pvEffectifs : un seul ceil sur base × (invocateur + 8 × (externes + propres))');
   egal(pvEffectifs(stats, AUCUNE_AURA_PROPRE, avecExternes({ enhance: 2, determination: 2 })), ehpMain(2, 2),
     'même valeur que deux auras externes : la part propre rejoint le même terme');
+}
+
+export function testPvEffectifsLeadEtInvocateur() {
+  titre('PV effectifs · compétences d’invocateur et lead de PV ou de DEF');
+  const avecLead = (stat: 'HP' | 'Defense' | 'Attack Power' | 'Attack Speed', pct: number, plus: Partial<DamageSetup> = {}): DamageSetup =>
+    ({ ...DEFAULT_DAMAGE_SETUP, leaderSkill: { stat, pct }, ...plus });
+  const note = (setup: DamageSetup) => pvEffectifs(STATS, AUCUNE_AURA_PROPRE, setup);
+  const guilde = { summonerSkills: 'guilde' as const };
+  egal(note(DEFAULT_DAMAGE_SETUP), ehpMain(0, 0), 'contenu normal, sans lead : 20 % de PV et de DEF d’invocateur');
+  egal(pvEffectifs(STATS, AUCUNE_AURA_PROPRE), note(DEFAULT_DAMAGE_SETUP), 'sans réglage : le réglage par défaut');
+  egal(note({ ...DEFAULT_DAMAGE_SETUP, ...guilde }), ehpMain(0, 0, { invocateur: 40 }), 'contenu de guilde : 40 %');
+  egal(note(avecLead('HP', 33)), ehpMain(0, 0, { leadPv: 33 }), 'lead de PV 33 % : sur les PV seuls');
+  egal(note(avecLead('Defense', 44)), ehpMain(0, 0, { leadDef: 44 }), 'lead de DEF 44 % : sur la DEF seule');
+  egal([note(avecLead('Attack Power', 33)), note(avecLead('Attack Speed', 33))], [ehpMain(0, 0), ehpMain(0, 0)], 'un lead d’ATQ ou de VIT n’y change rien');
+  egal(note({ ...DEFAULT_DAMAGE_SETUP, defBuff: true }), ehpMain(0, 0), 'le buff de DEF n’y entre pas');
+
+  // Tout ensemble, runes comprises : une aura propre et une externe de chaque.
+  const runes = runesDeSets(6100, ['enhance', 'enhance', 'determination', 'determination', 'will', 'will']);
+  const stats = computeStats({ base: BASE, runes, artifacts: [] });
+  const propres = aurasPropresDesRunes(runes);
+  const complet = avecLead('HP', 33, { ...guilde, setsAuraExternes: [{ set: 'enhance', nombre: 1 }, { set: 'determination', nombre: 1 }] });
+  egal(pvEffectifs(stats, propres, complet), ehpMain(2, 2, { invocateur: 40, leadPv: 33 }), 'invocateur, lead et auras : un seul ceil par stat');
+  const debut = statsDebutCombat(stats, complet, propres);
+  egal(pvEffectifs(stats, propres, complet), (debut.hp * (1142 + 3.572 * debut.def)) / 1000, 'les PV et la DEF sont ceux du début du combat');
+  egal(evaluerPourRegime('ehp', () => stats, propres, { relique: undefined, setup: complet, element: null })([]), pvEffectifs(stats, propres, complet),
+    'le choix des artéfacts et de la relique lit la même note');
+
+  // Le lead départage deux builds : l'un porte de la DEF, l'autre des PV.
+  const candidat = (id: number, hp: number, def: number): BuildCandidate => ({ runeIds: [id], effTotal: 0,
+    stats: STATS.map((s) => (s.key === 'hp' ? { ...s, total: s.total + hp } : s.key === 'def' ? { ...s, total: s.total + def } : s)) });
+  const enPv = candidat(1, 100, 0);
+  const enDef = candidat(2, 0, 37);
+  const premier = (setup: DamageSetup) =>
+    sortCandidates([enPv, enDef], 'ehp', { damageSetup: setup, aurasPropresDe: () => AUCUNE_AURA_PROPRE })[0].runeIds;
+  egal([premier(avecLead('HP', 50)), premier(avecLead('Defense', 50))], [[2], [1]],
+    'un lead de PV fait passer devant le build en DEF, un lead de DEF le build en PV');
 }
 
 export function testAurasPropresNoteDesCouples() {
@@ -606,11 +645,11 @@ export function testAurasPropresNoteDesCouples() {
   // Les chiffres de testAurasChoixEffectifReliqueEhp, mais l'Enhance et la
   // Determination viennent des RUNES du build, sans aucune aura externe.
   const pv: RelicDetail = { id: 101, upgrade: 9, main: { code: 100, value: 10 } };
-  const def: RelicDetail = { id: 102, upgrade: 9, main: { code: 102, value: 40 } };
-  const attendu = { pv: 1815.81036, def: 1819.244504, pvSansAura: 1656.054744 };
-  // PV +10 % : fiche 1102 PV / 101 DEF, + ceil(1001 × 8 %) = 81 PV et
-  // ceil(101 × 8 %) = 9 DEF d'aura propre.
-  ok(proche(((1102 + 81) * (1142 + 3.572 * (101 + 9))) / 1000, attendu.pv), 'attente PV +10 % recalculée à la main');
+  const def: RelicDetail = { id: 102, upgrade: 9, main: { code: 102, value: 35 } };
+  const attendu = { pv: 2221.59588, def: 2224.208464, pvSansAura: 2055.852552 };
+  // PV +10 % : fiche 1102 PV / 101 DEF, + ceil(1001 × 28 %) = 281 PV et
+  // ceil(101 × 28 %) = 29 DEF d'invocateur et d'aura propre.
+  ok(proche(((1102 + 281) * (1142 + 3.572 * (101 + 29))) / 1000, attendu.pv), 'attente PV +10 % recalculée à la main');
   const ctx = resoudreContexteRelique({ mode: 'recherche', principale: 'libre', type: 'libre', seuil: 0 }, undefined, [pv, def]);
   const runesAura = runesDeSets(4000, ['enhance', 'enhance', 'determination', 'determination', 'will', 'will']);
   const runesSans = runesDeSets(4100, ['violent', 'violent', 'violent', 'violent', 'will', 'will']);
@@ -629,7 +668,7 @@ export function testAurasPropresNoteDesCouples() {
   const notes = [pv, def].map((relique) => chercherPaires(e.faireParams(relique)).paires[0]?.score);
   ok(proche(notes[0], attendu.pv) && proche(notes[1], attendu.def), `note des couples essayés avec l’aura propre : ${notes.join(' / ')}`);
   const retenu = resoudreEquipementDuBuild(e);
-  egal(retenu.relique?.id, def.id, 'couple retenu : la DEF +40 %, grâce aux auras propres');
+  egal(retenu.relique?.id, def.id, 'couple retenu : la DEF +35 %, grâce aux auras propres');
   ok(proche(retenu.paire?.score, attendu.def), 'note du couple retenu = meilleure note attendue');
   const sans = resoudreCandidat(p, cSans, ctx, r);
   egal(sans.relique?.id, pv.id, 'mêmes fiches, runes sans aura : la PV +10 % reste retenue');
@@ -637,12 +676,12 @@ export function testAurasPropresNoteDesCouples() {
 
   // Usage « conditions » inchangé : les couples y sont jugés sur la
   // FICHE. PV max 1150 : la fiche PV +10 % (1102) passe, alors que ses PV de
-  // combat (1102 + 81 = 1183) échoueraient ; DEF max 141 écarte la DEF +40 %
-  // (fiche 142), pourtant la mieux notée.
-  const pMax = params(pool, { sets: [], minStats: {}, maxStats: { def: 141, hp: 1150 } }, { base: BASE, objective: 'ehp' });
+  // combat (1102 + 281 = 1383) échoueraient ; DEF max 136 écarte la DEF +35 %
+  // (fiche 137), pourtant la mieux notée.
+  const pMax = params(pool, { sets: [], minStats: {}, maxStats: { def: 136, hp: 1150 } }, { base: BASE, objective: 'ehp' });
   const sousMax = resoudreCandidat(pMax, cAura, ctx, r);
   egal(sousMax.conforme, true, 'conditions : un couple faisable reste retenu');
-  egal(sousMax.relique?.id, pv.id, 'conditions : la DEF +40 % écartée par le maximum DEF de la fiche');
+  egal(sousMax.relique?.id, pv.id, 'conditions : la DEF +35 % écartée par le maximum DEF de la fiche');
   ok(proche(sousMax.paire?.score, attendu.pv), 'conditions : la note du couple retenu garde l’aura propre');
   egal(sousMax.stats, computeStats({ base: BASE, runes: runesAura, artifacts: [], relic: pv }),
     'conditions : couple transmis = stats de fiche du build avec la relique essayée, sans aura');
@@ -660,7 +699,7 @@ export function testAurasPropresNoteDesCouples() {
 /* --------------------------------------------------------------------------
  * Conditions RES/PRE EXACTES avec les auras propres du build.
  * Candidats CONSTRUITS, jamais issus de `searchBuilds`. Attentes à la main :
- * +8 points par activation (`docs/02-app/degats-reels/`), externes de `SETUP` = 1 Tolerance et
+ * +10 points par activation (`docs/02-app/degats-reels/`), externes de `SETUP` = 1 Tolerance et
  * 1 Accuracy, fiche sans rune de RES/PRE (base 0). `activeSets` reste la
  * seule source des sets actifs (cohérence prouvée par
  * `testAurasPropresResolution`).
@@ -669,12 +708,12 @@ export function testAurasPropresNoteDesCouples() {
 const V4 = ['violent', 'violent', 'violent', 'violent'];
 // [nom, sets des six runes, RES attendue, PRE attendue] — toggle actif.
 const CANDIDATS_CONDITIONS: [string, string[], number, number][] = [
-  ['Tolerance propre non demandée', [...V4, 'tolerance', 'tolerance'], 16, 8],
-  ['Tolerance complétée par Intangible', [...V4, 'tolerance', 'intangible'], 16, 8],
-  ['Accuracy propre non demandée', [...V4, 'accuracy', 'accuracy'], 8, 16],
-  ['Accuracy complétée par Intangible', [...V4, 'accuracy', 'intangible'], 8, 16],
-  ['trois Tolerance propres', ['tolerance', 'tolerance', 'tolerance', 'tolerance', 'tolerance', 'tolerance'], 32, 8],
-  ['aucune aura propre', [...V4, 'will', 'will'], 8, 8],
+  ['Tolerance propre non demandée', [...V4, 'tolerance', 'tolerance'], 20, 10],
+  ['Tolerance complétée par Intangible', [...V4, 'tolerance', 'intangible'], 20, 10],
+  ['Accuracy propre non demandée', [...V4, 'accuracy', 'accuracy'], 10, 20],
+  ['Accuracy complétée par Intangible', [...V4, 'accuracy', 'intangible'], 10, 20],
+  ['trois Tolerance propres', ['tolerance', 'tolerance', 'tolerance', 'tolerance', 'tolerance', 'tolerance'], 40, 10],
+  ['aucune aura propre', [...V4, 'will', 'will'], 10, 10],
 ];
 
 function conditions(minStats: BuildRequirement['minStats'], maxStats: BuildRequirement['maxStats'], compter: boolean) {
@@ -712,10 +751,10 @@ export function testAurasConditionsPropresFonctions() {
   const sans = runesDeSets(3200, [...V4, 'will', 'will']);
   const verdict = (runes: RuneDetail[], req: BuildRequirement) =>
     respecteMinEtMax(computeStats({ base: BASE, runes, artifacts: [] }), req, aurasPropresDesRunes(runes));
-  egal([verdict(avec, conditions({ res: 16 }, {}, true)), verdict(sans, conditions({ res: 16 }, {}, true))], [true, false],
-    'minimum RES 16 : seule la Tolerance propre le franchit');
-  egal([verdict(avec, conditions({}, { res: 15 }, true)), verdict(sans, conditions({}, { res: 15 }, true))], [false, true],
-    'maximum RES 15 : seule la Tolerance propre le dépasse');
+  egal([verdict(avec, conditions({ res: 20 }, {}, true)), verdict(sans, conditions({ res: 20 }, {}, true))], [true, false],
+    'minimum RES 20 : seule la Tolerance propre le franchit');
+  egal([verdict(avec, conditions({}, { res: 19 }, true)), verdict(sans, conditions({}, { res: 19 }, true))], [false, true],
+    'maximum RES 19 : seule la Tolerance propre le dépasse');
   // PV/ATQ/DEF jamais dans les conditions, même avec Fight/Enhance/Determination propres.
   const physiques = runesDeSets(3300, ['fight', 'fight', 'enhance', 'enhance', 'determination', 'determination']);
   ok(!verdict(physiques, conditions({ atk: 102 }, {}, true)) && !verdict(physiques, conditions({ hp: 1002 }, {}, true))
@@ -729,7 +768,7 @@ export function testAurasConditionsPropresResolution() {
   titre('Auras propres · resoudreEquipementDuBuild (relicQueue) en mode recherche');
   const pv: RelicDetail = { id: 201, upgrade: 9, main: { code: 100, value: 10 } };
   const ctx = resoudreContexteRelique({ mode: 'recherche', principale: 'libre', type: 'libre', seuil: 0 }, undefined, [pv]);
-  for (const [nom, sets, res] of CANDIDATS_CONDITIONS.filter(([, , r]) => r > 8)) {
+  for (const [nom, sets, res] of CANDIDATS_CONDITIONS.filter(([, , r]) => r > 10)) {
     const runes = runesDeSets(3400, sets);
     const gear = { base: BASE, runes, artifacts: [] };
     const propres = aurasPropresDesRunes(runes);
@@ -744,9 +783,9 @@ export function testAurasConditionsPropresResolution() {
     egal(conforme(conditions({ res }, {}, false)), false, `${nom} : toggle éteint, minimum RES ${res} non franchi`);
     egal(conforme(conditions({}, { res: res - 1 }, true)), false, `${nom} : maximum RES ${res - 1} dépassé, aucun couple`);
     egal(conforme(conditions({}, { res: res - 1 }, false)), true, `${nom} : toggle éteint, maximum RES ${res - 1} tenu`);
-    // Seuils que la part propre SEULE (≥ 8) franchirait : éteint, elle ne compte pas.
-    egal(conforme(conditions({ res: 8 }, {}, false)), false, `${nom} : toggle éteint, la part propre ne franchit pas un minimum RES 8`);
-    egal(conforme(conditions({}, { res: 7 }, false)), true, `${nom} : toggle éteint, la part propre ne dépasse pas un maximum RES 7`);
+    // Seuils que la part propre SEULE (≥ 10) franchirait : éteint, elle ne compte pas.
+    egal(conforme(conditions({ res: 10 }, {}, false)), false, `${nom} : toggle éteint, la part propre ne franchit pas un minimum RES 10`);
+    egal(conforme(conditions({}, { res: 9 }, false)), true, `${nom} : toggle éteint, la part propre ne dépasse pas un maximum RES 9`);
   }
 }
 
@@ -782,44 +821,44 @@ export function testAurasConditionsPropresPairBuckets() {
   const passageAmont = (trace: TraceCandidat) => trace.preparation.every((e) => e.presentes.every(Boolean))
     && trace.appariement.paireAtteinte && trace.appariement.missingSets === true;
 
-  // MAXIMUM RES 15 : quickOk (externe seule, minorant) laisse passer ; seul
-  // le contrôle final connaît la Tolerance propre (8 + 8 = 16 > 15).
+  // MAXIMUM RES 19 : quickOk (externe seule, minorant) laisse passer ; seul
+  // le contrôle final connaît la Tolerance propre (10 + 10 = 20 > 19).
   const req = (minStats: BuildRequirement['minStats'], maxStats: BuildRequirement['maxStats'], compter: boolean) =>
     avecAurasConditions({ sets: ['violent'], minStats, maxStats }, SETUP, compter);
-  const max = pairBucketsSeul(req({}, { res: 15 }, true), TOLERANCE);
+  const max = pairBucketsSeul(req({}, { res: 19 }, true), TOLERANCE);
   ok(passageAmont(max.trace) && max.trace.appariement.quickOkMax === true,
     'maximum : la paire Tolerance passe toutes les coupes amont et quickOk');
   egal([max.trace.appariement.validationFinale, max.trace.appariement.collecte], [false, false],
-    'maximum : le contrôle final rejette la Tolerance propre (16 > 15)');
+    'maximum : le contrôle final rejette la Tolerance propre (20 > 19)');
   ok(max.collectes.includes(cle(WILL)) && !max.collectes.includes(cle(TOLERANCE)),
-    'maximum : même pool, le candidat Will (8) est collecté, pas le Tolerance (16)');
-  const maxEteint = pairBucketsSeul(req({}, { res: 15 }, false), TOLERANCE);
+    'maximum : même pool, le candidat Will (10) est collecté, pas le Tolerance (20)');
+  const maxEteint = pairBucketsSeul(req({}, { res: 19 }, false), TOLERANCE);
   egal([maxEteint.trace.appariement.validationFinale, maxEteint.collectes.includes(cle(TOLERANCE))], [true, true],
     'maximum, toggle éteint : la Tolerance propre ne pénalise plus');
-  const maxEteintSept = pairBucketsSeul(req({}, { res: 7 }, false), TOLERANCE);
-  egal([maxEteintSept.trace.appariement.validationFinale, maxEteintSept.collectes.includes(cle(TOLERANCE))], [true, true],
-    'maximum RES 7, toggle éteint : la part propre (8) n’est pas comptée');
-  const maxExact = pairBucketsSeul(req({}, { res: 16 }, true), TOLERANCE);
-  egal(maxExact.trace.appariement.validationFinale, true, 'maximum RES 16 : tenu exactement, aucun double compte');
+  const maxEteintPropre = pairBucketsSeul(req({}, { res: 9 }, false), TOLERANCE);
+  egal([maxEteintPropre.trace.appariement.validationFinale, maxEteintPropre.collectes.includes(cle(TOLERANCE))], [true, true],
+    'maximum RES 9, toggle éteint : la part propre (10) n’est pas comptée');
+  const maxExact = pairBucketsSeul(req({}, { res: 20 }, true), TOLERANCE);
+  egal(maxExact.trace.appariement.validationFinale, true, 'maximum RES 20 : tenu exactement, aucun double compte');
 
-  // MINIMUM RES 16 : la marge Endure du pool (+20 sur les emplacements
+  // MINIMUM RES 20 : la marge Endure du pool (+20 sur les emplacements
   // libres, `guaranteedMin`) fait passer quickOkMin ; le contrôle final
   // décide alors avec la Tolerance propre.
-  const min = pairBucketsSeul(req({ res: 16 }, {}, true), TOLERANCE);
+  const min = pairBucketsSeul(req({ res: 20 }, {}, true), TOLERANCE);
   ok(passageAmont(min.trace) && min.trace.appariement.quickOkMin === true,
     'minimum : quickOkMin passe grâce à la marge Endure du pool');
   egal([min.trace.appariement.validationFinale, min.trace.appariement.collecte], [true, true],
-    'minimum : franchi grâce à la Tolerance propre (8 + 8 = 16)');
+    'minimum : franchi grâce à la Tolerance propre (10 + 10 = 20)');
   ok(min.collectes.includes(cle(TOLERANCE)) && !min.collectes.includes(cle(WILL)),
-    'minimum : même pool, Tolerance collecté, Will (8) rejeté');
-  const minEteint = pairBucketsSeul(req({ res: 16 }, {}, false), TOLERANCE);
+    'minimum : même pool, Tolerance collecté, Will (10) rejeté');
+  const minEteint = pairBucketsSeul(req({ res: 20 }, {}, false), TOLERANCE);
   egal([minEteint.trace.appariement.quickOkMin, minEteint.trace.appariement.validationFinale], [true, false],
     'minimum, toggle éteint : quickOk passe, le contrôle final rejette');
-  const minEteintHuit = pairBucketsSeul(req({ res: 8 }, {}, false), TOLERANCE);
-  egal([minEteintHuit.trace.appariement.quickOkMin, minEteintHuit.trace.appariement.validationFinale], [true, false],
-    'minimum RES 8, toggle éteint : la part propre (8) ne le franchit pas');
-  const minTrop = pairBucketsSeul(req({ res: 17 }, {}, true), TOLERANCE);
-  egal(minTrop.trace.appariement.validationFinale, false, 'minimum RES 17 : non franchi, aucun double compte');
+  const minEteintPropre = pairBucketsSeul(req({ res: 10 }, {}, false), TOLERANCE);
+  egal([minEteintPropre.trace.appariement.quickOkMin, minEteintPropre.trace.appariement.validationFinale], [true, false],
+    'minimum RES 10, toggle éteint : la part propre (10) ne le franchit pas');
+  const minTrop = pairBucketsSeul(req({ res: 21 }, {}, true), TOLERANCE);
+  egal(minTrop.trace.appariement.validationFinale, false, 'minimum RES 21 : non franchi, aucun double compte');
 }
 
 /* --------------------------------------------------------------------------

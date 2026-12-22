@@ -2,6 +2,7 @@ import DiagnosticFaisabilite from './DiagnosticFaisabilite';
 import DiagnosticApprofondi from './DiagnosticApprofondi';
 import QuasiSucces from './QuasiSucces';
 import { type StatFeasibility, type BlockingConditionsDiagnosis, type Objective } from '../../../lib/runeBuildOptim';
+import type { PlafondEfficience } from '../../../lib/efficiencePlafonnee';
 import { type RuneDetail } from '../../../types';
 import { type BilanRecherche } from '../../../hooks/useBuildOptimSearch';
 import { type RuneMetric } from '../../../hooks/useRuneMetric';
@@ -17,6 +18,8 @@ export interface DiagnosticsSansResultatProps {
   diagnoseBlockingEnabled: boolean;
   runeById: Map<number, RuneDetail>;
   metric: RuneMetric;
+  // « Plafonner l'efficience » de la recherche affichée ; absent = mesure brute.
+  plafondEfficience?: PlafondEfficience | null;
   objective: Objective;
   aurasPropresDe: (c: { runeIds: number[]; }) => Readonly<Record<SetAura, number>>;
   damageSetup: DamageSetup;
@@ -31,7 +34,7 @@ export interface DiagnosticsSansResultatProps {
   speedTune?: { min: number; max: number } | null;
 }
 
-export default function DiagnosticsSansResultat({ result, feasibilityDiagnosis, impossibleFeasibility, blockingDiagnosis, diagnoseBlockingEnabled, runeById, metric, objective, aurasPropresDe, damageSetup, bureau = false, speedTune = null }: DiagnosticsSansResultatProps) {
+export default function DiagnosticsSansResultat({ result, feasibilityDiagnosis, impossibleFeasibility, blockingDiagnosis, diagnoseBlockingEnabled, runeById, metric, plafondEfficience = null, objective, aurasPropresDe, damageSetup, bureau = false, speedTune = null }: DiagnosticsSansResultatProps) {
   const t = useTraduction();
   const langue = useLangue();
   return (
@@ -76,6 +79,7 @@ export default function DiagnosticsSansResultat({ result, feasibilityDiagnosis, 
         result={result}
         runeById={runeById}
         metric={metric}
+        plafondEfficience={plafondEfficience}
         objective={objective}
         aurasPropresDe={aurasPropresDe}
         damageSetup={damageSetup}

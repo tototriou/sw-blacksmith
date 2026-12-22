@@ -129,7 +129,8 @@ export function leadEffectifMembreOptimizer(
   if (!activite) return aucun('porteeInconnue');
   if (activite === 'inactif') return aucun('porteeInactive');
   if (activite === 'element' && (!lead.element || lead.element !== element)) return aucun('autreElement');
-  // damage.ts : RES et Précision n’entrent pas dans les stats de lead calculées.
+  // damage.ts : une stat hors `LEADER_SKILL_STATS` reste sans effet ; RES et
+  // Précision y sont, pour « Plafonner l’efficience » seule.
   if (!LEADER_SKILL_STATS.includes(lead.stat as LeaderSkillStat)) return aucun('statSansEffet');
   if (!Number.isFinite(lead.amount) || lead.amount < 0) return aucun('montantInvalide');
   return { type: 'equipe', lead: { stat: lead.stat as LeaderSkillStat, pct: lead.amount } };

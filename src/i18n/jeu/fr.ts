@@ -126,9 +126,9 @@ export const jeuFr = {
 
   // L'effet d'un set, pour la ligne « 4 Set : … » d'une rune : le texte de
   // l'app, sauf Vampire (« Drain de vie ») et Sceau, relevés en jeu. ⚠️ Les valeurs
-  // sont celles du CALCUL de l'app : Précision et Tolérance y valent encore
-  // +8 % (le jeu affiche +10 % : correction du calcul à part, voir
-  // docs/02-app/degats-reels/valeurs-de-jeu-curees.md).
+  // sont celles du CALCUL de l'app et du jeu : +10 % pour Précision et
+  // Tolérance, +8 % pour les trois autres auras
+  // (docs/02-app/degats-reels/valeurs-de-jeu-curees.md).
   bonusSets: {
     swift: 'VIT +25%',
     violent: 'Chance de tour supplémentaire 22%',
@@ -149,8 +149,8 @@ export const jeuFr = {
     fight: 'ATQ alliés +8%',
     determination: 'DEF alliés +8%',
     enhance: 'PV alliés +8%',
-    accuracy: 'Précision alliés +8%',
-    tolerance: 'Résistance alliés +8%',
+    accuracy: 'Précision alliés +10%',
+    tolerance: 'Résistance alliés +10%',
     seal: 'Scellement au premier coup, 25% de chance',
     // Pas un texte du jeu : l'Intangible n'a pas d'effet propre, l'app dit ce
     // qu'il fait.

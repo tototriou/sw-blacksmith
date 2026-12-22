@@ -308,6 +308,14 @@ export interface OptimizerState {
   // dans la recette (`OptimizerRecipe.interdireBroken`) et la session.
   interdireBroken: boolean;
   setInterdireBroken: Dispatch<SetStateAction<boolean>>;
+  // « Plafonner l'efficience » — désactivé par défaut : activé, la mesure
+  // d'un build ne compte plus Taux Crit et RES au-delà de 100 %, ni
+  // Précision au-delà de 85 % (`SearchParams.plafonnerEfficience`,
+  // efficiencePlafonnee.ts). Un RÉGLAGE AVANCÉ de la recherche, comme
+  // `interdireBroken` : `resetSearch` ne le remet pas à zéro, il n'agit qu'au
+  // clic sur « Rechercher ». Gardé dans la recette et la session.
+  plafonnerEfficience: boolean;
+  setPlafonnerEfficience: Dispatch<SetStateAction<boolean>>;
   sortBy: OptimizerSortKey;
   setSortBy: Dispatch<SetStateAction<OptimizerSortKey>>;
   // Le sens du tri des résultats et leurs filtres d'affichage (une borne
@@ -482,6 +490,7 @@ export function useOptimizerState(contexte?: ContexteMembresOptimizer): Optimize
   const [verifierToutesLesCombinaisons, setVerifierToutesLesCombinaisons] = useState(false);
   const [simulationRunes, setSimulationRunes] = useState<SimulationRunes>(SIMULATION_RUNES_AUCUNE);
   const [interdireBroken, setInterdireBroken] = useState(false);
+  const [plafonnerEfficience, setPlafonnerEfficience] = useState(false);
   const [sortBy, setSortBy] = useState<OptimizerSortKey>(base.sortBy);
   const [sensTri, setSensTri] = useState<SensTri>(base.sensTri);
   const [bornesResultats, setBornesResultats] = useState<BornesResultats>(base.bornesResultats);
@@ -961,6 +970,8 @@ export function useOptimizerState(contexte?: ContexteMembresOptimizer): Optimize
     setSimulationRunes,
     interdireBroken,
     setInterdireBroken,
+    plafonnerEfficience,
+    setPlafonnerEfficience,
     sortBy,
     setSortBy: saisie('sortBy', setSortBy),
     sensTri,

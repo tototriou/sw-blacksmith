@@ -66,7 +66,7 @@ function banc(nombre = 420, e: { avecFile?: boolean; sansSort?: boolean; stats?:
 /** Ce que la carte écrit, recalculé ici par la carte même : `formatRuneMetric` pour la mesure, l'entier pour les objectifs. */
 function valeurDeLaCarte(colonne: ColonneResultat, c: BuildCandidate, photo: ContexteResultat, parBuild: ReadonlyMap<string, ResultatArtefacts>): number {
   const options = optionsDuContexte(photo, parBuild, 'eff');
-  if (colonne === 'efficience') return Number(formatRuneMetric(candidateMetricTotal(c, options.runeById!, 'eff') / 6, 'eff').replace('%', ''));
+  if (colonne === 'efficience') return Number(formatRuneMetric(candidateMetricTotal(c, options.runeById!, 'eff', null) / 6, 'eff').replace('%', ''));
   if (colonne === 'ehp' || colonne === 'degats_reels') return Math.round(scoreDuCandidat(c, colonne, options)!);
   return statTotal(c.stats, colonne);
 }
@@ -133,7 +133,7 @@ export function testFiltresResultatsBornes() {
   egal(categorieDeLaLigne(() => 78.76, true, borne), CATEGORIE_LIGNE.masquee, 'témoin : la valeur brute 78,76 serait masquée');
   // Sur les cartes : une efficience arrondie au-dessus de sa valeur brute.
   const options = optionsDuContexte(b.photo, p0.parBuild, 'eff');
-  const arrondie = confirmes.find((c) => { const m = candidateMetricTotal(c, options.runeById!, 'eff') / 6; return valeurDeLaCarte('efficience', c, b.photo, p0.parBuild) > m; });
+  const arrondie = confirmes.find((c) => { const m = candidateMetricTotal(c, options.runeById!, 'eff', null) / 6; return valeurDeLaCarte('efficience', c, b.photo, p0.parBuild) > m; });
   ok(arrondie !== undefined, 'une carte dont l’efficience affichée est arrondie au-dessus');
   if (arrondie) {
     const affichee = valeurDeLaCarte('efficience', arrondie, b.photo, p0.parBuild);
@@ -360,7 +360,7 @@ export function testFiltresResultatsLigneFiche() {
   for (const c of b.candidats) {
     const fiche = valeursDeLaFiche({
       stats: c.stats,
-      mesureTotale: candidateMetricTotal(c, options.runeById!, 'eff'),
+      mesureTotale: candidateMetricTotal(c, options.runeById!, 'eff', null),
       pvEffectifs: scoreDuCandidat(c, 'ehp', options),
       degatsReels: scoreDuCandidat(c, 'degats_reels', options),
     }, true);

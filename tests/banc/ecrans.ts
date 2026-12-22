@@ -613,8 +613,10 @@ export const ECRANS: Ecran[] = [
           ordinateur: [choisirReglage('Options', 'complements')],
         },
         atteint: {
-          telephone: [{ role: 'dialog', nom: 'Options de recherche' }, { role: 'switch', nom: 'Simuler max meules/gemmes antiques' }],
-          ordinateur: [{ role: 'switch', nom: 'Simuler +15' }, { role: 'switch', nom: 'Simuler max meules/gemmes antiques' }],
+          telephone: [{ role: 'dialog', nom: 'Options de recherche' }, { role: 'switch', nom: 'Simuler max meules/gemmes antiques' },
+            { role: 'switch', nom: 'Plafonner l’efficience' }],
+          ordinateur: [{ role: 'switch', nom: 'Simuler +15' }, { role: 'switch', nom: 'Simuler max meules/gemmes antiques' },
+            { role: 'switch', nom: 'Plafonner l’efficience' }],
         },
       },
       {

@@ -28,8 +28,8 @@
 //
 // ⚠️ **Ce qui suit `quickOk`** : `Collecteur.valider` est une copie conforme
 // de `pairBuckets` (runeBuildOptim.ts, de `const runes` à `candidates.push`),
-// avec les deux fonctions privées dont il dépend (`totalCondition`,
-// `valueOf`) — c'est le chemin de RÉFÉRENCE. S'y ajoute
+// avec la fonction privée dont il dépend (`totalCondition`) et la mesure du
+// build (`mesureDesRunes`, exportée) — c'est le chemin de RÉFÉRENCE. S'y ajoute
 // `Collecteur.validerTypee` : la même validation sur tableaux typés
 // (validationRapide.ts), prise dès que son contrat numérique tient, avec le
 // même quasi-succès (mêmes tentatives, mêmes remplacements) et des `StatRow`
@@ -37,11 +37,10 @@
 // différentiel du banc et au test `validation-rapide`.
 
 import { GearSet, RuneDetail } from '../types';
-import { StatKey, activeSets, runeEfficiency, runeScore } from './effects';
+import { StatKey, activeSets } from './effects';
 import { computeStats, StatRow } from './stats';
 import { missingSets } from './recoMatch';
 import { AurasPropres, aurasPropresDesSetsActifs, pointsAuraResPrePropres } from './damage';
-import { OptimMetric } from './runeOptim';
 import { BornesDeNote, LimitesEcarts, ValidationTypee } from './validationRapide';
 import { SortieCandidats, ColonnesCandidats, LIGNES_PAR_BLOC, ajouterObjetCandidat, extraireBlocs } from './candidatsCompacts';
 import { Compartiment, VueCombo, idCombo, lireCombo, nouvelleVueCombo, objetsDesCompartiments } from './demiBuildsTypes';
@@ -64,6 +63,7 @@ import {
   pairBuckets,
   prepareSearch,
   fichesDuTestConjoint,
+  mesureDesRunes,
   satisfiesSets,
 } from './runeBuildOptim';
 
@@ -90,11 +90,6 @@ function totalCondition(total: number, key: string, requirement: Pick<BuildRequi
   const aura = requirement.auraResPre;
   if (!aura?.compter) return total;
   return total + aura[key] + pointsAuraResPrePropres(propres)[key];
-}
-
-// Copie de `valueOf` (runeBuildOptim.ts) — privée là-bas.
-function valueOf(rune: RuneDetail, metric: OptimMetric): number {
-  return metric === 'eff' ? runeEfficiency(rune) : runeScore(rune);
 }
 
 // Copie de `orderedCompartmentPairs` (runeBuildOptim.ts) — privée là-bas —,
@@ -595,13 +590,15 @@ export interface CompteursNoyau {
   pairesSousProduit: number;
   /** Paires que la clé de leur note laissait passer et que la table écarte (borne par table). */
   pairesSousTable: number;
-  /** Builds valides dont la note même ne dépasse pas le seuil : jugés, pas collectés (borne par table). */
+  /** Paires que leur mesure brute laissait passer et que la retenue du plafond d'efficience écarte. */
+  pairesSousRetenue: number;
+  /** Builds valides dont la note même ne dépasse pas le seuil : jugés, pas collectés (`Collecteur.ecarterSousLeSeuil`). */
   buildsSousNote: number;
 }
 
 export const compteursVides = (): CompteursNoyau => ({
   lignesSautees: 0, lignesDichotomie: 0, lignesLineaires: 0, blocsSautes: 0, blocsTriesSautes: 0, gardeRejets: 0,
-  lignesSousSeuil: 0, pairesSousProduit: 0, pairesSousTable: 0, buildsSousNote: 0,
+  lignesSousSeuil: 0, pairesSousProduit: 0, pairesSousTable: 0, pairesSousRetenue: 0, buildsSousNote: 0,
 });
 
 /**
@@ -773,6 +770,10 @@ export function survivantsLigne(
  * (`survivantsAuDessusDeLaTable`). La clé ne vaut que sur une plage de
  * seuils au-dessus de celui où elle est ancrée, `ancrage` : elle se refait
  * dès qu'il en sort (`notesDuSeuil`).
+ *
+ * Sous « Plafonner l'efficience » (`BornesDeNote.retenue`), `a` et `b` sont la
+ * mesure brute, comparée au seuil lui-même, et chaque survivant de la ligne en
+ * perd la retenue que sa paire subit au moins (`survivantsSousRetenue`).
  */
 export interface NotesDeSaut {
   a: Float64Array;
@@ -780,6 +781,8 @@ export interface NotesDeSaut {
   b: Float32Array;
   /** Les deux facteurs d'une borne en produit ; les parts de B arrondies vers le haut comme `b`. */
   produit?: { xA: Float64Array; yA: Float64Array; xB: Float32Array; yB: Float32Array };
+  /** Le minorant de la retenue de plafond (`BornesDeNote.retenue`) ; les parts de B arrondies vers le bas : la borne reste une borne. */
+  retenue?: { n: number; a: Float64Array; b: Float32Array };
   table?: TableDeMajorants;
   ancrage?: number;
   /** Par compartiment B : la plus grande part `b` (`−Infinity` s'il est vide). */
@@ -845,7 +848,7 @@ function facteursDeSaut(p: NonNullable<BornesDeNote['produit']>, nA: number, nB:
  */
 export function construireNotesDeSaut(
   ct: CompartimentsTypes, a: Float64Array, parts: Float64Array, facteurs?: BornesDeNote['produit'],
-  parTable?: Required<Pick<NotesDeSaut, 'table' | 'ancrage'>>
+  parTable?: Required<Pick<NotesDeSaut, 'table' | 'ancrage'>>, retenueDesParts?: BornesDeNote['retenue']
 ): NotesDeSaut | null {
   const { m, B } = ct;
   const nC = B.debut.length - 1;
@@ -854,6 +857,8 @@ export function construireNotesDeSaut(
   for (let g = 0; g < a.length; g++) if (!(Math.abs(a[g]) <= BORNE_NOTE)) return null;
   const produit = facteurs ? facteursDeSaut(facteurs, a.length, nB) : undefined;
   if (produit === null) return null;
+  if (retenueDesParts && (retenueDesParts.a.length !== 2 * retenueDesParts.n * a.length || retenueDesParts.b.length !== 2 * retenueDesParts.n * nB)) throw new Error('Bornes de note : retenue incohérente avec les compartiments');
+  const retenue = retenueDesParts && { ...retenueDesParts, b: Float32Array.from(retenueDesParts.b, (v) => -arrondiSup32(-v)) };
   const b = new Float32Array(nB);
   for (let g = 0; g < nB; g++) {
     if (!(Math.abs(parts[g]) <= BORNE_NOTE)) return null;
@@ -913,7 +918,7 @@ export function construireNotesDeSaut(
       }
     }
   }
-  return { a, b, maxB, tri, perm, blocMax, triBlocMax, noteBlocMin, noteBlocMax, ...(produit ? { produit } : {}), ...parTable };
+  return { a, b, maxB, tri, perm, blocMax, triBlocMax, noteBlocMin, noteBlocMax, ...(produit ? { produit } : {}), ...(retenue ? { retenue } : {}), ...parTable };
 }
 
 /**
@@ -970,6 +975,37 @@ export function survivantsAuDessusDuProduit(produit: NonNullable<NotesDeSaut['pr
   for (let s = 0; s < n; s++) {
     const j = sortie[s];
     if ((xa + xB[offB + j]) * (ya + yB[offB + j]) > limite) sortie[c++] = j;
+  }
+  return c;
+}
+
+/**
+ * « Plafonner l'efficience » : parmi les `n` survivants de la ligne
+ * (`sortie`, indices locaux du compartiment qui commence à `offB`), ceux dont
+ * la mesure brute, moins la retenue que leur paire subit au moins, dépasse
+ * `seuilDeProduit(seuil)`, tassés en tête de `sortie` dans le même ordre.
+ * Rend leur nombre. Une paire retirée ne peut pas dépasser le seuil de la
+ * sélection.
+ */
+export function survivantsSousRetenue(notes: Pick<NotesDeSaut, 'a' | 'b'>, retenue: NonNullable<NotesDeSaut['retenue']>, ga: number, offB: number, seuil: number, sortie: Int32Array, n: number): number {
+  const { a, b, n: K } = retenue;
+  const parts = notes.b;
+  const oa = 2 * K * ga;
+  // Ce que la mesure brute de B peut perdre sans passer sous le seuil.
+  const marge = notes.a[ga] - seuilDeProduit(seuil);
+  let c = 0;
+  for (let s = 0; s < n; s++) {
+    const j = sortie[s];
+    const g = offB + j;
+    const ob = 2 * K * g;
+    let reste = marge + parts[g];
+    for (let k = 0; k < 2 * K; k += 2) {
+      const exces = a[oa + k] + b[ob + k];
+      if (exces <= 0) continue;
+      const runes = a[oa + k + 1] + b[ob + k + 1];
+      reste -= exces < runes ? exces : runes;
+    }
+    if (reste > 0) sortie[c++] = j;
   }
   return c;
 }
@@ -1217,6 +1253,8 @@ export class Collecteur<C extends SortieCandidats = BuildCandidate[]> {
   /** La note même de la paire que la validation typée vient de retenir (`noterLesBuilds`), et la limite qu'elle doit dépasser (`ecarterSousLeSeuil`). */
   private noteExacte: (() => number) | null = null;
   private limiteDeNote = -Infinity;
+  /** Vrai quand la note de l'objectif lancé est la mesure du build, que sa borne ne donne pas exactement (`ValidationTypee.mesurePlafonnee`). */
+  private mesureEstLaNote = false;
   /** Builds valides que leur note a laissés hors de la collecte (`ecarterSousLeSeuil`). */
   buildsSousNote = 0;
 
@@ -1275,7 +1313,7 @@ export class Collecteur<C extends SortieCandidats = BuildCandidate[]> {
    */
   valider(runes: RuneDetail[], pos: number): boolean {
     this.pos = pos;
-    const { base, artifacts, relic, requirement, metric, minEntries, maxEntries, artPossibles, artFlatFige, relicRelache } = this.prepared;
+    const { base, artifacts, relic, requirement, metric, plafondEfficience, minEntries, maxEntries, artPossibles, artFlatFige, relicRelache } = this.prepared;
     const active = activeSets(runes.map((r) => r.set));
     if (missingSets(requirement.sets, active).length > 0) return false;
     const gear: GearSet = { base, runes, artifacts, relic: relicRelache ? undefined : relic };
@@ -1284,7 +1322,7 @@ export class Collecteur<C extends SortieCandidats = BuildCandidate[]> {
     const fiches = fichesDuTestConjoint(gear, stats, this.prepared);
     const propres = aurasPropresDesSetsActifs(active);
     const runeIds = runes.map((r) => r.id);
-    const effTotal = runes.reduce((sum, r) => sum + valueOf(r, metric), 0);
+    const effTotal = mesureDesRunes(runes, stats, metric, plafondEfficience);
     let ok = false;
     tentatives: for (const apport of apports) {
       const decalage = (k: StatKey) => (apport[k] ?? 0) - (artFlatFige[k] ?? 0);
@@ -1338,7 +1376,8 @@ export class Collecteur<C extends SortieCandidats = BuildCandidate[]> {
     }
     if (!ok) return false;
     const note = this.noteExacte ? this.noteExacte() : undefined;
-    if (note !== undefined && this.limiteDeNote > -Infinity && note <= this.limiteDeNote) {
+    const jugee = this.mesureEstLaNote ? v.effTotal() : note;
+    if (jugee !== undefined && this.limiteDeNote > -Infinity && jugee <= this.limiteDeNote) {
       this.buildsSousNote++;
       return false;
     }
@@ -1360,6 +1399,16 @@ export class Collecteur<C extends SortieCandidats = BuildCandidate[]> {
    */
   noterLesBuilds(exacte: (() => number) | null): void {
     this.noteExacte = exacte;
+  }
+
+  /**
+   * L'objectif lancé d'une recherche au-delà du plafond. En Efficience, sous
+   * « Plafonner l'efficience », la note est la mesure du build, que porte
+   * déjà la colonne `efficience` : `ecarterSousLeSeuil` la lit, sans colonne
+   * `note`. Sans plafond d'efficience, la borne est la note même.
+   */
+  viserObjectif(objectif: Objective | null): void {
+    this.mesureEstLaNote = objectif === 'efficience' && this.validation?.mesurePlafonnee === true;
   }
 
   /**
@@ -1599,6 +1648,7 @@ export function* apparierRapide<C extends SortieCandidats = BuildCandidate[]>(
   const collecteur = new Collecteur(prepared, false, false, validation, collecte);
   const auDela = options.auDela;
   if (auDela) collecteur.noterLesBuilds(validation?.noteExacte(auDela.objectif, auDela.horsRecherche) ?? null);
+  collecteur.viserObjectif(auDela?.objectif ?? null);
   const candidates = collecteur.candidates;
   const progression = (traitees: number): PairingProgress<C> => ({
     phase: 'pairing', candidates, explored: traitees, nearMissByCondition: collecteur.snapshot(), globalNearMiss: collecteur.globalNearMiss,
@@ -1642,6 +1692,10 @@ export function* apparierRapide<C extends SortieCandidats = BuildCandidate[]>(
           } else if (notes.table && nSurv > 0) {
             const gardes = survivantsAuDessusDeLaTable(notes.table, ga, offB, valeur, sortie, nSurv);
             compteurs.pairesSousTable += nSurv - gardes;
+            nSurv = gardes;
+          } else if (notes.retenue && nSurv > 0) {
+            const gardes = survivantsSousRetenue(notes, notes.retenue, ga, offB, valeur, sortie, nSurv);
+            compteurs.pairesSousRetenue += nSurv - gardes;
             nSurv = gardes;
           }
         } else {
@@ -1818,7 +1872,7 @@ export function notesDuSeuil(ctx: Pick<ContexteTravailleur, 'ct' | 'validation' 
     const bornes = ctx.objectifDuSeuil ? ctx.validation?.bornesDeNote(ctx.objectifDuSeuil, ctx.horsRecherche, seuil) ?? null : null;
     if (!bornes) return ctx.notes = null;
     const parTable = bornes.table ? { table: bornes.table, ancrage: seuil } : undefined;
-    return ctx.notes = construireNotesDeSaut(ctx.ct, bornes.a, bornes.b, bornes.produit, parTable);
+    return ctx.notes = construireNotesDeSaut(ctx.ct, bornes.a, bornes.b, bornes.produit, parTable, bornes.retenue);
   }
   if (!notes?.table || !cleARefaire(notes.ancrage!, seuil)) return notes;
   const cle = notes.table.cle(seuil);
@@ -1888,6 +1942,7 @@ export function* parcourirMorceau<C extends SortieCandidats = BuildCandidate[]>(
   const compteurs = compteursVides();
   const collecteur = new Collecteur(prepared, true, true, validation, collecte);
   collecteur.noterLesBuilds(ctx.exacte ?? null);
+  collecteur.viserObjectif(ctx.objectifDuSeuil);
   const visitesAuCandidat: number[] = [];
   const rune = (id: number) => {
     const r = runeParId.get(id);
@@ -1961,6 +2016,10 @@ export function* parcourirMorceau<C extends SortieCandidats = BuildCandidate[]>(
           } else if (notes.table && nSurv > 0) {
             const gardes = survivantsAuDessusDeLaTable(notes.table, ga, offB, valeur, sortie, nSurv);
             compteurs.pairesSousTable += nSurv - gardes;
+            nSurv = gardes;
+          } else if (notes.retenue && nSurv > 0) {
+            const gardes = survivantsSousRetenue(notes, notes.retenue, ga, offB, valeur, sortie, nSurv);
+            compteurs.pairesSousRetenue += nSurv - gardes;
             nSurv = gardes;
           }
         } else {

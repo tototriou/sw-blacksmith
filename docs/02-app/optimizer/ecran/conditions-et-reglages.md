@@ -262,6 +262,33 @@ Ce document décrit les conditions, l'inventaire et les réglages avancés.
      `interdireBroken`, voir lancer-la-recherche.md § Lancer la recherche).
      Le moteur :
      [elagages.md § Interdire les broken sets](../../../03-developpeur/optimizer/moteur/elagages.md#interdire-les-broken-sets).
+   - **« Plafonner l'efficience »**, désactivé par défaut, sous « Interdire
+     les broken sets » (demande de l'utilisateur) : activé, la mesure d'un
+     build (Efficience comme Score SW) ne compte plus ce que Taux Crit et RES
+     apportent au-delà de 100 %, ni la Précision au-delà de 85 % (tout
+     monstre garde au moins 15 % de chance de résister). Le total jugé est
+     celui de la fiche (base, runes, sets) **plus le lead** choisi dans « État
+     de mon monstre » : un lead de 41 % de Précision laisse 44 points utiles
+     au build (règle de l'utilisateur). Les auras Tolerance et Accuracy
+     comptent aussi, comme pour les conditions RES/PRÉ et sous le même
+     interrupteur « Compter les effets d'auras Tolerance et Précision dans
+     les conditions » : 10 points par activation,
+     celles d'« État de mon monstre » et celles des propres sets du build
+     (règle de l'utilisateur). Aucune autre aura, aucune compétence
+     d'invocateur. Les points en trop sont retirés au barème d'une sous-stat
+     (TC /30, RES et PRÉ /40), jamais plus que ce que les six runes donnent à
+     la stat dans la mesure : 120 % de Taux Crit retirent ≈ 4 points
+     d'efficience moyenne par rune. La recherche classe et garde les builds
+     sur cette mesure, au-delà du plafond de résultats compris ; cartes,
+     tableau, bornes et tri l'affichent. Le réglage est figé avec la
+     recherche lancée (`SearchParams.plafondEfficience`, produit par
+     `plafondEfficienceDe`, efficiencePlafonnee.ts) : le changer demande une
+     nouvelle recherche, et un build épinglé garde celui de sa recherche.
+     Réglage global (`criteresOptimizer.ts`), gardé par `resetSearch`, dans
+     la session et dans la recette (champ optionnel `plafonnerEfficience`,
+     voir lancer-la-recherche.md § Lancer la recherche).
+     Son aide donne les seuils, la raison des 85 %, le rôle du lead et des
+     auras, et le barème.
    - ⚠️ **Pas de « Rechercher jusqu'à épuisement complet »** : le réglage,
      qui retirait le filet de temps de 10 minutes, est retiré (décision de
      l'utilisateur, 2026-11-23). Mesuré sur un compte réel au préréglage
@@ -298,9 +325,11 @@ Ce document décrit les conditions, l'inventaire et les réglages avancés.
    - **« Compter les effets d'auras Tolerance et Précision dans les
      conditions »**, activé par défaut : le contrôle de `compterAurasResPre` (point 7
      ci-dessus) — activé, chaque set Tolerance ou Accuracy, externe ou
-     propre au build, ajoute 8 points aux minimums ET aux maximums de RES
+     propre au build, ajoute 10 points aux minimums ET aux maximums de RES
      et de Précision ; désactivé, ces deux conditions ignorent les auras,
      sans rien retirer des dégâts ni des PV effectifs. Son aide le dit.
+     Il décide aussi si ces auras comptent dans le total que juge
+     « Plafonner l'efficience » (ci-dessus), dont l'aide le nomme.
      Lu au clic sur « Rechercher », comme les autres réglages de la
      recherche, et déjà porté par la recette. Son aide nomme où se
      saisissent les auras des autres monstres : « Aura, exclusion, avancés »

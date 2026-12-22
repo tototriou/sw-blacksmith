@@ -38,8 +38,6 @@ import { regimeArtefacts, regimeEquipementDe, type RegimeArtefacts } from '../..
 import { evaluateursArtefactsFiche, parametresArtefactsFiche, piecesFigeesDe, sortesFigeesDe } from '../../lib/artifactFiche';
 import {
   StatKey,
-  runeEfficiency,
-  runeScore,
 } from '../../lib/effects';
 import {
   BuildRequirement,
@@ -52,11 +50,13 @@ import {
   avecInterdictionBroken,
   scoreDeReference,
   candidateMetricTotal,
+  mesureDesRunes,
   aurasPropresParRunes,
   type SearchParams,
   RealDamageContext,
   type BuildCandidate,
 } from '../../lib/runeBuildOptim';
+import { plafondEfficienceDe } from '../../lib/efficiencePlafonnee';
 import { capDeProfondeur, profondeurPermise } from '../../lib/profondeurExhaustive';
 import { estBureau } from '../../lib/bureau';
 import { DetailMonstre, chargerDetail } from '../../lib/monsterSkills';
@@ -479,6 +479,8 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
     setSimulationRunes,
     interdireBroken,
     setInterdireBroken,
+    plafonnerEfficience,
+    setPlafonnerEfficience,
     sortBy,
     setSortBy,
     sensTri,
@@ -1216,12 +1218,14 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
    * mesure de la recherche donnerait un écart faux dès qu'on bascule
    * Efficience ↔ Score sans relancer.
    */
+  //
+  // ⚠️ Plafonnée comme les cartes de la recherche affichée
+  // (`SearchParams.plafondEfficience`), jamais selon l'interrupteur courant :
+  // l'écart d'une carte compare deux mesures écrites de la même façon.
+  const plafondDesCartes = search.contexte?.recherche.plafondEfficience ?? null;
   const refMetric = useMemo(
-    () =>
-      selectionAffichee
-        ? selectionAffichee.gear.runes.reduce((n, r) => n + (metric === 'eff' ? runeEfficiency(r) : runeScore(r)), 0)
-        : null,
-    [selectionAffichee, metric]
+    () => (selectionAffichee && statsReference ? mesureDesRunes(selectionAffichee.gear.runes, statsReference, metric, plafondDesCartes) : null),
+    [selectionAffichee, statsReference, metric, plafondDesCartes]
   );
 
   // `unitKey` (box) de l'entrée à protéger contre sa propre exclusion —
@@ -1912,6 +1916,11 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
       pool,
       requirement: requirementAvecAuras,
       metric,
+      // « Plafonner l'efficience » : la mesure de chaque build, figée dans la
+      // recherche comme `metric` (cartes, tableau et tri la relisent ici),
+      // avec le lead effectif du monstre (celui du combat, `damageSetup`) et
+      // les auras RES/PRÉ comptées comme pour les conditions.
+      plafondEfficience: plafondEfficienceDe(plafonnerEfficience, damageSetup, compterAurasResPre),
       maxMs: HARD_TIMEOUT_MS,
       // Au-delà du plafond, le classeur garde les meilleurs selon l'objectif.
       auDelaDuPlafond: true,
@@ -1968,6 +1977,7 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
       verifierToutesLesCombinaisons,
       simulationRunes,
       interdireBroken,
+      plafonnerEfficience,
       excludeUsedRunes,
       excludeUsedScope,
       excludedSelectors,
@@ -2195,6 +2205,7 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
       setSimulationRunes(recipe.simulationRunes ?? SIMULATION_RUNES_AUCUNE);
       // Même repli : une recette d'avant ce champ autorise les broken sets.
       setInterdireBroken(recipe.interdireBroken ?? false);
+      setPlafonnerEfficience(recipe.plafonnerEfficience ?? false);
       // ⚠️ Repli sur l'ANCIEN champ `exploreAll` (recette exportée avant ce
       // renommage/inversion) : `exploreAll` coché = pas d'exclusion
       // (`excludeUsedRunes = false`, comportement identique) ; décoché =
@@ -3044,6 +3055,11 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
     };
     const runesDeLaCarte = epingle ? runesDuContexte(epingle.contexte) : runesDesCartes;
     const mesureDeLaCarte = epingle ? metric : mesureDesCartes;
+    // Le plafond de la recherche de la carte : un épinglé peut venir d'une
+    // recherche lancée avec l'autre réglage, sa référence se plafonne comme lui.
+    const plafondDeLaCarte = photo?.recherche.plafondEfficience ?? null;
+    const refMetricDeLaCarte = plafondDeLaCarte === plafondDesCartes ? refMetric
+      : compare && selectionAffichee && statsReference ? mesureDesRunes(selectionAffichee.gear.runes, statsReference, metric, plafondDeLaCarte) : null;
     // Épingler : la photographie de CETTE carte (sa paire, sa relique, ses
     // chiffres) et de sa recherche. Sans exemplaire résolu, pas de bouton.
     const identite = cleEpingle(c.runeIds, artefactsDeLaCarte.map((a) => a.id), reliqueDeLaCarte);
@@ -3061,6 +3077,7 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
       : undefined;
     return {
       epingle: proprieteEpingle,
+      plafondEfficience: plafondDeLaCarte,
       // ⚠️ La paire de CE build, jamais une paire commune : deux
       // builds voisins n'appellent pas les mêmes artéfacts, et ce
       // sont ces pièces-là qui ont servi à calculer ses stats.
@@ -3101,8 +3118,8 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
           metricDelta:
             // La référence est dans la mesure courante : pas d'écart tant que
             // la page publiée est encore dans l'autre.
-            compare && refMetric != null && mesureDeLaCarte === metric
-              ? candidateMetricTotal(c, runesDeLaCarte, mesureDeLaCarte) - refMetric
+            compare && refMetricDeLaCarte != null && mesureDeLaCarte === metric
+              ? candidateMetricTotal(c, runesDeLaCarte, mesureDeLaCarte, plafondDeLaCarte) - refMetricDeLaCarte
               : undefined,
           // ⚠️ Le delta est calculé PAR STAT contre la référence, et
           // seulement pour la carte comparée : le faire pour les 20
@@ -3273,7 +3290,8 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
   // entière dans la modale « Build épinglé n° N », comme une ligne du tableau.
   const listeEpingles = membreEpingles && epinglesAffiches.length > 0 ? (
     <ListeEpingles
-      epingles={epinglesAffiches.map((e, i) => ({ cle: e.cle, numero: i + 1, carte: e.carte, runeById: runesDuContexte(e.contexte) }))}
+      epingles={epinglesAffiches.map((e, i) => ({ cle: e.cle, numero: i + 1, carte: e.carte, runeById: runesDuContexte(e.contexte),
+        plafondEfficience: e.contexte.recherche.plafondEfficience ?? null }))}
       metric={metric}
       colonne={triAffiche.tri}
       disponible={colonneLibre}
@@ -3336,6 +3354,7 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
             diagnoseBlockingEnabled={diagnoseBlockingEnabled}
             runeById={contexteResultatAffiche ? runesDuContexte(contexteResultatAffiche) : runeById}
             metric={instantane?.vue.metric ?? metric}
+            plafondEfficience={plafondDesCartes}
             objective={contexteResultatAffiche?.recherche.objective ?? objective}
             aurasPropresDe={aurasPropresDuResultat}
             damageSetup={contexteResultatAffiche?.damageSetup ?? damageSetup}
@@ -3399,13 +3418,15 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
             <div className={TABLEAU_VISIBLE}>
               <TableauResultats
                 epingles={epinglesAffiches.map((e, i) => ({ cle: e.cle, numero: i + 1, carte: e.carte,
-                  runeById: runesDuContexte(e.contexte), base: e.contexte.recherche.base ?? baseAffichee }))}
+                  runeById: runesDuContexte(e.contexte), plafondEfficience: e.contexte.recherche.plafondEfficience ?? null,
+                  base: e.contexte.recherche.base ?? baseAffichee }))}
                 ouvrirEpingle={(cle) => setDetailTableau(`epingle:${cle}`)}
                 cartes={compteConfirmes.aucune || seulementEpingles ? AUCUNE_CARTE : cartes}
                 premierRang={composition.premierRang}
                 placesEnAttente={compteConfirmes.aucune || seulementEpingles ? 0 : composition.placesEnAttente}
                 runeById={runesDesCartes}
                 metric={mesureDesCartes}
+                plafondEfficience={plafondDesCartes}
                 afficherDepassement={afficherDepassementDesCartes}
                 tri={triAffiche}
                 trier={trier}
@@ -3711,6 +3732,8 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
               setSimulationRunes={setSimulationRunes}
               interdireBroken={interdireBroken}
               setInterdireBroken={setInterdireBroken}
+              plafonnerEfficience={plafonnerEfficience}
+              setPlafonnerEfficience={setPlafonnerEfficience}
               interrupteurResPrePanneauRef={interrupteurResPrePanneauRef}
               interrupteurResPreBureauRef={interrupteurResPreBureauRef}
               attentionResPre={attentionResPre}
@@ -3891,6 +3914,8 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
             setSimulationRunes={setSimulationRunes}
             interdireBroken={interdireBroken}
             setInterdireBroken={setInterdireBroken}
+            plafonnerEfficience={plafonnerEfficience}
+            setPlafonnerEfficience={setPlafonnerEfficience}
             interrupteurResPrePanneauRef={interrupteurResPrePanneauRef}
             interrupteurResPreBureauRef={interrupteurResPreBureauRef}
             attentionResPre={attentionResPre}

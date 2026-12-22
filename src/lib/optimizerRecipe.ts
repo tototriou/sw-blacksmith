@@ -194,6 +194,16 @@ export interface OptimizerRecipe {
    * (`importRecipe`), le CLI (`exigenceDeLaRecette`, recipeToSearchParams.ts).
    */
   interdireBroken?: boolean;
+  /**
+   * « Plafonner l'efficience » : la mesure d'un build ne compte plus Taux
+   * Crit et RES au-delà de 100 %, ni Précision au-delà de 85 %
+   * (`SearchParams.plafonnerEfficience`, efficiencePlafonnee.ts).
+   *
+   * ⚠️ **OPTIONNEL, et il doit le rester** : une recette exportée avant ce
+   * champ ne le porte pas, et tout lecteur applique `?? false` — l'écran
+   * (`importRecipe`), le CLI (`recipeToSearchParams`).
+   */
+  plafonnerEfficience?: boolean;
   // ⚠️ Remplace l'ancien `exploreAll` (COCHÉ par défaut, portait uniquement
   // sur la box, signification inverse) — voir OptimizerSection.tsx pour le
   // repli de lecture appliqué aux recettes exportées AVANT ce renommage.
@@ -621,7 +631,7 @@ export function parseOptimizerRecipe(text: string, t: Dictionnaire): RecipeValid
 
   // `exhaustiveSearch` et `simulerRunesMaxees` : anciens champs, encore
   // vérifiés pour qu'une valeur d'un autre type reste refusée.
-  for (const champ of ['exhaustiveSearch', 'excludeUsedRunes', 'ignoreArtifacts', 'compterAurasResPre', 'verifierToutesLesCombinaisons', 'simulerRunesMaxees', 'interdireBroken']) {
+  for (const champ of ['exhaustiveSearch', 'excludeUsedRunes', 'ignoreArtifacts', 'compterAurasResPre', 'verifierToutesLesCombinaisons', 'simulerRunesMaxees', 'interdireBroken', 'plafonnerEfficience']) {
     if (d[champ] !== undefined && typeof d[champ] !== 'boolean') return echec(erreur(champ, (a) => a.booleen));
   }
   if (d.simulationRunes !== undefined) {

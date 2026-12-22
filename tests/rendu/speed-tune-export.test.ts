@@ -123,6 +123,29 @@ async function verifierCibleDuJeuApp(telephone: boolean) {
     for (const [condition, texte] of preuves) ok(condition, texte);
   } finally { await browser.close(); }
 }
+// Les sorts et les cibles changés dans « Voir le speed tune » restent à l'équipe,
+// et « Vérifier mes speed » juge avec eux, dans le vrai App.
+async function verifierSortsGardesApp(telephone: boolean) {
+  titre('App · sorts et cibles gardés avec l’équipe de siège · ' + (telephone ? 'téléphone' : 'bureau'));
+  const corpus = JSON.parse(readFileSync('public/data/monsters.json', 'utf8')) as { monsters: Monster[] };
+  const ids = [21015, 18311, 29012];
+  const equipe = {
+    monstres: ids.map(id => corpus.monsters.find(m => m.com2usId === id)!),
+    details: ids.map(id => JSON.parse(readFileSync('public/data/skills/' + id + '.json', 'utf8')) as DetailMonstre),
+    parcours: 'sortsGardes' as const,
+  };
+  const { browser, page } = await navigateurOptimizer(telephone, 'tests/rendu/speed-tune-export-app-banc.tsx');
+  try {
+    const preuves = await page.evaluate((equipe) => (globalThis as unknown as {
+      bancOptimizer: { scenario: (reset: { monstres: Monster[]; details: DetailMonstre[]; parcours: 'sortsGardes' }) => Promise<[boolean, string][]> };
+    }).bancOptimizer.scenario(equipe), equipe);
+    ok(preuves.length >= 10, 'vrai App monté avec les fiches de Kroa, Mihyang et Yeji and Sapsaree');
+    for (const [condition, texte] of preuves) ok(condition, texte);
+    if (process.env.CAPTURES) await page.screenshot({ path: `${process.env.CAPTURES}/sorts-gardes-${telephone ? 'telephone' : 'bureau'}.png` });
+  } finally { await browser.close(); }
+}
+export const testRenduSpeedTuneSortsGardesApp = () => verifierSortsGardesApp(false);
+export const testRenduTelephoneSpeedTuneSortsGardesApp = () => verifierSortsGardesApp(true);
 export const testRenduSpeedTuneCiblesMultiplesApp = () => verifierCiblesMultiplesApp(false);
 export const testRenduTelephoneSpeedTuneCiblesMultiplesApp = () => verifierCiblesMultiplesApp(true);
 export const testRenduSpeedTuneCibleDuJeuApp = () => verifierCibleDuJeuApp(false);

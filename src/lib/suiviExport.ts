@@ -8,6 +8,7 @@
 
 import { RTA_OTHER, RTA_UNASSIGNED, RUNE_SETS, type GearSet, type RtaState, type SiegeSlot, type SiegeState, type SiegeTeam } from '../types';
 import { gearSpeedMismatch } from './gearSync';
+import { avecPlaces } from './sortsSpeedTune';
 
 export const listeDeTextes = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string');
 const CLES_SETS = new Set(RUNE_SETS.map((s) => s.key));
@@ -171,7 +172,7 @@ export function actualiserEquipes(s: SiegeState, decks: readonly EquipeImportee[
     const ancien = avant === undefined
       ? [...libres.values()].find((x) => x.t.id === s.teams[d.rang]?.id)
       : [...libres.values()].find((x) => avant[d.rang] !== undefined && x.trio === trio(avant[d.rang]));
-    if (ancien && duJeu(ancien.t)) poser(d.rang, ancien.t.id, { ...ancien.t, slots: d.places, lead: 0, tickAlertDismissed: false });
+    if (ancien && duJeu(ancien.t)) poser(d.rang, ancien.t.id, { ...avecPlaces(ancien.t, d.places), lead: 0, tickAlertDismissed: false });
     else duRang.set(d.rang, { id: newId(), slots: d.places, lead: 0, tickAlertDismissed: false });
   }
 

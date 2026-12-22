@@ -5,7 +5,7 @@ import { saveAccount } from '../../src/lib/accountStore';
 import { runesUtiliseesVides } from '../../src/lib/importAccount';
 import { photographierMemoire, reinitialiserSticky } from '../../src/hooks/useStickyState';
 import { setPersistence, viderMiroir } from '../../src/hooks/usePersistence';
-import type { GearSet, Monster, SiegeTeam } from '../../src/types';
+import type { GearSet, Monster, SiegeState, SiegeTeam } from '../../src/types';
 import type { DetailMonstre } from '../../src/lib/monsterSkills';
 
 const gear: GearSet = { base: { hp: 10000, atk: 800, def: 700, spd: 100, cr: 15, cd: 50, res: 15, acc: 0 }, runes: [], artifacts: [] };
@@ -99,13 +99,125 @@ async function parcoursCibleDuJeu(verifier: (v: boolean, m: string) => void) {
   verifier(!!cible('Yeji and Sapsaree'), 'Gold Please! garde son « sur »');
 }
 
+// Gold Please! (S3 de Yeji and Sapsaree) vise un allié : sans cible, la carte
+// demande de vérifier le speed tuning. Désignée dans la modale, la cible reste à
+// l'équipe, et la carte tranche.
+async function parcoursSortsGardes(verifier: (v: boolean, m: string) => void, recharger: () => Promise<void>) {
+  const [kroa, mihyang, yeji] = monstres.map(m => String(m.id));
+  const garde = () => (JSON.parse(localStorage.getItem('swblacksmith-siege-offense-v1') ?? '{}') as SiegeState).teams
+    .find(t => t.slots.some(s => s.monsterId === yeji));
+  const carte = () => [...document.querySelectorAll<HTMLElement>('section')].find(s => s.textContent?.includes('Yeji and Sapsaree') && !!voir(s));
+  const demande = () => carte()?.textContent?.includes('Vérifier le speed tuning') ?? false;
+  // Au téléphone, les libellés sont courts : les boutons se trouvent par leur infobulle.
+  const parAide = (racine: Element, aide: string) => [...racine.querySelectorAll<HTMLButtonElement>('button')].find(b => visible(b) && b.title.startsWith(aide));
+  const voir = (racine: Element) => parAide(racine, 'Ouvre le speed tuning');
+  const cible = () => modale()?.querySelector<HTMLSelectElement>('[aria-label="Allié visé par le sort de Yeji and Sapsaree"]') ?? null;
+  const viser = (id: string) => geste(() => { cible()!.value = `allie:${id}`; cible()!.dispatchEvent(new Event('change', { bubbles: true })); });
+  const ouvrir = async () => {
+    await geste(() => voir(carte()!)!.click());
+    await attendre(() => !!cible());
+    await pause();
+  };
+  const fermer = () => geste(() => modale()!.querySelector<HTMLButtonElement>('[aria-label="Fermer"]')!.click());
+  const verifierSpeed = async () => {
+    await attendre(() => !!carte());
+    const b = [...document.querySelectorAll<HTMLButtonElement>('button')].find(x => visible(x) && ((x.getAttribute('aria-label') ?? '') + x.textContent).includes('Vérifier mes speed'));
+    if (!b) throw new Error('« Vérifier mes speed » absent.');
+    await geste(() => b.click());
+  };
+
+  await verifierSpeed();
+  await patienter(demande);
+  verifier(demande(), 'sans cible désignée, la carte demande de vérifier le speed tuning');
+
+  // Ouvrir n'est pas choisir : la validation à la main reste.
+  await geste(() => parAide(carte()!, 'Tu prends la responsabilité')!.click());
+  await ouvrir();
+  verifier(cible()!.value === '', 'à la première ouverture, aucune cible');
+  await fermer();
+  verifier(!modale() && garde()?.tickAlertDismissed === true && !garde()?.sortsSpeedTune, 'ouvrir et fermer sans rien changer : rien de gardé, la validation reste');
+
+  await ouvrir();
+  await viser(mihyang);
+  await patienter(() => !!bouton(modale()!, "Owl's Hoot"));
+  await geste(() => bouton(modale()!, "Owl's Hoot")!.click());
+  const breeze = [...document.querySelectorAll<HTMLButtonElement>('[role="listbox"][aria-label="Sort lancé par Kroa"] [role="option"]')].find(b => b.textContent?.includes('Breeze'))!;
+  await geste(() => breeze.click());
+  const attendu = JSON.stringify({ sort: { [kroa]: 'Breeze' }, cible: { [yeji]: mihyang } });
+  await patienter(() => JSON.stringify(garde()?.sortsSpeedTune) === attendu);
+  verifier(JSON.stringify(garde()?.sortsSpeedTune) === attendu, `le sort et la cible choisis sont gardés, eux seuls : ${JSON.stringify(garde()?.sortsSpeedTune)}`);
+  verifier(garde()?.tickAlertDismissed === false, 'et la validation à la main tombe : la carte a un nouveau verdict');
+  await fermer();
+  verifier(!demande() && !!carte()?.textContent, 'la carte ne demande plus de vérifier : elle juge avec la cible');
+  const verdict = carte()!.textContent;
+
+  const rouvert = async (quand: string) => {
+    await ouvrir();
+    await patienter(() => !!bouton(modale()!, 'Breeze'));
+    verifier(cible()!.value === `allie:${mihyang}` && !!bouton(modale()!, 'Breeze'), `${quand} : la modale rouvre avec le sort et la cible`);
+    await fermer();
+    verifier(JSON.stringify(garde()?.sortsSpeedTune) === attendu, `${quand} : rouvrir n’y change rien`);
+  };
+  await rouvert('à la réouverture');
+  await recharger();
+  await verifierSpeed();
+  await patienter(() => carte()?.textContent === verdict);
+  verifier(carte()?.textContent === verdict, 'après un rechargement de l’app, la carte rend le même verdict');
+  await rouvert('après un rechargement');
+
+  // Un réimport du compte : l'équipe a gardé ses monstres, pas sa place ni ses runes.
+  const unites = monstres.map((m, i) => ({
+    unit_id: 101 + i, unit_master_id: m.com2usId, class: 6, unit_level: 40, con: 700, atk: 700, def: 500, spd: m.stats.speed,
+    critical_rate: 15, critical_damage: 50, resist: 15, accuracy: 0, artifacts: [],
+    runes: [1, 2, 3, 4].map(place => ({ rune_id: 1000 + i * 10 + place, slot_no: place, set_id: 3, class: 6, extra: 5, upgrade_curr: 15,
+      pri_eff: place === 2 ? [8, 42] : [3, 160], prefix_eff: [0, 0], sec_eff: [[8, 20 - 3 * i, 0, 0]] })),
+  }));
+  const deck = (seq: number, leader: number, ids: number[]) => ({ deck_seq: seq, deck_type: 22, leader_unit_id: leader, unit_id_list: ids,
+    equip: ids.map(id => ({ unit_id: id, rune_id_list: unites.find(u => u.unit_id === id)!.runes.map(r => r.rune_id), artifact_id_list: [] })) });
+  const compte = { wizard_info: { wizard_id: 1, wizard_name: 'Synthétique' }, unit_list: unites, runes: [], artifacts: [], relics: [],
+    deck_list: [deck(1, 101, [101, 102]), deck(2, 102, [103, 102, 101])] };
+  const champ = [...document.querySelectorAll<HTMLInputElement>('input[type="file"]')].find(i => i.accept.includes('application/json'))!;
+  const fichiers = new DataTransfer();
+  fichiers.items.add(new File([JSON.stringify(compte)], 'compte.json', { type: 'application/json' }));
+  await geste(() => { champ.files = fichiers.files; champ.dispatchEvent(new Event('change', { bubbles: true })); });
+  const lue = () => (JSON.parse(localStorage.getItem('swblacksmith-siege-offense-v1')!) as SiegeState).teams;
+  for (let i = 0; i < 4 && lue().length < 2; i++) {
+    const oui = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button, [role="alertdialog"] button')].filter(visible)
+      .find(b => /Importer|Remplacer|Continuer/.test(b.textContent ?? ''));
+    if (oui) await geste(() => oui.click()); else await pause();
+  }
+  verifier(lue().length === 2 && lue()[1].slots[0].monsterId === mihyang, `le compte réimporté remplace les équipes : ${JSON.stringify(lue().map(t => t.slots.map(x => x.monsterId)))}`);
+  verifier(!lue()[0].sortsSpeedTune && JSON.stringify(lue()[1].sortsSpeedTune) === attendu, 'après un réimport, l’équipe qui a gardé ses monstres garde ses sorts et sa cible');
+
+  // Un tour ajouté vient avec l'ordre rangé, où vit sa ligne.
+  await ouvrir();
+  const lignes = () => [...modale()!.querySelectorAll('button')].filter(b => b.getAttribute('aria-label')?.startsWith('Retirer le 2ᵉ tour de Mihyang')).length;
+  await geste(() => parAide(modale()!, 'Mihyang joue un tour de plus')!.click());
+  await patienter(() => !!lue()[1].sortsSpeedTune?.ordre);
+  const ordre = JSON.stringify(lue()[1].sortsSpeedTune?.ordre);
+  verifier(lignes() === 1 && ordre.includes(`${mihyang}#2`), `le tour ajouté est gardé avec l’ordre : ${ordre}`);
+  await fermer();
+  // Entre-temps, l'outil sert à l'autre équipe : l'ordre rangé n'est plus celui-là.
+  const autre = [...document.querySelectorAll<HTMLElement>('section')].find(s => !!voir(s) && !s.textContent?.includes('Yeji and Sapsaree'))!;
+  await geste(() => voir(autre)!.click());
+  await pause();
+  verifier(lignes() === 0, 'une autre équipe ouverte n’a pas ce tour');
+  await fermer();
+  await ouvrir();
+  await patienter(() => lignes() === 1);
+  verifier(lignes() === 1 && JSON.stringify(lue()[1].sortsSpeedTune?.ordre) === ordre, 'rouverte, l’équipe retrouve son tour ajouté et son ordre');
+  verifier(!lue()[0].sortsSpeedTune, 'et l’autre équipe n’a rien reçu');
+}
+
 export async function scenario(
-  reset?: { monstres: Monster[]; details: DetailMonstre[]; parcours?: 'reset' | 'cibles' | 'cibleDuJeu' }
+  reset?: { monstres: Monster[]; details: DetailMonstre[]; parcours?: 'reset' | 'cibles' | 'cibleDuJeu' | 'sortsGardes' }
 ): Promise<[boolean, string][]> {
   const preuves: [boolean, string][] = [], verifier = (v: boolean, m: string) => preuves.push([v, m]);
   if (reset) {
     monstres.splice(0, monstres.length, ...reset.monstres);
-    equipe.slots = monstres.map((m, i) => ({ monsterId: String(m.id), runeSpeed: [250, 220, 150][i], tick: 0, sets: ['swift'], gear }));
+    equipe.slots = monstres.map((m, i) => ({ monsterId: String(m.id), runeSpeed: [250, 220, 150][i], tick: 0, sets: ['swift'],
+      // Sans équipement importé : incomplet, il passerait avant le speed tune sur la carte.
+      ...(reset.parcours === 'sortsGardes' ? {} : { gear }) }));
   }
   localStorage.clear(); viderMiroir(); reinitialiserSticky(''); setPersistence(true);
   localStorage.setItem('swblacksmith-siege-offense-v1', JSON.stringify({ teams: [equipe] }));
@@ -123,10 +235,20 @@ export async function scenario(
     if (detail) return new Response(JSON.stringify(detail));
     return new Response('{}', { status: 404 });
   };
-  location.hash = '#/outils/optimizer';
-  const racine = createRoot(document.getElementById('racine')!);
+  const sortsGardes = reset?.parcours === 'sortsGardes';
+  location.hash = sortsGardes ? '#/siege/offense' : '#/outils/optimizer';
+  let racine = createRoot(document.getElementById('racine')!);
   try {
     await geste(() => racine.render(<App />));
+    if (sortsGardes) {
+      await parcoursSortsGardes(verifier, async () => {
+        await geste(() => racine.unmount());
+        viderMiroir(); reinitialiserSticky('');
+        racine = createRoot(document.getElementById('racine')!);
+        await geste(() => racine.render(<App />));
+      });
+      return preuves;
+    }
     await attendre(() => [...document.querySelectorAll('button')].some(b => b.textContent?.trim() === 'Importer une équipe ou un monstre avec ses runes'));
     if (reset?.parcours === 'cibles') {
       await parcoursCibles(verifier);
