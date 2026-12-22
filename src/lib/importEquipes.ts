@@ -4,6 +4,7 @@ import { equipeApresFiltrageOptimizer, leadEffectifMembreOptimizer } from './equ
 import type { Dictionnaire } from '../i18n/fr';
 import { exclusionSelectorKey, resolveExclusionEntry, type ExclusionSelector, type ExclusionSourceData, type ValidatedBuild } from './optimizerExclusion';
 import { contenuListeValide, enregistrerMemoireMembre, type ContenuListeOptimizer, type StockageOptimizer } from './optimizerMemberStorage';
+import type { ReglageTour } from './ordreEtTick';
 import { enregistrerIdentiteMembre } from './optimizerRattachement';
 import type { SpeedTuneEquipe } from './speedTuneEquipe';
 
@@ -12,6 +13,8 @@ export interface MembreImportOptimizer {
   com2usId: number;
   libelle: string;
   criteres: CriteresPartielsOptimizer;
+  // Le rang et le tick gardés par « Mes équipes », ou dits par un deck recommandé.
+  tour?: ReglageTour;
 }
 export interface EquipeImportOptimizer {
   libelle: string;
@@ -129,7 +132,7 @@ export function importerOffenseSiegeOptimizer(teamId: string, data: ExclusionSou
 }
 
 export function importerPrepaRtaOptimizer(data: ExclusionSourceData, t: Dictionnaire): ImportOptimizer {
-  const resultat = vide(t.optimizer.importsEquipe.prepaRta, 'arene');
+  const resultat = vide(t.optimizer.importsEquipe.prepaRta, 'rta');
   for (const entry of Object.values(data.rtaEntries)) {
     ajouterMembre(resultat, { source: 'rta', monsterId: entry.monsterId }, entry.monsterId, entry.runeSpeed, data, t);
   }
@@ -214,7 +217,7 @@ export function consommerImportOptimizer(
   }
   rapport.membresImportes = acceptes.size;
   const nouveau: StockageOptimizer = { ...stockage, lists: existante ? stockage.lists : [...stockage.lists, { id: listId, name }],
-    members: [...stockage.members, ...[...acceptes.values()].map(m => ({ listId, selector: { ...m.selector } }))],
+    members: [...stockage.members, ...[...acceptes.values()].map(m => ({ listId, selector: { ...m.selector }, ...(m.tour ? { tour: structuredClone(m.tour) } : {}) }))],
     memories, identities, teams: [...stockage.teams],
     listContents: existante ? stockage.listContents : new Map([...stockage.listContents, [listId, proposition.contenu]]) };
   const idsEquipes = identifiantsOccupes(stockage, 'id');
@@ -236,6 +239,16 @@ export function consommerImportOptimizer(
         membres: structuredClone(equipe.speedTune.membres.filter((l) => garde(exclusionSelectorKey(l.selector)))) };
       nouveau.teams.push(speedTune ? { ...creation.equipe, speedTune } : creation.equipe);
       idsEquipes.add(id);
+      // Un membre déjà dans la liste entre dans l'équipe : il y prend le rang
+      // qu'elle lui donne, et son tick s'il n'en avait pas.
+      const deLEquipe = new Set(members.map(exclusionSelectorKey));
+      const tours = new Map(proposition.membres.flatMap(x => x.tour ? [[exclusionSelectorKey(x.selector), x.tour] as const] : []));
+      nouveau.members = nouveau.members.map(x => {
+        const cle = exclusionSelectorKey(x.selector), voulu = tours.get(cle);
+        if (x.listId !== listId || !voulu || acceptes.has(cle) || !deLEquipe.has(cle)) return x;
+        const tick = x.tour?.tick ?? voulu.tick;
+        return { ...x, tour: { ...(voulu.rang !== undefined ? { rang: voulu.rang } : {}), ...(tick ? { tick: { ...tick } } : {}) } };
+      });
       (rapport.equipesCreeesIds ??= []).push(id);
       (rapport.equipesCreeesIndices ??= []).push(i);
       rapport.equipesCreees++;

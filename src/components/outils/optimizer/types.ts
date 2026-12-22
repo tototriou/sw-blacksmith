@@ -13,3 +13,10 @@
  * différentes, ce sont deux builds différents.
  */
 export type EtatValidation = 'non' | 'oui' | 'artefacts';
+
+// Les vitesses de combat que les runes disponibles permettent au monstre
+// affiché, d'aucune rune de VIT aux meilleures (majorant).
+export interface VitesseAtteignable {
+  min: number;
+  max: number;
+}

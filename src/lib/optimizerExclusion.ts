@@ -23,6 +23,7 @@ import { GearSet, Monster, RtaEntry, SiegeTeam } from '../types';
 import { excludedRuneIds } from './runeBuildOptim';
 import { monsterBaseStats } from './stats';
 import type { Dictionnaire } from '../i18n/fr';
+import type { ReglageTour } from './ordreEtTick';
 
 export type ExclusionSource = 'box' | 'rta' | 'siege-defense' | 'siege-offense';
 
@@ -323,6 +324,10 @@ export interface OptimizerList {
 export interface OptimizerListMember {
   listId: string;
   selector: ExclusionSelector;
+  // Le rang dans l'ordre de l'équipe et le tick réglés sur la carte du monstre
+  // (ordreEtTick.ts). Absent : libre. Porté par le membre : il suit le point de
+  // sauvegarde, le rattachement au réimport et les imports sans rien de plus.
+  tour?: ReglageTour;
 }
 
 /* --------------------------------------------------------------------------

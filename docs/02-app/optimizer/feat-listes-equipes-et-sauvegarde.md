@@ -265,11 +265,17 @@ se vérifie à l’écriture et au réimport, pas au chargement contre des liste
 potentiellement illisibles. Le lead de RES ou Précision peut être conservé.
 Le stockage ne calcule aucun lead effectif et n’ajoute aucun contrôle d’écran.
 
+⚠️ L'ordre de `members` est la **place** des monstres : il départage deux vitesses
+égales, et la liste s'affiche dans cet ordre
+([feat-ordre-et-tick.md](feat-ordre-et-tick.md)).
+
 ## Contenu de combat des listes
 
-`ContenuListeOptimizer` admet `guilde`, `donjon`, `arene` et `autre` (« Autre » : un
-contenu sans lead de zone, où n'agissent que les leads globaux et élémentaires —
-tribunal d'ascension, tours, temple du chaos). Le contenu vit dans
+`ContenuListeOptimizer` admet `guilde`, `arene`, `rta`, `donjon`, `raid` (« Raid des
+mondes ») et `autre` (« Autre » : un contenu sans lead de zone, où n'agissent que les
+leads globaux et élémentaires — tribunal d'ascension, tours, temple du chaos). RTA et
+Raid des mondes ont les leads d'Arène et de Donjon ; seule la taille de leur tick
+diffère ([feat-ordre-et-tick.md](feat-ordre-et-tick.md)). Le contenu vit dans
 `listContents`, une `Map` indexée par identifiant de liste, dans le stockage des
 membres. Le JSON contient un tableau d’objets `{ listId, contenu }` ; chaque
 identifiant est une chaîne non vide et chaque contenu une chaîne admise.
@@ -291,7 +297,7 @@ en une seule écriture ; membres, mémoires, équipes et rejets sont conservés.
 
 Le combat effectif dérive aussi les compétences d’invocateur du contenu de
 la liste active, même sans propriétaire des critères : Guilde → « Contenu de
-guilde » ; Arène, Donjon, Autre, absence de liste ou de contenu → « Contenu normal ».
+guilde » ; Arène, RTA, Donjon, Raid des mondes, Autre, absence de liste ou de contenu → « Contenu normal ».
 `combatSelonContenuListeOptimizer` est le producteur pur commun au combat lu
 par l’écran et au mode exporté dans la recette. Les valeurs enregistrées dans
 les critères et mémoires ne sont pas réécrites par cette dérivation.
@@ -304,10 +310,10 @@ l'utilisateur le 2026-11-22** ; c'est une règle du jeu, pas une déduction :
 
 | Lead | Contenus du jeu où il agit | Contenu de liste |
 | --- | --- | --- |
-| Arène | arène, arène de serveur, arène dimensionnelle, RTA | `arene` |
+| Arène | arène, arène de serveur, arène dimensionnelle, RTA | `arene`, `rta` pour la RTA |
 | Guilde | combat d'occupation (siège), guerre de guilde, tous les modes du labyrinthe, subjugation de monstre | `guilde` |
 | — (leads globaux et élémentaires seuls) | tribunal d'ascension et tours, temple du chaos | `autre` |
-| Donjon | donjons de Cairos (géant, dragon, nécropolis, royaume spirituel, forteresse d'acier, crypte du jugement), faille des mondes (bêtes de glace, de l'orage, de marécage, enflammée, de radiance) et raid des mondes, passage des dimensions (Karzhan, Ellunia, Lumel, Khalderun, Sacreon, Inferas) et raid dimensionnel, phases 1 à 3 | `donjon` |
+| Donjon | donjons de Cairos (géant, dragon, nécropolis, royaume spirituel, forteresse d'acier, crypte du jugement), faille des mondes (bêtes de glace, de l'orage, de marécage, enflammée, de radiance) et raid des mondes, passage des dimensions (Karzhan, Ellunia, Lumel, Khalderun, Sacreon, Inferas) et raid dimensionnel, phases 1 à 3 | `donjon`, `raid` pour le raid des mondes |
 
 Un lead général agit partout, un lead d'élément sur son élément (`ACTIVITE_LEADS_OPTIMIZER`).
 ⚠️ Seul un type de deck inconnu (`autre` de `ContenuDeck`) vaut `null` : non relevé, il ne se
@@ -398,13 +404,13 @@ l’élément identique du membre. Les règles de contenu sont :
 | Contenu | General | Element | Arena | Guild | Dungeon |
 | --- | --- | --- | --- | --- | --- |
 | Guilde | actif | élément | inactif | actif | inactif |
-| Donjon | actif | élément | inactif | inactif | actif |
-| Arène | actif | élément | actif | inactif | inactif |
+| Donjon, Raid des mondes | actif | élément | inactif | inactif | actif |
+| Arène, RTA | actif | élément | actif | inactif | inactif |
 
 General agit dans les trois contenus ; Element seulement sur son élément.
-Guild agit exclusivement en Guilde, Dungeon exclusivement en Donjon et Arena
-exclusivement en Arène. Toute autre portée est inactive. La prépa RTA utilise
-le contenu Arène, avec les mêmes portées actives.
+Guild agit exclusivement en Guilde, Dungeon en Donjon et Raid des mondes, Arena
+en Arène et RTA. Toute autre portée est inactive. La prépa RTA utilise le
+contenu RTA.
 
 HP, Attack Power, Defense, Attack Speed, Critical Rate, Critical DMG,
 Resistance et Accuracy sont reconnues (`LEADER_SKILL_STATS`, `damage.ts`).
@@ -508,8 +514,8 @@ choisi ; son occupation dans une autre liste n’intervient pas. Ordres par cont
 | Contenu | Ordre des sources |
 | --- | --- |
 | Guilde | Défense, offense, Box, RTA |
-| Arène | RTA, Box, défense, offense |
-| Donjon ou contenu absent | Box, RTA, défense, offense |
+| Arène, RTA | RTA, Box, défense, offense |
+| Donjon, Raid des mondes ou contenu absent | Box, RTA, défense, offense |
 
 Dans la première source disponible, choisir l’exemplaire portant le plus de
 runes du build validé ; à égalité ou sans build, le premier. Cela départage les

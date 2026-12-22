@@ -14,7 +14,7 @@ import { consommerImportOptimizer } from '../src/lib/importEquipes';
 import type { ContenuDeck } from '../src/lib/importAccount';
 import { CONTENU_LEADS_JEU } from '../src/lib/equipesOptimizer';
 import { RANGEMENT_CONTENU_DECK } from '../src/lib/sourcesEquipesEnregistrees';
-import { CONTENU_OPTIMIZER_ONGLET, categorieDe, creerEquipe, indexerInventaire, type EquipeEnregistree, type OngletEquipes } from '../src/lib/equipesEnregistrees';
+import { contenuOptimizerDe, creerEquipe, indexerInventaire, type EquipeEnregistree, type OngletEquipes } from '../src/lib/equipesEnregistrees';
 import { creerDepuisEquipeOptimizer, disponibiliteRetourOptimizer, equipeLieeA, liensApresExportGroupe, lienApresExportOptimizer, preparerExportEquipeOptimizer, preparerExportGroupeOptimizer, preparerRetourOptimizer } from '../src/lib/importEquipesEnregistrees';
 import { sourcesImportEquipes } from '../src/lib/sourcesEquipesEnregistrees';
 import { fr } from '../src/i18n/fr';
@@ -52,12 +52,12 @@ function testEquipesOptimizerExport() {
   const rangee = (o: OngletEquipes) => ({ ...equipe(), onglet: o });
   egal((['rta', 'cairos/geant', 'arene/defense', 'labyrinthe/boss', 'subjugation/eau', 'passage-dimensions/raid', 'faille/raid', 'temple-chaos/feu', 'toa'] as const)
     .map((o) => preparerExportEquipeOptimizer(rangee(o), sources(), inventaire(), fr).proposition.contenu),
-    ['arene', 'donjon', 'arene', 'guilde', 'guilde', 'donjon', 'donjon', 'autre', 'autre'], 'le lead de l’onglet, quelle que soit sa catégorie');
+    ['rta', 'donjon', 'arene', 'guilde', 'guilde', 'donjon', 'raid', 'autre', 'autre'], 'le contenu de l’onglet, quelle que soit sa catégorie');
   // La règle du jeu et le rangement des decks s'accordent : un deck importé
   // part avec le lead de son contenu.
   const desaccords = (Object.keys(CONTENU_LEADS_JEU) as ContenuDeck[]).filter((c) => {
     const r = RANGEMENT_CONTENU_DECK[c];
-    return r !== null && CONTENU_OPTIMIZER_ONGLET[categorieDe(r)] !== CONTENU_LEADS_JEU[c];
+    return r !== null && contenuOptimizerDe(r) !== CONTENU_LEADS_JEU[c];
   });
   egal(desaccords, [], 'chaque contenu du jeu est rangé dans un onglet qui applique son lead');
   egal(Object.entries(CONTENU_LEADS_JEU).filter(([, v]) => v === null).map(([k]) => k), ['autre'], 'non relevé : le seul type de deck inconnu');
@@ -213,7 +213,7 @@ function testEquipesOptimizerExportPrepa() {
     monstres: [monstreEx('a', 1001, 11), monstreEx('b', 1002, null, null), monstreEx('c', 1003, null, null)] };
   const prep = preparerExportEquipeOptimizer(prepa, sources(), inventaire(), fr);
   egal([prep.proposition.nomListe, prep.proposition.contenu, prep.proposition.equipes.length, prep.proposition.membres.length],
-    ['Prépa saison', 'arene', 0, 3], 'une liste au nom de la prépa, au lead d’arène, ses membres sans équipe');
+    ['Prépa saison', 'rta', 0, 3], 'une liste au nom de la prépa, au contenu RTA, ses membres sans équipe');
   const r = consommerImportOptimizer(vide(), null, prep.proposition, sources(), 'liste', fr);
   egal([r.rapport.listeCreee?.name, r.rapport.membresImportes, lienApresExportOptimizer(prep, r.rapport)], ['Prépa saison', 3, null],
     'la liste est créée, la prépa n’y est liée à rien');
@@ -229,7 +229,7 @@ function testEquipesOptimizerExportGroupe() {
   const data = sources();
   const prep = preparerExportGroupeOptimizer('Raid', [a, b, c], data, inventaire(), fr);
   const p = prep.proposition;
-  egal([p.nomListe, p.contenu, p.equipes.map((e) => e.libelle)], ['Raid', 'donjon', ['Équipe A', 'Équipe B', 'Équipe C']],
+  egal([p.nomListe, p.contenu, p.equipes.map((e) => e.libelle)], ['Raid', 'raid', ['Équipe A', 'Équipe B', 'Équipe C']],
     'une liste au nom du groupe, au lead de son onglet, avec chacune de ses équipes');
   egal(p.ignores.map((i) => i.raison), [fr.equipes.export.memeExemplaireGroupe, fr.optimizer.importsEquipe.monstreInconnu],
     'l’exemplaire déjà pris par une autre équipe du groupe est écarté');

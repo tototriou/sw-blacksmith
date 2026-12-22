@@ -12,6 +12,7 @@ import OptimizerImportButton, { AUCUN_IMPORT_OPTIMIZER } from '../../OptimizerIm
 import { listesInertes, optimizerInerte } from './inertes';
 import type { ContexteGabarits, Gabarit } from './types';
 import { exclusionSelectorKey, type OptimizerListMember } from '../../../../lib/optimizerExclusion';
+import { useOrdreEtTick } from '../../../../hooks/useOrdreEtTick';
 import { leadEffectifMembreOptimizer } from '../../../../lib/equipesOptimizer';
 import { artifactConditionFloor, relicConditionFloor } from '../../../../lib/artifactConditionFloor';
 import { type DamageSetup } from '../../../../lib/damage';
@@ -24,6 +25,7 @@ import type { Monster } from '../../../../types';
 // onglets. Chaque état part de l'état réel (`ContexteGabarits`) ; ses gestes
 // agissent sur un état local, jamais sur l'Optimizer.
 
+const AUCUN_SET: readonly string[] = [];
 const LISTE_GABARIT = { id: 'gabarit', name: 'Défense G3' };
 // Monstres non possédés ajoutés à la liste remplie, pour dépasser les ≈ 4 lignes
 // visibles avec le compte d'exemple (3 monstres) : pris dans le bestiaire.
@@ -45,11 +47,12 @@ function membresRemplis(ctx: ContexteGabarits): OptimizerListMember[] {
   return [...box, ...autres].slice(0, 7);
 }
 
-function ListeGabarit({ ctx, mode }: { ctx: ContexteGabarits; mode: 'vide' | 'remplie' | 'reelle' }) {
+function ListeGabarit({ ctx, mode }: { ctx: ContexteGabarits; mode: 'vide' | 'remplie' | 'ordre' | 'reelle' }) {
   const lists = useMemo(() => {
     if (mode === 'reelle') return listesInertes(ctx.lists);
     if (mode === 'vide') return listesInertes(ctx.lists, { lists: [LISTE_GABARIT], activeListId: LISTE_GABARIT.id, members: [], teams: [], validated: [], rapportStockage: [] });
-    const members = membresRemplis(ctx);
+    // « ordre » : le premier vise un tick plus lent que le deuxième, qui joue après lui.
+    const members = membresRemplis(ctx).map((m, i) => (mode === 'ordre' && i < 3 ? { ...m, tour: { rang: i + 1, ...(i < 2 ? { tick: { n: 6 - i, contenu: 'siege' as const } } : {}) } } : m));
     const equipe: EquipeOptimizer = {
       id: 'gabarit-equipe', listId: LISTE_GABARIT.id, members: members.slice(0, 3).map((m) => m.selector),
       leader: members[0]?.selector, lead: { stat: 'Attack Speed', amount: 24, area: 'General', element: null },
@@ -57,6 +60,9 @@ function ListeGabarit({ ctx, mode }: { ctx: ContexteGabarits; mode: 'vide' | 're
     return listesInertes(ctx.lists, { lists: [LISTE_GABARIT], activeListId: LISTE_GABARIT.id, members, teams: [equipe], validated: [], rapportStockage: [] });
   }, [ctx, mode]);
   const optimizer = useMemo(() => optimizerInerte(ctx.optimizer), [ctx.optimizer]);
+  const runeById = useMemo(() => new Map(ctx.runes.map((r) => [r.id, r])), [ctx.runes]);
+  const artifactById = useMemo(() => new Map(ctx.artifacts.map((a) => [a.id, a])), [ctx.artifacts]);
+  const ordreEtTick = useOrdreEtTick({ lists, data: ctx.exclusionData, runeById, artifactById, cleAffichee: null, damageSetup: ctx.optimizer.damageSetup, comboSets: AUCUN_SET });
   const activeList = lists.lists.find((l) => l.id === lists.activeListId) ?? null;
   const activeMembers = lists.activeListId ? lists.members.filter((m) => m.listId === lists.activeListId) : [];
   const equipes = lists.teams.filter((e) => e.listId === lists.activeListId);
@@ -67,8 +73,6 @@ function ListeGabarit({ ctx, mode }: { ctx: ContexteGabarits; mode: 'vide' | 're
   ];
   const compte: Record<string, number> = {};
   for (const m of lists.members) compte[m.listId] = (compte[m.listId] ?? 0) + 1;
-  const runeById = new Map(ctx.runes.map((r) => [r.id, r]));
-  const artifactById = new Map(ctx.artifacts.map((a) => [a.id, a]));
   const rien = () => {};
   return (
     <ListeDeTravailBureau
@@ -80,7 +84,7 @@ function ListeGabarit({ ctx, mode }: { ctx: ContexteGabarits; mode: 'vide' | 're
         setEquipeOuverte: rien, rapportZoneC: mode === 'reelle' ? [...ctx.lists.rapportStockage, ...ctx.optimizer.rapportCriteres] : [],
         runeById, artifactById, choisirMembreDeLaListe: rien, membreChoisi: null,
         setReleaseConfirm: rien, setReleaseArtifactsConfirm: rien, setRemoveMemberConfirm: rien, rappelAuras: false,
-        listHasValidated: activeList != null && lists.validated.some((v) => v.listId === activeList.id), setReleaseAllConfirm: rien,
+        listHasValidated: activeList != null && lists.validated.some((v) => v.listId === activeList.id), setReleaseAllConfirm: rien, ordreEtTick,
       }}
     />
   );
@@ -156,6 +160,7 @@ export const GABARITS_ESSENTIELS: Gabarit[] = [
     etats: [
       { id: 'vide', nom: 'Liste vide, aucun monstre', rendu: (ctx) => <ListeGabarit ctx={ctx} mode="vide" /> },
       { id: 'remplie', nom: 'Liste remplie (7 membres, une équipe)', rendu: (ctx) => <ListeGabarit ctx={ctx} mode="remplie" /> },
+      { id: 'ordre', nom: 'Ordre de tour et ticks, deux réglages contradictoires', rendu: (ctx) => <ListeGabarit ctx={ctx} mode="ordre" /> },
       { id: 'reelle', nom: 'Listes réelles du navigateur', rendu: (ctx) => <ListeGabarit ctx={ctx} mode="reelle" /> },
     ],
   },

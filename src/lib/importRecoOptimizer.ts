@@ -1,10 +1,14 @@
-import { ARTIFACT_KINDS, RECO_STATS, type RecoDeck, type RecoSlot } from '../types';
+import { ARTIFACT_KINDS, RECO_STATS, type Monster, type RecoDeck, type RecoSlot } from '../types';
 import type { CriteresPartielsOptimizer } from './criteresOptimizer';
 import { retrouverDeckCompositionOptimizer, selecteurRepliCompositionOptimizer } from './deckCompositionOptimizer';
 import { artifactSubKinds, artifactSubName, isArtifactSub, SET_BONUS, setsCost, MAX_SET_PIECES } from './effects';
 import type { Dictionnaire } from '../i18n/fr';
 import type { ImportOptimizer } from './importEquipes';
 import { idCanoniqueCollab } from './monsterForms';
+import type { ReglageTour } from './ordreEtTick';
+import { tickAtteint, tourValide, toutSwift } from './recoOrdre';
+import { siegeLeadFor, speedLeadOf, type LeadInfo } from './speed';
+import { tickDeVitesse } from './speedTune';
 import { exclusionSelectorKey, resolveExclusionEntry, type ExclusionSelector, type ExclusionSourceData } from './optimizerExclusion';
 
 // Le monstre d'un `com2usId`, par un index construit UNE fois par jeu de
@@ -73,6 +77,16 @@ function criteresDuSlot(slot: RecoSlot, libelle: string, messages: string[], t: 
   return criteres;
 }
 
+// L'ordre de tour et le tick du deck, posés sur le membre. ⚠️ Le tick est celui
+// dont le raccourci est allumé sur la recommandation (`tickAtteint`) : la VIT
+// recommandée reste importée, et relève le minimum quand elle le dépasse.
+function tourDuSlot(slot: RecoSlot, monstre: Monster, lead: LeadInfo | null): { tour?: ReglageTour } {
+  const vitesse = toutSwift(slot) ? null : tickAtteint(monstre.stats.speed, siegeLeadFor(lead, monstre.element), slot.stats.spd);
+  const rang = tourValide(slot.tour);
+  if (rang === undefined && vitesse === null) return {};
+  return { tour: { ...(rang !== undefined ? { rang } : {}), ...(vitesse !== null ? { tick: { n: tickDeVitesse(vitesse), contenu: 'siege' } } : {}) } };
+}
+
 export function importerRecoOptimizer(deck: RecoDeck, data: ExclusionSourceData, t: Dictionnaire): ImportOptimizer {
   const m = t.optimizer.importsEquipe.reco;
   const nom = deck.name.trim() || m.deckRecommande;
@@ -82,6 +96,7 @@ export function importerRecoOptimizer(deck: RecoDeck, data: ExclusionSourceData,
   const slotsUtilises = new Set<number>();
   const selecteursPris = new Set<string>();
   let leader: ExclusionSelector | undefined;
+  const leadVitesse = speedLeadOf(monstreDuCom2us(data, deck.slots[0]?.com2usId));
   deck.slots.forEach((slot, index) => {
     if (slot.com2usId === null) return;
     const monstre = monstreDuCom2us(data, slot.com2usId);
@@ -133,7 +148,7 @@ export function importerRecoOptimizer(deck: RecoDeck, data: ExclusionSourceData,
     }
     // L'identité du membre est celle du monstre résolu : Werner, même pour le Gojo du deck.
     resultat.membres.push({ selector: { ...selector }, com2usId: resolu.monster.com2usId, libelle,
-      criteres: criteresDuSlot(slot, libelle, resultat.messages, t) });
+      criteres: criteresDuSlot(slot, libelle, resultat.messages, t), ...tourDuSlot(slot, monstre, leadVitesse) });
     if (index === 0) leader = { ...selector };
   });
   const monstreLeader = monstreDuCom2us(data, deck.slots[0]?.com2usId);

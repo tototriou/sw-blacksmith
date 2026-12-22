@@ -19,6 +19,10 @@ export const RELEASES_EN: Release[] = [
       { kind: 'feat', scope: 'Siege', text: 'The skills and targets picked in “See the speed tune” stay with the team, even after a re-import, and “Check my speeds” uses them.' },
       { kind: 'fix', scope: 'Siege', text: '“Check my speeds” no longer stays on its loading message when the app opens on your teams.' },
       { kind: 'feat', scope: 'Optimizer', text: 'Effective HP counts the HP or DEF leader skill and the summoner skills, like Real damage.' },
+      { kind: 'feat', scope: 'Optimizer', text: 'On a monster’s card, choose its rank in the turn order and its tick: the search only offers builds that keep them.' },
+      { kind: 'feat', scope: 'Optimizer', text: 'A build that breaks the order, the tick or the speed tune is flagged before you validate it, and the monster’s card says by how much.' },
+      { kind: 'feat', scope: 'Optimizer', text: 'Lists have two more contents, RTA and Rift Raid, with their own ticks.' },
+      { kind: 'feat', scope: 'Siege', text: 'A recommended deck arrives in the Optimizer with its turn order and its fast or slow tick.' },
     ],
   },
   {

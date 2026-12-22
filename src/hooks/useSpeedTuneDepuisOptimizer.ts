@@ -9,6 +9,7 @@ import { baseCompleteCriteres, type CriteresOptimizer } from '../lib/criteresOpt
 import { exclusionSelectorKey, findValidatedBuild, resolveExclusionEntry, type ExclusionSelector, type ExclusionSourceData, type ValidatedBuild } from '../lib/optimizerExclusion';
 import type { PlanSpeedTune } from '../lib/planSpeedTune';
 import { appliquerPlanALEquipe, criteresAvecRepli, ouvertureDeLEquipe, type OuvertureOptimizer } from '../lib/speedTuneDepuisPlan';
+import { membresEnPlace } from '../lib/toursOptimizer';
 import { entreesDuGear, gearDuBuildValide } from '../lib/speedTuneMembre';
 import { reinitialiserSticky } from './useStickyState';
 import { ESPACE_SPEED_TUNE_OPTIMIZER } from './useSpeedTune';
@@ -65,7 +66,9 @@ export function useSpeedTuneDepuisOptimizer(e: {
     if (!equipe) return;
     const monstreDe = (s: ExclusionSelector) => resolveExclusionEntry(s, data)?.monster.id ?? null;
     const { st, replis } = appliquerPlanALEquipe(equipe.speedTune, plan, equipe.members, monstreDe, monstres);
-    setTeams(teams.map((t) => (t.id === equipe.id ? { ...t, speedTune: st } : t)));
+    // La place des monstres réglée dans l'outil devient celle de l'équipe : elle
+    // départage deux vitesses égales, et reste si le plan se perd.
+    setTeams(teams.map((t) => (t.id === equipe.id ? { ...t, speedTune: st, members: [...membresEnPlace({ members: t.members, speedTune: st })] } : t)));
     // Un membre attaché qui perd son lien reçoit son repli, comme par « Détacher » :
     // dans l'écran s'il est affiché, sinon dans sa mémoire.
     for (const r of replis) {

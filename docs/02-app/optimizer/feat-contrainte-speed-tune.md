@@ -8,7 +8,8 @@ Voir aussi : [../speed-tuning/feat-export-optimizer.md](../speed-tuning/feat-exp
 [../speed-tuning/feat-ordre-des-sorts.md](../speed-tuning/feat-ordre-des-sorts.md),
 [feat-import-equipes.md](feat-import-equipes.md),
 [feat-speed-tune-depuis-optimizer.md](feat-speed-tune-depuis-optimizer.md) (régler ou corriger le plan sans repasser par une liste),
-[ecran/sous-proprietes-verrouillees.md](ecran/sous-proprietes-verrouillees.md).
+[ecran/sous-proprietes-verrouillees.md](ecran/sous-proprietes-verrouillees.md),
+[feat-ordre-et-tick.md](feat-ordre-et-tick.md) (un tick fixé resserre la zone ; l'ordre par les seules vitesses, sans plan).
 
 Fichiers : `src/lib/planSpeedTune.ts` (le plan, son plateau, sa zone et son
 verdict, calcul pur), `src/lib/contrainteSpeedTune.ts` (la contrainte d'un

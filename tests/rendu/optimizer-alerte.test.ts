@@ -36,7 +36,7 @@ export async function testRenduOptimizerAlerteDefilement() {
     await icone.focus();
     await panneau.waitFor({ state: 'visible' });
     await finirAnimations(page);
-    const liste = icone.locator('xpath=../../../..');
+    const liste = icone.locator('xpath=ancestor::*[@data-liste-membres]');
     const avant = await liste.evaluate(e => e.scrollTop);
     const rect = (await liste.boundingBox())!;
     await page.mouse.move(rect.x + 5, rect.y + 5);
@@ -122,7 +122,7 @@ export async function testRenduTelephoneOptimizerAlerteFermetures() {
       ok(JSON.stringify(await icone.boundingBox()) === JSON.stringify(avant), `${fermeture} : ouvrir ne déplace pas l’icône`);
       if (fermeture === 'croix') {
         const position = await panneau.boundingBox();
-        const fondDefile = await icone.locator('xpath=../../../..').evaluate(e => {
+        const fondDefile = await icone.locator('xpath=ancestor::*[@data-liste-membres]').evaluate(e => {
           const avant = e.scrollTop;
           e.scrollTop += avant > 0 ? -40 : 40;
           return e.scrollTop !== avant;

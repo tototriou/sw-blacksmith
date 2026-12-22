@@ -198,7 +198,13 @@ import { useSpeedTuneDepuisOptimizer } from '../../hooks/useSpeedTuneDepuisOptim
 import SpeedTuneModale from './SpeedTuneModale';
 import SpeedTuneEncart from './optimizer/SpeedTuneEncart';
 import { CODE_206, conflitVitesseMax, empreinteSpeedTune, enveloppeZone, exigenceSousSpeedTune } from '../../lib/contrainteSpeedTune';
-import { entreesDuGear, validationTient } from '../../lib/speedTuneMembre';
+import { bornesDuMembre, entreesDuGear, etatsSwiftDuCombo, gearDuBuildValide, validationTient } from '../../lib/speedTuneMembre';
+import { exigenceDuTour } from '../../lib/exigenceTour';
+import { problemesAjoutes, type Plage } from '../../lib/ordreEtTick';
+import { combatDuGear, membresEnPlace, ticksDesLignes, tourDe } from '../../lib/toursOptimizer';
+import { useOrdreEtTick } from '../../hooks/useOrdreEtTick';
+import VitesseEncart from './optimizer/VitesseEncart';
+import { textesTour } from './optimizer/textesTour';
 import { nomElement } from '../../i18n/jeu';
 import { phraseDegats } from '../../i18n/phrasesDegats';
 
@@ -379,6 +385,7 @@ function memesIds(a: number[], b: number[]): boolean {
 // minimums de stats donnés. Voir docs/02-app/optimizer/.
 const AUCUNE_RECOMMANDATION: Reco[] = [];
 const AUCUNE_CARTE: CarteClassement[] = [];
+const SANS_TICKS: ReadonlyMap<string, Plage> = new Map();
 
 export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATION, box, runes, artifacts, relics, relicUsageById, optimizer, onImporterEquipe, importCommun, allMonsters, rtaEntries, siegeDefenseTeams, siegeOffenseTeams, lists, accountName, menuOuvert, onFermerMenu, onOuvrirMenu, onMonstreHorsVue, onEnregistrerEquipe }: Props) {
   const textes = useTraduction();
@@ -1271,7 +1278,15 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
     });
     setLignesVerrouillees((prev) => [...prev.filter((l) => l.code !== CODE_206), ...(verrou206 ? [{ code: CODE_206, min: verrou206 }] : [])]);
   }, [setMinStats, setLignesVerrouillees]);
+  // L'ordre de tour et les ticks de la liste active (feat-ordre-et-tick.md).
+  const ordreEtTick = useOrdreEtTick({ lists, data: exclusionData, runeById, artifactById, cleAffichee: ownSelectorKey, damageSetup, comboSets });
+  const tourAffiche = useMemo(() => tourDe(ordreEtTick.tours, ownSelectorKey), [ordreEtTick.tours, ownSelectorKey]);
+  const ticksDuPlan = useMemo(
+    () => (tourAffiche?.groupe.sousPlan && ordreEtTick.tours ? ticksDesLignes(tourAffiche.groupe, ordreEtTick.tours.contenu) : SANS_TICKS),
+    [tourAffiche, ordreEtTick.tours]
+  );
   const speedTuneMembre = useSpeedTuneMembre({
+    ticks: ticksDuPlan,
     teams: lists.teams, validated: lists.validated, activeListId: lists.activeListId, selector: sourceSelector,
     data: exclusionData, runeById, artifactById, artifacts, allMonsters, pool, comboSets,
     setTeams: lists.setTeams, poserRepli: poserRepliSpeedTune,
@@ -1715,7 +1730,7 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
   // Ce que le moteur reçoit réellement — partagé entre la recherche et
   // l'estimation affichée avant de lancer quoi que ce soit (voir plus bas) :
   // les deux doivent voir EXACTEMENT la même exigence.
-  const requirement = useMemo<BuildRequirement>(() => {
+  const requirementSaisi = useMemo<BuildRequirement>(() => {
     const mainStatsReq: NonNullable<BuildRequirement['mainStats']> = {};
     for (const slot of CONFIGURABLE_SLOTS) {
       const codes = mainStatsBySlot[slot];
@@ -1723,6 +1738,25 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
     }
     return { sets: comboSets, minStats, maxStats, mainStats: mainStatsReq, lockedRunes };
   }, [comboSets, minStats, maxStats, mainStatsBySlot, lockedRunes]);
+  // ⚠️ **L'ordre de tour et le tick entrent ICI, avant tout le reste** : la
+  // recherche, l'estimation, les diagnostics et la recette exportée voient la
+  // même VIT. Attaché à un speed tune, le membre garde sa saisie : son tick
+  // resserre la zone du plan.
+  const exigenceTour = useMemo(
+    () => exigenceDuTour(speedTuneAttache ? null : tourAffiche?.membre ?? null, requirementSaisi, etatsSwiftDuCombo(comboSets)),
+    [speedTuneAttache, tourAffiche, requirementSaisi, comboSets]
+  );
+  const requirement = exigenceTour.etat === 'prete' ? exigenceTour.requirement : requirementSaisi;
+  const conflitTour = exigenceTour.etat === 'prete' ? exigenceTour.conflit : null;
+  const vitesseAtteignable = useMemo(() => {
+    const m = tourAffiche?.membre;
+    if (!m?.decalage) return null;
+    const { ficheMax } = bornesDuMembre(m.base, pool, m.etatsSwift, 0);
+    return { min: m.base + m.decalage.sansSwift, max: Math.max(...etatsSwiftDuCombo(comboSets).map((s) => (s ? ficheMax.swift + m.decalage!.swift : ficheMax.sansSwift + m.decalage!.sansSwift))) };
+  }, [tourAffiche, pool, comboSets]);
+  // Kit en chargement, aucune vitesse possible ou champ hors plage : la
+  // recherche ne part pas, l'encart ou le champ dit pourquoi.
+  const tourBloque = exigenceTour.etat === 'kits' || exigenceTour.etat === 'vide' || conflitTour !== null;
   // « Interdire les broken sets » entre ici, au même étage que les auras :
   // l'estimation, les diagnostics et la recherche voient la même exigence.
   const requirementSansSpeedTune = useMemo(
@@ -1847,10 +1881,10 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
       return;
     }
     setSetPickerInvalid(false);
-    if (speedTuneBloque) {
+    if (speedTuneBloque || tourBloque) {
       // Le message est déjà sous les conditions : on y amène, au doigt comme
       // au bureau (onglet « Critères »).
-      if (conflitVitesse) {
+      if (conflitVitesse || conflitTour || exigenceTour.etat === 'vide') {
         if (sousLg) conditionsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         else setGuideCriteres((n) => (n ?? 0) + 1);
       }
@@ -1925,7 +1959,7 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
   // script Node (voir scripts/lib/) ou, plus tard, par les recommandations
   // de decks. Voir src/lib/optimizerRecipe.ts.
   function exportRecipe() {
-    if (!selected || selected.monster.com2usId == null || speedTuneBloque) return;
+    if (!selected || selected.monster.com2usId == null || speedTuneBloque || tourBloque) return;
     const recipe = buildOptimizerRecipe({
       monsterCom2usId: selected.monster.com2usId,
       monsterName: selected.monster.name,
@@ -2511,8 +2545,10 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
   const activeList = lists.lists.find((l) => l.id === lists.activeListId) ?? null;
   const activeMembers = lists.activeListId ? lists.members.filter((m) => m.listId === lists.activeListId) : [];
   const equipesActives = lists.teams.filter(e => e.listId === lists.activeListId);
+  // ⚠️ Une équipe se lit dans l'ordre de PLACEMENT : c'est lui qui départage
+  // deux vitesses égales (feat-ordre-et-tick.md).
   const groupesMembres = [
-    ...equipesActives.map(equipe => ({ equipe, members: activeMembers.filter(m => equipe.members.some(s => exclusionSelectorKey(s) === exclusionSelectorKey(m.selector))) })),
+    ...equipesActives.map(equipe => ({ equipe, members: membresEnPlace(equipe).flatMap(s => activeMembers.filter(m => exclusionSelectorKey(s) === exclusionSelectorKey(m.selector))) })),
     { equipe: null, members: activeMembers.filter(m => !equipesActives.some(e => e.members.some(s => exclusionSelectorKey(s) === exclusionSelectorKey(m.selector)))) },
   ];
   const listHasValidated = activeList != null && lists.validated.some((v) => v.listId === activeList.id);
@@ -2674,26 +2710,39 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
    */
   // ⚠️ **Valider juge le speed tune sans passer par la zone** : le contexte
   // tenu avec les entrées réelles du build et les valeurs actuelles des autres
-  // lignes. Cassé, une confirmation l'annonce, son défaut est d'annuler.
-  const [confirmSpeedTune, setConfirmSpeedTune] = useState<(() => void) | null>(null);
+  // lignes. L'ordre de tour et le tick se jugent de même, sur la vitesse réelle
+  // du build. Un réglage cassé, une confirmation les nomme tous, son défaut est
+  // d'annuler. ⚠️ TOUT geste qui valide un build y passe : la fiche, les cartes
+  // de résultat (une recherche a pu précéder le réglage), les artéfacts.
+  const [confirmReglages, setConfirmReglages] = useState<{ valider: () => void; raisons: string[] } | null>(null);
   const casseLeSpeedTune = (gear: GearSet) => {
     const m = speedTuneMembre;
     return !!m?.lien.attache && !!m.plan && !!m.donnees
       && !validationTient(m.plan, m.donnees, m.monstres, m.lignes, m.lien.uid, entreesDuGear(gear));
   };
-  const avecControleSpeedTune = (gear: GearSet, valider: () => void) => {
-    if (casseLeSpeedTune(gear)) setConfirmSpeedTune(() => valider);
+  const reglagesCasses = (gear: GearSet): string[] => {
+    const raisons = casseLeSpeedTune(gear) ? [textes.optimizer.tour.validation.speedTune] : [];
+    const { tours } = ordreEtTick;
+    if (!tours || !tourAffiche) return raisons;
+    const { membre, groupe } = tourAffiche, entrees = entreesDuGear(gear);
+    const combat = combatDuGear(membre, entrees);
+    if (combat === null) return raisons;
+    // Les phrases parlent du build qu'on s'apprête à valider, pas du précédent.
+    const apres = { ...groupe, membres: groupe.membres.map((m) => (m === membre ? { ...m, combat, entrees, etatsSwift: [entrees.swift] } : m)) };
+    const d = textesTour(textes, langue, apres, tours.contenu);
+    return [...raisons, ...problemesAjoutes(groupe.regles, membre.cle, combat, tours.contenu).map(d.phrase)];
+  };
+  const avecControleReglages = (gear: GearSet, valider: () => void) => {
+    const raisons = reglagesCasses(gear);
+    if (raisons.length) setConfirmReglages({ valider, raisons });
     else valider();
   };
 
   function handleValidateArtefacts() {
     if (!sourceSelector || !lists.activeListId || !modeArtefactsSeuls) return;
     const paire = modeArtefactsSeuls.paire;
-    if (selected && casseLeSpeedTune({ ...selected.gear, artifacts: paire })) {
-      setConfirmSpeedTune(() => validerArtefacts);
-      return;
-    }
-    validerArtefacts();
+    if (selected) avecControleReglages({ ...selected.gear, artifacts: paire }, validerArtefacts);
+    else validerArtefacts();
   }
   function validerArtefacts() {
     if (!sourceSelector || !lists.activeListId || !modeArtefactsSeuls) return;
@@ -2712,7 +2761,7 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
       return;
     }
     const listId = lists.activeListId, selector = sourceSelector;
-    avecControleSpeedTune(selectionAffichee!.gear, () => {
+    avecControleReglages(selectionAffichee!.gear, () => {
       lists.validateBuild(listId, selector, displayedRuneIds, displayedArtifactIds, selectionAffichee!.gear.relic?.id, selected!.monster.com2usId!);
       optimizer.capturerMembre(listId, selector);
       setShowRealGear(false);
@@ -2837,6 +2886,18 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
           return !!photo && empreinteSpeedTune(photo) !== empreinteSpeedTune(contrainteSpeedTune);
         })()} />
     : null;
+  // Les vitesses que les runes disponibles permettent : un réglage hors
+  // d'atteinte se dit avant de lancer une recherche sans résultat.
+  const encartVitesse = tourAffiche && ordreEtTick.tours
+    ? <VitesseEncart m={tourAffiche.membre} groupe={tourAffiche.groupe} contenu={ordreEtTick.tours.contenu} exigence={exigenceTour} atteignable={vitesseAtteignable}
+        speedTuneAttache={speedTuneAttache} onRetirerMinimum={() => setMinStats((prev) => { const { spd: _spd, ...reste } = prev; return reste; })} />
+    : null;
+  // Ce qui tient la VIT minimum, dit à la place du champ.
+  const tourDesConditions = {
+    libelle: tourAffiche && tourAffiche.membre.plages.commune.min !== null
+      ? tourAffiche.membre.tick !== null ? textes.optimizer.tour.tick(tourAffiche.membre.tick) : textes.optimizer.tour.conditions.ordre : null,
+    conflit: conflitTour,
+  };
   const verrousPossedes = speedTuneAttache ? [CODE_206] : undefined;
   const conditions = (
     <div ref={conditionsRef}>
@@ -2849,7 +2910,8 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
       maxStats={maxStats}
       setMinStats={setMinStats}
       setMaxStats={setMaxStats}
-      speedTune={encartDuMembre(true)}
+      speedTune={<>{encartVitesse}{encartDuMembre(true)}</>}
+      tour={tourDesConditions}
       vitessePossedee={speedTuneAttache}
       conflitVitesse={conflitVitesse}
       sortsPrecision={sortsPrecision}
@@ -2911,6 +2973,7 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
     setReleaseAllConfirm,
     onSpeedTune: activeList && lists.listContents.get(activeList.id) === 'guilde' ? speedTuneOutil.ouvrir : undefined,
     onEnregistrerEquipe,
+    ordreEtTick,
   };
   const zoneCContent = <MonstresDeLaListe {...proprietesListe} />;
 
@@ -3126,15 +3189,21 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
               // ⚠️ La paire et la relique DE CE CANDIDAT, pas celles du
               // monstre affiché : ce sont elles que la carte montre et
               // qui ont servi à calculer ses stats.
-              lists.validateBuild(
-                lists.activeListId!,
-                sourceSelector,
-                c.runeIds,
-                artefactsDeLaCarte.map((a) => a.id),
-                reliqueDeLaCarte,
-                selected!.monster.com2usId!
-              );
-              optimizer.capturerMembre(lists.activeListId!, sourceSelector);
+              const listId = lists.activeListId!;
+              const valider = () => {
+                lists.validateBuild(
+                  listId,
+                  sourceSelector,
+                  c.runeIds,
+                  artefactsDeLaCarte.map((a) => a.id),
+                  reliqueDeLaCarte,
+                  selected!.monster.com2usId!
+                );
+                optimizer.capturerMembre(listId, sourceSelector);
+              };
+              const gear = gearDuBuildValide(selected!.gear.base, c.runeIds, artefactsDeLaCarte.map((a) => a.id), runeById, artifactById);
+              if (gear) avecControleReglages(gear, valider);
+              else valider();
             }
           : undefined,
       // ⚠️ La paire QUE CETTE CARTE MONTRE — celle de la file si
@@ -3461,13 +3530,16 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
   );
   const fenetresListes = (
     <>
-      {confirmSpeedTune && (
+      {confirmReglages && (
         <ConfirmDialog
-          titre={textes.optimizer.speedTune.validationCasseTitre}
-          message={textes.optimizer.speedTune.validationCasse}
+          titre={textes.optimizer.tour.validation.titre}
+          message={<>
+            <p>{textes.optimizer.tour.validation.intro}</p>
+            <ul className="mt-1.5 list-disc space-y-1 pl-4">{confirmReglages.raisons.map((r) => <li key={r}>{r}</li>)}</ul>
+          </>}
           libelleAction={textes.optimizer.speedTune.validerQuandMeme}
-          onConfirm={() => { confirmSpeedTune(); setConfirmSpeedTune(null); }}
-          onCancel={() => setConfirmSpeedTune(null)}
+          onConfirm={() => { confirmReglages.valider(); setConfirmReglages(null); }}
+          onCancel={() => setConfirmReglages(null)}
         />
       )}
       {/* « Libérer tous les builds épinglés » : la confirmation des
@@ -3562,7 +3634,8 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
             maxStats={maxStats}
             setMinStats={setMinStats}
             setMaxStats={setMaxStats}
-            speedTune={encartDuMembre(false)}
+            speedTune={<>{encartVitesse}{encartDuMembre(false)}</>}
+            tour={tourDesConditions}
             vitessePossedee={speedTuneAttache}
             conflitVitesse={conflitVitesse}
             sortsPrecision={sortsPrecision}

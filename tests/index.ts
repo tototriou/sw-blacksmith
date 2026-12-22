@@ -25,6 +25,7 @@ import { testSpeedTuneDeuxBoostsAtb, testSpeedTuneDeuxBoostsAtbEcran } from './s
 import { verificationsImportEquipes } from './import-equipes.test';
 import { verificationsEquipesEnregistrees } from './equipes-enregistrees.test';
 import { verificationsEquipesStockage } from './equipes-stockage.test';
+import { verificationsOrdreEtTick } from './ordre-et-tick.test';
 import { verificationsEquipesOptimizer } from './equipes-optimizer.test';
 import { verificationsEquipesSources } from './equipes-sources.test';
 import { verificationsFenetreImport } from './fenetre-import.test';
@@ -45,7 +46,7 @@ import { testOptimizerImportActionDemontee, testOptimizerImportEcrituresGroupees
   testRenduTelephoneOptimizerImportRta, testRenduOptimizerImportIndisponible, testRenduTelephoneOptimizerImportIndisponible, testRenduOptimizerImportRapportPartage, testRenduOptimizerImportDisponibiliteMemoisee } from './rendu/optimizer-import.test';
 import { testRenduOptimizerLeadEquipePersonnel, testRenduTelephoneOptimizerLeadEquipePersonnel,
   testRenduOptimizerDialogueEquipe, testRenduTelephoneOptimizerDialogueEquipe,
-  testRenduOptimizerSpeedTuneOutil, testRenduTelephoneOptimizerSpeedTuneOutil, testRenduOptimizerMesEquipesBande, testRenduTelephoneOptimizerMesEquipesBande,
+  testRenduOptimizerSpeedTuneOutil, testRenduTelephoneOptimizerSpeedTuneOutil, testRenduOptimizerOrdreEtTick, testRenduTelephoneOptimizerOrdreEtTick, testRenduOptimizerMesEquipesBande, testRenduTelephoneOptimizerMesEquipesBande,
   testRenduOptimizerCreationContenu, testRenduTelephoneOptimizerCreationContenu,
   testRenduOptimizerRefusIdentitePerime, testRenduTelephoneOptimizerRefusIdentitePerime,
   testRenduOptimizerRecetteLeadEquipe, testRenduTelephoneOptimizerRecetteLeadEquipe,
@@ -1130,6 +1131,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ...verificationsEquipesEnregistrees,
   ...verificationsEquipesStockage,
   ...verificationsEquipesOptimizer,
+  ...verificationsOrdreEtTick,
   ...verificationsEquipesSources,
   ...verificationsFenetreImport,
   ...verificationsRenduEquipes,
@@ -1578,6 +1580,8 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testRenduTelephoneOptimizerLeadEquipePersonnel', testRenduTelephoneOptimizerLeadEquipePersonnel],
   ['testRenduOptimizerDialogueEquipe', testRenduOptimizerDialogueEquipe],
   ['testRenduTelephoneOptimizerDialogueEquipe', testRenduTelephoneOptimizerDialogueEquipe],
+  ['testRenduOptimizerOrdreEtTick', testRenduOptimizerOrdreEtTick],
+  ['testRenduTelephoneOptimizerOrdreEtTick', testRenduTelephoneOptimizerOrdreEtTick],
   ['testRenduOptimizerSpeedTuneOutil', testRenduOptimizerSpeedTuneOutil],
   ['testRenduTelephoneOptimizerSpeedTuneOutil', testRenduTelephoneOptimizerSpeedTuneOutil],
   ['testRenduOptimizerMesEquipesBande', testRenduOptimizerMesEquipesBande],

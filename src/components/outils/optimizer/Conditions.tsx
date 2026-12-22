@@ -7,6 +7,7 @@ import { RotateCcw } from 'lucide-react';
 import { type StatKey } from '../../../lib/effects';
 import { useLangue, useTraduction } from '../../../hooks/useLangue';
 import { formatNombre } from '../../../i18n/format';
+import type { ConflitVitesse } from '../../../lib/exigenceTour';
 import { SORTS_PRECISION, type SortPrecision } from '../../../lib/precisionParSort';
 
 export interface ConditionsProps {
@@ -36,6 +37,11 @@ export interface ConditionsProps {
   // (`conflitVitesseMax`), en VIT totale : le champ passe en rouge et un
   // message le dit sous la grille. Sans lui, « Rechercher » ne ferait rien.
   conflitVitesse?: { max: number; min: number } | null;
+  // L'ordre de tour ou le tick du membre (feat-ordre-et-tick.md). `libelle` :
+  // ce qui tient la VIT minimum à la place du champ ; `null` : le champ reste
+  // saisissable (un ordre peut n'imposer qu'un maximum). `conflit` : un champ
+  // sort de la plage cherchée ; un minimum trop haut comme un maximum trop bas.
+  tour?: { libelle: string | null; conflit: ConflitVitesse | null };
   // Précision minimale PAR SORT (precisionParSort.ts) : les sorts cochés sous
   // la ligne « Précision ». `sortsDisponibles` : ceux que le monstre peut
   // lancer (`sortsPrecisionDisponibles`) ; un sort absent reste décochable.
@@ -45,15 +51,18 @@ export interface ConditionsProps {
   sortsDisponibles?: readonly SortPrecision[];
 }
 
-export default function Conditions({ excludeBase, setExcludeBase, baseOf, artifactFloorOf, minStats, maxStats, setMinStats, setMaxStats, bureau = false, speedTune, vitessePossedee = false, conflitVitesse = null, sortsPrecision, setSortsPrecision, sortsDisponibles = SORTS_PRECISION }: ConditionsProps) {
+export default function Conditions({ excludeBase, setExcludeBase, baseOf, artifactFloorOf, minStats, maxStats, setMinStats, setMaxStats, bureau = false, speedTune, vitessePossedee = false, conflitVitesse = null, tour, sortsPrecision, setSortsPrecision, sortsDisponibles = SORTS_PRECISION }: ConditionsProps) {
   const textes = useTraduction();
   const jeu = textes.jeu;
   const k = textes.optimizer.conditions;
   const a = k.aideBase;
   // ⚠️ Le conflit se montre à la SORTIE du champ : à la frappe, « 2 » puis
   // « 22 » en route vers « 220 » allumeraient le message à chaque touche.
-  const [saisieVitMax, setSaisieVitMax] = useState(false);
-  const conflitAffiche = vitessePossedee && !saisieVitMax ? conflitVitesse : null;
+  const [saisieVit, setSaisieVit] = useState(false);
+  const conflitAffiche = vitessePossedee && !saisieVit ? conflitVitesse : null;
+  const conflitTour = !vitessePossedee && !saisieVit ? tour?.conflit ?? null : null;
+  const tenuePar = vitessePossedee ? { libelle: k.vitesseSpeedTuneCourt, titre: k.vitesseSpeedTune }
+    : tour?.libelle ? { libelle: tour.libelle, titre: textes.optimizer.tour.conditions.titre } : null;
   const bonusVit = BASE_TOGGLE_STATS.has('spd') && excludeBase;
   const langue = useLangue();
   const n = (v: number) => formatNombre(v, langue);
@@ -125,12 +134,15 @@ export default function Conditions({ excludeBase, setExcludeBase, baseOf, artifa
           return (
             <Fragment key={st.key}>
               <span className="text-xs text-ink">{jeu.stats[st.key]}</span>
-              {vitessePossedee && st.key === 'spd' ? (
-                <span className="text-xs text-ink-dim" title={k.vitesseSpeedTune}>{k.vitesseSpeedTuneCourt}</span>
+              {tenuePar && st.key === 'spd' ? (
+                <span className="text-xs text-ink-dim" title={tenuePar.titre}>{tenuePar.libelle}</span>
               ) : (
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1.5"
+                onFocusCapture={st.key === 'spd' ? () => setSaisieVit(true) : undefined}
+                onBlurCapture={st.key === 'spd' ? () => setSaisieVit(false) : undefined}>
                 <NumberField
                   value={minDisplayed}
+                  ton={st.key === 'spd' && conflitTour?.type === 'min' ? 'bad' : 'neutre'}
                   onChange={(v) =>
                     setMinStats((prev) => {
                       const next = { ...prev };
@@ -156,10 +168,10 @@ export default function Conditions({ excludeBase, setExcludeBase, baseOf, artifa
               </div>
               )}
               <div className="flex items-center gap-1.5"
-                onFocusCapture={st.key === 'spd' ? () => setSaisieVitMax(true) : undefined}>
+                onFocusCapture={st.key === 'spd' ? () => setSaisieVit(true) : undefined}>
                 <NumberField
                   value={maxDisplayed}
-                  ton={st.key === 'spd' && conflitAffiche ? 'bad' : 'neutre'}
+                  ton={st.key === 'spd' && (conflitAffiche || conflitTour?.type === 'max') ? 'bad' : 'neutre'}
                   onChange={(v) =>
                     setMaxStats((prev) => {
                       const next = { ...prev };
@@ -191,7 +203,10 @@ export default function Conditions({ excludeBase, setExcludeBase, baseOf, artifa
                   // « max = min » poserait une contrainte que l'utilisateur
                   // n'a pas demandée, et qui ne laisse passer qu'une valeur.
                   onBlur={() => {
-                    if (st.key === 'spd') setSaisieVitMax(false);
+                    if (st.key === 'spd') setSaisieVit(false);
+                    // Le minimum tenu par un réglage n'est pas ce champ : un
+                    // maximum trop bas se signale, il ne s'efface pas.
+                    if (st.key === 'spd' && tenuePar) return;
                     const mn = minStats[st.key];
                     const mx = maxStats[st.key];
                     if (mn == null || mx == null || mx >= mn) return;
@@ -265,6 +280,11 @@ export default function Conditions({ excludeBase, setExcludeBase, baseOf, artifa
       {conflitAffiche && (
         <p role="alert" data-conflit-vitesse className="mt-1.5 text-xs text-bad">
           {k.vitesseMaxSousSpeedTune(n(vitAffichee(conflitAffiche.max)), n(vitAffichee(conflitAffiche.min)))}
+        </p>
+      )}
+      {conflitTour && (
+        <p role="alert" data-conflit-vitesse className="mt-1.5 text-xs text-bad">
+          {textes.optimizer.tour.conditions[conflitTour.type === 'max' ? 'maxSousMinimum' : 'minSurMaximum'](n(vitAffichee(conflitTour.saisi)), n(vitAffichee(conflitTour.limite)))}
         </p>
       )}
       {speedTune}
