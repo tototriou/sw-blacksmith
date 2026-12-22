@@ -53,7 +53,7 @@ const identique = (a: unknown, b: unknown, libelle: string) => { const d = ecart
 // Tout autre champ ajouté fait échouer la comparaison.
 const AJOUTS_DEPUIS_L_ORACLE: readonly string[] = [
   'clesDesSets', 'aurasSuivies', 'aurasDeLaPaire',
-  'plafond', 'metric', 'runesA', 'runesB', 'ratiosA', 'ratiosB', 'colonnesPlafonnees', 'voiesPlafonnees',
+  'plafond', 'metric', 'ratiosA', 'ratiosB', 'voiesPlafonnees', 'mesureDeLaPaire',
 ];
 const sansAjouts = (v: object) => Object.fromEntries(Object.entries(v).filter(([k]) => !AJOUTS_DEPUIS_L_ORACLE.includes(k)));
 

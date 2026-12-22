@@ -497,8 +497,8 @@ Tolerance ou Accuracy, externe ou propre au build (la règle de
 (`handleSearch`, lead effectif du membre) et par le CLI
 (`recipeToSearchParams`, lead de la recette) ; il fige le lead et les
 auras externes en points (`PlafondEfficience.lead`, `.auras`). Les auras
-propres se relisent sur les six runes du build ; `supplementDuPlafond` est
-le seul calcul de ce qui s'ajoute au total de la fiche.
+propres sont celles du build ; `supplementDuPlafond` est le seul calcul de ce
+qui s'ajoute au total de la fiche, à partir de leur nombre d'activations.
 
 - **Une seule formule** : `mesureDesRunes` (runeBuildOptim.ts) écrit
   `effTotal` dans `pairBuckets` et dans `Collecteur.valider`
@@ -508,26 +508,45 @@ le seul calcul de ce qui s'ajoute au total de la fiche.
   totaux et sur des `ratioDeLaRune` précalculés par demi-build, sommés dans
   l'ordre des six runes. Les quatre écrivent la même valeur au bit près
   (`tests/efficience-plafonnee.test.ts`).
-- **Sortie rapide** (`peutDepasser`) : quand ni Taux Crit, ni RES, ni PRÉ ne
-  peut dépasser son seuil (total, lead, auras externes, plus 30 points
-  d'auras propres au plus), la retenue est nulle sans relire les runes.
-  `effTotal` est lu pour chaque build jugé au-delà du plafond, des millions
-  de fois.
+- **Des lectures que la paire a déjà faites.** Le noyau typé lit les
+  activations des auras propres dans les comptes de sets de la paire
+  (`aurasDeLaPaire`), sans relire les six runes, et ne calcule la mesure
+  qu'une fois par paire (`mesureDeLaPaire`). `retenueDesLignes`, qui n'a que
+  le build, sort d'abord par `peutDepasser` : la retenue est nulle quand ni
+  Taux Crit, ni RES, ni PRÉ ne peut dépasser son seuil.
 - **Une retenue, jamais une note recalculée** : la mesure plafonnée vaut la
-  mesure brute moins une retenue positive. Les bornes d'Efficience
-  (`bornesDeNote`), le potentiel des compartiments et le saut sous le seuil
-  (`SeuilDeNote`) restent donc des majorants sûrs, sans changement.
+  mesure brute moins une retenue positive. Le potentiel des compartiments et
+  la somme brute des runes restent donc des majorants sûrs.
+- **La borne perd déjà ce que la paire perd au moins.** Au-delà du plafond de
+  résultats, la mesure plafonnée est plus basse, donc le seuil de la
+  sélection aussi : comparée à la somme brute, il n'écarterait presque plus
+  rien. `ValidationTypee.retenueDesParts` minore la retenue d'une paire en
+  parts de demi-build, `Σ max(0, min(eA + eB, rA + rB))` sur les stats
+  plafonnées (`e` : l'excès, `r` : ce que les runes donnent à la stat), et
+  `survivantsSousRetenue` la retire à chaque survivant de la ligne. L'excès y
+  est exact, sauf pour un bonus de set ou une aura propre, comptés seulement
+  s'ils viennent des sets demandés ou de trois runes d'une même moitié : la
+  retenue ne baisse jamais quand un total monte, moins d'activations la
+  minorent. Un bonus de set négatif retire le minorant. Un build validé dont
+  la mesure ne dépasse pas le seuil n'est pas collecté non plus
+  (`Collecteur.viserObjectif`).
 - **Pré-filtrage** : il classe toujours les runes sur leur mesure brute. Il
   est heuristique de toute façon ; sous ce réglage, il peut garder une rune
   dont l'apport au-delà du seuil ne compte plus.
-- ⚠️ **Coût au-delà du plafond** : la mesure plafonnée est plus basse, donc
-  le seuil de la sélection aussi, et le saut sous le seuil (borne brute)
-  écarte moins de paires. Mesuré sur un compte réel de 4 426 runes
-  (efficience, sans set, Bas, plafond d'un million, CLI séquentiel,
-  appariement seul) : 4,0 s sans le réglage, 5,1 s avec ; 3,0 s contre
-  7,8 s avec un lead de Précision de 41 % et une aura Accuracy, où presque
-  chaque build dépasse 85 %. Une borne d'Efficience qui retiendrait déjà la
-  part plafonnée resserrerait le saut ; non faite.
+- **Coût au-delà du plafond.** Mesuré sur un compte réel de 4 426 runes
+  (Efficience, sans set, plafond d'un million, CLI séquentiel, appariement
+  seul), mêmes builds gardés avec et sans ces deux filtres :
+
+  | Préréglage, lead et aura | Réglage éteint | Allumé, borne brute | Allumé |
+  | --- | --- | --- | --- |
+  | Bas, aucun | 4,1 s | 5,6 s | 4,6 s |
+  | Bas, Précision 41 % et une Accuracy | 3,3 s | 9,5 s | 5,6 s |
+  | Extrême, aucun | 4,8 à 5,9 s | 8,6 s | 6,4 à 6,8 s |
+  | Extrême, Précision 41 % et une Accuracy | 5,4 à 5,8 s | 18,1 s | 7,7 à 8,5 s |
+
+  Ranger le parcours par tranches de mesure plafonnée, comme pour PV
+  effectifs, a été essayé et ralentit (8,9 à 9,7 s en Extrême avec lead et
+  aura) : la mesure des runes borne déjà la note de près.
 - **Artéfacts et relique** : aucune principale Taux Crit, RES ou Précision
   (`ARTIFACT_MAIN`, `RELIC_MAIN`). La résolution de l'équipement ne change
   donc pas la retenue, qui ne lit que les runes, la base, le lead et les

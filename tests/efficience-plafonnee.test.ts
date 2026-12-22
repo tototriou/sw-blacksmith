@@ -35,6 +35,9 @@ import { fr } from '../src/i18n/fr';
 import { runSearchToCompletion } from '../scripts/lib/runSearch';
 import { SETS_JOKER, SETS_VARIES, mulberry32, randomPool } from '../scripts/lib/randomPool';
 import { demandeClassementTest } from './classement-fixture';
+import { apparierRapide, survivantsSousRetenue } from '../src/lib/appariementRapide';
+import { construire } from './appariement-rapide.test';
+import { EspaceNote, cleDe, contexteDe, noterPour, notesDe, testMorceaux, testSequentiel } from './seuil-de-note.test';
 import { egal, ok, titre } from './outils';
 
 // Une base haute en Taux Crit, RES et Précision : les runes tirées au hasard
@@ -299,4 +302,76 @@ export async function testEfficiencePlafonneeAuDelaDuPlafond() {
     }
   }
   ok(differents >= 2, `le plafond change les ${25} meilleurs dans au moins 2 scénarios (${differents})`);
+}
+
+// Ce que la retenue lit : bonus de set de Taux Crit, RES et Précision, auras
+// Tolerance et Accuracy, joker.
+const SETS_RETENUE = ['violent', 'blade', 'endure', 'focus', 'tolerance', 'accuracy', 'intangible'];
+
+/** Des espaces « Efficience plafonnée » au-delà du plafond : chaque lead et aura, sets demandés, minimum, les deux mesures. */
+function espacesPlafonnes(): EspaceNote[] {
+  const sets = [[], ['violent'], ['blade'], ['tolerance', 'accuracy'], [], ['endure'], ['focus', 'focus']];
+  return Array.from({ length: 14 }, (_, s) => {
+    const pool = randomPool(mulberry32(6100 + s), 5, SETS_RETENUE);
+    const plafondEfficience = LEADS[s % LEADS.length];
+    const e = construire(`espace ${s}`, {
+      base: BASE, artifacts: [], pool, requirement: { sets: sets[(s + (s >= 7 ? 1 : 0)) % sets.length], minStats: s % 3 === 1 ? { spd: 110 } : {} }, metric: s % 4 === 3 ? 'score' : 'eff',
+      objective: 'efficience', maxMs: Infinity, maxCollected: Infinity, slotFilterCap: 80, auDelaDuPlafond: true, plafondEfficience,
+    });
+    if (!e) throw new Error(`espace ${s} : préparation vide`);
+    return e;
+  });
+}
+
+// L'appariement sous un seuil : le minorant de la retenue ne dépasse jamais
+// la retenue réelle, donc aucun build dont la mesure plafonnée dépasse le
+// seuil n'est sauté, et les gardés sont ceux de la recherche entière.
+export async function testEfficiencePlafonneeSousSeuil() {
+  titre('Optimizer · plafonner l’efficience — paires sautées sous le seuil de la sélection');
+  const espaces = espacesPlafonnes();
+  let builds = 0, retenus = 0, exacts = 0, plusBas = 0, sousLaNote = 0, sautes = 0, ecartes = 0, laisses = 0;
+  const seule = new Int32Array(1);
+  for (const e of espaces) {
+    const ctx = contexteDe(e);
+    const notes = notesDe(e, ctx);
+    const noter = noterPour(e);
+    const { retenue } = notes;
+    if (!retenue) continue;
+    const index = (ids: Float64Array) => new Map(Array.from({ length: ids.length / 3 }, (_, g) => [cleDe(ids, 3 * g), g]));
+    const indexA = index(ctx.ct.A.ids), indexB = index(ctx.ct.B.ids);
+    for (const c of drain(apparierRapide(e.prepared, e.bucketsA, e.bucketsB)).candidates) {
+      const ga = indexA.get(cleDe(c.runeIds, 0))!, gb = indexB.get(cleDe(c.runeIds, 3))!;
+      const note = noter(c);
+      let minorant = 0;
+      for (let k = 0; k < retenue.n; k++) {
+        const [oa, ob] = [2 * (retenue.n * ga + k), 2 * (retenue.n * gb + k)];
+        minorant += Math.max(0, Math.min(retenue.a[oa] + retenue.b[ob], retenue.a[oa + 1] + retenue.b[ob + 1]));
+      }
+      const jeu = notes.a[ga] + notes.b[gb] - minorant - note;
+      builds++;
+      if (jeu < -1e-9 * (note + 1)) sousLaNote++;
+      if (minorant > 0) retenus++;
+      if (minorant > 0 && jeu < 1e-3) exacts++;
+      if (jeu > 1) plusBas++;
+      const garde = (seuil: number) => { seule[0] = 0; return survivantsSousRetenue(notes, retenue, ga, gb, seuil, seule, 1) === 1; };
+      // À un cheveu sous sa note, le build reste ; au-dessus de sa borne, il est écarté.
+      if (!garde(note - 1e-6)) sautes++;
+      if (garde(note + jeu + 1e-3)) laisses++; else ecartes++;
+    }
+  }
+  egal([sousLaNote, sautes, laisses], [0, 0, 0], `${builds} builds : la borne ne passe jamais sous la mesure plafonnée, et le filtre ne saute que sous elle (${ecartes} écartés au-dessus)`);
+  ok(retenus > builds / 5 && exacts > retenus / 3, `la borne retient quelque chose sur ${retenus} builds, tout ce que le build perd sur ${exacts}`);
+  ok(plusBas > 0, `une activation à cheval sur les deux moitiés n’est pas comptée : la borne reste au-dessus sur ${plusBas} builds`);
+  testSequentiel(espaces, 'efficience');
+  await testMorceaux(espaces, 'efficience');
+
+  // Sans rien au-delà d'un plafond, aucune colonne de retenue ; sans le réglage non plus.
+  const basse = { ...BASE, cr: 0, res: 0, acc: 0 };
+  const maigre = [1, 2, 3, 4, 5, 6].flatMap((slot) => [rune(slot, slot, [[2, 5]]), rune(10 + slot, slot, [[4, 5]])]);
+  const colonnes = (params: Partial<SearchParams>) => {
+    const e = construire('sans retenue', { ...espaces[0].params, base: basse, pool: maigre, ...params })!;
+    return notesDe(e, contexteDe(e)).retenue;
+  };
+  egal([colonnes({ plafondEfficience: SANS_LEAD }), colonnes({ plafondEfficience: undefined, base: BASE })], [undefined, undefined], 'rien ne peut dépasser un plafond, ou réglage éteint : aucune retenue à lire');
+  ok(colonnes({ plafondEfficience: { lead: { cr: 101, res: 0, acc: 0 }, auras: null } }) !== undefined, 'un lead qui dépasse seul le plafond : la retenue se lit');
 }

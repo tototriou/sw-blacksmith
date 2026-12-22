@@ -242,7 +242,7 @@ import {
 import testRuneOptim from './rune-optim.test';
 import testRuneOptimDifferential from './rune-optim-differential.test';
 import testRuneOptimSansBroken from './rune-optim-sans-broken.test';
-import { testEfficiencePlafonneeRetenue, testEfficiencePlafonneeDifferentiel, testEfficiencePlafonneeAuDelaDuPlafond } from './efficience-plafonnee.test';
+import { testEfficiencePlafonneeRetenue, testEfficiencePlafonneeDifferentiel, testEfficiencePlafonneeAuDelaDuPlafond, testEfficiencePlafonneeSousSeuil } from './efficience-plafonnee.test';
 import testBuildsRapides from './builds-rapides.test';
 import testObjectifsCompte, { testObjectifsMonstresCollab, testObjectifsSousSections } from './objectifs-compte.test';
 import testFarmObjectifs from './farm-objectifs.test';
@@ -1061,6 +1061,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testEfficiencePlafonneeRetenue', testEfficiencePlafonneeRetenue],
   ['testEfficiencePlafonneeDifferentiel', testEfficiencePlafonneeDifferentiel],
   ['testEfficiencePlafonneeAuDelaDuPlafond', async () => { await testEfficiencePlafonneeAuDelaDuPlafond(); }],
+  ['testEfficiencePlafonneeSousSeuil', async () => { await testEfficiencePlafonneeSousSeuil(); }],
   ['testBuildsRapides', testBuildsRapides],
   ['testObjectifsCompte', testObjectifsCompte],
   ['testObjectifsSousSections', testObjectifsSousSections],

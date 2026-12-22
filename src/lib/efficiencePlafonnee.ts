@@ -39,7 +39,7 @@
 import type { RuneDetail } from '../types';
 import { MAINSTAT_MAX, SCORE_MAX, SUBSTAT_MAX, type StatKey } from './effects';
 import type { OptimMetric } from './runeOptim';
-import { POINTS_RES_PRE_PAR_AURA, aurasPropresDesRunes, pointsAuraResPre, pointsAuraResPrePropres, resolvedLeaderSkill, type DamageSetup, type LeaderSkillStat } from './damage';
+import { AUCUNE_AURA_PROPRE, POINTS_RES_PRE_PAR_AURA, aurasPropresDesRunes, pointsAuraResPre, resolvedLeaderSkill, type DamageSetup, type LeaderSkillStat } from './damage';
 
 /** Une stat plafonnée. */
 export type StatPlafonnee = 'cr' | 'res' | 'acc';
@@ -85,8 +85,8 @@ const AURAS_PROPRES_AU_PLUS = 3 * POINTS_RES_PRE_PAR_AURA;
  * build : total de la fiche, plus le lead, plus les auras externes, plus le
  * plus que les auras propres peuvent ajouter. Faux : la retenue est nulle,
  * et la mesure plafonnée vaut la brute au bit près (`somme - 0`). Sert de
- * sortie rapide à `retenueDesLignes` et au noyau typé, l'appariement jugeant
- * des millions de builds.
+ * sortie rapide à `retenueDesLignes` ; le noyau typé, qui a déjà compté les
+ * sets de la paire, n'en a pas besoin.
  */
 export function peutDepasser(plafond: PlafondEfficience, cr: number, res: number, acc: number): boolean {
   const auras = plafond.auras;
@@ -101,23 +101,12 @@ export function peutDepasser(plafond: PlafondEfficience, cr: number, res: number
  * le lead, plus les auras RES/PRÉ externes et propres au build quand elles
  * comptent. Le seul calcul de ce supplément, pour `retenueDesLignes` comme
  * pour le noyau typé (`ValidationTypee.effTotal`), d'où une même mesure au
- * bit près.
+ * bit près. `tolerance`, `accuracy` : les activations propres du build.
  */
-export function supplementDuPlafond(plafond: PlafondEfficience, runes: readonly { set: string }[]): Record<StatPlafonnee, number> {
-  if (!plafond.auras) return { cr: plafond.lead.cr, res: plafond.lead.res, acc: plafond.lead.acc };
-  // Sans deux runes Tolerance ou deux Accuracy (Intangible comptée), aucune
-  // activation propre : `activeSets` n'est relu que si l'une peut exister.
-  let tolerance = 0, accuracy = 0;
-  for (const r of runes) {
-    if (r.set === 'tolerance' || r.set === 'intangible') tolerance++;
-    if (r.set === 'accuracy' || r.set === 'intangible') accuracy++;
-  }
-  const propres = tolerance >= 2 || accuracy >= 2 ? pointsAuraResPrePropres(aurasPropresDesRunes(runes)) : { res: 0, acc: 0 };
-  return {
-    cr: plafond.lead.cr,
-    res: plafond.lead.res + plafond.auras.res + propres.res,
-    acc: plafond.lead.acc + plafond.auras.acc + propres.acc,
-  };
+export function supplementDuPlafond(plafond: PlafondEfficience, key: StatPlafonnee, tolerance: number, accuracy: number): number {
+  const lead = plafond.lead[key];
+  if (!plafond.auras || key === 'cr') return lead;
+  return lead + plafond.auras[key] + POINTS_RES_PRE_PAR_AURA * (key === 'res' ? tolerance : accuracy);
 }
 
 /** Les stats plafonnées, leur code d'effet de rune et leur seuil (en points de %). */
@@ -127,7 +116,8 @@ export const PLAFONDS_EFFICIENCE: readonly { key: StatPlafonnee; code: number; p
   { key: 'acc', code: 12, plafond: 85 },
 ];
 
-const echelle = (ratio: number, metric: OptimMetric): number => (metric === 'eff' ? (ratio / 2.8) * 100 : ratio * 100);
+/** Un ratio de table, à l'échelle de la mesure. */
+export const echelle = (ratio: number, metric: OptimMetric): number => (metric === 'eff' ? (ratio / 2.8) * 100 : ratio * 100);
 
 /**
  * Ce qu'une rune donne à une stat plafonnée, en ratio de sa table (avant
@@ -161,7 +151,7 @@ export function retenueDeLaStat(exces: number, code: number, ratio: number, metr
  * les runes lui donnent. Toujours ≥ 0. `total` : le total jugé d'une stat
  * (fiche, plus `supplementDuPlafond`).
  */
-export function retenueDePlafond(runes: readonly RuneDetail[], total: (key: StatKey) => number, metric: OptimMetric): number {
+export function retenueDePlafond(runes: readonly RuneDetail[], total: (key: StatPlafonnee) => number, metric: OptimMetric): number {
   let retenue = 0;
   for (const { key, code, plafond } of PLAFONDS_EFFICIENCE) {
     const exces = total(key) - plafond;
@@ -178,6 +168,6 @@ export function retenueDesLignes(runes: readonly RuneDetail[], lignes: readonly 
   plafond: PlafondEfficience): number {
   const total = (key: StatPlafonnee) => lignes.find((l) => l.key === key)?.total ?? 0;
   if (!peutDepasser(plafond, total('cr'), total('res'), total('acc'))) return 0;
-  const supplement = supplementDuPlafond(plafond, runes);
-  return retenueDePlafond(runes, (key) => (lignes.find((l) => l.key === key)?.total ?? 0) + (supplement[key as StatPlafonnee] ?? 0), metric);
+  const { tolerance, accuracy } = plafond.auras ? aurasPropresDesRunes(runes) : AUCUNE_AURA_PROPRE;
+  return retenueDePlafond(runes, (key) => total(key) + supplementDuPlafond(plafond, key, tolerance, accuracy), metric);
 }

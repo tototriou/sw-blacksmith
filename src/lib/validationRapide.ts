@@ -43,7 +43,7 @@ import { ColonnesCandidats, GabaritCandidat, ajouterValeursCandidat } from './ca
 import { AUCUNE_AURA_PROPRE, AurasPropres, DEF_FACTOR_COEF, DEF_FACTOR_CONST, POINTS_RES_PRE_PAR_AURA, PreparationReglage, SetAura, nombreAura } from './damage';
 import { apportExclusive, facteurTenacite } from './relicExclusive';
 import { AxeDeMajorant, BUDGET_DE_PARCOURS, TableDeMajorants, construireTableDeMajorants } from './tableDeMajorants';
-import { PLAFONDS_EFFICIENCE, peutDepasser, ratioDeLaRune, retenueDeLaStat, supplementDuPlafond, type PlafondEfficience } from './efficiencePlafonnee';
+import { PLAFONDS_EFFICIENCE, echelle, ratioDeLaRune, retenueDeLaStat, supplementDuPlafond, type PlafondEfficience } from './efficiencePlafonnee';
 import type { OptimMetric } from './runeOptim';
 
 /** Les huit stats, dans l'ordre des voies plates ; voies 8 à 10 : les % de PV, ATQ, DEF. */
@@ -90,16 +90,34 @@ export interface ConditionTypee {
  *   en logarithme, ancrée à un seuil (`TableDeMajorants.cle`) : tant que le
  *   seuil reste dans la plage de la clé (`cleARefaire`), une paire dont la
  *   borne le dépasse a `a[ga] + b[gb]` au-dessus de son logarithme.
+ * - Avec `retenue` (« Plafonner l'efficience ») : `note ≤ a[ga] + b[gb]`
+ *   moins la retenue que la paire subit au moins (`RetenueDesParts`).
  */
 export interface BornesDeNote {
   a: Float64Array;
   b: Float64Array;
+  retenue?: RetenueDesParts;
   produit?: { xA: Float64Array; yA: Float64Array; xB: Float64Array; yB: Float64Array };
   table?: TableDeMajorants;
 }
 
+/**
+ * Un minorant de la retenue du plafond d'efficience d'une paire, en parts de
+ * demi-build, sur `n` stats plafonnées :
+ *
+ *   retenue ≥ Σ_k max(0, min(eA + eB, rA + rB))
+ *
+ * où `e` est l'excès de la stat au-delà de son seuil et `r` ce que les runes
+ * lui donnent dans la mesure, tous deux à l'échelle de la mesure. Côté A,
+ * `a[2·(n·ga + k)]` est la part d'excès, et la case suivante la part des
+ * runes ; de même pour B.
+ */
+export interface RetenueDesParts { n: number; a: Float64Array; b: Float64Array }
+
 /** Les sets d'aura, dans l'ordre des axes de la borne de « Dégâts réels ». */
 const SETS_AURA: readonly SetAura[] = ['fight', 'determination', 'enhance', 'accuracy', 'tolerance'];
+const AURA_ACCURACY = SETS_AURA.indexOf('accuracy');
+const AURA_TOLERANCE = SETS_AURA.indexOf('tolerance');
 
 /** Le plus d'activations propres qu'un build de six runes donne à un set d'aura (deux pièces). */
 const AURAS_AU_PLUS: AurasPropres = { fight: 3, determination: 3, enhance: 3, accuracy: 3, tolerance: 3 };
@@ -151,16 +169,11 @@ export class ValidationTypee {
   private readonly effB: Float64Array;
   private readonly idsA: Float64Array;
   private readonly idsB: Float64Array;
-  /** Les runes des demi-builds (trois par demi-build), relues pour la retenue de plafond d'un build gardé. */
-  private readonly runesA: readonly RuneDetail[];
-  private readonly runesB: readonly RuneDetail[];
   private readonly metric: OptimMetric;
   /** « Plafonner l'efficience » de la recherche (`PreparedSearch.plafondEfficience`), `null` éteint. */
   private readonly plafond: PlafondEfficience | null;
-  /** Les colonnes de Taux Crit, RES et PRÉ dans `gabarit`, lues par `effTotal`. */
-  private readonly colonnesPlafonnees: readonly [number, number, number];
-  /** Leurs voies (`voiePlate`) : trois stats sans pourcentage, lues par `totalPlat`. */
-  private readonly voiesPlafonnees: readonly [number, number, number];
+  /** Les voies (`voiePlate`) de `PLAFONDS_EFFICIENCE` : des stats sans pourcentage, lues par `totalPlat`. */
+  private readonly voiesPlafonnees: readonly number[] = PLAFONDS_EFFICIENCE.map(({ key }) => voiePlate(key));
   /**
    * `ratiosA[3·(3·g + r) + k]` : `ratioDeLaRune` de la rune `r` du demi-build
    * A `g` pour la k-ième stat de `PLAFONDS_EFFICIENCE` ; de même pour B.
@@ -210,7 +223,8 @@ export class ValidationTypee {
   private auraAcc = 0;
   /**
    * Les indices des sets de `SETS_AURA` (−1 : absent du pool), dès qu'une
-   * note exacte se calcule ici (`noteExacte`) ; `null` sinon.
+   * note exacte se calcule ici (`noteExacte`) ou que le plafond d'efficience
+   * compte les auras propres ; `null` sinon.
    * `aurasDeLaPaire` tient alors leurs activations pour la paire courante.
    */
   private aurasSuivies: Int32Array | null = null;
@@ -222,6 +236,8 @@ export class ValidationTypee {
 
   private ga = -1;
   private gb = -1;
+  /** `effTotal` de la paire courante, `NaN` tant qu'il n'est pas lu. */
+  private mesureDeLaPaire = NaN;
   private readonly totauxCollectes = new Float64Array(8);
   private gabaritsCollectes: GabaritCandidat[] | null = null;
 
@@ -234,8 +250,6 @@ export class ValidationTypee {
     this.nB = runesB.length / 3;
     const { base, artifacts, relic, relicRelache, requirement, minEntries, maxEntries, artPossibles, artFlatFige, metric } = prepared;
     this.motif = ValidationTypee.contrat(prepared, runesA, runesB);
-    this.runesA = runesA;
-    this.runesB = runesB;
     this.metric = metric;
     this.plafond = prepared.plafondEfficience;
     const ratios = (runes: readonly RuneDetail[]) => {
@@ -279,6 +293,7 @@ export class ValidationTypee {
     }
     const nSets = cles.length;
     this.clesDesSets = cles;
+    if (this.plafond?.auras) this.suivreLesAuras();
     this.pieces = new Uint8Array(nSets);
     this.voieBonus = new Int8Array(nSets).fill(-1);
     this.valeurBonus = new Int32Array(nSets);
@@ -360,8 +375,6 @@ export class ValidationTypee {
 
     // L'ordre et les libellés des lignes, lus sur `computeStats` lui-même.
     this.gabarit = computeStats({ base, runes: [], artifacts: [] }).map((r) => ({ key: r.key, label: r.label, suffix: r.suffix, i: voiePlate(r.key) }));
-    this.colonnesPlafonnees = [this.gabarit.findIndex((g) => g.key === 'cr'), this.gabarit.findIndex((g) => g.key === 'res'), this.gabarit.findIndex((g) => g.key === 'acc')];
-    this.voiesPlafonnees = [voiePlate('cr'), voiePlate('res'), voiePlate('acc')];
 
     // Demi-builds.
     const valeur = (r: RuneDetail) => (metric === 'eff' ? runeEfficiency(r) : runeScore(r));
@@ -476,6 +489,7 @@ export class ValidationTypee {
   setsEtStats(ga: number, gb: number): boolean {
     this.ga = ga;
     this.gb = gb;
+    this.mesureDeLaPaire = NaN;
     const { compte, activations, touches, pieces } = this;
     let nt = 0;
     let jokers = 0;
@@ -624,7 +638,9 @@ export class ValidationTypee {
    * `null` : aucune borne pour cet objectif, ou contrat non tenu.
    *
    * - Efficience : la note est la somme des valeurs des six runes
-   *   (`effTotal`) ; la borne est cette somme, sans perte.
+   *   (`effTotal`) ; la borne est cette somme, sans perte. Sous « Plafonner
+   *   l'efficience », elle perd aussi la retenue que la paire subit au moins
+   *   (`retenueDesParts`).
    * - Vitesse : la note est la VIT de la fiche, `base + Σplat`
    *   (`totauxDeLaPaire`) ; la borne compte chaque bonus de set de VIT à son
    *   plus grand nombre d'activations (`activationsAuPlus`).
@@ -641,7 +657,8 @@ export class ValidationTypee {
     if (objectif === 'efficience') {
       const b = new Float64Array(this.nB);
       for (let g = 0; g < this.nB; g++) b[g] = this.effB[3 * g] + this.effB[3 * g + 1] + this.effB[3 * g + 2];
-      return { a: this.effA, b };
+      const retenue = this.retenueDesParts();
+      return { a: this.effA, b, ...(retenue ? { retenue } : {}) };
     }
     if (objectif === 'vitesse') {
       const i = voiePlate('spd');
@@ -657,6 +674,63 @@ export class ValidationTypee {
       return { a, b };
     }
     return null;
+  }
+
+  /**
+   * Le minorant de la retenue de plafond (`RetenueDesParts`), `null` sans
+   * plafond, ou quand il ne retiendrait jamais rien.
+   *
+   * L'excès d'une paire est exact à deux choses près, comptées au moins : un
+   * bonus de set et une aura propre ne comptent que pour les activations que
+   * la recherche demande, ou que les trois runes d'un même demi-build
+   * forment à elles seules. La retenue ne baisse jamais quand un total
+   * monte : la compter sur moins d'activations la minore. Un bonus de set
+   * négatif, que ce compte ne minore plus, retire le minorant.
+   */
+  private retenueDesParts(): RetenueDesParts | null {
+    const plafond = this.plafond;
+    if (!plafond) return null;
+    const K = PLAFONDS_EFFICIENCE.length;
+    const parts = PLAFONDS_EFFICIENCE.map(({ key, code, plafond: seuil }, k) => {
+      const i = this.voiesPlafonnees[k];
+      const points = Float64Array.from(this.pieces, (_, s) => (this.voieBonus[s] === i ? this.valeurBonus[s] : 0)
+        + (key === 'cr' ? 0 : supplementDuPlafond(plafond, key, +(this.clesDesSets[s] === 'tolerance'), +(this.clesDesSets[s] === 'accuracy')) - supplementDuPlafond(plafond, key, 0, 0)));
+      if (points.some((p) => p < 0)) return null;
+      let cst = this.base[i] + this.fixe[i] + supplementDuPlafond(plafond, key, 0, 0) - seuil;
+      for (let d = 0; d < this.demandes.length; d++) {
+        cst += this.multiplicites[d] * points[this.demandes[d]];
+        points[this.demandes[d]] = 0;
+      }
+      const cote = (n: number, somme: Int32Array, sets: Uint8Array, ratios: Float64Array, constante: number) => {
+        const e = new Float64Array(n), r = new Float64Array(n);
+        let auPlus = -Infinity;
+        for (let g = 0; g < n; g++) {
+          const s0 = sets[3 * g], s1 = sets[3 * g + 1], s2 = sets[3 * g + 2];
+          // Trois runes ne forment à elles seules qu'un set de deux pièces.
+          const forme = s0 === s1 || s0 === s2 ? s0 : s1 === s2 ? s1 : SET_IGNORE;
+          const total = constante + somme[g * NV + i] + (this.pieces[forme] === 2 ? points[forme] : 0);
+          if (total > auPlus) auPlus = total;
+          e[g] = retenueDeLaStat(total, code, Infinity, this.metric);
+          r[g] = echelle(ratios[3 * g * K + k] + ratios[(3 * g + 1) * K + k] + ratios[(3 * g + 2) * K + k], this.metric);
+        }
+        return { e, r, auPlus };
+      };
+      const a = cote(this.nA, this.sommeA, this.setsA, this.ratiosA, cst), b = cote(this.nB, this.sommeB, this.setsB, this.ratiosB, 0);
+      return { a, b };
+    });
+    if (parts.includes(null)) return null;
+    const utiles = parts.filter((p) => p !== null && p.a.auPlus + p.b.auPlus > 0) as NonNullable<(typeof parts)[number]>[];
+    const n = utiles.length;
+    if (n === 0) return null;
+    const tresser = (cote: 'a' | 'b', nb: number) => {
+      const out = new Float64Array(2 * n * nb);
+      utiles.forEach((p, k) => {
+        const { e, r } = p[cote];
+        for (let g = 0; g < nb; g++) { out[2 * (n * g + k)] = e[g]; out[2 * (n * g + k) + 1] = r[g]; }
+      });
+      return out;
+    };
+    return { n, a: tresser('a', this.nA), b: tresser('b', this.nB) };
   }
 
   /**
@@ -713,11 +787,18 @@ export class ValidationTypee {
     if (this.motif) return null;
     const noter = this.noteur(objectif, hors);
     if (!noter) return null;
-    this.aurasSuivies = Int32Array.from(SETS_AURA, (set) => this.clesDesSets.indexOf(set));
+    this.suivreLesAuras();
     return () => {
       const p = this.aurasDeLaPaire;
       return noter(this.lignes(), { fight: p[0], determination: p[1], enhance: p[2], accuracy: p[3], tolerance: p[4] });
     };
+  }
+
+  /** « Plafonner l'efficience » s'applique : `effTotal` retient ce qui dépasse les plafonds. */
+  get mesurePlafonnee(): boolean { return this.plafond !== null; }
+
+  private suivreLesAuras(): void {
+    this.aurasSuivies = Int32Array.from(SETS_AURA, (set) => this.clesDesSets.indexOf(set));
   }
 
   /**
@@ -963,33 +1044,28 @@ export class ValidationTypee {
   /**
    * `mesureDesRunes` (runeBuildOptim.ts) : la somme des six runes, même ordre
    * d'addition, moins la retenue de plafond lue sur les totaux de la paire,
-   * ceux de `lignes` — seulement pour un build gardé, jamais pour une paire
-   * jugée. La borne d'Efficience (`bornesDeNote`) reste la somme brute : la
-   * retenue est positive.
+   * ceux de `lignes`, et sur ses auras propres (`aurasDeLaPaire`). Calculée
+   * une fois par paire : le tri sous le seuil et la collecte la lisent.
    */
   effTotal(): number {
+    if (Number.isNaN(this.mesureDeLaPaire)) this.mesureDeLaPaire = this.calculerMesure();
+    return this.mesureDeLaPaire;
+  }
+
+  private calculerMesure(): number {
     const b = 3 * this.gb;
     const somme = this.effA[this.ga] + this.effB[b] + this.effB[b + 1] + this.effB[b + 2];
     const plafond = this.plafond;
     if (!plafond) return somme;
-    // Sortie rapide sur les trois totaux seuls : `effTotal` est lu pour chaque
-    // build jugé au-delà du plafond, des millions de fois.
-    const v = this.voiesPlafonnees;
-    if (!peutDepasser(plafond, this.totalPlat(v[0]), this.totalPlat(v[1]), this.totalPlat(v[2]))) return somme;
-    const totaux = this.totauxDeLaPaire();
     const a = 3 * this.ga;
-    // Les runes ne servent qu'aux auras propres : sans auras comptées, le
-    // supplément n'est que le lead.
-    const runes = plafond.auras ? [this.runesA[a], this.runesA[a + 1], this.runesA[a + 2], this.runesB[b], this.runesB[b + 1], this.runesB[b + 2]] : [];
-    const supplement = supplementDuPlafond(plafond, runes);
+    const accuracy = this.aurasDeLaPaire[AURA_ACCURACY], tolerance = this.aurasDeLaPaire[AURA_TOLERANCE];
     // L'expression de `retenueDePlafond` sur `retenueDesLignes` : total de la
     // ligne plus le supplément, ratios des six runes dans leur ordre (A puis B).
     const K = PLAFONDS_EFFICIENCE.length, rA = this.ratiosA, rB = this.ratiosB;
     let retenue = 0;
     for (let k = 0; k < K; k++) {
       const { key, code, plafond: seuil } = PLAFONDS_EFFICIENCE[k];
-      const j = this.colonnesPlafonnees[k];
-      const exces = (j < 0 ? 0 : totaux[j]) + supplement[key] - seuil;
+      const exces = this.totalPlat(this.voiesPlafonnees[k]) + supplementDuPlafond(plafond, key, tolerance, accuracy) - seuil;
       if (!(exces > 0)) continue;
       let ratio = 0;
       ratio += rA[a * K + k]; ratio += rA[(a + 1) * K + k]; ratio += rA[(a + 2) * K + k];
