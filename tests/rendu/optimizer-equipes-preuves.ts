@@ -74,7 +74,7 @@ export async function preuvesLeadEquipeOptimizer(b: Banc): Promise<[boolean, str
   verifier(partout(null) && document.body.textContent!.includes('Sans contenu : aucun lead d’équipe appliqué.'), 'liste historique sans contenu : aucun lead et message visible');
   await b.geste(() => b.listes().setListContent('a', 'guilde'));
   await changerLead({ stat: 'Resistance', amount: 41, area: 'General', element: null });
-  verifier(partout(null) && document.body.textContent!.includes('sans effet calculé'), 'lead de RES conservé et affiché, sans effet calculé ni lead personnel');
+  verifier(partout('Resistance', 41) && !document.body.textContent!.includes('sans effet calculé'), 'lead de RES appliqué au membre, comme tout lead reconnu');
   await changerLead({ stat: 'Attack Speed', amount: 24, area: 'Guild', element: null });
   await b.geste(() => b.listes().setTeams(retirerMembreEquipeOptimizer(b.listes().teams, 'ea', b.premier, fr).teams));
   verifier(b.listes().teams.length === 1 && b.listes().teams[0].id === 'eb', 'retirer un membre d’une équipe de deux dissout seulement cette équipe');

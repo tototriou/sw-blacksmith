@@ -22,7 +22,7 @@ export const CLASSEMENT_CHAMPS_OPTIMIZER = {
   selectedId: 'global', gearSource: 'global', sourceSelector: 'global',
   relicMinUpgrade: 'global', excludeUsedRunes: 'global', excludeUsedScope: 'global',
   excludedSelectors: 'global',
-  verifierToutesLesCombinaisons: 'global', simulationRunes: 'global', interdireBroken: 'global', slotFilterPreset: 'global',
+  verifierToutesLesCombinaisons: 'global', simulationRunes: 'global', interdireBroken: 'global', plafonnerEfficience: 'global', slotFilterPreset: 'global',
   setPickerInvalid: 'global', resultsPage: 'global', openDetailKey: 'global', epingles: 'global',
   diagnoseBlockingEnabled: 'global', stoppedManually: 'global', importDuCompte: 'global',
   importReliqueTraite: 'global', search: 'global',

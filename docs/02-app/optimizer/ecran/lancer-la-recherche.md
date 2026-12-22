@@ -76,6 +76,11 @@ et la progression.
     d'une recette antérieure = broken sets autorisés, à l'écran
     (`importRecipe`) comme au CLI (`exigenceDeLaRecette`), qui l'ajoute à sa
     ligne de résumé.
+    « Plafonner l'efficience » voyage dans le champ optionnel booléen
+    `plafonnerEfficience` (toute autre forme refusée) ; absent d'une recette
+    antérieure = mesure brute, à l'écran (`importRecipe`) comme au CLI
+    (`recipeToSearchParams`, qui compte le lead et les auras RES/PRÉ de la
+    recette et l'ajoute à sa ligne de résumé).
     Les sorts de la précision par sort voyagent dans le champ optionnel
     `sortsPrecision` (liste parmi 1, 2 et 3, toute autre valeur refusée avec
     son chemin), omis sans sort coché ; absent d'une recette antérieure =

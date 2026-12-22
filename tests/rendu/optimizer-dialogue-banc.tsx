@@ -76,8 +76,8 @@ export async function scenario(nom: string): Promise<[boolean, string][]> {
       const initial = JSON.stringify(listes.teams), disque = localStorage.getItem(OPTIMIZER_MEMBERS_STORAGE_KEY);
       await choisir('Leader de l’équipe', especeDe(2));
       verifier(JSON.stringify(valeurs()) === JSON.stringify(['Resistance', '41', 'Element', 'water']), 'leader élémentaire : les quatre menus reprennent son skill');
-      verifier(menu(labels[0]).selectedOptions[0].textContent!.includes('sans effet calculé'), 'Résistance : valeur conservée et sans effet calculé affiché');
-      verifier(dialogue().querySelector('[role="status"]')!.textContent!.includes('sans effet calculé'), 'la mention est lisible dans le corps, même si le menu tronque son libellé');
+      verifier(!menu(labels[0]).selectedOptions[0].textContent!.includes('sans effet calculé'), 'Résistance : un lead appliqué, sans mention « sans effet calculé »');
+      verifier(!dialogue().querySelector('[role="status"]')?.textContent?.includes('sans effet calculé'), 'Résistance : aucune mention d’absence d’effet dans le corps');
       await choisir('Leader de l’équipe', especeDe(0));
       verifier(valeurs()[0] === 'Attack Speed' && valeurs()[1] === '24' && valeurs()[2] === 'Guild' && menu(labels[3]).disabled, 'autre leader : type, montant et portée remplacés, élément désactivé');
       await choisir(labels[0], 'HP'); await choisir(labels[1], '44'); await choisir(labels[2], 'Element'); await choisir(labels[3], 'wind');

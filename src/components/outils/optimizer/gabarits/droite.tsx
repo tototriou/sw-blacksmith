@@ -178,7 +178,7 @@ function ResultatsGabarit({ ctx, mode }: { ctx: ContexteGabarits; mode: AttenteR
         objective={ctx.optimizer.objective} aurasPropresDe={() => AUCUNE_AURA} damageSetup={ctx.optimizer.damageSetup} />
       <GrilleResultats bureau grilleResultatsRef={grille} composition={{ cartes: candidats, premierRang: 1, placesEnAttente: 0, aVerifier: [] }}
         runeById={runeById} relicUsageById={undefined} metric={metric} openDetailKey={null} onToggleDetail={rien}
-        proprietesCarte={() => ({ artifacts: exemplaire?.gear.artifacts ?? [], onValidate: rien, validated: 'non', onCompare: rien })} hauteurCarte={null} />
+        proprietesCarte={() => ({ artifacts: exemplaire?.gear.artifacts ?? [], plafondEfficience: null, onValidate: rien, validated: 'non', onCompare: rien })} hauteurCarte={null} />
       {mode === 'vingt' && (
         <PaginationResultats setResultsPage={setPage} resultsPage={page} pageDraft={brouillon} setPageDraft={setBrouillon} totalResultsPages={3} />
       )}
