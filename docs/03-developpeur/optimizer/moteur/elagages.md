@@ -117,7 +117,7 @@ en garder le résultat passe par un canal différent, coopératif :
     encore ajouter** (`guaranteedMin`) : le bonus d'un set non demandé, ou
     d'une activation de plus d'un set demandé
     (`additionalSetActivationHeadroom`), et, interrupteur RES/PRE activé,
-    8 points par activation Tolerance ou Accuracy **propre** possible
+    10 points par activation Tolerance ou Accuracy **propre** possible
     (`auraResPreHeadroom`, `pointsAuraResPrePropres`) — une Intangible
     pouvant, dans les deux cas, en compléter la dernière pièce. Le compte
     porte sur tout le pool, plafonné aux emplacements libres : une borne
@@ -482,6 +482,75 @@ diviseur (sans set demandé : 112 046 à 10, 104 757 à 25, 82 250 à 100) et
 le pic de mémoire du CLI monte quand il baisse (0,9 Go à 100, 1,6 Go à 25,
 2,3 Go à 10). 25 est le choix de l'utilisateur. `estimatePairBound`
 (outils de mesure) ne connaît pas le réglage.
+
+### Plafonner l'efficience
+
+Réglage avancé « Plafonner l'efficience »
+([conditions-et-reglages.md § Réglages avancés](../../../02-app/optimizer/ecran/conditions-et-reglages.md#réglages-avancés)) :
+la mesure d'un build (`BuildCandidate.effTotal`, Efficience ou Score SW)
+perd ce que Taux Crit et RES apportent au-delà de 100 % et la Précision
+au-delà de 85 %, sur le total de la fiche plus le lead d'« État de mon
+monstre », plus, sous `compterAurasResPre`, 10 points par aura
+Tolerance ou Accuracy, externe ou propre au build (la règle de
+`totalCondition`). `SearchParams.plafondEfficience` n'a qu'un producteur,
+`plafondEfficienceDe` (efficiencePlafonnee.ts), appelé par l'écran
+(`handleSearch`, lead effectif du membre) et par le CLI
+(`recipeToSearchParams`, lead de la recette) ; il fige le lead et les
+auras externes en points (`PlafondEfficience.lead`, `.auras`). Les auras
+propres sont celles du build ; `supplementDuPlafond` est le seul calcul de ce
+qui s'ajoute au total de la fiche, à partir de leur nombre d'activations.
+
+- **Une seule formule** : `mesureDesRunes` (runeBuildOptim.ts) écrit
+  `effTotal` dans `pairBuckets` et dans `Collecteur.valider`
+  (appariementRapide.ts), et `candidateMetricTotal` la relit pour
+  l'affichage et le tri. Le noyau typé (`ValidationTypee.effTotal`) refait
+  l'expression de `retenueDePlafond` avec la même `retenueDeLaStat`, sur ses
+  totaux et sur des `ratioDeLaRune` précalculés par demi-build, sommés dans
+  l'ordre des six runes. Les quatre écrivent la même valeur au bit près
+  (`tests/efficience-plafonnee.test.ts`).
+- **Des lectures que la paire a déjà faites.** Le noyau typé lit les
+  activations des auras propres dans les comptes de sets de la paire
+  (`aurasDeLaPaire`), sans relire les six runes, et ne calcule la mesure
+  qu'une fois par paire (`mesureDeLaPaire`). `retenueDesLignes`, qui n'a que
+  le build, sort d'abord par `peutDepasser` : la retenue est nulle quand ni
+  Taux Crit, ni RES, ni PRÉ ne peut dépasser son seuil.
+- **Une retenue, jamais une note recalculée** : la mesure plafonnée vaut la
+  mesure brute moins une retenue positive. Le potentiel des compartiments et
+  la somme brute des runes restent donc des majorants sûrs.
+- **La borne perd déjà ce que la paire perd au moins.** Au-delà du plafond de
+  résultats, la mesure plafonnée est plus basse, donc le seuil de la
+  sélection aussi : comparée à la somme brute, il n'écarterait presque plus
+  rien. `ValidationTypee.retenueDesParts` minore la retenue d'une paire en
+  parts de demi-build, `Σ max(0, min(eA + eB, rA + rB))` sur les stats
+  plafonnées (`e` : l'excès, `r` : ce que les runes donnent à la stat), et
+  `survivantsSousRetenue` la retire à chaque survivant de la ligne. L'excès y
+  est exact, sauf pour un bonus de set ou une aura propre, comptés seulement
+  s'ils viennent des sets demandés ou de trois runes d'une même moitié : la
+  retenue ne baisse jamais quand un total monte, moins d'activations la
+  minorent. Un bonus de set négatif retire le minorant. Un build validé dont
+  la mesure ne dépasse pas le seuil n'est pas collecté non plus
+  (`Collecteur.viserObjectif`).
+- **Pré-filtrage** : il classe toujours les runes sur leur mesure brute. Il
+  est heuristique de toute façon ; sous ce réglage, il peut garder une rune
+  dont l'apport au-delà du seuil ne compte plus.
+- **Coût au-delà du plafond.** Mesuré sur un compte réel de 4 426 runes
+  (Efficience, sans set, plafond d'un million, CLI séquentiel, appariement
+  seul), mêmes builds gardés avec et sans ces deux filtres :
+
+  | Préréglage, lead et aura | Réglage éteint | Allumé, borne brute | Allumé |
+  | --- | --- | --- | --- |
+  | Bas, aucun | 4,1 s | 5,6 s | 4,6 s |
+  | Bas, Précision 41 % et une Accuracy | 3,3 s | 9,5 s | 5,6 s |
+  | Extrême, aucun | 4,8 à 5,9 s | 8,6 s | 6,4 à 6,8 s |
+  | Extrême, Précision 41 % et une Accuracy | 5,4 à 5,8 s | 18,1 s | 7,7 à 8,5 s |
+
+  Ranger le parcours par tranches de mesure plafonnée, comme pour PV
+  effectifs, a été essayé et ralentit (8,9 à 9,7 s en Extrême avec lead et
+  aura) : la mesure des runes borne déjà la note de près.
+- **Artéfacts et relique** : aucune principale Taux Crit, RES ou Précision
+  (`ARTIFACT_MAIN`, `RELIC_MAIN`). La résolution de l'équipement ne change
+  donc pas la retenue, qui ne lit que les runes, la base, le lead et les
+  auras RES/PRÉ.
 
 ### Élagage min/max, périmètre figé et exécution en générateur
 

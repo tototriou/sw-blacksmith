@@ -321,7 +321,8 @@ async function run(): Promise<void> {
   const setup = src.recipe.damageSetup ?? DEFAULT_DAMAGE_SETUP;
   const realDamage = buildRealDamageContext(src.recipe, src.loaded.com2usId, params.artifacts);
   const options = optionsDeClassement({
-    realDamage, damageSetup: setup, runeById, metric: src.recipe.metric, aurasPropresDe: aurasPropresParRunes(runeById),
+    realDamage, damageSetup: setup, runeById, metric: src.recipe.metric, plafondEfficience: params.plafondEfficience ?? null,
+    aurasPropresDe: aurasPropresParRunes(runeById),
     contexteExclusive: { setup, element: loadMonstersList().find((m) => m.com2usId === src.loaded.com2usId)?.element ?? null },
     // Comme classerCommeLEcran sans cache de résolution.
     artefactsDuBuild: () => null, etatReliqueDe: () => etatReliqueDuBuild(undefined, params.relicContext, params.relic),

@@ -3633,7 +3633,7 @@ export const en: Dictionnaire = {
         optimiseDebut: 'The sets of the optimized monster are ',
         comptes: 'counted automatically',
         optimiseFin: ' on each build, even if they are not searched for: do not enter them here.',
-        valeurs: 'Fight, Determination and Enhance each add 8% of base ATK, DEF or HP; Accuracy and Tolerance, 8 points of Accuracy or RES.',
+        valeurs: 'Fight, Determination and Enhance each add 8% of base ATK, DEF or HP; Accuracy and Tolerance, 10 points of Accuracy or RES.',
       },
       rappel: 'Remember to check the external aura sets.',
       ajouter: 'Add an aura set',
@@ -3816,6 +3816,17 @@ export const en: Dictionnaire = {
           'Swift + Will is allowed, Swift with two stray runes is not. Will + Shield + Revenge is allowed, Will + Shield with two stray runes is not. Four Will runes count as two complete sets.',
         intangible: 'An Intangible rune is accepted when it completes a set. The search can be a little slower with this setting.',
       },
+      plafonnerEfficience: 'Cap efficiency',
+      plafonnerEfficienceAide: {
+        seuils: (tc: string, res: string, pre: string) =>
+          `On, a build’s efficiency no longer counts what goes past these thresholds: ${tc} 100%, ${res} 100%, ${pre} 85%.`,
+        pourquoi: (pre: string) =>
+          `The game caps these stats at 100%, and every monster keeps at least a 15% chance to resist: past 85%, ${pre} adds nothing.`,
+        lead: (etat: string, pre: string, auras: string) =>
+          `The leader skill chosen in “${etat}” counts in the total: with a 41% ${pre} leader skill, anything past 44% ${pre} on the build is removed. When “${auras}” is on, those auras count too, from “${etat}” as well as from the build.`,
+        bareme:
+          'The extra points are removed at the rate of a substat, never more than what the runes give to that stat. The Score is capped the same way. The setting applies to the next search.',
+      },
       diagnostic: 'In-depth diagnosis on 0 results',
       diagnosticAide: 'After a search with 0 results, identifies which set condition frees the most candidates when removed — ',
       diagnosticIndice: 'a hint, not a proof',
@@ -3831,7 +3842,7 @@ export const en: Dictionnaire = {
         tolerance: 'Tolerance',
         ou: ' or ',
         accuracy: 'Accuracy',
-        ajoute: ' set adds 8 points of RES or Accuracy to the ',
+        ajoute: ' set adds 10 points of RES or Accuracy to the ',
         minMax: 'minimums and maximums',
         conditions: (ou: string) =>
           ` of these two conditions: those of the other monsters, entered in ${ou}, and those formed by the runes of each build.`,

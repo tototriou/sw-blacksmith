@@ -117,7 +117,7 @@ function ExclusionGabarit({ ctx, initial }: { ctx: ContexteGabarits; initial: Re
   );
 }
 
-interface ReglagesAvances { prefiltrage?: ProfondeurRecherche; simulation?: SimulationRunes; diagnostic?: boolean; toutes?: boolean; auras?: boolean; sansBroken?: boolean }
+interface ReglagesAvances { prefiltrage?: ProfondeurRecherche; simulation?: SimulationRunes; diagnostic?: boolean; toutes?: boolean; auras?: boolean; sansBroken?: boolean; plafonner?: boolean }
 function AvancesGabarit({ ctx, initial }: { ctx: ContexteGabarits; initial: ReglagesAvances }) {
   const o = ctx.optimizer;
   const [prefiltrage, setPrefiltrage] = useState(initial.prefiltrage ?? o.slotFilterPreset);
@@ -126,6 +126,7 @@ function AvancesGabarit({ ctx, initial }: { ctx: ContexteGabarits; initial: Regl
   const [auras, setAuras] = useState(initial.auras ?? o.compterAurasResPre);
   const [simulation, setSimulation] = useState(initial.simulation ?? o.simulationRunes);
   const [sansBroken, setSansBroken] = useState(initial.sansBroken ?? o.interdireBroken);
+  const [plafonner, setPlafonner] = useState(initial.plafonner ?? o.plafonnerEfficience);
   const ref = { current: null };
   return (
     <ReglagesAvancesBureau>
@@ -133,7 +134,8 @@ function AvancesGabarit({ ctx, initial }: { ctx: ContexteGabarits; initial: Regl
         diagnoseBlockingEnabled={diagnostic} setDiagnoseBlockingEnabled={setDiagnostic}
         optimiserArtefacts={o.optimiserArtefacts}
         verifierToutesLesCombinaisons={toutes} setVerifierToutesLesCombinaisons={setToutes}
-        simulationRunes={simulation} setSimulationRunes={setSimulation} interdireBroken={sansBroken} setInterdireBroken={setSansBroken} interrupteurResPrePanneauRef={ref}
+        simulationRunes={simulation} setSimulationRunes={setSimulation} interdireBroken={sansBroken} setInterdireBroken={setSansBroken}
+        plafonnerEfficience={plafonner} setPlafonnerEfficience={setPlafonner} interrupteurResPrePanneauRef={ref}
         interrupteurResPreBureauRef={ref} attentionResPre={null} compterAurasResPre={auras} setCompterAurasResPre={setAuras} bureau />
     </ReglagesAvancesBureau>
   );

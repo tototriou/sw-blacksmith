@@ -100,7 +100,7 @@ annexe, non contrainte, qui varie en sens opposé (`:400-404`, `:801-805`).
 `testRuneOptimAurasCoupes…` (`tests/rune-optim-auras-coupes.test.ts`)
 confronte `searchBuilds`, de bout en bout, à un oracle exhaustif sur le pool
 avant préparation. L'oracle ne partage avec le moteur que `computeStats` et
-`activeSets` ; il compte lui-même les activations d'aura, les +8 points
+`activeSets` ; il compte lui-même les activations d'aura, les +10 points
 RES/PRE, le combo demandé et les conditions, sans appeler `prepareSearch` ni
 aucune coupe (`:6-12`). Les heuristiques sont desserrées pour qu'une absence
 soit imputable (`:185`).

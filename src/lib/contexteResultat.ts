@@ -97,6 +97,7 @@ function preparationDuContexte(c: ContexteResultat) {
 export function optionsDuContexte(c: ContexteResultat, cache: ReadonlyMap<string, ResultatArtefacts> | null, metric: OptimMetric) {
   const runeById = runesDuContexte(c);
   return optionsDeClassement({ realDamage: c.realDamage, damageSetup: c.damageSetup, runeById, metric, reglage: preparationDuContexte(c),
+    plafondEfficience: c.recherche.plafondEfficience ?? null,
     aurasPropresDe: aurasPropresParRunes(runeById),
     artefactsDuBuild: (b) => { const r = cache?.get(cleBuild(b)); return r ? artifactDamageProfile(r.artefacts) : null; },
     etatReliqueDe: (b) => etatReliqueDuBuild(cache?.get(cleBuild(b)), c.recherche.relicContext, c.fiche.relic),

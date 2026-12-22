@@ -146,7 +146,7 @@ jeu dans la langue choisie**, jamais une traduction de l'app. Ils vivent dans
   ou inscrit au **registre des manques** (`EFFETS_SANS_TRADUCTION`,
   [lexique-jeu.test.ts](../../../tests/lexique-jeu.test.ts)). Une mise à jour des données qui
   apporte un effet nouveau ne passe donc pas inaperçue.
-- **Effets de set à valeur curée** : Précision et Tolérance y valent les +8 % du calcul des dégâts
+- **Effets de set à valeur curée** : Précision et Tolérance y valent les +10 % du calcul des dégâts
   réels, pour ne jamais afficher un chiffre que le calcul n'applique pas
   ([valeurs-de-jeu-curees.md](../degats-reels/valeurs-de-jeu-curees.md)).
 

@@ -179,7 +179,7 @@ export const VELASKA_ICON = 'https://swarfarm.com/static/herders/images/monsters
 // ici est toujours traité comme portée `'General'`, sans élément — direct
 // dans `STAT_LABEL` mais pas dans `leadIconUrl`, il faut lui fournir un
 // objet `LeaderSkill` minimal côté écran (voir DamageSetupCard.tsx).
-export const LEADER_SKILL_STATS = ['HP', 'Attack Power', 'Defense', 'Attack Speed', 'Critical Rate', 'Critical DMG'] as const;
+export const LEADER_SKILL_STATS = ['HP', 'Attack Power', 'Defense', 'Attack Speed', 'Critical Rate', 'Critical DMG', 'Resistance', 'Accuracy'] as const;
 export type LeaderSkillStat = (typeof LEADER_SKILL_STATS)[number];
 
 // Valeurs de palier du corpus local public/data/monsters.json — jamais une
@@ -197,9 +197,11 @@ export type LeaderSkillStat = (typeof LEADER_SKILL_STATS)[number];
 // ⚠️ **Un seul palier en Dégâts Crit est CORRECT**, pas un trou de la table :
 // un seul monstre du jeu porte ce leader skill.
 //
-// ⚠️ **Les leads de RES et de Précision existent et sont volontairement
-// ABSENTS** : ils n'ont aucun effet sur les dégâts, seule question à laquelle
-// ce réglage sert. Ne pas les ajouter en croyant combler un oubli.
+// ⚠️ **Les leads de RES et de Précision n'ont aucun effet sur les dégâts** :
+// le combat et le score ne les lisent pas. Ils sont proposés pour la seule
+// « Efficience plafonnée » de l'Optimizer (`plafondEfficienceDe`,
+// efficiencePlafonnee.ts), qui compte le lead dans le total jugé (règle
+// de l'utilisateur).
 // La couverture des valeurs du corpus est vérifiée par
 // tests/leader-skill-paliers.test.ts ; une valeur enregistrée hors liste
 // reste acceptée par le modèle et affichée par l'écran.
@@ -217,6 +219,8 @@ export const LEADER_SKILL_VALEURS: Record<LeaderSkillStat, number[]> = {
   'Attack Speed': [10, 15, 16, 17, 19, 20, 21, 23, 24, 28, 30, 33],
   'Critical Rate': [10, 15, 16, 17, 19, 21, 23, 24, 28, 30, 33, 38],
   'Critical DMG': [25],
+  Resistance: [15, 20, 25, 26, 28, 30, 33, 35, 38, 40, 41, 48, 50, 55],
+  Accuracy: [15, 21, 26, 30, 35, 40, 41, 48, 50, 55],
 };
 
 // ── Compétences d'invocateur ─────────────────────────────────────────────
@@ -6523,18 +6527,27 @@ export function nombreAuraEffectif(setup: DamageSetup, propres: AurasPropres, se
   return nombreAura(setup, set) + propres[set];
 }
 
+// Ce qu'une activation de Tolerance ou d'Accuracy ajoute, en points de RES ou
+// de Précision (règle de l'utilisateur, `valeurs-de-jeu-curees.md`). ⚠️ Pas la
+// valeur de Fight, Determination et Enhance, qui donnent 8 % de la stat de base.
+export const POINTS_RES_PRE_PAR_AURA = 10;
+
 // Points RES/PRE de la part EXTERNE, constante sur toute la recherche, pour
 // les conditions min/max (`avecAurasConditions`). Le combat ne passe pas ici.
 export function pointsAuraResPre(setup: DamageSetup, compter = true): { res: number; acc: number } {
   return compter
-    ? { res: 8 * nombreAura(setup, 'tolerance'), acc: 8 * nombreAura(setup, 'accuracy') }
+    ? {
+        res: POINTS_RES_PRE_PAR_AURA * nombreAura(setup, 'tolerance'),
+        acc: POINTS_RES_PRE_PAR_AURA * nombreAura(setup, 'accuracy'),
+      }
     : { res: 0, acc: 0 };
 }
 
 // Points RES/PRE de la part PROPRE à un build, pour les conditions : la
-// même règle de +8 points par activation, sur Tolerance et Accuracy seules.
+// même règle (`POINTS_RES_PRE_PAR_AURA` par activation), sur Tolerance et
+// Accuracy seules.
 export function pointsAuraResPrePropres(propres: AurasPropres): { res: number; acc: number } {
-  return { res: 8 * propres.tolerance, acc: 8 * propres.accuracy };
+  return { res: POINTS_RES_PRE_PAR_AURA * propres.tolerance, acc: POINTS_RES_PRE_PAR_AURA * propres.accuracy };
 }
 
 /**
@@ -7866,7 +7879,8 @@ export function statsDebutCombat(
 ): StatsDebutCombat {
   const bonus = summonerSkillBonus(setup.summonerSkills, element);
   const leader = resolvedLeaderSkill(setup);
-  const aura = (set: SetAura) => 8 * nombreAuraEffectif(setup, propres, set);
+  const aura = (set: 'fight' | 'determination' | 'enhance') => 8 * nombreAuraEffectif(setup, propres, set);
+  const auraResPre = (set: 'tolerance' | 'accuracy') => POINTS_RES_PRE_PAR_AURA * nombreAuraEffectif(setup, propres, set);
   const avecInvocateur = (key: 'atk' | 'def' | 'hp' | 'spd', extraBasePct = 0) => {
     const row = stats.find((s) => s.key === key);
     if (!row) return 0;
@@ -7877,8 +7891,8 @@ export function statsDebutCombat(
     def: avecInvocateur('def', (leader?.stat === 'Defense' ? leader.pct : 0) + aura('determination')),
     hp: avecInvocateur('hp', (leader?.stat === 'HP' ? leader.pct : 0) + aura('enhance')),
     spd: avecInvocateur('spd', leader?.stat === 'Attack Speed' ? leader.pct : 0),
-    res: (stats.find((s) => s.key === 'res')?.total ?? 0) + aura('tolerance'),
-    acc: (stats.find((s) => s.key === 'acc')?.total ?? 0) + aura('accuracy'),
+    res: (stats.find((s) => s.key === 'res')?.total ?? 0) + auraResPre('tolerance'),
+    acc: (stats.find((s) => s.key === 'acc')?.total ?? 0) + auraResPre('accuracy'),
   };
 }
 

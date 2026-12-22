@@ -348,7 +348,8 @@ export function suivre(e: Espace, objectif: Objective, noter: (c: BuildCandidate
 const PLAFONDS = [1, 7, 60];
 
 export function testSequentiel(espaces: EspaceNote[], objective: Objective): void {
-  let cas = 0, divergences = 0, comptesFaux = 0, avecSauts = 0, lignesSousSeuil = 0, pairesSousProduit = 0, pairesSousTable = 0, buildsSousNote = 0;
+  let cas = 0, divergences = 0, comptesFaux = 0, avecSauts = 0, lignesSousSeuil = 0, pairesSousProduit = 0, pairesSousTable = 0, pairesSousRetenue = 0, buildsSousNote = 0;
+  const plafonnee = espaces.every((e) => e.params.plafondEfficience != null);
   const premieres: string[] = [];
   espaces.forEach((e, rang) => {
     const noter = noterPour(e);
@@ -365,6 +366,7 @@ export function testSequentiel(espaces: EspaceNote[], objective: Objective): voi
       lignesSousSeuil += r.compteurs.lignesSousSeuil;
       pairesSousProduit += r.compteurs.pairesSousProduit;
       pairesSousTable += r.compteurs.pairesSousTable;
+      pairesSousRetenue += r.compteurs.pairesSousRetenue;
       buildsSousNote += r.compteurs.buildsSousNote;
     };
     for (const forcer of [undefined, 'dichotomie', 'lineaire'] as const) juger(`au fil, chemin ${forcer ?? 'automatique'}`, suivre(e, objective, noter, k, forcer));
@@ -379,8 +381,10 @@ export function testSequentiel(espaces: EspaceNote[], objective: Objective): voi
     `${objective} : ${pairesSousProduit} paires que la somme laissait passer écartées par le produit`);
   // Seule une borne par table relit chaque survivant dans la table.
   ok(objective === 'degats_reels' ? pairesSousTable > 0 : pairesSousTable === 0, `${objective} : ${pairesSousTable} paires que la clé laissait passer écartées par la table`);
-  // PV effectifs et Dégâts réels notent chaque build valide avant de le collecter ; Efficience et Vitesse se lisent dans une colonne du bloc.
-  ok(NOTES_A_L_APPARIEMENT.includes(objective) ? buildsSousNote > 0 : buildsSousNote === 0,
+  // Seule « Plafonner l'efficience » retire à la mesure brute la retenue que la paire subit au moins.
+  ok(plafonnee ? pairesSousRetenue > 0 : pairesSousRetenue === 0, `${objective} : ${pairesSousRetenue} paires que la mesure brute laissait passer écartées par la retenue`);
+  // PV effectifs et Dégâts réels notent chaque build valide avant de le collecter, l'Efficience plafonnée lit sa mesure ; Efficience et Vitesse se lisent dans une colonne du bloc.
+  ok(plafonnee || NOTES_A_L_APPARIEMENT.includes(objective) ? buildsSousNote > 0 : buildsSousNote === 0,
     `${objective} : ${buildsSousNote} builds valides laissés hors de la collecte par leur note`);
 }
 
@@ -407,7 +411,8 @@ function lancerSimule(rng: () => number, sansSeuil = false): LancerTravailleur {
 }
 
 export async function testMorceaux(espaces: EspaceNote[], objective: Objective): Promise<void> {
-  let cas = 0, divergences = 0, comptesFaux = 0, avecSauts = 0, pairesSousProduit = 0, pairesSousTable = 0, buildsSousNote = 0;
+  let cas = 0, divergences = 0, comptesFaux = 0, avecSauts = 0, pairesSousProduit = 0, pairesSousTable = 0, pairesSousRetenue = 0, buildsSousNote = 0;
+  const plafonnee = espaces.every((e) => e.params.plafondEfficience != null);
   const premieres: string[] = [];
   const rng = mulberry32(73);
   let temoin = false;
@@ -440,6 +445,7 @@ export async function testMorceaux(espaces: EspaceNote[], objective: Objective):
     if (r.candidates.length < ref.textes.length) avecSauts++;
     pairesSousProduit += r.compteurs.pairesSousProduit;
     pairesSousTable += r.compteurs.pairesSousTable;
+    pairesSousRetenue += r.compteurs.pairesSousRetenue;
     buildsSousNote += r.compteurs.buildsSousNote;
     if (!temoin) {
       // Hors d'une recherche au-delà du plafond, ou vers un Worker qui ne sait pas le recevoir, le seuil ne saute rien.
@@ -456,7 +462,8 @@ export async function testMorceaux(espaces: EspaceNote[], objective: Objective):
   ok(objective === 'ehp' ? pairesSousProduit > 0 : pairesSousProduit === 0,
     `${objective} : en morceaux, ${pairesSousProduit} paires que la somme laissait passer écartées par le produit`);
   ok(objective === 'degats_reels' ? pairesSousTable > 0 : pairesSousTable === 0, `${objective} : en morceaux, ${pairesSousTable} paires que la clé laissait passer écartées par la table`);
-  ok(NOTES_A_L_APPARIEMENT.includes(objective) ? buildsSousNote > 0 : buildsSousNote === 0,
+  ok(plafonnee ? pairesSousRetenue > 0 : pairesSousRetenue === 0, `${objective} : en morceaux, ${pairesSousRetenue} paires que la mesure brute laissait passer écartées par la retenue`);
+  ok(plafonnee || NOTES_A_L_APPARIEMENT.includes(objective) ? buildsSousNote > 0 : buildsSousNote === 0,
     `${objective} : en morceaux, ${buildsSousNote} builds valides laissés hors de la collecte par leur note`);
 }
 

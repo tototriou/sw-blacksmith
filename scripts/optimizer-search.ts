@@ -132,7 +132,8 @@ console.log(
       recipe.excludeUsedRunes ? `ON (${recipe.excludeUsedScope})` : 'off'
     } — vérifier toutes les combinaisons trouvées ${toutVerifierDeLaRecette(recipe) ? 'ON' : 'off'} — ` +
     `simuler ${empreinteSimulation(recipe.simulationRunes ?? SIMULATION_RUNES_AUCUNE) ?? 'off'} — ` +
-    `interdire les broken sets ${params.requirement.sansBroken ? 'ON' : 'off'}`
+    `interdire les broken sets ${params.requirement.sansBroken ? 'ON' : 'off'} — ` +
+    `plafonner l'efficience ${params.plafondEfficience ? `ON (lead TC ${params.plafondEfficience.lead.cr}, RES ${params.plafondEfficience.lead.res}, PRÉ ${params.plafondEfficience.lead.acc} ; auras ${params.plafondEfficience.auras ? `RES ${params.plafondEfficience.auras.res}, PRÉ ${params.plafondEfficience.auras.acc} + celles du build` : 'non comptées'})` : 'off'}`
 );
 console.log(`minStats : ${JSON.stringify(recipe.requirement.minStats)}`);
 console.log(
@@ -613,7 +614,7 @@ if (result.candidates.length === 0) {
         const signe = s.kind === 'min' ? '−' : '+';
         return `${s.key} ${signe}${s.shortfall} suffirait (${s.kind === 'min' ? '≥' : '≤'} ${seuil})`;
       })
-      .join(', ') + ` — ${candidateMetricTotal(m, runeById, recipe.metric).toFixed(1)}`;
+      .join(', ') + ` — ${candidateMetricTotal(m, runeById, recipe.metric, params.plafondEfficience ?? null).toFixed(1)}`;
   console.log('\nQuasi-succès à l’appariement — sous-produit gratuit de la vraie recherche :');
   if (result.globalNearMiss) {
     console.log(`  le plus proche, toutes conditions confondues : ${describe(result.globalNearMiss)}`);

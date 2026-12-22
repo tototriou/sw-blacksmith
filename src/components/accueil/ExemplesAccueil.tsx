@@ -109,7 +109,7 @@ export function ExempleOptimizer({ monstres }: { monstres: ParCom2us }) {
         metric={metric}
         openDetailKey={null}
         onToggleDetail={() => {}}
-        proprietesCarte={() => ({ artifacts: [] })}
+        proprietesCarte={() => ({ artifacts: [], plafondEfficience: null })}
         hauteurCarte={null}
         bureau
       />

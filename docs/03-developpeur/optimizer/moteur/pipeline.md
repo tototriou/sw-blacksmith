@@ -1137,8 +1137,11 @@ d'autant plus vite que le plafond est largement dépassé.
 - **La borne.** `ValidationTypee.bornesDeNote` majore la note de tout build
   retenu (`BornesDeNote`). Efficience et Vitesse : deux parts,
   `note ≤ a[demi-build A] + b[demi-build B]`. Efficience : la somme des
-  valeurs des runes de chaque moitié, sans perte. Vitesse : la VIT des runes
-  de chaque moitié, plus, du côté A, la VIT de base, les apports fixes et
+  valeurs des runes de chaque moitié, sans perte ; sous « Plafonner
+  l'efficience », moins la retenue que la paire subit au moins
+  (`BornesDeNote.retenue`,
+  [elagages.md § Plafonner l'efficience](elagages.md#plafonner-lefficience)).
+  Vitesse : la VIT des runes de chaque moitié, plus, du côté A, la VIT de base, les apports fixes et
   chaque set de VIT compté à son plus grand nombre d'activations
   (`activationsAuPlus` : celles que la recherche demande, plus ce que
   tiennent les emplacements que les sets demandés laissent libres). Sous la
@@ -1225,8 +1228,10 @@ d'autant plus vite que le plafond est largement dépassé.
   `seuilDeProduit`). Une table passe par la même clé sous une forme affine
   de son logarithme, comparée à `seuilEnLog(seuil)` et refaite quand le
   seuil sort de la plage où elle vaut ; les survivants de la ligne relisent
-  ensuite leur cellule (`survivantsAuDessusDeLaTable`). En PV effectifs et
-  en Dégâts réels, un build validé n'est collecté que si sa note même
+  ensuite leur cellule (`survivantsAuDessusDeLaTable`). La retenue du
+  plafond d'efficience se lit de même sur les survivants
+  (`survivantsSousRetenue`). En PV effectifs, en Dégâts réels et en
+  Efficience plafonnée, un build validé n'est collecté que si sa note même
   dépasse `seuilDeProduit(seuil)`.
 - **Pourquoi le résultat ne change pas.** Le seuil est une note que
   `plafond` builds déjà reçus égalent ou dépassent. Une paire sautée, de
@@ -1260,7 +1265,9 @@ qui retire la borne et la demande que le hook de l'écran envoie. Pour
 Dégâts réels, par `tests/seuil-de-note-degats-reels.test.ts`, de la même
 façon, sur des sorts qui lisent chaque stat, des paliers et des sets
 demandés ; la croissance de la note en chaque stat et en chaque aura propre,
-sur tout le corpus des sorts, par `testMonotonieDegatsCorpus`.
+sur tout le corpus des sorts, par `testMonotonieDegatsCorpus`. Pour
+l'Efficience plafonnée, par `testEfficiencePlafonneeSousSeuil`, sur des
+espaces qui portent chaque set, lead et aura que la retenue lit.
 
 **Mesuré** sur un vrai compte (2026-12-19, CLI, deux Workers d'appariement,
 objectif Efficience, VIT ≥ 300). Au préréglage Bas, plafond de 100 000 :

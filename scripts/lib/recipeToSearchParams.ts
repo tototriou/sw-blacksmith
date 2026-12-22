@@ -15,6 +15,7 @@ import { OptimizerRecipe } from '../../src/lib/optimizerRecipe';
 import { SIMULATION_RUNES_AUCUNE, poolDeRecherche } from '../../src/lib/runesMaxees';
 import { DEFAULT_RELIC_MIN_UPGRADE, RelicIntent, DEFAULT_RELIC_MAIN_CHOICE } from '../../src/hooks/useOptimizerState';
 import { resoudreContexteRelique } from '../../src/lib/relicOptim';
+import { plafondEfficienceDe } from '../../src/lib/efficiencePlafonnee';
 import {
   DEFAULT_DAMAGE_SETUP,
   aurasPropresDesRunes,
@@ -538,6 +539,10 @@ export function recipeToSearchParams(
     pool: resolvePool(recipe, loaded, exclusionData),
     requirement: exigenceDeLaRecette(recipe, piecesTypeDuCli(recipe, loaded)),
     metric: recipe.metric,
+    // Comme l'écran (`handleSearch`) : absent de la recette = mesure brute ;
+    // le lead et les auras RES/PRÉ comptés sont ceux de la recette.
+    plafondEfficience: plafondEfficienceDe(recipe.plafonnerEfficience ?? false, recipe.damageSetup ?? DEFAULT_DAMAGE_SETUP,
+      recipe.compterAurasResPre ?? true),
     objective: recipe.objective,
     objectiveStats: resolveObjectiveStats(recipe, loaded),
     // Le filet de 10 minutes de l'écran, toujours (l'ancien `exhaustiveSearch`

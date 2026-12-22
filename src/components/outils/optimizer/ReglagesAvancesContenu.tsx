@@ -23,6 +23,8 @@ export interface ReglagesAvancesContenuProps {
   setSimulationRunes: Dispatch<SetStateAction<SimulationRunes>>;
   interdireBroken: boolean;
   setInterdireBroken: Dispatch<SetStateAction<boolean>>;
+  plafonnerEfficience: boolean;
+  setPlafonnerEfficience: Dispatch<SetStateAction<boolean>>;
   interrupteurResPrePanneauRef: RefObject<HTMLDivElement>;
   interrupteurResPreBureauRef: RefObject<HTMLDivElement>;
   attentionResPre: number | null;
@@ -121,14 +123,16 @@ function LigneMeules({ bureau, antiques, valeur, onChange }: {
   );
 }
 
-export default function ReglagesAvancesContenu({ slotFilterPreset, handleSlotFilterPresetChange, dansPanneau, estimate, diagnoseBlockingEnabled, setDiagnoseBlockingEnabled, optimiserArtefacts, verifierToutesLesCombinaisons, setVerifierToutesLesCombinaisons, simulationRunes, setSimulationRunes, interdireBroken, setInterdireBroken, interrupteurResPrePanneauRef, interrupteurResPreBureauRef, attentionResPre, compterAurasResPre, setCompterAurasResPre, bureau = false }: ReglagesAvancesContenuProps) {
+export default function ReglagesAvancesContenu({ slotFilterPreset, handleSlotFilterPresetChange, dansPanneau, estimate, diagnoseBlockingEnabled, setDiagnoseBlockingEnabled, optimiserArtefacts, verifierToutesLesCombinaisons, setVerifierToutesLesCombinaisons, simulationRunes, setSimulationRunes, interdireBroken, setInterdireBroken, plafonnerEfficience, setPlafonnerEfficience, interrupteurResPrePanneauRef, interrupteurResPreBureauRef, attentionResPre, compterAurasResPre, setCompterAurasResPre, bureau = false }: ReglagesAvancesContenuProps) {
   // ⚠️ **Au bureau, deux sections sans boîte**, empilées sous un trait fin
   // (`SECTIONS`, bureau/panneau.ts) : la colonne « Aura, exclusion, avancés »
   // est un panneau, et une boîte de plus y ferait la mosaïque que le trait
   // évite (docs/02-app/optimizer/ecran/README.md, « Panneaux et sections »).
   // À 314 px, la grille tenait déjà sur une colonne : rien ne change de place.
-  const o = useTraduction().optimizer;
+  const textes = useTraduction();
+  const o = textes.optimizer;
   const r = o.avances;
+  const stats = textes.jeu.stats;
   const boite = bureau ? '' : 'rounded-lg border border-border-soft bg-panel2 px-2 py-1.5';
   // « Exhaustif » : dans l'application de bureau seulement, aux deux formats de
   // sa fenêtre ; ailleurs, une valeur « Exhaustif » reçue se montre en Moyen, ce que
@@ -240,6 +244,38 @@ export default function ReglagesAvancesContenu({ slotFilterPreset, handleSlotFil
             <br />
             <br />
             {r.sansBrokenAide.intangible}
+          </HelpPopover>
+          }
+        />
+      </div>
+
+      {/* « Plafonner l'efficience » : désactivé par défaut, lu au clic sur
+          « Rechercher » (`SearchParams.plafonnerEfficience`). Il change la
+          mesure qui classe les builds, pas ce que la recherche peut proposer :
+          sous « Interdire les broken sets », au même rang. */}
+      <div className="flex items-center justify-between gap-2 py-3">
+        <LibelleEtAide
+          bureau={bureau}
+          libelle={r.plafonnerEfficience}
+          interrupteur={
+            <Interrupteur
+              actif={plafonnerEfficience}
+              onChange={setPlafonnerEfficience}
+              aria-label={r.plafonnerEfficience}
+            />
+          }
+          aide={
+          <HelpPopover title={r.plafonnerEfficience}>
+            {r.plafonnerEfficienceAide.seuils(stats.cr, stats.res, stats.acc)}
+            <br />
+            <br />
+            {r.plafonnerEfficienceAide.pourquoi(stats.acc)}
+            <br />
+            <br />
+            {r.plafonnerEfficienceAide.lead(o.etat.titre, stats.acc, r.aurasResPre)}
+            <br />
+            <br />
+            {r.plafonnerEfficienceAide.bareme}
           </HelpPopover>
           }
         />

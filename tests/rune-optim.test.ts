@@ -853,17 +853,17 @@ export default function testRuneOptim() {
     const attenduScore = runes.reduce((s, r) => s + runeScore(r), 0);
 
     egal(
-      candidateMetricTotal(candidate, runeById, 'eff'),
+      candidateMetricTotal(candidate, runeById, 'eff', null),
       attenduEff,
       "recalcule l'efficience réelle des 6 runes, jamais `effTotal`"
     );
     egal(
-      candidateMetricTotal(candidate, runeById, 'score'),
+      candidateMetricTotal(candidate, runeById, 'score', null),
       attenduScore,
       "recalcule le score SW réel des 6 runes, jamais `effTotal`"
     );
     ok(
-      candidateMetricTotal(candidate, runeById, 'eff') !== candidateMetricTotal(candidate, runeById, 'score'),
+      candidateMetricTotal(candidate, runeById, 'eff', null) !== candidateMetricTotal(candidate, runeById, 'score', null),
       'efficience et score restent deux mesures distinctes, pas interchangeables'
     );
   }

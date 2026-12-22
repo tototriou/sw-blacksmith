@@ -43,6 +43,7 @@ export const CHAMPS_OPTIMIZER_SESSION = [
   'verifierToutesLesCombinaisons',
   'simulationRunes',
   'interdireBroken',
+  'plafonnerEfficience',
   'slotFilterPreset',
   'sortBy',
   // Les filtres d'affichage des résultats voyagent avec le tri.
