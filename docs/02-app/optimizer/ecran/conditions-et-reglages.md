@@ -269,7 +269,7 @@ Ce document décrit les conditions, l'inventaire et les réglages avancés.
      au build (règle de l'utilisateur). Les auras Tolerance et Accuracy
      comptent aussi, comme pour les conditions RES/PRÉ et sous le même
      interrupteur « Compter les effets d'auras Tolerance et Précision dans
-     les conditions » : 8 points par activation,
+     les conditions » : 10 points par activation,
      celles d'« État de mon monstre » et celles des propres sets du build
      (règle de l'utilisateur). Aucune autre aura, aucune compétence
      d'invocateur. Les points en trop sont retirés au barème d'une sous-stat
@@ -322,7 +322,7 @@ Ce document décrit les conditions, l'inventaire et les réglages avancés.
    - **« Compter les effets d'auras Tolerance et Précision dans les
      conditions »**, activé par défaut : le contrôle de `compterAurasResPre` (point 7
      ci-dessus) — activé, chaque set Tolerance ou Accuracy, externe ou
-     propre au build, ajoute 8 points aux minimums ET aux maximums de RES
+     propre au build, ajoute 10 points aux minimums ET aux maximums de RES
      et de Précision ; désactivé, ces deux conditions ignorent les auras,
      sans rien retirer des dégâts ni des PV effectifs. Son aide le dit.
      Il décide aussi si ces auras comptent dans le total que juge

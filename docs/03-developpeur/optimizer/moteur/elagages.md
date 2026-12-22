@@ -117,7 +117,7 @@ en garder le résultat passe par un canal différent, coopératif :
     encore ajouter** (`guaranteedMin`) : le bonus d'un set non demandé, ou
     d'une activation de plus d'un set demandé
     (`additionalSetActivationHeadroom`), et, interrupteur RES/PRE activé,
-    8 points par activation Tolerance ou Accuracy **propre** possible
+    10 points par activation Tolerance ou Accuracy **propre** possible
     (`auraResPreHeadroom`, `pointsAuraResPrePropres`) — une Intangible
     pouvant, dans les deux cas, en compléter la dernière pièce. Le compte
     porte sur tout le pool, plafonné aux emplacements libres : une borne
@@ -490,7 +490,7 @@ Réglage avancé « Plafonner l'efficience »
 la mesure d'un build (`BuildCandidate.effTotal`, Efficience ou Score SW)
 perd ce que Taux Crit et RES apportent au-delà de 100 % et la Précision
 au-delà de 85 %, sur le total de la fiche plus le lead d'« État de mon
-monstre », plus, sous `compterAurasResPre`, 8 points par aura
+monstre », plus, sous `compterAurasResPre`, 10 points par aura
 Tolerance ou Accuracy, externe ou propre au build (la règle de
 `totalCondition`). `SearchParams.plafondEfficience` n'a qu'un producteur,
 `plafondEfficienceDe` (efficiencePlafonnee.ts), appelé par l'écran
@@ -509,7 +509,7 @@ le seul calcul de ce qui s'ajoute au total de la fiche.
   l'ordre des six runes. Les quatre écrivent la même valeur au bit près
   (`tests/efficience-plafonnee.test.ts`).
 - **Sortie rapide** (`peutDepasser`) : quand ni Taux Crit, ni RES, ni PRÉ ne
-  peut dépasser son seuil (total, lead, auras externes, plus 24 points
+  peut dépasser son seuil (total, lead, auras externes, plus 30 points
   d'auras propres au plus), la retenue est nulle sans relire les runes.
   `effTotal` est lu pour chaque build jugé au-delà du plafond, des millions
   de fois.

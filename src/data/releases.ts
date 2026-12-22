@@ -76,6 +76,7 @@ export const RELEASES: Release[] = [
     changes: [
       { kind: 'fix', scope: 'Optimizer', text: 'En profondeur « Exhaustif », les résultats d’Extrême s’affichent et restent utilisables pendant la recherche plus large, qui part aussitôt sans paliers intermédiaires.' },
       { kind: 'feat', scope: 'Optimizer', text: 'Nouvelle option « Plafonner l’efficience » : Taux Crit et RES au-delà de 100 %, Précision au-delà de 85 %, lead et auras compris, ne comptent plus.' },
+      { kind: 'fix', scope: 'Optimizer', text: 'Les sets Tolérance et Précision apportent 10 % par set, comme en jeu, et non plus 8 %.' },
     ],
   },
   {

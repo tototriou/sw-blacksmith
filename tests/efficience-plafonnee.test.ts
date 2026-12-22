@@ -49,7 +49,7 @@ const avecAuras = (res: number, acc: number, base: PlafondEfficience = SANS_LEAD
 
 // La référence : la mesure des six runes, moins, par stat plafonnée, les
 // points au-delà du seuil (total de la fiche, plus le lead, plus, quand elles
-// comptent, les auras externes et 8 points par set Tolerance ou Accuracy
+// comptent, les auras externes et 10 points par set Tolerance ou Accuracy
 // actif sur le build) au barème d'une sous-stat, bornés par ce que les runes
 // donnent à la stat dans la mesure.
 function mesureReference(runes: RuneDetail[], base: BaseStats, metric: OptimMetric, plafond: PlafondEfficience | null): number {
@@ -62,7 +62,7 @@ function mesureReference(runes: RuneDetail[], base: BaseStats, metric: OptimMetr
   for (const key of ['cr', 'res', 'acc'] as const) {
     const code = CODES[key];
     const actifs = activeSets(runes.map((r) => r.set));
-    const propre = key === 'res' ? 8 * actifs.filter((x) => x === 'tolerance').length : key === 'acc' ? 8 * actifs.filter((x) => x === 'accuracy').length : 0;
+    const propre = key === 'res' ? 10 * actifs.filter((x) => x === 'tolerance').length : key === 'acc' ? 10 * actifs.filter((x) => x === 'accuracy').length : 0;
     const aura = plafond.auras && key !== 'cr' ? plafond.auras[key] + propre : 0;
     const total = stats.find((s) => s.key === key)!.total + plafond.lead[key] + aura;
     if (total <= SEUILS[key]) continue;
@@ -153,22 +153,22 @@ export function testEfficiencePlafonneeRetenue() {
     'un lead qui dépasse seul le seuil : jamais plus que ce que les runes donnent');
   egal(candidateMetricTotal(pre50, runes50, 'eff', avecLead('res', 41)), candidateMetricTotal(pre50, runes50, 'eff', null), 'un lead d’une autre stat ne touche pas la Précision');
 
-  // Les auras Tolerance et Accuracy comptent aussi (règle de l'utilisateur) : 8 points
+  // Les auras Tolerance et Accuracy comptent aussi (règle de l'utilisateur) : 10 points
   // par activation, externes (État de mon monstre) ou propres au build.
   egal(candidateMetricTotal(pre44, runes44, 'eff', avecAuras(0, 0, avecLead('acc', 41))), candidateMetricTotal(pre44, runes44, 'eff', null),
     'auras comptées mais aucune : 41 + 44 = 85 %, rien de retenu');
-  ok(proche(candidateMetricTotal(pre44, runes44, 'eff', null) - candidateMetricTotal(pre44, runes44, 'eff', avecAuras(0, 8, avecLead('acc', 41))), ((8 / 40) / 2.8) * 100),
-    'une aura Accuracy externe : 41 + 44 + 8 = 93 %, 8 points retenus');
+  ok(proche(candidateMetricTotal(pre44, runes44, 'eff', null) - candidateMetricTotal(pre44, runes44, 'eff', avecAuras(0, 10, avecLead('acc', 41))), ((10 / 40) / 2.8) * 100),
+    'une aura Accuracy externe : 41 + 44 + 10 = 95 %, 10 points retenus');
   const accuracy = (valeur: number) => [rune(31, 1, [[12, valeur]], [2, 63], 'accuracy'), rune(32, 2, [[2, 5]], [2, 63], 'accuracy'),
     ...[3, 4, 5, 6].map((s) => rune(30 + s, s, [[2, 5]]))];
   const runesAcc = accuracy(44);
   const candidatAcc: BuildCandidate = { runeIds: runesAcc.map((r) => r.id), stats: computeStats({ base: ficheSansPre, runes: runesAcc, artifacts: [] }), effTotal: 0 };
   const parIdAcc = new Map(runesAcc.map((r) => [r.id, r]));
-  ok(proche(candidateMetricTotal(candidatAcc, parIdAcc, 'eff', null) - candidateMetricTotal(candidatAcc, parIdAcc, 'eff', avecAuras(0, 0, avecLead('acc', 41))), ((8 / 40) / 2.8) * 100),
-    'un set Accuracy sur le build : ses 8 points comptent, 41 + 44 + 8 = 93 %');
+  ok(proche(candidateMetricTotal(candidatAcc, parIdAcc, 'eff', null) - candidateMetricTotal(candidatAcc, parIdAcc, 'eff', avecAuras(0, 0, avecLead('acc', 41))), ((10 / 40) / 2.8) * 100),
+    'un set Accuracy sur le build : ses 10 points comptent, 41 + 44 + 10 = 95 %');
   egal(candidateMetricTotal(candidatAcc, parIdAcc, 'eff', avecLead('acc', 41)), candidateMetricTotal(candidatAcc, parIdAcc, 'eff', null),
     'auras RES/PRÉ non comptées (interrupteur éteint) : ni le set du build ni les externes');
-  ok(proche(candidateMetricTotal(pre50, runes50, 'eff', null) - candidateMetricTotal(pre50, runes50, 'eff', avecAuras(24, 0, avecLead('res', 41))), 0),
+  ok(proche(candidateMetricTotal(pre50, runes50, 'eff', null) - candidateMetricTotal(pre50, runes50, 'eff', avecAuras(30, 0, avecLead('res', 41))), 0),
     'auras Tolerance : elles comptent en RES, jamais en Précision');
 
   // `plafondEfficienceDe` : le seul producteur, lead et auras de la recette ou de l'écran.
@@ -180,7 +180,7 @@ export function testEfficiencePlafonneeRetenue() {
   egal(plafondEfficienceDe(true, setup({ stat: 'Critical Rate', pct: 33 }), false), avecLead('cr', 33), 'lead Taux Crit 33 % : compté en Taux Crit');
   egal(plafondEfficienceDe(true, setup({ stat: 'Attack Power', pct: 33 }), false), SANS_LEAD, 'lead d’une autre stat : rien');
   const externes = { ...setup(undefined), setsAuraExternes: [{ set: 'tolerance' as const, nombre: 2 }, { set: 'accuracy' as const, nombre: 1 }] };
-  egal(plafondEfficienceDe(true, externes, true), avecAuras(16, 8), 'auras comptées : 8 points par aura Tolerance ou Accuracy externe');
+  egal(plafondEfficienceDe(true, externes, true), avecAuras(20, 10), 'auras comptées : 10 points par aura Tolerance ou Accuracy externe');
   egal(plafondEfficienceDe(true, externes, false), SANS_LEAD, 'auras non comptées : rien des externes');
 
   // Le tri par Efficience suit le plafond de la recherche.
@@ -203,8 +203,8 @@ export function testEfficiencePlafonneeRetenue() {
   ok(parseOptimizerRecipe(JSON.stringify({ ...brut, plafonnerEfficience: 'oui' }), fr).recipe === null, 'recette : une valeur non booléenne est refusée');
 }
 
-const LEADS: readonly PlafondEfficience[] = [SANS_LEAD, avecLead('acc', 41), avecAuras(8, 16), avecLead('cr', 33), avecAuras(0, 0), avecLead('res', 40),
-  avecAuras(16, 8, avecLead('acc', 26))];
+const LEADS: readonly PlafondEfficience[] = [SANS_LEAD, avecLead('acc', 41), avecAuras(10, 20), avecLead('cr', 33), avecAuras(0, 0), avecLead('res', 40),
+  avecAuras(20, 10, avecLead('acc', 26))];
 // Des sets d'aura Tolerance et Accuracy dans le pool, pour que leurs
 // activations propres comptent dans le total.
 const SETS_AURAS = ['violent', 'tolerance', 'accuracy', 'will', 'intangible'];

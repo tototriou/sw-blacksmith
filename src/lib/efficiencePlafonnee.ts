@@ -27,7 +27,7 @@
 // ⚠️ **Les auras Tolerance et Accuracy comptent aussi** (règle de
 // l'utilisateur), comme pour les conditions RES/PRÉ (`totalCondition`,
 // runeBuildOptim.ts) et sous le même interrupteur (`compterAurasResPre`) :
-// +8 points par activation, celles d'« État de mon monstre »
+// +10 points par activation, celles d'« État de mon monstre »
 // (`pointsAuraResPre`, figées dans la recherche) et celles des propres sets
 // du build (`aurasPropresDesRunes`, relues sur ses six runes).
 // Aucune autre aura d'équipe, aucune compétence d'invocateur.
@@ -39,7 +39,7 @@
 import type { RuneDetail } from '../types';
 import { MAINSTAT_MAX, SCORE_MAX, SUBSTAT_MAX, type StatKey } from './effects';
 import type { OptimMetric } from './runeOptim';
-import { aurasPropresDesRunes, pointsAuraResPre, pointsAuraResPrePropres, resolvedLeaderSkill, type DamageSetup, type LeaderSkillStat } from './damage';
+import { POINTS_RES_PRE_PAR_AURA, aurasPropresDesRunes, pointsAuraResPre, pointsAuraResPrePropres, resolvedLeaderSkill, type DamageSetup, type LeaderSkillStat } from './damage';
 
 /** Une stat plafonnée. */
 export type StatPlafonnee = 'cr' | 'res' | 'acc';
@@ -77,8 +77,8 @@ export function plafondEfficienceDe(actif: boolean, setup: DamageSetup, compterA
   return { lead, auras: compterAuras ? pointsAuraResPre(setup, true) : null };
 }
 
-/** Le plus que les sets propres d'un build ajoutent à RES ou à PRÉ : trois sets de deux pièces, 8 points chacun. */
-const AURAS_PROPRES_AU_PLUS = 3 * 8;
+/** Le plus que les sets propres d'un build ajoutent à RES ou à PRÉ : trois sets de deux pièces. */
+const AURAS_PROPRES_AU_PLUS = 3 * POINTS_RES_PRE_PAR_AURA;
 
 /**
  * Vrai si une stat plafonnée PEUT dépasser son seuil, sans relire les sets du

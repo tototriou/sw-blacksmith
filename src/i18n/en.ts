@@ -3633,7 +3633,7 @@ export const en: Dictionnaire = {
         optimiseDebut: 'The sets of the optimized monster are ',
         comptes: 'counted automatically',
         optimiseFin: ' on each build, even if they are not searched for: do not enter them here.',
-        valeurs: 'Fight, Determination and Enhance each add 8% of base ATK, DEF or HP; Accuracy and Tolerance, 8 points of Accuracy or RES.',
+        valeurs: 'Fight, Determination and Enhance each add 8% of base ATK, DEF or HP; Accuracy and Tolerance, 10 points of Accuracy or RES.',
       },
       rappel: 'Remember to check the external aura sets.',
       ajouter: 'Add an aura set',
@@ -3842,7 +3842,7 @@ export const en: Dictionnaire = {
         tolerance: 'Tolerance',
         ou: ' or ',
         accuracy: 'Accuracy',
-        ajoute: ' set adds 8 points of RES or Accuracy to the ',
+        ajoute: ' set adds 10 points of RES or Accuracy to the ',
         minMax: 'minimums and maximums',
         conditions: (ou: string) =>
           ` of these two conditions: those of the other monsters, entered in ${ou}, and those formed by the runes of each build.`,

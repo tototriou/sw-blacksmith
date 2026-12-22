@@ -5,7 +5,7 @@
 //
 // ⚠️ Indépendance de l'oracle : il partage `computeStats` (fiche, aucune
 // aura) et `activeSets` (sets actifs, Intangible compris), rien d'autre. Il
-// compte lui-même les activations d'aura, les +8 points RES/PRE (`docs/02-app/degats-reels/`),
+// compte lui-même les activations d'aura, les +10 points RES/PRE (`docs/02-app/degats-reels/`),
 // la satisfaction du combo demandé et les conditions min/max. Il n'appelle
 // ni `aurasPropres*`, ni `pointsAuraResPre*`, ni `prepareSearch`, ni aucune
 // borne ou élagage du moteur. `avecAurasConditions` ne sert qu'à construire
@@ -94,8 +94,8 @@ function evaluer(cas: Cas, runes: RuneDetail[]): { cond: Record<StatKey, number>
   const cond = {} as Record<StatKey, number>;
   for (const k of CLES) cond[k] = total(k);
   if (cas.compter) {
-    cond.res += 8 * (ext('tolerance') + propres.tolerance);
-    cond.acc += 8 * (ext('accuracy') + propres.accuracy);
+    cond.res += 10 * (ext('tolerance') + propres.tolerance);
+    cond.acc += 10 * (ext('accuracy') + propres.accuracy);
   }
   const pctBase = (k: 'hp' | 'atk' | 'def', a: SetAura) => Math.ceil((BASE[k] * 8 * (ext(a) + propres[a])) / 100);
   const crit: Record<string, number> = {
@@ -103,8 +103,8 @@ function evaluer(cas: Cas, runes: RuneDetail[]): { cond: Record<StatKey, number>
     atkCombat: total('atk') + pctBase('atk', 'fight'),
     defCombat: total('def') + pctBase('def', 'determination'),
     hpCombat: total('hp') + pctBase('hp', 'enhance'),
-    resCombat: total('res') + 8 * (ext('tolerance') + propres.tolerance),
-    accCombat: total('acc') + 8 * (ext('accuracy') + propres.accuracy),
+    resCombat: total('res') + 10 * (ext('tolerance') + propres.tolerance),
+    accCombat: total('acc') + 10 * (ext('accuracy') + propres.accuracy),
     spd: total('spd'),
     cr: total('cr'),
     cd: total('cd'),
@@ -282,12 +282,12 @@ function quantile(vals: number[], q: number): number {
 export function testRuneOptimAurasCoupesMinimum() {
   titre('Auras propres · minimum RES/PRE tenu par la seule aura propre (bout en bout)');
 
-  // (E) Aucune rune ne porte de RES : seule la Tolerance propre (+8) franchit
-  // 23 = 15 + 8. Première coupe concernée : eliminateInfeasible.
+  // (E) Aucune rune ne porte de RES : seule la Tolerance propre (+10) franchit
+  // 25 = 15 + 10. Première coupe concernée : eliminateInfeasible.
   const tolerance: Cas = {
     nom: 'Tolerance non demandée ×2',
     pool: [...QUATRE_VIOLENT, r(15, 5, 'tolerance', [[1, 100]]), r(25, 5, 'will', [[3, 10]]), r(16, 6, 'tolerance', [[1, 100]]), r(26, 6, 'will', [[3, 10]])],
-    sets: ['violent'], minStats: { res: 23 }, compter: true,
+    sets: ['violent'], minStats: { res: 25 }, compter: true,
   };
   const vE = lancer(tolerance);
   verifier(tolerance, vE, true);
@@ -297,24 +297,24 @@ export function testRuneOptimAurasCoupesMinimum() {
   const joker: Cas = {
     nom: 'Tolerance 1 + Intangible',
     pool: [...QUATRE_VIOLENT, r(15, 5, 'tolerance', [[1, 100]]), r(25, 5, 'will', [[3, 10]]), r(16, 6, 'intangible', [[5, 10]]), r(26, 6, 'will', [[3, 10]])],
-    sets: ['violent'], minStats: { res: 23 }, compter: true,
+    sets: ['violent'], minStats: { res: 25 }, compter: true,
   };
   const vJ = lancer(joker);
   verifier(joker, vJ, true);
   cibleCollectee(joker, vJ, '1,2,3,4,15,16');
 
-  // Accuracy : PRE 0 + 8.
+  // Accuracy : PRE 0 + 10.
   const accuracy: Cas = {
     nom: 'Accuracy non demandée ×2',
     pool: [...QUATRE_VIOLENT, r(15, 5, 'accuracy', [[1, 100]]), r(25, 5, 'will', [[3, 10]]), r(16, 6, 'accuracy', [[1, 100]]), r(26, 6, 'will', [[3, 10]])],
-    sets: ['violent'], minStats: { acc: 8 }, compter: true,
+    sets: ['violent'], minStats: { acc: 10 }, compter: true,
   };
   const vA = lancer(accuracy);
   verifier(accuracy, vA, true);
   cibleCollectee(accuracy, vA, '1,2,3,4,15,16');
 
-  // Avec une part externe : 1 Tolerance externe + 1 propre = 15 + 16 = 31.
-  const externe: Cas = { ...tolerance, nom: 'externe 1 + propre 1', minStats: { res: 31 }, externes: { tolerance: 1 } };
+  // Avec une part externe : 1 Tolerance externe + 1 propre = 15 + 20 = 35.
+  const externe: Cas = { ...tolerance, nom: 'externe 1 + propre 1', minStats: { res: 35 }, externes: { tolerance: 1 } };
   const vX = lancer(externe);
   verifier(externe, vX, true);
   cibleCollectee(externe, vX, '1,2,3,4,15,16');
@@ -324,7 +324,7 @@ export function testRuneOptimAurasCoupesMinimum() {
   const eteint: Cas = { ...tolerance, nom: 'toggle éteint', compter: false };
   const vO = lancer(eteint);
   verifier(eteint, vO, true);
-  egal(vO.o.valides.size, 0, 'toggle éteint : aucun build ne franchit RES 23 sans aura dans les conditions');
+  egal(vO.o.valides.size, 0, 'toggle éteint : aucun build ne franchit RES 25 sans aura dans les conditions');
 
   // (P) bucketPairFeasibleMin : eliminateInfeasible passe (RES 8 sur des
   // runes Will des emplacements 1 et 2), mais les deux compartiments de la
@@ -332,7 +332,7 @@ export function testRuneOptimAurasCoupesMinimum() {
   const paire: Cas = {
     nom: 'coupe bucketPairFeasibleMin',
     pool: [V(1, 1), r(21, 1, 'will', [[11, 8]]), V(2, 2), r(22, 2, 'will', [[11, 8]]), V(3, 3), V(4, 4), r(15, 5, 'tolerance', [[1, 100]]), r(16, 6, 'tolerance', [[1, 100]])],
-    sets: ['violent'], minStats: { res: 23 }, compter: true,
+    sets: ['violent'], minStats: { res: 25 }, compter: true,
   };
   const vP = lancer(paire);
   verifier(paire, vP, true);
@@ -343,7 +343,7 @@ export function testRuneOptimAurasCoupesMinimum() {
   const comboA: Cas = {
     nom: 'coupe comboAFeasible',
     pool: [V(1, 1, [[3, 5]]), V(11, 1, [[11, 8]]), V(2, 2), r(22, 2, 'will', [[11, 8]]), V(3, 3), V(4, 4), r(15, 5, 'tolerance', [[1, 100]]), r(16, 6, 'tolerance', [[1, 100]])],
-    sets: ['violent'], minStats: { res: 23 }, compter: true,
+    sets: ['violent'], minStats: { res: 25 }, compter: true,
   };
   const vC = lancer(comboA);
   verifier(comboA, vC, true);
@@ -354,23 +354,23 @@ export function testRuneOptimAurasCoupesMinimum() {
   const quick: Cas = {
     nom: 'coupe quickOkMin',
     pool: [...QUATRE_VIOLENT, r(15, 5, 'tolerance', [[1, 100]]), r(25, 5, 'will', [[11, 8]]), r(16, 6, 'tolerance', [[1, 100]]), r(26, 6, 'will', [[11, 8]])],
-    sets: ['violent'], minStats: { res: 23 }, compter: true,
+    sets: ['violent'], minStats: { res: 25 }, compter: true,
   };
   const vQ = lancer(quick);
   verifier(quick, vQ, true);
   cibleCollectee(quick, vQ, '1,2,3,4,15,16');
 
-  // MAXIMUM : seul l'inévitable compte ; la Tolerance propre (23 > 22) est
+  // MAXIMUM : seul l'inévitable compte ; la Tolerance propre (25 > 24) est
   // rejetée au contrôle final, les trois autres builds restent.
-  const max: Cas = { ...tolerance, nom: 'maximum RES 22', minStats: {}, maxStats: { res: 22 } };
+  const max: Cas = { ...tolerance, nom: 'maximum RES 24', minStats: {}, maxStats: { res: 24 } };
   const vM = lancer(max);
   verifier(max, vM, true);
-  egal(vM.o.valides.size, 3, 'maximum RES 22 : trois builds sans activation Tolerance');
-  const maxEteint: Cas = { ...max, nom: 'maximum RES 22, toggle éteint', compter: false };
+  egal(vM.o.valides.size, 3, 'maximum RES 24 : trois builds sans activation Tolerance');
+  const maxEteint: Cas = { ...max, nom: 'maximum RES 24, toggle éteint', compter: false };
   const vME = lancer(maxEteint);
   verifier(maxEteint, vME, true);
-  egal(vME.o.valides.size, 4, 'maximum RES 22, toggle éteint : la Tolerance propre ne pénalise plus');
-  const maxAcc: Cas = { ...accuracy, nom: 'maximum PRE 7', minStats: {}, maxStats: { acc: 7 } };
+  egal(vME.o.valides.size, 4, 'maximum RES 24, toggle éteint : la Tolerance propre ne pénalise plus');
+  const maxAcc: Cas = { ...accuracy, nom: 'maximum PRE 9', minStats: {}, maxStats: { acc: 9 } };
   verifier(maxAcc, lancer(maxAcc), true);
 }
 
@@ -407,31 +407,31 @@ export function testRuneOptimAurasCoupesDiagnostics() {
     pool: [...QUATRE_VIOLENT, r(15, 5, 'tolerance', [[1, 100]]), r(25, 5, 'will', [[3, 10]]), r(16, 6, 'tolerance', [[1, 100]]), r(26, 6, 'will', [[3, 10]])],
     sets: ['violent'],
   };
-  verifierDiagnostics({ ...base, nom: 'Diag min RES 23 (Tolerance propre)', minStats: { res: 23 }, compter: true });
-  verifierDiagnostics({ ...base, nom: 'Diag min RES 23, toggle éteint', minStats: { res: 23 }, compter: false });
-  verifierDiagnostics({ ...base, nom: 'Diag max RES 22', maxStats: { res: 22 }, compter: true });
-  verifierDiagnostics({ ...base, nom: 'Diag min RES 31 (externe 1)', minStats: { res: 31 }, externes: { tolerance: 1 }, compter: true });
+  verifierDiagnostics({ ...base, nom: 'Diag min RES 25 (Tolerance propre)', minStats: { res: 25 }, compter: true });
+  verifierDiagnostics({ ...base, nom: 'Diag min RES 25, toggle éteint', minStats: { res: 25 }, compter: false });
+  verifierDiagnostics({ ...base, nom: 'Diag max RES 24', maxStats: { res: 24 }, compter: true });
+  verifierDiagnostics({ ...base, nom: 'Diag min RES 35 (externe 1)', minStats: { res: 35 }, externes: { tolerance: 1 }, compter: true });
   verifierDiagnostics({
-    nom: 'Diag Tolerance + Intangible', compter: true, sets: ['violent'], minStats: { res: 23 },
+    nom: 'Diag Tolerance + Intangible', compter: true, sets: ['violent'], minStats: { res: 25 },
     pool: [...QUATRE_VIOLENT, r(15, 5, 'tolerance', [[1, 100]]), r(16, 6, 'intangible', [[5, 10]])],
   });
   verifierDiagnostics({
-    nom: 'Diag Tolerance demandée ×2 + libre', compter: true, sets: ['tolerance', 'tolerance'], minStats: { res: 39 },
+    nom: 'Diag Tolerance demandée ×2 + libre', compter: true, sets: ['tolerance', 'tolerance'], minStats: { res: 45 },
     pool: [1, 2, 3, 4, 5, 6].map((s) => r(s, s, 'tolerance', [[1, 100]])).concat([r(26, 6, 'will', [[3, 10]])]),
   });
 
   // Near-miss : aucun build ne tient les conditions ; ceux qui atteignent le
   // contrôle final rapportent l'écart calculé avec l'aura propre, identique à
-  // l'oracle. (1) min RES 24 et max RES 30 avec des Will à RES 8 ; (2) quatre
+  // l'oracle. (1) min RES 26 et max RES 30 avec des Will à RES 8 ; (2) quatre
   // Tolerance dont deux sur l'emplacement 5 : la borne compte deux
-  // activations, un build n'en porte qu'une (15 + 8 = 23 < 24).
+  // activations, un build n'en porte qu'une (15 + 10 = 25 < 26).
   const nearMiss: Cas[] = [
     {
-      nom: 'Near-miss RES 24..30', compter: true, sets: ['violent'], minStats: { res: 24 }, maxStats: { res: 30 },
+      nom: 'Near-miss RES 26..30', compter: true, sets: ['violent'], minStats: { res: 26 }, maxStats: { res: 30 },
       pool: [...QUATRE_VIOLENT, r(15, 5, 'tolerance', [[1, 100]]), r(25, 5, 'will', [[11, 8]]), r(16, 6, 'tolerance', [[1, 100]]), r(26, 6, 'will', [[11, 8]])],
     },
     {
-      nom: 'Near-miss Tolerance 3 sur 4 (min RES 24)', compter: true, sets: ['will'], minStats: { res: 24 },
+      nom: 'Near-miss Tolerance 3 sur 4 (min RES 26)', compter: true, sets: ['will'], minStats: { res: 26 },
       pool: [r(1, 1, 'will'), r(2, 2, 'will'), r(13, 3, 'tolerance', [[1, 100]]), r(14, 4, 'tolerance', [[1, 100]]), r(15, 5, 'tolerance', [[1, 100]]), r(55, 5, 'tolerance', [[3, 10]]), r(16, 6, 'shield', [[5, 10]])],
     },
   ];
@@ -460,9 +460,9 @@ export function testRuneOptimAurasCoupesDiagnostics() {
 export function testRuneOptimAurasCoupesRetention() {
   titre('Auras propres · activation réelle et rétention');
 
-  // Répétitions d'aura : trois Tolerance propres = +24 (15 + 24 = 39).
+  // Répétitions d'aura : trois Tolerance propres = +30 (15 + 30 = 45).
   const trois: Cas = {
-    nom: 'Tolerance ×3 (aucun set demandé)', compter: true, sets: [], minStats: { res: 39 },
+    nom: 'Tolerance ×3 (aucun set demandé)', compter: true, sets: [], minStats: { res: 45 },
     pool: [1, 2, 3, 4, 5, 6].flatMap((s) => [r(s, s, 'tolerance', [[1, 100]]), r(20 + s, s, 'will', [[3, 10]])]),
   };
   const v3 = lancer(trois);
@@ -471,7 +471,7 @@ export function testRuneOptimAurasCoupesRetention() {
 
   // Deux sets incomplets : l'Intangible ne complète rien ; zéro aura propre.
   const incomplets: Cas = {
-    nom: 'deux sets incomplets + Intangible', compter: true, sets: ['violent'], minStats: { res: 23 },
+    nom: 'deux sets incomplets + Intangible', compter: true, sets: ['violent'], minStats: { res: 25 },
     pool: [V(1, 1), V(2, 2), V(3, 3), r(14, 4, 'intangible', [[5, 10]]), r(15, 5, 'tolerance', [[1, 100]]), r(16, 6, 'accuracy', [[1, 100]])],
   };
   const vI = lancer(incomplets);
@@ -480,7 +480,7 @@ export function testRuneOptimAurasCoupesRetention() {
 
   // Deux Intangible dans le pool : jamais deux serties ensemble.
   const deuxJokers: Cas = {
-    nom: 'deux Intangible disponibles', compter: true, sets: ['violent'], minStats: { res: 23 },
+    nom: 'deux Intangible disponibles', compter: true, sets: ['violent'], minStats: { res: 25 },
     pool: [V(1, 1), V(2, 2), V(3, 3), r(14, 4, 'intangible', [[5, 10]]), V(24, 4), r(15, 5, 'tolerance', [[1, 100]]), r(16, 6, 'intangible', [[5, 11]]), r(26, 6, 'tolerance', [[1, 100]])],
   };
   verifier(deuxJokers, lancer(deuxJokers), true);
@@ -639,20 +639,20 @@ export function testRuneOptimAurasCoupesDominance() {
 
   // Minimum : Will domine la Tolerance de l'emplacement 5.
   const min: Cas = {
-    nom: 'Dominance Tolerance retirée (min RES 23)',
+    nom: 'Dominance Tolerance retirée (min RES 25)',
     pool: [...QUATRE_VIOLENT, r(15, 5, 'tolerance', [[3, 5]]), r(25, 5, 'will', [[3, 6]]), r(16, 6, 'tolerance', [[1, 100]])],
-    sets: ['violent'], minStats: { res: 23 }, compter: true,
+    sets: ['violent'], minStats: { res: 25 }, compter: true,
   };
   const vMin = lancer(min);
   verifier(min, vMin, true);
   cibleCollectee(min, vMin, '1,2,3,4,15,16');
 
   // Maximum : la Tolerance domine la Will (RES égale), mais son aura ferait
-  // dépasser RES 22 ; retirer la Will perd le meilleur build en PV.
+  // dépasser RES 24 ; retirer la Will perd le meilleur build en PV.
   const max: Cas = {
-    nom: 'Dominance Will retirée (max RES 22)',
+    nom: 'Dominance Will retirée (max RES 24)',
     pool: [...QUATRE_VIOLENT, r(15, 5, 'tolerance', [[3, 6]]), r(25, 5, 'will', [[3, 5]]), r(16, 6, 'tolerance', [[1, 100]]), r(26, 6, 'will', [[5, 10]])],
-    sets: ['violent'], maxStats: { res: 22 }, compter: true,
+    sets: ['violent'], maxStats: { res: 24 }, compter: true,
   };
   verifier(max, lancer(max), true);
 
@@ -741,9 +741,9 @@ export function testRuneOptimAurasCoupesDominance() {
 
   // Accuracy : utile seulement si une condition PRE la lit, toggle actif.
   const accUtile: Cas = {
-    nom: 'Dominance Accuracy protégée (min PRE 8, toggle actif)',
+    nom: 'Dominance Accuracy protégée (min PRE 10, toggle actif)',
     pool: [...QUATRE_VIOLENT, r(15, 5, 'accuracy', [[3, 5]]), r(25, 5, 'will', [[3, 6]]), r(16, 6, 'accuracy', [[1, 100]])],
-    sets: ['violent'], compter: true, minStats: { acc: 8 },
+    sets: ['violent'], compter: true, minStats: { acc: 10 },
   };
   const vAU = lancer(accUtile);
   verifier(accUtile, vAU, true);
@@ -771,7 +771,7 @@ export function testRuneOptimAurasCoupesDominance() {
   const memeSet: Cas = {
     nom: 'Dominance entre deux Tolerance (sûre)',
     pool: [...QUATRE_VIOLENT, r(15, 5, 'tolerance', [[3, 5]]), r(25, 5, 'tolerance', [[3, 6]]), r(16, 6, 'tolerance', [[1, 100]])],
-    sets: ['violent'], minStats: { res: 23 }, compter: true,
+    sets: ['violent'], minStats: { res: 25 }, compter: true,
   };
   const vS = lancer(memeSet);
   verifier(memeSet, vS, false);

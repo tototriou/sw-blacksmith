@@ -3854,7 +3854,7 @@ export const fr = {
         comptes: 'comptés automatiquement',
         optimiseFin: " sur chaque build, même s'ils ne sont pas recherchés : ne les saisis pas ici.",
         valeurs:
-          "Fight, Determination et Enhance ajoutent chacun 8 % de l'ATQ, de la DEF ou des PV de base ; Accuracy et Tolerance, 8 points de Précision ou de RES.",
+          "Fight, Determination et Enhance ajoutent chacun 8 % de l'ATQ, de la DEF ou des PV de base ; Accuracy et Tolerance, 10 points de Précision ou de RES.",
       },
       rappel: "Pense à vérifier les sets d'aura externes.",
       ajouter: "Ajouter un set d'aura",
@@ -4081,7 +4081,7 @@ export const fr = {
         tolerance: 'Tolerance',
         ou: ' ou ',
         accuracy: 'Accuracy',
-        ajoute: ' ajoute 8 points de RES ou de Précision aux ',
+        ajoute: ' ajoute 10 points de RES ou de Précision aux ',
         minMax: 'minimums et aux maximums',
         conditions: (ou: string) =>
           ` de ces deux conditions : ceux des autres monstres, saisis dans ${ou}, et ceux que forment les runes de chaque build.`,

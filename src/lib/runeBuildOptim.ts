@@ -2248,8 +2248,8 @@ export function additionalSetActivationHeadroom(
 // Auras Tolerance/Accuracy PROPRES au build : potentiel FAVORABLE pour les
 // minimums RES/PRE, toggle actif seulement (`auraResPre.compter`). Ni l'une
 // ni l'autre n'est dans `SET_STAT_BONUS` (hors `computeStats`), mais
-// `totalCondition` ajoute 8 points par activation au contrôle final. Majorant
-// sûr : les activations DEMANDÉES (garanties) plus celles que le pool peut
+// `totalCondition` ajoute `POINTS_RES_PRE_PAR_AURA` par activation au contrôle
+// final. Majorant sûr : les activations DEMANDÉES (garanties) plus celles que le pool peut
 // former en plus sur les emplacements libres, un joker compris — un seul
 // crédit, même généreux (`activeSets` n'aide qu'un set incomplet, jamais
 // deux). Réservé aux MINIMUMS : une activation possible n'est pas inévitable,

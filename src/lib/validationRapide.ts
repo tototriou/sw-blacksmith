@@ -40,7 +40,7 @@ import { ARTIFACT_MAIN, INTANGIBLE_SET, RELIC_MAIN, RUNE_EFFECT, SET_STAT_BONUS,
 import { StatRow, computeStats } from './stats';
 import { NoteHorsRecherche, Objective, PreparedSearch, StatShortfall, objectiveScore } from './runeBuildOptim';
 import { ColonnesCandidats, GabaritCandidat, ajouterValeursCandidat } from './candidatsCompacts';
-import { AUCUNE_AURA_PROPRE, AurasPropres, DEF_FACTOR_COEF, DEF_FACTOR_CONST, PreparationReglage, SetAura, nombreAura } from './damage';
+import { AUCUNE_AURA_PROPRE, AurasPropres, DEF_FACTOR_COEF, DEF_FACTOR_CONST, POINTS_RES_PRE_PAR_AURA, PreparationReglage, SetAura, nombreAura } from './damage';
 import { apportExclusive, facteurTenacite } from './relicExclusive';
 import { AxeDeMajorant, BUDGET_DE_PARCOURS, TableDeMajorants, construireTableDeMajorants } from './tableDeMajorants';
 import { PLAFONDS_EFFICIENCE, peutDepasser, ratioDeLaRune, retenueDeLaStat, supplementDuPlafond, type PlafondEfficience } from './efficiencePlafonnee';
@@ -576,7 +576,7 @@ export class ValidationTypee {
     for (let e = 0; e < E; e++) {
       const c = this.conditions[e];
       let actual = (c.stat === voie ? this.ficheTotal[f] : this.total[c.stat]) + this.decalage[a * E + e];
-      if (c.aura) actual = actual + c.auraExterne + 8 * (c.key === 'res' ? this.auraRes : this.auraAcc);
+      if (c.aura) actual = actual + c.auraExterne + POINTS_RES_PRE_PAR_AURA * (c.key === 'res' ? this.auraRes : this.auraAcc);
       if (c.kind === 'min' ? actual < c.seuil : actual > c.seuil) {
         this.echecs[n] = e;
         this.actuels[n] = actual;

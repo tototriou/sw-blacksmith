@@ -6527,18 +6527,27 @@ export function nombreAuraEffectif(setup: DamageSetup, propres: AurasPropres, se
   return nombreAura(setup, set) + propres[set];
 }
 
+// Ce qu'une activation de Tolerance ou d'Accuracy ajoute, en points de RES ou
+// de Précision (règle de l'utilisateur, `valeurs-de-jeu-curees.md`). ⚠️ Pas la
+// valeur de Fight, Determination et Enhance, qui donnent 8 % de la stat de base.
+export const POINTS_RES_PRE_PAR_AURA = 10;
+
 // Points RES/PRE de la part EXTERNE, constante sur toute la recherche, pour
 // les conditions min/max (`avecAurasConditions`). Le combat ne passe pas ici.
 export function pointsAuraResPre(setup: DamageSetup, compter = true): { res: number; acc: number } {
   return compter
-    ? { res: 8 * nombreAura(setup, 'tolerance'), acc: 8 * nombreAura(setup, 'accuracy') }
+    ? {
+        res: POINTS_RES_PRE_PAR_AURA * nombreAura(setup, 'tolerance'),
+        acc: POINTS_RES_PRE_PAR_AURA * nombreAura(setup, 'accuracy'),
+      }
     : { res: 0, acc: 0 };
 }
 
 // Points RES/PRE de la part PROPRE à un build, pour les conditions : la
-// même règle de +8 points par activation, sur Tolerance et Accuracy seules.
+// même règle (`POINTS_RES_PRE_PAR_AURA` par activation), sur Tolerance et
+// Accuracy seules.
 export function pointsAuraResPrePropres(propres: AurasPropres): { res: number; acc: number } {
-  return { res: 8 * propres.tolerance, acc: 8 * propres.accuracy };
+  return { res: POINTS_RES_PRE_PAR_AURA * propres.tolerance, acc: POINTS_RES_PRE_PAR_AURA * propres.accuracy };
 }
 
 /**
@@ -7870,7 +7879,8 @@ export function statsDebutCombat(
 ): StatsDebutCombat {
   const bonus = summonerSkillBonus(setup.summonerSkills, element);
   const leader = resolvedLeaderSkill(setup);
-  const aura = (set: SetAura) => 8 * nombreAuraEffectif(setup, propres, set);
+  const aura = (set: 'fight' | 'determination' | 'enhance') => 8 * nombreAuraEffectif(setup, propres, set);
+  const auraResPre = (set: 'tolerance' | 'accuracy') => POINTS_RES_PRE_PAR_AURA * nombreAuraEffectif(setup, propres, set);
   const avecInvocateur = (key: 'atk' | 'def' | 'hp' | 'spd', extraBasePct = 0) => {
     const row = stats.find((s) => s.key === key);
     if (!row) return 0;
@@ -7881,8 +7891,8 @@ export function statsDebutCombat(
     def: avecInvocateur('def', (leader?.stat === 'Defense' ? leader.pct : 0) + aura('determination')),
     hp: avecInvocateur('hp', (leader?.stat === 'HP' ? leader.pct : 0) + aura('enhance')),
     spd: avecInvocateur('spd', leader?.stat === 'Attack Speed' ? leader.pct : 0),
-    res: (stats.find((s) => s.key === 'res')?.total ?? 0) + aura('tolerance'),
-    acc: (stats.find((s) => s.key === 'acc')?.total ?? 0) + aura('accuracy'),
+    res: (stats.find((s) => s.key === 'res')?.total ?? 0) + auraResPre('tolerance'),
+    acc: (stats.find((s) => s.key === 'acc')?.total ?? 0) + auraResPre('accuracy'),
   };
 }
 

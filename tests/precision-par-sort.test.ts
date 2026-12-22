@@ -208,7 +208,7 @@ export default function testPrecisionParSort() {
     const centile = (k: string, q: number) => builds.map((b) => total(b, k)).sort((x, y) => x - y)[Math.floor(builds.length * q)]!;
     const exacte: BuildRequirement = {
       sets: [], minStats: { acc: min, hp: centile('hp', 0.35) }, maxStats: {},
-      auraResPre: { res: 0, acc: sc.auras ? 8 : 0, compter: sc.auras },
+      auraResPre: { res: 0, acc: sc.auras ? 10 : 0, compter: sc.auras },
     };
     const typePorte = inv.find((a) => a.kind === 'archetype' && a.subs.some((s) => CODES_PRE.includes(s.code)))!;
     const artifactParams = parametresArtefactsFiche({

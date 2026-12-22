@@ -143,7 +143,7 @@ compté deux fois. Ils agissent ainsi sur le sort actif, ses passifs, les
 dégâts additionnels, les bonus lus sur l'ATQ ou la DEF de combat (Brita,
 Gideon : `atkCombatComplet` et `defCombat` dérivent de ce même
 préfixe) et l'assiette `Y` des propriétés uniques de relique. Accuracy et
-Tolerance donnent chacun **8 points** de PRE/RES par set effectif, même si la
+Tolerance donnent chacun **10 points** de PRE/RES par set effectif, même si la
 base vaut zéro. Aucun de ces cinq effets ne modifie `computeStats`, qui reste
 la fiche hors combat : aucun set d'aura n'y a de bonus.
 
@@ -158,7 +158,7 @@ jugés sur leurs conditions avec la fiche hors combat. Pour les conditions
 min **et** max, seul RES/PRE reçoit les points d'aura, ensemble, quand
 `compterAurasResPre` est activé (défaut `true`) : la part externe, constante
 sur toute la recherche, **et** les activations Tolerance/Accuracy propres du
-build (Intangible et set non demandé compris), 8 points chacune, ajoutées
+build (Intangible et set non demandé compris), 10 points chacune, ajoutées
 une seule fois à la fiche hors combat. Les contrôles exacts — filtre final
 de l'appariement sur les six runes, filtres de paire à relique fixe et de
 relique finale (`resoudreEquipementDuBuild`) — testent cette valeur réelle
