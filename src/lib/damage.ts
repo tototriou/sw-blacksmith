@@ -179,7 +179,7 @@ export const VELASKA_ICON = 'https://swarfarm.com/static/herders/images/monsters
 // ici est toujours traité comme portée `'General'`, sans élément — direct
 // dans `STAT_LABEL` mais pas dans `leadIconUrl`, il faut lui fournir un
 // objet `LeaderSkill` minimal côté écran (voir DamageSetupCard.tsx).
-export const LEADER_SKILL_STATS = ['HP', 'Attack Power', 'Defense', 'Attack Speed', 'Critical Rate', 'Critical DMG'] as const;
+export const LEADER_SKILL_STATS = ['HP', 'Attack Power', 'Defense', 'Attack Speed', 'Critical Rate', 'Critical DMG', 'Resistance', 'Accuracy'] as const;
 export type LeaderSkillStat = (typeof LEADER_SKILL_STATS)[number];
 
 // Valeurs de palier du corpus local public/data/monsters.json — jamais une
@@ -197,9 +197,11 @@ export type LeaderSkillStat = (typeof LEADER_SKILL_STATS)[number];
 // ⚠️ **Un seul palier en Dégâts Crit est CORRECT**, pas un trou de la table :
 // un seul monstre du jeu porte ce leader skill.
 //
-// ⚠️ **Les leads de RES et de Précision existent et sont volontairement
-// ABSENTS** : ils n'ont aucun effet sur les dégâts, seule question à laquelle
-// ce réglage sert. Ne pas les ajouter en croyant combler un oubli.
+// ⚠️ **Les leads de RES et de Précision n'ont aucun effet sur les dégâts** :
+// le combat et le score ne les lisent pas. Ils sont proposés pour la seule
+// « Efficience plafonnée » de l'Optimizer (`plafondEfficienceDe`,
+// efficiencePlafonnee.ts), qui compte le lead dans le total jugé (règle
+// de l'utilisateur).
 // La couverture des valeurs du corpus est vérifiée par
 // tests/leader-skill-paliers.test.ts ; une valeur enregistrée hors liste
 // reste acceptée par le modèle et affichée par l'écran.
@@ -217,6 +219,8 @@ export const LEADER_SKILL_VALEURS: Record<LeaderSkillStat, number[]> = {
   'Attack Speed': [10, 15, 16, 17, 19, 20, 21, 23, 24, 28, 30, 33],
   'Critical Rate': [10, 15, 16, 17, 19, 21, 23, 24, 28, 30, 33, 38],
   'Critical DMG': [25],
+  Resistance: [15, 20, 25, 26, 28, 30, 33, 35, 38, 40, 41, 48, 50, 55],
+  Accuracy: [15, 21, 26, 30, 35, 40, 41, 48, 50, 55],
 };
 
 // ── Compétences d'invocateur ─────────────────────────────────────────────

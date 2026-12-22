@@ -83,12 +83,19 @@ export function testOptimizerEquipesElementsEtLeadPersonnel() {
 
 export function testOptimizerEquipesLeadsNonCalculablesEtHorsListe() {
   titre('Optimizer · leads conservés sans calcul et valeur hors liste');
-  for (const stat of ['Accuracy', 'Resistance', 'Inconnue', null]) {
+  for (const stat of ['Inconnue', null]) {
     const e = equipe({ ...lead, stat });
     const effectif = leadEffectifMembreOptimizer(stockageLead([e]), 'l1', membres[0], 'fire');
     ok(effectif.type === 'aucun' && effectif.motif === 'statSansEffet', `${stat} : aucun avec motif`);
     const cree = creerEquipeOptimizer(contexte(), e, fr);
     egal(cree.teams[0].lead, e.lead, `${stat} : donnée entière conservée`);
+  }
+  // RES et Précision : sans effet sur les dégâts, mais appliquées au membre,
+  // pour « Plafonner l'efficience » qui compte le lead.
+  for (const stat of ['Accuracy', 'Resistance'] as const) {
+    const e = equipe({ ...lead, stat });
+    egal(leadEffectifMembreOptimizer(stockageLead([e]), 'l1', membres[0], 'fire'), { type: 'equipe', lead: { stat, pct: lead.amount } },
+      `${stat} : lead appliqué au membre`);
   }
   const e = equipe({ ...lead, amount: 27 });
   ok(!LEADER_SKILL_VALEURS['Attack Speed'].includes(27), 'fixture : valeur hors liste');

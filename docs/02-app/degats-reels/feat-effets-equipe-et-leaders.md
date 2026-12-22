@@ -178,14 +178,17 @@ ses valeurs présentes doivent être booléennes. L'interrupteur s'appelle
 
 ## Leader skill d'équipe
 
-Couvre **toute** stat de lead : PV, ATQ, DEF, VIT, Taux Crit et Dégâts
-Crit ; l'ancien champ VIT seule (`leaderSpeedPct`) est relu (voir
+Couvre **toute** stat de lead : PV, ATQ, DEF, VIT, Taux Crit, Dégâts
+Crit, RES et Précision. RES et Précision ne changent aucun dégât : elles ne
+servent qu'à « Plafonner l'efficience » de l'Optimizer, qui compte le lead
+dans le total jugé
+([conditions-et-reglages.md](../optimizer/ecran/conditions-et-reglages.md)) ; l'ancien champ VIT seule (`leaderSpeedPct`) est relu (voir
 « Compatibilité arrière »). Sélection dans « Effets actifs » : un type d'abord (avec
 l'icône OFFICIELLE du jeu, réutilisée depuis `src/components/siege/LeadPill.tsx` —
 `leadIconUrl`/`STAT_LABEL`, jamais dupliquée), puis une valeur — **une seule
 liste déroulante** (`DamageSetup.leaderSkill: { stat, pct }`).
 
-Une recette importée est validée comme l'écran écrit : `stat` parmi les six
+Une recette importée est validée comme l'écran écrit : `stat` parmi les huit
 de `LEADER_SKILL_STATS` (damage.ts), `pct` nombre fini. Un `pct` en texte est
 refusé avec son chemin, jamais additionné aux auras par concaténation.
 
@@ -204,6 +207,8 @@ qui déplace ce qu'on vient de cliquer.
 | VIT | 10, 15, 16, 19, 20, 21, 23, 24, 28, 30, 33 % |
 | Taux Crit | 10, 15, 16, 17, 19, 21, 23, 24, 28, 30, 33, 38 % |
 | Dégâts Crit | 25 % — un seul monstre du jeu porte ce lead |
+| RES | 15, 20, 25, 26, 28, 30, 33, 35, 38, 40, 41, 48, 50, 55 % |
+| Précision | 15, 21, 26, 30, 35, 40, 41, 48, 50, 55 % |
 
 ⚠️ **PV, ATQ et DEF n'ont pas la même liste.** ATQ a un 35 que PV n'a pas, PV a un 17 et un 18 absents de DEF, et DEF ne
 descend pas sous 20. Ne pas les refactoriser en une ligne « parce qu'elles se
