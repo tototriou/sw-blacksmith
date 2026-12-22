@@ -13,7 +13,7 @@ import { exclusionSelectorKey, resolveExclusionEntry, type ExclusionSelector, ty
 import type { StockageOptimizer } from './optimizerMemberStorage';
 import type { SpeedTuneEquipe } from './speedTuneEquipe';
 import {
-  CONTENU_OPTIMIZER_ONGLET, categorieDe, comparerPiece, creerEquipe, estPrepa,
+  comparerPiece, contenuOptimizerDe, creerEquipe, estPrepa,
   type CorrespondanceOptimizer, type EquipeEnregistree, type LienOptimizerEquipe, type InventaireCompte, type LienLigneEnregistre,
   type MonstreEnregistre, type OngletEquipes, type SpeedTuneEnregistre, type TirerId,
 } from './equipesEnregistrees';
@@ -101,7 +101,7 @@ function ajouterEquipeALaProposition(
       selector = { source: 'unowned', monsterId: String(monstre.id), ...(n > 1 ? { copie: n } : {}) };
       proposition.messages.push(e.nonPossede(libelle));
     }
-    proposition.membres.push({ selector, com2usId: m.com2usId, libelle, criteres: {} });
+    proposition.membres.push({ selector, com2usId: m.com2usId, libelle, criteres: {}, ...(m.tour ? { tour: m.tour } : {}) });
     correspondance.push({ uid: m.uid, selecteur: selector });
     const build = buildAValider(m, selector, libelle, inv, t, proposition.messages);
     if (build) proposition.buildsAValider!.push(build);
@@ -128,7 +128,7 @@ function ajouterEquipeALaProposition(
 export function preparerExportEquipeOptimizer(
   equipe: EquipeEnregistree, data: ExclusionSourceData, inv: InventaireCompte, t: Dictionnaire
 ): ExportEquipeOptimizer {
-  const proposition: ImportOptimizer = { nomListe: equipe.nom, contenu: CONTENU_OPTIMIZER_ONGLET[categorieDe(equipe.onglet)],
+  const proposition: ImportOptimizer = { nomListe: equipe.nom, contenu: contenuOptimizerDe(equipe.onglet),
     membres: [], equipes: [], ignores: [], messages: [], buildsAValider: [] };
   return { proposition, correspondance: ajouterEquipeALaProposition(equipe, proposition, new Set(), new Map(), data, inv, t) };
 }
@@ -139,7 +139,7 @@ export interface ExportGroupeOptimizer { proposition: ImportOptimizer; correspon
 export function preparerExportGroupeOptimizer(
   groupe: string, equipes: readonly EquipeEnregistree[], data: ExclusionSourceData, inv: InventaireCompte, t: Dictionnaire
 ): ExportGroupeOptimizer {
-  const proposition: ImportOptimizer = { nomListe: groupe, contenu: CONTENU_OPTIMIZER_ONGLET[categorieDe(equipes[0].onglet)],
+  const proposition: ImportOptimizer = { nomListe: groupe, contenu: contenuOptimizerDe(equipes[0].onglet),
     membres: [], equipes: [], ignores: [], messages: [], buildsAValider: [] };
   const unitesPrises = new Set<string>();
   const copies = new Map<string, number>();
@@ -291,7 +291,8 @@ export function preparerRetourOptimizer(
     }
     const garde = !build && selector.source !== 'box' && !!ancien;
     const unitId = selector.source === 'box' && /^\d+$/.test(selector.unitKey) ? Number(selector.unitKey) : ancien?.unitId ?? null;
-    const m: MonstreEnregistre = { uid, com2usId: resolu.monster.com2usId, unitId, provenance: garde ? ancien!.provenance : 'optimizer', equipement };
+    const tour = stockage.members.find((x) => x.listId === lien.listId && exclusionSelectorKey(x.selector) === cle)?.tour;
+    const m: MonstreEnregistre = { uid, com2usId: resolu.monster.com2usId, unitId, provenance: garde ? ancien!.provenance : 'optimizer', equipement, ...(tour ? { tour: structuredClone(tour) } : {}) };
     if (!ancien || ancien.com2usId !== m.com2usId || !memeCopie(ancien.equipement, equipement)) res.monstresChanges++;
     res.piecesChangees += piecesDifferentes(ancien?.equipement ?? null, equipement);
     monstres.push(m);

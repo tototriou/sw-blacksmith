@@ -16,8 +16,12 @@ import {
 // Le lecteur des listes historiques ignore cette clé et ne peut pas la réécrire.
 export const OPTIMIZER_MEMBERS_STORAGE_KEY = 'swblacksmith-optimizer-members-v1';
 // `autre` : un contenu où n'agissent que les leads globaux et élémentaires
-// (ToA, temple du chaos).
-export type ContenuListeOptimizer = 'guilde' | 'donjon' | 'arene' | 'autre';
+// (ToA, temple du chaos). `rta` et `raid` (raid des mondes) suivent les leads de
+// `arene` et de `donjon` ; ils s'en distinguent par la taille du tick
+// (`contenuDuTick`, ordreEtTick.ts).
+export type ContenuListeOptimizer = 'guilde' | 'arene' | 'rta' | 'donjon' | 'raid' | 'autre';
+// L'ordre où les dialogues les proposent.
+export const CONTENUS_LISTE_OPTIMIZER: readonly ContenuListeOptimizer[] = ['guilde', 'arene', 'rta', 'donjon', 'raid', 'autre'];
 // Une équipe de l'Optimizer compte 2 à 6 membres (6 : décision de l'utilisateur,
 // pour les équipes de raid et les équipes complètes de Mes équipes).
 export const MEMBRES_MIN_EQUIPE_OPTIMIZER = 2;
@@ -227,7 +231,7 @@ export function lireMembresOptimizer(brut: string | null, t: Dictionnaire): Donn
 }
 
 export function contenuListeValide(v: unknown): v is ContenuListeOptimizer {
-  return typeof v === 'string' && ['guilde', 'donjon', 'arene', 'autre'].includes(v);
+  return typeof v === 'string' && (CONTENUS_LISTE_OPTIMIZER as readonly string[]).includes(v);
 }
 
 /** Retirer seulement les valeurs dont la cible est lisible, sans interpréter une clé abîmée. */
