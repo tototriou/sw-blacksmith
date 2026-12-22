@@ -396,7 +396,7 @@ export async function scenario(nom: string): Promise<[boolean, string][]> {
     // panneau de sa colonne, sans carte autour ; chaque monstre garde la
     // sienne. Au téléphone, la liste garde aussi sa carte.
     const auBureau = !!document.querySelector('[data-page-fenetre]');
-    verifier(getComputedStyle(groupe).borderTopWidth === (auBureau ? '0px' : '1px') && getComputedStyle(ligne.parentElement!).borderTopWidth === '1px',
+    verifier(getComputedStyle(groupe).borderTopWidth === (auBureau ? '0px' : '1px') && getComputedStyle(ligne.closest('[data-carte-membre]')!).borderTopWidth === '1px',
       auBureau ? 'bureau : la liste sans carte autour, chaque monstre dans sa carte de 1 px' : 'contours de la zone et des lignes : 1 px');
   }
   return preuves;
