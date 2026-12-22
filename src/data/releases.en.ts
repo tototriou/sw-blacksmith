@@ -14,6 +14,7 @@ export const RELEASES_EN: Release[] = [
     title: 'The “Exhaustive” depth shows its results along the way',
     changes: [
       { kind: 'fix', scope: 'Optimizer', text: 'At the “Exhaustive” depth, the Extreme results show up and stay usable during the wider search, which starts right away without intermediate steps.' },
+      { kind: 'feat', scope: 'Siege', text: 'The skills and targets picked in “See the speed tune” stay with the team, even after a re-import, and “Check my speeds” uses them.' },
       { kind: 'fix', scope: 'Siege', text: '“Check my speeds” no longer stays on its loading message when the app opens on your teams.' },
     ],
   },

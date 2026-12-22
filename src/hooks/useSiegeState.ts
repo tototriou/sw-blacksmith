@@ -1,8 +1,9 @@
 import { createContext, useCallback, useEffect, useState } from 'react';
-import { SiegeState, SiegeTeam, SiegeSlot, GearSet } from '../types';
+import { SiegeState, SiegeTeam, SiegeSlot, SortsSpeedTune, GearSet } from '../types';
 import { lireTravail, loadLocal, saveLocal, usePersistence } from './usePersistence';
 import { actualiserEquipes, cleDesPlaces, listeDeTextes, placesDuDeck, type EquipeImportee } from '../lib/suiviExport';
 import { reinsererA } from '../lib/reinsererA';
+import { avecPlaces, avecSorts, lireSortsSpeedTune, sortsApresReimport, sortsPourMonstres } from '../lib/sortsSpeedTune';
 
 // Défense et offense de siège = deux listes d'équipes indépendantes.
 export type SiegeSide = 'offense' | 'defense';
@@ -84,12 +85,13 @@ function load(cle: string, n: number, ancienne?: string): SiegeState {
           ...(s && s.gearPartage && typeof s.gearPartage === 'object' ? { gearPartage: s.gearPartage } : {}),
         };
       });
-      return {
+      const equipe: SiegeTeam = {
         id: typeof t?.id === 'string' ? t.id : newId(),
         slots,
         lead: typeof t?.lead === 'number' ? t.lead : 0,
         tickAlertDismissed: (t as { tickAlertDismissed?: boolean })?.tickAlertDismissed === true,
       };
+      return avecSorts(equipe, sortsPourMonstres(lireSortsSpeedTune(t?.sortsSpeedTune), slots.map((sl) => sl.monsterId)));
     });
     return { teams, ...(listeDeTextes(parsed.importes) ? { importes: parsed.importes } : {}) };
   } catch {
@@ -110,6 +112,8 @@ export interface UseSiegeState {
   setLead: (teamId: string, lead: number) => void;
   setSlotTick: (teamId: string, idx: number, tick: number) => void;
   dismissTickAlert: (teamId: string, dismissed: boolean) => void;
+  // Les sorts et les cibles choisis dans « Voir le speed tune ».
+  setSortsSpeedTune: (teamId: string, sorts: SortsSpeedTune | undefined) => void;
   swapSlots: (teamId: string, from: number, to: number) => void;
   // Remplace toujours les équipes existantes (voir l'implémentation).
   importTeams: (
@@ -159,10 +163,9 @@ function useEquipes(cle: string, n: number, ancienne?: string): UseSiegeState {
   const updateSlot = useCallback(
     (teamId: string, idx: number, fn: (sl: SiegeSlot) => SiegeSlot) => {
       updateTeam(teamId, (t) => ({
-        ...t,
+        ...avecPlaces(t, t.slots.map((sl, i) => (i === idx ? fn(sl) : sl))),
         // Toute modif d'un slot réactive l'alerte (nouveau contexte à re-vérifier).
         tickAlertDismissed: false,
-        slots: t.slots.map((sl, i) => (i === idx ? fn(sl) : sl)),
       }));
     },
     [updateTeam]
@@ -236,6 +239,17 @@ function useEquipes(cle: string, n: number, ancienne?: string): UseSiegeState {
     [updateTeam]
   );
 
+  // ⚠️ L'alerte revient avec eux : la validation à la main portait sur le verdict
+  // d'avant ces choix, et la carte en a maintenant un autre.
+  const setSortsSpeedTune = useCallback(
+    (teamId: string, sorts: SortsSpeedTune | undefined) =>
+      updateTeam(teamId, (t) => ({
+        ...avecSorts(t, sortsPourMonstres(sorts, t.slots.map((sl) => sl.monsterId))),
+        tickAlertDismissed: false,
+      })),
+    [updateTeam]
+  );
+
   // Import de decks (depuis un export de compte) : chaque deck devient une
   // équipe de `n` slots (slot 0 = leader).
   //
@@ -248,8 +262,10 @@ function useEquipes(cle: string, n: number, ancienne?: string): UseSiegeState {
       teams: { slots: { monsterId: string | null; runeSpeed: number | null; sets?: string[]; tick?: number; gear?: GearSet; unitId?: number }[] }[]
     ) => {
       setState((s) => {
-        const built: SiegeTeam[] = teams.map((t, i) => {
-          const slots: SiegeSlot[] = placesDuDeck(t, n);
+        const places = teams.map((t) => placesDuDeck(t, n));
+        // Une équipe qui a gardé ses monstres garde ses sorts et ses cibles.
+        const sorts = sortsApresReimport(s.teams, places);
+        const built: SiegeTeam[] = places.map((slots, i) => {
           // ⚠️⚠️ **L'IDENTITÉ D'UNE ÉQUIPE SURVIT AU RÉIMPORT.** Elle était
           // régénérée à chaque fois (`newId()`), alors que les listes de travail
           // de l'Optimizer désignent un monstre par `{ teamId, slotIndex }` :
@@ -263,7 +279,7 @@ function useEquipes(cle: string, n: number, ancienne?: string): UseSiegeState {
           // le siège en bloc, et la Nᵉ équipe reste la Nᵉ. Ce qui a vraiment
           // bougé (un monstre retiré du deck) est justement ce que
           // `revalidateMembers` va voir, sur des sélecteurs qui résolvent encore.
-          return { id: s.teams[i]?.id ?? newId(), slots, lead: 0, tickAlertDismissed: false };
+          return avecSorts({ id: s.teams[i]?.id ?? newId(), slots, lead: 0, tickAlertDismissed: false }, sorts[i]);
         });
         return { teams: built, importes: built.map(cleDesPlaces) };
       });
@@ -328,6 +344,7 @@ function useEquipes(cle: string, n: number, ancienne?: string): UseSiegeState {
     setLead,
     setSlotTick,
     dismissTickAlert,
+    setSortsSpeedTune,
     swapSlots,
     importTeams,
     actualiserTeams,

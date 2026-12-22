@@ -22,6 +22,7 @@ import MonsterGear from '../MonsterGear';
 import { statutEquipe, raisonSansVerdict } from '../../lib/siegeStatut';
 import { analyseAutomatique, combatAuto, EntreeAuto } from '../../lib/speedTuneAuto';
 import { deckPourSpeedTune } from '../../lib/speedTuneDeck';
+import { choixDeLEquipe } from '../../lib/sortsSpeedTune';
 import { useDonneesKit } from '../../hooks/useDonneesKit';
 import NumberField from '../../ui/NumberField';
 import LeadPill from './LeadPill';
@@ -220,9 +221,14 @@ export default function SiegeTeam({
         ? // Le lead voyage dans chaque entrée (`EntreeAuto.lead`, calculé par
           // `siegeLeadFor`) : un lead d'ÉLÉMENT ne se dit pas avec un seul
           // nombre. Le second argument n'est que le repli.
-          analyseAutomatique(equipeAuto, 0, donneesKit)
+          //
+          // ⚠️ Avec les SORTS ET LES CIBLES choisis dans « Voir le speed tune »,
+          // gardés avec l'équipe : le verdict est celui de la modale.
+          analyseAutomatique(equipeAuto, 0, donneesKit, {
+            choix: choixDeLEquipe(team.sortsSpeedTune, (id) => equipeAuto.find((m) => String(m.monster.id) === id)?.id),
+          })
         : null,
-    [equipeAuto, deck.lead, teamHasSwift, donneesKit]
+    [equipeAuto, deck.lead, teamHasSwift, donneesKit, team.sortsSpeedTune]
   );
 
   const validated = team.tickAlertDismissed; // recommandation écartée par l'utilisateur

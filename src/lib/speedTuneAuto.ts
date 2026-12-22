@@ -595,6 +595,11 @@ function analyseEnDeuxPasses(
       // alors d'un choix que l'app a fait à la place du joueur.
       if (sort && cibleADesigner(sort) && !ciblesDesignees(cible, sort.ciblesMax)) indecise = true;
       const dernier = derniereOccurrence(e);
+      // Un tour ajouté a sa propre cible : non désignée, elle est devinée aussi.
+      for (let n = 2; n <= dernier; n++) {
+        const x = sortDOccurrence(e, n);
+        if (x && cibleADesigner(x) && !ciblesDesignees(cibleDuTour(n), x.ciblesMax)) indecise = true;
+      }
       const sortsParTour =
         dernier > 1
           ? Array.from({ length: dernier }, (_, i) =>

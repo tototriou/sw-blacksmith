@@ -374,11 +374,23 @@ export interface SiegeSlot {
   gearPartage?: GearSet;
 }
 
+// Les sorts choisis dans « Voir le speed tune », gardés avec l'équipe
+// (lib/sortsSpeedTune.ts). Les clés sont des `monsterId`, suivis de `#2` pour un
+// 2ᵉ tour ; un champ absent = rien de choisi.
+export interface SortsSpeedTune {
+  sort?: Record<string, string>; // le sort lancé, '' = « Aucun sort »
+  sort2?: Record<string, string>; // celui du tour rendu par le premier
+  cible?: Record<string, string | string[]>; // le ou les alliés visés
+  atbChoisi?: Record<string, number>; // la valeur au choix (buffs retirés, % de barre)
+  ordre?: string[]; // l'ordre rangé à la main, tours ajoutés compris
+}
+
 export interface SiegeTeam {
   id: string;
   slots: SiegeSlot[]; // toujours 3 slots ; le slot 0 est le leader
   lead: number; // lead SPD du leader (0 = aucun)
   tickAlertDismissed: boolean; // l'utilisateur a masqué l'alerte de vitesse (aura rouge)
+  sortsSpeedTune?: SortsSpeedTune;
 }
 
 export interface SiegeState {
