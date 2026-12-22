@@ -279,8 +279,8 @@ function useEquipes(cle: string, n: number, ancienne?: string): UseSiegeState {
           // le siège en bloc, et la Nᵉ équipe reste la Nᵉ. Ce qui a vraiment
           // bougé (un monstre retiré du deck) est justement ce que
           // `revalidateMembers` va voir, sur des sélecteurs qui résolvent encore.
-          return avecSorts({ id: s.teams[i]?.id ?? newId(), slots, lead: 0, tickAlertDismissed: false }, sorts[i]);
-        });
+          return { id: s.teams[i]?.id ?? newId(), slots, lead: 0, tickAlertDismissed: false };
+        }).map((equipe, i) => avecSorts(equipe, sorts[i]));
         return { teams: built, importes: built.map(cleDesPlaces) };
       });
     },
