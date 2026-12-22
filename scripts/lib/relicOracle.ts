@@ -170,7 +170,7 @@ function scoreOracleDuCandidat(
   exclusive?: ContexteExclusive | null
 ): number {
   const objectif = params.objective ?? 'efficience';
-  if (objectif === 'efficience') return candidateMetricTotal(candidate, runeById, params.metric);
+  if (objectif === 'efficience') return candidateMetricTotal(candidate, runeById, params.metric, params.plafondEfficience ?? null);
   // Auras propres des six runes du candidat, par la même porte que
   // le tri (`aurasPropresParRunes`), jamais un recomptage local.
   const propres = aurasPropresParRunes(runeById)(candidate);

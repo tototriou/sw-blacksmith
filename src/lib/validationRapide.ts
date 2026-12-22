@@ -43,6 +43,8 @@ import { ColonnesCandidats, GabaritCandidat, ajouterValeursCandidat } from './ca
 import { AUCUNE_AURA_PROPRE, AurasPropres, DEF_FACTOR_COEF, DEF_FACTOR_CONST, PreparationReglage, SetAura, nombreAura } from './damage';
 import { apportExclusive, facteurTenacite } from './relicExclusive';
 import { AxeDeMajorant, BUDGET_DE_PARCOURS, TableDeMajorants, construireTableDeMajorants } from './tableDeMajorants';
+import { PLAFONDS_EFFICIENCE, peutDepasser, ratioDeLaRune, retenueDeLaStat, supplementDuPlafond, type PlafondEfficience } from './efficiencePlafonnee';
+import type { OptimMetric } from './runeOptim';
 
 /** Les huit stats, dans l'ordre des voies plates ; voies 8 à 10 : les % de PV, ATQ, DEF. */
 const CLES: readonly StatKey[] = ['hp', 'atk', 'def', 'spd', 'cr', 'cd', 'res', 'acc'];
@@ -149,6 +151,23 @@ export class ValidationTypee {
   private readonly effB: Float64Array;
   private readonly idsA: Float64Array;
   private readonly idsB: Float64Array;
+  /** Les runes des demi-builds (trois par demi-build), relues pour la retenue de plafond d'un build gardé. */
+  private readonly runesA: readonly RuneDetail[];
+  private readonly runesB: readonly RuneDetail[];
+  private readonly metric: OptimMetric;
+  /** « Plafonner l'efficience » de la recherche (`PreparedSearch.plafondEfficience`), `null` éteint. */
+  private readonly plafond: PlafondEfficience | null;
+  /** Les colonnes de Taux Crit, RES et PRÉ dans `gabarit`, lues par `effTotal`. */
+  private readonly colonnesPlafonnees: readonly [number, number, number];
+  /** Leurs voies (`voiePlate`) : trois stats sans pourcentage, lues par `totalPlat`. */
+  private readonly voiesPlafonnees: readonly [number, number, number];
+  /**
+   * `ratiosA[3·(3·g + r) + k]` : `ratioDeLaRune` de la rune `r` du demi-build
+   * A `g` pour la k-ième stat de `PLAFONDS_EFFICIENCE` ; de même pour B.
+   * Vides sans plafond.
+   */
+  private readonly ratiosA: Float64Array;
+  private readonly ratiosB: Float64Array;
 
   /** La clé de chaque indice de set ('' et Intangible aux indices réservés). */
   private readonly clesDesSets: readonly string[];
@@ -215,6 +234,18 @@ export class ValidationTypee {
     this.nB = runesB.length / 3;
     const { base, artifacts, relic, relicRelache, requirement, minEntries, maxEntries, artPossibles, artFlatFige, metric } = prepared;
     this.motif = ValidationTypee.contrat(prepared, runesA, runesB);
+    this.runesA = runesA;
+    this.runesB = runesB;
+    this.metric = metric;
+    this.plafond = prepared.plafondEfficience;
+    const ratios = (runes: readonly RuneDetail[]) => {
+      if (!this.plafond) return new Float64Array(0);
+      const out = new Float64Array(runes.length * PLAFONDS_EFFICIENCE.length);
+      runes.forEach((r, n) => PLAFONDS_EFFICIENCE.forEach(({ code }, k) => { out[n * PLAFONDS_EFFICIENCE.length + k] = ratioDeLaRune(r, code, metric); }));
+      return out;
+    };
+    this.ratiosA = ratios(runesA);
+    this.ratiosB = ratios(runesB);
 
     // Sets : un indice par clé rencontrée (runes, puis demandes).
     const indice = new Map<string, number>();
@@ -329,6 +360,8 @@ export class ValidationTypee {
 
     // L'ordre et les libellés des lignes, lus sur `computeStats` lui-même.
     this.gabarit = computeStats({ base, runes: [], artifacts: [] }).map((r) => ({ key: r.key, label: r.label, suffix: r.suffix, i: voiePlate(r.key) }));
+    this.colonnesPlafonnees = [this.gabarit.findIndex((g) => g.key === 'cr'), this.gabarit.findIndex((g) => g.key === 'res'), this.gabarit.findIndex((g) => g.key === 'acc')];
+    this.voiesPlafonnees = [voiePlate('cr'), voiePlate('res'), voiePlate('acc')];
 
     // Demi-builds.
     const valeur = (r: RuneDetail) => (metric === 'eff' ? runeEfficiency(r) : runeScore(r));
@@ -927,10 +960,43 @@ export class ValidationTypee {
     return { a: xA.map((x, g) => lambda * x + yA[g] / lambda), b: xB.map((x, g) => lambda * x + yB[g] / lambda), produit: { xA, yA, xB, yB } };
   }
 
-  /** `runes.reduce((sum, r) => sum + valueOf(r, metric), 0)`, même ordre d'addition. */
+  /**
+   * `mesureDesRunes` (runeBuildOptim.ts) : la somme des six runes, même ordre
+   * d'addition, moins la retenue de plafond lue sur les totaux de la paire,
+   * ceux de `lignes` — seulement pour un build gardé, jamais pour une paire
+   * jugée. La borne d'Efficience (`bornesDeNote`) reste la somme brute : la
+   * retenue est positive.
+   */
   effTotal(): number {
     const b = 3 * this.gb;
-    return this.effA[this.ga] + this.effB[b] + this.effB[b + 1] + this.effB[b + 2];
+    const somme = this.effA[this.ga] + this.effB[b] + this.effB[b + 1] + this.effB[b + 2];
+    const plafond = this.plafond;
+    if (!plafond) return somme;
+    // Sortie rapide sur les trois totaux seuls : `effTotal` est lu pour chaque
+    // build jugé au-delà du plafond, des millions de fois.
+    const v = this.voiesPlafonnees;
+    if (!peutDepasser(plafond, this.totalPlat(v[0]), this.totalPlat(v[1]), this.totalPlat(v[2]))) return somme;
+    const totaux = this.totauxDeLaPaire();
+    const a = 3 * this.ga;
+    // Les runes ne servent qu'aux auras propres : sans auras comptées, le
+    // supplément n'est que le lead.
+    const runes = plafond.auras ? [this.runesA[a], this.runesA[a + 1], this.runesA[a + 2], this.runesB[b], this.runesB[b + 1], this.runesB[b + 2]] : [];
+    const supplement = supplementDuPlafond(plafond, runes);
+    // L'expression de `retenueDePlafond` sur `retenueDesLignes` : total de la
+    // ligne plus le supplément, ratios des six runes dans leur ordre (A puis B).
+    const K = PLAFONDS_EFFICIENCE.length, rA = this.ratiosA, rB = this.ratiosB;
+    let retenue = 0;
+    for (let k = 0; k < K; k++) {
+      const { key, code, plafond: seuil } = PLAFONDS_EFFICIENCE[k];
+      const j = this.colonnesPlafonnees[k];
+      const exces = (j < 0 ? 0 : totaux[j]) + supplement[key] - seuil;
+      if (!(exces > 0)) continue;
+      let ratio = 0;
+      ratio += rA[a * K + k]; ratio += rA[(a + 1) * K + k]; ratio += rA[(a + 2) * K + k];
+      ratio += rB[b * K + k]; ratio += rB[(b + 1) * K + k]; ratio += rB[(b + 2) * K + k];
+      retenue += retenueDeLaStat(exces, code, ratio, this.metric);
+    }
+    return somme - retenue;
   }
 
   /**
@@ -949,6 +1015,11 @@ export class ValidationTypee {
   ecrireCandidat(sortie: ColonnesCandidats, note?: number): void {
     this.gabaritsCollectes ??= this.gabarit.map(({ key, label, suffix, i }) => ({ key, label, suffix, base: this.base[i] }));
     ajouterValeursCandidat(sortie, this.runeIds(), this.totauxDeLaPaire(), this.effTotal(), this.gabaritsCollectes, note);
+  }
+
+  /** Le total d'une stat sans pourcentage (voie ≥ 3), l'expression même de `totauxDeLaPaire`. */
+  private totalPlat(i: number): number {
+    return this.base[i] + (this.sommeA[this.ga * NV + i] + this.sommeB[this.gb * NV + i] + this.fixe[i] + this.voiesSet[i]);
   }
 
   private totauxDeLaPaire(): Float64Array {

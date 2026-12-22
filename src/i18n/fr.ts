@@ -4053,6 +4053,18 @@ export const fr = {
           'Rapide + Volonté est autorisé, Rapide avec deux runes isolées ne l’est pas. Volonté + Protection + Vengeance est autorisé, Volonté + Protection avec deux runes isolées ne l’est pas. Quatre Volonté comptent pour deux sets complets.',
         intangible: 'Une rune Intangible est acceptée quand elle complète un set. La recherche peut être un peu plus lente avec ce réglage.',
       },
+      plafonnerEfficience: 'Plafonner l’efficience',
+      // Les noms de stat viennent du lexique du jeu (`jeu.stats`), jamais écrits ici.
+      plafonnerEfficienceAide: {
+        seuils: (tc: string, res: string, pre: string) =>
+          `Activé, l’efficience d’un build ne compte plus ce qui dépasse ces seuils : ${tc} 100 %, ${res} 100 %, ${pre} 85 %.`,
+        pourquoi: (pre: string) =>
+          `Le jeu plafonne ces stats à 100 %, et tout monstre garde au moins 15 % de chance de résister : au-delà de 85 %, ${pre} n’apporte plus rien.`,
+        lead: (etat: string, pre: string, auras: string) =>
+          `Le lead choisi dans « ${etat} » compte dans le total : avec un lead de 41 % de ${pre}, tout ce qui dépasse 44 % de ${pre} sur le build est retiré. Quand « ${auras} » est activé, ces auras comptent aussi, celles de « ${etat} » comme celles du build.`,
+        bareme:
+          'Les points en trop sont retirés au barème d’une sous-stat, jamais plus que ce que les runes apportent sur cette stat. Le Score est plafonné de la même façon. Le réglage vaut pour la prochaine recherche.',
+      },
       diagnostic: 'Diagnostic approfondi sur 0 résultat',
       diagnosticAide:
         'Après une recherche à 0 résultat, identifie quelle condition posée libère le plus de candidats si on la retire — ',

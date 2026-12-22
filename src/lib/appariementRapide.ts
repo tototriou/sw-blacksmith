@@ -28,8 +28,8 @@
 //
 // ⚠️ **Ce qui suit `quickOk`** : `Collecteur.valider` est une copie conforme
 // de `pairBuckets` (runeBuildOptim.ts, de `const runes` à `candidates.push`),
-// avec les deux fonctions privées dont il dépend (`totalCondition`,
-// `valueOf`) — c'est le chemin de RÉFÉRENCE. S'y ajoute
+// avec la fonction privée dont il dépend (`totalCondition`) et la mesure du
+// build (`mesureDesRunes`, exportée) — c'est le chemin de RÉFÉRENCE. S'y ajoute
 // `Collecteur.validerTypee` : la même validation sur tableaux typés
 // (validationRapide.ts), prise dès que son contrat numérique tient, avec le
 // même quasi-succès (mêmes tentatives, mêmes remplacements) et des `StatRow`
@@ -37,11 +37,10 @@
 // différentiel du banc et au test `validation-rapide`.
 
 import { GearSet, RuneDetail } from '../types';
-import { StatKey, activeSets, runeEfficiency, runeScore } from './effects';
+import { StatKey, activeSets } from './effects';
 import { computeStats, StatRow } from './stats';
 import { missingSets } from './recoMatch';
 import { AurasPropres, aurasPropresDesSetsActifs, pointsAuraResPrePropres } from './damage';
-import { OptimMetric } from './runeOptim';
 import { BornesDeNote, LimitesEcarts, ValidationTypee } from './validationRapide';
 import { SortieCandidats, ColonnesCandidats, LIGNES_PAR_BLOC, ajouterObjetCandidat, extraireBlocs } from './candidatsCompacts';
 import { Compartiment, VueCombo, idCombo, lireCombo, nouvelleVueCombo, objetsDesCompartiments } from './demiBuildsTypes';
@@ -64,6 +63,7 @@ import {
   pairBuckets,
   prepareSearch,
   fichesDuTestConjoint,
+  mesureDesRunes,
   satisfiesSets,
 } from './runeBuildOptim';
 
@@ -90,11 +90,6 @@ function totalCondition(total: number, key: string, requirement: Pick<BuildRequi
   const aura = requirement.auraResPre;
   if (!aura?.compter) return total;
   return total + aura[key] + pointsAuraResPrePropres(propres)[key];
-}
-
-// Copie de `valueOf` (runeBuildOptim.ts) — privée là-bas.
-function valueOf(rune: RuneDetail, metric: OptimMetric): number {
-  return metric === 'eff' ? runeEfficiency(rune) : runeScore(rune);
 }
 
 // Copie de `orderedCompartmentPairs` (runeBuildOptim.ts) — privée là-bas —,
@@ -1275,7 +1270,7 @@ export class Collecteur<C extends SortieCandidats = BuildCandidate[]> {
    */
   valider(runes: RuneDetail[], pos: number): boolean {
     this.pos = pos;
-    const { base, artifacts, relic, requirement, metric, minEntries, maxEntries, artPossibles, artFlatFige, relicRelache } = this.prepared;
+    const { base, artifacts, relic, requirement, metric, plafondEfficience, minEntries, maxEntries, artPossibles, artFlatFige, relicRelache } = this.prepared;
     const active = activeSets(runes.map((r) => r.set));
     if (missingSets(requirement.sets, active).length > 0) return false;
     const gear: GearSet = { base, runes, artifacts, relic: relicRelache ? undefined : relic };
@@ -1284,7 +1279,7 @@ export class Collecteur<C extends SortieCandidats = BuildCandidate[]> {
     const fiches = fichesDuTestConjoint(gear, stats, this.prepared);
     const propres = aurasPropresDesSetsActifs(active);
     const runeIds = runes.map((r) => r.id);
-    const effTotal = runes.reduce((sum, r) => sum + valueOf(r, metric), 0);
+    const effTotal = mesureDesRunes(runes, stats, metric, plafondEfficience);
     let ok = false;
     tentatives: for (const apport of apports) {
       const decalage = (k: StatKey) => (apport[k] ?? 0) - (artFlatFige[k] ?? 0);

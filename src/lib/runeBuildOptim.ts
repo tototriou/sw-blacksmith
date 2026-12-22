@@ -48,6 +48,7 @@ import { computeStats, StatRow } from './stats';
 import { CandidatNonCompactable } from './candidatsCompacts';
 import { missingSets } from './recoMatch';
 import { OptimMetric } from './runeOptim';
+import { retenueDesLignes, type PlafondEfficience } from './efficiencePlafonnee';
 // Le canal exclusive — `relicExclusive.ts` ne dépend que de
 // `effects`/`stats`/`damage`, jamais de ce module : aucun cycle.
 import { APPORT_NEUTRE, ApportExclusive, apportExclusive, facteurTenacite, statsAvecApport } from './relicExclusive';
@@ -294,6 +295,16 @@ export interface SearchParams {
   pool: RuneDetail[]; // runes candidates (déjà filtrées par exclusion en amont)
   requirement: BuildRequirement;
   metric: OptimMetric;
+  /**
+   * « Plafonner l'efficience » (réglage avancé) : la mesure de chaque build
+   * (`BuildCandidate.effTotal`) perd ce que Taux Crit, RES et Précision
+   * apportent au-delà de leur seuil, lead compris (`retenueDesLignes`,
+   * efficiencePlafonnee.ts). Produit par `plafondEfficienceDe` seul. Absent =
+   * mesure brute, comme avant le réglage.
+   * ⚠️ Une retenue seulement : la mesure plafonnée ne dépasse jamais la
+   * brute, si bien que les bornes d'Efficience restent des bornes.
+   */
+  plafondEfficience?: PlafondEfficience;
   maxCollected?: number; // plafond de candidats retenus avant arrêt (défaut MAX_COLLECTED)
   /**
    * Garder les meilleurs au-delà du plafond : l'appariement ne s'arrête plus
@@ -1015,18 +1026,35 @@ export function pvEffectifs(stats: StatRow[], propres: AurasPropres, setup?: Dam
 // rune individuelle (lui-même toujours recalculé en direct) même si
 // l'utilisateur bascule Efficience ↔ Score (menu ⚙) après avoir lancé la
 // recherche, sans la relancer.
+//
+// `plafond` : « Plafonner l'efficience » de la recherche qui a produit le
+// candidat (`SearchParams.plafondEfficience`, `null` éteint), jamais l'état
+// courant de l'écran — le classement de la recherche l'a déjà appliqué.
 export function candidateMetricTotal(
   candidate: BuildCandidate,
   runeById: Map<number, RuneDetail>,
-  metric: OptimMetric
+  metric: OptimMetric,
+  plafond: PlafondEfficience | null
 ): number {
-  let sum = 0;
+  const runes: RuneDetail[] = [];
   for (const id of candidate.runeIds) {
     const r = runeById.get(id);
-    if (!r) continue;
-    sum += metric === 'eff' ? runeEfficiency(r) : runeScore(r);
+    if (r) runes.push(r);
   }
-  return sum;
+  return mesureDesRunes(runes, candidate.stats, metric, plafond);
+}
+
+/**
+ * La mesure d'un build : la somme de ses runes dans la mesure donnée, de
+ * gauche à droite (l'ordre de `runes.reduce` du moteur), moins la retenue de
+ * plafond sous « Plafonner l'efficience » (`retenueDesLignes`, lue sur la
+ * fiche `stats`). La SEULE expression, que la somme vienne du moteur
+ * (`effTotal`) ou d'un affichage : deux écritures donneraient deux notes.
+ */
+export function mesureDesRunes(runes: readonly RuneDetail[], stats: readonly StatRow[], metric: OptimMetric, plafond: PlafondEfficience | null): number {
+  let sum = 0;
+  for (const r of runes) sum += metric === 'eff' ? runeEfficiency(r) : runeScore(r);
+  return plafond ? sum - retenueDesLignes(runes, stats, metric, plafond) : sum;
 }
 
 /**
@@ -1061,6 +1089,9 @@ export function sortCandidates(
     // Efficience ↔ Score sans relancer.
     runeById?: Map<number, RuneDetail>;
     metric?: OptimMetric;
+    // « Plafonner l'efficience » de la recherche qui a produit les candidats
+    // (`SearchParams.plafondEfficience`) ; absent ou `null` = mesure brute.
+    plafondEfficience?: PlafondEfficience | null;
     /**
      * Le profil d'artéfacts PROPRE à un candidat, quand il en a un.
      *
@@ -1206,7 +1237,8 @@ export function preparerNotationCompacte(critere: StatKey | Objective, options: 
   // Les options publiques restent utilisables par les outils génériques :
   // remplacer un champ après construction retire leur provenance compacte.
   if (options.realDamage !== source.realDamage || options.damageSetup !== source.damageSetup
-    || options.metric !== source.metric || options.runeById !== source.runeById
+    || options.metric !== source.metric || options.plafondEfficience !== (source.plafondEfficience ?? null)
+    || options.runeById !== source.runeById
     || options.aurasPropresDe !== source.aurasPropresDe || options.artefactsDuBuild !== source.artefactsDuBuild
     || options.exclusiveDuBuild !== provenance.exclusive) return undefined;
   const identite = (objet: object) => {
@@ -1219,7 +1251,7 @@ export function preparerNotationCompacte(critere: StatKey | Objective, options: 
   let fixe: EtatRelique;
   try { fixe = source.etatReliqueDe({ runeIds: [], stats: [], effTotal: 0 }); }
   catch { return undefined; } // Un accesseur générique peut exiger un vrai candidat.
-  const commun = [critere, source.realDamage, source.damageSetup, source.metric,
+  const commun = [critere, source.realDamage, source.damageSetup, source.metric, source.plafondEfficience ?? null,
     source.contexteExclusive, fixe, identite(source.runeById), identite(inventaireAuras)];
   verifierDonneesCompactes(commun);
   const contexte = JSON.stringify(commun, (_k, v) => typeof v === 'number'
@@ -1265,6 +1297,9 @@ export function optionsDeClassement(e: {
   damageSetup: DamageSetup;
   runeById: Map<number, RuneDetail>;
   metric: OptimMetric;
+  // Celui de la recherche qui a produit les candidats (`SearchParams.
+  // plafondEfficience`), jamais l'écran courant. Absent = mesure brute.
+  plafondEfficience?: PlafondEfficience | null;
   aurasPropresDe: (c: BuildCandidate) => AurasPropres;
   artefactsDuBuild: (c: BuildCandidate) => ArtifactDamageProfile | null;
   etatReliqueDe: (c: BuildCandidate) => EtatRelique;
@@ -1284,6 +1319,7 @@ export function optionsDeClassement(e: {
     damageSetup: e.damageSetup,
     runeById: e.runeById,
     metric: e.metric,
+    plafondEfficience: e.plafondEfficience ?? null,
     aurasPropresDe: e.aurasPropresDe,
     artefactsDuBuild: e.artefactsDuBuild,
     exclusiveDuBuild: (c) => {
@@ -1345,6 +1381,7 @@ function scorerPour(
     damageSetup?: DamageSetup;
     runeById?: Map<number, RuneDetail>;
     metric?: OptimMetric;
+    plafondEfficience?: PlafondEfficience | null;
     artefactsDuBuild?: (c: BuildCandidate) => ArtifactDamageProfile | null;
     exclusiveDuBuild?: (c: BuildCandidate) => ApportExclusive | null;
     reglage?: PreparationReglage;
@@ -1358,7 +1395,8 @@ function scorerPour(
   if (sortBy === 'efficience') {
     const { runeById, metric } = opts;
     if (!runeById || !metric) return null;
-    return (c) => candidateMetricTotal(c, runeById, metric);
+    const plafond = opts.plafondEfficience ?? null;
+    return (c) => candidateMetricTotal(c, runeById, metric, plafond);
   }
   if (sortBy === 'degats_reels') {
     const ctx = opts.realDamage;
@@ -1680,10 +1718,6 @@ function runeContributionAllKeys(rune: RuneDetail): Record<StatKey, { pct: numbe
   if (rune.innate) add(rune.innate.code, rune.innate.value);
   for (const s of rune.subs) add(s.code, s.value);
   return out;
-}
-
-function valueOf(rune: RuneDetail, metric: OptimMetric): number {
-  return metric === 'eff' ? runeEfficiency(rune) : runeScore(rune);
 }
 
 /* --------------------------------------------------------------------------
@@ -3953,6 +3987,8 @@ export interface PreparedSearch {
   relicContext?: RelicContext;
   requirement: BuildRequirement;
   metric: OptimMetric;
+  /** `SearchParams.plafondEfficience` (`null` éteint) : lu par chaque écriture d'`effTotal`. */
+  plafondEfficience: PlafondEfficience | null;
   // Le plafond de candidats qui arrête l'appariement : l'infini quand le
   // consommateur garde les meilleurs au-delà (`SearchParams.auDelaDuPlafond`).
   maxCollected: number;
@@ -4236,7 +4272,7 @@ export function prepareSearch(
     : cransEmboitesDe(bySlot, filtered, slotCap, requirement, base, params.objective, params.objectiveStats, distinctKeys);
 
   return {
-    base, artifacts, relic, relicContext, requirement, metric,
+    base, artifacts, relic, relicContext, requirement, metric, plafondEfficience: params.plafondEfficience ?? null,
     maxCollected, maxMs, startedAt,
     minEntries, maxEntries, constrainedKeys, retentionKeys, objectiveKeys, distinctKeys,
     guaranteed, guaranteedMin, artFlatMax, artFlatMin, artPossibles, artFlatFige, relPctMax, relPctMin, relicRelache, reliquesRepresentatives, totalOf,
@@ -4328,7 +4364,7 @@ export function* pairBuckets(
   bucketsB: Bucket[]
 ): Generator<PairingProgress, SearchResult, void> {
   const {
-    base, artifacts, relic, requirement, metric, maxCollected, maxMs, startedAt,
+    base, artifacts, relic, requirement, metric, plafondEfficience, maxCollected, maxMs, startedAt,
     minEntries, maxEntries, guaranteed, guaranteedMin, artFlatMax, artFlatMin, artPossibles, artFlatFige,
     relPctMax, relPctMin, relicRelache, totalOf, distinctKeys,
   } = prepared;
@@ -4559,7 +4595,7 @@ export function* pairBuckets(
           // six runes (Intangible et set non demandé compris).
           const propres = aurasPropresDesSetsActifs(active);
           const runeIds = runes.map((r) => r.id);
-          const effTotal = runes.reduce((sum, r) => sum + valueOf(r, metric), 0);
+          const effTotal = mesureDesRunes(runes, stats, metric, plafondEfficience);
           let ok = false;
           tentatives: for (const apport of apports) {
             const decalage = (k: StatKey) => (apport[k] ?? 0) - (artFlatFige[k] ?? 0);

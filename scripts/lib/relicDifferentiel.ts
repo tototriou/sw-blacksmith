@@ -185,7 +185,7 @@ export function scoreOracle(
   exclusive?: ContexteExclusive | null
 ): number {
   const objectif = p.objective ?? 'efficience';
-  if (objectif === 'efficience') return candidateMetricTotal(c, new Map(p.pool.map((r) => [r.id, r])), p.metric);
+  if (objectif === 'efficience') return candidateMetricTotal(c, new Map(p.pool.map((r) => [r.id, r])), p.metric, p.plafondEfficience ?? null);
   const propres = aurasPropresDesRunes(runesDe(p, c));
   const apport = exclusive ? apportExclusive(relique, c.stats, exclusive.setup, propres, exclusive.element) : APPORT_NEUTRE;
   return objectiveScore(c, objectif, propres, realDamage ?? undefined, apport, exclusive?.setup);

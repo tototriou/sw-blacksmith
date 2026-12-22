@@ -1,6 +1,7 @@
 import { Pin, PinOff } from 'lucide-react';
 import type { RuneDetail } from '../../../types';
 import type { CarteClassement } from '../../../lib/classementCompact';
+import type { PlafondEfficience } from '../../../lib/efficiencePlafonnee';
 import type { ColonneResultat } from '../../../lib/colonnesResultats';
 import { activeSets } from '../../../lib/effects';
 import { libelleColonne, texteValeurColonne } from '../../../lib/filtresAffichage';
@@ -29,6 +30,8 @@ export interface LigneEpingleCompacte {
   readonly carte: Pick<CarteClassement, 'candidat' | 'pvEffectifs' | 'degatsReels'>;
   // Les runes de SA recherche : l'efficience se calcule sur elles.
   readonly runeById: Map<number, RuneDetail>;
+  // Le plafond de SA recherche (`SearchParams.plafondEfficience`).
+  readonly plafondEfficience: PlafondEfficience | null;
 }
 
 interface Props {
@@ -55,7 +58,7 @@ export default function ListeEpingles({ epingles, metric, colonne, disponible, a
       {epingles.map((e) => {
         const runes = e.carte.candidat.runeIds.map((id) => e.runeById.get(id)).filter((x): x is RuneDetail => !!x);
         const sets = activeSets(runes.map((x) => x.set));
-        const v = valeurDeColonne(montree, e.carte, e.runeById, metric, afficherDepassement);
+        const v = valeurDeColonne(montree, e.carte, e.runeById, metric, e.plafondEfficience, afficherDepassement);
         const valeur = montree === 'efficience'
           ? ca.moyenne(libelleMoyenne, v === null ? '—' : formatRuneMetric(v, metric))
           : ca.moyenne(libelleColonne(montree, metric, textes), texteValeurColonne(montree, v, metric, textes));
