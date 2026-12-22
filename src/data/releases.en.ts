@@ -14,6 +14,10 @@ export const RELEASES_EN: Release[] = [
     title: 'The “Exhaustive” depth shows its results along the way',
     changes: [
       { kind: 'fix', scope: 'Optimizer', text: 'At the “Exhaustive” depth, the Extreme results show up and stay usable during the wider search, which starts right away without intermediate steps.' },
+      { kind: 'feat', scope: 'Optimizer', text: 'On a monster’s card, choose its rank in the turn order and its tick: the search only offers builds that keep them.' },
+      { kind: 'feat', scope: 'Optimizer', text: 'A build that breaks the order, the tick or the speed tune is flagged before you validate it, and the monster’s card says by how much.' },
+      { kind: 'feat', scope: 'Optimizer', text: 'Lists have two more contents, RTA and Rift Raid, with their own ticks.' },
+      { kind: 'feat', scope: 'Siege', text: 'A recommended deck arrives in the Optimizer with its turn order and its fast or slow tick.' },
     ],
   },
   {

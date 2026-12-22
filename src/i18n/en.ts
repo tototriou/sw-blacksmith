@@ -3747,8 +3747,6 @@ export const en: Dictionnaire = {
       cumulsNonTenus: (noms: string) => `plan’s passive stacks not kept for ${noms}`,
       ordreCasse: 'the wanted order is not kept',
       rechercheBloquee: 'Speed tune: the zone is not ready, the search does not start.',
-      validationCasse: 'This build breaks the order with the current builds.',
-      validationCasseTitre: 'Validate despite the speed tune?',
       validerQuandMeme: 'Validate anyway',
       condition: 'Speed tune constraint',
       conditionBloquante: (min: string, max: string) =>

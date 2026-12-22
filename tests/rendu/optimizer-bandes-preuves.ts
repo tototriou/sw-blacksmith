@@ -25,7 +25,7 @@ export async function preuvesBandesEquipes(b: Banc): Promise<[boolean, string][]
   });
   const groupe = (nom: string) => [...document.querySelectorAll<HTMLElement>(`section[aria-label="${nom}"]`)].find(visible)!;
   const a = groupe('Équipe 1'), autre = groupe('Équipe 2'), libres = groupe('Sans équipe');
-  const cartes = (g: Element) => [...g.querySelectorAll<HTMLButtonElement>('button[aria-label="Retirer de la liste"]')].map(e => e.parentElement!);
+  const cartes = (g: Element) => [...g.querySelectorAll<HTMLButtonElement>('button[aria-label="Retirer de la liste"]')].map(e => e.closest<HTMLElement>('[data-carte-membre]')!);
   const lignes = [...cartes(a), ...cartes(autre), ...cartes(libres)];
   const hauteur = cartes(libres)[0].getBoundingClientRect().height;
   verifier(lignes.length === 5 && lignes.every(e => e.getBoundingClientRect().height === hauteur), 'toutes les cartes liées ont la hauteur d’une carte libre');

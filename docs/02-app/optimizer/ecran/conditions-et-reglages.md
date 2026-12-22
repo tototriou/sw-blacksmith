@@ -70,6 +70,9 @@ Ce document décrit les conditions, l'inventaire et les réglages avancés.
      garantit aucun speed tune. Les deux fonctions de conversion qui
      restent, sans appelant à l'écran, sont décrites dans
      [03-developpeur/optimizer/moteur/optimiseur-artefacts.md](../../../03-developpeur/optimizer/moteur/optimiseur-artefacts.md).
+     Une vitesse de **combat** se vise par le tick ou l'ordre de tour de la carte du
+     monstre, qui tiennent alors la VIT minimum à la place du champ
+     ([../feat-ordre-et-tick.md](../feat-ordre-et-tick.md)).
 
 ## Grille des conditions
 

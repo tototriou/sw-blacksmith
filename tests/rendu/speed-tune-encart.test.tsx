@@ -28,7 +28,7 @@ function brut(p: Options = {}): SpeedTuneDuMembre {
     equipe: { id: 'e', listId: 'l', members: [sa, sb, sc], lead: null, speedTune: st }, st, lien, plan,
     lignes: plan ? lignesDeLEquipe(st, plan, [sa, sb, sc], () => null) : [],
     zone: p.zone ?? { etat: 'prete', empreinte: 'x', contrainte }, contrainte: null,
-    verdict: { etat: 'tenu' }, ecarts: p.ecarts ?? [], kitsCharges: true, monstres: bestiaire, donnees: d,
+    verdict: { etat: 'tenu' }, tickIncompatible: false, ecarts: p.ecarts ?? [], kitsCharges: true, monstres: bestiaire, donnees: d,
   };
   return m;
 }
@@ -62,7 +62,7 @@ export function testRenduSpeedTuneEncart() {
   const avecEcart = rendre(<SpeedTuneEncart m={{ ...(() => { const st = speedTune(); return {
     equipe: { id: 'e', listId: 'l', members: [sa, sb, sc], lead: null, speedTune: st }, st, lien: st.membres[0]!, plan: st.plan,
     lignes: lignesDeLEquipe(st, st.plan!, [sa, sb, sc], () => null), zone: { etat: 'prete', empreinte: 'x', contrainte } as EtatZone,
-    contrainte: null, verdict: { etat: 'tenu' } as const, ecarts: [ecart], kitsCharges: true, monstres: bestiaire, donnees: d,
+    contrainte: null, tickIncompatible: false, verdict: { etat: 'tenu' } as const, ecarts: [ecart], kitsCharges: true, monstres: bestiaire, donnees: d,
   }; })(), detacher: rien, rattacher: rien, recalculer: rien, restaurer: rien }} monstres={bestiaire} donnees={d} />);
   ok(!!bouton(avecEcart, s.recalculer('229')), 'écart du membre : « Recalculer avec 229 »');
   ok(texteVisible(avecEcart).includes(s.ecart('M9101', '225', '229', s.sourceEquipement)), 'écart : valeurs du plan et de l’Optimizer, source nommée');

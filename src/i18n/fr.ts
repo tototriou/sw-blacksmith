@@ -3980,8 +3980,6 @@ export const fr = {
       cumulsNonTenus: (noms: string) => `cumuls du plan non tenus pour ${noms}`,
       ordreCasse: 'l’ordre voulu n’est pas tenu',
       rechercheBloquee: 'Speed tune : la zone n’est pas prête, la recherche ne part pas.',
-      validationCasse: 'Ce build casse l’ordre avec les builds actuels.',
-      validationCasseTitre: 'Valider malgré le speed tune ?',
       validerQuandMeme: 'Valider quand même',
       condition: 'Contrainte de speed tune',
       conditionBloquante: (min: string, max: string) =>

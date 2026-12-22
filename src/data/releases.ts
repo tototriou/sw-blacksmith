@@ -75,6 +75,10 @@ export const RELEASES: Release[] = [
     title: 'La profondeur « Exhaustif » montre ses résultats en cours de route',
     changes: [
       { kind: 'fix', scope: 'Optimizer', text: 'En profondeur « Exhaustif », les résultats d’Extrême s’affichent et restent utilisables pendant la recherche plus large, qui part aussitôt sans paliers intermédiaires.' },
+      { kind: 'feat', scope: 'Optimizer', text: 'Sur la carte d’un monstre, choisis son rang dans l’ordre de tour et son tick : la recherche ne propose que des builds qui les tiennent.' },
+      { kind: 'feat', scope: 'Optimizer', text: 'Un build qui casse l’ordre, le tick ou le speed tune est signalé avant d’être validé, et la carte du monstre dit de combien.' },
+      { kind: 'feat', scope: 'Optimizer', text: 'Les listes ont deux contenus de plus, RTA et Raid des mondes, avec leurs propres ticks.' },
+      { kind: 'feat', scope: 'Siège', text: 'Un deck recommandé arrive dans l’Optimizer avec son ordre de tour et son tick rapide ou lent.' },
     ],
   },
   {

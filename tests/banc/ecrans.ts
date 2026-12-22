@@ -319,6 +319,14 @@ const OPT_PREPA_TUNE = {
   ordinateur: [...OPT_LISTE_GUILDE, ...OPT_SPEED_TUNE, OPT_MEMBRE_TUNE, choisirReglage('Critères', 'criteres'),
     { attendre: OPT_ZONE_TUNE, delaiMs: 20000 }],
 };
+// Ordre de tour et ticks, sur les cartes de la même équipe (sans speed tune).
+const OPT_EQUIPE: Etape[] = OPT_SPEED_TUNE.slice(0, 4);
+const choisirRang = (nom: string, option: string): Etape => ({ choisir: { role: 'combobox', nom: `Rang de ${nom} dans l’ordre de tour` }, option });
+const choisirTick = (nom: string, option: string): Etape => ({ choisir: { role: 'combobox', nom: `Tick de ${nom}` }, option });
+const preparationTours = (reglages: Etape[]) => ({
+  telephone: [{ cliquer: bouton('Gérer mes listes') } as Etape, ...OPT_LISTE_GUILDE, ...OPT_EQUIPE, OPT_MEMBRE_TUNE, ...reglages],
+  ordinateur: [...OPT_LISTE_GUILDE, ...OPT_EQUIPE, OPT_MEMBRE_TUNE, ...reglages, choisirReglage('Critères', 'criteres')],
+});
 // Stats de base exclues : 20 de bonus, sous le bas de la zone.
 const OPT_VIT_MAX: Etape[] = [
   { saisir: { role: 'textbox', nom: 'VIT maximum' }, texte: '20' },
@@ -791,6 +799,28 @@ export const ECRANS: Ecran[] = [
           ordinateur: [...OPT_PREPA_TUNE.ordinateur, ...OPT_VIT_MAX],
         },
         atteint: [repere('[data-conflit-vitesse]')],
+      },
+      {
+        id: 'ordre-tick', libelle: 'ordre de tour et tick 5 pour l’équipe : cartes, bande, encart de la vitesse cherchée',
+        tailles: ['telephone', 'ordinateur', 'bureau-portable'],
+        preparation: preparationTours([choisirRang('Vanessa', 'Numéroter dans l’ordre de la liste'), choisirTick('Vanessa', 'Toute l’équipe au tick 5')]),
+        atteint: [repere('[data-bande-tours]'), repere('[data-encart-vitesse]')],
+      },
+      {
+        id: 'ordre-tick-contraire', libelle: 'ordre et ticks contradictoires : cartes en rouge, corrections dans la bande',
+        tailles: ['telephone', 'ordinateur', 'bureau-portable'],
+        preparation: preparationTours([choisirRang('Vanessa', 'Numéroter dans l’ordre de la liste'),
+          choisirTick('Vanessa', 'Tick lent, 6 (239 à 285)'), choisirTick('Cassie', 'Tick rapide, 5 (286 à 357)')]),
+        atteint: [bouton('Vanessa au tick 5'), bouton('Échanger leurs rangs')],
+      },
+      {
+        id: 'equipe-places', libelle: 'modifier une équipe : places des monstres et bouton qui les échange',
+        tailles: ['telephone', 'ordinateur'],
+        preparation: {
+          telephone: [{ cliquer: bouton('Gérer mes listes') }, ...OPT_LISTE_GUILDE, ...OPT_EQUIPE, { cliquer: bouton('Modifier l’équipe') }, { montrer: bouton('Placer Cassie avant Vanessa') }],
+          ordinateur: [...OPT_LISTE_GUILDE, ...OPT_EQUIPE, { cliquer: bouton('Modifier l’équipe') }],
+        },
+        atteint: [bouton('Placer Cassie avant Vanessa')],
       },
       {
         // Quatre onglets : depuis Options, l'onglet Résultats montre l'objectif et « Rechercher ».

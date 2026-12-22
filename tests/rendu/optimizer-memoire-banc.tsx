@@ -25,10 +25,12 @@ import { preuvesRechercheOptimizer } from './optimizer-recherche-preuves';
 import { preuvesCreationObligatoire, preuvesEtatAuras, preuvesEnteteEquipe, preuvesDialogueElement, preuvesActionsZoneC } from './optimizer-retouches-preuves';
 import { preuvesEquipeImpossible } from './optimizer-equipe-impossible-preuves';
 import { preuvesSpeedTuneDepuisOptimizer } from './optimizer-speed-tune-outil-preuves';
+import { preuvesOrdreEtTick } from './optimizer-ordre-tick-preuves';
 import { preuvesMesEquipesBande } from './optimizer-mes-equipes-bande-preuves';
 import { preuvesReglagesAvances, preuvesGuidage, preuvesRappelDeuxRendus, preuvesListesEcran, preuvesMessageImport, preuvesResultats } from './optimizer-ecran-preuves';
 import { rechercheClasseeTest } from './optimizer-classement-banc';
 import { preuvesCarteContexte, preuvesFiltresBranchement, preuvesFiltresEcran, preuvesFiltresMemoire, preuvesFiltresMesure } from './optimizer-filtres-preuves';
+import type { SearchParams } from '../../src/lib/runeBuildOptim';
 import { bornesSousMesure } from '../../src/lib/colonnesResultats';
 
 export const premier: ExclusionSelector = { source: 'box', unitKey: '11' };
@@ -55,6 +57,7 @@ let changerDefenses: (teams: SiegeTeam[]) => void;
 let changerReliques: (reliques: RelicDetail[]) => void;
 let avecPoint = false;
 let menuOuvert = false, changerMenu: (ouvert: boolean) => void;
+let rechercheInterceptee: ((p: SearchParams) => void) | null = null;
 let rechercheForcee: Record<string, unknown> | null = null, rafraichir: () => void;
 // L'équipe passée à « Enregistrer dans Mes équipes », comme App.tsx la reçoit.
 let versMesEquipes: EquipeOptimizer | null = null;
@@ -98,7 +101,7 @@ function Banc() {
   // Un résultat de recherche posé à la main : le banc n'a pas le Worker de la recherche.
   const [, setTic] = useState(0);
   rafraichir = () => setTic(n => n + 1);
-  const optimizer = rechercheForcee ? { ...etat, search: { ...etat.search, ...rechercheForcee } } as OptimizerState : etat;
+  const optimizer = rechercheInterceptee ? { ...etat, search: { ...etat.search, run: rechercheInterceptee as typeof etat.search.run } } : rechercheForcee ? { ...etat, search: { ...etat.search, ...rechercheForcee } } as OptimizerState : etat;
   return visible ? <OptimizerSection box={compte} runes={inventaire} artifacts={arts} relics={reliques} relicUsageById={{}}
     optimizer={optimizer} onImporterEquipe={etat.importerEquipe} lists={listes} allMonsters={monstres} rtaEntries={rtaEntries} siegeDefenseTeams={defenses} siegeOffenseTeams={siegeOffenseTeams}
     accountName="Synthétique" menuOuvert={menu} onFermerMenu={() => setMenu(false)} onOuvrirMenu={() => setMenu(true)}
@@ -117,7 +120,7 @@ export async function geste(action: () => void) {
 
 export async function monter(avecRapport = false) {
   localStorage.clear(); viderMiroir();
-  rechercheForcee = null;
+  rechercheForcee = null; rechercheInterceptee = null;
   const criteres = baseCompleteCriteres(undefined);
   criteres.minStats = { spd: 230 }; criteres.comboSets = ['swift']; criteres.critereArtefacts = 'reel';
   criteres.damageSetup.enemyDef = 2222; criteres.lockedRunes = { 1: 999 };
@@ -148,7 +151,7 @@ export async function monter(avecRapport = false) {
 
 export async function scenario(nom: string): Promise<[boolean, string][]> {
   avecPoint = nom.startsWith('point-');
-  avecRunes = nom.startsWith('rattachement') || avecPoint || nom === 'ecran-resultats' || nom.startsWith('filtres-');
+  avecRunes = nom.startsWith('rattachement') || avecPoint || nom === 'ecran-resultats' || nom === 'ordre-tick' || nom.startsWith('filtres-');
   await monter(nom === 'zone-c');
   if (nom.startsWith('recherche-auto-')) return preuvesRechercheOptimizer({ etat: () => etat, listes: () => listes,
     data: () => compteActuel, changerBox, changerDefenses, geste, premier, second, troisieme }, nom.slice('recherche-auto-'.length));
@@ -206,6 +209,7 @@ export async function scenario(nom: string): Promise<[boolean, string][]> {
   if (nom === 'dialogue-equipe') return preuvesDialogueEquipeOptimizer(bancEquipes);
   if (nom === 'contenu-creation') return preuvesContenuCreationOptimizer(bancEquipes);
   if (nom === 'speed-tune-outil') return preuvesSpeedTuneDepuisOptimizer(bancEquipes, monstres);
+  if (nom === 'ordre-tick') return preuvesOrdreEtTick({ ...bancEcran, intercepterRecherche: (f) => { rechercheInterceptee = f; rafraichir(); } });
   if (nom === 'mes-equipes-bande') { versMesEquipes = null; return preuvesMesEquipesBande(bancEquipes, () => versMesEquipes); }
   if (nom === 'identite-enregistree') return preuvesIdentiteEnregistree({ etat: () => etat, listes: () => listes,
     data: () => compteActuel, changerBox, geste, premier });

@@ -74,6 +74,13 @@ export interface SelecteurProps extends React.SelectHTMLAttributes<HTMLSelectEle
   // le pose sur une carte, déjà en `panel2`, où il s'y confondrait.
   surface?: 'panel' | 'panel2';
   ton?: 'neutre' | 'accent';
+  // Ce que montre le sélecteur FERMÉ, quand le libellé de l'option retenue
+  // (« Tick rapide, 5 (286 à 357) ») est trop long pour sa place : une pastille
+  // de ce contenu, le `<select>` transparent par-dessus, avec les mêmes gestes.
+  // ⚠️ `className` (dimensions comprises : `taille` ne joue pas) et `title`
+  // habillent alors la pastille. `vide` : rien de
+  // choisi (contour en pointillés) ; `erreur` : le choix ne tient pas.
+  resume?: { texte: ReactNode; vide?: boolean; erreur?: boolean };
   children: ReactNode;
 }
 
@@ -470,6 +477,7 @@ const Selecteur = forwardRef<HTMLSelectElement, SelecteurProps>(function Selecte
     pleineLargeur = true,
     surface = 'panel2',
     ton = 'neutre',
+    resume,
     className = '',
     children,
     onClick,
@@ -520,7 +528,7 @@ const Selecteur = forwardRef<HTMLSelectElement, SelecteurProps>(function Selecte
   // porte la listbox).
   const coucheListe = () => document.getElementById(id)?.closest('[popover]') ?? null;
 
-  return (
+  const champ = (
     <>
       <select
         ref={poserRef}
@@ -533,14 +541,14 @@ const Selecteur = forwardRef<HTMLSelectElement, SelecteurProps>(function Selecte
         // il pèse plus lourd que le monstre qu'il classe.
         // ⚠️ Ouverte, la liste a le focus : la bordure d'accent du `<select>`
         // dit alors de qui elle sort, comme celle du `SelecteurMultiple`.
-        className={`appearance-none border ${ton === 'accent' || ouverture ? 'border-accent' : 'border-border'} ${
+        className={resume ? 'absolute inset-0 h-full w-full cursor-pointer appearance-none opacity-0 disabled:cursor-default' : `appearance-none border ${ton === 'accent' || ouverture ? 'border-accent' : 'border-border'} ${
           surface === 'panel' ? 'bg-panel text-ink-dim' : 'bg-panel2 text-ink'
         } bg-[image:var(--chevron-select)]
         bg-[length:12px] bg-[right_0.4rem_center] bg-no-repeat pr-6 outline-none
         transition focus:border-accent ${TAILLES[taille]} ${
           pleineLargeur ? 'w-full' : ''
         } ${className}`}
-        {...(taille === 'dense' ? { 'data-cible-fine': true } : {})}
+        {...(taille === 'dense' || resume ? { 'data-cible-fine': true } : {})}
         {...(ouverture ? { 'aria-expanded': true, 'aria-controls': id } : {})}
         onBlur={(e) => {
           onBlur?.(e);
@@ -609,6 +617,18 @@ const Selecteur = forwardRef<HTMLSelectElement, SelecteurProps>(function Selecte
         <ListeSelecteur select={element.current} id={id} ouverture={ouverture} onChoisir={choisir} onFermer={fermer} />
       )}
     </>
+  );
+  if (!resume) return champ;
+  return (
+    <span
+      title={reste.title}
+      className={`relative inline-flex items-center justify-center whitespace-nowrap border font-semibold transition focus-within:border-accent ${
+        resume.erreur ? 'border-bad bg-bad-soft text-bad' : ouverture ? 'border-accent text-ink' : 'border-border text-ink'
+      } ${resume.vide ? 'border-dashed bg-transparent font-normal text-ink-dim' : resume.erreur ? '' : surface === 'panel' ? 'bg-panel' : 'bg-panel2'} rounded-lg text-xs ${className}`}
+    >
+      <span aria-hidden className="pointer-events-none">{resume.texte}</span>
+      {champ}
+    </span>
   );
 });
 

@@ -211,8 +211,8 @@ l'autre, sans carte commune :
    l'utilisateur : une liste qui défilait à 308 px avec de la place libre
    dessous ne va pas), puis défilent seuls ; jamais moins que la plus
    petite équipe, trois monstres (ou la hauteur entière d'une liste plus
-   courte ; décision de l'utilisateur). Le téléphone garde sa borne de
-   308 px ;
+   courte ; décision de l'utilisateur). Le téléphone borne la
+   liste à 412 px, quatre cartes ;
 2. **« Exemplaire »**, sous la liste de travail (`ExemplaireBureau`) sur la
    plupart des écrans, ou dans son onglet quand même une liste réduite à
    trois monstres et lui ne tiennent pas ensemble en hauteur

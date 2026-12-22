@@ -22,6 +22,8 @@ Dans ce dossier (l'application) :
   mémoires des membres, équipes stockées, point de sauvegarde, conservation et revérification.
 - [feat-import-equipes.md](feat-import-equipes.md) — modèle pur d’import,
   conversions du siège et de la prépa RTA, consommation dans une nouvelle liste.
+- [feat-ordre-et-tick.md](feat-ordre-et-tick.md) — le rang et le tick d'un monstre :
+  règles, plages cherchées, messages, contrôle avant de valider.
 - [feat-exclusion.md](feat-exclusion.md) — exclusion automatique et manuelle,
   runes imposées.
 - [feat-interruption.md](feat-interruption.md) — filet de temps, arrêt
@@ -71,6 +73,7 @@ scripts de mesure.
 | la mise en page de l'écran (colonnes du bureau et groupe d'onglets, panneau « Options » au doigt) | [ecran/README.md § Écran (de haut en bas)](ecran/README.md) ; [dev/invariants.md § UI](../../03-developpeur/optimizer/invariants.md#ui) ; [03-developpeur/interface/ (design)](../../03-developpeur/interface/) | [ecran/README.md](ecran/README.md) ; [03-developpeur/interface/deux-formats.md](../../03-developpeur/interface/deux-formats.md) |
 | la recherche du monstre, l'exemplaire, la fiche « Équipement actuel » | [ecran/recherche-du-monstre.md § Recherche du monstre à optimiser](ecran/recherche-du-monstre.md) ; [ecran/equipement-actuel.md § Équipement actuel](ecran/equipement-actuel.md) ; [dev/invariants.md § UI](../../03-developpeur/optimizer/invariants.md#ui) | [ecran/README.md](ecran/README.md) |
 | les listes de travail, les builds validés, la réservation de runes | [feat-listes-et-reservation.md § Listes de travail et réservation de runes](feat-listes-et-reservation.md) ; [dev/invariants.md § UI](../../03-developpeur/optimizer/invariants.md#ui) | [feat-listes-et-reservation.md](feat-listes-et-reservation.md) |
+| l'ordre de tour ou le tick d'un monstre | [feat-ordre-et-tick.md](feat-ordre-et-tick.md) | [feat-contrainte-speed-tune.md](feat-contrainte-speed-tune.md) |
 | les conversions d’équipes et leur import dans une liste | [feat-import-equipes.md](feat-import-equipes.md) ; [dev/invariants.md § UI](../../03-developpeur/optimizer/invariants.md#ui) | [feat-listes-equipes-et-sauvegarde.md](feat-listes-equipes-et-sauvegarde.md) |
 | l'objectif de recherche, « Dégâts réels », un passif ou une mécanique de sort | [ecran/objectif-de-recherche.md § Objectif de recherche](ecran/objectif-de-recherche.md) ; [degats-reels/](../degats-reels/) (par section) ; [dev/invariants.md § Dégâts réels](../../03-developpeur/optimizer/invariants.md#dégâts-réels) | skill `game-data-curation` |
 | les conditions min/max, « Exclure les runes déjà utilisées », les réglages avancés | [ecran/conditions-et-reglages.md § Conditions, inventaire et réglages avancés](ecran/conditions-et-reglages.md) ; [dev/invariants.md § Stats et slots](../../03-developpeur/optimizer/invariants.md#stats-et-slots) | — |

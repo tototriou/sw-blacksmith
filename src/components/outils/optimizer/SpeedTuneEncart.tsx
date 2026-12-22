@@ -84,7 +84,7 @@ export default function SpeedTuneEncart({ m, monstres, donnees, zoneChangee = fa
           ) : m.zone.etat === 'calcul' ? (
             <p className="text-xs text-ink-dim">{s.zoneEnCours}</p>
           ) : m.zone.etat === 'prete' && (!m.zone.contrainte || !m.zone.contrainte.zone.parSwift.some((z) => z.classes.some((c) => c.intervalles.length))) ? (
-            <p className="text-xs text-bad">{s.zoneVide}</p>
+            <p className="text-xs text-bad">{m.tickIncompatible ? s.zoneSansTick : s.zoneVide}</p>
           ) : m.zone.etat === 'prete' && m.zone.contrainte && donnees ? (
             <div>
               {/* Le titre replie le tableau ; il reste en place, seul ce qui
