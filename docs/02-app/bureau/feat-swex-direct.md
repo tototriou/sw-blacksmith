@@ -280,6 +280,26 @@ libellé ne change pas ; l'heure de la dernière action est dans son infobulle.
 suivante, ou « Mettre à jour mon compte ». Le réactiver leur donne ce que la
 partie a changé entre-temps.
 
+**« Synchroniser » une seule page**, « Direct » coupé : pour reprendre une
+défense rerunée en jeu sans qu'une autre page, où l'on travaille, bouge en même
+temps. Le bouton ouvre les actions de la prépa RTA, du siège (défense,
+attaque) et de l'arène (défense, attaque, interserveur) : en tête de
+l'en-tête au bureau, seul en tête du panneau « Options » au téléphone
+([useSynchroPage.ts](src/hooks/useSynchroPage.ts)). Affiché comme
+l'interrupteur, **désactivé avec sa raison** quand « Direct » est activé (la
+page suit déjà) ou sans session ; absent pour l'arène dimensionnelle, qui a sa
+propre source.
+
+1. Le processus principal lit le fichier live sous la forme d'un export
+   (`bureau:swex-lire-live`, `exportDuLive`). ⚠️ **Rien n'est marqué lu** —
+   contrairement à « Mettre à jour mon compte » — et « Direct » coupé ne
+   l'empêche pas.
+2. La page (`synchroniserPage`, [App.tsx](src/App.tsx)) l'applique à **cette
+   page seule**, par le même chemin qu'un export suivi (`suivrePages`) : vide,
+   elle se remplit ; pleine, elle s'actualise, son travail gardé (leads, ticks,
+   sections). « Mon compte », le compte de l'app et l'Optimizer ne bougent pas.
+3. Une notification dit le résultat : synchronisée, ou rien de lisible.
+
 Pour « Mon compte », activé et le fichier à jour :
 
 1. **Le processus principal** ([bureau/swex.ts](bureau/swex.ts)) surveille

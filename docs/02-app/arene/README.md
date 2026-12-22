@@ -37,7 +37,8 @@ Le board et la carte d'équipe sont ceux du siège ([siege/README.md](../siege/R
 [feat-equipes.md](../siege/feat-equipes.md), [feat-speed-tick.md](../siege/feat-speed-tick.md)) :
 composition, leader en place 1, vitesse de combat, « Vérifier mes speed »,
 recherche d'équipe par monstre, carte d'ajout, retrait annulable, « Tout
-effacer », création d'un monstre.
+effacer », création d'un monstre, et « Synchroniser » dans l'application de
+bureau — sauf en arène dimensionnelle, qui a sa propre source.
 
 ## Ce qui diffère
 

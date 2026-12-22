@@ -1,11 +1,17 @@
 // Tests de rendu — le direct de l'application de bureau : l'interrupteur
-// « Direct » de la barre du haut, et la carte du plugin de la page
+// « Direct » de la barre du haut, le bouton « Synchroniser » des pages
+// d'équipes (« Direct » coupé), et la carte du plugin de la page
 // SW Exporter (état, téléchargement de la dernière version, « Mettre à jour
 // mon compte »). Principe dans tests/rendu/outils-rendu.tsx.
 
 import AccountPage from '../../src/pages/AccountPage';
 import InterrupteurDirect from '../../src/components/InterrupteurDirect';
 import TopBar from '../../src/components/TopBar';
+import SiegeBoard, { pageSuivie } from '../../src/components/siege/SiegeBoard';
+import RtaPage from '../../src/pages/RtaPage';
+import { useEquipesArene, useSiegeState, type CoteArene, type SiegeSide } from '../../src/hooks/useSiegeState';
+import { useRtaState } from '../../src/hooks/useRtaState';
+import { SynchroPagesContext, type SynchroniserPage } from '../../src/hooks/useSynchroPage';
 import { CartePlugin, lignePlugin } from '../../src/pages/SwExporterPage';
 import SwExporterPage from '../../src/pages/SwExporterPage';
 import { DirectSwexContext, type DirectSwex } from '../../src/hooks/useCompteDirect';
@@ -20,7 +26,7 @@ import type { Monster } from '../../src/types';
 import { egal, faussLocalStorage, monstersJson, ok, titre } from '../outils';
 import { ARTEFACTS, BOX } from './compte.test';
 import { RUNES } from './runes.test';
-import { rendre, texteVisible } from './outils-rendu';
+import { auTelephone, boutons, rendre, texteVisible } from './outils-rendu';
 
 const etat = (e: Partial<EtatDirectSwex> = {}, plugin: Partial<EtatDirectSwex['plugin']> = {}): EtatDirectSwex => ({
   actif: false,
@@ -153,4 +159,124 @@ export function testRenduCompteDirect() {
   ok(page.includes("Rien n'est écrit dans le dossier de SW Exporter"), 'le dossier de SWEX n’est jamais modifié : c’est dit');
   ok(page.includes("Les défenses d'arène"), 'ce que le plugin ne suit pas encore : dit');
   ok(page.includes(fr.swExporter.utilisation[0].titre) && fr.swExporter.utilisation[0].titre.includes('barre du haut'), 'le tuto dit où est « Direct »');
+}
+
+// ---- « Synchroniser » une page d'équipes ----------------------------------
+
+const MONSTRES_SYNCHRO = monstersJson() as Monster[];
+const synchroniserRien: SynchroniserPage = async () => true;
+
+// Siège : son état ; arène : celui de son côté (comme ArenePage).
+function Equipes({ side, arene, menuOuvert }: { side: SiegeSide; arene?: CoteArene; menuOuvert: boolean }) {
+  return arene ? <EquipesArene side={side} arene={arene} menuOuvert={menuOuvert} /> : <EquipesSiege side={side} menuOuvert={menuOuvert} />;
+}
+function EquipesSiege({ side, menuOuvert }: { side: SiegeSide; menuOuvert: boolean }) {
+  return <Board side={side} siege={useSiegeState(side)} menuOuvert={menuOuvert} />;
+}
+function EquipesArene({ side, arene, menuOuvert }: { side: SiegeSide; arene: CoteArene; menuOuvert: boolean }) {
+  return <Board side={side} arene={arene} siege={useEquipesArene(arene)} menuOuvert={menuOuvert} />;
+}
+function Board({ side, arene, siege, menuOuvert }: { side: SiegeSide; arene?: CoteArene; siege: ReturnType<typeof useSiegeState>; menuOuvert: boolean }) {
+  return (
+    <SiegeBoard
+      compteCharge={false}
+      sourcesOptimizer={{ box: [], rtaEntries: {}, siegeDefenseTeams: [], siegeOffenseTeams: [], monsterById: new Map() }}
+      onImporterEquipe={() => { throw new Error('Action non attendue dans le rendu serveur.'); }}
+      side={side}
+      arene={arene}
+      siege={siege}
+      monsters={MONSTRES_SYNCHRO}
+      siegeDefenseTeams={[]}
+      siegeOffenseTeams={[]}
+      loadState="live"
+      onCreateMonster={() => MONSTRES_SYNCHRO[0]}
+      customMonsters={[]}
+      onDeleteMonster={() => {}}
+      menuOuvert={menuOuvert}
+      onFermerMenu={() => {}}
+    />
+  );
+}
+
+function Prepa({ menuOuvert }: { menuOuvert: boolean }) {
+  const rta = useRtaState();
+  return (
+    <RtaPage
+      onImporterEquipe={() => { throw new Error('Action non attendue dans le rendu serveur.'); }}
+      compteCharge={false}
+      sourcesOptimizer={{ box: [], rtaEntries: rta.state.entries, siegeDefenseTeams: [], siegeOffenseTeams: [], monsterById: new Map() }}
+      sub="prepa"
+      rta={rta}
+      monsters={MONSTRES_SYNCHRO}
+      loadState="live"
+      onCreateMonster={() => MONSTRES_SYNCHRO[0]}
+      customMonsters={[]}
+      onDeleteMonster={() => {}}
+      menuOuvert={menuOuvert}
+      onFermerMenu={() => {}}
+    />
+  );
+}
+
+const avecSynchro = (valeur: DirectSwex | null, page: JSX.Element, synchro: SynchroniserPage | null = synchroniserRien) => {
+  faussLocalStorage({});
+  return rendre(
+    <DirectSwexContext.Provider value={valeur}>
+      <SynchroPagesContext.Provider value={synchro}>{page}</SynchroPagesContext.Provider>
+    </DirectSwexContext.Provider>
+  );
+};
+const synchros = (html: string) => boutons(html).filter((b) => b.texte === fr.synchro.libelle);
+
+export function testRenduSynchroPage() {
+  const t = fr.synchro;
+  titre('rendu · direct — « Synchroniser » : en tête des actions, sur les pages d’équipes');
+  const pages: [string, JSX.Element][] = [
+    ['Siège · Défense', <Equipes key="d" side="defense" menuOuvert={false} />],
+    ['Siège · Attaque', <Equipes key="o" side="offense" menuOuvert={false} />],
+    ['Arène · Défense', <Equipes key="ad" side="defense" arene="defense" menuOuvert={false} />],
+    ['Arène · Interserveur', <Equipes key="ai" side="offense" arene="interserveur" menuOuvert={false} />],
+    ['RTA · Ma prépa', <Prepa key="r" menuOuvert={false} />],
+  ];
+  for (const [nom, page] of pages) {
+    const html = avecSynchro(direct(etat()), page);
+    const s = synchros(html);
+    ok(s.length === 1 && !s[0].desactive && s[0].title === t.aide, `${nom} : un bouton, actif, « Direct » coupé`);
+    const tous = boutons(html).map((b) => b.texte);
+    const i = tous.indexOf(t.libelle);
+    ok(i >= 0 && tous.slice(0, i).every((x) => x === ''), `${nom} : le premier bouton de la rangée d'actions`);
+  }
+
+  titre('rendu · direct — « Synchroniser » : désactivé avec sa raison, absent sans plugin');
+  const siege = <Equipes side="defense" menuOuvert={false} />;
+  const enDirect = synchros(avecSynchro(direct(etat({ actif: true })), siege));
+  ok(enDirect.length === 1 && enDirect[0].desactive && enDirect[0].title === t.dejaEnDirect, '« Direct » activé : affiché, désactivé, la page suit déjà');
+  const sansSession = synchros(avecSynchro(direct(etat({ disponible: false, maj: null })), siege));
+  ok(sansSession.length === 1 && sansSession[0].desactive && sansSession[0].title === t.sansSession, 'sans session : affiché, désactivé, et comment en avoir une');
+  egal(synchros(avecSynchro(null, siege)).length, 0, 'sur le site : aucun bouton');
+  egal(synchros(avecSynchro(direct(etat()), siege, null)).length, 0, 'sans synchronisation fournie : aucun bouton');
+  egal(synchros(avecSynchro(direct(etat()), <Equipes side="defense" arene="dimension-defense" menuOuvert={false} />)).length, 0,
+    'arène dimensionnelle (sa propre source) : aucun bouton');
+
+  titre('rendu · direct — « Synchroniser » au téléphone : seul, en tête du panneau « Options »');
+  for (const [nom, page] of [
+    ['Siège · Défense', <Equipes key="d" side="defense" menuOuvert />],
+    ['RTA · Ma prépa', <Prepa key="r" menuOuvert />],
+  ] as [string, JSX.Element][]) {
+    const html = auTelephone(() => avecSynchro(direct(etat()), page));
+    const panneau = html.slice(html.indexOf('role="dialog"'));
+    ok(panneau.length < html.length && synchros(panneau).length === 1, `${nom} : dans le panneau`);
+    const premier = boutons(panneau).find((b) => b.texte !== '');
+    egal(premier?.texte, t.libelle, `${nom} : le premier bouton du panneau`);
+  }
+
+  titre('rendu · direct — la page que synchronise chaque écran d’équipes');
+  egal(
+    [pageSuivie('defense', undefined), pageSuivie('offense', undefined), pageSuivie('defense', 'defense'),
+      pageSuivie('offense', 'offense'), pageSuivie('offense', 'interserveur'), pageSuivie('defense', 'dimension-defense'),
+      pageSuivie('offense', 'dimension-offense')],
+    ['siegeDefense', 'siegeOffense', 'areneDefense', 'areneOffense', 'areneInterserveur', null, null],
+    'siège, arène ; rien pour l’arène dimensionnelle'
+  );
+  egal(en.synchro.libelle, 'Sync', 'en anglais');
 }

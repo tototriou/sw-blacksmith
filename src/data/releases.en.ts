@@ -14,6 +14,7 @@ export const RELEASES_EN: Release[] = [
     title: '“Live” makes the whole app follow your game',
     changes: [
       { kind: 'feat', scope: 'Application', text: '“Live”, in the top bar, makes the whole app follow your game, except the Optimizer.' },
+      { kind: 'feat', scope: 'Application', text: 'With Live off, “Sync” brings your game into a single page — RTA prep, siege or arena — without touching the one you are working on.' },
       { kind: 'feat', scope: 'Application', text: 'With Live on, a rune upgraded in game also updates the teams that use it.' },
       { kind: 'fix', scope: 'Siege', text: 'A defense saved or reruned in game follows live, like attacks.' },
     ],

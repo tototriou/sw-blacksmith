@@ -47,6 +47,9 @@ interface PontBureau {
     surEtatDirect: (rappel: (etat: EtatDirectSwex) => void) => () => void;
     surLignesDirect: (rappel: (lignes: LignesDirect) => void) => () => void;
     mettreAJour: () => Promise<{ texte: string; t: number | null } | null>;
+    // Le compte du fichier live sous la forme d'un export, sans rien marquer
+    // lu : « Synchroniser » une seule page. `null` sans fichier live lisible.
+    lireLive: () => Promise<{ texte: string; t: number | null } | null>;
     // `null` : pas de dossier, d'invocateur suivi ni de dossier du plugin.
     sieges: () => Promise<RelevesSiege | null>;
     surSiegesChanges: (rappel: () => void) => () => void;

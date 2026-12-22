@@ -8,6 +8,7 @@ import {
   EyeOff,
   Gauge,
   History,
+  RefreshCw,
 } from 'lucide-react';
 import { ElementKey, Monster, RtaState } from '../../types';
 import { CustomLead } from '../../hooks/useCustomMonsters';
@@ -32,6 +33,7 @@ import { selonSupport } from '../../lib/bureau';
 import { jourLocal, telechargerTexte } from '../../lib/telechargement';
 import type { ElementMenu } from '../../ui';
 import { useLangue, useTraduction } from '../../hooks/useLangue';
+import { useSynchroPage } from '../../hooks/useSynchroPage';
 import type { Dictionnaire } from '../../i18n/fr';
 import type { Langue } from '../../i18n/langue';
 import { formatDate } from '../../i18n/format';
@@ -181,6 +183,9 @@ export default function RtaBackupBar({
 
   const nbMonstres = Object.keys(rta.state.entries).length;
   const vide = nbMonstres === 0;
+  // « Synchroniser » (« Direct » coupé, application de bureau) : en tête de l'en-tête bureau.
+  // Au téléphone, RtaPage le pose seul en tête du panneau « Options ».
+  const synchro = useSynchroPage(enMenu ? 'rta' : null);
 
   function sauvegarder() {
     backup.sauvegarder(rta.state, cats.categories);
@@ -311,6 +316,7 @@ export default function RtaBackupBar({
         <BarreActions
           libelleMenu={s.plusActions}
           toujours={[
+            ...(synchro ? [{ cle: 'synchro', icone: <RefreshCw size={14} />, ...synchro }] : []),
             {
               cle: 'exporter',
               libelle: textes.commun.exporter,

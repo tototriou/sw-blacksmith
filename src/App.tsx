@@ -130,6 +130,7 @@ import MiseAJourBureau from './components/MiseAJourBureau';
 import MiseAJourPlugin from './components/MiseAJourPlugin';
 import SuiviSwex from './components/SuiviSwex';
 import { DirectSwexContext, useCompteDirect } from './hooks/useCompteDirect';
+import { SynchroPagesContext, type SynchroniserPage } from './hooks/useSynchroPage';
 import ChangementCompteDialog from './components/ChangementCompteDialog';
 import { GardeChangementCompte } from './hooks/useEtatSwex';
 import { estApplication, estBureau, messageEchecChargement, messageEchecSession, selonSupport, sessionBureau, swex, type EchecSession } from './lib/bureau';
@@ -843,6 +844,11 @@ function Application() {
   // qu'à « Mettre à jour » (page SW Exporter), qui l'applique comme un nouvel
   // export du dossier SWEX.
   const { direct, enDirect } = useCompteDirect(monsterByCom2us, rafraichirCompte);
+  // « Synchroniser » une page, « Direct » coupé : la DERNIÈRE version (elle lit
+  // les pages et l'index des monstres), derrière une fonction stable.
+  const synchroniserPageRef = useRef(synchroniserPage);
+  synchroniserPageRef.current = synchroniserPage;
+  const synchroniserPageStable = useCallback<SynchroniserPage>((page) => synchroniserPageRef.current(page), []);
 
   // « Mes équipes » : ses sources, l'inventaire de comparaison et les listes
   // de l'Optimizer pour l'aller-retour (docs/02-app/compte/feat-equipes.md).
@@ -1244,6 +1250,23 @@ function Application() {
     if (plan.tout) return rafraichirCompte(text, false, true).ok;
     suivrePages(data, plan.pages, plan.actualiser);
     return true;
+  }
+
+  // « Synchroniser » une page (« Direct » coupé, useSynchroPage.ts) : elle SEULE reprend le
+  // compte du fichier live, comme d'un nouvel export — vide, elle se remplit ; pleine, elle
+  // s'actualise, travail gardé. ⚠️ Rien d'autre ne bouge : une autre page où l'on travaille,
+  // « Mon compte », l'Optimizer. `false` sans fichier live lisible.
+  async function synchroniserPage(page: PageRattrapable): Promise<boolean> {
+    try {
+      const lu = await swex()?.lireLive();
+      const data = lu ? parseAccountSource(lu.texte) : null;
+      if (!data) return false;
+      const vide = contenusPages()[page] === 0;
+      suivrePages(data, vide ? [page] : [], vide ? [] : [page]);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   // Ce que porte chaque page que l'export du compte suivi sait remplir.
@@ -2523,6 +2546,7 @@ function Application() {
     // passent par la garde du changement de compte.
     <GardeChangementCompte.Provider value={gardeChangementCompte}>
     <DirectSwexContext.Provider value={direct}>
+    <SynchroPagesContext.Provider value={synchroniserPageStable}>
     <EquipesAreneContext.Provider value={equipesArene}>
     {/* Application de bureau : « Mise à jour prête · Redémarrer ». Inerte sur le site. */}
     <MiseAJourBureau />
@@ -2981,6 +3005,7 @@ function Application() {
       </div>
     </div>
     </EquipesAreneContext.Provider>
+    </SynchroPagesContext.Provider>
     </DirectSwexContext.Provider>
     </GardeChangementCompte.Provider>
   );

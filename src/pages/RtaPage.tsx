@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Plus, Trash2, Swords, Wand2 } from 'lucide-react';
+import { Plus, Trash2, Swords, Wand2, RefreshCw } from 'lucide-react';
 import {
   Monster,
   ElementKey,
@@ -20,6 +20,7 @@ import RtaAmiSection from '../components/rta/RtaAmiSection';
 import { RtaVueAmi } from '../lib/rtaShare';
 import { useStickyState } from '../hooks/useStickyState';
 import { useTraduction } from '../hooks/useLangue';
+import { useSynchroPage } from '../hooks/useSynchroPage';
 import { nomSet } from '../i18n/jeu';
 import { ConfirmDialog } from '../ui/Dialogs';
 import { useRtaCategories } from '../hooks/useRtaCategories';
@@ -80,6 +81,8 @@ export default function RtaPage({
   onFermerMenu,
 }: Props) {
   const textes = useTraduction();
+  // « Synchroniser » au téléphone (l'en-tête bureau : RtaBackupBar).
+  const synchro = useSynchroPage('rta');
   const exportDisponible = useMemo(() => importerPrepaRtaOptimizer(sourcesOptimizer, textes).membres.length > 0, [sourcesOptimizer, textes]);
   const raisonExport = !compteCharge ? textes.rta.exportSansCompte
     : !exportDisponible ? textes.rta.exportSansMonstre : undefined;
@@ -461,6 +464,9 @@ export default function RtaPage({
           ajoute la création avant, les catégories et l'effacement après. */}
       <MobileSheet ouvert={menuOuvert} onFermer={onFermerMenu} titre={textes.rta.maPrepaRta}>
         <div className="flex flex-col gap-3">
+          {/* « Synchroniser » seul, en tête : il ne crée ni n'échange aucun fichier. */}
+          {synchro && <Bouton icone={<RefreshCw size={14} />} libelle={synchro.libelle} title={synchro.title}
+            disabled={synchro.disabled} onClick={() => { synchro.onClick(); onFermerMenu(); }} />}
           {/* ⚠️ **La création est SEULE sur sa ligne**, hors de la grille des
               six autres. Elle ne relève pas du même geste : les six échangent ou
               figent un fichier de prépa, elle ajoute un monstre qui n'existe pas

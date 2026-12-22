@@ -40,7 +40,10 @@ Fichier racine : [RtaPage.tsx](src/pages/RtaPage.tsx) · État :
 ## Vue d'ensemble de l'écran « Ma prépa » (de haut en bas)
 
 1. **En-tête** (bureau) : titre « Ma prépa », le compteur (« 3 monstres en
-   prépa »), **Exporter**, et le menu **« ⋯ » Plus d'actions** — Sauvegarder,
+   prépa »), **Synchroniser** (application de bureau avec le plugin SWEX :
+   la prépa seule reprend la partie, « Direct » coupé —
+   [feat-swex-direct.md](../bureau/feat-swex-direct.md), « Le direct »),
+   **Exporter**, et le menu **« ⋯ » Plus d'actions** — Sauvegarder,
    Reprendre, Importer une prépa, Créer un monstre, puis, séparés en bas,
    Réinitialiser et Tout effacer. **Quand elles tiennent sur la ligne, elles
    s'y affichent toutes en boutons** (place mesurée) — le menu ne sert que
@@ -49,7 +52,8 @@ Fichier racine : [RtaPage.tsx](src/pages/RtaPage.tsx) · État :
 2. **Barre de recherche** pour ajouter un monstre à la prépa — **permanente**
    (pas derrière un bouton).
 3. **Téléphone** : le compteur seul dans la page ; toutes les actions dans le
-   panneau « Options » (création, Sauvegarder · Reprendre · Réinitialiser ·
+   panneau « Options » (Synchroniser seul en tête dans l'application de
+   bureau, création, Sauvegarder · Reprendre · Réinitialiser ·
    Exporter · Importer, catégories, Tout effacer).
 4. **« Non classé »** : zone tampon où atterrissent les monstres ajoutés.
 5. **Sections par set de runes** (Swift / Violent / Despair / Autre + ajoutables).

@@ -78,7 +78,8 @@ connexion (`plugin-swex/source/archive.ts`), garde le contenu des combats de gui
 (`plugin-swex/source/dimension.ts`). L'app de bureau lit son fichier live (`bureau/swexLive.ts`) :
 « Direct » activé (barre du haut), « Mon compte » en direct (`src/lib/compteDirect.ts`,
 `src/hooks/useCompteDirect.ts`), et le compte changé pendant la partie (`bureau/swexEquipes.ts`) qui
-actualise la prépa RTA, le siège et l'arène ; « Mettre à jour mon compte » (page SW Exporter). Elle lit aussi ses fichiers de guilde (`bureau/swexGuilde.ts`) :
+actualise la prépa RTA, le siège et l'arène — « Direct » coupé, une seule page à la fois par « Synchroniser »
+(`src/hooks/useSynchroPage.ts`) ; « Mettre à jour mon compte » (page SW Exporter). Elle lit aussi ses fichiers de guilde (`bureau/swexGuilde.ts`) :
 les sièges, relevés par `src/lib/siegeStatistiques.ts` ; l'archive du compte
 (`bureau/swexHistorique.ts`) : l'historique des runes de Comparaison › Historique (hook
 `useHistoriqueSwex`, `src/lib/historiqueRunes.ts`) ; et sa saison dimensionnelle
@@ -399,6 +400,7 @@ exemptés.
 | `useFormeResultats` | réglage : les résultats de l'Optimizer en cartes ou en tableau (bureau) |
 | `useEtatSwex` | l'état du dossier SW Exporter au bureau, lu par les Réglages et par `SidebarCompte` |
 | `useCompteDirect` | le compte en direct du plugin SWEX au bureau, pour « Mon compte » seulement ; l'interrupteur « Direct » et « Mettre à jour mon compte » par `DirectSwexContext` |
+| `useSynchroPage` | « Synchroniser » une page d'équipes (RTA, siège, arène), « Direct » coupé : l'action du bouton, sa raison quand il est désactivé ; la synchronisation, fournie par `App.tsx` (`SynchroPagesContext`) |
 
 ## Calcul — `src/lib/`
 

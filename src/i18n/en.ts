@@ -803,7 +803,7 @@ export const en: Dictionnaire = {
       {
         titre: 'Your teams follow too',
         texte:
-          'Save a siege defense or offense, an arena offense, an RTA build in the game, or upgrade one of their runes: its page updates within moments. Your ranking, leads and ticks stay. With “Live” off, nothing moves before your next login to the game.',
+          'Save a siege defense or offense, an arena offense, an RTA build in the game, or upgrade one of their runes: its page updates within moments. Your ranking, leads and ticks stay. With “Live” off, nothing moves on its own: “Sync”, first among a page’s actions, brings your game into that page alone.',
       },
       {
         titre: 'The Optimizer keeps its account',
@@ -1315,6 +1315,15 @@ export const en: Dictionnaire = {
     actif: (heure: string) => `Live · last action at ${heure} · click to turn off`,
     actifSansSession: 'Live on · no live session for now',
     indisponible: 'Follow your game live — no session yet: log in to the game with SW Exporter open and the plugin installed',
+  },
+
+  synchro: {
+    libelle: 'Sync',
+    aide: 'Bring in what your game changed on this page only, your work kept (leads, ticks, sections)',
+    dejaEnDirect: '“Live” is on: this page already follows your game',
+    sansSession: 'No live session: log in to the game with SW Exporter open and the plugin installed',
+    fait: 'Page synced with your game.',
+    echec: 'Nothing to sync: no readable live session.',
   },
 
   nouveautes: {

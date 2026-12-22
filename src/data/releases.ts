@@ -75,6 +75,7 @@ export const RELEASES: Release[] = [
     title: '« Direct » fait suivre la partie à toute l’application',
     changes: [
       { kind: 'feat', scope: 'Application', text: '« Direct », dans la barre du haut, fait suivre la partie à toute l’application, sauf l’Optimizer.' },
+      { kind: 'feat', scope: 'Application', text: 'Direct coupé, « Synchroniser » fait reprendre la partie à une seule page — prépa RTA, siège ou arène — sans toucher celle où tu travailles.' },
       { kind: 'feat', scope: 'Application', text: 'Direct activé, une rune améliorée en jeu met aussi à jour les équipes qui la portent.' },
       { kind: 'fix', scope: 'Siège', text: 'Une défense enregistrée ou rerunée en jeu suit en direct, comme les attaques.' },
     ],

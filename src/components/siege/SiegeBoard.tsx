@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Plus, Trash2, Gauge, Wand2, Upload, Download } from 'lucide-react';
+import { Plus, Trash2, Gauge, Wand2, Upload, Download, RefreshCw } from 'lucide-react';
 import { IconeDefense, IconeOffense, IconeOptimizer } from '../IconesAtelier';
 import { Monster, ElementKey, SiegeTeam as SiegeTeamData } from '../../types';
 import { LoadState } from '../../hooks/useMonsters';
@@ -12,6 +12,8 @@ import { ConfirmDialog } from '../../ui/Dialogs';
 import MobileSheet from '../../ui/MobileSheet';
 import { BarreActions, Bouton, Interrupteur, Jeton, useNotifier } from '../../ui';
 import { useTraduction } from '../../hooks/useLangue';
+import { useSynchroPage } from '../../hooks/useSynchroPage';
+import type { PageRattrapable } from '../../lib/applyAccount';
 import type { Dictionnaire } from '../../i18n/fr';
 import MonsterPicker from '../MonsterPicker';
 import MonsterAvatar from '../MonsterAvatar';
@@ -275,6 +277,10 @@ export default function SiegeBoard({
     </>
   );
 
+  // « Synchroniser » (« Direct » coupé, application de bureau) : cette page seule reprend la
+  // partie. L'arène dimensionnelle a sa propre source : pas de bouton.
+  const synchro = useSynchroPage(pageSuivie(side, arene));
+
   const actions = (
     <>
       {/* ⚠️ Deux longueurs : en grille à trois colonnes, un bouton dispose d'un
@@ -357,6 +363,8 @@ export default function SiegeBoard({
         <BarreActions
           libelleMenu={textes.sauvegardeRta.plusActions}
           toujours={[
+            // « Synchroniser » en tête : le geste qu'on vient faire après avoir runé en jeu.
+            ...(synchro ? [{ cle: 'synchro', icone: <RefreshCw size={15} />, ...synchro }] : []),
             // « Vérifier mes speed » vient en premier : c'est pour vérifier ses
             // équipes qu'on vient ici, on n'en ajoute qu'une de temps en temps.
             // ⚠️ **Aucune action n'est mise en avant** (pas d'aplat d'accent) :
@@ -539,6 +547,10 @@ export default function SiegeBoard({
       </div>
 
       <MobileSheet ouvert={menuOuvert} onFermer={onFermerMenu} titre={b.actions(noun)}>
+        {/* « Synchroniser » seul sur sa ligne, en tête : il ne crée ni n'échange rien. */}
+        {synchro && <Bouton className="mb-3" pleineLargeur icone={<RefreshCw size={15} />}
+          libelle={synchro.libelle} title={synchro.title} disabled={synchro.disabled}
+          onClick={() => { synchro.onClick(); onFermerMenu(); }} />}
         <div data-rangee-actions>{actions}</div>
         {siegeSeul && side === 'defense' && <Bouton className="mt-3" pleineLargeur
           libelle={textes.commun.exporterOptimizer} icone={<IconeOptimizer size={15} />}
@@ -683,4 +695,11 @@ export default function SiegeBoard({
       )}
     </div>
   );
+}
+
+// La page d'équipes que l'export du compte tient à jour, ou `null` (arène dimensionnelle).
+export function pageSuivie(side: SiegeSide, arene: CoteArene | undefined): PageRattrapable | null {
+  if (!arene) return side === 'defense' ? 'siegeDefense' : 'siegeOffense';
+  if (estDimension(arene)) return null;
+  return arene === 'defense' ? 'areneDefense' : arene === 'offense' ? 'areneOffense' : 'areneInterserveur';
 }

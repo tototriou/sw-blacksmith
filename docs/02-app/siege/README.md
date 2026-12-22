@@ -57,11 +57,16 @@ un membre qui a le plugin : [statistiques.md](statistiques.md).
    - « Créer un monstre » est **en dernier des actions** : c'est le geste le plus
      rare.
    - Tous les boutons d'en-tête font **36 px** (`HAUTEUR_EN_TETE`).
+   - Application de bureau avec le plugin SWEX : **Synchroniser** passe
+     devant tous les autres — la page seule reprend ce que la partie a changé,
+     « Direct » coupé ; désactivé, avec sa raison, quand « Direct » est activé
+     ([feat-swex-direct.md](../bureau/feat-swex-direct.md), « Le direct »).
 2. **Sous-onglets** : Decks de défense / Decks d'offense — dans la barre latérale (bureau) et
    le panneau de navigation (téléphone), pas dans la page.
 3. **Téléphone** : le compteur et l'**interrupteur « Vérifier mes speed »**
-   dans la page ; les autres actions dans le panneau « Options » (Ajouter une
-   équipe, Exporter, Importer, Créer un monstre, puis Tout effacer séparé).
+   dans la page ; les autres actions dans le panneau « Options » (Synchroniser
+   seul en tête dans l'application de bureau, puis Ajouter une équipe,
+   Exporter, Importer, Créer un monstre, puis Tout effacer séparé).
    ⚠️ L'interrupteur est dans la page, pas dans le panneau : c'est un AFFICHAGE
    qu'on allume et éteint en parcourant ses équipes, pas une action rare. Même
    état que le bouton du bureau, désactivé sans équipe, infobulle selon l'état.

@@ -848,7 +848,7 @@ export const fr = {
       {
         titre: 'Tes équipes suivent aussi',
         texte:
-          "Enregistre en jeu une défense ou une attaque de siège, une attaque d'arène, un build RTA, ou améliore une de leurs runes : sa page se met à jour en quelques instants. Ton classement, tes leads et tes ticks restent. « Direct » coupé, rien ne bouge avant ta prochaine connexion au jeu.",
+          "Enregistre en jeu une défense ou une attaque de siège, une attaque d'arène, un build RTA, ou améliore une de leurs runes : sa page se met à jour en quelques instants. Ton classement, tes leads et tes ticks restent. « Direct » coupé, rien ne bouge tout seul : « Synchroniser », en tête des actions d'une page, lui fait reprendre ta partie à elle seule.",
       },
       {
         titre: "L'Optimizer garde son compte",
@@ -1384,6 +1384,16 @@ export const fr = {
     actif: (heure: string) => `En direct · dernière action à ${heure} · cliquer pour couper`,
     actifSansSession: 'Direct activé · aucune session en direct pour l’instant',
     indisponible: 'Suivre ta partie en direct — aucune session pour l’instant : connecte-toi au jeu, SW Exporter ouvert avec le plugin',
+  },
+
+  // « Synchroniser » une page d'équipes, « Direct » coupé (application de bureau).
+  synchro: {
+    libelle: 'Synchroniser',
+    aide: 'Reprendre ce que ta partie a changé sur cette page seulement, ton travail gardé (leads, ticks, sections)',
+    dejaEnDirect: '« Direct » activé : la page suit déjà ta partie',
+    sansSession: 'Aucune session en direct : connecte-toi au jeu, SW Exporter ouvert avec le plugin',
+    fait: 'Page synchronisée avec ta partie.',
+    echec: 'Rien à synchroniser : aucune session en direct lisible.',
   },
 
   nouveautes: {

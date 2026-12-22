@@ -106,6 +106,8 @@ contextBridge.exposeInMainWorld(
         };
       },
       mettreAJour: () => ipcRenderer.invoke('bureau:swex-mettre-a-jour'),
+      // Le compte du fichier live, pour « Synchroniser » une page.
+      lireLive: () => ipcRenderer.invoke('bureau:swex-lire-live'),
       // Les sièges, tirés des fichiers de guilde du plugin, et leur
       // changement (une ligne ajoutée, une session archivée).
       sieges: () => ipcRenderer.invoke('bureau:swex-sieges'),

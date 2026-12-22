@@ -480,7 +480,7 @@ import {
   testRenduBotDiscordInstallation, testRenduBotDiscordOnglets, testRenduBotDiscordRecommandations,
 } from './rendu/bot-discord.test';
 import { testRenduSwExporter, testRenduSwExporterBureau } from './rendu/sw-exporter.test';
-import { testRenduCompteDirect } from './rendu/compte-direct.test';
+import { testRenduCompteDirect, testRenduSynchroPage } from './rendu/compte-direct.test';
 import { testRenduNotifPlugin } from './rendu/notif-plugin.test';
 import { testRenduBureauTextes } from './rendu/bureau-textes.test';
 import { testRenduMobileTextes } from './rendu/mobile-textes.test';
@@ -912,6 +912,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testRenduSwExporter', testRenduSwExporter],
   ['testRenduSwExporterBureau', testRenduSwExporterBureau],
   ['testRenduCompteDirect', testRenduCompteDirect],
+  ['testRenduSynchroPage', testRenduSynchroPage],
   ['testRenduNotifPlugin', testRenduNotifPlugin],
   ['testRenduBureauTextes', testRenduBureauTextes],
   ['testRenduMobileTextes', testRenduMobileTextes],

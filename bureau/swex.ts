@@ -591,6 +591,15 @@ export function brancherSwex(fenetre: BrowserWindow, racine: string, preuve?: Pr
     }
   });
 
+  // « Synchroniser » une page (« Direct » coupé) : le compte du fichier live,
+  // sous la forme d'un export. ⚠️ Rien n'est marqué lu : la page seule le
+  // prend, « Mon compte » attend toujours l'export du disque.
+  ipcMain.handle('bureau:swex-lire-live', async (e) => {
+    if (!deLaPage(e)) return null;
+    const { chemin } = await calculerDirect();
+    return chemin ? exportDuLive(chemin).catch(() => null) : null;
+  });
+
   // Les sièges (Siège › Statistiques). ⚠️ Lus seulement, comme le direct.
   ipcMain.handle('bureau:swex-sieges', (e) => (deLaPage(e) ? lireLesSieges() : null));
 

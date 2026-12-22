@@ -99,8 +99,12 @@ export default function testBureauSwex() {
   ok(principal.includes('if (!pagePrete || complet || !reglage.direct) return;'), 'bureau/swex.ts : jamais d’équipes avant l’import complet qui suit un choix, ni « Direct » coupé');
   ok(/reglage = \{ \.\.\.reglage, direct: oui \};[^}]*if \(oui\) donnerEquipes\(\);/.test(principal), 'bureau/swex.ts : « Direct » activé, ce qui a changé depuis la connexion part aux pages');
   ok(/complet = false;\s*ecrire\(\);[^}]*donnerEquipes\(\);/.test(principal), 'bureau/swex.ts : l’export appliqué, les équipes changées depuis le suivent');
+  const lireLive = principal.match(/ipcMain\.handle\('bureau:swex-lire-live'[^]*?\n {2}\}\);/)?.[0] ?? '';
+  ok(lireLive.includes('exportDuLive(chemin)') && !lireLive.includes('dernierLu') && !lireLive.includes('reglage.direct'),
+    'bureau/swex.ts : « Synchroniser » lit le fichier live, « Direct » coupé compris, sans rien marquer lu');
   const pont = readFileSync('bureau/preload.ts', 'utf8');
   ok(pont.includes("'bureau:swex-equipes'") && pont.includes("'bureau:swex-equipes-lues'"), 'bureau/preload.ts : les deux canaux des équipes');
+  ok(pont.includes("lireLive: () => ipcRenderer.invoke('bureau:swex-lire-live')"), 'bureau/preload.ts : le canal de « Synchroniser »');
 }
 
 // L'arène dimensionnelle : la saison tenue par le plugin SWEX, lue dans son
