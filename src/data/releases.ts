@@ -87,7 +87,6 @@ export const RELEASES: Release[] = [
       { kind: 'fix', scope: 'Optimizer', text: 'Après un export depuis une page défilée, l’Optimizer s’affiche en entier, sans perdre le haut de la page.' },
       { kind: 'feat', scope: 'Optimizer', text: 'Le speed tuning ouvert depuis une équipe lance l’analyse tout seul.' },
       { kind: 'fix', scope: 'Optimizer', text: '« Appliquer à l’équipe » met le set Rapide coché dans le speed tuning dans les sets recherchés du monstre.' },
-      { kind: 'fix', scope: 'Application', text: 'Après une coupure du réseau, les compétences d’un monstre se rechargent sans relancer l’app.' },
     ],
   },
   {
