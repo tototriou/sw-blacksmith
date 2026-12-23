@@ -10,7 +10,6 @@ import {
   emptyRecoDeck,
 } from '../types';
 import { cleanArtifacts, cleanSetOptions } from '../lib/recoShare';
-import { fr } from '../i18n/fr';
 import { avecContenuDeck, ContenuDeck } from '../lib/annulerEdition';
 import { fiabiliteValide, type MonstresConnus } from '../lib/recoDefenses';
 import { appliquerImport, BilanImport } from '../lib/recoFusion';
@@ -70,9 +69,9 @@ function loadSlot(raw: unknown): RecoSlot {
   // chargement, et lecture de l'ancienne forme `sets: string[]` (une seule
   // possibilité) via le même normaliseur que l'import.
   const brut = s as { setOptions?: unknown; sets?: unknown; artifacts?: unknown };
-  // Les messages ne sont pas lus : le français suffit.
+  // Les messages ne sont pas lus : pas de dictionnaire.
   const rien = { errors: [], warnings: [] };
-  const setOptions = cleanSetOptions(brut.setOptions ?? brut.sets, rien, '', fr);
+  const setOptions = cleanSetOptions(brut.setOptions ?? brut.sets, rien, '');
   return {
     com2usId: typeof s.com2usId === 'number' ? s.com2usId : null,
     name: typeof s.name === 'string' ? s.name : '',
@@ -80,7 +79,7 @@ function loadSlot(raw: unknown): RecoSlot {
     setOptions,
     // Recommandations enregistrées avant les artéfacts : la clé est absente,
     // le normaliseur rend deux listes vides — rien n'est exigé, rien ne casse.
-    artifacts: cleanArtifacts(brut.artifacts, rien, '', fr),
+    artifacts: cleanArtifacts(brut.artifacts, rien, ''),
     ...(tourValide(s.tour) !== undefined ? { tour: s.tour } : {}),
   };
 }

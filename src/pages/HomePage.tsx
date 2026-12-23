@@ -32,7 +32,7 @@ import {
 type Icone = (props: { size?: number; className?: string }) => ReactNode;
 import ElementIcon from '../components/ElementIcon';
 import { ElementKey, type Monster } from '../types';
-import { journal, libelleVersion } from '../data/releases';
+import { libelleVersion } from '../data/journal';
 import { useLangue, useTraduction } from '../hooks/useLangue';
 import { Bouton } from '../ui';
 import { LIEN_DISCORD, NOM_APP } from '../marque';
@@ -100,10 +100,8 @@ export default function HomePage({ stats, onImport, monstres = [] }: Props) {
   const t = useTraduction();
   const a = t.accueil;
   const v = a.vitrine;
-  // ⚠️ La dernière version PUBLIÉE, pas la tête du journal : une version en
-  // préparation est en tête du journal sans être en ligne.
-  const versions = journal(useLangue());
-  const derniere = versions.find((r) => r.version !== null) ?? versions[0];
+  const langue = useLangue();
+  const derniere = __DERNIERE_PUBLICATION__;
   const aDesDonnees = stats.rta > 0 || stats.defense > 0 || stats.offense > 0 || stats.recos > 0;
   const parCom2us: ParCom2us = useMemo(() => {
     const m: ParCom2us = new Map();
@@ -261,7 +259,7 @@ export default function HomePage({ stats, onImport, monstres = [] }: Props) {
           <div className="contents">
             <CarteCommu icon={IconeNouveautes} accent={COULEUR_SECTION.releases}>
               <b className="text-md text-ink">
-                {libelleVersion(derniere.version, t.nouveautes.enPreparation)} · {derniere.title}
+                {libelleVersion(derniere.version, t.nouveautes.enPreparation)} · {derniere.titre[langue]}
               </b>
               <p className="text-sm text-ink-dim">{v.nouveautesTexte}</p>
               <a href="#/releases" className="inline-flex items-center gap-1.5 text-sm font-semibold text-accent-lisible hoverable:text-ink transition-colors">

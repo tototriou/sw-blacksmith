@@ -115,6 +115,7 @@ export async function navigateurOptimizer(telephone = false, entreeBanc = 'tests
         return module.exports;}
       charger(${entree});`;
   }
+  const prechargement = ajouter(resolve('tests/prechargement.ts'));
   const entree = ajouter(resolve(entreeBanc));
   const browser = await lancerChromium();
   try {
@@ -167,6 +168,7 @@ export async function navigateurOptimizer(telephone = false, entreeBanc = 'tests
         new Function('module', 'exports', 'require', modules[id].code)(module, module.exports, nom => charger(modules[id].liens[nom]));
         return module.exports;
       }
+      charger(${prechargement});
       globalThis.bancOptimizer = charger(${entree});
     `;
     await page.addScriptTag({ content: script });

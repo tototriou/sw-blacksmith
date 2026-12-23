@@ -38,7 +38,7 @@ Fichiers : [TelechargerPage.tsx](src/pages/TelechargerPage.tsx) ·
   ses données —, puis « À l'ordinateur, l'application existe aussi pour Windows
   et Linux. »
 - « Version proposée : vX.Y.Z » (la dernière **publiée** de
-  `src/data/releases.ts`) et « Toutes les versions sur GitHub » (nouvel onglet).
+  `src/data/releases.ts`, calculée au build) et « Toutes les versions sur GitHub » (nouvel onglet).
 
 ## Règles
 

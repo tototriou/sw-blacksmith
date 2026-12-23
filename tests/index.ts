@@ -8,6 +8,7 @@ import { testRenduExemplaireBuildOrigineEquipementOptimise, testRenduTelephoneEx
 // global et le laisse en place. On le passe en dernier pour qu'il ne perturbe
 // rien d'autre.
 
+import './prechargement';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { bilan, debutVerification } from './outils';
@@ -535,6 +536,7 @@ import { testRenduMemoireOptimizerSelection, testRenduMemoireOptimizerIdentiteEn
 import { testRenduBestiaire, testRenduFiltresAvances, testRenduFicheFormes, testRenduMecaniques, testRenduNouveautes, testRenduParametres, testRenduBientot } from './rendu/ressources.test';
 import { testAlignementVersion } from './alignement-version.test';
 import { testJournalAligne } from './journal-langues.test';
+import { testChargementALaDemande } from './chargement-demande.test';
 import { testPartageLangues } from './partage-langues.test';
 import { testRenduTelephoneAccueil, testRenduTelephoneRta, testRenduTelephoneRtaAmi, testRenduTelephoneRtaFiltre } from './rendu/telephone-accueil-rta.test';
 import { testRenduTelephoneSiege, testRenduTelephoneRecos } from './rendu/telephone-siege.test';
@@ -833,6 +835,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testRenduNouveautes', testRenduNouveautes],
   ['testAlignementVersion', testAlignementVersion],
   ['testJournalAligne', testJournalAligne],
+  ['testChargementALaDemande', testChargementALaDemande],
   ['testPartageLangues', testPartageLangues],
   ['testRenduParametres', testRenduParametres],
   ['testRenduBientot', testRenduBientot],

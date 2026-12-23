@@ -6,7 +6,8 @@
 // la main, le test vérifie qu'ils sont affichés, pas leur formulation.
 
 import HomePage, { HomeStats } from '../../src/pages/HomePage';
-import { RELEASES, libelleVersion } from '../../src/data/releases';
+import { libelleVersion } from '../../src/data/journal';
+import { RELEASES } from '../../src/data/releases';
 import { LIEN_DISCORD, NOM_APP } from '../../src/marque';
 import { fr } from '../../src/i18n/fr';
 import type { Monster } from '../../src/types';

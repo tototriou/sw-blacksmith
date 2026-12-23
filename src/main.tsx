@@ -41,7 +41,11 @@ async function demarrer() {
   // De même dans l'application Android : les barres du système.
   habillerMobile();
 
+  // La langue affichée se charge en même temps que l'app, après la session (qui
+  // peut la changer) : l'autre langue n'est pas téléchargée.
+  const textes = import('./hooks/useLangue').then((m) => m.preparerLangue());
   const { default: App } = await import('./App');
+  await textes;
   // En développement seulement : le cadre « DEV », et le titre de la fenêtre (la
   // barre des tâches) qui le dit aussi. Le build retire tout le bloc.
   let marqueur: React.ReactNode = null;

@@ -1,5 +1,6 @@
 import { Tag, ExternalLink } from 'lucide-react';
-import { CHANGE_META, ChangeKind, journal, libelleVersion } from '../data/releases';
+import { CHANGE_META, ChangeKind, libelleVersion } from '../data/journal';
+import { useJournal } from '../hooks/useJournal';
 import { useLangue, useTraduction } from '../hooks/useLangue';
 import { formatDate } from '../i18n/format';
 import type { Langue } from '../i18n/langue';
@@ -19,7 +20,7 @@ const ORDER: ChangeKind[] = ['feat', 'fix', 'docs'];
 export default function ReleasesPage() {
   const langue = useLangue();
   const t = useTraduction().nouveautes;
-  const versions = journal(langue);
+  const versions = useJournal(langue) ?? [];
   // ⚠️ Colonne BORNÉE : c'est une liste de textes courts qu'on lit de haut en
   // bas, pas un tableau à parcourir. Étalée sur toute la largeur, chaque entrée
   // devenait une ligne isolée au milieu du vide.

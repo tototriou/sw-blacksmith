@@ -41,6 +41,12 @@ un `Segmented` à trois choix.
 - **Un dictionnaire par langue** : `fr.ts`, la langue source, dont la forme fait le type
   `Dictionnaire`, et `en.ts`, typé par lui. Ils sont rangés par zone de l'écran (`navigation`,
   `barreHaut`, `parametres`, `palette`…).
+- ⚠️ **Seule la langue affichée se télécharge.** `src/i18n/index.ts` charge `fr.ts` ou `en.ts` à
+  la demande : `main.tsx` l'attend avant le premier rendu, en même temps que l'app, et après la
+  session chargée (qui peut changer la langue). Un changement de langue garde l'ancienne à l'écran
+  le temps que la nouvelle arrive ; hors ligne, elle y reste. Ailleurs dans `src/`, `fr.ts` et
+  `en.ts` ne s'importent que par `import type` : le vocabulaire français d'un fichier partagé vient
+  de [jeu/fr.ts](../../../src/i18n/jeu/fr.ts).
 - **Un composant** lit ses textes par `useTraduction()` (le dictionnaire de la langue affichée) et
   la langue par `useLangue()`, pour un nombre ou une date. Les deux suivent un changement de langue
   sans rechargement, composants mémoïsés compris.
@@ -62,7 +68,7 @@ un `Segmented` à trois choix.
   l'autre. Ces fichiers SONT le texte d'une langue : ils restent hors de la règle (`HORS_TRADUCTION`).
 - **Le journal des versions** a lui aussi une version par langue : [releases.ts](../../../src/data/releases.ts)
   en français, [releases.en.ts](../../../src/data/releases.en.ts) en anglais, de même forme
-  entrée pour entrée ; `journal(langue)` rend le bon. Détail :
+  entrée pour entrée ; la page Nouveautés charge le bon à la demande. Détail :
   [nouveautes/](../nouveautes/README.md).
 - **Les phrases curées des dégâts réels** (compteurs, conditions, aides, raisons d'un sort
   refusé, textes du « Calcul partiel ») restent écrites en français dans les tables de
@@ -248,6 +254,9 @@ Un fichier nouveau de `src/` est sous la règle d'office ; une zone n'en sort qu
 - [journal-langues.test.ts](../../../tests/journal-langues.test.ts) : le journal anglais a la
   forme du français (versions, dates, tags, points mis en avant, changements), aucun texte vide ni
   resté en français.
+- [chargement-demande.test.ts](../../../tests/chargement-demande.test.ts) : ni dictionnaire ni
+  journal dans le premier chargement, et la langue ne change qu'une fois son dictionnaire arrivé.
+  Les autres vérifications les reçoivent d'emblée ([prechargement.ts](../../../tests/prechargement.ts)).
 - Le rendu serveur n'a pas de navigateur : « Auto » y donne le français, langue des tests
   existants. Un test qui vérifie l'anglais choisit la langue, puis revient à « Auto ».
 - ⚠️ **Un vrai navigateur, lui, a une langue** : tout Chromium piloté par les tests, le banc

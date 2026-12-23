@@ -4,6 +4,9 @@ import tailwindcss from 'tailwindcss';
 import autoprefixer from 'autoprefixer';
 import pkg from './package.json';
 import { NOM_APP } from './src/marque';
+import { dernierePublication } from './src/data/journal';
+import { RELEASES } from './src/data/releases';
+import { RELEASES_EN } from './src/data/releases.en';
 import { postcssVolets } from './scripts/lib/postcssVolets';
 import { CHEMIN_PLUGIN, texteDuPluginSwex } from './scripts/lib/construirePluginSwex.mjs';
 
@@ -47,7 +50,11 @@ export default defineConfig({
   base: '/',
   // La version affichée dans l'app vient de package.json : UNE seule source,
   // celle que la release incrémente (voir README, « Versions & releases »).
-  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
+  define: {
+    __APP_VERSION__: JSON.stringify(pkg.version),
+    // La seule entrée du journal que l'accueil et « Télécharger » montrent.
+    __DERNIERE_PUBLICATION__: JSON.stringify(dernierePublication(RELEASES, RELEASES_EN)),
+  },
   // PostCSS déclaré ICI et non dans un `postcss.config.js` : le plugin de
   // l'écran partagé est écrit en TypeScript, que seule cette configuration
   // sait charger. ⚠️ `postcssVolets` APRÈS Tailwind : il dédouble les `@media`

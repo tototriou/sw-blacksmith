@@ -5,7 +5,8 @@
 // ou une ligne ajoutée d'un seul côté laisserait le joueur anglais sans elle.
 // Seuls les textes changent ; la structure, elle, est identique.
 
-import { RELEASES, journal, libelleVersion, type Release } from '../src/data/releases';
+import { dernierePublication, journalCharge, libelleVersion, type Release } from '../src/data/journal';
+import { RELEASES } from '../src/data/releases';
 import { RELEASES_EN } from '../src/data/releases.en';
 import { egal, ok, titre } from './outils';
 
@@ -31,7 +32,11 @@ export function testJournalAligne() {
   egal(forme(RELEASES_EN), forme(RELEASES), 'même versions, dates, tags, points mis en avant et changements, dans le même ordre');
   egal(textesSuspects(RELEASES_EN), [], 'aucun texte anglais vide ni resté en français');
   ok(RELEASES_EN.every((r, i) => r.title !== RELEASES[i].title), 'chaque titre est traduit');
-  ok(journal('fr') === RELEASES && journal('en') === RELEASES_EN, 'journal(langue) rend le journal de la langue');
+  ok(journalCharge('fr') === RELEASES && journalCharge('en') === RELEASES_EN, 'le journal chargé est celui de la langue');
+  const publiee = RELEASES.findIndex((r) => r.version !== null);
+  egal(dernierePublication(RELEASES, RELEASES_EN),
+    { version: RELEASES[publiee].version, titre: { fr: RELEASES[publiee].title, en: RELEASES_EN[publiee].title } },
+    'la dernière version publiée, dans les deux langues');
   egal([libelleVersion(null, 'In preparation'), libelleVersion('2.2.0', 'In preparation')], ['In preparation', 'v2.2.0'],
     'une version sans numéro prend le libellé de la langue ; le « v » reste porté par libelleVersion');
 }

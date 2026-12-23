@@ -24,8 +24,10 @@ import {
 } from '../types';
 import { artifactSubKinds, artifactSubLabel, canAddSet, isArtifactSub } from './effects';
 // Les messages suivent la langue reçue (`t`) ; le champ `propriete` du fichier
-// partagé reste en français, la langue du fichier (`fr.jeu`).
-import { fr, type Dictionnaire } from '../i18n/fr';
+// partagé reste en français, la langue du fichier (`jeuFr`). ⚠️ Jamais le
+// dictionnaire entier par sa valeur : il se charge à la demande.
+import type { Dictionnaire } from '../i18n/fr';
+import { jeuFr } from '../i18n/jeu/fr';
 import { NOM_APP } from '../marque';
 import { formatExport, formatReconnu } from './formatsExport';
 import { fiabiliteValide } from './recoDefenses';
@@ -59,27 +61,33 @@ function warn(ctx: Issues, msg: string) {
   if (!ctx.warnings.includes(msg)) ctx.warnings.push(msg);
 }
 
+// Sans dictionnaire (`t` absent), la correction s'applique sans message : pour
+// qui ne le lit pas (écriture du fichier, relecture du stockage).
+function signaler(ctx: Issues, t: Dictionnaire | undefined, message: (t: Dictionnaire) => string) {
+  if (t) warn(ctx, message(t));
+}
+
 // Stats : seules les clés connues, valeurs numériques > 0.
 function cleanStats(
   raw: unknown,
   ctx: Issues,
   where: string,
-  t: Dictionnaire
+  t?: Dictionnaire
 ): Partial<Record<RecoStatKey, number>> {
   const out: Partial<Record<RecoStatKey, number>> = {};
   if (raw == null) return out;
   if (typeof raw !== 'object') {
-    warn(ctx, t.partage.reco.statsPasObjet(where));
+    signaler(ctx, t, (t) => t.partage.reco.statsPasObjet(where));
     return out;
   }
   for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
     if (!STAT_KEYS.has(k)) {
-      warn(ctx, t.partage.reco.statInconnue(where, k));
+      signaler(ctx, t, (t) => t.partage.reco.statInconnue(where, k));
       continue;
     }
     const n = Number(v);
     if (!Number.isFinite(n) || n <= 0) {
-      warn(ctx, t.partage.reco.valeurInvalide(where, k, String(v)));
+      signaler(ctx, t, (t) => t.partage.reco.valeurInvalide(where, k, String(v)));
       continue;
     }
     out[k as RecoStatKey] = Math.ceil(n);
@@ -92,10 +100,10 @@ function cleanStats(
 //   - `["violent","nemesis"]`        → ancienne forme, une seule possibilité ;
 //   - `[["violent","nemesis"], […]]` → forme actuelle, plusieurs possibilités.
 // On renvoie toujours **au moins une** possibilité (éventuellement vide).
-export function cleanSetOptions(raw: unknown, ctx: Issues, where: string, t: Dictionnaire): string[][] {
+export function cleanSetOptions(raw: unknown, ctx: Issues, where: string, t?: Dictionnaire): string[][] {
   if (raw == null) return [[]];
   if (!Array.isArray(raw)) {
-    warn(ctx, t.partage.reco.setsPasListe(where));
+    signaler(ctx, t, (t) => t.partage.reco.setsPasListe(where));
     return [[]];
   }
   // Forme historique : une liste de clés → une seule possibilité.
@@ -115,20 +123,20 @@ export function cleanSetOptions(raw: unknown, ctx: Issues, where: string, t: Dic
 
 // Sets : seules les clés connues, et une combinaison qui tient dans 6 runes
 // (un fichier JSON édité à la main pourrait demander 4+4).
-function cleanSets(raw: unknown, ctx: Issues, where: string, t: Dictionnaire): string[] {
+function cleanSets(raw: unknown, ctx: Issues, where: string, t?: Dictionnaire): string[] {
   if (raw == null) return [];
   if (!Array.isArray(raw)) {
-    warn(ctx, t.partage.reco.setsPasListe(where));
+    signaler(ctx, t, (t) => t.partage.reco.setsPasListe(where));
     return [];
   }
   const out: string[] = [];
   for (const k of raw) {
     if (typeof k !== 'string' || !SET_KEYS.has(k)) {
-      warn(ctx, t.partage.reco.setInconnu(where, String(k)));
+      signaler(ctx, t, (t) => t.partage.reco.setInconnu(where, String(k)));
       continue;
     }
     if (!canAddSet(out, k)) {
-      warn(ctx, t.partage.reco.setDeTrop(where, k));
+      signaler(ctx, t, (t) => t.partage.reco.setDeTrop(where, k));
       continue;
     }
     out.push(k);
@@ -148,23 +156,23 @@ export function cleanArtifacts(
   raw: unknown,
   ctx: Issues,
   where: string,
-  t: Dictionnaire
+  t?: Dictionnaire
 ): Record<ArtifactKind, number[]> {
   const out = emptyRecoArtifacts();
   if (raw == null) return out;
   if (typeof raw !== 'object') {
-    warn(ctx, t.partage.reco.artefactsPasObjet(where));
+    signaler(ctx, t, (t) => t.partage.reco.artefactsPasObjet(where));
     return out;
   }
   for (const [cle, valeur] of Object.entries(raw as Record<string, unknown>)) {
     // Clés françaises du fichier, ou clés internes pour un fichier bricolé.
     const kind = KIND_PAR_CLE[cle] ?? (cle === 'element' || cle === 'archetype' ? (cle as ArtifactKind) : null);
     if (!kind) {
-      warn(ctx, t.partage.reco.sorteInconnue(where, cle));
+      signaler(ctx, t, (t) => t.partage.reco.sorteInconnue(where, cle));
       continue;
     }
     if (!Array.isArray(valeur)) {
-      warn(ctx, t.partage.reco.sortePasListe(where, cle));
+      signaler(ctx, t, (t) => t.partage.reco.sortePasListe(where, cle));
       continue;
     }
     for (const v of valeur) {
@@ -173,16 +181,16 @@ export function cleanArtifacts(
       // il peut avoir été modifié à la main, le code fait seul autorité.
       const code = Number(v && typeof v === 'object' ? (v as Record<string, unknown>).code : v);
       if (!isArtifactSub(code)) {
-        warn(ctx, t.partage.reco.proprieteInconnue(where, String(v)));
+        signaler(ctx, t, (t) => t.partage.reco.proprieteInconnue(where, String(v)));
         continue;
       }
       if (!artifactSubKinds(code).includes(kind)) {
-        warn(ctx, t.partage.reco.proprieteMauvaiseSorte(where, artifactSubLabel(code, t.jeu), cle));
+        signaler(ctx, t, (t) => t.partage.reco.proprieteMauvaiseSorte(where, artifactSubLabel(code, t.jeu), cle));
         continue;
       }
       if (out[kind].includes(code)) continue;
       if (out[kind].length >= MAX_ARTIFACT_SUBS) {
-        warn(ctx, t.partage.reco.proprietesDeTrop(where, MAX_ARTIFACT_SUBS, cle));
+        signaler(ctx, t, (t) => t.partage.reco.proprietesDeTrop(where, MAX_ARTIFACT_SUBS, cle));
         break;
       }
       out[kind].push(code);
@@ -205,7 +213,7 @@ function artifactsToJson(
   for (const { key } of ARTIFACT_KINDS) {
     const codes = (artifacts?.[key] ?? []).filter(isArtifactSub).slice(0, MAX_ARTIFACT_SUBS);
     if (codes.length) {
-      out[CLE_PAR_KIND[key]] = codes.map((code) => ({ code, propriete: artifactSubLabel(code, fr.jeu) }));
+      out[CLE_PAR_KIND[key]] = codes.map((code) => ({ code, propriete: artifactSubLabel(code, jeuFr) }));
     }
   }
   return Object.keys(out).length ? out : undefined;
@@ -244,11 +252,11 @@ function ajustementToJson(a: RecoAjustement) {
   const artefacts: Record<string, { code: number; propriete: string }[]> = {};
   for (const { key } of ARTIFACT_KINDS) {
     const codes = a.artifacts?.[key];
-    if (codes) artefacts[CLE_PAR_KIND[key]] = codes.filter(isArtifactSub).slice(0, MAX_ARTIFACT_SUBS).map((code) => ({ code, propriete: artifactSubLabel(code, fr.jeu) }));
+    if (codes) artefacts[CLE_PAR_KIND[key]] = codes.filter(isArtifactSub).slice(0, MAX_ARTIFACT_SUBS).map((code) => ({ code, propriete: artifactSubLabel(code, jeuFr) }));
   }
   return {
     com2usId: a.com2usId,
-    ...(a.setOptions ? { sets: cleanSetOptions(a.setOptions, out, '', fr) } : {}),
+    ...(a.setOptions ? { sets: cleanSetOptions(a.setOptions, out, '') } : {}),
     ...(Object.keys(artefacts).length ? { artefacts } : {}),
     ...(a.stats && Object.keys(a.stats).length ? { stats: a.stats } : {}),
     ...(a.tour !== undefined ? { tour: a.tour } : {}),
@@ -457,9 +465,9 @@ function recoToJson(r: Reco) {
             : {
                 com2usId: sl.com2usId,
                 nom: texteSortant(sl.name, 40),
-                sets: cleanSetOptions(sl.setOptions, out, '', fr),
+                sets: cleanSetOptions(sl.setOptions, out, ''),
                 artefacts: artifactsToJson(sl.artifacts),
-                stats: cleanStats(sl.stats, out, '', fr),
+                stats: cleanStats(sl.stats, out, ''),
                 // Un monstre sans rang dans l'ordre de tour n'écrit rien.
                 ...(tourValide(sl.tour) !== undefined ? { tour: sl.tour } : {}),
               }
