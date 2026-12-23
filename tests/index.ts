@@ -453,7 +453,7 @@ import { testRenduRecosApercuCentainesDeDecks } from './rendu/apercu-recos.test'
 import { testPagesRecos, testPagesRecosDeckVise } from './pages-recos.test';
 import { testDiscordDroits, testDiscordSession, testDiscordRecoSalon, testDiscordContributeursFormat, testDiscordRouteurConnexion,
   testDiscordRouteurBureau, testDiscordRouteurSources, testDiscordRouteurSalonEtPublication, testDiscordRouteurToutEtLimites } from './discord-service.test';
-import { testCaptureImage, testCapturePortraits, testCaptureChiffres, testCaptureEcran, testCaptureSansVit, testCapturesReelles, testSpeedtuneAnalyse,
+import { testCaptureImage, testCaptureBanqueFichier, testCapturePortraits, testCaptureChiffres, testCaptureEcran, testCaptureSansVit, testCapturesReelles, testSpeedtuneAnalyse,
   testSpeedtuneChoixSorts, testSpeedtuneEtat, testSpeedtuneEmojis, testSpeedtuneInteractions, testSpeedtuneSansVit } from './speedtune-capture.test';
 import { testRecoDiscordEtat, testRecoDiscordRecevoir, testRecoDiscordSynchro, testRecoDiscordPublication, testRecoDiscordFusion,
   testRecoDiscordFavorisEtStockage } from './reco-discord.test';
@@ -690,6 +690,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testSalonsDiscord', testSalonsDiscord],
   ['testDiscordRouteurToutEtLimites', testDiscordRouteurToutEtLimites],
   ['testCaptureImage', testCaptureImage],
+  ['testCaptureBanqueFichier', testCaptureBanqueFichier],
   ['testCapturePortraits', testCapturePortraits],
   ['testCaptureChiffres', testCaptureChiffres],
   ['testCaptureEcran', testCaptureEcran],
