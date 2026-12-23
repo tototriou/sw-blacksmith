@@ -16,7 +16,7 @@ import type { DemandeLecture, ReponseLecture } from '../lib/capture/lectureNavig
 // ⚠️ Cette forme exacte, que Vite reconnaît pour émettre le fichier.
 const URL_BANQUE = new URL('../lib/capture/banque-portraits.bin', import.meta.url);
 
-// La banque se charge à la première demande, puis reste. Un échec n'est pas
+// La banque se charge à la première demande, puis vit autant que le Worker. Un échec n'est pas
 // retenu : la capture suivante la redemande.
 let banque: Promise<Banque> | null = null;
 function laBanque(): Promise<Banque> {
