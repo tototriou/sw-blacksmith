@@ -39,6 +39,7 @@ import { avecPlafondDeLaMachine } from '../lib/plafondBuilds';
 import { SeuilDeNote } from '../lib/seuilDeNote';
 import { estEchecAllocation } from '../lib/classementCompact';
 import { compartimentsDuParcours } from '../lib/tranchesDeNote';
+import { suiviDeLEspace, type EtapeEspace } from '../lib/progressionEspace';
 import { deroulerPaliers, etatExhaustif, type EtatExhaustif, type Palier } from '../lib/profondeurExhaustive';
 
 // La demande d'une recherche : ses paramètres, et ce que la page sait de la
@@ -88,7 +89,16 @@ export interface WorkerPairingMessage {
   // que le Worker ait à transmettre.
   totalPairs: number;
 }
-export type WorkerProgressMessage = WorkerBuildingMessage | WorkerPairingMessage;
+// Entre les deux : les demi-builds rangés par note, puis les combinaisons
+// comptées (`suiviDeLEspace`). Un seul `pct` pour les deux étapes. Le Worker
+// est occupé d'un bout à l'autre : il poste, mais ne lit « Arrêter » qu'après.
+export interface WorkerEspaceMessage {
+  type: 'progress';
+  phase: 'espace';
+  etape: EtapeEspace;
+  pct: number;
+}
+export type WorkerProgressMessage = WorkerBuildingMessage | WorkerEspaceMessage | WorkerPairingMessage;
 type Bilan = Omit<SearchResult, 'candidates'>;
 // `exhaustif` : où et pourquoi la profondeur « Exhaustif » s'est arrêtée.
 export type WorkerResultMessage = { type: 'result'; nombre: number; exhaustif?: EtatExhaustif } & Bilan;
@@ -426,8 +436,12 @@ async function chercher(params: SearchParams, { flux, classement, travailleurs, 
   // un autre ordre. `sansHeuristique`, lui, se lit sur les compartiments de la
   // construction : les tranches d'un compartiment plein sont plus petites que lui.
   const sansHeuristique = sansHeuristiqueDe(prepared, bucketsA, bucketsB);
-  ({ bucketsA, bucketsB } = compartimentsDuParcours(prepared, params, bucketsA, bucketsB));
-  const espace = analyserEspace(prepared, bucketsA, bucketsB);
+  const suivi = suiviDeLEspace((etape, pct) => {
+    const message: WorkerEspaceMessage = { type: 'progress', phase: 'espace', etape, pct };
+    (self as unknown as Worker).postMessage(message);
+  }, PROGRESS_THROTTLE_MS);
+  ({ bucketsA, bucketsB } = compartimentsDuParcours(prepared, params, bucketsA, bucketsB, {}, suivi.rangement));
+  const espace = analyserEspace(prepared, bucketsA, bucketsB, suivi.comptage);
   const totalPairs = espace.releve.total;
 
   // Le régime (parallelPairing.ts) : parallèle à partir du seuil, séquentiel

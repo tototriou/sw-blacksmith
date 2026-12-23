@@ -251,6 +251,10 @@ export function testRenduLangueOptimizerResultats() {
     <ProgressionRecherche status="running" progress={{ phase: 'pairing', explored: 1234, totalPairs: 5678, pct: 0.2 } as never} refusal={null} compteAffiche={{ compte: 42 }} />)));
   ok(progression.includes('1,234 / 5,678 combinations examined · 42 found'), 'progression : la phrase et les nombres de l’anglais');
   ok(progression.includes('Wait for the search to finish'), 'progression : l’invitation à attendre');
+  const espace = (['rangement', 'comptage', 'lancement'] as const).map((etape) => enAnglais(() => texteVisible(rendre(
+    <ProgressionRecherche status="running" progress={{ phase: 'espace', etape, pct: 0.424 }} refusal={null} compteAffiche={{ compte: 0 }} />))));
+  ok(espace[0].includes('Preparing — sorting half-builds by score: 42%') && espace[1].includes('Preparing — counting combinations: 42%') && espace[2].includes('Preparing — starting the search…'),
+    `préparation de l’espace : les trois lignes en anglais (${espace.join(' | ')})`);
   const classement = enAnglais(() => texteVisible(rendre(
     <ProgressionRecherche status="running" progress={{ phase: 'classement', trouves: 14_000_000 }} refusal={null} compteAffiche={{ compte: 0 }} />)));
   ok(classement.includes('Search finished: 14,000,000 builds found. Ranking…'), `classement : la ligne en anglais (${classement})`);

@@ -4230,6 +4230,11 @@ export const en: Dictionnaire = {
         runes: (lues: string, total: string) => `${lues} / ${total} runes`,
         enAttente: 'waiting…',
         preparation: 'Preparing…',
+        espace: {
+          rangement: (pct: string) => `Preparing — sorting half-builds by score: ${pct}%`,
+          comptage: (pct: string) => `Preparing — counting combinations: ${pct}%`,
+          lancement: () => 'Preparing — starting the search…',
+        },
         examinees: (examinees: string, total: string, trouvees: string) =>
           `${examinees} / ${total} combinations examined · ${trouvees} found`,
         attendez: 'Wait for the search to finish to be sure to find your optimal build.',

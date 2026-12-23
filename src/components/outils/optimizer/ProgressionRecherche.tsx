@@ -83,6 +83,23 @@ export default function ProgressionRecherche({ status, progress, refusal, compte
           })}
         </div>
       )}
+      {/* Entre les deux : un seul calcul long, sans compteur lisible, donc un
+          pourcentage. La teinte est celle de la préparation. */}
+      {status === 'running' && progress?.phase === 'espace' && (
+        <div>
+          {!compacte && (
+            <div className="h-2 w-full overflow-hidden rounded-full border border-border bg-panel2">
+              <div
+                className="h-full bg-accent/60 transition-[width] duration-150 ease-out"
+                style={{ width: `${Math.round(progress.pct * 100)}%` }}
+              />
+            </div>
+          )}
+          <p className={`${compacte ? '' : 'mt-1 '}text-micro tabular-nums text-ink-dim`}>
+            {pr.espace[progress.etape](n(Math.round(progress.pct * 100)))}
+          </p>
+        </div>
+      )}
       {status === 'running' && (progress === null || progress.phase === 'pairing') && (
         <div>
           {!compacte && (

@@ -155,6 +155,11 @@ Une ligne au-dessus de la progression (`ProgressionRecherche`,
 - à la fin, « terminée et complète », « terminée » avec les compartiments
   qui ont débordé, ou « arrêtée à l'étape N sur 2 » et sa raison.
 
+La seconde étape range et compte des millions de demi-builds avant ses premiers
+nouveaux builds : la progression le montre en pourcentage
+([pipeline.md § Choix du régime](../../03-developpeur/optimizer/moteur/pipeline.md#choix-du-régime)),
+et les builds d'Extrême restent utilisables pendant ce temps.
+
 L'écran ne parle jamais de « runes par emplacement » pour la seconde étape :
 elle les prend toutes.
 

@@ -257,6 +257,20 @@ Le Worker analyse une seule fois l'espace à parcourir,
 - le contrat numérique du noyau et, s'il tient, l'encodage des compartiments,
   en une lecture des demi-builds (`verifierEtEncoder`).
 
+Le rangement par note et cette analyse tiennent un seul fil, celui du
+Worker : quelques dixièmes de seconde d'ordinaire, des dizaines de secondes
+quand les compartiments comptent des millions de demi-builds. Chacun reçoit
+donc un `Avancer` facultatif (`src/lib/progressionEspace.ts`), à qui il dit la
+part faite, et `suiviDeLEspace` en tire une seule barre pour les deux
+(`phase: 'espace'`, étapes `rangement`, `comptage`, puis `lancement`, barre
+pleine, le temps que les Workers reçoivent leurs tableaux) : elle ne recule pas,
+un message part au plus tous les `PROGRESS_THROTTLE_MS`, et rien n'est montré
+d'un espace analysé plus vite que cela. Les poids des étapes sont des durées
+relevées sur une recherche ; ils ne servent qu'à la barre. Suivis ou non, les
+deux calculs rendent la même chose (`tests/tranches-de-note.test.ts`,
+`tests/progression-espace.test.ts`). ⚠️ Le Worker ne rend pas la main pendant
+ce temps : « Arrêter » n'est lu qu'à la fin de l'analyse.
+
 L'appariement reprend cette analyse telle quelle (`espace`, passé à
 `lancerAppariement`) : ni le contrat ni l'encodage ne se refont, et le plan
 des morceaux du parallèle se découpe sur le relevé, sans réévaluer un
@@ -1400,7 +1414,8 @@ paires et les builds sont les mêmes ; seul leur ordre change.
   contrat et encodage, plan des morceaux, noyau, Workers, seuil.
 - **Quand.** La recherche va au-delà du plafond (`auDelaDuPlafond`), en PV
   effectifs ou en Dégâts réels, sans build traceur ; elle ouvre au moins
-  `PAIRES_POUR_TRANCHER` paires (`compterPaires`) ; et chaque demi-build a
+  `PAIRES_POUR_TRANCHER` paires (`compteAuMoins`, les prédicats de
+  `compterPaires` arrêtés au seuil) ; et chaque demi-build a
   une clé finie. Sinon l'appariement parcourt les compartiments de la
   construction, tels quels. La clé manque sans ce que la note lit hors de la
   recherche (`noteHorsRecherche`), hors du contrat de la validation typée

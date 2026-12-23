@@ -200,8 +200,8 @@ export function testRechercheSansHeuristiqueRegle() {
   // dont elles viennent : l'indicateur se relève avant elles, le relevé des lignes après, sur ce qui est parcouru.
   const rangs = [
     'const sansHeuristique = sansHeuristiqueDe(prepared, bucketsA, bucketsB);',
-    '({ bucketsA, bucketsB } = compartimentsDuParcours(prepared, params, bucketsA, bucketsB));',
-    'const espace = analyserEspace(prepared, bucketsA, bucketsB);',
+    '({ bucketsA, bucketsB } = compartimentsDuParcours(prepared, params, bucketsA, bucketsB, {}, suivi.rangement));',
+    'const espace = analyserEspace(prepared, bucketsA, bucketsB, suivi.comptage);',
   ].map((extrait) => worker.indexOf(extrait));
   ok(rangs.every((r, i) => r >= 0 && (i === 0 || r > rangs[i - 1])),
     'Worker de recherche : l’indicateur relevé sur les compartiments de la construction, puis les tranches de note, puis le relevé des lignes');

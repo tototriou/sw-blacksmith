@@ -972,8 +972,10 @@ function refusDuHook(type: 'recevoir' | 'sceller') {
     const classeur = banc.fils.slice().reverse().find((f: any) => f.url.pathname.includes('classement.worker'));
     const suivante = classeur.envoyes.find((m: any) => m.type === 'ouvrir');
     classeur.onmessage({ data: { type: 'ouverte', versionSchema: 1, idRecherche: suivante.idRecherche, idDemande: suivante.idDemande } });
-    banc.rendre().stop();
     const recherche = banc.fils.slice().reverse().find((f: any) => f.url.pathname.includes('runeBuildOptim.worker'));
+    recherche.onmessage({ data: { type: 'progress', phase: 'espace', etape: 'comptage', pct: 0.6 } });
+    identiques(banc.rendre().progress, { phase: 'espace', etape: 'comptage', pct: 0.6 }, 'le hook rend l’avancement entre la construction et l’appariement, sans le prendre pour des combinaisons examinées');
+    banc.rendre().stop();
     identiques(recherche.envoyes[1], { stop: true }, `${type} refusé : Arrêter reste branché après une relance`);
     banc.rendre().cancel();
   } finally { for (const f of banc.fils) f.terminate(); globalThis.Worker = ancienWorker; console.error = ancienError; }

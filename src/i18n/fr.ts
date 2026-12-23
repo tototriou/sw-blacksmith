@@ -4492,6 +4492,12 @@ export const fr = {
         runes: (lues: string, total: string) => `${lues} / ${total} runes`,
         enAttente: 'en attente…',
         preparation: 'Préparation…',
+        // Entre les deux moitiés construites et la recherche (src/lib/progressionEspace.ts).
+        espace: {
+          rangement: (pct: string) => `Préparation — demi-builds rangés par note : ${pct} %`,
+          comptage: (pct: string) => `Préparation — combinaisons comptées : ${pct} %`,
+          lancement: () => 'Préparation — la recherche démarre…',
+        },
         examinees: (examinees: string, total: string, trouvees: string) =>
           `${examinees} / ${total} combinaisons examinées · ${trouvees} trouvée(s)`,
         attendez: 'Attendez la fin de la recherche pour être sûr de trouver votre build optimal.',

@@ -245,6 +245,15 @@ export function testRenduOptimizerResultatsEntete() {
     progress: { phase: 'pairing', explored: 1234, found: 7, pct: 0.5, totalPairs: 5000, candidates: [] } }));
   ok(enCours.includes('1 234 / 5 000 combinaisons examinées · 7 trouvée(s)'), 'appariement : examinées sur l’espace à épuiser, et le compte des trouvées');
 
+  for (const [etape, ligne] of [['rangement', 'Préparation — demi-builds rangés par note : 42 %'], ['comptage', 'Préparation — combinaisons comptées : 42 %'], ['lancement', 'Préparation — la recherche démarre…']] as const) {
+    const props = { status: 'running', progress: { phase: 'espace', etape, pct: 0.42 }, refusal: null, compteAffiche: { compte: 3 } } as const;
+    const telephone = rendre(<ProgressionRecherche {...props} />), bureau = rendre(<ProgressionRecherche {...props} compacte />);
+    ok(telephone.includes('width:42%') && !bureau.includes('width:') && [telephone, bureau].every((h) => texteVisible(h).replace(/\s/g, ' ').trim() === ligne),
+      `entre la préparation et la recherche : « ${ligne} », avec sa barre au téléphone, seule au bureau`);
+  }
+  ok(!texteVisible(recherche({ status: 'running', result: null, progress: { phase: 'espace', etape: 'comptage', pct: 0.42 } })).includes('combinaisons examinées'),
+    'entre la préparation et la recherche : dans l’écran, aucune ligne de recherche à la place');
+
   const vide = recherche({ status: 'done', result: resultat(0) });
   const tVide = texteVisible(vide);
   ok(tVide.includes('Aucune combinaison ne répond à ces critères'), '0 résultat : « Aucune combinaison ne répond à ces critères »');

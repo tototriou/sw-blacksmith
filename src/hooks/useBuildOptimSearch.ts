@@ -7,12 +7,15 @@ import type { InstantaneClassement, VueClassement } from '../lib/classementCompa
 import { ClassementDistant, type ReponseClassement } from '../workers/classementDistant';
 import { nombreDeResolveurs } from '../workers/parallelPairing';
 import type { DemandeDeRecherche, WorkerResponse } from '../workers/runeBuildOptim.worker';
+import type { EtapeEspace } from '../lib/progressionEspace';
 import { etatExhaustif, PREMIER_PALIER, type EtatExhaustif } from '../lib/profondeurExhaustive';
 
 export type BuildOptimStatus = 'idle' | 'running' | 'done' | 'error' | 'refused';
 export interface HalfBuildProgress { scanned: number; total: number; pct: number }
 export type BuildOptimProgress =
   | { phase: 'building'; halves: { A: HalfBuildProgress | null; B: HalfBuildProgress | null } }
+  // Les demi-builds rangés par note, puis les combinaisons comptées : une seule barre.
+  | { phase: 'espace'; etape: EtapeEspace; pct: number }
   | { phase: 'pairing'; explored: number; found: number; pct: number; totalPairs: number }
   // La recherche est finie (son résultat est arrivé) ; le classeur range les
   // builds trouvés avant de publier le bilan. Rien à arrêter : la recherche
@@ -166,6 +169,7 @@ export function useBuildOptimSearch() {
                 ...(prev?.phase === 'building' ? prev.halves : { A: null, B: null }),
                 [data.half]: { scanned: data.scanned, total: data.total, pct: data.pct },
               } }));
+              else if (data.phase === 'espace') setProgress({ phase: 'espace', etape: data.etape, pct: data.pct });
               else setProgress({ phase: 'pairing', explored: data.explored, found: data.found, pct: data.pct, totalPairs: data.totalPairs });
             } else if (data.type === 'refus') {
               setExhaustif(null);

@@ -127,6 +127,7 @@ import { testClassementProlonge, testSelectionMeilleursDifferentiel, testSelecti
 import { testTeteAuScelle, testTeteDeLaSelection } from './tete-au-scelle.test';
 import { testSeuilDeNoteNoyau, testSeuilDeNotePvEffectifs, testSeuilDeNoteRecherche, testSeuilDeNoteFils } from './seuil-de-note.test';
 import { testTableDeMajorants, testSeuilDeNoteDegatsReels, testSeuilDeNoteDegatsReelsRecherche, testSeuilDeNoteDegatsReelsFils } from './seuil-de-note-degats-reels.test';
+import { testProgressionEspace } from './progression-espace.test';
 import { testTranchesDeNoteDecoupe, testTranchesDeNoteRecherche, testTranchesDeNoteFils } from './tranches-de-note.test';
 import { testRetraitAdaptationMigrations } from './retrait-adaptation.test';
 import { testTriSansNouvelleResolution, testToutVerifierPhotographie, testPlacesEnAttenteToujoursTravaillees } from './classement-non-relance.test';
@@ -1333,6 +1334,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testSeuilDeNoteDegatsReels', testSeuilDeNoteDegatsReels],
   ['testSeuilDeNoteDegatsReelsRecherche', testSeuilDeNoteDegatsReelsRecherche],
   ['testSeuilDeNoteDegatsReelsFils', testSeuilDeNoteDegatsReelsFils],
+  ['testProgressionEspace', testProgressionEspace],
   ['testTranchesDeNoteDecoupe', testTranchesDeNoteDecoupe],
   ['testTranchesDeNoteRecherche', testTranchesDeNoteRecherche],
   ['testTranchesDeNoteFils', testTranchesDeNoteFils],

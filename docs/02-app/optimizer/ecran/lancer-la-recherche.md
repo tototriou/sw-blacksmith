@@ -128,7 +128,13 @@ et la progression.
     (dans le bloc), sans place réservée : elle paraît sous
     le bouton qu'on vient de cliquer, jamais au-dessus. Pendant la
     préparation, une ligne par moitié (« Préparation — moitié A : x / y
-    runes »), avec sa barre au téléphone, sans barre au bureau. En
+    runes »), avec sa barre au téléphone, sans barre au bureau. Entre la
+    préparation et la recherche, quand ce passage dure (des compartiments de
+    centaines de milliers de places), une seule ligne et un pourcentage :
+    « Préparation — demi-builds rangés par note : 35 % », puis
+    « Préparation — combinaisons comptées : 80 % », enfin « Préparation — la
+    recherche démarre… » (phase `espace` de `useBuildOptimSearch`), avec sa
+    barre au téléphone. En
     profondeur « Exhaustif » (application de bureau), une ligne de plus,
     au-dessus, nomme l'étape en cours (Extrême, puis toutes les runes et la
     taille des compartiments), puis dit, à la fin, si la recherche est
