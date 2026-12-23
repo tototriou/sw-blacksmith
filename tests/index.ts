@@ -489,6 +489,7 @@ import { testRenduNotifPlugin } from './rendu/notif-plugin.test';
 import { testRenduBureauTextes } from './rendu/bureau-textes.test';
 import { testRenduMobileTextes } from './rendu/mobile-textes.test';
 import { testModuleALaDemande, testPagesAdresses, testPagesAttente } from './pages-a-la-demande.test';
+import { testPrechargerAppFichiers, testPrechargerAppPages } from './precharger-app.test';
 import { testThemesBlocs, testThemesContrastes, testThemeClairReglage } from './themes.test';
 import { testRenduBureauCoeursRecherche } from './rendu/recherche-coeurs.test';
 import { testRenduBarreSession } from './rendu/barre-session.test';
@@ -1625,6 +1626,8 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testModuleALaDemande', testModuleALaDemande],
   ['testPagesAdresses', testPagesAdresses],
   ['testPagesAttente', testPagesAttente],
+  ['testPrechargerAppFichiers', testPrechargerAppFichiers],
+  ['testPrechargerAppPages', testPrechargerAppPages],
   ['testThemesBlocs', testThemesBlocs],
   ['testThemesContrastes', testThemesContrastes],
   ['testThemeClairReglage', testThemeClairReglage],

@@ -5,6 +5,7 @@ import autoprefixer from 'autoprefixer';
 import pkg from './package.json';
 import { NOM_APP } from './src/marque';
 import { postcssVolets } from './scripts/lib/postcssVolets';
+import { prechargerApp } from './scripts/lib/prechargerApp';
 import { CHEMIN_PLUGIN, texteDuPluginSwex } from './scripts/lib/construirePluginSwex.mjs';
 
 // Le nom de l'app dans `index.html` (titre de l'onglet, aperçus de partage) :
@@ -43,7 +44,7 @@ function pluginSwex(): Plugin {
 
 // Servi à la racine du domaine (Vercel) -> base '/'.
 export default defineConfig({
-  plugins: [react(), nomDansIndex(), pluginSwex()],
+  plugins: [react(), nomDansIndex(), prechargerApp(), pluginSwex()],
   base: '/',
   // La version affichée dans l'app vient de package.json : UNE seule source,
   // celle que la release incrémente (voir README, « Versions & releases »).

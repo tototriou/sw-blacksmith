@@ -137,7 +137,7 @@ npm run mobile:publication     # l'APK signé à publier (clé : ANDROID_CLE_FIC
 
 | Le changement touche… | Lire |
 | --- | --- |
-| `src/App.tsx`, `src/pages/chargeurs.ts`, `src/components/Sidebar.tsx`, `src/components/TopBar.tsx`, `src/components/MobileTabs.tsx`, `src/components/Palette.tsx`, `src/pages/SettingsPage.tsx`, l'écran partagé (`src/lib/volets.ts`, `src/components/VoletEcran.tsx`) | [transverse/feat-navigation/](docs/02-app/transverse/feat-navigation/README.md) |
+| `src/App.tsx`, `src/pages/chargeurs.ts`, `src/pages/adresses.ts`, `scripts/lib/prechargerApp.ts`, `src/components/Sidebar.tsx`, `src/components/TopBar.tsx`, `src/components/MobileTabs.tsx`, `src/components/Palette.tsx`, `src/pages/SettingsPage.tsx`, l'écran partagé (`src/lib/volets.ts`, `src/components/VoletEcran.tsx`) | [transverse/feat-navigation/](docs/02-app/transverse/feat-navigation/README.md) |
 | `src/pages/HomePage.tsx`, `src/data/releases.ts` | [accueil/](docs/02-app/accueil/README.md), [nouveautes/](docs/02-app/nouveautes/README.md) |
 | `src/pages/RtaPage.tsx`, `src/components/rta/`, `src/lib/rtaShare.ts` | [rta/](docs/02-app/rta/README.md) |
 | `src/pages/SiegePage.tsx`, `src/components/siege/`, les `reco…` et `siege…` de `src/lib/` | [siege/](docs/02-app/siege/README.md) |
