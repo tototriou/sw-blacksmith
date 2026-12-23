@@ -130,6 +130,7 @@ import {
 import { ArtifactDetail, CraftLine, Monster, RelicDetail, RuneDetail } from './types';
 import { useMonsters } from './hooks/useMonsters';
 import { useCustomMonsters } from './hooks/useCustomMonsters';
+import { useGestionnaire } from './hooks/useStable';
 import { useRtaState } from './hooks/useRtaState';
 import { EquipesAreneContext, useEquipesArene, useSiegeState, type CoteArene } from './hooks/useSiegeState';
 import { useRunesDimension } from './hooks/useRunesDimension';
@@ -777,6 +778,12 @@ function Application() {
   // en page de téléphone de sa page (voir VoletEcran). Un par volet : celui du
   // volet ouvert, ou `null`.
   const [menuVolet, setMenuVolet] = useState<Cote | null>(null);
+  // Les gestes de chaque panneau, d'identité fixe : les pages les reçoivent.
+  const gestesMenu = useMemo(() => ({
+    page: { ouvrir: () => setMenuPageOuvert(true), fermer: () => setMenuPageOuvert(false) },
+    gauche: { ouvrir: () => setMenuVolet('gauche'), fermer: () => setMenuVolet(null) },
+    droite: { ouvrir: () => setMenuVolet('droite'), fermer: () => setMenuVolet(null) },
+  }), []);
 
   // Le panneau se referme à chaque changement d'écran : ses actions portent sur
   // celui qu'on vient de quitter. ⚠️ `accountSub`/`accountView`/`siegeTab`/
@@ -820,13 +827,16 @@ function Application() {
   const optimizer = useOptimizerState({ lists: optimizerLists, data: optimizerData, runeIds: optimizerRuneIds,
     reverificationEnAttente: () => stockageAvantImportRef.current !== null });
   const [rapportExportOptimizer, setRapportExportOptimizer] = useState<RapportImportOptimizer | null>(null);
-  const importerEquipeFlottant = avecNavigationImportOptimizer(optimizer.importerEquipe, () => {
+  // ⚠️ D'identité fixe (`useGestionnaire`), comme tout geste donné à une page :
+  // une recherche en cours change `optimizer` sans cesse, et redessinerait la
+  // page ouverte à chaque pas.
+  const importerEquipeFlottant = useGestionnaire(avecNavigationImportOptimizer(optimizer.importerEquipe, () => {
     window.location.hash = '#/outils/optimizer';
-  });
+  }));
   // Le point d'entrée possède le rapport, même si une modale couvre l'Optimizer.
-  const importerEquipe = avecNavigationImportOptimizer(optimizer.importerEquipe, () => {
+  const importerEquipe = useGestionnaire(avecNavigationImportOptimizer(optimizer.importerEquipe, () => {
     window.location.hash = '#/outils/optimizer';
-  }, setRapportExportOptimizer);
+  }, setRapportExportOptimizer));
   useEffect(() => {
     // L'hydratation du compte conservé acquiert les identités historiques.
     // Un réimport a déjà acquis ses identités avant le remplacement du compte.
@@ -869,13 +879,14 @@ function Application() {
     [contexteEquipes, equipesEnregistrees.equipes]);
   // La première équipe créée ou importée pose la question de conservation,
   // tant qu'elle n'a jamais été tranchée.
-  const demanderConservationEquipes = () => {
+  const demanderConservationEquipes = useCallback(() => {
     if (!persistenceChoisie() && storageAvailable()) setAskKeep(true);
-  };
+  }, []);
   // « Enregistrer dans Mes équipes » depuis une équipe de l'Optimizer : Mes
   // équipes s'ouvre et décide, après sa relecture, de la mise à jour de
   // l'équipe liée ou de la création d'une nouvelle.
   const [demandeOptimizer, setDemandeOptimizer] = useState<DemandeEquipeOptimizer | null>(null);
+  const oublierDemandeOptimizer = useCallback(() => setDemandeOptimizer(null), []);
   const enregistrerEquipeOptimizer = useCallback((equipe: EquipeOptimizer) => {
     setDemandeOptimizer({ listId: equipe.listId, equipeId: equipe.id });
     window.location.hash = hashVue('equipes', vueParDefaut('equipes'));
@@ -1516,6 +1527,24 @@ function Application() {
   // Ctrl+O lit la DERNIÈRE version, comme Ctrl+S.
   const chargerSessionRef = useRef(chargerSession);
   chargerSessionRef.current = chargerSession;
+
+  // Les gestes et les comptes donnés aux pages, d'identité fixe (voir `pageDe`).
+  const importerFichier = useGestionnaire(importAccount);
+  const conserverCompte = useGestionnaire(persistCurrentAccount);
+  const sauvegarderDepuisReglages = useGestionnaire(sauvegarderSession);
+  const chargerDepuisReglages = useGestionnaire(() => void chargerSession());
+  const demanderPurge = useCallback(() => setPurgeGlobale(true), []);
+  const statsAccueil = useMemo(
+    () => ({
+      rta: Object.keys(rta.state.entries).length,
+      // Une équipe « vide » (créée puis abandonnée) ne compte pas :
+      // afficher 12 équipes dont 9 sans monstre serait mensonger.
+      defense: siegeDef.state.teams.filter((t) => t.slots.some((s) => s.monsterId)).length,
+      offense: siegeOff.state.teams.filter((t) => t.slots.some((s) => s.monsterId)).length,
+      recos: recos.state.recos.length,
+    }),
+    [rta.state.entries, siegeDef.state.teams, siegeOff.state.teams, recos.state.recos]
+  );
 
   // Après le redémarrage d'un chargement : l'annonce, ce qui n'a pas pu être
   // repris, l'Optimizer rejoué (`restaurerOptimizer`) une fois le compte relu
@@ -2252,11 +2281,11 @@ function Application() {
   // même page (src/lib/volets.ts).
   // `menu` : le panneau d'actions de la page au format téléphone — celui de la
   // barre d'onglets en pleine page, celui de son volet en écran partagé.
-  const menuPleinePage = {
-    ouvert: menuPageOuvert,
-    ouvrir: () => setMenuPageOuvert(true),
-    fermer: () => setMenuPageOuvert(false),
-  };
+  // ⚠️ Tout ce que `pageDe` donne à une page garde son identité d'un rendu à
+  // l'autre (`useMemo`, `useCallback`, `useGestionnaire`) : une seule fonction
+  // écrite dans son JSX redessinerait la page à chaque rendu d'App
+  // (tests/rendu/pages-stables.test.ts).
+  const menuPleinePage = { ouvert: menuPageOuvert, ...gestesMenu.page };
   const pageDe = (n: ReturnType<typeof parseHash>, menu = menuPleinePage) =>
     n.route === 'rta' ? (
       <RtaPage
@@ -2364,7 +2393,7 @@ function Application() {
         onImporterOptimizer={importerEquipe}
         onEquipeCreee={demanderConservationEquipes}
         demandeOptimizer={demandeOptimizer}
-        onDemandeTraitee={() => setDemandeOptimizer(null)}
+        onDemandeTraitee={oublierDemandeOptimizer}
         menuOuvert={menu.ouvert}
         onFermerMenu={menu.fermer}
       />
@@ -2430,12 +2459,12 @@ function Application() {
       <MechanicsPage />
     ) : n.route === 'parametres' ? (
       <SettingsPage
-        onClearData={() => setPurgeGlobale(true)}
-        onSauvegarderSession={estBureau() ? sauvegarderSession : undefined}
-        onChargerSession={estBureau() ? () => void chargerSession() : undefined}
+        onClearData={demanderPurge}
+        onSauvegarderSession={estBureau() ? sauvegarderDepuisReglages : undefined}
+        onChargerSession={estBureau() ? chargerDepuisReglages : undefined}
         sauvegardeIndisponible={sauvegardeIndisponible}
-        onKeepAccount={persistCurrentAccount}
-        onImport={importAccount}
+        onKeepAccount={conserverCompte}
+        onImport={importerFichier}
         accountExportedAt={accountExportedAt}
         accountName={accountName}
         section={n.sectionParametres}
@@ -2443,15 +2472,8 @@ function Application() {
       />
     ) : (
       <HomePage
-        stats={{
-          rta: Object.keys(rta.state.entries).length,
-          // Une équipe « vide » (créée puis abandonnée) ne compte pas :
-          // afficher 12 équipes dont 9 sans monstre serait mensonger.
-          defense: siegeDef.state.teams.filter((t) => t.slots.some((s) => s.monsterId)).length,
-          offense: siegeOff.state.teams.filter((t) => t.slots.some((s) => s.monsterId)).length,
-          recos: recos.state.recos.length,
-        }}
-        onImport={importAccount}
+        stats={statsAccueil}
+        onImport={importerFichier}
         monstres={data.monsters}
       />
     );
@@ -2498,11 +2520,7 @@ function Application() {
         }}
       >
         {nav ? (
-          pageDe(nav, {
-            ouvert: menuVolet === cote,
-            ouvrir: () => setMenuVolet(cote),
-            fermer: () => setMenuVolet(null),
-          })
+          pageDe(nav, { ouvert: menuVolet === cote, ...gestesMenu[cote] })
         ) : (
           // Au centre du volet, comme la palette Ctrl K au centre de l'écran.
           <div className="flex justify-center pt-[10vh]">

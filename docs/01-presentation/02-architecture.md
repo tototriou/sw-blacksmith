@@ -26,7 +26,8 @@ flowchart TD
 - **L'état partagé entre pages est instancié dans `src/App.tsx`** puis passé en prop : c'est ce qui
   permet à un import de compte d'alimenter RTA, siège et compte d'un seul geste.
 - **Une page se charge à la demande** (`src/pages/chargeurs.ts`) : `App` ne l'importe jamais
-  directement ([chargement-des-pages.md](../02-app/transverse/feat-navigation/chargement-des-pages.md)).
+  directement, et ne la redessine que si une de ses props change
+  ([chargement-des-pages.md](../02-app/transverse/feat-navigation/chargement-des-pages.md)).
 - **Le calcul lourd tourne hors du fil principal**, dans les Web Workers de `src/workers/`.
 - **Les textes affichés viennent de `src/i18n/`**, un dictionnaire par langue lu par
   `useTraduction()` : [feat-langues.md](../02-app/transverse/feat-langues.md).

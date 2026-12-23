@@ -448,6 +448,7 @@ import { testRenduRecoFusionChoix, testRenduRecoFusionStockage } from './rendu/r
 import { testApercuDeuxLignesRecherche, testApercuDeuxLignesBorne, testApercuDeuxLignesNonMonotone, testApercuDeuxLignesFinQuiGrandit, testApercuDeuxLignesRangees } from './apercu-deux-lignes.test';
 import { testRenduRecosConflit } from './rendu/recos-conflit.test';
 import { testRenduExportSuivi } from './rendu/export-suivi.test';
+import { testRenduPagesStables } from './rendu/pages-stables.test';
 import { testSuiviExportEquipes, testSuiviExportRta } from './suivi-export.test';
 import { testRenduRecosApercuCentainesDeDecks } from './rendu/apercu-recos.test';
 import { testPagesRecos, testPagesRecosDeckVise } from './pages-recos.test';
@@ -732,6 +733,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testRenduRecosConflit', testRenduRecosConflit],
   ['testSuiviExportRta', testSuiviExportRta],
   ['testRenduExportSuivi', testRenduExportSuivi],
+  ['testRenduPagesStables', testRenduPagesStables],
   ['testSuiviExportEquipes', testSuiviExportEquipes],
   ['testPagesRecos', testPagesRecos],
   ['testPagesRecosDeckVise', testPagesRecosDeckVise],

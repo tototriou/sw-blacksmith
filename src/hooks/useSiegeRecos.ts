@@ -24,6 +24,7 @@ import { reinsererA } from '../lib/reinsererA';
 import { tourValide, toursUniques } from '../lib/recoOrdre';
 import { useGestesDeck, type GestesDeck } from './useGestesDeck';
 import { lireTravail, saveLocal, usePersistence } from './usePersistence';
+import { useApiStable } from './useStable';
 
 // Un deck VIDE : celui que `removeDeck` pose quand on retire le dernier — trois
 // slots sans monstre, sans consigne ni défense visée.
@@ -342,7 +343,7 @@ export function useSiegeRecos(): UseRecoState {
     [update]
   );
 
-  return {
+  return useApiStable({
     state,
     ...gestesDeck,
     addReco,
@@ -362,5 +363,5 @@ export function useSiegeRecos(): UseRecoState {
     apresPublicationDiscord,
     apresConflitDiscord,
     fusionnerDiscord,
-  };
+  });
 }
