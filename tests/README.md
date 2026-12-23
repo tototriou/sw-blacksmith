@@ -44,9 +44,9 @@ claude.ai/code.
 
 ⚠️ **Ce Chromium rend avec les polices de l'app**, pas celles de la
 machine : le banc pose `font-body` sur le `<body>` comme `index.html`,
-déclare Source Sans 3 et JetBrains Mono depuis `@fontsource`
-(dépendances de développement, hors ligne) et attend leur chargement
-avant de rendre la main ; une police absente fait échouer le banc. Sans
+inclut [polices.css](../src/polices.css), la feuille des polices de l'app,
+et attend le chargement de Source Sans 3 et de JetBrains Mono avant de
+rendre la main ; une police absente fait échouer le banc. Sans
 elles, le texte tombait sur la police système (Segoe UI sous Windows,
 une autre sous Linux), et une mesure de largeur — le seuil du tableau
 des résultats — changeait d'une machine à l'autre.

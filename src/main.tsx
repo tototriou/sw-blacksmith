@@ -3,14 +3,13 @@
 import './lib/migrationStockage';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { MotionConfig } from 'framer-motion';
+import './polices.css';
 import './index.css';
 import { surveillerDebordement } from './lib/detecteurDebordement';
 import { habillerBureau, sessionBureau } from './lib/bureau';
 import { habillerMobile, installerPontMobile } from './lib/mobile';
-import { lireSession } from './lib/session';
-import { appliquerSession } from './lib/chargementSession';
-import { chargerLeResteAuRepos, pageDeLAdresse, PAGES } from './pages/chargeurs';
+import { pageDeLAdresse } from './pages/adresses';
+import { chargerLeResteAuRepos, PAGES } from './pages/chargeurs';
 
 // ⚠️ En DÉVELOPPEMENT seulement (le module s'arrête de lui-même en production).
 // `overflow-x: hidden` masque les débordements ; ce détecteur les NOMME, sinon
@@ -22,7 +21,8 @@ surveillerDebordement();
 // de bureau, « Charger… » : voir src/lib/chargementSession.ts). Des réglages
 // se lisent au chargement de leur module (thème, langue, mesure…) : l'app
 // n'est donc importée qu'ensuite. Les imports ci-dessus n'en entraînent
-// aucun. Sur le site, `sessionBureau()` est nul : l'app s'importe aussitôt.
+// aucun : `prechargerApp` (vite.config.ts) le vérifie à chaque build, et fait
+// télécharger l'app pendant ce temps, sans l'exécuter. Sur le site, `sessionBureau()` est nul : l'app s'importe aussitôt.
 async function demarrer() {
   // Dans l'application Android seulement : le pont vers le code natif
   // (src/lib/mobile.ts), avant l'import de l'app, qui lit `estMobile()` au
@@ -31,6 +31,9 @@ async function demarrer() {
 
   const aCharger = await sessionBureau()?.aCharger().catch(() => null);
   if (aCharger) {
+    // Importés ici seulement : ils entraînent l'essentiel du calcul de
+    // l'Optimizer, que le premier fichier du site n'a pas à porter.
+    const [{ lireSession }, { appliquerSession }] = await Promise.all([import('./lib/session'), import('./lib/chargementSession')]);
     const lecture = lireSession(aCharger.texte);
     if (lecture.ok) await appliquerSession(lecture.session, aCharger.nom, lecture.avertissements);
   }
@@ -61,17 +64,7 @@ async function demarrer() {
   }
   ReactDOM.createRoot(document.getElementById('root')!).render(
     <React.StrictMode>
-      {/* ⚠️ `reducedMotion="user"` : Framer Motion ne respecte PAS
-          `prefers-reduced-motion` par défaut. Sans cette ligne, chaque animation
-          aurait dû le gérer une par une — et la première oubliée serait passée
-          inaperçue, puisqu'on ne développe presque jamais avec le réglage activé.
-          Posé ici, il vaut pour toute l'app.
-          « user » et non « always » : ce sont les transformations (déplacement,
-          échelle) qui sont neutralisées, pas les fondus d'opacité — un élément
-          doit toujours pouvoir apparaître. */}
-      <MotionConfig reducedMotion="user">
-        <App />
-      </MotionConfig>
+      <App />
       {marqueur}
     </React.StrictMode>
   );

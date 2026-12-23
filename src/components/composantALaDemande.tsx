@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentType } from 'react';
+import { memo, useEffect, useState, type ComponentType, type NamedExoticComponent } from 'react';
 import type { ModuleALaDemande } from '../lib/moduleALaDemande';
 import { useTraduction } from '../hooks/useLangue';
 import { Bouton } from '../ui';
@@ -31,18 +31,23 @@ function useModuleALaDemande<M>(module: ModuleALaDemande<M>): { module: M | null
 // publiée pendant que l'onglet restait ouvert (les fichiers de l'ancienne
 // n'existent plus). Jamais de rechargement d'office : sans « Garder mes
 // données », il effacerait le travail en cours.
+//
+// ⚠️ En `memo` : App porte presque tout l'état de l'app, et se redessine pour
+// un menu ouvert ou une notification. La page, elle, ne se redessine que si une
+// de SES props change : App lui donne des identités stables (src/hooks/useStable.ts).
 export function composantALaDemande<M, P extends object>(
   module: ModuleALaDemande<M>,
   choisir: (m: M) => ComponentType<P>
-): ComponentType<P> {
-  return function ALaDemande(props: P) {
+): NamedExoticComponent<P> {
+  function ALaDemande(props: P) {
     const { module: m, echec, reessayer } = useModuleALaDemande(module);
     if (m !== null) {
       const Composant = choisir(m);
       return <Composant {...props} />;
     }
     return echec ? <EchecPage onReessayer={reessayer} /> : <AttentePage />;
-  };
+  }
+  return memo(ALaDemande) as unknown as NamedExoticComponent<P>;
 }
 
 // La même chose pour un dialogue : rien pendant l'attente (la page dessous

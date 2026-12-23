@@ -89,8 +89,8 @@ export function testVerifierToutes() {
   const lire = (f: string) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
   const etat = lire('src/hooks/useOptimizerState.ts');
   ok(/const \[verifierToutesLesCombinaisons, setVerifierToutesLesCombinaisons\] = useState\(false\);/.test(etat), 'état : désactivé par défaut');
-  const reset = etat.slice(etat.indexOf('function resetSearch('), etat.indexOf('return {', etat.indexOf('function resetSearch(')));
-  ok(reset.length > 0 && !/setVerifierToutesLesCombinaisons/.test(reset), 'état : réglage avancé, jamais remis à zéro par `resetSearch`');
+  const reset = etat.slice(etat.indexOf('function resetSearch('), etat.indexOf('return useApiStable<OptimizerState>({', etat.indexOf('function resetSearch(')));
+  ok(reset.includes('effacerResultats();') && !/setVerifierToutesLesCombinaisons/.test(reset), 'état : réglage avancé, jamais remis à zéro par `resetSearch`');
 
   const ecran = lire('src/components/outils/OptimizerSection.tsx');
   const sansCommentaires = ecran.replace(/\{\/\*[\s\S]*?\*\/\}/g, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');

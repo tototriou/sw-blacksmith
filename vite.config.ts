@@ -8,6 +8,7 @@ import { dernierePublication } from './src/data/journal';
 import { RELEASES } from './src/data/releases';
 import { RELEASES_EN } from './src/data/releases.en';
 import { postcssVolets } from './scripts/lib/postcssVolets';
+import { prechargerApp } from './scripts/lib/prechargerApp';
 import { CHEMIN_PLUGIN, texteDuPluginSwex } from './scripts/lib/construirePluginSwex.mjs';
 
 // Le nom de l'app dans `index.html` (titre de l'onglet, aperçus de partage) :
@@ -18,6 +19,25 @@ function nomDansIndex(): Plugin {
   return {
     name: 'nom-dans-index',
     transformIndexHtml: (html) => html.replaceAll('%NOM_APP%', NOM_APP),
+  };
+}
+
+// La police du TEXTE, demandée dès la page (`<link rel="preload">`) : sans
+// cela, le navigateur ne la découvre qu'au premier texte affiché, une fois tout
+// le code chargé. Les autres attendent qu'un caractère les demande. Le nom du
+// fichier porte une empreinte : il se lit dans le build.
+function prechargerPolice(): Plugin {
+  return {
+    name: 'precharger-police',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler: (_html, { bundle }) => {
+        const police = Object.keys(bundle ?? {}).find((f) => /\/source-sans-3-latin-wght-normal-[^/]+\.woff2$/.test(f));
+        if (!police) throw new Error('Police du texte absente du build (src/polices.css).');
+        return [{ tag: 'link', attrs: { rel: 'preload', as: 'font', type: 'font/woff2', href: `/${police}`, crossorigin: '' }, injectTo: 'head' }];
+      },
+    },
   };
 }
 
@@ -46,7 +66,7 @@ function pluginSwex(): Plugin {
 
 // Servi à la racine du domaine (Vercel) -> base '/'.
 export default defineConfig({
-  plugins: [react(), nomDansIndex(), pluginSwex()],
+  plugins: [react(), nomDansIndex(), prechargerPolice(), prechargerApp(), pluginSwex()],
   base: '/',
   // La version affichée dans l'app vient de package.json : UNE seule source,
   // celle que la release incrémente (voir README, « Versions & releases »).

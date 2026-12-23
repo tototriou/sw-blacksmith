@@ -195,7 +195,7 @@ coûterait deux gestes là où il n'en faut aucun.
 
 ⚠️ **Le Siège n'a pas de panneau**, et son bouton « Options » ne s'affiche donc
 pas
-(`PAGES_AVEC_MENU` dans `App.tsx`). Sa barre d'outils tient en quatre boutons
+(`PAGES_AVEC_MENU` dans `routes.ts`). Sa barre d'outils tient en quatre boutons
 qui passent déjà à la ligne seuls : les extraire imposerait de découper
 `SiegeBoard` sans gagner une hauteur mesurable. **Ouvrir un panneau vide serait
 pire que ne rien proposer** — c'est la règle qui décide de l'appartenance à

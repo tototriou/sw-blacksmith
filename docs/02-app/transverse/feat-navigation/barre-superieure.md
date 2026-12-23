@@ -12,7 +12,7 @@ centré : le chemin du menu
 jusqu'à la page — intitulé de groupe, entrée, sous-section (« Jouer › Siège ›
 Défense », « Mon compte › Runes › Liste »), texte 13, les étapes en
 `ink-dim`, la dernière en `ink` semi-gras, sans icône — raccord avec le menu.
-⚠️ Le fil est **tiré de `groupesBureau`** (`filBureau` dans `App.tsx`),
+⚠️ Le fil est **tiré de `groupesBureau`** (`filBureau` dans `menus.tsx`),
 jamais ressaisi : il ne peut pas contredire la barre latérale. Une vue hors
 menu (Meules, Gemmes) garde son nom ; une page hors menu (Paramètres), son
 titre seul. Gardé par `testRenduAppFil` ([tests/rendu/app.test.tsx](tests/rendu/app.test.tsx)).

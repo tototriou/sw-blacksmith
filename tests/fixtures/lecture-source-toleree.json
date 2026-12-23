@@ -7,6 +7,27 @@
   ],
   "entrees": [
     {
+      "fichier": "tests/precharger-app.test.ts",
+      "cible": "src/pages/chargeurs.ts",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Le plugin du build lit ce fichier comme du texte pour connaître le fichier de chaque page : il est éprouvé sur sa vraie entrée."
+    },
+    {
+      "fichier": "tests/polices.test.ts",
+      "cible": "src/polices.css",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "La feuille des polices est l’entrée du build : ses familles, ses fichiers et ses graisses se vérifient sur elle, aucun module ne les expose."
+    },
+    {
+      "fichier": "tests/rendu/optimizer-navigable-banc.ts",
+      "cible": "src/polices.css",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Le banc rend avec la feuille des polices de l’app, dont il inclut les fichiers, comme il le fait de la feuille de styles."
+    },
+    {
       "fichier": "tests/speedtune-capture.test.ts",
       "cible": "src/lib/capture/banque-portraits.bin",
       "occurrences": 1,
@@ -220,6 +241,27 @@
       "cible": "src/components/TopBar.tsx",
       "occurrences": 1,
       "statut": "stock"
+    },
+    {
+      "fichier": "tests/banc-selection.test.ts",
+      "cible": "src/components/menus.tsx",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Chemin comparé à la table des écrans du banc d'affichage : le fichier n'est pas lu."
+    },
+    {
+      "fichier": "tests/banc-selection.test.ts",
+      "cible": "src/components/PiedDePage.tsx",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Chemin comparé à la table des écrans du banc d'affichage : le fichier n'est pas lu."
+    },
+    {
+      "fichier": "tests/banc-selection.test.ts",
+      "cible": "src/pages/routes.ts",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Chemin comparé à la table des écrans du banc d'affichage : le fichier n'est pas lu."
     },
     {
       "fichier": "tests/banc-selection.test.ts",
@@ -477,6 +519,27 @@
       "cible": "src/components/TopBar",
       "occurrences": 1,
       "statut": "stock"
+    },
+    {
+      "fichier": "tests/banc/ecrans.ts",
+      "cible": "src/components/menus",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Chemin comparé à la table des écrans du banc d'affichage : le fichier n'est pas lu."
+    },
+    {
+      "fichier": "tests/banc/ecrans.ts",
+      "cible": "src/components/PiedDePage",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Chemin comparé à la table des écrans du banc d'affichage : le fichier n'est pas lu."
+    },
+    {
+      "fichier": "tests/banc/ecrans.ts",
+      "cible": "src/pages/routes",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Chemin comparé à la table des écrans du banc d'affichage : le fichier n'est pas lu."
     },
     {
       "fichier": "tests/banc/ecrans.ts",

@@ -7,7 +7,11 @@
 // ⚠️ Rien d'autre que des `import()` ici : src/main.tsx l'importe avant d'avoir
 // appliqué une session chargée, et une page importée d'emblée lirait les
 // réglages trop tôt.
+// ⚠️ Et une page par ligne, `cle: moduleALaDemande(() => import('…'))` : le
+// build y lit le fichier de chaque page, pour l'annoncer dès l'ouverture
+// (scripts/lib/prechargerApp.ts). Une page qu'il n'y trouve pas l'arrête.
 
+import type { ClePage } from './adresses';
 import { moduleALaDemande, type ModuleALaDemande } from '../lib/moduleALaDemande';
 
 export const PAGES = {
@@ -26,36 +30,12 @@ export const PAGES = {
   botDiscord: moduleALaDemande(() => import('./BotDiscordPage')),
   swExporter: moduleALaDemande(() => import('./SwExporterPage')),
   parametres: moduleALaDemande(() => import('./SettingsPage')),
-};
+} satisfies Record<ClePage, ModuleALaDemande<unknown>>;
 
 // Le speed tuning ouvert par la palette, au-dessus de n'importe quelle page.
 export const DIALOGUES = {
   speedTune: moduleALaDemande(() => import('../components/outils/SpeedTuneModale')),
 };
-
-// Le premier segment de l'adresse → sa page. Une adresse inconnue mène à
-// l'accueil, comme `parseHash` (App.tsx) ; un test garde les deux d'accord.
-const PAR_SEGMENT: Record<string, keyof typeof PAGES> = {
-  bestiary: 'bestiaire',
-  rta: 'rta',
-  siege: 'siege',
-  arene: 'arene',
-  'arene-dimensionnelle': 'arene',
-  compte: 'compte',
-  outils: 'outils',
-  mecaniques: 'mecaniques',
-  releases: 'nouveautes',
-  telecharger: 'telecharger',
-  'bot-discord': 'botDiscord',
-  'sw-exporter': 'swExporter',
-  parametres: 'parametres',
-};
-
-export function pageDeLAdresse(hash: string): keyof typeof PAGES {
-  const [segment, sous] = hash.replace(/^#\/?/, '').split('/');
-  if (segment === 'compte' && (sous === 'objectifs' || sous === 'equipes')) return sous;
-  return PAR_SEGMENT[segment] ?? 'accueil';
-}
 
 // Toutes les pages, l'une après l'autre : ce qui est demandé par un clic ne
 // partage pas le réseau avec quinze téléchargements. Un échec n'interrompt pas

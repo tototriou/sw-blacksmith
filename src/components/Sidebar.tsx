@@ -97,17 +97,6 @@ export interface SidebarSection {
   groupes: SidebarGroupe[];
 }
 
-// Glissement latéral entre deux niveaux. ⚠️ Exportés pour le panneau de
-// navigation MOBILE (MobileNavSheet), qui descend encore d'un niveau à l'autre ;
-// la barre bureau, elle, déroule sur place et n'en a plus l'usage.
-export const GLISSEMENT = {
-  initial: (entrant: boolean) => ({ opacity: 0, x: entrant ? 8 : -8 }),
-  animate: { opacity: 1, x: 0 },
-  exit: (entrant: boolean) => ({ opacity: 0, x: entrant ? -8 : 8 }),
-};
-
-export const COURBE = { duration: 0.18, ease: [0.23, 1, 0.32, 1] as const };
-
 // Le repli de la barre, exposé pour que le contenu décale sa marge en même
 // temps. ⚠️ `useStickyState` : le choix tient pour la session, sans passer par
 // le consentement de conservation (même règle que MobileNotice).

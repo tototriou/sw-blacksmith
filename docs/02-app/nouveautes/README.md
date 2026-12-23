@@ -6,7 +6,7 @@ version. Rangé sous **Ressources**, après les Mécaniques.
 Fichiers : [ReleasesPage.tsx](src/pages/ReleasesPage.tsx) ·
 [releases.ts](src/data/releases.ts) (le contenu, en français) ·
 [releases.en.ts](src/data/releases.en.ts) (le même, en anglais) ·
-[App.tsx](src/App.tsx) (route et pied de page).
+[routes.ts](src/pages/routes.ts) (route) · [PiedDePage.tsx](src/components/PiedDePage.tsx) (lien).
 
 ## Un journal par langue
 

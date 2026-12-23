@@ -9,7 +9,7 @@ l'app Android** : son bouton est le moyen de la mettre à jour.
 Fichiers : [TelechargerPage.tsx](src/pages/TelechargerPage.tsx) ·
 [bureau.ts](src/lib/bureau.ts) (`TELECHARGEMENTS`, `DEPOT`) ·
 [IconesSystemes.tsx](src/components/IconesSystemes.tsx) (logos) ·
-[App.tsx](src/App.tsx) (route, `RESOURCES`). Application de bureau :
+[routes.ts](src/pages/routes.ts) (route) · [menus.tsx](src/components/menus.tsx) (`RESOURCES`). Application de bureau :
 [bureau/](../bureau/) ; application Android : [mobile/](../mobile/).
 
 ## Contenu (de haut en bas)

@@ -8,7 +8,7 @@
 // de cette zone : on reste sur l'efficience, sa valeur par défaut.
 
 import RunesSection from '../../src/components/account/RunesSection';
-import type { AccountView } from '../../src/App';
+import type { AccountView } from '../../src/pages/routes';
 import type { CraftLine, EffectLine, RuneDetail } from '../../src/types';
 import { egal, faussLocalStorage, ok, titre } from '../outils';
 import { runesUtiliseesVides } from '../../src/lib/importAccount';

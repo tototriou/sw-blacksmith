@@ -59,8 +59,8 @@ un `Segmented` à trois choix.
   ([format.ts](../../../src/i18n/format.ts)), qui reçoivent la langue : « 12 345 » et « 9 août
   2026 » en français, « 12,345 » et « August 9, 2026 » en anglais.
 - **Une constante de navigation** (destinations, vues du compte) porte la CLÉ de son libellé
-  (`texte: 'resume'`), pas le libellé : `VUES_INVENTAIRE`, et dans [App.tsx](../../../src/App.tsx)
-  `NAV`, `RTA_SUBS`, `SIEGE_SUBS`, `ACCOUNT_SUBS`, `OUTILS_SUBS`, `RESOURCES`. Les choix du thème
+  (`texte: 'resume'`), pas le libellé : `VUES_INVENTAIRE`, et dans
+  [menus.tsx](../../../src/components/menus.tsx) `NAV`, `RTA_SUBS`, `SIEGE_SUBS`, `ACCOUNT_SUBS`, `OUTILS_SUBS`, `RESOURCES`. Les choix du thème
   et de la mesure se construisent avec leurs textes (`choixTheme(t)`, `choixMesure(t)`).
 - **Le vocabulaire du jeu** a son propre lexique, `jeu` dans le dictionnaire : voir ci-dessous.
 - **Un long texte suivi s'écrit d'un trait, un par langue** (décision de l'utilisateur) : l'article

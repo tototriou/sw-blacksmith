@@ -141,13 +141,13 @@ Le marqueur du panneau mobile :
   teinte est **constante, active ou non** : elle dit *quelle* section, pas *si*
   on y est. Ce n'est donc pas un second marqueur d'état — l'actif reste le
   contour d'accent (« un seul marqueur », [03-developpeur/interface/](../../../03-developpeur/interface/)). La couleur
-  est posée en `color` inline sur l'icône, à la source dans `App.tsx` : elle
+  est posée en `color` inline sur l'icône, à la source dans `menus.tsx` : elle
   voyage avec l'entrée jusqu'à la barre latérale, aux onglets du bas, au panneau
   mobile, à la barre supérieure et à la recherche de navigation, sans être
   ressaisie nulle part.
 - ⚠️ **Dans la barre latérale BUREAU, l'icône est MONOCHROME** : la couleur
   est réservée aux données du jeu (éléments, raretés, statuts). La barre
-  bureau a ses propres sections (`groupesBureau` dans `App.tsx`), sans
+  bureau a ses propres sections (`groupesBureau` dans `menus.tsx`), sans
   couleur ; les onglets du bas, le panneau mobile, la barre supérieure et la
   recherche portent la teinte de signature. Le menu est neutre : ce qu'il
   montre, ce sont les **groupes** — voir « Un filet entre les groupes » plus
