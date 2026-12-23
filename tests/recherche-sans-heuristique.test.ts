@@ -16,7 +16,7 @@ import { activeSets, runeEfficiency } from '../src/lib/effects';
 import { computeStats } from '../src/lib/stats';
 import { missingSets } from '../src/lib/recoMatch';
 import { BuildRequirement, SearchParams, filtreSurDuCombo, prepareSearch } from '../src/lib/runeBuildOptim';
-import { retentionPleine, sansHeuristiqueDe, searchBuilds } from '../src/lib/rechercheRunes';
+import { construireMoitieTypee, retentionPleine, sansHeuristiqueDe, searchBuilds } from '../src/lib/rechercheRunes';
 import type { Compartiment } from '../src/lib/demiBuildsTypes';
 import { SETS_JOKER, mulberry32, randomPool } from '../scripts/lib/randomPool';
 import { egal, ok, titre } from './outils';
@@ -132,6 +132,40 @@ export function testRechercheSansHeuristiquePreFiltrage() {
   }
 }
 
+/** Les demi-builds que `prepareSearch` annonce, contre ceux qu'une construction sans pré-filtrage ni limite garde vraiment. */
+export function testDemiBuildsSurs() {
+  titre('Optimizer · demi-builds utiles — comptés sans les construire, contre la construction sans limite');
+  let cas = 0, ecarts = 0, compartiments = 0, coupes = 0;
+  const premiers: string[] = [];
+  const SETS: string[][] = [[], ['violent', 'will'], ['swift'], ['rage'], ['blade', 'blade'], ['will', 'will', 'will'], ['despair', 'focus']];
+  for (let s = 0; s < 42; s++) {
+    const rng = mulberry32(7300 + s), requirement: BuildRequirement = { sets: SETS[s % SETS.length], minStats: s % 3 === 0 ? { spd: 130 } : {}, ...(s % 2 ? { sansBroken: true } : {}) };
+    const pool = randomPool(rng, 14);
+    // Un compte sans Intangible une fois sur trois : aucun crédit de joker.
+    const params: SearchParams = { base: BASE, artifacts: [], pool: s % 3 === 2 ? pool.filter((r) => r.set !== 'intangible') : pool, requirement, metric: 'eff', slotFilterCap: 2, maxMs: 60_000 };
+    const etroite = prepareSearch(params), large = prepareSearch({ ...params, slotFilterCap: 1000, bucketCap: Infinity });
+    if (!etroite || !large) continue;
+    cas++;
+    for (const [moitie, slots, maxSets] of [['A', [0, 1, 2], large.maxSetsForA], ['B', [3, 4, 5], large.maxSetsForB]] as const) {
+      const gen = construireMoitieTypee(moitie, slots, large, maxSets, undefined);
+      let pas = gen.next(); while (!pas.done) pas = gen.next();
+      const trier = (l: number[]) => [...l].sort((x, y) => y - x);
+      const construits = trier(pas.value.map((b) => b.combos.length));
+      compartiments += construits.length;
+      if (construits.reduce((t, n) => t + n, 0) < slots.reduce<number>((t, i) => t * large.poolsSurs[i], 1)) coupes++;
+      // Le compte ne dépend pas du pré-filtrage de la recherche qui le fait : c'est Extrême qui le donne à la seconde étape.
+      for (const [nom, p] of [['pré-filtrage étroit', etroite], ['toutes les runes', large]] as const) {
+        if (JSON.stringify(trier(p.demiBuildsSurs[moitie])) === JSON.stringify(construits)) continue;
+        ecarts++;
+        if (premiers.length < 3) premiers.push(`scénario ${s}, moitié ${moitie}, ${nom} : ${trier(p.demiBuildsSurs[moitie]).slice(0, 5)} annoncés, ${construits.slice(0, 5)} construits`);
+      }
+    }
+    egal(large.demiBuildsSurs.tranches, 1 + (Object.keys(requirement.minStats).length > 0 ? 1 : 0) + large.retentionKeys.length, `scénario ${s} : les tranches de rétention d’un compartiment`);
+  }
+  ok(cas > 30 && compartiments > 200 && coupes > 20, `${cas} recherches, ${compartiments} compartiments, ${coupes} moitiés où des demi-builds sont morts d’avance`);
+  egal(ecarts, 0, `mêmes effectifs, compartiment par compartiment${premiers.length ? ` — ${premiers.join(' ; ')}` : ''}`);
+}
+
 export function testRechercheSansHeuristiqueRegle() {
   titre('Optimizer · « sans heuristique » — rétention pleine, et branchement des chemins de production');
   const comp = (n: number) => ({ combos: { length: n } }) as unknown as Compartiment;
@@ -146,15 +180,22 @@ export function testRechercheSansHeuristiqueRegle() {
   ok(!sansHeuristiqueDe({ preFiltrageComplet: true, bucketCap: 10 }, [comp(2)], [comp(10)]), 'une moitié pleine suffit');
 
   // Le Worker de l'écran n'est pas exécuté par Node : sa source dit qu'il
-  // relève l'indicateur sur ses deux moitiés construites et le transmet au
-  // bilan, avec les runes sûres que lit le palier suivant d'« Exhaustif ».
+  // relève l'indicateur sur ses deux moitiés construites et le joint au bilan,
+  // avec ce qui dimensionne la seconde étape d'« Exhaustif ».
   const worker = readFileSync('src/workers/runeBuildOptim.worker.ts', 'utf8');
   for (const [extrait, quoi] of [
     ['const sansHeuristique = sansHeuristiqueDe(prepared, bucketsA, bucketsB);', 'relevé après la construction des deux moitiés'],
-    ['await posterResultat({ ...resultatFinal, sansHeuristique, poolsSurs: prepared.poolsSurs });', 'joint au résultat de l’appariement, avec les runes sûres'],
-    ['...(r.sansHeuristique !== undefined ? { sansHeuristique: r.sansHeuristique } : {})', 'transmis au bilan (classeur et écran)'],
-    ['...(r.poolsSurs !== undefined ? { poolsSurs: r.poolsSurs } : {})', 'les runes sûres transmises au bilan'],
+    ['return { ...resultatFinal, sansHeuristique, poolsSurs: prepared.poolsSurs, demiBuildsSurs: prepared.demiBuildsSurs };', 'joint au résultat de l’appariement, avec les runes et les demi-builds sûrs'],
+    ['const { candidates, ...bilan } = await chercher(', 'le bilan entier, sans les builds'],
+    ["postMessage({ type: 'sceller', idRecherche: classement.idRecherche, nombre: envoyes, derniereSequence: sequence - 1, bilan })", 'transmis au classeur, scellé une seule fois, à la fin'],
+    ['const flux = new EmetteurCandidats(posterBloc, envoyes);', 'chaque étape continue le flux de la précédente'],
+    ["postMessage({ type: 'palier', idRecherche: classement.idRecherche })", 'le classeur sait qu’une autre étape commence, et écarte ce qu’il tient déjà'],
+    ['if (seuil) suivant.relever(seuil.valeur);', 'le seuil de la sélection passe d’une étape à la suivante'],
+    ["arreter: () => arreterRecherche('memoire')", 'l’arrêt du classeur sur sa mémoire est nommé'],
+    ['const exhaustif = e.data.exhaustif && params.auDelaDuPlafond === true;', 'jamais d’étapes sans la sélection qui écarte les doublons'],
+    ['if (palier.rang === 0) throw erreur;', 'une panne de la seconde étape garde ce qui est trouvé'],
   ] as const) ok(worker.includes(extrait), `Worker de recherche : ${quoi}`);
+  egal(worker.split("type: 'sceller'").length - 1, 1, 'Worker de recherche : un seul scellement du classeur');
   // Au-delà du plafond, le parcours se range par tranches de note (tranchesDeNote.ts), plus petites que les compartiments
   // dont elles viennent : l'indicateur se relève avant elles, le relevé des lignes après, sur ce qui est parcouru.
   const rangs = [

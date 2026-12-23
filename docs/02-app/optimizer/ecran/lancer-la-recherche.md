@@ -130,10 +130,10 @@ et la progression.
     préparation, une ligne par moitié (« Préparation — moitié A : x / y
     runes »), avec sa barre au téléphone, sans barre au bureau. En
     profondeur « Exhaustif » (application de bureau), une ligne de plus,
-    au-dessus, nomme le palier en cours (et, après Extrême, dit que ses
-    résultats restent affichés en attendant), puis, à la fin, le palier atteint et
-    la raison, et invite à resserrer les critères quand le plafond de builds
-    ou la mémoire l'a coupée
+    au-dessus, nomme l'étape en cours (Extrême, puis toutes les runes et la
+    taille des compartiments), puis dit, à la fin, si la recherche est
+    complète, ou l'étape et la raison de l'arrêt, et invite à resserrer les
+    critères quand la mémoire l'a coupée
     ([feat-profondeur-exhaustive.md](../feat-profondeur-exhaustive.md)). Quand la
     recherche est finie mais que ses builds se classent encore (quelques
     secondes au-delà du million, phase `classement` de `useBuildOptimSearch`),

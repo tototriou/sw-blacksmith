@@ -72,9 +72,9 @@ export const RELEASES: Release[] = [
   {
     version: null,
     date: '2026-12-21',
-    title: 'La profondeur « Exhaustif » montre ses résultats en cours de route',
+    title: 'La profondeur « Exhaustif » se comporte comme une recherche normale',
     changes: [
-      { kind: 'fix', scope: 'Optimizer', text: 'En profondeur « Exhaustif », les résultats d’Extrême s’affichent et restent utilisables pendant la recherche plus large, qui part aussitôt sans paliers intermédiaires.' },
+      { kind: 'fix', scope: 'Optimizer', text: 'La profondeur « Exhaustif » montre les builds d’Extrême, puis ajoute au même classement ceux d’une recherche plus large, sans jamais les perdre.' },
       { kind: 'feat', scope: 'Optimizer', text: 'Nouvelle option « Plafonner l’efficience » : Taux Crit et RES au-delà de 100 %, Précision au-delà de 85 %, lead et auras compris, ne comptent plus.' },
       { kind: 'fix', scope: 'Optimizer', text: 'Les sets Tolérance et Précision apportent 10 % par set, comme en jeu, et non plus 8 %.' },
       { kind: 'feat', scope: 'Siège', text: 'Les sorts et les cibles choisis dans « Voir le speed tune » restent à l’équipe, même après un réimport, et « Vérifier mes speed » en tient compte.' },

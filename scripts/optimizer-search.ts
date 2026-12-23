@@ -78,7 +78,10 @@ import { colonneDuLancement, noteDuLancement } from '../src/lib/classementCompac
 import { noteHorsRechercheDe } from '../src/lib/contexteResultat';
 import { autoExcludedRuneIds, resolveExcludedRuneIds } from '../src/lib/optimizerExclusion';
 import { fr } from '../src/i18n/fr';
-import { PREMIER_PALIER, espaceDesMoities, etatExhaustif, filetDuPalier, parametresDuPalier, plafondDuPalier, suiteExhaustive, type Palier } from '../src/lib/profondeurExhaustive';
+import { deroulerPaliers, type Palier } from '../src/lib/profondeurExhaustive';
+import { SelectionDesMeilleurs } from '../src/lib/selectionMeilleurs';
+import { nombreDeTravailleurs } from '../src/workers/parallelPairing';
+import { availableParallelism, totalmem } from 'os';
 
 const [exportPath, recipePath] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const rtaMode = process.argv.includes('--rta');
@@ -455,43 +458,34 @@ const noter = noteDuLancement(contexteDeNote), colonne = colonneDuLancement(cont
 // Ce que la note lit hors de la recherche part avec elle, comme à l'écran (`lancer`, useBuildOptimSearch.ts).
 const paramsRecherche = { ...paramsAuDela, noteHorsRecherche: noteHorsRechercheDe(contexteDeNote) };
 
-// Profondeur « Exhaustif » : les paliers de l'écran, par la même règle d'arrêt
-// (`suiteExhaustive`). Le dernier palier complet est gardé pendant le suivant, qui
-// reçoit le reste du plafond de builds (`plafondDuPalier`), et fait le
-// résultat si celui-ci est coupé. Pas de mémoire ni d'« Arrêter » au CLI.
+// Profondeur « Exhaustif » : les étapes de l'écran, par la même règle
+// (`deroulerPaliers`), versées dans une seule sélection, comme le classeur.
+// Pas d'arrêt sur la mémoire ni d'« Arrêter » au CLI.
 async function rechercheExhaustive(): Promise<Awaited<ReturnType<typeof runSearchToCompletion>>> {
-  const debut = performance.now(), filetMs = paramsRecherche.maxMs ?? Infinity;
-  const nom = (p: Palier) => (p.tout ? `toutes les runes (${p.cap} par emplacement, compartiments sans limite)` : `${p.cap} runes par emplacement`);
-  let garde: { palier: Palier; resultat: Awaited<ReturnType<typeof runSearchToCompletion>> } | null = null;
-  for (let palier = PREMIER_PALIER; ; ) {
-    const debutPalier = performance.now();
-    const r = await runSearchToCompletion({ ...paramsRecherche, ...parametresDuPalier(palier), maxMs: filetDuPalier(debutPalier - debut, filetMs),
-      ...(garde ? { maxCollected: plafondDuPalier(paramsRecherche.maxCollected ?? MAX_COLLECTED, garde.resultat.candidates.length) } : {}) }, { noter, colonne, noteDeLObjectif: true });
-    const maintenant = performance.now();
-    console.log(`Palier ${nom(palier)} : ${r.candidates.length} build(s), tronqué : ${r.truncated}, ` +
-      `sans heuristique : ${r.sansHeuristique === true}, ${((maintenant - debutPalier) / 1000).toFixed(1)} s` +
-      (r.poolsSurs ? ` — runes sûres ${r.poolsSurs.join('/')}, ${espaceDesMoities(r.poolsSurs)} demi-builds possibles` : ''));
-    const suite = suiteExhaustive({ palier, tronque: r.truncated, arrete: false, memoire: false,
-      depasse: r.trouves !== undefined && r.trouves > r.candidates.length, sansHeuristique: r.sansHeuristique === true,
-      poolsSurs: r.poolsSurs ?? null, ecouleMs: maintenant - debut, filetMs });
-    const resserrer = () => {
-      if (etatExhaustif(palier, 'fin' in suite ? suite.fin : null).resserrer) console.log('Resserrer les critères pour que la recherche puisse être exhaustive.');
-    };
-    if ('garde' in suite && garde) {
-      console.log(`Recherche exhaustive : ${suite.fin} au palier ${nom(palier)} ; résultats du palier ${nom(garde.palier)}, le dernier complet, gardé.`);
-      resserrer();
-      return garde.resultat;
-    }
-    if ('fin' in suite) {
-      console.log(suite.fin === 'exhaustif'
-        ? `Recherche exhaustive : complète au palier ${nom(palier)}, sans aucune élimination heuristique.`
-        : `Recherche exhaustive : arrêtée au palier ${nom(palier)} (${suite.fin}).`);
-      resserrer();
+  const selection = new SelectionDesMeilleurs(paramsRecherche.maxCollected ?? MAX_COLLECTED, noter, undefined, colonne);
+  const nom = (p: Palier) => p.rang === 0 ? 'Extrême' : `toutes les runes, ${p.places === Infinity ? 'compartiments sans limite' : `compartiments de ${p.places} places`}`;
+  const durees = { prepMs: 0, buildWallMs: 0, pairingMs: 0, totalMs: 0 };
+  const { bilan, etat } = await deroulerPaliers({
+    filetMs: paramsRecherche.maxMs ?? Infinity, sansBroken: paramsRecherche.requirement.sansBroken === true,
+    machine: { memoireTotale: totalmem(), travailleurs: nombreDeTravailleurs(availableParallelism(), null) },
+    maintenant: () => performance.now(), arret: () => null,
+    surPalier: (palier) => { if (palier.rang > 0) selection.nouvelleRecherche(); },
+    lancer: async (palier, p) => {
+      const gardes = selection.longueur;
+      const { candidates: _candidates, ...r } = await runSearchToCompletion({ ...paramsRecherche, ...p }, { noter, colonne, noteDeLObjectif: true, etape: selection });
+      for (const k of ['prepMs', 'buildWallMs', 'pairingMs', 'totalMs'] as const) durees[k] += r[k];
+      const demiBuilds = r.demiBuildsSurs ? [...r.demiBuildsSurs.A, ...r.demiBuildsSurs.B].reduce((s, x) => s + x, 0) : 0;
+      console.log(`Étape ${palier.rang + 1} (${nom(palier)}) : ${r.trouves ?? 0} build(s) trouvé(s), ${selection.longueur} au classement (${gardes} avant elle), ` +
+        `tronquée : ${r.truncated}, sans heuristique : ${r.sansHeuristique === true}, ${(r.totalMs / 1000).toFixed(1)} s` +
+        (r.poolsSurs ? ` — runes sûres ${r.poolsSurs.join('/')}, ${demiBuilds} demi-builds utiles` : ''));
       return r;
-    }
-    garde = { palier, resultat: r };
-    palier = suite.suivant;
-  }
+    },
+  });
+  console.log(etat.fin === 'exhaustif' ? 'Recherche exhaustive : complète, sans aucune élimination heuristique.'
+    : etat.fin === 'dernier' ? `Recherche exhaustive : terminée, mais des ${nom(etat.palier).split(', ')[1] ?? 'compartiments'} ont débordé.`
+    : `Recherche exhaustive : arrêtée à l'étape ${etat.palier.rang + 1} (${etat.fin}).`);
+  const recus = selection.trouves, trouves = recus - selection.doublons;
+  return { ...bilan, ...durees, trouves, candidates: selection.sceller(recus) };
 }
 let result: Awaited<ReturnType<typeof runSearchToCompletion>>;
 try {

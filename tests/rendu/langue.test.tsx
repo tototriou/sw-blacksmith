@@ -41,7 +41,7 @@ import MobileNotice from '../../src/components/MobileNotice';
 import { loadMonsterSkills } from '../../scripts/lib/skillsData';
 import { validateRecosImport } from '../../src/lib/recoShare';
 import ProgressionRecherche from '../../src/components/outils/optimizer/ProgressionRecherche';
-import { PREMIER_PALIER, etatExhaustif } from '../../src/lib/profondeurExhaustive';
+import { PREMIER_PALIER, etatExhaustif, type EtatExhaustif } from '../../src/lib/profondeurExhaustive';
 import PaginationResultats from '../../src/components/outils/optimizer/PaginationResultats';
 import { auTelephone, boutons, rendre, texteVisible, valeurs } from './outils-rendu';
 
@@ -257,16 +257,14 @@ export function testRenduLangueOptimizerResultats() {
   const refus = enAnglais(() => texteVisible(rendre(
     <ProgressionRecherche status="refused" progress={null} refusal={{ motif: 'relique-pool-vide', vide: 'seuil' }} compteAffiche={{ compte: 0 }} />)));
   ok(refus.includes('No eligible relic: lower the minimum level.'), 'refus : la raison en anglais');
-  const exhaustif = enAnglais(() => texteVisible(rendre(
-    <ProgressionRecherche status="done" progress={null} refusal={null} compteAffiche={{ compte: 0 }} exhaustif={etatExhaustif(PREMIER_PALIER, 'plafond', { palier: { rang: 1, cap: 600, tout: false }, raison: 'plafond' })} />)));
-  ok(exhaustif.includes('Exhaustive search: build cap reached at the 600 runes per slot step; results of the Extreme step, the last complete one.')
-    && exhaustif.includes('Tighten the criteria so the search can be exhaustive.'),
-  'profondeur Exhaustif : le palier coupé, la raison, le palier gardé et l’invitation à resserrer, en anglais');
-  const enAttente = enAnglais(() => texteVisible(rendre(
-    <ProgressionRecherche status="running" progress={null} refusal={null} compteAffiche={{ compte: 0 }}
-      exhaustif={etatExhaustif({ rang: 1, cap: 38_400, tout: false }, null, null, PREMIER_PALIER)} />)));
-  ok(enAttente.includes('Exhaustive search: 38,400 runes per slot step; results of the Extreme step shown meanwhile.'),
-    `profondeur Exhaustif : le palier en cours et le palier gardé à l’écran, en anglais (${enAttente})`);
+  const exhaustif = (status: 'running' | 'done', etat: EtatExhaustif) => enAnglais(() => texteVisible(rendre(
+    <ProgressionRecherche status={status} progress={null} refusal={null} compteAffiche={{ compte: 0 }} exhaustif={etat} />)));
+  const coupee = exhaustif('done', etatExhaustif({ rang: 1, cap: 860, places: Infinity }, 'memoire'));
+  ok(coupee.includes('Exhaustive search stopped at step 2 of 2: device memory reached. The builds found so far stay in the ranking.')
+    && coupee.includes('Tighten the criteria so it can run to the end.'), `profondeur Exhaustif coupée : l’étape, la raison et l’invitation à resserrer, en anglais (${coupee})`);
+  const enCours = exhaustif('running', etatExhaustif({ rang: 1, cap: 860, places: 1_440_000 }));
+  ok(enCours.includes('Exhaustive search, step 2 of 2: all runes, compartments of 1,440,000 places. New builds join the ranking.'), `profondeur Exhaustif en cours, en anglais (${enCours})`);
+  ok(exhaustif('done', etatExhaustif(PREMIER_PALIER, 'exhaustif')).includes('Exhaustive search finished and complete: no possibility was ruled out.'), 'profondeur Exhaustif complète, en anglais');
   const pages = enAnglais(() => rendre(
     <PaginationResultats setResultsPage={() => {}} resultsPage={1} pageDraft={null} setPageDraft={() => {}} totalResultsPages={3} />));
   ok(boutons(pages).some((b) => b.texte === 'Next page' || b.ariaLabel === 'Next page'), 'pagination : « Next page »');

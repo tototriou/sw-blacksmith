@@ -248,8 +248,8 @@ en garder le résultat passe par un canal différent, coopératif :
     soit `round(BUCKET_CAP × slotFilterCap / 40)` avec `BUCKET_CAP` = 3000 :
     il suit la largeur du pré-filtrage, qui multiplie les combinaisons en
     concurrence. `SearchParams.bucketCap` le remplace pour la mesure, et
-    depuis l'écran au seul palier « toutes les runes » de la profondeur
-    « Exhaustif », où il est infini.
+    depuis l'écran à la seule seconde étape de la profondeur « Exhaustif »,
+    qui l'agrandit selon la mémoire de la machine, jusqu'à l'infini.
   - Les tas sont binaires (`heapPush`) : une insertion ou une éviction
     coûte O(log cap), et une combinaison moins bonne que la pire déjà gardée
     s'écarte en un test. Les tranches sont fusionnées sans doublon et triées
@@ -299,9 +299,18 @@ en garder le résultat passe par un canal différent, coopératif :
   d'un compartiment plein sont plus petites que lui. Vérifié contre une référence
   exhaustive à rétention étroite (`tests/recherche-sans-heuristique.test.ts`).
   Les runes sûres de chaque emplacement (`PreparedSearch.poolsSurs`) voyagent
-  avec l'indicateur (`SearchResult.poolsSurs`) : « Exhaustif » en déduit si
-  un palier à rétention sans limite (`bucketCap` infini, sans préréglage
-  emboîté, `prepareSearch`) tient en mémoire.
+  avec l'indicateur (`SearchResult.poolsSurs`), et avec le nombre de
+  demi-builds utiles de chaque compartiment (`SearchResult.demiBuildsSurs`,
+  `compterLesDemiBuilds`) : le compte qu'une construction sans limite
+  garderait, obtenu sans construire, en combinant les runes de même set et en
+  appliquant les coupes de sets de la construction (pièces demandées, crédit
+  de joker, broken sets interdits). Il ne dépend pas du pré-filtrage de la
+  recherche qui le fait. « Exhaustif » en déduit la taille des compartiments
+  de sa seconde étape
+  ([feat-profondeur-exhaustive.md § Taille des compartiments](../../../02-app/optimizer/feat-profondeur-exhaustive.md#taille-des-compartiments)).
+  À rétention sans limite, aucun préréglage emboîté n'est construit
+  (`prepareSearch`). Vérifié contre la construction, compartiment par
+  compartiment (`testDemiBuildsSurs`).
 
 ### Préréglages emboîtés
 
@@ -326,8 +335,9 @@ en garder le résultat passe par un canal différent, coopératif :
   `bucketCap` n'est agrandi.
 - **La profondeur « Exhaustif »** (application de bureau, CLI) n'est pas un
   préréglage du moteur : elle enchaîne deux recherches entières, Extrême puis
-  un pré-filtrage bien plus large, et s'appuie sur cet emboîtement pour
-  garder Extrême, complet, si la seconde est coupée ([feat-profondeur-exhaustive.md](../../../02-app/optimizer/feat-profondeur-exhaustive.md)).
+  toutes les runes et des compartiments agrandis, dans un seul classement.
+  Grâce à cet emboîtement, la seconde contient les builds de la première : le
+  résultat est celui de la seconde seule ([feat-profondeur-exhaustive.md](../../../02-app/optimizer/feat-profondeur-exhaustive.md)).
 - **Les préréglages plus étroits** sont ceux de `SLOT_FILTER_PRESETS` dont le
   `slotFilterCap` est strictement inférieur à celui de la recherche : aucun
   pour Bas (ou un `slotFilterCap` omis, 40), Bas pour Moyen, Moyen et Bas

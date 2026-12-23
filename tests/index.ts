@@ -123,7 +123,7 @@ import { testCliClassementParMode, testCliClassementDifferentiel } from './cli-c
 import { testClassementCessionOrdre, testClassementCessionSansAffamement, testClassementCessionCanal } from './classement-cession.test';
 import { testPlafondCompactMillion, testRelancesCompactLiberation, testCacheRelanceBorne, testArretMemoireClassement,
   testArretMemoireBranchement, testArretMemoireCredits, testArretMemoireCollecte } from './plafond-million.test';
-import { testSelectionMeilleursDifferentiel, testSelectionMeilleursClasseur, testSelectionMeilleursCli } from './selection-meilleurs.test';
+import { testClassementProlonge, testSelectionMeilleursDifferentiel, testSelectionMeilleursClasseur, testSelectionMeilleursCli, testSelectionMeilleursProlongee } from './selection-meilleurs.test';
 import { testTeteAuScelle, testTeteDeLaSelection } from './tete-au-scelle.test';
 import { testSeuilDeNoteNoyau, testSeuilDeNotePvEffectifs, testSeuilDeNoteRecherche, testSeuilDeNoteFils } from './seuil-de-note.test';
 import { testTableDeMajorants, testSeuilDeNoteDegatsReels, testSeuilDeNoteDegatsReelsRecherche, testSeuilDeNoteDegatsReelsFils } from './seuil-de-note-degats-reels.test';
@@ -275,8 +275,8 @@ import { testFluxCandidatsCompactOrdre, testFluxCandidatsCoupe, testFluxCandidat
   testFluxCandidatsRefusRecevoir, testFluxCandidatsRefusSceller, testFluxCandidatsRefusResultat, testFluxCandidatsLanceurCommun } from './flux-candidats.test';
 import { testClassementCreditsRelance, testClassementCadenceDifferee, testClassementVueSansAutreMessage, testClassementSelectionVraiWorker, testClassementInstantaneBorne, testClassementMortInactive } from './classement-publication.test';
 import { testClassementAuFilDifferentiel, testClassementAuFilTravail } from './classement-au-fil.test';
-import { testProfondeurExhaustiveHook, testProfondeurExhaustiveRecette, testProfondeurExhaustiveRegle } from './profondeur-exhaustive.test';
-import { testRechercheSansHeuristiquePreFiltrage, testRechercheSansHeuristiqueRegle, testRechercheSansHeuristiqueRetention } from './recherche-sans-heuristique.test';
+import { testProfondeurExhaustiveDeroulement, testProfondeurExhaustiveHook, testProfondeurExhaustiveRecette, testProfondeurExhaustiveRegle } from './profondeur-exhaustive.test';
+import { testDemiBuildsSurs, testRechercheSansHeuristiquePreFiltrage, testRechercheSansHeuristiqueRegle, testRechercheSansHeuristiqueRetention } from './recherche-sans-heuristique.test';
 import { testArbreDUnCoup, testDepartageParPlage, testMagasinDepuisBlocs, testMagasinGroupesEtRangs, testScelleLineaire, testTriDesNotesParBase } from './classement-scelle.test';
 import { testClassementNotesDeBaseGardees, testClassementNotesAuRepos } from './classement-notes-de-base.test';
 import { testClassementTempsMortApresLaFile } from './classement-temps-mort.test';
@@ -1278,8 +1278,10 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testClassementAuFilTravail', testClassementAuFilTravail],
   ['testProfondeurExhaustiveRegle', testProfondeurExhaustiveRegle],
   ['testProfondeurExhaustiveRecette', testProfondeurExhaustiveRecette],
-  ['testProfondeurExhaustiveHook', async () => { await testProfondeurExhaustiveHook(); }],
+  ['testProfondeurExhaustiveDeroulement', async () => { await testProfondeurExhaustiveDeroulement(); }],
+  ['testProfondeurExhaustiveHook', testProfondeurExhaustiveHook],
   ['testRechercheSansHeuristiqueRegle', testRechercheSansHeuristiqueRegle],
+  ['testDemiBuildsSurs', testDemiBuildsSurs],
   ['testRechercheSansHeuristiqueRetention', testRechercheSansHeuristiqueRetention],
   ['testRechercheSansHeuristiquePreFiltrage', testRechercheSansHeuristiquePreFiltrage],
   ['testMagasinDepuisBlocs', testMagasinDepuisBlocs],
@@ -1318,6 +1320,8 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testArretMemoireCollecte', testArretMemoireCollecte],
   ['testSelectionMeilleursDifferentiel', testSelectionMeilleursDifferentiel],
   ['testSelectionMeilleursClasseur', testSelectionMeilleursClasseur],
+  ['testSelectionMeilleursProlongee', testSelectionMeilleursProlongee],
+  ['testClassementProlonge', testClassementProlonge],
   ['testSelectionMeilleursCli', testSelectionMeilleursCli],
   ['testTeteDeLaSelection', testTeteDeLaSelection],
   ['testTeteAuScelle', testTeteAuScelle],

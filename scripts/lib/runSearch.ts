@@ -42,9 +42,13 @@ export interface TimedSearchResult extends SearchResult {
  * dépasser (seuilDeNote.ts) : mêmes builds gardés, et `trouves` ne compte
  * plus que ce qui n'a pas été sauté. ⚠️ Jamais avec une autre note : la borne
  * de l'appariement est celle de l'objectif.
+ *
+ * `etape` : une étape d'« Exhaustif », versée dans la sélection qu'elle
+ * partage avec les autres (`apparierNode`) ; `candidates` reste vide et
+ * `trouves` compte cette étape seule, doublons des précédentes compris.
  */
 export async function runSearchToCompletion(params: SearchParams,
-  options: { noter?: NoterSelection; colonne?: ColonneDeNote | null; noteDeLObjectif?: boolean } = {}): Promise<TimedSearchResult> {
+  options: { noter?: NoterSelection; colonne?: ColonneDeNote | null; noteDeLObjectif?: boolean; etape?: SelectionDesMeilleurs } = {}): Promise<TimedSearchResult> {
   if (params.auDelaDuPlafond && !options.noter) throw new Error('Au-delà du plafond, le CLI doit savoir noter les builds pour garder les meilleurs');
   const [bundleMoities, cheminBundle] = await Promise.all([ensureBuildHalfBundle(), assurerBundleAppariementRapide()]);
   const t0 = performance.now();
@@ -67,19 +71,24 @@ export async function runSearchToCompletion(params: SearchParams,
   ({ bucketsA, bucketsB } = compartimentsDuParcours(prepared, params, bucketsA, bucketsB));
   const espace = analyserEspace(prepared, bucketsA, bucketsB);
   const totalPaires = espace.releve.total;
-  const selection = params.auDelaDuPlafond
-    ? new SelectionDesMeilleurs(params.maxCollected ?? MAX_COLLECTED, options.noter!, undefined, options.colonne ?? null) : undefined;
+  const selection = options.etape ?? (params.auDelaDuPlafond
+    ? new SelectionDesMeilleurs(params.maxCollected ?? MAX_COLLECTED, options.noter!, undefined, options.colonne ?? null) : undefined);
+  const dejaRecus = selection?.trouves ?? 0;
+  // Le seuil d'une étape part de celui que les précédentes ont atteint.
+  const seuil = selection && options.noteDeLObjectif ? new SeuilDeNote() : undefined;
+  if (selection) seuil?.relever(selection.seuilDEntree);
   const { resultat: result } = await apparierNode({ params, prepared, bucketsA, bucketsB, totalPaires, espace,
     regime: regimeAppariement(totalPaires, espace.motifContrat),
     travailleurs: nombreDeTravailleurs(availableParallelism(), null), startedAt: prepared.startedAt, cheminBundle, selection,
-    ...(selection && options.noteDeLObjectif ? { seuil: new SeuilDeNote() } : {}) });
+    ...(options.etape ? { etape: true } : {}), ...(seuil ? { seuil } : {}) });
   const tEnd = performance.now();
 
   return {
     ...result,
     sansHeuristique,
     poolsSurs: prepared.poolsSurs,
-    ...(selection ? { trouves: selection.trouves } : {}),
+    demiBuildsSurs: prepared.demiBuildsSurs,
+    ...(selection ? { trouves: selection.trouves - dejaRecus } : {}),
     prepMs: tPrepared - t0,
     buildWallMs: tBuild - tPrepared,
     pairingMs: tEnd - tBuild,

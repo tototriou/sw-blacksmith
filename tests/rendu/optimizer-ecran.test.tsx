@@ -150,7 +150,7 @@ export function testRenduOptimizerProfondeurExhaustive() {
     const app = auTelephone(() => rendreOptimizer({ ...AVEC_MONSTRE, slotFilterPreset: 'exhaustif' }, true));
     egal(paliers(app), [['Bas', false], ['Moyen', false], ['Haut', false], ['Extrême', false], ['Exhaustif', true]],
       'application de bureau, format téléphone : « Exhaustif » après Extrême, choisi');
-    ok(!!boutons(app).find((b) => b.texte === 'Exhaustif')?.title && texteVisible(app).includes('resserre alors les critères'),
+    ok(!!boutons(app).find((b) => b.texte === 'Exhaustif')?.title && texteVisible(app).includes('Les nouveaux builds rejoignent le même classement'),
       '« Exhaustif » expliqué, son avertissement sous les crans');
     egal(paliers(contenu(true)), [['Bas', false], ['Moyen', false], ['Haut', false], ['Extrême', false], ['Exhaustif', true]],
       'application de bureau, format bureau : « Exhaustif » après Extrême, choisi');
@@ -162,29 +162,23 @@ export function testRenduOptimizerProfondeurExhaustive() {
 
   const ligne = (status: BuildOptimStatus, exhaustif: EtatExhaustif | null) =>
     texteVisible(rendre(<ProgressionRecherche status={status} progress={null} refusal={null} compteAffiche={{ compte: 0 }} exhaustif={exhaustif} />));
-  const RESSERRER = 'Resserre les critères pour que la recherche puisse être exhaustive.';
-  const PMAX: Palier = { rang: 1, cap: 38_400, tout: false };
-  ok(ligne('running', etatExhaustif(PREMIER_PALIER)).includes('Recherche exhaustive : palier Extrême'), 'en cours, premier palier : nommé par son préréglage');
-  const enAttente = ligne('running', etatExhaustif(PMAX, null, null, PREMIER_PALIER));
-  ok(enAttente.includes('Recherche exhaustive : palier 38 400 runes par emplacement ; résultats du palier Extrême affichés en attendant.'),
-    `en cours, au-delà : nommé par son pré-filtrage, et le palier gardé dont les résultats sont à l’écran (${enAttente})`);
-  ok(ligne('running', etatExhaustif(PMAX)).includes('Recherche exhaustive : palier 38 400 runes par emplacement'), 'en cours, sans palier gardé : le palier seul');
-  ok(ligne('done', etatExhaustif({ rang: 1, cap: 400, tout: true }, 'exhaustif'))
-    .includes('Recherche exhaustive : complète au palier toutes les runes, compartiments sans limite, sans aucune élimination heuristique.'),
-  '« toutes les runes » : nommé par ce qu’il fait');
-  const sature = ligne('done', etatExhaustif(PREMIER_PALIER, 'plafond'));
-  ok(sature.includes('Recherche exhaustive : arrêtée au palier Extrême, plafond de builds atteint.') && sature.includes(RESSERRER),
-    'Extrême saturé : arrêt nommé, et l’invitation à resserrer les critères');
-  const coupe = ligne('done', etatExhaustif(PREMIER_PALIER, 'plafond', { palier: PMAX, raison: 'plafond' }));
-  ok(coupe.includes('Recherche exhaustive : plafond de builds atteint au palier 38 400 runes par emplacement ; résultats du palier Extrême, le dernier complet.')
-    && coupe.includes(RESSERRER), 'palier coupé : son nom, la raison, le palier gardé qui fait le résultat, et resserrer');
-  ok(ligne('done', etatExhaustif(PMAX, 'exhaustif')).includes('Recherche exhaustive : complète au palier 38 400 runes par emplacement, sans aucune élimination heuristique.'),
-    'palier sans heuristique : la recherche est exhaustive');
-  const arret = ligne('done', etatExhaustif(PREMIER_PALIER, 'arret', { palier: PMAX, raison: 'arret' }));
-  ok(arret.includes('recherche arrêtée au palier 38 400 runes par emplacement ; résultats du palier Extrême') && !arret.includes(RESSERRER),
-    '« Arrêter » pendant un palier : même phrase, raison nommée, sans invitation à resserrer');
-  ok(ligne('done', etatExhaustif(PMAX, 'dernier')).includes('arrêtée au palier 38 400 runes par emplacement, dernier palier atteint.'), 'dernier palier complet : son nom');
-  ok(!ligne('done', null).includes('Recherche exhaustive') && !ligne('running', etatExhaustif(PMAX, 'plafond')).includes('Recherche exhaustive'),
+  const RESSERRER = 'Resserre les critères pour qu’elle puisse aller au bout.';
+  const LARGE: Palier = { rang: 1, cap: 860, places: Infinity }, LIMITEE: Palier = { ...LARGE, places: 1_440_000 };
+  ok(ligne('running', etatExhaustif(PREMIER_PALIER)).includes('Recherche exhaustive, étape 1 sur 2 : profondeur Extrême.'), 'en cours, première étape');
+  ok(ligne('running', etatExhaustif(LARGE)).includes('étape 2 sur 2 : toutes les runes, compartiments sans limite. Les nouveaux builds rejoignent le classement.'),
+    'en cours, seconde étape : ce qu’elle prend, et où vont ses builds');
+  const limitee = ligne('running', etatExhaustif(LIMITEE));
+  ok(limitee.includes('toutes les runes, compartiments de 1 440 000 places.') && !/par emplacement/.test(limitee), `seconde étape limitée par la mémoire : la taille des compartiments, jamais un nombre de runes par emplacement (${limitee})`);
+  ok(ligne('done', etatExhaustif(LARGE, 'exhaustif')).includes('Recherche exhaustive terminée et complète : aucune possibilité n’a été écartée.'), 'finie sans rien écarter');
+  const debordee = ligne('done', etatExhaustif(LIMITEE, 'dernier'));
+  ok(debordee.includes('Recherche exhaustive terminée : toutes les runes ont été prises, mais des compartiments de 1 440 000 places ont débordé') && !debordee.includes('arrêtée'),
+    `allée au bout, des compartiments ont débordé : « terminée », jamais « arrêtée » (${debordee})`);
+  for (const [fin, raison] of [['memoire', 'mémoire de l’appareil atteinte'], ['temps', 'limite de 10 minutes atteinte'], ['arret', 'arrêt demandé'], ['erreur', 'une erreur est survenue']] as const) {
+    const coupee = ligne('done', etatExhaustif(LARGE, fin));
+    ok(coupee.includes(`Recherche exhaustive arrêtée à l’étape 2 sur 2 : ${raison}. Les builds trouvés jusque-là restent dans le classement.`) && coupee.includes(RESSERRER) === (fin === 'memoire'),
+      `coupée (${fin}) : l’étape, la raison, ce qui reste ; resserrer sur la mémoire seulement`);
+  }
+  ok(!ligne('done', null).includes('Recherche exhaustive') && !ligne('running', etatExhaustif(LARGE, 'arret')).includes('Recherche exhaustive'),
     'sans Exhaustif, ou un état fini pendant une recherche : aucune ligne');
 }
 

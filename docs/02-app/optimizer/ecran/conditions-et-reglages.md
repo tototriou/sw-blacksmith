@@ -171,11 +171,10 @@ Ce document décrit les conditions, l'inventaire et les réglages avancés.
    ne garde que les meilleurs selon l'objectif), elle peut rendre d'autres
    builds. **« Exhaustif »**, cinquième cran après Extrême,
    **dans l'application de bureau seulement** (`profondeursOffertes`, aux deux
-   formats de sa fenêtre), part d'Extrême, dont les résultats restent à
-   l'écran, puis lance directement le palier le plus large, qui vise une
-   recherche sans élimination heuristique ; coupé, il cède la place à
-   Extrême, Extrême coupé garde ses builds, et un palier qui dépasse le
-   plafond de builds clôt la série avec ses meilleurs ;
+   formats de sa fenêtre), montre les builds d'Extrême, puis cherche avec
+   toutes les runes et des compartiments aussi grands que la mémoire de la
+   machine le permet, et ajoute au même classement les builds trouvés en
+   plus ; coupé, il garde tout ce qui est trouvé ;
    sur le site, une valeur « Exhaustif » reçue se montre et cherche en Moyen
    ([feat-profondeur-exhaustive.md](../feat-profondeur-exhaustive.md)).
    ⚠️ **Au doigt, dans le panneau « Options »** (bouton de la barre de nav,

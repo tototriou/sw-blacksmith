@@ -12,6 +12,8 @@ export type MessageRechercheClassement =
   | { type: 'activer'; idRecherche: number }
   // Avant le premier bloc : garder les `plafond` meilleurs au-delà du plafond.
   | { type: 'selection'; idRecherche: number; plafond: number }
+  // Entre deux étapes d'« Exhaustif » : la suite du flux vient d'une recherche plus large, qui retrouve les mêmes builds.
+  | { type: 'palier'; idRecherche: number }
   | { type: 'sceller'; idRecherche: number; nombre: number; derniereSequence: number; bilan: Omit<SearchResult, 'candidates'> };
 // `portResolution` : un seul résolveur ; `portsResolution` : le pool, un canal par
 // Worker, la voie étant l'indice du canal.
@@ -96,6 +98,7 @@ self.onmessage = (e: MessageEvent<MessageVersClassement | Branchement>) => prote
       }
       if (r.type === 'activer') corps.activer(r.idRecherche);
       else if (r.type === 'selection') corps.selectionner(r.idRecherche, r.plafond);
+      else if (r.type === 'palier') corps.palierTermine(r.idRecherche);
       else corps.sceller(r.idRecherche, r.nombre, r.derniereSequence, r.bilan);
       programmer();
     });

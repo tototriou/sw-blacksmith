@@ -245,6 +245,73 @@ export function testSelectionMeilleursDifferentiel() {
   ok(leve(() => s.recevoir([blocs[1]])) && leve(() => s.scellerColonnes(10)), 'rien après le scellé');
 }
 
+/**
+ * Un second flux qui prolonge `premier` : des lignes déjà parues (mêmes six
+ * runes, mêmes stats) mêlées à `neuves` lignes nouvelles, en blocs à la suite.
+ */
+function fluxQuiProlonge(premier: BlocCandidats[], neuves: number, partReprise: number, alea: () => number, tailles: number[]): BlocCandidats[] {
+  const n = premier.reduce((t, b) => t + b.longueur, 0);
+  const lignes = premier.flatMap((b) => Array.from({ length: b.longueur }, (_, i) => [b, i] as const)).filter(() => alea() < partReprise);
+  // Les nouvelles prennent les ordinaux qui suivent ; une sur deux ne diffère d'une ancienne que par sa dernière rune.
+  for (const b of fluxDeLignes(neuves, alea, tailles)) {
+    for (let i = 0; i < b.longueur; i++) {
+      const o = n + b.debut + i;
+      if (n > 0 && alea() < 0.5) { const [s, k] = [premier[0], i % premier[0].longueur]; b.ids.forEach((c, j) => { c[i] = j < 5 ? s.ids[j][k] : 1 + 6 * o + j; }); }
+      else b.ids.forEach((c, j) => { c[i] = 1 + 6 * o + j; });
+      lignes.push([b, i]);
+    }
+  }
+  for (let i = lignes.length - 1; i > 0; i--) { const j = Math.floor(alea() * (i + 1)); [lignes[i], lignes[j]] = [lignes[j], lignes[i]]; }
+  const sortie: BlocCandidats[] = [];
+  for (let fait = 0; fait < lignes.length;) {
+    const lot = lignes.slice(fait, fait + tailles[Math.floor(alea() * tailles.length)]);
+    const colonne = (lire: (b: BlocCandidats) => Float64Array) => Float64Array.from(lot, ([b, i]) => lire(b)[i]);
+    sortie.push({ schema: 1, debut: n + fait, longueur: lot.length, gabarits: GABARITS,
+      ids: Array.from({ length: 6 }, (_, j) => colonne((b) => b.ids[j])), totaux: Array.from({ length: 8 }, (_, j) => colonne((b) => b.totaux[j])), efficience: colonne((b) => b.efficience) });
+    fait += lot.length;
+  }
+  return sortie;
+}
+/** Les lignes des flux, chacune à sa première apparition : ce qu'une seule recherche aurait envoyé. */
+const sansRepetition = (blocs: readonly BlocCandidats[]): BuildCandidate[] =>
+  [...new Map(blocs.flatMap((b) => Array.from({ length: b.longueur }, (_, i) => candidatDuBloc(b, i))).map((c) => [cle(c), c])).values()];
+const enBlocs = (candidats: readonly BuildCandidate[]): BlocCandidats[] => {
+  const colonnes = creerColonnesCandidats(); candidats.forEach((c) => ajouterObjetCandidat(colonnes, c));
+  return extraireBlocs(colonnes);
+};
+
+export function testSelectionMeilleursProlongee() {
+  titre('Sélection des meilleurs — une recherche qui en prolonge une autre : la réunion, sans doublon');
+  let cas = 0, divergences = 0, comptes = 0, sansReduction = 0, reduitsAvant = 0, reduitsPendant = 0, repetees = 0;
+  const premieres: string[] = [];
+  for (let graine = 1; graine <= 60; graine++) {
+    const alea = mulberry32(4000 + graine), grand = graine > 52;
+    const n = graine % 9 === 0 ? 0 : Math.floor(alea() * (grand ? 20_000 : 1500)), tailles = grand ? [LIGNES_PAR_BLOC, 700] : [[1, 2, 3], [40, 200], [LIGNES_PAR_BLOC]][graine % 3];
+    const premier = fluxDeLignes(n, alea, tailles), second = fluxQuiProlonge(premier, Math.floor(alea() * (grand ? 20_000 : 1500)), [0, 0.3, 0.9, 1][graine % 4], alea, tailles);
+    const total = [...premier, ...second].reduce((t, b) => t + b.longueur, 0);
+    if (total === 0) continue;
+    const plafond = [7, 300, Math.max(1, Math.floor(n * 0.9)), 50_000][Math.floor(graine / 4) % 4], valeurs = 1 + Math.floor(alea() * 40);
+    // La note ne dépend que du build : la même aux deux étapes, égalités et absences comprises.
+    const note = (c: BuildCandidate) => { const v = c.runeIds.reduce((t, id) => (t * 31 + id) % 9973, 0); return v % 23 === 0 ? null : v % 29 === 0 ? NaN : v % valeurs; };
+    const s = new SelectionDesMeilleurs(plafond, note, graine % 5 === 0 ? 1 : undefined, graine % 2 ? (b) => Float64Array.from({ length: b.longueur }, (_, i) => note(candidatDuBloc(b, i)) ?? NaN) : null);
+    s.recevoir(premier);
+    const generation = s.generation;
+    s.nouvelleRecherche(); s.recevoir(second);
+    if (s.generation === 0) sansReduction++; else if (generation > 0) reduitsAvant++; else reduitsPendant++;
+    const distincts = sansRepetition([...premier, ...second]);
+    repetees += total - distincts.length;
+    const compte = s.trouves === total && s.depasse === distincts.length > plafond && (s.generation > 0 || s.doublons === total - distincts.length);
+    const obtenus = s.sceller(total), attendus = reference(distincts.map(note), plafond).map((i) => distincts[i]);
+    cas++;
+    if (compte) comptes++;
+    if (JSON.stringify(obtenus) !== JSON.stringify(attendus)) { divergences++; if (premieres.length < 3) premieres.push(`graine ${graine} (n ${n}, plafond ${plafond}) : ${obtenus.length} gardés, ${attendus.length} attendus`); }
+  }
+  egal(divergences, 0, `${cas} paires de flux : les plafond meilleurs de la réunion, chaque build une fois, à sa première place${premieres.length ? ` — ${premieres.join(' ; ')}` : ''}`);
+  egal(comptes, cas, 'tout le reçu compté, les doublons à part, et le plafond dépassé seulement par des builds distincts');
+  ok(sansReduction > 5 && reduitsAvant > 5 && reduitsPendant > 2 && repetees > 5000,
+    `sans réduction (${sansReduction}), réduite avant (${reduitsAvant}) ou pendant (${reduitsPendant}) la seconde recherche, ${repetees} lignes répétées`);
+}
+
 function nouveauCorps(publier: (p: InstantaneClassement) => void = () => {}) {
   return new CorpsClassement({ publier, resoudre: () => { throw new Error('Résolution distante sur le classement local'); },
     incident: (r) => { throw new Error(r); } }, false, 'directe');
@@ -406,6 +473,96 @@ export function testSelectionMeilleursClasseur() {
   egal([petit.projection().candidats.length, (derniere as InstantaneClassement | null)?.comptes.recus], [1000, 1000], 'au scellé, les 1000 meilleurs sont classés et publiés');
 }
 
+export function testClassementProlonge() {
+  titre('Classement — une seconde étape verse ses builds dans le même classement');
+  for (const [nom, objective, tri, plafond, optimiser] of [['sous le plafond', 'ehp', 'ehp', 50_000, false], ['plafond dépassé pendant la seconde étape', 'ehp', 'ehp', 6500, false],
+    ['plafond dépassé dès la première', 'ehp', 'ehp', 1000, false], ['vue triée autrement', 'ehp', 'hp', 6500, false], ['avec la file de résolution', 'efficience', 'efficience', 6500, true]] as const) {
+    for (const lignesPourUneTete of [Infinity, 1]) {
+      const { photo, vue: vueDeBase } = demandeClassementTest({ objective }, optimiser, false), vue = { ...vueDeBase, tri };
+      const alea = mulberry32(77), premier = fluxDeLignes(6000, alea, [300, 700, 1500]), second = fluxQuiProlonge(premier, 5000, 0.95, alea, [300, 700, 1500]);
+      const total = second.reduce((t, b) => t + b.longueur, 6000), distincts = sansRepetition([...premier, ...second]);
+      // Le Worker de production (`differe`), mené sur une horloge virtuelle.
+      let derniere: InstantaneClassement | null = null, horloge = 0;
+      const publications: InstantaneClassement[] = [];
+      const ouvrirCorps = (surPublication: (p: InstantaneClassement) => void) => new CorpsClassement({ publier: surPublication, resoudre: () => { throw new Error('Résolution distante'); },
+        incident: (r) => { throw new Error(r); } }, true, 'directe', lignesPourUneTete);
+      const mener = (corps: CorpsClassement, tours: number) => { for (let i = 0; i < tours; i++) { horloge += 1; corps.tranche(() => (horloge += 0.05)); } };
+      const auRepos = (corps: CorpsClassement) => { let t = 0; while (corps.tranche(() => (horloge += 0.05)) && t++ < 200_000) { /* jusqu'au repos */ } corps.publier(horloge += 1e6, true); };
+      const a = ouvrirCorps((p) => { derniere = p; publications.push(p); });
+      a.ouvrir(photo, 1, vue, 1); a.selectionner(1, plafond);
+      let sequence = 0;
+      for (const b of premier) { a.ajouter(1, sequence++, b); a.activer(1); mener(a, 1); }
+      a.palierTermine(1);
+      auRepos(a);
+      const entreDeux = derniere as InstantaneClassement | null;
+      const attendusEntre = Math.min(6000, plafond + Math.ceil(plafond / 8) - 1);
+      ok(entreDeux !== null && entreDeux.bilan === null && entreDeux.comptes.recus > 3000 === plafond > 3000 && entreDeux.comptes.recus <= attendusEntre && (plafond < 6000 || entreDeux.comptes.recus === 6000),
+        `${nom} : la première étape finie, tous ses builds sont classés, la recherche continue (${entreDeux?.comptes.recus} builds)`);
+      const avant = publications.length;
+      second.forEach((b, i) => {
+        a.ajouter(1, sequence++, b); a.activer(1); horloge += 2000;
+        if (i === 3) a.changerVue({ ...vue, page: 2 }, 2, 2);
+        mener(a, 400);
+      });
+      const pendant = publications.slice(avant).map((p) => p.comptes.recus);
+      ok(pendant.length > 2 && pendant.every((n) => n > 0) && (plafond < 6000 || (new Set(pendant).size > 1 && Math.max(...pendant) > 6000)),
+        `${nom} : le classement grandit au fil de la seconde étape, jamais vidé (${[...new Set(pendant)].join(', ')})`);
+      const avantScelle = publications.length, dernierCompte = publications[avantScelle - 1].comptes.recus;
+      a.sceller(1, total, sequence - 1, BILAN(total));
+      for (let t = 0; t < 200_000 && a.tranche(() => (horloge += 0.05)); t++) { /* jusqu'au repos */ }
+      auRepos(a);
+      ok(publications.slice(avantScelle).every((p) => p.comptes.recus >= Math.min(dernierCompte, plafond)), `${nom}, tête possible à partir de ${lignesPourUneTete} : au scellé, le classement affiché ne rétrécit jamais`);
+      const publieA = derniere as InstantaneClassement | null;
+
+      // La référence : un classeur qui n'a reçu qu'un flux, chaque build une fois.
+      derniere = null;
+      const lots = enBlocs(distincts), b = ouvrirCorps((p) => { derniere = p; });
+      b.ouvrir(photo, 1, vue, 1); b.selectionner(1, plafond);
+      lots.forEach((x, i) => b.ajouter(1, i, x));
+      b.changerVue({ ...vue, page: 2 }, 2, 2);
+      b.sceller(1, distincts.length, lots.length - 1, BILAN(total));
+      auRepos(b);
+      const publieB = derniere as InstantaneClassement | null, tete = lignesPourUneTete === 1 ? ', tête au scellé' : '';
+      // Avec la file, les builds déjà vérifiés dépendent du moment où elle a travaillé, une étape ou deux : la page aussi.
+      const comparable = (p: InstantaneClassement | null) => JSON.stringify(p && optimiser ? { ...sansChemin(p), filtre: null, page: null } : sansChemin(p));
+      ok(publieA !== null && comparable(publieA) === comparable(publieB), `${nom}${tete} : au scellé, même instantané qu’une seule recherche sans doublon`);
+      egal(a.projection().affichees.map(cle).join(' ') === b.projection().affichees.map(cle).join(' ') && a.projection().candidats.length === Math.min(plafond, distincts.length), true,
+        `${nom}${tete} : même classement entier, ${Math.min(plafond, distincts.length)} builds`);
+      egal(publieA?.depassement !== null, distincts.length > plafond, `${nom}${tete} : le plafond ne se dit dépassé que par des builds distincts`);
+    }
+  }
+
+  titre('Classement — seconde étape : mémoire, étape vide, messages hors de propos');
+  const { photo, vue } = demandeClassementTest({ objective: 'ehp' }, false, false);
+  const alea = mulberry32(78), premier = fluxDeLignes(4000, alea, [500]), second = fluxQuiProlonge(premier, 2000, 1, alea, [500]);
+  let derniere: InstantaneClassement | null = null;
+  const arret = nouveauCorps((p) => { derniere = p; });
+  arret.ouvrir(photo, 1, vue, 1); arret.selectionner(1, 50_000);
+  premier.forEach((b, i) => arret.ajouter(1, i, b));
+  arret.palierTermine(1);
+  second.slice(0, 4).forEach((b, i) => arret.ajouter(1, premier.length + i, b));
+  egal(reprendreSurMemoire(arret, new RangeError('Array buffer allocation failed')), { collecteEnCours: true }, 'mémoire refusée pendant la seconde étape : la recherche doit être arrêtée');
+  arret.palierTermine(1);
+  arret.sceller(1, 6000, premier.length + 3, BILAN(6000));
+  finir(arret);
+  const garde = derniere as InstantaneClassement | null;
+  ok(garde?.comptes.recus === 4000 && garde.arretMemoire?.gardes === 4000 && garde.arretMemoire.trouves < 6000 && garde.bilan !== null,
+    `tous les builds de la première étape restent classés, les doublons ne sont pas comptés (${JSON.stringify(garde?.arretMemoire)})`);
+
+  derniere = null;
+  const vide = nouveauCorps((p) => { derniere = p; });
+  vide.ouvrir(photo, 1, vue, 1); vide.selectionner(1, 50_000);
+  premier.forEach((b, i) => vide.ajouter(1, i, b));
+  vide.palierTermine(1);
+  vide.sceller(1, 4000, premier.length - 1, BILAN(4000));
+  finir(vide);
+  egal([(derniere as InstantaneClassement | null)?.comptes.recus, (derniere as InstantaneClassement | null)?.bilan !== null], [4000, true], 'seconde étape arrêtée avant son premier build : la première fait le résultat');
+  const sans = nouveauCorps();
+  sans.ouvrir(photo, 1, vue, 1);
+  ok(leve(() => sans.palierTermine(1)), 'une seconde étape sans sélection est refusée : ses doublons entreraient');
+  sans.palierTermine(7);
+}
+
 export async function testSelectionMeilleursCli() {
   titre('Sélection des meilleurs — le chemin du CLI : au-delà du plafond, les N meilleurs de la recherche entière');
   const { params } = resoudreConfig(configDuProfil(trouverProfil('complet-sensible')));
@@ -425,6 +582,7 @@ export async function testSelectionMeilleursCli() {
   egal([gardee.truncated, gardee.trouves, gardee.explored, gardee.candidates.length], [false, entiere.candidates.length, entiere.explored, plafond],
     'au-delà du plafond : recherche complète, tout le trouvé compté, plafond builds gardés');
   ok(JSON.stringify(gardee.candidates.map(cle)) === JSON.stringify(attendus), `les ${plafond} gardés sont les meilleurs de la recherche entière selon l’objectif, dans l’ordre d’arrivée`);
+  const attendusPour = (k: number) => reference(entiere.candidates.map(noter), k).map((i) => cle(entiere.candidates[i]));
   // Le seuil de la sélection renvoyé à l'appariement (seuilDeNote.ts) : mêmes builds, moins de builds transmis.
   const sousSeuil = await runSearchToCompletion({ ...params, maxCollected: plafond, auDelaDuPlafond: true }, { noter, noteDeLObjectif: true });
   ok(JSON.stringify(sousSeuil.candidates) === JSON.stringify(gardee.candidates),
@@ -461,6 +619,19 @@ export async function testSelectionMeilleursCli() {
     { noter: (c) => { notees++; return noter(c); }, colonne: colonneDuLancement(demandeClassementTest(params).photo), noteDeLObjectif: true });
   ok(JSON.stringify(enColonne.candidates) === JSON.stringify(gardee.candidates) && notees > 0 && notees <= LIGNES_PAR_BLOC,
     `note lue en colonne : les ${plafond} mêmes builds gardés, mêmes stats, ${notees} builds notés un à un (le premier bloc) sur ${enColonne.trouves} transmis`);
+  // Deux étapes d'« Exhaustif » dans une seule sélection : une recherche étroite, puis la recherche entière qui la prolonge.
+  for (const maxCollected of [1e6, plafond]) {
+    const commun = { ...params, maxCollected, auDelaDuPlafond: true }, etapes = new SelectionDesMeilleurs(maxCollected, noter);
+    const etroite = await runSearchToCompletion({ ...commun, slotFilterCap: 6, bucketCap: 40 }, { noter, noteDeLObjectif: true, etape: etapes });
+    const avant = etapes.longueur;
+    etapes.nouvelleRecherche();
+    const large = await runSearchToCompletion(commun, { noter, noteDeLObjectif: true, etape: etapes });
+    const doublons = etapes.doublons, gardes = etapes.sceller(etapes.trouves).map(cle).sort(), entiers = entiere.candidates;
+    const notesGardees = (cles: string[]) => { const v = new Map(entiers.map((c) => [cle(c), noter(c)])); return cles.map((k) => v.get(k) ?? -Infinity).sort((x, y) => y - x); };
+    ok(etroite.candidates.length === 0 && avant > 0 && (large.trouves ?? 0) > 0 && new Set(gardes).size === gardes.length && doublons > 0
+      && JSON.stringify(notesGardees(gardes)) === JSON.stringify(notesGardees(attendusPour(maxCollected))),
+    `deux étapes, plafond ${maxCollected} : ${gardes.length} builds distincts, les meilleurs de la recherche entière (${avant} à la première étape, ${doublons} doublons écartés)`);
+  }
   let refus = false;
   try { await runSearchToCompletion({ ...params, auDelaDuPlafond: true }); } catch { refus = true; }
   ok(refus, 'au-delà du plafond sans note : refus, plutôt qu’une collecte sans borne');

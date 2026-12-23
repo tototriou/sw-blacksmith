@@ -3900,7 +3900,7 @@ export const fr = {
       },
       exhaustif: {
         libelle: 'Exhaustif',
-        aide: 'Cherche d’abord en Extrême, dont les résultats restent affichés, puis relance une recherche bien plus large : toutes les runes, compartiments sans limite, quand ton inventaire le permet, et sinon le pré-filtrage le plus large. Si le plafond de builds est atteint, la recherche s’arrête en gardant ses résultats : resserre alors les critères.',
+        aide: 'Cherche d’abord en Extrême, puis avec toutes tes runes et des compartiments aussi grands que la mémoire de ton PC le permet. Les nouveaux builds rejoignent le même classement au fil de la recherche. Au-delà du plafond de builds, les meilleurs remplacent les moins bons.',
       },
     },
     criteres: {
@@ -4495,27 +4495,25 @@ export const fr = {
         examinees: (examinees: string, total: string, trouvees: string) =>
           `${examinees} / ${total} combinaisons examinées · ${trouvees} trouvée(s)`,
         attendez: 'Attendez la fin de la recherche pour être sûr de trouver votre build optimal.',
-        // Profondeur « Exhaustif » (src/lib/profondeurExhaustive.ts) : le palier en cours, puis la raison de l'arrêt.
+        // Profondeur « Exhaustif » (src/lib/profondeurExhaustive.ts) : l'étape en cours, puis comment la recherche s'est finie.
         exhaustif: {
-          palier: (nom: string) => `Recherche exhaustive : palier ${nom}`,
-          // Le palier en cours, et le palier complet d'avant, gardé, dont les résultats restent à l'écran en attendant.
-          affiche: (nom: string, affiche: string) => `Recherche exhaustive : palier ${nom} ; résultats du palier ${affiche} affichés en attendant.`,
-          // Un palier au-delà d'Extrême se nomme par son pré-filtrage.
-          runesParEmplacement: (n: string) => `${n} runes par emplacement`,
-          // Le palier qui garde toutes les runes et tous les demi-builds (compartiments sans limite).
-          toutesLesRunes: 'toutes les runes, compartiments sans limite',
-          complete: (nom: string) => `Recherche exhaustive : complète au palier ${nom}, sans aucune élimination heuristique.`,
-          fin: (nom: string, raison: string) => `Recherche exhaustive : arrêtée au palier ${nom}, ${raison}.`,
-          // Un palier coupé : le palier complet d'avant, gardé pendant qu'il tournait, fait le résultat.
-          garde: (coupe: string, raison: string, nom: string) => `Recherche exhaustive : ${raison} au palier ${coupe} ; résultats du palier ${nom}, le dernier complet.`,
-          // Plafond de builds ou mémoire : la recette est trop peu contrainte.
-          resserrer: 'Resserre les critères pour que la recherche puisse être exhaustive.',
+          etapeExtreme: 'Recherche exhaustive, étape 1 sur 2 : profondeur Extrême.',
+          etapeLarge: (compartiments: string) =>
+            `Recherche exhaustive, étape 2 sur 2 : toutes les runes, ${compartiments}. Les nouveaux builds rejoignent le classement.`,
+          sansLimite: 'compartiments sans limite',
+          places: (n: string) => `compartiments de ${n} places`,
+          complete: 'Recherche exhaustive terminée et complète : aucune possibilité n’a été écartée.',
+          // Toutes les runes, mais la mémoire de l'appareil ne permettait pas des compartiments sans limite.
+          incomplete: (n: string) =>
+            `Recherche exhaustive terminée : toutes les runes ont été prises, mais des compartiments de ${n} places ont débordé, faute de mémoire pour les agrandir. Des builds peuvent manquer.`,
+          coupee: (etape: number, raison: string) =>
+            `Recherche exhaustive arrêtée à l’étape ${etape} sur 2 : ${raison}. Les builds trouvés jusque-là restent dans le classement.`,
+          resserrer: 'Resserre les critères pour qu’elle puisse aller au bout.',
           raisons: {
-            plafond: 'plafond de builds atteint',
             memoire: 'mémoire de l’appareil atteinte',
-            temps: 'filet de 10 minutes écoulé',
-            arret: 'recherche arrêtée',
-            dernier: 'dernier palier atteint',
+            temps: 'limite de 10 minutes atteinte',
+            arret: 'arrêt demandé',
+            erreur: 'une erreur est survenue',
           },
         },
         classement: (trouves: string) => `Recherche terminée : ${trouves} builds trouvés. Classement en cours…`,
