@@ -37,6 +37,10 @@ l'application
 dont [rendu/optimizer-ecran-navigateur.test.ts](rendu/optimizer-ecran-navigateur.test.ts)),
 soit par le banc d'affichage, plus bas, hors de la suite.
 
+Les bancs de rendu gardent leurs modules transpilés pour tout le processus :
+seule la première page paie la compilation de l'app. Chaque page évalue les
+siens à neuf, aucun état ne passe d'une vérification à l'autre.
+
 Les deux lancent le Chromium de Playwright et, s'il manque, retombent sur
 celui du conteneur cloud (`/opt/pw-browsers/chromium`, préinstallé pour une
 autre version de Playwright) : rien à installer dans une session

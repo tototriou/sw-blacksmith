@@ -56,66 +56,87 @@ export async function lancerChromium(): Promise<Browser> {
   });
 }
 
+/**
+ * Les modules transpilés, gardés pour tout le processus : transpiler un banc et
+ * ce qu'il importe prend plusieurs secondes, et les bancs partagent
+ * l'essentiel (React, l'écran, les bibliothèques). Chaque page ne reçoit que
+ * les modules que son banc atteint, et les évalue à neuf : aucun état ne passe
+ * d'une vérification à l'autre.
+ *
+ * ⚠️ Suppose des sources inchangées pendant l'exécution.
+ */
+const modules: { code: string; liens: Record<string, number> }[] = [];
+const ids = new Map<string, number>();
+const workers = new Map<string, number>();
+
+function ajouter(fichier: string): number {
+  const connu = ids.get(fichier);
+  if (connu !== undefined) return connu;
+  const id = modules.length;
+  ids.set(fichier, id); modules.push({ code: '', liens: {} });
+  const sourceBrute = readFileSync(fichier, 'utf8');
+  const urlModule = `http://optimizer.test/${id}.js`;
+  const source = sourceBrute
+    .replace(/import\.meta\.env/g, '({ BASE_URL: "/", MODE: "test", DEV: false, PROD: true })')
+    .replace(/import\.meta\.url/g, JSON.stringify(urlModule));
+  const code = fichier.endsWith('.json') ? `module.exports = ${source};` :
+    ts.transpileModule(source, { fileName: fichier, compilerOptions: {
+      target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX,
+      esModuleInterop: true,
+      allowJs: true,
+    } }).outputText;
+  if (/import\.meta/.test(code.replace(/\/\/[^\n]*/g, ''))) throw new Error(`import.meta restant dans ${fichier}`);
+  const liens: Record<string, number> = {};
+  for (const [, nom] of code.matchAll(/require\(["']([^"']+)["']\)/g)) {
+    const chemin = resolve(dirname(fichier), nom);
+    const local = nom.startsWith('.') && [chemin, ...['.ts', '.tsx', '.js', '/index.ts', '/index.tsx', '/index.js'].map(e => chemin + e)].find(p => existsSync(p) && /\.(ts|tsx|js|json)$/.test(p));
+    let cible: string;
+    try { cible = local || createRequire(fichier).resolve(nom); }
+    catch (erreur) {
+      // Dépendance facultative de framer-motion, également absente en
+      // production : son propre try/catch traite le refus de require.
+      if (nom === '@emotion/is-prop-valid') continue;
+      throw erreur;
+    }
+    if (!existsSync(cible)) throw new Error(`Module du navigateur non résolu : ${nom}`);
+    liens[nom] = ajouter(cible);
+  }
+  modules[id] = { code, liens };
+  for (const [, , relatif] of sourceBrute.matchAll(/new URL\(\s*(['"])([^'"]+\.worker\.ts)\1\s*,\s*import\.meta\.url\s*\)/g)) {
+    workers.set(new URL(relatif, urlModule).pathname, ajouter(resolve(dirname(fichier), relatif)));
+  }
+  return id;
+}
+
+/** `ajouter`, sans laisser au registre un graphe à moitié lu quand un module manque. */
+function chargerGraphe(fichier: string): number {
+  try { return ajouter(fichier); }
+  catch (erreur) { modules.length = 0; ids.clear(); workers.clear(); throw erreur; }
+}
+
+/** Le code qui évalue `entree` dans une page ou un Worker, avec les seuls modules qu'elle atteint. */
+function paquet(entree: number): string {
+  const retenus: Record<number, typeof modules[number]> = {};
+  const visiter = (id: number) => {
+    if (retenus[id]) return;
+    retenus[id] = modules[id];
+    Object.values(modules[id].liens).forEach(visiter);
+  };
+  visiter(entree);
+  return `const modules = ${JSON.stringify(retenus)}, cache = {};
+    function charger(id) {
+      if (id === undefined) throw new Error('Module facultatif absent');
+      if (cache[id]) return cache[id].exports;
+      const module = cache[id] = { exports: {} };
+      new Function('module', 'exports', 'require', modules[id].code)(module, module.exports, nom => charger(modules[id].liens[nom]));
+      return module.exports;
+    }`;
+}
+
 export async function navigateurOptimizer(telephone = false, entreeBanc = 'tests/rendu/optimizer-memoire-banc.tsx'): Promise<{ browser: Browser; page: Page; recharger: () => Promise<void> }> {
   const feuille = await feuilleApp();
   cssPolices ??= declarerPolices();
-  const modules: { code: string; liens: Record<string, number> }[] = [];
-  const ids = new Map<string, number>();
-  const workers = new Map<string, number>();
-  function ajouter(fichier: string): number {
-    const connu = ids.get(fichier);
-    if (connu !== undefined) return connu;
-    const id = modules.length;
-    ids.set(fichier, id); modules.push({ code: '', liens: {} });
-    const sourceBrute = readFileSync(fichier, 'utf8');
-    const urlModule = `http://optimizer.test/${id}.js`;
-    const source = sourceBrute
-      .replace(/import\.meta\.env/g, '({ BASE_URL: "/", MODE: "test", DEV: false, PROD: true })')
-      .replace(/import\.meta\.url/g, JSON.stringify(urlModule));
-    const code = fichier.endsWith('.json') ? `module.exports = ${source};` :
-      ts.transpileModule(source, { fileName: fichier, compilerOptions: {
-        target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX,
-        esModuleInterop: true,
-        allowJs: true,
-      } }).outputText;
-    if (/import\.meta/.test(code.replace(/\/\/[^\n]*/g, ''))) throw new Error(`import.meta restant dans ${fichier}`);
-    const liens: Record<string, number> = {};
-    for (const [, nom] of code.matchAll(/require\(["']([^"']+)["']\)/g)) {
-      const chemin = resolve(dirname(fichier), nom);
-      const local = nom.startsWith('.') && [chemin, ...['.ts', '.tsx', '.js', '/index.ts', '/index.tsx', '/index.js'].map(e => chemin + e)].find(p => existsSync(p) && /\.(ts|tsx|js|json)$/.test(p));
-      let cible: string;
-      try { cible = local || createRequire(fichier).resolve(nom); }
-      catch (erreur) {
-        // Dépendance facultative de framer-motion, également absente en
-        // production : son propre try/catch traite le refus de require.
-        if (nom === '@emotion/is-prop-valid') continue;
-        throw erreur;
-      }
-      if (!existsSync(cible)) throw new Error(`Module du navigateur non résolu : ${nom}`);
-      liens[nom] = ajouter(cible);
-    }
-    modules[id] = { code, liens };
-    for (const [, , relatif] of sourceBrute.matchAll(/new URL\(\s*(['"])([^'"]+\.worker\.ts)\1\s*,\s*import\.meta\.url\s*\)/g)) {
-      workers.set(new URL(relatif, urlModule).pathname, ajouter(resolve(dirname(fichier), relatif)));
-    }
-    return id;
-  }
-  function paquetWorker(entree: number): string {
-    const retenus: Record<number, typeof modules[number]> = {};
-    const visiter = (id: number) => {
-      if (retenus[id]) return;
-      retenus[id] = modules[id];
-      Object.values(modules[id].liens).forEach(visiter);
-    };
-    visiter(entree);
-    return `const modules=${JSON.stringify(retenus)},cache={};
-      function charger(id){if(cache[id])return cache[id].exports;
-        const module=cache[id]={exports:{}};
-        new Function('module','exports','require',modules[id].code)(module,module.exports,nom=>charger(modules[id].liens[nom]));
-        return module.exports;}
-      charger(${entree});`;
-  }
-  const entree = ajouter(resolve(entreeBanc));
+  const entree = chargerGraphe(resolve(entreeBanc));
   const browser = await lancerChromium();
   try {
     // ⚠️ `locale` : l'app suit la langue du navigateur (« Auto »), et ces
@@ -132,7 +153,7 @@ export async function navigateurOptimizer(telephone = false, entreeBanc = 'tests
     await page.route('http://optimizer.test/**', route => {
       const chemin = new URL(route.request().url()).pathname;
       const worker = workers.get(chemin);
-      if (worker !== undefined) return route.fulfill({ contentType: 'text/javascript', body: paquetWorker(worker) });
+      if (worker !== undefined) return route.fulfill({ contentType: 'text/javascript', body: `${paquet(worker)}\ncharger(${worker});` });
       // Au bureau, le contenu posé à 68 px du haut, comme dans l'app (barre fixe
       // de 48 px et marge de 20, App.tsx) : la page de bureau de l'Optimizer
       // colle ses essentiels à cette hauteur (`HAUT_PAGE`, PageBureau.tsx), et
@@ -159,14 +180,7 @@ export async function navigateurOptimizer(telephone = false, entreeBanc = 'tests
     const script = `
       globalThis.process = { env: { NODE_ENV: 'development' } };
       globalThis.__APP_VERSION__ = 'test';
-      const modules = ${JSON.stringify(modules)}, cache = {};
-      function charger(id) {
-        if (id === undefined) throw new Error('Module facultatif absent');
-        if (cache[id]) return cache[id].exports;
-        const module = cache[id] = { exports: {} };
-        new Function('module', 'exports', 'require', modules[id].code)(module, module.exports, nom => charger(modules[id].liens[nom]));
-        return module.exports;
-      }
+      ${paquet(entree)}
       globalThis.bancOptimizer = charger(${entree});
     `;
     await page.addScriptTag({ content: script });
