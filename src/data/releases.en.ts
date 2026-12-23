@@ -22,7 +22,6 @@ export const RELEASES_EN: Release[] = [
       { kind: 'feat', scope: 'Optimizer', text: 'On a monster’s card, choose its rank in the turn order and its tick: the search only offers builds that keep them.' },
       { kind: 'feat', scope: 'Optimizer', text: 'A build that breaks the order, the tick or the speed tune is flagged before you validate it, and the monster’s card says by how much.' },
       { kind: 'feat', scope: 'Optimizer', text: 'Lists have two more contents, RTA and Rift Raid, with their own ticks.' },
-      { kind: 'fix', scope: 'Recommendations', text: 'A recommendation is saved when you pause typing, no longer at every letter, and those from Discord take up to half the space.' },
       { kind: 'feat', scope: 'Siege', text: 'A recommended deck arrives in the Optimizer with its turn order and its fast or slow tick.' },
       { kind: 'fix', scope: 'Optimizer', text: 'After an export from a scrolled page, the Optimizer shows in full, without losing the top of the page.' },
       { kind: 'feat', scope: 'Optimizer', text: 'Speed tuning opened from a team runs the analysis on its own.' },

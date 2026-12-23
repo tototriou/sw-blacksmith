@@ -83,7 +83,6 @@ export const RELEASES: Release[] = [
       { kind: 'feat', scope: 'Optimizer', text: 'Sur la carte d’un monstre, choisis son rang dans l’ordre de tour et son tick : la recherche ne propose que des builds qui les tiennent.' },
       { kind: 'feat', scope: 'Optimizer', text: 'Un build qui casse l’ordre, le tick ou le speed tune est signalé avant d’être validé, et la carte du monstre dit de combien.' },
       { kind: 'feat', scope: 'Optimizer', text: 'Les listes ont deux contenus de plus, RTA et Raid des mondes, avec leurs propres ticks.' },
-      { kind: 'fix', scope: 'Recommandations', text: 'Une recommandation s’enregistre quand tu poses la frappe, plus à chaque lettre, et celles de Discord prennent jusqu’à deux fois moins de place.' },
       { kind: 'feat', scope: 'Siège', text: 'Un deck recommandé arrive dans l’Optimizer avec son ordre de tour et son tick rapide ou lent.' },
       { kind: 'fix', scope: 'Optimizer', text: 'Après un export depuis une page défilée, l’Optimizer s’affiche en entier, sans perdre le haut de la page.' },
       { kind: 'feat', scope: 'Optimizer', text: 'Le speed tuning ouvert depuis une équipe lance l’analyse tout seul.' },
