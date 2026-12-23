@@ -2445,10 +2445,10 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
   // progression pendant l'appariement (non plafonné, contrairement à l'aperçu).
   // Au-delà du plafond, le classeur ne garde que les meilleurs : les trouvées
   // affichées s'arrêtent au plafond (la ligne « Plafond dépassé » le dit).
-  const recus = instantane?.comptes.recus ?? 0;
-  const plafondGarde = instantane?.depassement?.plafond ?? Infinity;
   // La seconde étape d'« Exhaustif » verse des builds nouveaux avant d'avoir
   // retrouvé tous ceux de la première : jamais moins que ce qui est classé.
+  const recus = instantane?.comptes.recus ?? 0;
+  const plafondGarde = instantane?.depassement?.plafond ?? Infinity;
   const trouvesParLeMoteur = result ? result.nombre : Math.min(plafondGarde, Math.max(recus,
     progress?.phase === 'pairing' ? progress.found : progress?.phase === 'classement' ? progress.trouves : recus));
   // Le compte des TROUVÉES : trouvés par le moteur moins les écartés de la
