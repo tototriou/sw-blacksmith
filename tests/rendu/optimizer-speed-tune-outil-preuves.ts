@@ -47,6 +47,7 @@ export async function preuvesSpeedTuneDepuisOptimizer(b: Banc, monstres: readonl
   verifier(await jusqua(() => !!appliquer() && !appliquer()!.disabled), 'état posé : « Appliquer » actif');
   const analysee = () => boutons(fr.speedTuning.analyse.relancer, dialogue()!).length === 1 && boutons(fr.speedTuning.analyse.analyser, dialogue()!).length === 0;
   verifier(analysee(), 'sans plan : l’analyse est déjà passée à l’ouverture');
+  verifier(dialogue()!.textContent!.toUpperCase().includes('RÉF'), 'sans plan : l’analyse pose l’adversaire de référence');
   verifier(['Premier', 'Second'].every(n => dialogue()!.textContent!.includes(n)), 'les membres de l’équipe dans « Ton équipe »');
   await b.geste(() => appliquer()!.click());
   verifier(dialogue()!.textContent!.includes(c.vitesseManquante('Premier')) && !b.listes().teams[0]!.speedTune,
@@ -90,8 +91,8 @@ export async function preuvesSpeedTuneDepuisOptimizer(b: Banc, monstres: readonl
   const confirmer = dialogue() && boutons(c.verdictDifferent.action, dialogue()!)[0];
   if (confirmer) await b.geste(() => confirmer.click());
   const st = b.listes().teams[0]!.speedTune;
-  verifier(!dialogue() && st?.plan?.lignes.map(l => [l.uid, l.runeSpeed]).join() === 'allie:1,130,allie:2,90,ennemi:ref:1,120',
-    'plan appliqué : la modale se ferme, le plan de l’équipe est celui de l’outil, adversaire de référence de l’analyse compris');
+  verifier(!dialogue() && st?.plan?.lignes.map(l => [l.uid, l.runeSpeed]).join() === 'allie:1,130,allie:2,90',
+    'plan appliqué sans adversaire : la modale se ferme, le plan de l’équipe est celui de l’outil, l’ouverture n’a posé personne en face');
   verifier(JSON.stringify(st?.plan?.lignes[0]?.atb) === '{"3":20}', 'case saisie du plan : gardée par l’analyse d’ouverture');
   const setsDe = (s: ExclusionSelector) => b.listes().memories.get(cleMemoireMembre('a', s))?.criteres.comboSets.join();
   verifier(setsDe(b.premier) === 'swift,will', 'Rapidité cochée : dans les sets recherchés du membre, Violent cède sa place, Volonté reste');
@@ -102,7 +103,7 @@ export async function preuvesSpeedTuneDepuisOptimizer(b: Banc, monstres: readonl
   // Le membre affiché, et un adversaire réglé dans le plan : il revient tel quel.
   await b.geste(() => b.etat().choisirMembre('a', b.premier));
   await b.geste(() => b.listes().setTeams([{ ...b.listes().teams[0]!, speedTune: { ...st!, plan: { ...st!.plan!,
-    lignes: st!.plan!.lignes.map(l => (l.camp === 'ennemi' ? { ...l, runeSpeed: 300 } : l)) } } }]));
+    lignes: [...st!.plan!.lignes, { ...st!.plan!.lignes[0]!, uid: 'ennemi:ref:1', camp: 'ennemi' as const, runeSpeed: 300, atb: {}, speed: {} }] } } }]));
   await b.geste(() => boutons(o.modifier, groupe()!)[0]!.click());
   await jusqua(() => !!appliquer() && !appliquer()!.disabled);
   verifier(analysee(), 'adversaire dans le plan : l’analyse est passée aussi');

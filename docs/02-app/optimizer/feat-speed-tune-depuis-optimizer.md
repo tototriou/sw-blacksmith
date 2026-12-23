@@ -72,8 +72,9 @@ kits »).
 Sur un plan, elle ne défait rien de ce qui a été réglé :
 
 - les cases saisies gardent leur valeur à leur tick, zéro compris ;
-- l'adversaire du plan, référence comprise, n'est pas reposé : une équipe déjà analysée retrouve
-  son plateau, donc son verdict. Sans personne en face, l'analyse pose l'adversaire de référence ;
+- le camp d'en face reste celui du plan : une équipe déjà réglée retrouve son plateau, donc son
+  verdict. Un adversaire supprimé avant « Appliquer », référence comprise, ne revient pas : c'est la
+  façon de ne juger que l'ordre de l'équipe, sans se soucier de se faire cut ;
 - l'ordre voulu et les sorts choisis restent ; un sort absent vient du kit.
 
 Ensuite, l'outil se comporte comme la page après une analyse : changer un sort la relance,

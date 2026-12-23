@@ -622,10 +622,10 @@ export function useSpeedTune({
   // équipe déclarée « pas speed tune » au siège et « speed tune » dans l'outil.
   // Un seul calcul, une seule réponse.
   //
-  // `respecterPlan` : l'analyse d'ouverture d'un plan. Les cases saisies et
-  // l'adversaire du plan restent tels quels, pour qu'ouvrir ne change pas le
-  // verdict d'une équipe déjà réglée ; une référence n'est posée que si
-  // personne n'est en face.
+  // `respecterPlan` : l'analyse d'ouverture d'un plan. Les cases saisies et le
+  // camp d'en face restent tels quels, pour qu'ouvrir ne change pas le verdict
+  // d'une équipe déjà réglée : un adversaire supprimé avant d'appliquer ne
+  // revient pas.
   function analyser({ respecterPlan = false }: { respecterPlan?: boolean } = {}) {
     // ⚠️ **L'analyse remplit AUSSI l'ordre des sorts** : elle y pose l'ordre que
     // les vitesses produisent et, pour chacun, le sort que son kit a retenu.
@@ -654,8 +654,7 @@ export function useSpeedTune({
     // ⚠️ Le MÊME constructeur que `ligneReference` (voir speedTuneLignes.ts) :
     // la référence a son propre espace de noms pour ne pas écraser un vrai
     // adverse portant le même monstre.
-    const garderEnFace = respecterPlan && lignesVisibles.some((l) => l.camp === 'ennemi');
-    const uidRef = garderEnFace
+    const uidRef = respecterPlan
       ? lignesVisibles.find((l) => l.reference)?.uid
       : modele ? uidReference(modele.monster.id) : undefined;
     // ⚠️ Le lead voyage DANS chaque entrée (`EntreeAuto.lead`) : c'est la seule
@@ -685,7 +684,7 @@ export function useSpeedTune({
     // de liste, exactement comme le fait `analyseAuto` ; sinon les deux chemins
     // trancheraient l'égalité dans deux sens.
     const vraiEnnemi = lignesVisibles.some((l) => l.camp === 'ennemi' && !l.reference);
-    const poseReference = !garderEnFace && (!vraiEnnemi || toujoursReference);
+    const poseReference = !respecterPlan && (!vraiEnnemi || toujoursReference);
     const lignesAnalysees =
       poseReference && modele
         ? [...lignes.filter((l) => !l.reference && l.uid !== uidRef), ligneReference(modele)]
@@ -694,6 +693,7 @@ export function useSpeedTune({
     const resultat = analyseAutomatique(plateau, 0, donneesKit, {
       choix: { sort: choix, sort2: sortChoisi2, cible: cibleSort, atbChoisi: atbChoisi },
       idReference: uidRef,
+      sansReference: respecterPlan,
       horizon: horloge,
       ...(respecterPlan ? { saisiesAllies: new Map(allies.flatMap((l) => {
         const saisies = casesSaisies(l);
