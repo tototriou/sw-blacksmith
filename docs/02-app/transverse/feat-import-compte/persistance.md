@@ -219,6 +219,10 @@ Rien n'est envoyé à un serveur. Aucune authentification.
 - ⚠️ **Aucun hook de données n'appelle `localStorage.setItem` directement** :
   tout passe par `saveLocal`. C'est ce qui garantit qu'un refus vaut pour l'app
   entière, et qu'un futur état persistant n'ouvrira pas une fuite.
+- **`saveLocalDiffere` regroupe les écritures** d'une valeur lourde (les recommandations) : 300 ms
+  après le dernier changement, 2 s au plus après le premier. ⚠️ Ce qui attend s'écrit avant toute
+  lecture (`lireTravail`) et quand la page se ferme ou se masque ; « Tout supprimer » l'annule,
+  sinon le rechargement le ressusciterait.
 - **Exception** : les **réglages** restent écrits, par leur propre hook — choix
   de conservation, mesure de score, langue, thème, thème clair, overcap, adversaire de référence,
   builds les plus rapides, forme des résultats de l'Optimizer (cartes ou

@@ -8,6 +8,19 @@ Partie de [Siège · Recommandations](README.md).
 ce sont des données **créées par l'utilisateur ou reçues d'un ami** : elles
 survivent au reload. Effacées par « Supprimer mes données » (préfixe `swblacksmith-`).
 
+- **Écriture regroupée** (`saveLocalDiffere`,
+  [persistance.md](../../transverse/feat-import-compte/persistance.md)) : l'état entier s'écrit, et
+  il peut peser plus d'un Mo. Il part 300 ms après la dernière frappe, pas à chacune.
+- **La version reçue du salon ne s'écrit pas deux fois**
+  ([recoStockage.ts](src/lib/recoStockage.ts)) : tant que `lien.base.reco` est exactement le
+  contenu de la recommandation, elle est remplacée par `identique: true` et reprise à la relecture.
+  Dès qu'on modifie la recommandation, la base s'écrit entière : c'est elle qui sert à la fusion.
+  Une recommandation enregistrée avec sa base entière se relit telle quelle.
+- ⚠️ **Une session porte la forme complète** (`recosCompletes`, appelé par `composerSession`) : une
+  version de l'app qui ne connaît pas `identique` perdrait le lien au salon.
+- La base reste dans `localStorage`, pas en IndexedDB : sa lecture serait asynchrone et pourrait
+  échouer seule, laissant une recommandation modifiée sans référence pour fusionner.
+
 ## Partage — un seul format : le JSON
 
 Tout vit dans [recoShare.ts](src/lib/recoShare.ts). Le partage par fichier est
