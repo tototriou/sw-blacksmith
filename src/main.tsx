@@ -3,6 +3,7 @@
 import './lib/migrationStockage';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
+import './polices.css';
 import './index.css';
 import { surveillerDebordement } from './lib/detecteurDebordement';
 import { habillerBureau, sessionBureau } from './lib/bureau';

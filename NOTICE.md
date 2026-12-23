@@ -31,6 +31,9 @@ La licence ne porte que sur le code écrit pour SW Blacksmith. Elle ne couvre pa
   Com2uS.
 - **Les données de monstres et de compétences** de `public/data`, tirées de
   [SWARFARM](https://github.com/swarfarm/swarfarm).
+- **Les polices** servies avec l'app, sous SIL Open Font License 1.1
+  (<https://openfontlicense.org>) : Source Sans 3 © Google Inc., JetBrains Mono © The JetBrains
+  Mono Project Authors, Cinzel © The Cinzel Project Authors, Saira © The Saira Project Authors.
 - **Les dépendances** (`package.json`) : chacune garde sa propre licence.
 
 ## Contributions

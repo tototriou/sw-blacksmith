@@ -18,6 +18,25 @@ function nomDansIndex(): Plugin {
   };
 }
 
+// La police du TEXTE, demandée dès la page (`<link rel="preload">`) : sans
+// cela, le navigateur ne la découvre qu'au premier texte affiché, une fois tout
+// le code chargé. Les autres attendent qu'un caractère les demande. Le nom du
+// fichier porte une empreinte : il se lit dans le build.
+function prechargerPolice(): Plugin {
+  return {
+    name: 'precharger-police',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler: (_html, { bundle }) => {
+        const police = Object.keys(bundle ?? {}).find((f) => /\/source-sans-3-latin-wght-normal-[^/]+\.woff2$/.test(f));
+        if (!police) throw new Error('Police du texte absente du build (src/polices.css).');
+        return [{ tag: 'link', attrs: { rel: 'preload', as: 'font', type: 'font/woff2', href: `/${police}`, crossorigin: '' }, injectTo: 'head' }];
+      },
+    },
+  };
+}
+
 // Le plugin SWEX « SW Blacksmith Live » (plugin-swex/), téléchargeable depuis
 // la page SW Exporter : émis à la construction dans `dist/plugin-swex/` (le
 // site le sert, l'app de bureau l'embarque), et servi en développement à la
@@ -43,7 +62,7 @@ function pluginSwex(): Plugin {
 
 // Servi à la racine du domaine (Vercel) -> base '/'.
 export default defineConfig({
-  plugins: [react(), nomDansIndex(), pluginSwex()],
+  plugins: [react(), nomDansIndex(), prechargerPolice(), pluginSwex()],
   base: '/',
   // La version affichée dans l'app vient de package.json : UNE seule source,
   // celle que la release incrémente (voir README, « Versions & releases »).

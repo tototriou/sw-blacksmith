@@ -7,6 +7,20 @@
   ],
   "entrees": [
     {
+      "fichier": "tests/polices.test.ts",
+      "cible": "src/polices.css",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "La feuille des polices est l’entrée du build : ses familles, ses fichiers et ses graisses se vérifient sur elle, aucun module ne les expose."
+    },
+    {
+      "fichier": "tests/rendu/optimizer-navigable-banc.ts",
+      "cible": "src/polices.css",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Le banc rend avec la feuille des polices de l’app, dont il inclut les fichiers, comme il le fait de la feuille de styles."
+    },
+    {
       "fichier": "tests/speedtune-capture.test.ts",
       "cible": "src/lib/capture/banque-portraits.bin",
       "occurrences": 1,
