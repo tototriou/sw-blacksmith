@@ -419,7 +419,9 @@ Dans l'app, la même lecture donne un counter de recommandation :
   conversion de couleur ni alpha prémultiplié ; un **Web Worker**
   ([lectureCapture.worker.ts](../../../src/workers/lectureCapture.worker.ts))
   la lit, VIT facultative : 1 à 3 s, l'écran ne fige pas. Le Worker est créé
-  à la première lecture et gardé ; la banque de portraits n'est chargée
+  à la première lecture, gardé pour les suivantes, et **arrêté après 60 s sans
+  lecture** (`REPOS_WORKER_MS`) : la banque décodée ne se libère qu'avec lui,
+  et la capture suivante en recrée un. La banque de portraits n'est chargée
   qu'avec lui, ni la page ni le paquet principal ne la portent. ⚠️ La capture
   ne quitte jamais l'appareil.
 - [counterDepuisCapture.ts](../../../src/lib/capture/counterDepuisCapture.ts) —

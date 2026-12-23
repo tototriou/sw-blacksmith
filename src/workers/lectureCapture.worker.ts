@@ -14,7 +14,8 @@ import { Banque, type BanqueSerialisee } from '../lib/capture/portraits';
 import type { Gabarits } from '../lib/capture/chiffres';
 import type { DemandeLecture, ReponseLecture } from '../lib/capture/lectureNavigateur';
 
-// La banque se décode à la première demande, puis reste.
+// La banque se décode à la première demande, puis reste tant que vit le Worker
+// (arrêté au repos : lectureNavigateur.ts, `creerLecteur`).
 let banque: Banque | null = null;
 
 self.onmessage = (e: MessageEvent<DemandeLecture>) => {
