@@ -26,7 +26,10 @@ ceux qu'au moins un demi-build de l'autre moitié complète jusqu'à tous les
 minimums à la fois. Les autres n'entrent dans aucun build : les écarter n'est
 pas une heuristique
 ([elagages.md § Demi-builds utiles](../../03-developpeur/optimizer/moteur/elagages.md#demi-builds-utiles)).
-Les trier prend une à trois secondes, sans rien construire.
+Les trier prend une à trois secondes, sans rien construire. Bas à Extrême trient
+aussi les leurs, mais sur les seules runes de leur pré-filtrage, et sans les
+garder tous quand ils sont nombreux
+([elagages.md § Le tri avant la rétention](../../03-developpeur/optimizer/moteur/elagages.md#le-tri-avant-la-rétention)).
 
 **En une étape** (`PALIER_DIRECT`), s'il y en a au plus quatre millions
 (`UTILES_DIRECTS`) et qu'ils tiennent en mémoire : la recherche ne garde

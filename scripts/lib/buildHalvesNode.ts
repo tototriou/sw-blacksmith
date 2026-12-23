@@ -49,6 +49,7 @@ import { join } from 'path';
 import { build } from 'esbuild';
 import { Bucket, PreparedSearch, SearchParams } from '../../src/lib/runeBuildOptim';
 import { construireMoitiesEmboiteesTypees } from '../../src/lib/constructionEmboitee';
+import { trierLesPrereglages, type IssueDuTri, type TriDesPrereglages } from '../../src/lib/constructionTriee';
 import { CompartimentType, objetsDesCompartiments } from '../../src/lib/demiBuildsTypes';
 // ⚠️ `import type` IMPÉRATIF : `build-half-worker.ts` exécute du code au
 // chargement (`workerData`, `parentPort!`) — c'est un point d'entrée de fil,
@@ -108,6 +109,8 @@ export interface MoitiesConstruites {
    */
   progressionA?: ProgressionMoitie;
   progressionB?: ProgressionMoitie;
+  /** Ce que le tri a fait du préréglage de la recherche. */
+  tri: IssueDuTri;
   /** Le temps RÉELLEMENT écoulé pour la phase : c'est lui qui compte. */
   wallMs: number;
 }
@@ -131,22 +134,32 @@ export async function construireMoitiesEnParallele(
    * coquille, mais le worker qu'elle lance lui est COMMUN — le défaut doit
    * donc être « rien de plus qu'avant », jamais l'inverse.
    */
-  horodaterProgression = false
+  horodaterProgression = false,
+  /** La construction seule, sans le tri qui la remplace d'ordinaire (`trierLesPrereglages`) : pour la comparer à `construireMoitieTypee`. */
+  sansTri = false
 ): Promise<MoitiesConstruites> {
   const propres: Partial<Record<'A' | 'B', BuildHalfWorkerResult>> = {};
   const t0 = performance.now();
   // ⚠️ `combosOrderMode` relayé depuis `params` : sans lui, le fil
   // retomberait sur le défaut interne de la construction et ignorerait
   // silencieusement ce que la recette demandait.
-  const { bucketsA, bucketsB } = await construireMoitiesEmboiteesTypees(prepared, params.combosOrderMode, async (requete) => {
+  const tri = sansTri ? null : trierLesPrereglages(prepared, params.combosOrderMode);
+  const msTri = performance.now() - t0;
+  const avecLeTri: TriDesPrereglages['lanceur'] = (lancer) => (tri ? tri.lanceur(lancer) : lancer);
+  const { bucketsA, bucketsB } = await construireMoitiesEmboiteesTypees(prepared, params.combosOrderMode, avecLeTri(async (requete) => {
     // Le fil du préréglage de la recherche (rang 0), celui qui porte le pool entier.
     const propre = requete.rangPrereglage === 0;
     const r = await lancerFil(chemin, { ...requete, horodaterProgression: horodaterProgression && propre });
     if (propre) propres[requete.half] = r;
     return r.buckets;
-  });
-  const a = propres.A!;
-  const b = propres.B!;
+  }));
+  // Triées ensemble, sur ce fil : le même temps pour les deux moitiés, et aucune rune extérieure à horodater.
+  const parLeTri = (): Omit<BuildHalfWorkerResult, 'buckets'> => {
+    const { heapUsed, heapTotal, arrayBuffers, rss } = process.memoryUsage();
+    return { ms: msTri, memoire: { heapUsed, heapTotal, arrayBuffers, rss } };
+  };
+  const a = propres.A ?? parLeTri();
+  const b = propres.B ?? parLeTri();
   return {
     bucketsA,
     bucketsB,
@@ -156,6 +169,7 @@ export async function construireMoitiesEnParallele(
     memoireB: b.memoire,
     progressionA: a.progression,
     progressionB: b.progression,
+    tri: tri?.issue ?? 'aucun',
     wallMs: performance.now() - t0,
   };
 }

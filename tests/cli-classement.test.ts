@@ -254,7 +254,8 @@ export async function testCliClassementParMode() {
     // candidats, pour garder l'issue « rejeté » exercée.
     const candidats = mode === 'recherche' ? corpusAvecRejetes(params) : res.candidates;
     if (mode === 'recherche') {
-      egal(candidats.slice(0, res.candidates.length).map(cleBuild), res.candidates.map(cleBuild), 'recherche : le corpus commence par les candidats de la recherche');
+      // Le corpus se construit sans le tri des demi-builds utiles : mêmes builds, dans un autre ordre de collecte.
+      egal(candidats.slice(0, res.candidates.length).map(cleBuild).sort(), res.candidates.map(cleBuild).sort(), 'recherche : le corpus commence par les candidats de la recherche');
       ok(candidats.length > res.candidates.length, `recherche : ${candidats.length - res.candidates.length} faux positif(s) de la borne ajoutés au corpus`);
     }
     const realDamage = buildRealDamageContext(recipe, LUSHEN, params.artifacts);

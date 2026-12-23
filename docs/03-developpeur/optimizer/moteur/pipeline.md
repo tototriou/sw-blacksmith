@@ -20,7 +20,7 @@ avant terme rend. Les contraintes à ne pas casser sont dans
 | --- | --- | --- | --- |
 | Lancement | `src/hooks/useBuildOptimSearch.ts` | `useBuildOptimSearch` (`run`, `stop`, `cancel`) | [02-app/optimizer/feat-interruption.md](../../../02-app/optimizer/feat-interruption.md) |
 | Préparation | `src/workers/prepareForSearch.ts`, `src/lib/runeBuildOptim.ts` | `prepareOrRefuse`, `prepareSearch` | [elagages.md](elagages.md) |
-| Construction des moitiés | `src/workers/runeBuildOptim.worker.ts`, `src/workers/buildHalf.worker.ts`, `src/lib/rechercheRunes.ts`, `src/lib/constructionRapide.ts`, `src/lib/demiBuildsTypes.ts` | `buildHalfInWorker`, `construireMoitieTypee`, `construireMoitieRapideTypee` | [elagages.md](elagages.md) |
+| Construction des moitiés | `src/workers/runeBuildOptim.worker.ts`, `src/workers/buildHalf.worker.ts`, `src/lib/constructionTriee.ts`, `src/lib/demiBuildsUtiles.ts`, `src/lib/rechercheRunes.ts`, `src/lib/constructionRapide.ts`, `src/lib/demiBuildsTypes.ts` | `trierLesPrereglages`, `buildHalfInWorker`, `construireMoitieTypee`, `construireMoitieRapideTypee` | [elagages.md](elagages.md) |
 | Choix du régime | `src/workers/runeBuildOptim.worker.ts`, `src/workers/parallelPairing.ts`, `src/lib/appariementRapide.ts`, `src/lib/tranchesDeNote.ts` | `compartimentsDuParcours`, `analyserEspace` (`releverLignes`, `verifierEtEncoder`), `regimeAppariement`, `nombreDeTravailleurs` | [parallelisation.md](parallelisation.md) |
 | Appariement séquentiel | `src/workers/pairingDriver.ts`, `src/lib/rechercheRunes.ts`, `src/lib/appariementRapide.ts` | `lancerAppariement`, `drivePairing`, `apparier`, `apparierRapide` | [elagages.md](elagages.md), [02-app/optimizer/feat-interruption.md](../../../02-app/optimizer/feat-interruption.md) |
 | Appariement parallèle | `src/lib/appariementRapideParallele.ts`, `src/workers/appariementRapide.worker.ts`, `src/lib/travailleurAppariement.ts`, `src/lib/appariementRapide.ts` | `apparierRapideEnParallele`, `servirAppariement`, `parcourirMorceau` | [parallelisation.md](parallelisation.md) |
@@ -101,6 +101,13 @@ eux-mêmes : [elagages.md § Élagages sûrs](elagages.md),
 
 ## Construction des moitiés
 
+Le Worker trie d'abord les demi-builds utiles (`trierLesPrereglages`,
+`src/lib/constructionTriee.ts`). Le tri rend lui-même les compartiments d'un
+préréglage, sans Worker, sauf quand les minimums n'écartent presque rien
+([elagages.md § Le tri avant la rétention](elagages.md#le-tri-avant-la-rétention)).
+Tout le reste de cette section décrit ce qu'il ne rend pas : son `lanceur` se
+glisse devant celui des Workers, et l'union, elle, ne change pas.
+
 Le Worker construit les moitiés en parallèle, UN Worker enfant par moitié
 ET par préréglage construit (`construireMoitiesEmboiteesTypees`,
 `src/lib/constructionEmboitee.ts`, avec `buildHalfInWorker` sur
@@ -145,6 +152,9 @@ deux moitiés séparément (`halves.A`, `halves.B`). Le compte ne recule jamais
 et finit à `total`. Ce n'est pas une mesure du travail : une rune d'un
 préréglage plus étroit coûte moins (ses deux autres emplacements sont plus
 petits), et ses Workers finissent avant celui du préréglage de la recherche.
+Quand le tri a répondu pour le préréglage de la recherche, ces messages ne
+partent pas : l'écran montre la progression du tri (`phase: 'espace'`, étape
+`tri`).
 
 Hors Worker, `construireMoitieTypee` fait le
 même travail d'un bloc : le préréglage de la recherche, puis chaque
@@ -220,9 +230,10 @@ La référence objet reste disponible à l'outillage : `construireMoitie`
 en a besoin. `motifRepliConstruction` garde les replis de cette API objet
 vers `buildBuckets` (traceur, codes ou capacités hors Int32). Un traceur
 de diagnostic demande cette référence, jamais le chemin de l'écran.
-`searchBuildsSteps` construit directement les deux moitiés en colonnes.
-Le harnais suit le même chemin : `construireMoitiesEnParallele` orchestre
-`construireMoitiesEmboiteesTypees` ; chaque fil Node appelle
+`searchBuildsSteps` construit directement les deux moitiés en colonnes, sans le
+tri : c'est la recherche de référence des tests et des outils.
+Le harnais et le CLI suivent le chemin de l'écran : `construireMoitiesEnParallele`
+trie, puis orchestre `construireMoitiesEmboiteesTypees` ; chaque fil Node appelle
 `construireMoitieTypee` et transfère les tampons des colonnes. Les outils
 qui lisent encore les runes des `HalfCombo` passent explicitement par
 `construireMoitiesObjetsEnParallele`. Les diagnostics `--suivre` adaptent
@@ -257,8 +268,8 @@ Le Worker analyse une seule fois l'espace à parcourir,
 - le contrat numérique du noyau et, s'il tient, l'encodage des compartiments,
   en une lecture des demi-builds (`verifierEtEncoder`).
 
-Le tri des demi-builds utiles (profondeur « Exhaustif », à la place de la
-construction : [elagages.md § Demi-builds utiles](elagages.md#demi-builds-utiles)),
+Le tri des demi-builds utiles, à la place de la construction
+([elagages.md § Demi-builds utiles](elagages.md#demi-builds-utiles)),
 le rangement par note et cette analyse tiennent un seul fil, celui du
 Worker : quelques dixièmes de seconde d'ordinaire, des dizaines de secondes
 quand les compartiments comptent des millions de demi-builds. Chacun reçoit
@@ -870,6 +881,8 @@ appelle `stop` (`useBuildOptimSearch`), qui poste `{ stop: true }` au Worker
 de recherche. Le Worker (`self.onmessage`) lève son drapeau `stopped`, puis
 agit selon la phase :
 
+- tri des demi-builds utiles : le Worker lit l'arrêt dès le tri fini, et rend
+  un résultat vide, tronqué ;
 - construction des moitiés : les Workers enfants sont terminés
   (`terminate()`) et `stopBuildReject` fait sortir l'attente : résultat
   vide, tronqué ;

@@ -1450,6 +1450,13 @@
       "occurrences": 1,
       "statut": "exception",
       "justification": "Garde du branchement du plafond de la machine dans le Worker de recherche, que Node ne lance pas ; la règle elle-même (avecPlafondDeLaMachine) est testée par import, et la mémoire jusqu'à la demande sur le vrai hook (tests/rendu/recherche-coeurs.test.ts)."
+    },
+    {
+      "fichier": "tests/construction-triee.test.ts",
+      "cible": "src/workers/runeBuildOptim.worker.ts",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Garde du branchement du tri avant la rétention dans le Worker de recherche, que Node ne lance pas ; le tri, sa règle et son lanceur sont testés par import, et la même coquille dans le CLI et le harnais par exécution."
     }
   ]
 }

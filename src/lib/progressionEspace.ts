@@ -1,8 +1,8 @@
 // L'avancement de ce qui sépare la construction des moitiés de l'appariement :
 // le rangement des demi-builds par note (tranchesDeNote.ts), puis le relevé
-// des lignes et l'encodage (`analyserEspace`, appariementRapide.ts). En
-// profondeur « Exhaustif », le tri des demi-builds utiles les précède
-// (demiBuildsUtiles.ts), à la place de la construction. Ces
+// des lignes et l'encodage (`analyserEspace`, appariementRapide.ts). Le tri
+// des demi-builds utiles les précède (demiBuildsUtiles.ts), à la place de la
+// construction ou avant elle quand il renonce (constructionTriee.ts). Ces
 // calculs tiennent un seul fil et durent des dizaines de secondes quand les
 // compartiments comptent des millions de demi-builds : sans lui, l'écran
 // restait sur la fin de la construction. Il ne fait que lire où ils en sont,

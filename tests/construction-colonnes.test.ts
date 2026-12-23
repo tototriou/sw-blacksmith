@@ -141,7 +141,7 @@ export default async function testConstructionColonnes() {
   const colonnes = [...Object.values(ct.A), ...Object.values(ct.B)].filter((v) => ArrayBuffer.isView(v));
   ok(colonnes.length === transferts.length && colonnes.every((v) => v.byteLength === 0), `chaque colonne de l’encodage (${colonnes.length}) part dans le transfert, aucune n’est clonée à côté`);
   const ref = drain(pairBuckets(p, reference(p, 'A', 'objective'), reference(p, 'B', 'objective')));
-  const node = await construireMoitiesEnParallele(p, params, await ensureBuildHalfBundle());
+  const node = await construireMoitiesEnParallele(p, params, await ensureBuildHalfBundle(), false, true);
   identiques(parallele.bucketsA, node.bucketsA, 'vrais Workers Node : mêmes colonnes A, crans inclus');
   identiques(parallele.bucketsB, node.bucketsB, 'vrais Workers Node : mêmes colonnes B, crans inclus');
   ok(node.bucketsA.every((b) => b.combos.ids instanceof Float64Array) && node.bucketsB.every((b) => b.combos.ids instanceof Float64Array), 'la coquille Node conserve les colonnes reçues des Workers');

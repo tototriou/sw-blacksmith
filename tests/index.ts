@@ -280,6 +280,7 @@ import { testClassementCreditsRelance, testClassementCadenceDifferee, testClasse
 import { testClassementAuFilDifferentiel, testClassementAuFilTravail } from './classement-au-fil.test';
 import { testProfondeurExhaustiveDeroulement, testProfondeurExhaustiveHook, testProfondeurExhaustiveRecette, testProfondeurExhaustiveRegle } from './profondeur-exhaustive.test';
 import { testDemiBuildsSurs, testRechercheSansHeuristiquePreFiltrage, testRechercheSansHeuristiqueRegle, testRechercheSansHeuristiqueRetention } from './recherche-sans-heuristique.test';
+import { testConstructionTrieeBranchement, testConstructionTrieeBuilds, testConstructionTrieeRegle, testConstructionTrieeRetention, testConstructionTrieeSansMinimum } from './construction-triee.test';
 import { testDemiBuildsUtilesCompartiments, testDemiBuildsUtilesEchelle, testDemiBuildsUtilesRecherche, testDemiBuildsUtilesReference } from './demi-builds-utiles.test';
 import { testArbreDUnCoup, testDepartageParPlage, testMagasinDepuisBlocs, testMagasinGroupesEtRangs, testScelleLineaire, testTriDesNotesParBase } from './classement-scelle.test';
 import { testClassementNotesDeBaseGardees, testClassementNotesAuRepos } from './classement-notes-de-base.test';
@@ -1291,6 +1292,11 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testDemiBuildsUtilesRecherche', testDemiBuildsUtilesRecherche],
   ['testDemiBuildsUtilesCompartiments', testDemiBuildsUtilesCompartiments],
   ['testDemiBuildsUtilesEchelle', testDemiBuildsUtilesEchelle],
+  ['testConstructionTrieeBuilds', testConstructionTrieeBuilds],
+  ['testConstructionTrieeRegle', testConstructionTrieeRegle],
+  ['testConstructionTrieeRetention', testConstructionTrieeRetention],
+  ['testConstructionTrieeSansMinimum', testConstructionTrieeSansMinimum],
+  ['testConstructionTrieeBranchement', testConstructionTrieeBranchement],
   ['testRechercheSansHeuristiqueRetention', testRechercheSansHeuristiqueRetention],
   ['testRechercheSansHeuristiquePreFiltrage', testRechercheSansHeuristiquePreFiltrage],
   ['testMagasinDepuisBlocs', testMagasinDepuisBlocs],

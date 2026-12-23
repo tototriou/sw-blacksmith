@@ -256,6 +256,10 @@ export function sansHeuristiqueDe(prepared: Pick<PreparedSearch, 'preFiltrageCom
  * rune du premier emplacement d'une moitié pendant la construction, puis
  * toutes les `CHECKPOINT_EVERY` paires à l'appariement. `searchBuilds` le
  * draine d'un bloc.
+ *
+ * ⚠️ La référence des tests et des outils : la rétention seule, sans le tri des
+ * demi-builds utiles que font l'écran et le CLI (constructionTriee.ts), qui
+ * trouvent donc au moins ses builds, et souvent d'autres.
  */
 export function* searchBuildsSteps(params: SearchParams): Generator<BuildingProgress | PairingProgress<ColonnesCandidats>, SearchResult, void> {
   // Le traceur d'un rejet par pré-filtrage : `prepareSearch` le construit puis le perd en rendant

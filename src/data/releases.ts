@@ -76,6 +76,7 @@ export const RELEASES: Release[] = [
     changes: [
       { kind: 'fix', scope: 'Optimizer', text: 'La profondeur « Exhaustif » montre les builds d’Extrême, puis ajoute au même classement ceux d’une recherche plus large, sans jamais les perdre.' },
       { kind: 'feat', scope: 'Optimizer', text: 'Avec des minimums serrés, la profondeur « Exhaustif » trouve tous les builds possibles en quelques secondes au lieu d’une minute ou plus.' },
+      { kind: 'feat', scope: 'Optimizer', text: 'De Bas à Extrême, la recherche trouve plus de builds, et finit plus vite quand les minimums sont serrés.' },
       { kind: 'feat', scope: 'Optimizer', text: 'Nouvelle option « Plafonner l’efficience » : Taux Crit et RES au-delà de 100 %, Précision au-delà de 85 %, lead et auras compris, ne comptent plus.' },
       { kind: 'fix', scope: 'Optimizer', text: 'Les sets Tolérance et Précision apportent 10 % par set, comme en jeu, et non plus 8 %.' },
       { kind: 'feat', scope: 'Siège', text: 'Les sorts et les cibles choisis dans « Voir le speed tune » restent à l’équipe, même après un réimport, et « Vérifier mes speed » en tient compte.' },
