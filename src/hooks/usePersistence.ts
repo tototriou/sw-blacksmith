@@ -115,6 +115,25 @@ const listeners = new Set<() => void>();
 // session lue dans `localStorage` serait vide.
 const miroir = new Map<string, string>();
 
+// Les clés dont la dernière écriture a été refusée faute de place : leur valeur
+// n'est qu'en mémoire, et serait perdue à la fermeture (`useStockagePlein`).
+const nonEcrites = new Set<string>();
+const abonnesPlein = new Set<() => void>();
+
+function marquerEcriture(key: string, refusee: boolean) {
+  const avant = nonEcrites.size > 0;
+  if (refusee) nonEcrites.add(key);
+  else nonEcrites.delete(key);
+  if ((nonEcrites.size > 0) !== avant) for (const l of abonnesPlein) l();
+}
+
+// Le stockage est-il PLEIN (et non bloqué, en navigation privée par exemple) ?
+// Firefox a son propre nom d'erreur ; les codes couvrent les anciens moteurs.
+export function estErreurDeQuota(e: unknown): boolean {
+  const x = e as { name?: unknown; code?: unknown } | null;
+  return x?.name === 'QuotaExceededError' || x?.name === 'NS_ERROR_DOM_QUOTA_REACHED' || x?.code === 22 || x?.code === 1014;
+}
+
 // ⚠️ **Aucun hook n'appelle `localStorage.setItem` directement.** Tout passe par
 // ici : c'est ce qui garantit qu'un refus de conservation vaut pour l'app
 // entière, et qu'ajouter un état persistant demain n'ouvrira pas une fuite.
@@ -124,12 +143,16 @@ export function saveLocal(key: string, value: string) {
     if (!current) {
       // Refus : on n'écrit pas, et on efface ce qui traînerait d'une session
       // précédente — sinon un vieil état ressusciterait au prochain démarrage.
+      marquerEcriture(key, false);
       localStorage.removeItem(key);
       return;
     }
     localStorage.setItem(key, value);
-  } catch {
-    /* stockage indisponible : l'état vaut pour la session */
+    marquerEcriture(key, false);
+  } catch (e) {
+    // Stockage indisponible : l'état vaut pour la session, comme un refus.
+    // ⚠️ Plein, il se DIT (App.tsx) : l'utilisateur croit son travail gardé.
+    if (estErreurDeQuota(e)) marquerEcriture(key, true);
   }
 }
 
@@ -146,6 +169,7 @@ export function loadLocal(key: string): string | null {
 // L'effacement d'une valeur du travail : sur le disque ET dans le miroir.
 export function oublierLocal(key: string) {
   miroir.delete(key);
+  marquerEcriture(key, false);
   try {
     localStorage.removeItem(key);
   } catch {
@@ -196,6 +220,7 @@ export async function purgeDonneesConservees(oublierTravail = true) {
   // Refuser le disque garde le travail de la session ; « Tout supprimer »
   // oublie aussi le miroir, y compris les valeurs jamais écrites sur disque.
   if (oublierTravail) for (const k of miroir.keys()) if (estUneCleDeDonnees(k)) miroir.delete(k);
+  for (const k of nonEcrites) marquerEcriture(k, false);
   for (const k of clesDeDonnees()) {
     try {
       localStorage.removeItem(k);
@@ -245,6 +270,18 @@ function subscribe(l: () => void) {
 
 export function usePersistence(): boolean {
   return useSyncExternalStore(subscribe, () => current, () => current);
+}
+
+// Du travail attend-il, en mémoire seulement, faute de place sur le disque ?
+export const stockagePlein = (): boolean => nonEcrites.size > 0;
+
+function abonnerPlein(l: () => void) {
+  abonnesPlein.add(l);
+  return () => abonnesPlein.delete(l);
+}
+
+export function useStockagePlein(): boolean {
+  return useSyncExternalStore(abonnerPlein, stockagePlein, stockagePlein);
 }
 
 export function persistenceEnabled(): boolean {

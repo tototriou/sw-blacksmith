@@ -242,6 +242,20 @@ Rien n'est envoyé à un serveur. Aucune authentification.
   jour retirerait en silence une conservation dont il dispose depuis toujours.
   Un réglage seul ne vaut pas consentement.
 
+### Stockage plein
+
+`localStorage` tient environ 5 Mo pour toute l'app. Au-delà, le navigateur refuse l'écriture : la
+valeur d'avant reste sur le disque, la nouvelle n'est que dans le miroir et serait perdue à la
+fermeture.
+
+- `saveLocal` reconnaît ce refus (`estErreurDeQuota`) et retient la clé ; `useStockagePlein` est
+  vrai tant qu'une clé attend. Une écriture réussie de la même clé, son oubli ou une purge l'en
+  retire.
+- `App.tsx` affiche alors une notification d'alerte, qui reste jusqu'à la croix. ⚠️ **Une seule fois
+  par lancement** : près du plafond, chaque frappe est un refus.
+- ⚠️ Un stockage **bloqué** (navigation privée) n'est pas un stockage plein : rien ne s'affiche, le
+  réglage est déjà grisé.
+
 ## « Tout supprimer » — `clearAllData` dans [App.tsx](src/App.tsx)
 
 Le bouton est la dernière ligne du bloc « Mes données » des Paramètres, section Compte et données
