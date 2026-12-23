@@ -13,8 +13,10 @@ import { fileURLToPath } from 'node:url';
 import { bilan, debutVerification } from './outils';
 import { Execution, RefusManifeste } from './execution';
 import { lireArguments } from './arguments';
-import type { Selection } from './selection';
+import { nomsDuLot } from './lots';
+import { PREREQUIS, type Selection } from './selection';
 import { testRunSelection } from './run-selection.test';
+import { testLots } from './lots.test';
 import { testRenduOptimizerAlerteDefilement, testRenduOptimizerAlerteCycleDeVie,
   testRenduTelephoneOptimizerAlerteCycleDeVie, testRenduTelephoneOptimizerAlerteFermetures } from './rendu/optimizer-alerte.test';
 import { testRenduOptimizerBandesEquipesClair, testRenduOptimizerBandesEquipesSombre,
@@ -965,6 +967,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testSuiviTableau', testSuiviTableau],
   ['testRunSilencieux', testRunSilencieux],
   ['testRunSelection', testRunSelection],
+  ['testLots', testLots],
   ['testReco', testReco],
   ['testDefensesVisees', testDefensesVisees],
   ['testTrimPartage', testTrimPartage],
@@ -1716,7 +1719,7 @@ function nomsDeLaSelection(brut: Selection, raisons: Map<string, string[]>): Set
 const RACINE = fileURLToPath(new URL('..', import.meta.url));
 
 async function main() {
-  const { filtres, selection, manifeste, lister, maxEntrees } = lireArguments(process.argv.slice(2));
+  const { filtres, selection, manifeste, lister, maxEntrees, lot } = lireArguments(process.argv.slice(2));
   const parNom = filtres.length > 0 ? retenues(filtres) : [];
   if (filtres.length > 0 && parNom.length === 0) {
     console.error(
@@ -1749,6 +1752,15 @@ async function main() {
       attendues = liste.map(([n]) => n);
     }
   }
+  // Le lot se prend en dernier, sur la liste finale : les lots se partagent
+  // exactement ce que la même commande lancerait sans `--lot`.
+  const avantLot = liste.length;
+  if (lot) {
+    const noms = new Set(nomsDuLot(liste.map(([n]) => n), lot, PREREQUIS));
+    liste = liste.filter(([n]) => noms.has(n));
+    attendues = attendues.filter((n) => noms.has(n));
+    console.log(`Lot ${lot.numero}/${lot.total} : ${liste.length} entrée(s) sur ${avantLot}.`);
+  }
   // Le même registre développé et la même liste servent à annoncer, compter et lancer.
   const raisons = new Map<string, string[]>();
   for (const [nom] of liste) {
@@ -1780,10 +1792,11 @@ async function main() {
   execution.fixer(attendues, {
     mode: selection !== null ? 'fichiers modifiés' : filtres.length > 0 ? 'filtres' : 'suite complète',
     filtres,
+    lot,
     detail,
   });
   if (liste.length === 0) console.log('Sélection vide : aucune vérification à lancer.');
-  if (filtres.length > 0 || liste.length < VERIFICATIONS.length) {
+  if (filtres.length > 0 || avantLot < VERIFICATIONS.length) {
     console.log(
       `[33mVérifications ciblées[0m (${liste.length}/${VERIFICATIONS.length}) : ` +
         (process.argv.includes('--silencieux') ? '(liste omise : --silencieux)' : liste.map(([n]) => n).join(', ')) +

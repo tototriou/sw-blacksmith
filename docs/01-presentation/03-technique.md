@@ -112,6 +112,7 @@ npm run dev:api        # le site et le service Discord en local, http://localhos
 npm test               # = node tests/run.mjs
 node tests/run.mjs --lister <filtre>        # sélection finale, sans exécution
 node tests/run.mjs --max-entrees 30 <filtre> # limite explicite avant toute vérification
+node tests/run.mjs --lot <i>/<n>            # une part de la suite (celle d'une machine de la CI)
 npm run lint           # ESLint sur tout le dépôt (eslint.config.js)
 npm run benchmark:optim
 npm run bureau         # l'application de bureau sur le serveur de dev

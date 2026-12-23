@@ -1,8 +1,9 @@
 name: Tests
 
 # La vérification complète d'une pull request vers `main` ou une branche de
-# release : garde-fous de commit rejoués sur chaque commit, types, lint,
-# suite complète (`npm test`), build. Sous Windows, le
+# release : garde-fous de commit rejoués sur chaque commit, types, lint, build
+# (job `controles`), et la suite complète, partagée entre quatre machines (job
+# `suite`). Le job `tests` donne le résultat d'ensemble. Sous Windows, le
 # système sur lequel l'app se développe : les tests des hooks et de Git s'y
 # comportent comme sur la machine de développement.
 #
@@ -23,9 +24,54 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  tests:
+  controles:
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          # Historique complet : le rejeu lit chaque commit de la pull request.
+          fetch-depth: 0
+
+      - name: Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      # `--no-verify` reste possible en local, pas ici : chaque commit de la PR
+      # repasse par les hooks `commit-msg` et `pre-commit`.
+      - name: Garde-fous de commit
+        if: github.event_name == 'pull_request'
+        run: node scripts/verifier-commits.mjs ${{ github.event.pull_request.base.sha }} ${{ github.event.pull_request.head.sha }}
+
+      - name: Dépendances
+        run: npm ci
+
+      - name: Types
+        run: npx tsc --noEmit
+
+      # Les avertissements s'affichent ; seule une erreur fait échouer.
+      - name: Lint
+        run: npm run lint
+
+      - name: Build
+        run: npm run build
+
+  # Chaque machine passe un lot, et les lots se partagent exactement la suite
+  # complète (tests/lots.ts). ⚠️ `lot` va de 1 au nombre de machines, sans
+  # trou : le total vient de la matrice, et un numéro manquant serait un lot
+  # jamais passé.
+  suite:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      # Un échec dans un lot laisse finir les autres : tous les échecs se
+      # lisent en un seul passage.
+      fail-fast: false
+      matrix:
+        lot: [1, 2, 3, 4]
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -45,12 +91,6 @@ jobs:
           git config --global user.name "CI SW Blacksmith"
           git config --global user.email "ci@swblacksmith.local"
 
-      # `--no-verify` reste possible en local, pas ici : chaque commit de la PR
-      # repasse par les hooks `commit-msg` et `pre-commit`.
-      - name: Garde-fous de commit
-        if: github.event_name == 'pull_request'
-        run: node scripts/verifier-commits.mjs ${{ github.event.pull_request.base.sha }} ${{ github.event.pull_request.head.sha }}
-
       - name: Dépendances
         run: npm ci
 
@@ -59,15 +99,22 @@ jobs:
       - name: Navigateur des tests
         run: npx playwright install chromium
 
-      - name: Types
-        run: npx tsc --noEmit
+      - name: Lot de la suite complète
+        run: node tests/run.mjs --lot ${{ matrix.lot }}/${{ strategy.job-total }}
 
-      # Les avertissements s'affichent ; seule une erreur fait échouer.
-      - name: Lint
-        run: npm run lint
-
-      - name: Suite complète
-        run: npm test
-
-      - name: Build
-        run: npm run build
+  # Un seul résultat à lire, vert seulement si tout l'est. `always()` : sans
+  # lui, un job en échec ferait sauter celui-ci, et un job sauté ne dit pas « échec ».
+  tests:
+    needs: [controles, suite]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Résultat d'ensemble
+        env:
+          CONTROLES: ${{ needs.controles.result }}
+          SUITE: ${{ needs.suite.result }}
+        run: |
+          echo "controles : $CONTROLES"
+          echo "suite : $SUITE"
+          [ "$CONTROLES" = success ] && [ "$SUITE" = success ]
