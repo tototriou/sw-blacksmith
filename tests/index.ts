@@ -477,7 +477,7 @@ import { testPalette } from './palette.test';
 import { testLangueResolution, testLangueDictionnaires, testLangueFormats, testLangueReglage, testLangueTexteEnDur } from './langue.test';
 import { testRenduLangueReglage, testRenduLangueParametres, testRenduLangueApp, testRenduLangueFicheRune, testRenduLanguePagesPubliques, testRenduMecaniquesLangues, testRenduLangueRtaSiege, testRenduLangueCompte, testRenduLangueOptimizer, testRenduLangueOptimizerResultats, testRenduLangueSpeedTuning, testRenduLangueFusionRecos, testRenduLangueDegatsReels, testRenduLanguePhrasesDegats, testRenduLangueBureauControles } from './rendu/langue.test';
 import { testLexiqueJeuCouverture, testLexiqueJeuLibelles } from './lexique-jeu.test';
-import { testRenduAppRoutes, testRenduAppNavigation, testRenduAppMobile, testRenduAppFil, testRenduAppLiensMorts, testRenduAppRunesDimension } from './rendu/app.test';
+import { preparerPages, testRenduAppRoutes, testRenduAppNavigation, testRenduAppMobile, testRenduAppFil, testRenduAppLiensMorts, testRenduAppRunesDimension } from './rendu/app.test';
 import { testRenduTelephoneOnglets } from './rendu/onglets-telephone.test';
 import { testEcranPartageMediaQueryVolet, testEcranPartageMemePage, testRenduEcranPartageApp,
   testRenduEcranPartageBarre, testRenduEcranPartageBouton, testRenduEcranPartageSelecteur,
@@ -495,6 +495,7 @@ import { testRenduStockagePlein } from './rendu/stockage-plein.test';
 import { testRenduNotifPlugin } from './rendu/notif-plugin.test';
 import { testRenduBureauTextes } from './rendu/bureau-textes.test';
 import { testRenduMobileTextes } from './rendu/mobile-textes.test';
+import { testModuleALaDemande, testPagesAdresses, testPagesAttente } from './pages-a-la-demande.test';
 import { testThemesBlocs, testThemesContrastes, testThemeClairReglage } from './themes.test';
 import { testRenduBureauCoeursRecherche } from './rendu/recherche-coeurs.test';
 import { testRenduBarreSession } from './rendu/barre-session.test';
@@ -1639,6 +1640,9 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testRenduOptimizerCombatEffectifAffiche', testRenduOptimizerCombatEffectifAffiche],
   ['testRenduTelephoneOptimizerCombatEffectifAffiche', testRenduTelephoneOptimizerCombatEffectifAffiche],
   ['testOptimizerEquipesJetons', testOptimizerEquipesJetons],
+  ['testModuleALaDemande', testModuleALaDemande],
+  ['testPagesAdresses', testPagesAdresses],
+  ['testPagesAttente', testPagesAttente],
   ['testThemesBlocs', testThemesBlocs],
   ['testThemesContrastes', testThemesContrastes],
   ['testThemeClairReglage', testThemeClairReglage],
@@ -1789,6 +1793,9 @@ async function main() {
     filtres,
     detail,
   });
+  // Les rendus d'`App` sont synchrones : ses pages, chargées à la demande, le
+  // sont d'avance (tests/rendu/app.test.tsx).
+  await preparerPages();
   if (liste.length === 0) console.log('Sélection vide : aucune vérification à lancer.');
   if (filtres.length > 0 || liste.length < VERIFICATIONS.length) {
     console.log(

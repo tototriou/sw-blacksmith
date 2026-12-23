@@ -8,7 +8,7 @@ attendu de chaque page est dans [02-app/](../02-app/README.md) : ici on dit *où
 ```mermaid
 flowchart TD
   main["src/main.tsx<br/>migration du stockage, thème"] --> App["src/App.tsx<br/>shell : routage, nav, états remontés"]
-  App --> Pages["src/pages/<br/>une page par route"]
+  App -->|"à la demande"| Pages["src/pages/<br/>une page par route"]
   Pages --> Comp["src/components/<br/>composants par page"]
   Comp --> UI["src/ui/<br/>librairie d'interface"]
   App --> Hooks["src/hooks/<br/>état et persistance"]
@@ -25,6 +25,8 @@ flowchart TD
   Jamais de logique dans un composant.
 - **L'état partagé entre pages est instancié dans `src/App.tsx`** puis passé en prop : c'est ce qui
   permet à un import de compte d'alimenter RTA, siège et compte d'un seul geste.
+- **Une page se charge à la demande** (`src/pages/chargeurs.ts`) : `App` ne l'importe jamais
+  directement ([chargement-des-pages.md](../02-app/transverse/feat-navigation/chargement-des-pages.md)).
 - **Le calcul lourd tourne hors du fil principal**, dans les Web Workers de `src/workers/`.
 - **Les textes affichés viennent de `src/i18n/`**, un dictionnaire par langue lu par
   `useTraduction()` : [feat-langues.md](../02-app/transverse/feat-langues.md).

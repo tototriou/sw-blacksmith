@@ -1420,6 +1420,14 @@ export const fr = {
     confirmer: 'Confirmer',
   },
 
+  // Une page chargée à la demande (src/components/composantALaDemande.tsx).
+  chargementPage: {
+    attente: 'Chargement de la page…',
+    echecTitre: 'Impossible de charger cette partie de l’app',
+    echecTexte: 'Vérifie ta connexion, puis réessaie. Si l’échec dure, une nouvelle version est sans doute en ligne : garde ou exporte ton travail, puis recharge l’app.',
+    reessayer: 'Réessayer',
+  },
+
   // Les contrôles de src/ui/ et les composants partagés par plusieurs écrans.
   controles: {
     // Les graphes zoomables (src/hooks/useZoomGraphe.ts).
