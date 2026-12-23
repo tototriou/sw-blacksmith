@@ -170,11 +170,9 @@ interface Props {
   // - `onDetacher` : recommandation LIÉE, sa corbeille devient « Détacher de ce salon » ;
   // - `publierDans` : recommandation de cet appareil, « Publier dans… » (raison du
   //   refus, ou `null` s'il est permis) ;
-  // - `sousBandeau` : le bandeau du salon est posé juste au-dessus.
   provenance?: { nom: string; etat: EtatAffiche | null };
   onDetacher?: () => void;
   publierDans?: { raison: string | null; onClick: () => void };
-  sousBandeau?: boolean;
   // « Masquer » / « Afficher » dans le ⋯ (lib/recosMasquees.ts).
   masquage?: MasquageReco;
 }
@@ -213,7 +211,6 @@ export default function RecoCard({
   provenance,
   onDetacher,
   publierDans,
-  sousBandeau = false,
   masquage,
 }: Props) {
   const textes = useTraduction();
@@ -441,7 +438,7 @@ export default function RecoCard({
     // ⚠️ **Le volet d'UNE recommandation** (vue Decks, à droite de la liste) :
     // toujours ouvert, en bandes séparées d'un filet — en-tête, consignes,
     // bilan, pagination, puis les lignes de decks, bord à bord.
-    <section ref={racine} className={`${sousBandeau ? 'rounded-b-xl' : 'rounded-xl'} min-w-0 border transition-colors ${AURA[status]}`} data-volet-reco>
+    <section ref={racine} className={`min-w-0 rounded-xl border transition-colors ${AURA[status]}`} data-volet-reco>
       <div className="border-b border-border-soft px-4 py-3 compact:px-3">
       {/* En-tête de la recommandation.
           ⚠️ **TROIS zones, pas deux.** Le titre et les icônes d'action
