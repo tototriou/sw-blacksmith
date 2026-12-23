@@ -33,11 +33,11 @@ export function testSpeedTuneDepuisPlanFidele() {
       }
   egal(accords, n, `les ${n} plans rouverts donnent les mêmes actions que leur projection`);
 
-  // Un plan sans sort choisi pour le lanceur : l'outil ne lui prête pas celui de son kit.
+  // Un plan sans sort choisi pour le lanceur : l'état ne lui en prête pas, l'analyse d'ouverture le fera.
   const sansChoix = planDepuisSpeedTune(lignesDe({ a: 200, b: 160, c: 150, e: 150 }), leads, { sort: {} }, ordre, donnees);
   if (!('plan' in sansChoix)) throw new Error('refus');
   const e = rouvert(sansChoix.plan);
-  egal(e.choix.sort['allie:9001'], '', 'choix absent : « aucun sort » explicite');
+  egal(e.choix.sort['allie:9001'], undefined, 'choix absent : laissé à l’analyse d’ouverture');
   egal(actions(tuneDe(e.lignes, e.leads, donnees, e.choix)), actions(plateauDuPlan(sansChoix.plan, donnees, bestiaire)), 'et le plateau reste celui du plan');
   egal([e.ordreRange, e.ordre], [true, ordre], 'ordre voulu du plan, rangé');
 
@@ -47,6 +47,11 @@ export function testSpeedTuneDepuisPlanFidele() {
   if (!('plan' in avecRef)) throw new Error('refus');
   const r = rouvert(avecRef.plan).lignes.find((l) => l.uid === uidReference(A.id));
   ok(!!r?.reference && r.runeSpeed === 150, 'adversaire de référence : rendu tel quel, référence comprise');
+  const reglee = planDepuisSpeedTune([...lignesDe({ a: 200, b: 160, c: 150, e: 150 }), { ...ref, reference: false }], leads, choix, ordre, donnees);
+  if (!('plan' in reglee)) throw new Error('refus');
+  const main = rouvert(reglee.plan).lignes.find((l) => l.uid === uidReference(A.id));
+  ok(!main?.reference && main?.runeSpeed === 150, 'référence réglée à la main : rendue comme un adversaire à part entière, l’analyse ne la repose pas');
+  ok(!('referenceReglee' in avecRef.plan.lignes.find((l) => l.uid === uidReference(A.id))!), 'référence intacte : rien de plus dans le plan');
   const manque = etatDepuisPlan(planDe(analysees(lignesDe({ a: 200, b: 160, c: 150, e: 150 }))), donnees, new Map([[A.id, A], [B.id, B], [E.id, E]]));
   egal(manque, { motif: 'monstre-introuvable', monsterId: C.id }, 'monstre absent du bestiaire : la modale ne s’ouvre pas');
 }

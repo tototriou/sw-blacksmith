@@ -51,7 +51,8 @@ le plan. Son membre est créé dans la liste comme aujourd'hui, sans contrainte.
 
 L'adversaire de référence est une ligne du camp d'en face : il entre dans le
 plan comme un adversaire ordinaire, à ses valeurs du moment. Il ne suit plus
-l'allié qu'il copiait.
+l'allié qu'il copiait. Réglé à la main, il porte `referenceReglee` : l'outil
+rouvert sur le plan ne le repose pas.
 
 ### Provenance des cases
 

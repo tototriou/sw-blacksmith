@@ -4,7 +4,7 @@
 import type { Monster } from '../types';
 import type { LeadInfo } from './speed';
 import { analyseAutomatique, type ChoixSorts, type DonneesKit } from './speedTuneAuto';
-import { ligneVierge, uidDe, type Leads, type Ligne } from './speedTuneLignes';
+import { estUidReference, ligneVierge, type Leads, type Ligne } from './speedTuneLignes';
 import { entreesDuPlan, horlogeDuPlan, planDepuisSpeedTune, planTient, type Bestiaire, type EntreesLigne, type PlanSpeedTune, type RefusPlan } from './planSpeedTune';
 import type { ContenuSpeedTune } from './speedTune';
 import { ligneModifiee } from './speedTuneMembre';
@@ -29,25 +29,19 @@ export interface EtatOutil {
 
 export type RefusOuverture = { motif: 'monstre-introuvable'; monsterId: Monster['id'] };
 
-const estReference = (uid: string) => uid.startsWith(uidDe('ennemi', 'ref:'));
-
-// Les choix du plan, une ligne sans sort recevant « aucun sort » (chaîne vide),
-// adversaire de référence compris :
-// la projection (`deviner: false`) ne lui a rien prêté, l'outil ne doit pas lui
-// prêter le sort de son kit.
-export function choixExplicites(plan: PlanSpeedTune): Required<ChoixSorts> {
-  const sort = { ...(plan.choix.sort ?? {}) };
-  for (const l of plan.lignes) if (sort[l.uid] === undefined) sort[l.uid] = '';
-  return { sort, sort2: { ...(plan.choix.sort2 ?? {}) }, cible: { ...(plan.choix.cible ?? {}) }, atbChoisi: { ...(plan.choix.atbChoisi ?? {}) } };
+// Les choix du plan, tels quels : un choix absent le reste, l'analyse
+// d'ouverture le complète depuis le kit. « Aucun sort » choisi est une chaîne vide.
+function choixDuPlan(plan: PlanSpeedTune): Required<ChoixSorts> {
+  return { sort: { ...(plan.choix.sort ?? {}) }, sort2: { ...(plan.choix.sort2 ?? {}) }, cible: { ...(plan.choix.cible ?? {}) }, atbChoisi: { ...(plan.choix.atbChoisi ?? {}) } };
 }
 
 // Les lignes d'un plan, grilles comprises : les cases saisies comme saisies, et
 // les cases automatiques de la PROJECTION du plan (`deviner: false`, saisies
-// prioritaires), posées comme automatiques. L'outil rouvert donne ainsi le
-// plateau du plan. ⚠️ `d` doit porter les kits de TOUTES les lignes.
+// prioritaires), posées comme automatiques. L'état rendu donne ainsi le plateau
+// du plan ; l'outil l'analyse ensuite (useSpeedTune.ts). ⚠️ `d` doit porter les kits de TOUTES les lignes.
 export function etatDepuisPlan(plan: PlanSpeedTune, d: DonneesKit, monstres: Bestiaire): EtatOutil | RefusOuverture {
   for (const l of plan.lignes) if (!monstres.has(l.monsterId)) return { motif: 'monstre-introuvable', monsterId: l.monsterId };
-  const choix = choixExplicites(plan);
+  const choix = choixDuPlan(plan);
   const saisiesAllies = new Map(plan.lignes.filter((l) => l.camp === 'allie').map((l) => [l.uid, { atb: l.atb, speed: l.speed }] as const));
   const { mods } = analyseAutomatique(entreesDuPlan(plan, monstres), 0, d, {
     choix,
@@ -66,7 +60,7 @@ export function etatDepuisPlan(plan: PlanSpeedTune, d: DonneesKit, monstres: Bes
       artefactBuff: l.artefactBuff,
       cumulsPassif: l.cumulsPassif,
       ...(l.passifActif !== undefined ? { passifActif: l.passifActif } : {}),
-      ...(estReference(l.uid) ? { reference: true } : {}),
+      ...(estUidReference(l.uid) && !l.referenceReglee ? { reference: true } : {}),
     };
     const m = mods.get(l.uid);
     if (m) return { ...base, ...m };

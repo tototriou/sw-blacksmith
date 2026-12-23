@@ -91,6 +91,7 @@ export const uidDe = (camp: Camp, id: string | number) => `${camp}:${id}`;
 // passe `idReference` à l'analyse : écrits séparément, les deux divergeraient et
 // ce que l'analyse écrit n'atterrirait nulle part.
 export const uidReference = (id: string | number) => uidDe('ennemi', `ref:${id}`);
+export const estUidReference = (uid: string) => uid.startsWith(uidReference(''));
 
 export function ligneVierge(monster: Monster, camp: Camp): Ligne {
   return {

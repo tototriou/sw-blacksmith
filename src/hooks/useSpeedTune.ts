@@ -28,6 +28,7 @@ import {
   Leads,
   aLaMain,
   ampliDe as ampliDeLignes,
+  casesSaisies,
   combatDe as combatDeLigne,
   entreeDe as entreeDeLigne,
   plateauDeLignes,
@@ -324,8 +325,7 @@ export function useSpeedTune({
   // ⚠️ **Ouverture DEPUIS L'OPTIMIZER** : l'état est chargé une fois. Un plan
   // attend les kits de TOUTES ses lignes, des deux camps, puis revient en lignes
   // portant la projection du plan : l'outil rouvert donne le plateau du plan.
-  // L'analyse n'est pas relancée : elle prêterait des sorts absents et poserait
-  // une référence.
+  // L'analyse part ensuite toute seule (`analyseALOuverture`).
   const [restauration, setRestauration] = useState<'attente' | 'prete' | 'introuvable' | null>(ouverture ? 'attente' : null);
   const bestiaire = useMemo(() => new Map(allMonsters.map((m) => [m.id, m] as const)), [allMonsters]);
   const poserEtat = (e: EtatOutil) => {
@@ -341,6 +341,7 @@ export function useSpeedTune({
     setOrdreVoulu(e.ordre);
     setOrdreRange(e.ordreRange);
     setContenu(e.contenu);
+    if (e.lignes.some((l) => l.camp === 'allie')) setAnalyseALOuverture(true);
   };
   // Les kits de TOUTES les lignes du plan, lus à part : ils ne dépendent pas
   // des lignes de l'outil, qu'un geste pendant la lecture pourrait changer.
@@ -367,8 +368,9 @@ export function useSpeedTune({
     setRestauration('prete');
   }, [ouverture, kitsPlan, sansKit, bestiaire]);
   // « Appliquer » attend aussi les kits des lignes de l'outil : un plan construit
-  // sans eux perdrait les sorts et les gains de passif de référence.
-  const kitsLus = lignes.every((l) => l.monster.com2usId == null || kits.has(l.monster.com2usId));
+  // sans eux perdrait les sorts et les gains de passif de référence. Et
+  // l'analyse d'ouverture, qui écrit ces sorts.
+  const kitsLus = !analyseALOuverture && lignes.every((l) => l.monster.com2usId == null || kits.has(l.monster.com2usId));
 
   // Decks importables : les équipes de siège du compte qui portent au moins un
   // monstre connu. `cle` porte la source, jamais `team.id` seul — deux équipes
@@ -619,7 +621,12 @@ export function useSpeedTune({
   // deux chemins pour une même question, et ils ont fini par se contredire — une
   // équipe déclarée « pas speed tune » au siège et « speed tune » dans l'outil.
   // Un seul calcul, une seule réponse.
-  function analyser() {
+  //
+  // `respecterPlan` : l'analyse d'ouverture d'un plan. Les cases saisies et
+  // l'adversaire du plan restent tels quels, pour qu'ouvrir ne change pas le
+  // verdict d'une équipe déjà réglée ; une référence n'est posée que si
+  // personne n'est en face.
+  function analyser({ respecterPlan = false }: { respecterPlan?: boolean } = {}) {
     // ⚠️ **L'analyse remplit AUSSI l'ordre des sorts** : elle y pose l'ordre que
     // les vitesses produisent et, pour chacun, le sort que son kit a retenu.
     // Un sort déjà CHOISI n'est jamais réécrit (sinon le choix se
@@ -647,7 +654,10 @@ export function useSpeedTune({
     // ⚠️ Le MÊME constructeur que `ligneReference` (voir speedTuneLignes.ts) :
     // la référence a son propre espace de noms pour ne pas écraser un vrai
     // adverse portant le même monstre.
-    const uidRef = modele ? uidReference(modele.monster.id) : undefined;
+    const garderEnFace = respecterPlan && lignesVisibles.some((l) => l.camp === 'ennemi');
+    const uidRef = garderEnFace
+      ? lignesVisibles.find((l) => l.reference)?.uid
+      : modele ? uidReference(modele.monster.id) : undefined;
     // ⚠️ Le lead voyage DANS chaque entrée (`EntreeAuto.lead`) : c'est la seule
     // façon de dire « +33 % pour les alliés Eau seulement ». Le second argument
     // n'est plus que le repli d'un monstre qui n'en porterait pas.
@@ -675,7 +685,7 @@ export function useSpeedTune({
     // de liste, exactement comme le fait `analyseAuto` ; sinon les deux chemins
     // trancheraient l'égalité dans deux sens.
     const vraiEnnemi = lignesVisibles.some((l) => l.camp === 'ennemi' && !l.reference);
-    const poseReference = !vraiEnnemi || toujoursReference;
+    const poseReference = !garderEnFace && (!vraiEnnemi || toujoursReference);
     const lignesAnalysees =
       poseReference && modele
         ? [...lignes.filter((l) => !l.reference && l.uid !== uidRef), ligneReference(modele)]
@@ -685,6 +695,10 @@ export function useSpeedTune({
       choix: { sort: choix, sort2: sortChoisi2, cible: cibleSort, atbChoisi: atbChoisi },
       idReference: uidRef,
       horizon: horloge,
+      ...(respecterPlan ? { saisiesAllies: new Map(allies.flatMap((l) => {
+        const saisies = casesSaisies(l);
+        return saisies ? [[l.uid, saisies] as const] : [];
+      })) } : {}),
     });
 
     if (!ordreRange) {
@@ -756,8 +770,8 @@ export function useSpeedTune({
     analyser();
   }, [sortsSignature, auto]);
 
-  // ⚠️ **L'analyse part TOUTE SEULE quand on arrive depuis un deck** — et
-  // seulement là. La question est déjà posée : on a cliqué « voir le speed tune »
+  // ⚠️ **L'analyse part TOUTE SEULE quand on arrive depuis un deck ou depuis une
+  // équipe de l'Optimizer** — et seulement là. La question est déjà posée : on a cliqué « voir le speed tune »
   // sur une équipe précise, et la carte du siège venait d'y répondre. Faire
   // recliquer « Analyser » pour obtenir cette même réponse serait un geste pour
   // rien.
@@ -777,7 +791,7 @@ export function useSpeedTune({
     if (allies.length === 0) return;
     if (!allies.every((l) => l.monster.com2usId == null || kits.has(l.monster.com2usId))) return;
     setAnalyseALOuverture(false);
-    analyser();
+    analyser({ respecterPlan: !!planOuvert });
     setSuivre(true);
   }, [analyseALOuverture, lignesVisibles, kits]);
 
