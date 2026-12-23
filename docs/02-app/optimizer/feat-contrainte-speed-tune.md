@@ -275,7 +275,9 @@ Swift recherchés et l'identité des données de kits. Elle se garde en cache so
 l'empreinte de ce contexte et se recalcule quand il change (validation,
 invalidation ou changement de build d'un autre membre, recalcul du plan,
 réimport, reprise d'un point de sauvegarde). Tant que les kits ne sont pas
-chargés, aucune zone n'est publiée et la recherche ne part pas. Un calcul en
+chargés, aucune zone n'est publiée et la recherche ne part pas ; une fiche dont
+la lecture échoue est redemandée toutes les 5 s, jamais prise pour un kit vide,
+dont la zone fausse resterait en cache. Un calcul en
 cours est abandonné quand son contexte change. La recherche n'en relance aucun,
 ni par candidat de runes, ni par paire.
 
@@ -463,6 +465,5 @@ stockage.
   ses valeurs du plan.
 - Pas encore faits : l'affichage des deux leads quand le lead effectif diffère,
   l'annonce de « Recalculer » quand les gains d'une ligne changent, le verdict
-  dans la liste des équipes ; un échec de lecture des kits laisse l'encart sur
-  « lecture des kits ». Suivi :
+  dans la liste des équipes. Suivi :
   [pistes-optimizer.md § Contrainte de speed tune : ce qui reste à faire](../../05-feuille-de-route/pistes-optimizer.md#contrainte-de-speed-tune--ce-qui-reste-à-faire).

@@ -15,8 +15,9 @@ celui qu'on cherche à devancer.
 
 ⚠️ **Rien ne se saisit : l'utilisateur n'a pas à aller chercher ce que fait le
 monstre, et la card n'a AUCUN champ pour ça.** Les deux valeurs sont lues dans
-les compétences pré-générées (`public/data/skills/<com2usId>.json`, un seul point
-d'entrée `chargerDetail`) — lecture pure dans
+les compétences pré-générées (`public/data/skills/<com2usId>.json`, lues par
+`suivreDetails`, qui redemande une fiche en échec :
+[feat-monstres.md](../compte/feat-monstres.md)) — lecture pure dans
 [speedTuneKit.ts](src/lib/speedTuneKit.ts), **testée**
 ([tests/speed-tune.test.ts](tests/speed-tune.test.ts)).
 
