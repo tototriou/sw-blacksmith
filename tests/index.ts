@@ -441,6 +441,7 @@ import testRecoOrdre from './reco-ordre.test';
 import { testRecosMasquees } from './recos-masquees.test';
 import testRecoRunage from './reco-runage.test';
 import { testCaptureCounter } from './capture-counter.test';
+import { testCaptureWorkerRepos } from './capture-worker-repos.test';
 import { testRecoCounterEquipe, testRecoDefensesDesRecos } from './reco-counter.test';
 import { testAjoutOffenseRecoCombat, testAjoutOffenseRecoEquipe } from './ajout-offense-reco.test';
 import { testRecoModifies } from './reco-modifies.test';
@@ -702,6 +703,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testCaptureEcran', testCaptureEcran],
   ['testCaptureSansVit', testCaptureSansVit],
   ['testCaptureCounter', testCaptureCounter],
+  ['testCaptureWorkerRepos', testCaptureWorkerRepos],
   ['testCapturesReelles', testCapturesReelles],
   ['testSpeedtuneAnalyse', testSpeedtuneAnalyse],
   ['testSpeedtuneChoixSorts', testSpeedtuneChoixSorts],
