@@ -375,6 +375,7 @@ import testMonstreFormes from './monstre-formes.test';
 import testCurationFormesJouables from './curation-formes-jouables.test';
 import testInventaireCompetences from './inventaire-competences.test';
 import testIndexCompetences from './index-competences.test';
+import { testChargerMonstres } from './charger-monstres.test';
 import testFiltresBestiaire from './filtres-bestiaire.test';
 import testDonneesAuxiliaires, { testDonneesFastPaceGeneration } from './donnees-auxiliaires.test';
 import testDegatsAutreForme from './degats-autre-forme.test';
@@ -995,6 +996,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testCurationFormesJouables', testCurationFormesJouables],
   ['testInventaireCompetences', testInventaireCompetences],
   ['testIndexCompetences', testIndexCompetences],
+  ['testChargerMonstres', testChargerMonstres],
   ['testFiltresBestiaire', testFiltresBestiaire],
   ['testDonneesAuxiliaires', testDonneesAuxiliaires],
   ['testDonneesFastPaceGeneration', testDonneesFastPaceGeneration],
