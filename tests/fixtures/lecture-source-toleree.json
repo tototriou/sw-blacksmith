@@ -7,6 +7,13 @@
   ],
   "entrees": [
     {
+      "fichier": "tests/precharger-app.test.ts",
+      "cible": "src/pages/chargeurs.ts",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Le plugin du build lit ce fichier comme du texte pour connaître le fichier de chaque page : il est éprouvé sur sa vraie entrée."
+    },
+    {
       "fichier": "tests/polices.test.ts",
       "cible": "src/polices.css",
       "occurrences": 1,
