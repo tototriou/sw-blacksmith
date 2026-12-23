@@ -2049,6 +2049,8 @@ export const en: Dictionnaire = {
     compteEnChargement: 'Your account is still loading: saving waits until it is read again.',
     equipesEnChargement: 'Your saved teams are still loading: saving waits until they are read again.',
     sessionEchec: 'The session was not saved',
+    stockagePlein:
+      'Storage full: your latest changes are not saved and will be lost when you close the app. Export them, then delete what you no longer need.',
     sessionChargee: (nom: string) => `Session loaded · ${nom}`,
     chargement: {
       echecTitre: 'The session was not loaded',

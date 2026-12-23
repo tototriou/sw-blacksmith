@@ -37,7 +37,7 @@ recommandation. Aucun n'est atteint aujourd'hui.
 | Dette | Mesure | Comment la retrouver | Depuis |
 | --- | --- | --- | --- |
 | **La lecture de tous les salons tient en une réponse.** La route `tout` rend la recommandation de chaque salon que le membre lit, tous serveurs confondus, et Vercel refuse une réponse de plus de 4,5 Mo. Au-delà, la synchronisation échoue en entier pour ce membre, à chaque ouverture (« Discord ne répond pas »), tant qu'aucune recommandation ne maigrit | toutes les sorties YouTube dans des salons qu'un même membre lit : 2,6 Mo compact (2026-11-21) | `api/_source/service/routeur.ts`, route `GET tout` | 2026-11-21 |
-| **Les recommandations se gardent dans `localStorage`**, d'environ 5 Mo par site selon le navigateur, avec le reste de l'app (prépa RTA, Optimizer…). Un dépassement est avalé sans rien dire par `saveLocal` : les recommandations valent pour la session et disparaissent au prochain lancement, sans avertissement | toutes les sorties YouTube importées : environ 2,6 Mo à elles seules (2026-11-21) | `src/hooks/useSiegeRecos.ts`, `saveLocal` de `src/hooks/usePersistence.ts` | 2026-11-21 |
+| **Les recommandations se gardent dans `localStorage`**, d'environ 5 Mo par site selon le navigateur, avec le reste de l'app (prépa RTA, Optimizer…). Au-delà, l'écriture est refusée : l'app le dit, mais les modifications ne valent que pour la session et disparaissent au prochain lancement | toutes les sorties YouTube importées : environ 2,6 Mo à elles seules (2026-11-21) | `src/hooks/useSiegeRecos.ts`, `saveLocal` de `src/hooks/usePersistence.ts` | 2026-11-21 |
 
 Pistes envisagées :
 
@@ -51,8 +51,7 @@ Pistes envisagées :
 - **Compresser le transport** (gzip, puis base64 : +33 %, mais un JSON de recommandations, fait
   des mêmes clés répétées, se compresse fortement) pour la publication et `tout`. Le fichier posté dans Discord
   reste un JSON lisible, pour qu'un membre puisse en déposer un à la main.
-- **Garder les recommandations en IndexedDB**, comme le compte importé, ou au moins dire quand
-  `localStorage` refuse d'écrire.
+- **Garder les recommandations en IndexedDB**, comme le compte importé.
 - **Côté usage** : découper une très grosse recommandation en plusieurs salons (un par chaîne, ou
   par période), chacun sous les plafonds.
 
