@@ -26,7 +26,6 @@ export const RELEASES_EN: Release[] = [
       { kind: 'fix', scope: 'Optimizer', text: 'After an export from a scrolled page, the Optimizer shows in full, without losing the top of the page.' },
       { kind: 'feat', scope: 'Optimizer', text: 'Speed tuning opened from a team runs the analysis on its own.' },
       { kind: 'fix', scope: 'Optimizer', text: '“Apply to the team” puts the Swift set ticked in speed tuning into the monster’s searched sets.' },
-      { kind: 'fix', scope: 'Siege', text: 'Moving between recommendations, statistics and settings no longer rereads every Discord channel each time.' },
     ],
   },
   {
