@@ -11,6 +11,7 @@ import { habillerBureau, sessionBureau } from './lib/bureau';
 import { habillerMobile, installerPontMobile } from './lib/mobile';
 import { lireSession } from './lib/session';
 import { appliquerSession } from './lib/chargementSession';
+import { chargerLeResteAuRepos, pageDeLAdresse, PAGES } from './pages/chargeurs';
 
 // ⚠️ En DÉVELOPPEMENT seulement (le module s'arrête de lui-même en production).
 // `overflow-x: hidden` masque les débordements ; ce détecteur les NOMME, sinon
@@ -42,7 +43,12 @@ async function demarrer() {
   // De même dans l'application Android : les barres du système.
   habillerMobile();
 
+  // La page de l'adresse est demandée EN MÊME TEMPS que l'app : demandée par
+  // l'app, elle n'arriverait qu'un aller-retour plus tard. Un échec se dit à sa
+  // place dans l'app (src/components/composantALaDemande.tsx).
+  const page = PAGES[pageDeLAdresse(window.location.hash)].charger().catch(() => {});
   const { default: App } = await import('./App');
+  await page;
   // En développement seulement : le cadre « DEV », et le titre de la fenêtre (la
   // barre des tâches) qui le dit aussi. Le build retire tout le bloc.
   let marqueur: React.ReactNode = null;
@@ -67,5 +73,6 @@ async function demarrer() {
       {marqueur}
     </React.StrictMode>
   );
+  chargerLeResteAuRepos();
 }
 void demarrer();

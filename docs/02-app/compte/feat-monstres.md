@@ -266,8 +266,14 @@ l'unique point d'entrée [monsterSkills.ts](src/lib/monsterSkills.ts).
   jumeaux. Le sens du lien est gardé (`versCeSort`, `depuisCeSort`, `mutuel`) ;
   ce qu'elles valent pour les dégâts est décidé dans `damage.ts`.
 - `chargerDetail` **ne lève jamais** : une fiche indisponible n'est pas une
-  erreur d'application. Les absences sont **mémorisées** aussi — sans quoi un
-  monstre sans fiche relancerait une requête vouée au 404 à chaque ouverture.
+  erreur d'application. Les absences (404) sont **mémorisées** aussi — sans quoi
+  un monstre sans fiche relancerait une requête vouée au 404 à chaque ouverture.
+  ⚠️ **Un échec ne l'est jamais** (réseau coupé, serveur en erreur) : rouvrir la
+  fiche la redemande.
+- `suivreDetails` est l'entrée des **calculs** qui se tromperaient sans la fiche
+  (les vitesses lues dans les kits) : une fiche en échec n'est pas rendue comme
+  un kit vide, elle est redemandée toutes les 5 s jusqu'à arriver. D'ici là, le
+  speed tuning, le siège et l'Optimizer disent que la lecture est en cours.
 
 ## Recherche & filtres
 
