@@ -1,0 +1,47 @@
+# Chargement des pages à la demande
+
+Partie de [Navigation](README.md).
+
+Chaque page est un fichier à part du build : le premier écran n'attend que le code de la page
+demandée, pas celui de l'Optimizer pour qui ouvre l'accueil.
+
+Fichiers : [chargeurs.ts](src/pages/chargeurs.ts) (la liste des pages, celle de l'adresse),
+[moduleALaDemande.ts](src/lib/moduleALaDemande.ts) (un `import()` lu ensuite de façon synchrone),
+[composantALaDemande.tsx](src/components/composantALaDemande.tsx) (attente et échec),
+[App.tsx](src/App.tsx) (les pages affichées), [main.tsx](src/main.tsx) (l'ordre des demandes).
+
+## L'ordre
+
+1. **La page de l'adresse, en même temps que l'app.** `main.tsx` la demande par `pageDeLAdresse`,
+   sans attendre `App`, puis affiche les deux ensemble : au lancement, pas d'écran d'attente.
+2. **Le reste, une fois l'écran affiché et le navigateur au repos**, une page après l'autre
+   (`chargerLeResteAuRepos`). ⚠️ Sans cela, un onglet resté ouvert perdrait ses autres pages dès que
+   le réseau se coupe, ou qu'une nouvelle version remplace les fichiers de la sienne. Pas lancé si
+   le navigateur demande d'économiser les données (`saveData`).
+3. **À l'ouverture**, une page qui n'est pas encore arrivée passe devant. Chargée, elle s'affiche au
+   premier rendu, sans attente.
+
+Le speed tuning ouvert par la palette suit la même règle (`DIALOGUES`) : rien pendant l'attente,
+une modale en cas d'échec.
+
+## Attente et échec
+
+- **L'attente est muette pendant 300 ms** (`.attente-page`) : une page qui arrive vite ne fait pas
+  clignoter un message.
+- **L'échec se dit, avec « Réessayer »** (réseau coupé, ou version remplacée). ⚠️ Jamais de
+  rechargement d'office : sans « Garder mes données », il effacerait le travail en cours.
+
+## Ajouter une page
+
+L'inscrire dans `PAGES` et dans `PAR_SEGMENT` (`chargeurs.ts`), puis en faire un composant dans
+`App.tsx` par `composantALaDemande`. ⚠️ **Jamais d'`import` direct d'une page** dans `App.tsx` ni
+dans un module que toutes emploient : elle reviendrait dans le premier chargement sans que rien ne
+le signale. Un `import type` est sans effet.
+
+⚠️ `chargeurs.ts` ne contient que des `import()` : `main.tsx` le lit avant d'avoir appliqué une
+session chargée ([feat-sauvegarde-session.md](../feat-sauvegarde-session.md)). Pour la même raison,
+les morceaux nommés de `vite.config.ts` (`manualChunks`) n'accueillent que React et les icônes,
+jamais un module qui lit un réglage à son chargement.
+
+Tests : `node tests/run.mjs pages modulealademande`. Les rendus d'`App` en Node ont leurs pages
+chargées d'avance (`preparerPages`, `tests/index.ts`).

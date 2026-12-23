@@ -31,7 +31,6 @@ import {
 import Palette, { RecherchePalette } from './components/Palette';
 import DrapeauLangue from './components/DrapeauLangue';
 import { resultatsPalette } from './components/palette/recherchePalette';
-import SpeedTuneModale from './components/outils/SpeedTuneModale';
 import MonsterDetailDialog from './components/MonsterDetailDialog';
 import { autreForme, jumeauDeCollab } from './lib/monsterForms';
 import { choixTheme, setTheme } from './hooks/useTheme';
@@ -39,22 +38,12 @@ import { choixMesure, setRuneMetric } from './hooks/useRuneMetric';
 import { setChoixLangue, useTraduction } from './hooks/useLangue';
 import { LANGUES, NOM_LANGUE } from './i18n';
 import type { DeckInitial } from './hooks/useSpeedTune';
-import HomePage from './pages/HomePage';
-import BestiaryPage from './pages/BestiaryPage';
-import RtaPage from './pages/RtaPage';
-import SiegePage, { SiegeTab } from './pages/SiegePage';
-import MechanicsPage from './pages/MechanicsPage';
-import ReleasesPage from './pages/ReleasesPage';
-import TelechargerPage from './pages/TelechargerPage';
-import BotDiscordPage from './pages/BotDiscordPage';
+import type { SiegeTab } from './pages/SiegePage';
+import { DIALOGUES, PAGES } from './pages/chargeurs';
+import { composantALaDemande, dialogueALaDemande } from './components/composantALaDemande';
 import { ongletBotValide, type OngletBot } from './lib/botDiscord';
 import { sectionParametresValide, type SectionParametres } from './lib/sectionsParametres';
-import SwExporterPage from './pages/SwExporterPage';
-import AccountPage from './pages/AccountPage';
-import OutilsPage from './pages/OutilsPage';
 import OptimizerImportRapport from './components/outils/OptimizerImportRapport';
-import ArenePage, { RunesDimensionPage } from './pages/ArenePage';
-import SettingsPage from './pages/SettingsPage';
 import AccountImportControl from './components/AccountImportControl';
 import SettingsMenu from './components/SettingsMenu';
 import Sidebar, {
@@ -97,8 +86,6 @@ import {
 } from './hooks/usePersistence';
 import { ConfirmDialog, KeepAccountDialog, Modale } from './ui/Dialogs';
 import { useEquipesEnregistrees } from './hooks/useEquipesEnregistrees';
-import EquipesSection from './components/account/equipes/EquipesSection';
-import ObjectifsSection from './components/account/ObjectifsSection';
 import type { DemandeEquipeOptimizer } from './lib/importEquipesEnregistrees';
 import type { ContexteSourcesEquipes } from './lib/sourcesEquipesEnregistrees';
 import { indexerInventaire } from './lib/equipesEnregistrees';
@@ -194,6 +181,25 @@ import { VUES_INVENTAIRE, hashVue, vueParDefaut, vueValide, type CleNavigation }
 import { LIEN_DISCORD, NOM_APP } from './marque';
 import { CLASSE_NOM, SymboleLogo } from './components/Logo';
 import { LogoDiscord } from './components/IconesSystemes';
+
+// Les pages, chargées à la demande (src/pages/chargeurs.ts).
+const HomePage = composantALaDemande(PAGES.accueil, (m) => m.default);
+const BestiaryPage = composantALaDemande(PAGES.bestiaire, (m) => m.default);
+const RtaPage = composantALaDemande(PAGES.rta, (m) => m.default);
+const SiegePage = composantALaDemande(PAGES.siege, (m) => m.default);
+const ArenePage = composantALaDemande(PAGES.arene, (m) => m.default);
+const RunesDimensionPage = composantALaDemande(PAGES.arene, (m) => m.RunesDimensionPage);
+const AccountPage = composantALaDemande(PAGES.compte, (m) => m.default);
+const ObjectifsSection = composantALaDemande(PAGES.objectifs, (m) => m.default);
+const EquipesSection = composantALaDemande(PAGES.equipes, (m) => m.default);
+const OutilsPage = composantALaDemande(PAGES.outils, (m) => m.default);
+const MechanicsPage = composantALaDemande(PAGES.mecaniques, (m) => m.default);
+const ReleasesPage = composantALaDemande(PAGES.nouveautes, (m) => m.default);
+const TelechargerPage = composantALaDemande(PAGES.telecharger, (m) => m.default);
+const BotDiscordPage = composantALaDemande(PAGES.botDiscord, (m) => m.default);
+const SwExporterPage = composantALaDemande(PAGES.swExporter, (m) => m.default);
+const SettingsPage = composantALaDemande(PAGES.parametres, (m) => m.default);
+const SpeedTuneModale = dialogueALaDemande(DIALOGUES.speedTune, (m) => m.default);
 
 // Adresses affichées telles quelles dans le pied de page, dans toutes les langues.
 const SITE_SWARFARM = 'swarfarm.com';

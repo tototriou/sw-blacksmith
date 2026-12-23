@@ -1350,6 +1350,14 @@ export const en: Dictionnaire = {
     confirmer: 'Confirm',
   },
 
+  // Une page chargée à la demande (src/components/composantALaDemande.tsx).
+  chargementPage: {
+    attente: 'Loading the page…',
+    echecTitre: 'This part of the app could not be loaded',
+    echecTexte: 'Check your connection, then try again. If it keeps failing, a new version is probably online: keep or export your work, then reload the app.',
+    reessayer: 'Try again',
+  },
+
   controles: {
     vueEntiere: 'Back to the full view',
     trierCroissant: 'Sort from smallest to largest',
