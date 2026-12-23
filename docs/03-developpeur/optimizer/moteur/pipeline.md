@@ -1,6 +1,6 @@
 # Pipeline de la recherche de runes
 
-Voir aussi : elagages.md, artefacts.md, ../../../02-app/optimizer/ (feat-interruption.md, ecran/resultats.md), ../invariants.md.
+Voir aussi : elagages.md, artefacts.md, ../../../02-app/optimizer/ (feat-interruption.md, ecran/resultats.md), ../invariants/README.md.
 
 Ce fichier suit une recherche dans l'ordre où le code l'exécute, une section
 par étape : ce qu'elle fait, le fichier et la fonction qui la portent, et le
@@ -12,9 +12,10 @@ d'entre eux (paire d'artéfacts et relique), dans un Worker dédié quand il est
 disponible. L'écran n'affiche que les builds ainsi vérifiés, sauf quand
 l'optimisation d'artéfacts est coupée. La dernière section dit ce qu'un arrêt
 avant terme rend. Les contraintes à ne pas casser sont dans
-[../invariants.md § Algorithme](../invariants.md),
-[../invariants.md § Artéfacts](../invariants.md) et
-[../invariants.md § Workers](../invariants.md).
+[../invariants/algorithme.md](../invariants/algorithme.md),
+[../invariants/artefacts.md](../invariants/artefacts.md),
+[../invariants/resultats.md](../invariants/resultats.md) et
+[../invariants/workers.md](../invariants/workers.md).
 
 | Étape | Fichier | Fonction | Détail |
 | --- | --- | --- | --- |

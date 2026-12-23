@@ -1,6 +1,6 @@
 # Harnais de diagnostic
 
-Voir aussi : extensions.md, scripts.md, ../invariants.md, ../verification/README.md, ../../../02-app/optimizer/ (routage-par-tache.md).
+Voir aussi : extensions.md, scripts.md, ../invariants/README.md, ../verification/README.md, ../../../02-app/optimizer/ (routage-par-tache.md).
 
 Le harnais rejoue une recherche de l'Optimizer en Node et dit ce qu'elle a
 fait : configuration appliquée, survie d'une rune étage par étage, régime,
@@ -9,7 +9,7 @@ production et ne réimplémente **aucune** étape algorithmique
 (`scripts/lib/diagnosticHarness.ts:1-23`). Il remplace le script de diagnostic
 ad hoc, qui reconstruit à la main des morceaux du pipeline et en dérive sans
 que rien ne le signale. Ses contraintes sont résumées dans
-../invariants.md § Harnais ; ce fichier en est la source et dit où le code porte
+../invariants/harnais.md ; ce fichier en est la source et dit où le code porte
 chacune (`fichier:lignes`). [extensions.md](extensions.md)
 décrit le reste : construction observée, build cible, différentiel.
 

@@ -1,6 +1,6 @@
 # Le choix des artéfacts — un second problème, séparé
 
-Voir aussi : optimiseur-artefacts.md, elagages.md, pipeline.md, reliques.md, ../../../02-app/optimizer/ (ecran/resultats.md), ../invariants.md.
+Voir aussi : optimiseur-artefacts.md, elagages.md, pipeline.md, reliques.md, ../../../02-app/optimizer/ (ecran/resultats.md), ../invariants/README.md.
 
 Choisir la paire d'un build donné est un problème exact et sans
 heuristique : le build de runes est fixe pendant ce choix, et une double
