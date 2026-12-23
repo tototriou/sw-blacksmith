@@ -1,6 +1,6 @@
 # Régler le speed tune depuis l'Optimizer
 
-Une équipe d'une liste de siège ouvre l'outil de speed tuning en modale, prérempli avec son
+Une équipe de n'importe quelle liste ouvre l'outil de speed tuning en modale, prérempli avec son
 plan ou ses membres. « Appliquer à l'équipe » remplace son plan sans créer de liste : la zone et
 le verdict de chaque membre se recalculent. Le même geste corrige un plan mal réglé. L'analyse
 est déjà lancée à l'ouverture, et la Rapidité cochée dans l'outil passe dans les sets recherchés.
@@ -11,11 +11,9 @@ la zone), [../speed-tuning/feat-export-optimizer.md](../speed-tuning/feat-export
 
 ## Points d'entrée
 
-- **Sur l'équipe** (tête de l'équipe d'une liste au contenu Guilde, celui du siège) : un bouton
+- **Sur l'équipe** (tête de l'équipe, quel que soit le contenu de la liste, sans contenu compris) : un bouton
   « Speed tune » mis en avant, à l'icône de l'outil Speed tuning (l'icône seule au doigt, pour que le numéro de l'équipe tienne), sur la ligne de l'en-tête à côté de « Modifier l'équipe », nommé pour les lecteurs d'écran « Régler le speed tune » quand l'équipe n'a pas de
-  plan, « Modifier le speed tune » quand elle en a un. Absent pour une liste Arène, Donjon ou
-  sans contenu : la portée reste le siège. Sa place reste réservée, pour que changer le contenu
-  de la liste ne déplace pas « Modifier l'équipe ».
+  plan, « Modifier le speed tune » quand elle en a un.
 - **Dans l'encart « Speed tune »** d'un membre, **au téléphone seulement** : « Modifier le
   speed tune », à côté de « Détacher ». Il ouvre la modale de l'équipe du membre. Au téléphone,
   la liste des équipes est dans un autre panneau ; au bureau, elle est à côté et le bouton y
@@ -60,8 +58,28 @@ zone : vitesse de runes `fiche − base`, Rapidité des sets activés, sets, Eff
 paire). Un membre sans équipement complet (moins de six runes) et sans build validé exploitable
 arrive avec une vitesse de runes vide, à saisir, comme une ligne ajoutée à la main ; l'outil
 refuse l'application tant qu'une vitesse de runes alliée manque (nouveau motif de refus,
-« vitesse de runes de X à saisir » : le plan compterait sinon 0). Le lead de l'équipe devient le lead allié. Le camp adverse est vide ; l'analyse pose
+« vitesse de runes de X à saisir » : le plan compterait sinon 0). Le camp adverse est vide ; l'analyse pose
 l'adversaire de référence comme à l'ordinaire.
+
+Le **contenu de la liste** donne le reste :
+
+| Contenu de liste | Contenu de l'outil (par tick) | Leads de VIT comptés, en plus des leads généraux et d'élément |
+| --- | --- | --- |
+| Guilde | Siège · Arène (7 %) | guilde |
+| Arène | Siège · Arène (7 %) | arène |
+| RTA | RTA (1,5 %) | arène |
+| Donjon | Siège · Arène (7 %) | donjon |
+| Raid des mondes | Raid (4,5 %) | donjon |
+| Autre, ou aucun | Siège · Arène (7 %) | aucun |
+
+- Le tick est celui de `contenuDuTick`, le même que sur les cartes
+  ([feat-ordre-et-tick.md](feat-ordre-et-tick.md)) ; les leads suivent
+  `ACTIVITE_LEADS_OPTIMIZER`, comme le lead effectif d'un membre.
+- ⚠️ L'outil applique la règle du siège : un lead d'arène ou de donjon actif dans la liste lui est
+  remis sans sa zone (`leadVitessePourOutil`), sinon il le compterait pour 0. Un lead qui n'agit
+  pas dans le contenu donne « Sans ».
+- Un plan garde le contenu et le lead où il a été réglé, même si la liste change de contenu
+  ensuite : ses vitesses en dépendent. Le contenu se change dans l'outil.
 
 ### L'analyse à l'ouverture
 
@@ -150,4 +168,5 @@ valeurs d'origine du speed tuning »). Les builds validés ne sont pas touchés 
 ## Limites
 
 - Un seul plan par équipe ; la modale ne garde pas d'historique.
-- Les membres hors siège (liste Arène) ne s'ouvrent pas.
+- L'adversaire de référence se pose dans tous les contenus, donjons et raids compris : le supprimer
+  suffit pour ne juger que l'ordre de l'équipe.

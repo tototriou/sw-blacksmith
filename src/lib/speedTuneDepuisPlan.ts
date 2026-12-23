@@ -10,7 +10,9 @@ import type { ContenuSpeedTune } from './speedTune';
 import { ligneModifiee } from './speedTuneMembre';
 import { exclusionSelectorKey, type ExclusionSelector } from './optimizerExclusion';
 import type { MembreLigne, SpeedTuneEquipe } from './speedTuneEquipe';
-import type { EquipeOptimizer } from './optimizerMemberStorage';
+import type { ContenuListeOptimizer, EquipeOptimizer } from './optimizerMemberStorage';
+import { leadVitessePourOutil } from './equipesOptimizer';
+import { contenuDuTick } from './ordreEtTick';
 import type { CriteresOptimizer } from './criteresOptimizer';
 import { CODE_206 } from './contrainteSpeedTune';
 import { canAddSet } from './effects';
@@ -23,7 +25,7 @@ export interface EtatOutil {
   ordre: string[];
   // L'ordre voulu est-il rangé (figé) ?
   ordreRange: boolean;
-  // Le contenu (taille du tick) : celui du plan, le siège sans plan.
+  // Le contenu (taille du tick) : celui du plan, celui de la liste sans plan.
   contenu: ContenuSpeedTune;
 }
 
@@ -84,8 +86,8 @@ export const uidExemplaire = (base: string, n: number) => (n <= 1 ? base : `${ba
 
 // L'état sans plan : les membres dans l'ordre de l'équipe (deux exemplaires du
 // même monstre, deux lignes), le lead de l'équipe, aucun adversaire, l'ordre
-// voulu libre (il suit les vitesses).
-export function etatDepuisMembres(membres: readonly MembrePourOutil[], lead: LeadInfo | null): EtatOutil {
+// voulu libre (il suit les vitesses), au tick de la liste.
+export function etatDepuisMembres(membres: readonly MembrePourOutil[], lead: LeadInfo | null, contenu: ContenuSpeedTune): EtatOutil {
   const vus = new Map<string, number>();
   const lignes: Ligne[] = [];
   for (const { monster, entrees } of membres) {
@@ -99,8 +101,7 @@ export function etatDepuisMembres(membres: readonly MembrePourOutil[], lead: Lea
   }
   return {
     lignes, leads: { allie: lead, ennemi: null }, choix: { sort: {}, sort2: {}, cible: {}, atbChoisi: {} },
-    // Sans plan, rien ne dit le contenu : le siège, comme un outil neuf.
-    ordre: lignes.map((l) => l.uid), ordreRange: false, contenu: 'siege',
+    ordre: lignes.map((l) => l.uid), ordreRange: false, contenu,
   };
 }
 
@@ -110,11 +111,13 @@ export type OuvertureOptimizer = { plan: PlanSpeedTune } | { etat: EtatOutil };
 
 // L'ouverture d'une équipe : son plan s'il en a un (refusé si un monstre du plan
 // manque au bestiaire : appliquer sans lui supprimerait sa ligne), sinon ses
-// membres résolus, dans l'ordre de l'équipe, sous son lead de vitesse.
+// membres résolus, dans l'ordre de l'équipe, sous son lead de vitesse et au tick
+// du contenu de sa liste. ⚠️ Un plan garde le sien : ses vitesses en dépendent.
 export function ouvertureDeLEquipe(
   equipe: Pick<EquipeOptimizer, 'members' | 'lead' | 'speedTune'>,
   membreDe: (s: ExclusionSelector) => MembrePourOutil | null,
-  monstres: Bestiaire
+  monstres: Bestiaire,
+  contenu: ContenuListeOptimizer | undefined
 ): OuvertureOptimizer | RefusOuverture {
   const plan = equipe.speedTune?.plan;
   if (plan) {
@@ -122,8 +125,7 @@ export function ouvertureDeLEquipe(
     return manque ? { motif: 'monstre-introuvable', monsterId: manque.monsterId } : { plan };
   }
   const membres = equipe.members.map(membreDe).filter((m): m is MembrePourOutil => m !== null);
-  const l = equipe.lead;
-  return { etat: etatDepuisMembres(membres, l?.stat === 'Attack Speed' ? { amount: l.amount, area: l.area, element: l.element } : null) };
+  return { etat: etatDepuisMembres(membres, leadVitessePourOutil(equipe.lead, contenu), contenuDuTick(contenu)) };
 }
 
 // « Appliquer » refuse tant qu'une vitesse de runes alliée manque : le plan

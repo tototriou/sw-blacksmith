@@ -2,12 +2,14 @@
 // plateau du plan, l'état sans plan, et le plan appliqué à l'équipe.
 // Spec : docs/02-app/optimizer/feat-speed-tune-depuis-optimizer.md.
 import { diagnostiquerSequence, simuler } from '../src/lib/speedTune';
-import { ligneVierge, tuneDe, uidReference, type Ligne } from '../src/lib/speedTuneLignes';
+import { leadPour, ligneVierge, tuneDe, uidReference, type Ligne } from '../src/lib/speedTuneLignes';
 import { planDepuisSpeedTune, plateauDuPlan, planTient, type PlanSpeedTune } from '../src/lib/planSpeedTune';
 import { appliquerPlanALEquipe, criteresAvecRepli, etatDepuisMembres, etatDepuisPlan, jugerApplication, ouvertureDeLEquipe, perdOrigine, setsAvecSwift, swiftAReporter, vitesseManquante, type EtatOutil } from '../src/lib/speedTuneDepuisPlan';
 import { baseCompleteCriteres } from '../src/lib/criteresOptimizer';
 import { CODE_206 } from '../src/lib/contrainteSpeedTune';
 import type { ExclusionSelector } from '../src/lib/optimizerExclusion';
+import { CONTENUS_LISTE_OPTIMIZER, type ContenuListeOptimizer } from '../src/lib/optimizerMemberStorage';
+import type { ElementKey } from '../src/types';
 import type { SpeedTuneEquipe } from '../src/lib/speedTuneEquipe';
 import { A, B, C, E, analysees, bestiaire, choix, donnees, leads, lignesDe, ordre, planDe } from './plan-speed-tune.test';
 import { egal, ok, titre } from './outils';
@@ -61,7 +63,7 @@ export function testSpeedTuneDepuisMembres() {
   const e = etatDepuisMembres([
     { monster: A, entrees: { runeSpeed: 120, swift: true, sets: ['swift'], artefactBuff: 6 } },
     { monster: B, entrees: null },
-  ], { amount: 24, area: 'Guild', element: null });
+  ], { amount: 24, area: 'Guild', element: null }, 'siege');
   egal(e.lignes.map((l) => [l.uid, l.runeSpeed, l.swift ?? false, l.artefactBuff]), [['allie:9001', 120, true, 6], ['allie:9002', null, false, null]],
     'build ou équipement : ses entrées ; sans équipement complet : vitesse à saisir');
   egal([e.leads.allie?.amount, e.leads.ennemi, e.ordreRange], [24, null, false], 'lead de l’équipe, aucun adversaire, ordre libre');
@@ -73,7 +75,7 @@ export function testSpeedTuneDepuisMembres() {
     { monster: A, entrees: { runeSpeed: 120, swift: false, artefactBuff: 0 } },
     { monster: A, entrees: { runeSpeed: 110, swift: false, artefactBuff: 0 } },
     { monster: B, entrees: { runeSpeed: 100, swift: false, artefactBuff: 0 } },
-  ], null);
+  ], null, 'siege');
   egal(doubles.lignes.map((l) => [l.uid, l.runeSpeed]), [['allie:9001', 120], ['allie:9001~2', 110], ['allie:9002', 100]],
     'deux exemplaires : deux lignes, aucune supprimée');
   const plan = planDepuisSpeedTune(doubles.lignes, leads, {}, doubles.lignes.map((l) => l.uid), donnees);
@@ -185,15 +187,30 @@ export function testSpeedTuneOuvertureEquipe() {
     return k === 'a' ? { monster: A, entrees: null } : k === 'b' ? { monster: B, entrees: null } : null;
   };
   const vit = { stat: 'Attack Speed', amount: 24, area: 'Guild', element: null };
-  const r = ouvertureDeLEquipe({ members: [sb, perdu, sa], lead: vit }, membreDe, bestiaire);
+  const r = ouvertureDeLEquipe({ members: [sb, perdu, sa], lead: vit }, membreDe, bestiaire, 'guilde');
   ok('etat' in r && r.etat.lignes.map((l) => l.uid).join() === 'allie:9002,allie:9001' && r.etat.leads.allie?.amount === 24,
     'sans plan : membres résolus dans l’ordre de l’équipe, lead de vitesse de l’équipe');
-  const pv = ouvertureDeLEquipe({ members: [sa, sb], lead: { ...vit, stat: 'HP' } }, membreDe, bestiaire);
+  const pv = ouvertureDeLEquipe({ members: [sa, sb], lead: { ...vit, stat: 'HP' } }, membreDe, bestiaire, 'guilde');
   ok('etat' in pv && pv.etat.leads.allie === null, 'lead d’une autre stat : aucun lead allié');
   const plan = planDe(analysees(lignesDe({ a: 200, b: 160, c: 150, e: 150 })));
-  const avecPlan = ouvertureDeLEquipe({ members: [sa, sb], lead: null, speedTune: { plan, membres: [] } }, membreDe, bestiaire);
-  ok('plan' in avecPlan && avecPlan.plan === plan, 'avec plan : le plan');
-  egal(ouvertureDeLEquipe({ members: [sa], lead: null, speedTune: { plan, membres: [] } }, membreDe, new Map([[A.id, A]])),
+  const avecPlan = ouvertureDeLEquipe({ members: [sa, sb], lead: null, speedTune: { plan, membres: [] } }, membreDe, bestiaire, 'rta');
+  ok('plan' in avecPlan && avecPlan.plan === plan, 'avec plan : le plan, au tick où il a été réglé, quel que soit le contenu de la liste');
+  // Le tick et le lead suivent le contenu de la liste : ce que l'outil compte
+  // vraiment pour un monstre (`leadPour`, règle du siège), jamais 0 pour un lead actif.
+  const ouvert = (contenu: ContenuListeOptimizer | undefined, area: string, element: ElementKey | null = null) => {
+    const o = ouvertureDeLEquipe({ members: [sa, sb], lead: { ...vit, area, element } }, membreDe, bestiaire, contenu);
+    if (!('etat' in o)) throw new Error('état attendu');
+    return { contenu: o.etat.contenu, lead: o.etat.lignes.map((l) => leadPour(o.etat.leads.allie, l)) };
+  };
+  egal([...CONTENUS_LISTE_OPTIMIZER, undefined].map((k) => ouvert(k, 'General').contenu), ['siege', 'siege', 'rta', 'siege', 'raid', 'siege', 'siege'],
+    'tick de l’outil : celui du contenu de la liste, 7 % sans contenu');
+  for (const k of [...CONTENUS_LISTE_OPTIMIZER, undefined]) {
+    const actifs = ['General', 'Guild', 'Arena', 'Dungeon'].filter((area) => ouvert(k, area).lead.join() === '24,24');
+    const attendus = k === 'guilde' ? ['General', 'Guild'] : k === 'arene' || k === 'rta' ? ['General', 'Arena'] : k === 'donjon' || k === 'raid' ? ['General', 'Dungeon'] : ['General'];
+    egal(actifs, attendus, `${k ?? 'sans contenu'} : leads de vitesse comptés par l’outil`);
+    egal(ouvert(k, 'Element', A.element).lead, [24, B.element === A.element ? 24 : 0], `${k ?? 'sans contenu'} : lead d’élément, pour son élément seul`);
+  }
+  egal(ouvertureDeLEquipe({ members: [sa], lead: null, speedTune: { plan, membres: [] } }, membreDe, new Map([[A.id, A]]), 'guilde'),
     { motif: 'monstre-introuvable', monsterId: B.id }, 'monstre du plan absent : refus');
 
   const c = { ...baseCompleteCriteres(undefined), minStats: { spd: 300, hp: 1 }, lignesVerrouillees: [{ code: CODE_206, min: 9 }, { code: 1, min: 2 }] };
