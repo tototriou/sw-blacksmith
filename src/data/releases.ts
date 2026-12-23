@@ -70,6 +70,15 @@ export function journal(langue: Langue): Release[] {
 // Si une ligne dépasse ~15 mots, c'est qu'elle raconte l'implémentation.
 export const RELEASES: Release[] = [
   {
+    version: '2.8.3',
+    date: '2026-12-24',
+    title: 'Le speed tuning s’ouvre depuis toutes les listes de l’Optimizer',
+    changes: [
+      { kind: 'fix', scope: 'Optimizer', text: 'Le bouton « Speed tune » d’une équipe s’affiche dans toutes les listes : Arène, RTA, Donjon, Raid des mondes et Autre, plus seulement Guilde.' },
+      { kind: 'fix', scope: 'Optimizer', text: 'Le speed tuning ouvert depuis une équipe prend le tick de sa liste, et compte son lead d’arène ou de donjon.' },
+    ],
+  },
+  {
     version: '2.8.2',
     date: '2026-12-23',
     title: 'L’Optimizer règle l’ordre de tour et le tick, et trouve plus de builds',
