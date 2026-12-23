@@ -1,6 +1,6 @@
 # Dimension relique du moteur
 
-Voir aussi : pipeline.md, elagages.md, artefacts.md, ../../../02-app/optimizer/ (ecran/relique.md), ../verification/README.md, ../invariants.md.
+Voir aussi : pipeline.md, elagages.md, artefacts.md, ../../../02-app/optimizer/ (ecran/relique.md), ../verification/README.md, ../invariants/README.md.
 
 La principale d'une relique est un pourcentage de PV, d'ATQ ou de DEF
 (codes 100, 101, 102), sommé avec les pourcentages des runes et des sets

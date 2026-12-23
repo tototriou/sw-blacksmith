@@ -1,6 +1,6 @@
 # Parallélisation de l'appariement et Worker de résolution
 
-Voir aussi : pipeline.md, ../../../02-app/optimizer/ (feat-interruption.md), ../harnais/mode-d-emploi.md, ../verification/README.md, artefacts.md, ../invariants.md.
+Voir aussi : pipeline.md, ../../../02-app/optimizer/ (feat-interruption.md), ../harnais/mode-d-emploi.md, ../verification/README.md, artefacts.md, ../invariants/README.md.
 
 Deux usages des Workers suivent le même patron : un corps neutre, qui porte
 toute la logique et ne connaît aucune plateforme, et une coquille par
@@ -12,7 +12,7 @@ builds trouvés. Leur place dans une recherche :
 [pipeline.md § Worker de résolution](pipeline.md). Pourquoi un nombre de
 Workers qui suit la machine et l'ordre séquentiel rendu en parallèle :
 [ADR](../../../04-decisions/adr/appariement-par-seuils-exacts.md). Les contraintes à ne pas
-casser : [../invariants.md § Workers](../invariants.md).
+casser : [../invariants/workers.md](../invariants/workers.md).
 
 | Fichier | Rôle | Plateforme |
 | --- | --- | --- |

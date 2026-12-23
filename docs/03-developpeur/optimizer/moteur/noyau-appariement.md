@@ -1,6 +1,6 @@
 # Noyau d'appariement sur tableaux typés
 
-Voir aussi : pipeline.md, elagages.md, parallelisation.md, ../verification/README.md, ../invariants.md.
+Voir aussi : pipeline.md, elagages.md, parallelisation.md, ../verification/README.md, ../invariants/README.md.
 
 Ce que fait le noyau de l'appariement de production, `apparierRapide`
 (`src/lib/appariementRapide.ts`), et pourquoi il rend exactement le résultat

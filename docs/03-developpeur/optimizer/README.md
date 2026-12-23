@@ -3,13 +3,14 @@
 Le moteur de recherche de l'Optimizer, côté code ; le comportement de l'écran vit dans
 [02-app/optimizer/](../../02-app/optimizer/README.md), et
 [routage-par-tache.md](../../02-app/optimizer/routage-par-tache.md) dit quelles sections lire
-selon ce qu'on touche. Avant un chantier Optimizer : [invariants.md](invariants.md), en entier.
+selon ce qu'on touche. Avant un chantier Optimizer : le sommaire des
+[invariants](invariants/README.md), puis les fichiers qu'il nomme.
 
 ## Le changement touche…
 
 | Le changement touche… | Lire |
 | --- | --- |
-| quoi que ce soit du moteur | [invariants.md](invariants.md), en entier, d'abord |
+| quoi que ce soit du moteur | le sommaire des [invariants](invariants/README.md) d'abord, puis les fichiers qu'il nomme |
 | `src/workers/runeBuildOptim.worker.ts`, `src/workers/prepareForSearch.ts`, `src/hooks/useBuildOptimSearch.ts`, l'enchaînement d'une recherche | [moteur/pipeline.md](moteur/pipeline.md) |
 | l'énumération, les élagages, le pré-filtrage, les bornes de `src/lib/runeBuildOptim.ts` | [moteur/elagages.md](moteur/elagages.md) |
 | `src/lib/rechercheRunes.ts`, `src/lib/constructionRapide.ts`, `src/lib/demiBuildsTypes.ts` | [moteur/pipeline.md](moteur/pipeline.md) |
@@ -32,35 +33,38 @@ selon ce qu'on touche. Avant un chantier Optimizer : [invariants.md](invariants.
 
 | Document | Contenu |
 | --- | --- |
-| [invariants.md](invariants.md) | Les contraintes critiques de l'Optimizer, chacune avec sa source. Se lit en entier. |
+| [invariants/](invariants/README.md) | Les contraintes critiques de l'Optimizer, chacune avec sa source, un fichier par domaine ; le sommaire dit lesquels lire. |
 | [moteur/](moteur/README.md) | Le moteur de recherche tel que le code l'exécute : le chemin d'une recherche, les élagages, la parallélisation, les diagnostics, les artéfacts, l'optimiseur d'artéfacts, les reliques. |
 | [verification/README.md](verification/README.md) | Les contrôles qui couvrent l'algorithme de recherche : référence exhaustive, oracles, différentiels, benchmarks, validation sur un compte réel. |
 | [harnais/](harnais/README.md) | Le harnais de diagnostic : son mode d'emploi, ses extensions, les cas réels connus et les scripts voisins. |
 
-## Tenir `invariants.md`
+## Tenir les invariants
 
-### Statut du fichier
+### Statut des fichiers
 
-[invariants.md](invariants.md) est un **index de contraintes critiques**,
+[invariants/](invariants/README.md) est un **index de contraintes critiques**,
 pas une source normative. Chaque entrée : une contrainte, impérative ou
 descriptive, qui dit ce qui doit rester vrai, suivie de
 **`Source : fichier § section`** (référence durable ; un `fichier:ligne`
-ne sert qu'au contrôle ponctuel). Le fichier est groupé par sujet et **se
-lit en entier au démarrage d'un chantier Optimizer** : c'est le seul
-fichier pour lequel cette lecture intégrale est assumée. Il est tenu
-compact pour ça ; sa longueur est un objectif de compacité, **jamais une
-consigne de coupe** : une règle qui répond au critère y figure, quitte à en
+ne sert qu'au contrôle ponctuel). Un fichier par domaine ; au
+démarrage d'un chantier, **les fichiers que le sommaire nomme se lisent en
+entier, les autres non**. Leur longueur est un objectif de compacité, **jamais
+une consigne de coupe** : une règle qui répond au critère y figure, quitte à en
 resserrer la formulation.
 
+Une règle va dans le fichier du domaine qu'on modifie quand on risque de la
+casser, une seule fois. Un fichier ajouté ou renommé met à jour les deux tables
+du sommaire et le [routage par tâche](../../02-app/optimizer/routage-par-tache.md).
+
 Maintenance : **une règle normative modifiée se modifie dans sa source ET
-dans `invariants.md`, dans le même commit**. Aucun outil ne vérifie qu'une
+dans `invariants/`, dans le même commit**. Aucun outil ne vérifie qu'une
 `Source : fichier § section` vise encore un titre existant : qui renomme ou
-déplace une section cherche son ancien intitulé dans `invariants.md`
+déplace une section cherche son ancien intitulé dans `invariants/`
 ([../documentation.md](../documentation.md), « Renommer un titre »).
 
 ### Critère des invariants
 
-Entre dans `invariants.md` une règle qu'**un chantier qui l'ignore casse**,
+Entre dans `invariants/` une règle qu'**un chantier qui l'ignore casse**,
 y compris une règle de méthode dont l'oubli fausse une conclusion (mesure,
 harnais) ; pas un résumé de ce qui est vrai, pas une raison. Une relecture
 des sections d'état actuel cherche explicitement trois familles, souvent
@@ -82,5 +86,5 @@ Conduite :
 - Une règle connue d'un agent (mémoire, habitude) ne **prouve** jamais un
   invariant : elle n'entre que si elle est retrouvée dans une source
   normative du dépôt, avec son `Source : fichier § section`.
-- Une règle ajoutée se compare à `invariants.md` existant, pour n'écrire
+- Une règle ajoutée se compare aux `invariants/` existants, pour n'écrire
   que les absentes.
