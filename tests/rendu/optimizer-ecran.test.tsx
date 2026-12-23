@@ -17,7 +17,7 @@ import EnteteResultats from '../../src/components/outils/optimizer/EnteteResulta
 import PaginationResultats from '../../src/components/outils/optimizer/PaginationResultats';
 import ReglagesAvancesContenu from '../../src/components/outils/optimizer/ReglagesAvancesContenu';
 import ProgressionRecherche from '../../src/components/outils/optimizer/ProgressionRecherche';
-import { PREMIER_PALIER, etatExhaustif, type EtatExhaustif, type Palier } from '../../src/lib/profondeurExhaustive';
+import { PALIER_DIRECT, PALIER_EXTREME, etatExhaustif, type EtatExhaustif, type Palier } from '../../src/lib/profondeurExhaustive';
 import type { BuildOptimStatus } from '../../src/hooks/useBuildOptimSearch';
 import { rechercheClasseeTest } from './optimizer-classement-banc';
 
@@ -163,8 +163,12 @@ export function testRenduOptimizerProfondeurExhaustive() {
   const ligne = (status: BuildOptimStatus, exhaustif: EtatExhaustif | null) =>
     texteVisible(rendre(<ProgressionRecherche status={status} progress={null} refusal={null} compteAffiche={{ compte: 0 }} exhaustif={exhaustif} />));
   const RESSERRER = 'Resserre les critères pour qu’elle puisse aller au bout.';
-  const LARGE: Palier = { rang: 1, cap: 860, places: Infinity }, LIMITEE: Palier = { ...LARGE, places: 1_440_000 };
-  ok(ligne('running', etatExhaustif(PREMIER_PALIER)).includes('Recherche exhaustive, étape 1 sur 2 : profondeur Extrême.'), 'en cours, première étape');
+  const LARGE: Palier = { rang: 1, cap: 860, places: Infinity, utiles: false }, LIMITEE: Palier = { ...LARGE, places: 1_440_000 };
+  const directe = ligne('running', etatExhaustif(PALIER_DIRECT));
+  ok(directe.includes('Recherche exhaustive : toutes les runes, sans rien écarter.') && !directe.includes('étape'), `en une étape : ce qu’elle prend, sans parler d’étapes (${directe})`);
+  const directeCoupee = ligne('done', etatExhaustif(PALIER_DIRECT, 'memoire'));
+  ok(directeCoupee.includes('Recherche exhaustive arrêtée : mémoire de l’appareil atteinte.') && directeCoupee.includes(RESSERRER), `en une étape, coupée : la raison sans étape (${directeCoupee})`);
+  ok(ligne('running', etatExhaustif(PALIER_EXTREME)).includes('Recherche exhaustive, étape 1 sur 2 : profondeur Extrême.'), 'en deux étapes, la première');
   ok(ligne('running', etatExhaustif(LARGE)).includes('étape 2 sur 2 : toutes les runes, compartiments sans limite. Les nouveaux builds rejoignent le classement.'),
     'en cours, seconde étape : ce qu’elle prend, et où vont ses builds');
   const limitee = ligne('running', etatExhaustif(LIMITEE));
@@ -245,7 +249,7 @@ export function testRenduOptimizerResultatsEntete() {
     progress: { phase: 'pairing', explored: 1234, found: 7, pct: 0.5, totalPairs: 5000, candidates: [] } }));
   ok(enCours.includes('1 234 / 5 000 combinaisons examinées · 7 trouvée(s)'), 'appariement : examinées sur l’espace à épuiser, et le compte des trouvées');
 
-  for (const [etape, ligne] of [['rangement', 'Préparation — demi-builds rangés par note : 42 %'], ['comptage', 'Préparation — combinaisons comptées : 42 %'], ['lancement', 'Préparation — la recherche démarre…']] as const) {
+  for (const [etape, ligne] of [['tri', 'Préparation — demi-builds triés : 42 %'], ['rangement', 'Préparation — demi-builds rangés par note : 42 %'], ['comptage', 'Préparation — combinaisons comptées : 42 %'], ['lancement', 'Préparation — la recherche démarre…']] as const) {
     const props = { status: 'running', progress: { phase: 'espace', etape, pct: 0.42 }, refusal: null, compteAffiche: { compte: 3 } } as const;
     const telephone = rendre(<ProgressionRecherche {...props} />), bureau = rendre(<ProgressionRecherche {...props} compacte />);
     ok(telephone.includes('width:42%') && !bureau.includes('width:') && [telephone, bureau].every((h) => texteVisible(h).replace(/\s/g, ' ').trim() === ligne),

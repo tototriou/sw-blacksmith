@@ -194,6 +194,9 @@ export function testRechercheSansHeuristiqueRegle() {
     ["arreter: () => arreterRecherche('memoire')", 'l’arrêt du classeur sur sa mémoire est nommé'],
     ['const exhaustif = e.data.exhaustif && params.auDelaDuPlafond === true;', 'jamais d’étapes sans la sélection qui écarte les doublons'],
     ['if (palier.rang === 0) throw erreur;', 'une panne de la seconde étape garde ce qui est trouvé'],
+    ['utiles: palier?.utiles ? (demiBuilds) => limiteDesUtiles(palier, demiBuilds, machine) : null', 'une étape qui le demande ne prend que les demi-builds utiles, dans la limite de la règle'],
+    ['({ bucketsA, bucketsB } = moitiesUtiles(prepared, params.combosOrderMode, utiles(prepared.demiBuildsSurs), suivi.tri));', 'à la place de la construction des moitiés'],
+    ['throw estEchecAllocation(erreur) ? new TropDeDemiBuilds(Infinity) : erreur;', 'faute de place pour eux, la recherche repart par Extrême'],
   ] as const) ok(worker.includes(extrait), `Worker de recherche : ${quoi}`);
   egal(worker.split("type: 'sceller'").length - 1, 1, 'Worker de recherche : un seul scellement du classeur');
   // Au-delà du plafond, le parcours se range par tranches de note (tranchesDeNote.ts), plus petites que les compartiments

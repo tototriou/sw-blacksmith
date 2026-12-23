@@ -66,8 +66,8 @@ baisser quand une stat monte valide tout. Le nombre de builds
 valides de la recherche n'est pas compté, donc pas annoncé. Mécanisme :
 [pipeline.md § Le seuil de la sélection, renvoyé à l'appariement](../../03-developpeur/optimizer/moteur/pipeline.md#le-seuil-de-la-sélection-renvoyé-à-lappariement).
 
-La profondeur « Exhaustif » suit la même règle : ses deux étapes partagent un
-seul classement et le plafond entier, et ce qu'elle trouve au-delà remplace
+La profondeur « Exhaustif » suit la même règle : quand elle a deux étapes, elles
+partagent un seul classement et le plafond entier, et ce qu'elle trouve au-delà remplace
 les moins bons, sans jamais l'arrêter
 ([feat-profondeur-exhaustive.md](../../02-app/optimizer/feat-profondeur-exhaustive.md)).
 

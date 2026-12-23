@@ -3900,7 +3900,7 @@ export const fr = {
       },
       exhaustif: {
         libelle: 'Exhaustif',
-        aide: 'Cherche d’abord en Extrême, puis avec toutes tes runes et des compartiments aussi grands que la mémoire de ton PC le permet. Les nouveaux builds rejoignent le même classement au fil de la recherche. Au-delà du plafond de builds, les meilleurs remplacent les moins bons.',
+        aide: 'Cherche avec toutes tes runes, sans rien écarter. Avec des minimums très bas, montre d’abord les builds d’Extrême, puis va aussi loin que la mémoire de ton PC le permet. Les nouveaux builds rejoignent le même classement au fil de la recherche. Au-delà du plafond de builds, les meilleurs remplacent les moins bons.',
       },
     },
     criteres: {
@@ -4494,6 +4494,7 @@ export const fr = {
         preparation: 'Préparation…',
         // Entre les deux moitiés construites et la recherche (src/lib/progressionEspace.ts).
         espace: {
+          tri: (pct: string) => `Préparation — demi-builds triés : ${pct} %`,
           rangement: (pct: string) => `Préparation — demi-builds rangés par note : ${pct} %`,
           comptage: (pct: string) => `Préparation — combinaisons comptées : ${pct} %`,
           lancement: () => 'Préparation — la recherche démarre…',
@@ -4503,6 +4504,7 @@ export const fr = {
         attendez: 'Attendez la fin de la recherche pour être sûr de trouver votre build optimal.',
         // Profondeur « Exhaustif » (src/lib/profondeurExhaustive.ts) : l'étape en cours, puis comment la recherche s'est finie.
         exhaustif: {
+          etapeUnique: 'Recherche exhaustive : toutes les runes, sans rien écarter.',
           etapeExtreme: 'Recherche exhaustive, étape 1 sur 2 : profondeur Extrême.',
           etapeLarge: (compartiments: string) =>
             `Recherche exhaustive, étape 2 sur 2 : toutes les runes, ${compartiments}. Les nouveaux builds rejoignent le classement.`,
@@ -4512,8 +4514,9 @@ export const fr = {
           // Toutes les runes, mais la mémoire de l'appareil ne permettait pas des compartiments sans limite.
           incomplete: (n: string) =>
             `Recherche exhaustive terminée : toutes les runes ont été prises, mais des compartiments de ${n} places ont débordé, faute de mémoire pour les agrandir. Des builds peuvent manquer.`,
-          coupee: (etape: number, raison: string) =>
-            `Recherche exhaustive arrêtée à l’étape ${etape} sur 2 : ${raison}. Les builds trouvés jusque-là restent dans le classement.`,
+          // `etape` : `null` pour la recherche en une étape.
+          coupee: (etape: number | null, raison: string) =>
+            `Recherche exhaustive arrêtée${etape === null ? '' : ` à l’étape ${etape} sur 2`} : ${raison}. Les builds trouvés jusque-là restent dans le classement.`,
           resserrer: 'Resserre les critères pour qu’elle puisse aller au bout.',
           raisons: {
             memoire: 'mémoire de l’appareil atteinte',

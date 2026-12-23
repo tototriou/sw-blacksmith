@@ -78,7 +78,7 @@ import { colonneDuLancement, noteDuLancement } from '../src/lib/classementCompac
 import { noteHorsRechercheDe } from '../src/lib/contexteResultat';
 import { autoExcludedRuneIds, resolveExcludedRuneIds } from '../src/lib/optimizerExclusion';
 import { fr } from '../src/i18n/fr';
-import { deroulerPaliers, type Palier } from '../src/lib/profondeurExhaustive';
+import { deroulerPaliers, limiteDesUtiles, type Palier } from '../src/lib/profondeurExhaustive';
 import { SelectionDesMeilleurs } from '../src/lib/selectionMeilleurs';
 import { nombreDeTravailleurs } from '../src/workers/parallelPairing';
 import { availableParallelism, totalmem } from 'os';
@@ -463,21 +463,22 @@ const paramsRecherche = { ...paramsAuDela, noteHorsRecherche: noteHorsRechercheD
 // Pas d'arrêt sur la mémoire ni d'« Arrêter » au CLI.
 async function rechercheExhaustive(): Promise<Awaited<ReturnType<typeof runSearchToCompletion>>> {
   const selection = new SelectionDesMeilleurs(paramsRecherche.maxCollected ?? MAX_COLLECTED, noter, undefined, colonne);
-  const nom = (p: Palier) => p.rang === 0 ? 'Extrême' : `toutes les runes, ${p.places === Infinity ? 'compartiments sans limite' : `compartiments de ${p.places} places`}`;
+  const machine = { memoireTotale: totalmem(), travailleurs: nombreDeTravailleurs(availableParallelism(), null) };
+  const nom = (p: Palier) => p.utiles ? 'toutes les runes, demi-builds utiles' : p.rang === 0 ? 'Extrême' : `toutes les runes, ${p.places === Infinity ? 'compartiments sans limite' : `compartiments de ${p.places} places`}`;
   const durees = { prepMs: 0, buildWallMs: 0, pairingMs: 0, totalMs: 0 };
   const { bilan, etat } = await deroulerPaliers({
     filetMs: paramsRecherche.maxMs ?? Infinity, sansBroken: paramsRecherche.requirement.sansBroken === true,
-    machine: { memoireTotale: totalmem(), travailleurs: nombreDeTravailleurs(availableParallelism(), null) },
-    maintenant: () => performance.now(), arret: () => null,
+    machine, maintenant: () => performance.now(), arret: () => null,
     surPalier: (palier) => { if (palier.rang > 0) selection.nouvelleRecherche(); },
     lancer: async (palier, p) => {
       const gardes = selection.longueur;
-      const { candidates: _candidates, ...r } = await runSearchToCompletion({ ...paramsRecherche, ...p }, { noter, colonne, noteDeLObjectif: true, etape: selection });
+      const { candidates: _candidates, ...r } = await runSearchToCompletion({ ...paramsRecherche, ...p }, { noter, colonne, noteDeLObjectif: true, etape: selection,
+        utiles: palier.utiles ? (demiBuilds) => limiteDesUtiles(palier, demiBuilds, machine) : null });
       for (const k of ['prepMs', 'buildWallMs', 'pairingMs', 'totalMs'] as const) durees[k] += r[k];
       const demiBuilds = r.demiBuildsSurs ? [...r.demiBuildsSurs.A, ...r.demiBuildsSurs.B].reduce((s, x) => s + x, 0) : 0;
       console.log(`Étape ${palier.rang + 1} (${nom(palier)}) : ${r.trouves ?? 0} build(s) trouvé(s), ${selection.longueur} au classement (${gardes} avant elle), ` +
         `tronquée : ${r.truncated}, sans heuristique : ${r.sansHeuristique === true}, ${(r.totalMs / 1000).toFixed(1)} s` +
-        (r.poolsSurs ? ` — runes sûres ${r.poolsSurs.join('/')}, ${demiBuilds} demi-builds utiles` : ''));
+        (r.poolsSurs ? ` — runes sûres ${r.poolsSurs.join('/')}, ${demiBuilds} demi-builds sûrs` : ''));
       return r;
     },
   });

@@ -30,8 +30,10 @@ ici.
   ses demi-builds dans un autre ordre et peut rendre d'autres builds que le
   préréglage plus étroit :
   [03-developpeur/optimizer/moteur/elagages.md § Préréglages emboîtés](../../03-developpeur/optimizer/moteur/elagages.md#préréglages-emboîtés).
-  La profondeur « Exhaustif » n'y est pas exposée : elle ajoute ses builds à
-  ceux d'Extrême, déjà classés, et coupée elle garde les deux
+  La profondeur « Exhaustif » n'y est pas exposée en deux étapes : elle ajoute
+  ses builds à ceux d'Extrême, déjà classés, et coupée elle garde les deux. En
+  une étape, coupée par le filet de temps, elle peut manquer des builds
+  qu'Extrême aurait vus
   ([feat-profondeur-exhaustive.md](feat-profondeur-exhaustive.md)).
   Une recherche « sans heuristique » (`SearchResult.sansHeuristique`) n'a, elle,
   rien écarté que les élagages sûrs : son optimum est garanti, avec la réserve
@@ -100,18 +102,19 @@ ici.
   fermer l'onglet sans que l'app puisse l'en empêcher : ce cas-là n'a pas
   de reprise.
 - **La construction des moitiés n'a pas de garde-fou mémoire.** Seul le
-  classement en a un. La profondeur « Exhaustif », qui agrandit les
-  compartiments, borne la sienne d'avance : elle compte les demi-builds
-  utiles et choisit la plus grande taille dont le poids estimé tient dans
-  40 % de la mémoire de la machine
+  classement en a un. La profondeur « Exhaustif » borne la sienne d'avance :
+  elle compte les demi-builds utiles et, s'ils ne tiennent pas dans 40 % de la
+  mémoire de la machine, choisit la plus grande taille de compartiment dont le
+  poids estimé y tient
   ([feat-profondeur-exhaustive.md § Taille des compartiments](feat-profondeur-exhaustive.md#taille-des-compartiments)).
   C'est une estimation, calée sur un export réel (9,1 Go au pic pour 18,95
   millions de demi-builds et deux Workers) : une machine déjà chargée par
   d'autres programmes peut manquer de mémoire malgré elle. Un refus
   d'allocation garde alors ce qui est trouvé ; un processus que le système
   ferme n'a pas de reprise.
-- **« Exhaustif » peut rester incomplet.** Quand les compartiments ne tiennent
-  pas sans limite, certains débordent et des builds peuvent manquer : l'écran
+- **« Exhaustif » peut rester incomplet.** Avec des minimums très lâches ou
+  absents, presque tous les demi-builds sont utiles : quand ils ne tiennent pas
+  en mémoire, des compartiments débordent et des builds peuvent manquer : l'écran
   le dit à la fin.
 - **Au-delà de quatre millions de builds gardés, les builds ajoutés par la
   seconde étape d'« Exhaustif » n'entrent au classement qu'à la fin** : deux
@@ -164,7 +167,7 @@ ici.
   `MAX_COLLECTED`, `BUCKET_CAP` et `combosOrderMode` ;
   `adaptiveTrancheWeighting` est retiré des paramètres et de l'état ;
   `SearchParams.bucketCap` sert à la mesure, et à l'écran à la seule
-  seconde étape de la profondeur « Exhaustif », qui le choisit elle-même
+  profondeur « Exhaustif », qui le choisit elle-même
   ([feat-profondeur-exhaustive.md](feat-profondeur-exhaustive.md)). Détail :
   [ecran/conditions-et-reglages.md § Réglages avancés](ecran/conditions-et-reglages.md).
 - **L'estimation affichée avant de lancer est un ordre de grandeur**

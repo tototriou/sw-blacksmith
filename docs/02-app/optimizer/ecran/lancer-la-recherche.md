@@ -136,9 +136,9 @@ et la progression.
     recherche démarre… » (phase `espace` de `useBuildOptimSearch`), avec sa
     barre au téléphone. En
     profondeur « Exhaustif » (application de bureau), une ligne de plus,
-    au-dessus, nomme l'étape en cours (Extrême, puis toutes les runes et la
-    taille des compartiments), puis dit, à la fin, si la recherche est
-    complète, ou l'étape et la raison de l'arrêt, et invite à resserrer les
+    au-dessus, dit ce que la recherche prend (toutes les runes, ou l'étape en
+    cours quand il y en a deux), puis, à la fin, si elle est complète, ou la
+    raison de l'arrêt, et invite à resserrer les
     critères quand la mémoire l'a coupée
     ([feat-profondeur-exhaustive.md](../feat-profondeur-exhaustive.md)). Quand la
     recherche est finie mais que ses builds se classent encore (quelques

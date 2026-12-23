@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { CorpsClassement, type InstantaneClassement } from '../src/lib/classementCompact';
 import { ajouterObjetCandidat, creerColonnesCandidats, extraireBlocs } from '../src/lib/candidatsCompacts';
-import { COMPARTIMENT_MAX, DEMI_BUILDS_MAX, PART_DES_DEMI_BUILDS, PREMIER_PALIER, bilanDesPaliers, capDeProfondeur, deroulerPaliers, estProfondeur, etatExhaustif,
-  octetsDesDemiBuilds, parametresDuPalier, placesDesCompartiments, profondeurPermise, profondeursOffertes, suiteExhaustive,
+import { COMPARTIMENT_MAX, DEMI_BUILDS_MAX, PALIER_DIRECT, PALIER_EXTREME, PART_DES_DEMI_BUILDS, TropDeDemiBuilds, UTILES_DIRECTS, bilanDesPaliers, capDeProfondeur, deroulerPaliers,
+  estProfondeur, etatExhaustif, limiteDesUtiles, octetsDesDemiBuilds, parametresDuPalier, placesDesCompartiments, profondeurPermise, profondeursOffertes, suiteExhaustive,
   type Palier, type PalierTermine } from '../src/lib/profondeurExhaustive';
 import { SLOT_FILTER_PRESETS, bucketCapFor, type BuildCandidate, type DemiBuildsSurs, type SearchResult } from '../src/lib/runeBuildOptim';
 import { buildOptimizerRecipe, parseOptimizerRecipe } from '../src/lib/optimizerRecipe';
@@ -20,20 +20,27 @@ const FILET = 10 * 60 * 1000;
 const EXTREME = SLOT_FILTER_PRESETS.find((p) => p.key === 'extreme')!.cap;
 const GIO = 2 ** 30;
 const BASE_PLACES = bucketCapFor(EXTREME);
-// La recherche mesurée de l'en-tête de src/lib/profondeurExhaustive.ts : 18 945 315 demi-builds utiles.
+// La recherche mesurée de l'en-tête de src/lib/profondeurExhaustive.ts : 18 945 315 demi-builds sûrs.
 const MESUREE: DemiBuildsSurs = { A: [11_498_670, 2_327_706, 459_565, 186_708, 5_750, 3_510], B: [3_694_972, 487_378, 217_824, 57_568, 4_032, 1_632],
   tranches: 5, colonnes: 3, contraintes: 3 };
 const PETITE: DemiBuildsSurs = { A: [1000], B: [2000], tranches: 3, colonnes: 2, contraintes: 1 };
-const LARGE: Palier = { rang: 1, cap: 860, places: Infinity };
+const LARGE: Palier = { rang: 1, cap: 860, places: Infinity, utiles: false };
+// La seconde étape quand les demi-builds utiles tiennent en mémoire : celle de la recherche en une étape.
+const UTILES: Palier = { ...PALIER_DIRECT, rang: 1 };
 const fini = (p: Partial<PalierTermine>): PalierTermine =>
-  ({ palier: PREMIER_PALIER, tronque: false, arrete: false, memoire: false, sansHeuristique: false, poolsSurs: [792, 147, 860, 223, 666, 165], demiBuildsSurs: MESUREE,
+  ({ palier: PALIER_EXTREME, tronque: false, arrete: false, memoire: false, sansHeuristique: false, poolsSurs: [792, 147, 860, 223, 666, 165], demiBuildsSurs: MESUREE, utiles: Infinity,
     ecouleMs: 1000, filetMs: FILET, machine: { memoireTotale: 32 * GIO, travailleurs: 6 }, sansBroken: false, ...p });
 
 export function testProfondeurExhaustiveRegle() {
   titre('Optimizer · profondeur « Exhaustif » — étapes et règle d’arrêt');
 
-  egal(PREMIER_PALIER, { rang: 0, cap: EXTREME, places: null }, 'première étape : Extrême, ses compartiments');
-  egal(suiteExhaustive(fini({})), { suivant: LARGE }, 'Extrême complet, une heuristique a joué : toutes les runes, compartiments sans limite quand la mémoire suffit');
+  ok(PALIER_DIRECT.rang === 0 && PALIER_DIRECT.cap === capDeProfondeur('exhaustif') && PALIER_DIRECT.places === Infinity && PALIER_DIRECT.utiles, 'en une étape : toutes les runes, sans limite, les demi-builds utiles seulement');
+  egal(PALIER_EXTREME, { rang: 0, cap: EXTREME, places: null, utiles: false }, 'en deux étapes, la première : Extrême, ses compartiments');
+  egal(suiteExhaustive(fini({ palier: PALIER_DIRECT, sansHeuristique: true })), { fin: 'exhaustif' }, 'en une étape, allée au bout : recherche exhaustive, rien d’autre à chercher');
+  for (const [coupe, fin] of [[{ arrete: true }, 'arret'], [{ ecouleMs: FILET }, 'temps'], [{}, 'erreur']] as const)
+    egal(suiteExhaustive(fini({ palier: PALIER_DIRECT, tronque: true, sansHeuristique: true, ...coupe })), { fin }, `en une étape, coupée (${fin}) : elle garde ce qu’elle a, sans repasser par Extrême`);
+  egal(suiteExhaustive(fini({ utiles: 9_000_000 })), { suivant: UTILES }, 'après Extrême, des demi-builds utiles qui tiennent en mémoire : la seconde étape ne prend qu’eux, et elle est exacte');
+  egal(suiteExhaustive(fini({})), { suivant: LARGE }, 'demi-builds utiles trop nombreux ou inconnus : toutes les runes, compartiments sans limite quand la mémoire suffit');
   egal(suiteExhaustive(fini({ poolsSurs: [10, 20, 30, 40, 50, 60] })), { suivant: { ...LARGE, cap: EXTREME + 1 } },
     'peu de runes : un pré-filtrage au-delà d’Extrême, pour que ses compartiments restent emboîtés');
   egal(suiteExhaustive(fini({ sansHeuristique: true })), { fin: 'exhaustif' }, 'Extrême déjà sans heuristique : fini dès la première étape');
@@ -49,8 +56,9 @@ export function testProfondeurExhaustiveRegle() {
   egal(suiteExhaustive(fini({ arrete: true, sansHeuristique: true })), { fin: 'exhaustif' }, '« Arrêter » arrivé après la fin : la recherche était complète');
   egal(suiteExhaustive(fini({ ecouleMs: FILET })), { fin: 'temps' }, 'filet écoulé à la fin d’Extrême : pas de seconde étape');
 
-  egal(parametresDuPalier(PREMIER_PALIER), { slotFilterCap: EXTREME }, 'Extrême : la recherche du préréglage, rien de plus');
+  egal(parametresDuPalier(PALIER_EXTREME), { slotFilterCap: EXTREME }, 'Extrême : la recherche du préréglage, rien de plus');
   egal(parametresDuPalier(LARGE), { slotFilterCap: 860, bucketCap: Infinity }, 'seconde étape : son pré-filtrage et la taille de ses compartiments');
+  egal(parametresDuPalier(PALIER_DIRECT), { slotFilterCap: PALIER_DIRECT.cap, bucketCap: Infinity }, 'en une étape : toutes les runes, aucune rétention');
   egal((['memoire', 'temps', 'arret', 'erreur', 'exhaustif', 'dernier', null] as const).map((f) => etatExhaustif(LARGE, f).resserrer),
     [true, false, false, false, false, false, false], 'resserrer les critères : quand la mémoire a manqué, seulement');
 
@@ -73,6 +81,12 @@ export function testProfondeurExhaustiveRegle() {
   ok(places({ ...PETITE, A: Array.from({ length: 50 }, () => DEMI_BUILDS_MAX / 40) }, 1024) < Infinity, 'au-delà du nombre de demi-builds permis : jamais sans limite');
   egal(places(MESUREE, 1, 6, bucketCapFor(EXTREME, true)) % bucketCapFor(EXTREME, true), 0, '« Interdire les broken sets » : l’échelle part de ses compartiments, plus petits');
 
+  const limite = (gio: number | null, palier = PALIER_DIRECT, travailleurs = 6) => limiteDesUtiles(palier, MESUREE, { memoireTotale: gio === null ? null : gio * GIO, travailleurs });
+  egal([limite(32), limite(16), limite(null)], [UTILES_DIRECTS, UTILES_DIRECTS, UTILES_DIRECTS], 'en une étape : au plus `UTILES_DIRECTS` demi-builds utiles, mémoire inconnue comprise');
+  ok(limite(2) > 0 && limite(2) < UTILES_DIRECTS && octetsDesDemiBuilds(limite(2), MESUREE, 6) <= 2 * GIO * PART_DES_DEMI_BUILDS, `peu de mémoire : ce que sa part laisse (${limite(2)})`);
+  egal(limite(2, UTILES), Infinity, 'seconde étape : la règle a déjà vérifié qu’ils tiennent');
+  egal([suiteExhaustive(fini({ utiles: 9_000_000, machine: { memoireTotale: 8 * GIO, travailleurs: 6 } }))].map((s) => 'suivant' in s && s.suivant.utiles), [false], 'des demi-builds utiles qui ne tiennent pas : les compartiments limités');
+
   egal(SLOT_FILTER_PRESETS.map((p) => capDeProfondeur(p.key)), SLOT_FILTER_PRESETS.map((p) => p.cap), 'un préréglage garde son pré-filtrage');
   ok(estProfondeur('exhaustif') && estProfondeur('moyen') && !estProfondeur('auto') && !estProfondeur(600), 'profondeurs acceptées : les préréglages et « exhaustif »');
 
@@ -85,18 +99,32 @@ export function testProfondeurExhaustiveRegle() {
 export async function testProfondeurExhaustiveDeroulement() {
   titre('Optimizer · profondeur « Exhaustif » — déroulement des étapes');
   const bilan = (b: Partial<SearchResult>): Omit<SearchResult, 'candidates'> => ({ explored: 10, truncated: false, nearMissByCondition: [], globalNearMiss: null, ...b });
-  const derouler = async (etapes: Partial<SearchResult>[], o: { arret?: (n: number) => 'arret' | 'memoire' | null; duree?: number } = {}) => {
+  // `utiles` : ce que l'essai en une étape compte de demi-builds utiles, trop pour elle ; `null` : elle les prend.
+  const derouler = async (etapes: Partial<SearchResult>[], o: { arret?: (n: number) => 'arret' | 'memoire' | null; duree?: number; utiles?: number | null } = {}) => {
     let horloge = 500, lancees = 0;
+    const refus = o.utiles === undefined ? Infinity : o.utiles;
     const vus: Palier[] = [], parametres: { slotFilterCap: number; bucketCap?: number; maxMs: number }[] = [];
     const r = await deroulerPaliers({ filetMs: FILET, machine: { memoireTotale: 32 * GIO, travailleurs: 6 }, sansBroken: false, maintenant: () => horloge,
       arret: () => o.arret?.(lancees) ?? null, surPalier: (p) => { vus.push(p); },
-      lancer: async (_p, params) => { parametres.push(params); horloge += o.duree ?? 90_000; return bilan(etapes[lancees++]); } });
+      lancer: async (p, params) => { if (p === PALIER_DIRECT && refus !== null) { horloge += 300; throw new TropDeDemiBuilds(refus); } parametres.push(params); horloge += o.duree ?? 90_000; return bilan(etapes[lancees++]); } });
     return { ...r, vus, parametres };
   };
   const sures = { poolsSurs: [792, 147, 860, 223, 666, 165], demiBuildsSurs: MESUREE };
   const deux = await derouler([{ ...sures, explored: 7 }, { ...sures, explored: 30, sansHeuristique: true }]);
-  egal([deux.vus, deux.parametres], [[PREMIER_PALIER, LARGE], [{ slotFilterCap: EXTREME, maxMs: FILET }, { slotFilterCap: 860, bucketCap: Infinity, maxMs: FILET - 90_000 }]],
-    'deux étapes, annoncées à leur départ ; la seconde reçoit ce qu’il reste du filet');
+  egal([deux.vus, deux.parametres], [[PALIER_DIRECT, PALIER_EXTREME, LARGE], [{ slotFilterCap: EXTREME, maxMs: FILET - 300 }, { slotFilterCap: 860, bucketCap: Infinity, maxMs: FILET - 90_300 }]],
+    'trop de demi-builds utiles : deux étapes, annoncées à leur départ ; chacune reçoit ce qu’il reste du filet');
+  const enUne = await derouler([{ ...sures, explored: 5, sansHeuristique: true }], { utiles: null });
+  egal([enUne.vus, enUne.parametres, enUne.etat, enUne.bilan.explored], [[PALIER_DIRECT], [{ slotFilterCap: PALIER_DIRECT.cap, bucketCap: Infinity, maxMs: FILET }], etatExhaustif(PALIER_DIRECT, 'exhaustif'), 5],
+    'des minimums serrés : une seule étape, exacte');
+  const comptes = await derouler([sures, { ...sures, sansHeuristique: true }], { utiles: 9_000_000 });
+  egal([comptes.vus, comptes.etat], [[PALIER_DIRECT, PALIER_EXTREME, UTILES], etatExhaustif(UTILES, 'exhaustif')], 'le compte de l’essai sert à la seconde étape');
+  let autre: unknown = null;
+  try { await deroulerPaliers({ filetMs: FILET, machine: { memoireTotale: null, travailleurs: 1 }, sansBroken: false, maintenant: () => 0, arret: () => null, surPalier: () => {}, lancer: async () => { throw new Error('panne'); } }); } catch (e) { autre = e; }
+  ok(autre instanceof Error && autre.message === 'panne', 'une autre erreur de l’essai remonte telle quelle, sans se cacher derrière Extrême');
+  let lancees = 0, refusee: unknown = null;
+  try { await deroulerPaliers({ filetMs: FILET, machine: { memoireTotale: 32 * GIO, travailleurs: 6 }, sansBroken: false, maintenant: () => 0, arret: () => null, surPalier: () => {},
+    lancer: async (p) => { lancees++; if (p.utiles) throw new TropDeDemiBuilds(9_000_000); return bilan(sures); } }); } catch (e) { refusee = e; }
+  ok(refusee instanceof TropDeDemiBuilds && lancees === 3, 'un refus de la seconde étape remonte, sans relancer Extrême');
   ok(isDeepStrictEqual(deux.etat, etatExhaustif(LARGE, 'exhaustif')) && deux.bilan.explored === 37 && deux.bilan.sansHeuristique === true,
     'fin : la seconde étape, les paires des deux, et son verdict');
   const une = await derouler([{ sansHeuristique: true }]);
@@ -178,7 +206,7 @@ export function testProfondeurExhaustiveHook() {
   try {
     globalThis.Worker = banc.Fil as unknown as typeof globalThis.Worker;
     banc.rendre().run(d.params, d.photo, d.vue, { exhaustif: true });
-    egal(banc.rendre().exhaustif, etatExhaustif(PREMIER_PALIER), 'lancement : première étape, avant le premier message');
+    egal(banc.rendre().exhaustif, etatExhaustif(PALIER_DIRECT), 'lancement : la recherche en une étape, avant le premier message');
     ouvrir();
     const demande = recherche().envoyes.find((m: any) => m.type === 'recherche');
     ok(demande.exhaustif === true && demande.params.maxMs === FILET, 'le Worker de recherche reçoit la profondeur « Exhaustif » et tout le filet');

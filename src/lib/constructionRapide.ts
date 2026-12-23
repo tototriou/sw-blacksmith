@@ -79,6 +79,7 @@ import {
   ordonnerCombos,
   runeContribution,
 } from './runeBuildOptim';
+import { PAS_D_AVANCEMENT, partieDe, type Avancer } from './progressionEspace';
 import { CompartimentType, copierLigne, lireCombo, nouvelleVueCombo, nouvellesColonnes, objetsDesCompartiments } from './demiBuildsTypes';
 
 export type OrdreCombos = 'potential' | 'relevance' | 'combined' | 'objective';
@@ -461,6 +462,9 @@ interface CompartimentEnCours {
   maxFlat: Float64Array;
   premierPct: Float64Array;
   premierFlat: Float64Array;
+  /** Sans tas (`compartimentsDesCodes`) : les codes gardés, et le meilleur score de chaque tranche. */
+  codes?: Float64Array;
+  meilleur?: number[];
 }
 
 interface Etat {
@@ -848,7 +852,8 @@ function materialiser(
   noyau: Noyau,
   ctx: ContexteConstruction,
   compartiments: CompartimentEnCours[],
-  combosOrderMode: OrdreCombos
+  combosOrderMode: OrdreCombos,
+  avancer?: Avancer
 ): CompartimentType[] {
   const { pools, n, T, trackedKeys, cPct, cFlat, eff, sliceCount } = noyau;
   const n12 = n[1] * n[2];
@@ -872,10 +877,10 @@ function materialiser(
   const globalBestBySlice = new Array(sliceCount).fill(-Infinity);
   for (const c of compartiments) {
     const seen = new Set<number>();
-    const bestBySlice = new Array(sliceCount).fill(-Infinity);
+    const bestBySlice: number[] = c.meilleur ?? new Array(sliceCount).fill(-Infinity);
     for (let s = 0; s < sliceCount; s++) {
       const h = c.tas[s];
-      for (let e = 0; e < h.len; e++) {
+      if (h) for (let e = 0; e < h.len; e++) {
         const code = h.items[e];
         seen.add(code);
         if (h.scores[e] > bestBySlice[s]) bestBySlice[s] = h.scores[e];
@@ -883,17 +888,23 @@ function materialiser(
       if (bestBySlice[s] > globalBestBySlice[s]) globalBestBySlice[s] = bestBySlice[s];
     }
     bucketBestBySlice.push(bestBySlice);
-    const combos = nouvellesColonnes(seen.size, trackedKeys);
+    const gardes: Set<number> | Float64Array = c.codes ?? seen;
+    const combos = nouvellesColonnes(c.codes ? c.codes.length : seen.size, trackedKeys);
     let i = 0;
-    for (const code of seen) remplir(combos, i++, code);
+    for (const code of gardes) remplir(combos, i++, code);
     out.push({ counts: c.counts, jokers: c.jokers, combos, maxPct: bornes(noyau, c.maxPct, c.premierPct), maxFlat: bornes(noyau, c.maxFlat, c.premierFlat), potential: 0 });
   }
 
+  const total = out.reduce((n, b) => n + b.combos.length, 0);
+  let lus = 0;
   // Le tri partagé lit une vue réutilisée ; aucune matérialisation de HalfCombo.
   for (let bi = 0; bi < out.length; bi++) {
     const b = out[bi];
     const vue = nouvelleVueCombo();
-    const ordre = ordonnerCombos(Array.from({ length: b.combos.length }, (_, i) => i), ctx, combosOrderMode, globalBestBySlice, (i) => lireCombo(b, i, vue));
+    const ordre = ordonnerCombos(Array.from({ length: b.combos.length }, (_, i) => i), ctx, combosOrderMode, globalBestBySlice, (i) => {
+      if (avancer && (++lus & (PAS_D_AVANCEMENT - 1)) === 0) avancer(lus / total);
+      return lireCombo(b, i, vue);
+    });
     const combos = nouvellesColonnes(ordre.length, trackedKeys);
     ordre.forEach((j, i) => copierLigne(combos, i, b.combos, j));
     b.combos = combos;
@@ -910,6 +921,50 @@ function materialiser(
   }
   out.sort((x, y) => y.potential - x.potential);
   return out;
+}
+
+/** Les demi-builds d'un compartiment donnés par leurs codes, sans tas ni rétention (demiBuildsUtiles.ts). */
+export interface CodesDeCompartiment { counts: number[]; jokers: number; codes: Float64Array }
+
+/**
+ * Les compartiments dont les demi-builds sont exactement `listes` : mêmes
+ * colonnes, même ordre (aux égalités près) et même potentiel que ceux d'une
+ * construction sans limite de places qui n'aurait vu qu'eux. `maxPct` et `maxFlat` ne couvrent
+ * que ces demi-builds : l'appariement écarte d'autant plus de paires.
+ */
+export function compartimentsDesCodes(
+  ctx: ContexteConstruction, slotIdxs: readonly [number, number, number], listes: readonly CodesDeCompartiment[], combosOrderMode: OrdreCombos = 'objective', avancer?: Avancer
+): CompartimentType[] {
+  refuserTraceur(ctx);
+  const noyau = preparerNoyau(ctx, slotIdxs, ctx.distinctKeys.map(() => 0), true, false);
+  const etat = nouvelEtat(noyau, false);
+  const { n, T, cPct, cFlat, eff, constr, sliceCount } = noyau;
+  const n12 = n[1] * n[2], C = constr.length;
+  const total = listes.reduce((s, l) => s + l.codes.length, 0);
+  let lus = 0;
+  const compartiments = listes.map(({ counts, jokers, codes }): CompartimentEnCours & { meilleur: number[] } => {
+    const maxPct = new Float64Array(C), maxFlat = new Float64Array(C);
+    const premierPct = new Float64Array(C).fill(Infinity), premierFlat = new Float64Array(C).fill(Infinity);
+    const meilleur = new Array<number>(sliceCount).fill(-Infinity);
+    codes.sort();
+    for (const code of codes) {
+      if (avancer && (++lus & (PAS_D_AVANCEMENT - 1)) === 0) avancer((0.4 * lus) / total);
+      const i0 = Math.floor(code / n12), reste = code - i0 * n12, i1 = Math.floor(reste / n[2]), i2 = reste - i1 * n[2];
+      for (let t = 0; t < T; t++) {
+        etat.sp[t] = cPct[0][i0 * T + t] + cPct[1][i1 * T + t] + cPct[2][i2 * T + t];
+        etat.sf[t] = cFlat[0][i0 * T + t] + cFlat[1][i1 * T + t] + cFlat[2][i2 * T + t];
+      }
+      for (let c = 0; c < C; c++) {
+        const p = etat.sp[constr[c]], f = etat.sf[constr[c]];
+        if (p > maxPct[c]) { maxPct[c] = p; if (premierPct[c] === Infinity) premierPct[c] = code; }
+        if (f > maxFlat[c]) { maxFlat[c] = f; if (premierFlat[c] === Infinity) premierFlat[c] = code; }
+      }
+      calculerScores(etat, (eff[0][i0] + eff[1][i1] + eff[2][i2]) / 1000);
+      for (let s = 0; s < sliceCount; s++) if (etat.scores[s] > meilleur[s]) meilleur[s] = etat.scores[s];
+    }
+    return { code: 0, premier: codes[0], counts, jokers, tas: [], maxPct, maxFlat, premierPct, premierFlat, codes, meilleur };
+  });
+  return materialiser(noyau, ctx, compartiments, combosOrderMode, partieDe(avancer, 0.4, 1));
 }
 
 function refuserTraceur(ctx: BuildBucketsContext | ContexteConstruction): void {

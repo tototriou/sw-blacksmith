@@ -1031,7 +1031,7 @@ export async function testFluxCandidatsLanceurCommun() {
     // `colonne` : elle se lit dans les blocs quand l'objectif y a sa colonne.
     && /result\s*=\s*recipe\.slotFilterPreset === 'exhaustif' \? await rechercheExhaustive\(\) : await runSearchToCompletion\(paramsRecherche, \{ noter, colonne, noteDeLObjectif: true \}\)/.test(cliSource)
     // Profondeur « Exhaustif » : chaque étape passe par le même lanceur, dans une seule sélection.
-    && /async function rechercheExhaustive\(\)[\s\S]*?await deroulerPaliers\([\s\S]*?await runSearchToCompletion\(\{ \.\.\.paramsRecherche, \.\.\.p \}, \{ noter, colonne, noteDeLObjectif: true, etape: selection \}\)/.test(cliSource),
+    && /async function rechercheExhaustive\(\)[\s\S]*?await deroulerPaliers\([\s\S]*?await runSearchToCompletion\(\{ \.\.\.paramsRecherche, \.\.\.p \}, \{ noter, colonne, noteDeLObjectif: true, etape: selection,\s*utiles: palier\.utiles \? \(demiBuilds\) => limiteDesUtiles\(palier, demiBuilds, machine\) : null \}\)/.test(cliSource),
   'entrée CLI : recherche attendue par le cœur instrumenté ci-dessous, au-delà du plafond et sous le seuil de la sélection, étape par étape en « Exhaustif »');
   let appels = 0;
   const paquet = await build({ stdin: { contents: "export { runSearchToCompletion } from './scripts/lib/runSearch'; export { executerHarnais } from './scripts/lib/diagnosticHarness';",

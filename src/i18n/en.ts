@@ -3669,7 +3669,7 @@ export const en: Dictionnaire = {
       },
       exhaustif: {
         libelle: 'Exhaustive',
-        aide: 'Searches at Extreme first, then with all your runes and compartments as large as your PC’s memory allows. New builds join the same ranking as the search goes on. Beyond the build cap, better builds replace weaker ones.',
+        aide: 'Searches with all your runes, ruling nothing out. With very low minimums, shows the Extreme builds first, then goes as far as your PC’s memory allows. New builds join the same ranking as the search goes on. Beyond the build cap, better builds replace weaker ones.',
       },
     },
     criteres: {
@@ -4231,6 +4231,7 @@ export const en: Dictionnaire = {
         enAttente: 'waiting…',
         preparation: 'Preparing…',
         espace: {
+          tri: (pct: string) => `Preparing — filtering half-builds: ${pct}%`,
           rangement: (pct: string) => `Preparing — sorting half-builds by score: ${pct}%`,
           comptage: (pct: string) => `Preparing — counting combinations: ${pct}%`,
           lancement: () => 'Preparing — starting the search…',
@@ -4239,6 +4240,7 @@ export const en: Dictionnaire = {
           `${examinees} / ${total} combinations examined · ${trouvees} found`,
         attendez: 'Wait for the search to finish to be sure to find your optimal build.',
         exhaustif: {
+          etapeUnique: 'Exhaustive search: all runes, nothing ruled out.',
           etapeExtreme: 'Exhaustive search, step 1 of 2: Extreme depth.',
           etapeLarge: (compartiments: string) => `Exhaustive search, step 2 of 2: all runes, ${compartiments}. New builds join the ranking.`,
           sansLimite: 'unlimited compartments',
@@ -4246,7 +4248,8 @@ export const en: Dictionnaire = {
           complete: 'Exhaustive search finished and complete: no possibility was ruled out.',
           incomplete: (n: string) =>
             `Exhaustive search finished: all runes were considered, but compartments of ${n} places overflowed, for lack of memory to enlarge them. Some builds may be missing.`,
-          coupee: (etape: number, raison: string) => `Exhaustive search stopped at step ${etape} of 2: ${raison}. The builds found so far stay in the ranking.`,
+          coupee: (etape: number | null, raison: string) =>
+            `Exhaustive search stopped${etape === null ? '' : ` at step ${etape} of 2`}: ${raison}. The builds found so far stay in the ranking.`,
           resserrer: 'Tighten the criteria so it can run to the end.',
           raisons: {
             memoire: 'device memory reached',

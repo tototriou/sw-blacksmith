@@ -278,6 +278,7 @@ import { testClassementCreditsRelance, testClassementCadenceDifferee, testClasse
 import { testClassementAuFilDifferentiel, testClassementAuFilTravail } from './classement-au-fil.test';
 import { testProfondeurExhaustiveDeroulement, testProfondeurExhaustiveHook, testProfondeurExhaustiveRecette, testProfondeurExhaustiveRegle } from './profondeur-exhaustive.test';
 import { testDemiBuildsSurs, testRechercheSansHeuristiquePreFiltrage, testRechercheSansHeuristiqueRegle, testRechercheSansHeuristiqueRetention } from './recherche-sans-heuristique.test';
+import { testDemiBuildsUtilesCompartiments, testDemiBuildsUtilesEchelle, testDemiBuildsUtilesRecherche, testDemiBuildsUtilesReference } from './demi-builds-utiles.test';
 import { testArbreDUnCoup, testDepartageParPlage, testMagasinDepuisBlocs, testMagasinGroupesEtRangs, testScelleLineaire, testTriDesNotesParBase } from './classement-scelle.test';
 import { testClassementNotesDeBaseGardees, testClassementNotesAuRepos } from './classement-notes-de-base.test';
 import { testClassementTempsMortApresLaFile } from './classement-temps-mort.test';
@@ -1283,6 +1284,10 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testProfondeurExhaustiveHook', testProfondeurExhaustiveHook],
   ['testRechercheSansHeuristiqueRegle', testRechercheSansHeuristiqueRegle],
   ['testDemiBuildsSurs', testDemiBuildsSurs],
+  ['testDemiBuildsUtilesReference', testDemiBuildsUtilesReference],
+  ['testDemiBuildsUtilesRecherche', testDemiBuildsUtilesRecherche],
+  ['testDemiBuildsUtilesCompartiments', testDemiBuildsUtilesCompartiments],
+  ['testDemiBuildsUtilesEchelle', testDemiBuildsUtilesEchelle],
   ['testRechercheSansHeuristiqueRetention', testRechercheSansHeuristiqueRetention],
   ['testRechercheSansHeuristiquePreFiltrage', testRechercheSansHeuristiquePreFiltrage],
   ['testMagasinDepuisBlocs', testMagasinDepuisBlocs],

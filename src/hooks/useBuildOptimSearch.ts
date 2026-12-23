@@ -8,7 +8,7 @@ import { ClassementDistant, type ReponseClassement } from '../workers/classement
 import { nombreDeResolveurs } from '../workers/parallelPairing';
 import type { DemandeDeRecherche, WorkerResponse } from '../workers/runeBuildOptim.worker';
 import type { EtapeEspace } from '../lib/progressionEspace';
-import { etatExhaustif, PREMIER_PALIER, type EtatExhaustif } from '../lib/profondeurExhaustive';
+import { etatExhaustif, PALIER_DIRECT, type EtatExhaustif } from '../lib/profondeurExhaustive';
 
 export type BuildOptimStatus = 'idle' | 'running' | 'done' | 'error' | 'refused';
 export interface HalfBuildProgress { scanned: number; total: number; pct: number }
@@ -94,7 +94,7 @@ export function useBuildOptimSearch() {
     terminerRecherche();
     const myRunId = runIdRef.current;
     setStatus('running'); setResult(null); setProgress(null); setRefusal(null); setClassementInterrompu(false);
-    setExhaustif(options?.exhaustif ? etatExhaustif(PREMIER_PALIER) : null); finExhaustiveRef.current = null;
+    setExhaustif(options?.exhaustif ? etatExhaustif(PALIER_DIRECT) : null); finExhaustiveRef.current = null;
     vueRef.current = vue; publicationRef.current = null;
     setRelicContext(params.relicContext); setContexte(photo); setClassement(null);
     try {

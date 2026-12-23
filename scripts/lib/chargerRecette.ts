@@ -91,7 +91,7 @@ export function chargerRecette(
   // « Exhaustif » : les paramètres gardent toutes les runes (`capDeProfondeur`) ;
   // seul optimizer-search.ts déroule les étapes de l'écran.
   if (recipe.slotFilterPreset === 'exhaustif') {
-    avertissements.push('Profondeur « Exhaustif » : les paramètres gardent toutes les runes ; optimizer-search.ts déroule les deux étapes de l’écran, un autre script lance une seule recherche.');
+    avertissements.push('Profondeur « Exhaustif » : les paramètres gardent toutes les runes ; optimizer-search.ts mène la recherche comme l’écran, un autre script lance une seule recherche.');
   }
 
   const loaded =

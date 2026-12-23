@@ -5,11 +5,13 @@
 // Voir docs/03-developpeur/optimizer/moteur/pipeline.md.
 
 import {
+  type DemiBuildsSurs,
   SearchParams,
   SearchResult,
   prepareSearch,
 } from '../../src/lib/runeBuildOptim';
 import { analyserEspace } from '../../src/lib/appariementRapide';
+import { moitiesUtiles } from '../../src/lib/demiBuildsUtiles';
 import { sansHeuristiqueDe } from '../../src/lib/rechercheRunes';
 import { nombreDeTravailleurs, regimeAppariement } from '../../src/workers/parallelPairing';
 import { availableParallelism } from 'os';
@@ -46,9 +48,12 @@ export interface TimedSearchResult extends SearchResult {
  * `etape` : une étape d'« Exhaustif », versée dans la sélection qu'elle
  * partage avec les autres (`apparierNode`) ; `candidates` reste vide et
  * `trouves` compte cette étape seule, doublons des précédentes compris.
+ *
+ * `utiles` : ne prendre que les demi-builds utiles, et combien au plus
+ * (`TropDeDemiBuilds` au-delà) ; comme le Worker de recherche.
  */
 export async function runSearchToCompletion(params: SearchParams,
-  options: { noter?: NoterSelection; colonne?: ColonneDeNote | null; noteDeLObjectif?: boolean; etape?: SelectionDesMeilleurs } = {}): Promise<TimedSearchResult> {
+  options: { noter?: NoterSelection; colonne?: ColonneDeNote | null; noteDeLObjectif?: boolean; etape?: SelectionDesMeilleurs; utiles?: ((demiBuilds: DemiBuildsSurs) => number) | null } = {}): Promise<TimedSearchResult> {
   if (params.auDelaDuPlafond && !options.noter) throw new Error('Au-delà du plafond, le CLI doit savoir noter les builds pour garder les meilleurs');
   const [bundleMoities, cheminBundle] = await Promise.all([ensureBuildHalfBundle(), assurerBundleAppariementRapide()]);
   const t0 = performance.now();
@@ -61,7 +66,7 @@ export async function runSearchToCompletion(params: SearchParams,
     };
   }
 
-  let { bucketsA, bucketsB } = await construireMoitiesEnParallele(prepared, params, bundleMoities);
+  let { bucketsA, bucketsB } = options.utiles ? moitiesUtiles(prepared, params.combosOrderMode, options.utiles(prepared.demiBuildsSurs)) : await construireMoitiesEnParallele(prepared, params, bundleMoities);
   const tBuild = performance.now();
 
   // Comme le Worker de recherche : `sansHeuristique` lu sur les compartiments de la construction, puis les

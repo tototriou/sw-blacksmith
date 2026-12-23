@@ -248,8 +248,9 @@ en garder le résultat passe par un canal différent, coopératif :
     soit `round(BUCKET_CAP × slotFilterCap / 40)` avec `BUCKET_CAP` = 3000 :
     il suit la largeur du pré-filtrage, qui multiplie les combinaisons en
     concurrence. `SearchParams.bucketCap` le remplace pour la mesure, et
-    depuis l'écran à la seule seconde étape de la profondeur « Exhaustif »,
-    qui l'agrandit selon la mémoire de la machine, jusqu'à l'infini.
+    depuis l'écran à la seule profondeur « Exhaustif » : infini quand elle ne
+    garde que les demi-builds utiles, sinon agrandi à sa seconde étape selon la
+    mémoire de la machine.
   - Les tas sont binaires (`heapPush`) : une insertion ou une éviction
     coûte O(log cap), et une combinaison moins bonne que la pire déjà gardée
     s'écarte en un test. Les tranches sont fusionnées sans doublon et triées
@@ -300,17 +301,82 @@ en garder le résultat passe par un canal différent, coopératif :
   exhaustive à rétention étroite (`tests/recherche-sans-heuristique.test.ts`).
   Les runes sûres de chaque emplacement (`PreparedSearch.poolsSurs`) voyagent
   avec l'indicateur (`SearchResult.poolsSurs`), et avec le nombre de
-  demi-builds utiles de chaque compartiment (`SearchResult.demiBuildsSurs`,
+  demi-builds sûrs de chaque compartiment (`SearchResult.demiBuildsSurs`,
   `compterLesDemiBuilds`) : le compte qu'une construction sans limite
   garderait, obtenu sans construire, en combinant les runes de même set et en
   appliquant les coupes de sets de la construction (pièces demandées, crédit
   de joker, broken sets interdits). Il ne dépend pas du pré-filtrage de la
   recherche qui le fait. « Exhaustif » en déduit la taille des compartiments
-  de sa seconde étape
+  de sa seconde étape, quand ses demi-builds utiles
+  ([§ Demi-builds utiles](#demi-builds-utiles)) ne tiennent pas en mémoire
   ([feat-profondeur-exhaustive.md § Taille des compartiments](../../../02-app/optimizer/feat-profondeur-exhaustive.md#taille-des-compartiments)).
   À rétention sans limite, aucun préréglage emboîté n'est construit
   (`prepareSearch`). Vérifié contre la construction, compartiment par
   compartiment (`testDemiBuildsSurs`).
+
+### Demi-builds utiles
+
+Un demi-build est **utile** si au moins un demi-build de l'autre moitié le
+complète jusqu'à tous les minimums à la fois, avec des sets qui s'accordent.
+Les autres n'entrent dans aucune paire que `quickOk` accepte, donc dans aucun
+build ni aucun quasi-succès. Les écarter est un élagage SÛR, qui ne dépend ni du
+pré-filtrage ni de la rétention. `demiBuildsUtiles`
+(`src/lib/demiBuildsUtiles.ts`) les trouve sans construire ni les moitiés ni
+les paires ; seule la profondeur « Exhaustif » s'en sert
+([feat-profondeur-exhaustive.md](../../../02-app/optimizer/feat-profondeur-exhaustive.md)).
+
+**Le test.** Par stat contrainte, un demi-build se réduit à l'entier `W` du
+noyau d'appariement (`b × % + 100 × fixe` pour PV, ATQ et DEF, la valeur fixe
+sinon). Une paire passe un minimum si et seulement si `W_A + W_B ≥ S`, avec le
+seuil `S` du noyau (`constantesNoyau`), artéfacts, relique, auras et bonus de
+set garantis compris. Hors de ce contrat entier, le tri se refuse (`null`).
+
+**L'enveloppe d'une moitié** retient ce qu'elle peut apporter à plusieurs stats
+**à la fois**, là où `maxPct` et `maxFlat` jugent chaque stat à part. Pour
+trois minimums, une table dit, à deux d'entre eux au moins atteints, le plus
+grand `W` du troisième. Un demi-build à qui l'enveloppe de l'autre moitié ne
+peut pas donner ce qui lui manque est inutile. Chaque compartiment a la sienne,
+et n'est jugé que sur celles des compartiments dont les sets s'accordent avec
+lui (`satisfiesSets`).
+
+**Trois passages** sur les triplets de runes, groupés par set :
+
+1. la plus petite moitié, jugée sur les bornes seules de l'autre ; elle donne
+   son enveloppe ;
+2. l'autre, jugée sur cette enveloppe ; elle donne la sienne ;
+3. la plus petite, de nouveau, jugée sur celle-ci.
+
+Chaque passage coupe aussi une rune, ou deux, que même les meilleures runes des
+emplacements restants ne sauvent pas.
+
+**Il garde, dans le doute.** Les axes des tables ont au plus 160 paliers,
+arrondis du côté qui garde ; au-delà de trois minimums, chaque trio se juge à
+part ; un maximum ne se juge que stat par stat ; au-delà de 40 000 couples de
+compartiments, l'accord des sets ne se juge plus. Un demi-build inutile gardé
+ne coûte que du temps : l'appariement et la validation exacte restent seuls
+juges.
+
+**Les compartiments** (`moitiesUtiles`, `compartimentsDesCodes`) se construisent
+sur cette liste, sans tas ni union : mêmes colonnes, même potentiel et même
+ordre qu'une construction sans limite. Leurs bornes ne couvrent plus que les
+demi-builds utiles, et l'appariement écarte d'autant plus de paires.
+
+Mesuré sur un export réel (Lushen, Rage, Dégâts réels, toutes les runes, un
+cœur) :
+
+| | Sans le tri | Demi-builds utiles |
+| --- | --- | --- |
+| demi-builds | 18 945 315 | 584 552 |
+| paires à parcourir | 2,2 × 10¹¹ | 1,6 × 10⁹ |
+| temps du tri | | 0,3 s |
+
+Sur les sept cas de la batterie (`scripts/lib/perfShared.ts`), dont les
+minimums sont ceux du build porté : 1 à 119 demi-builds utiles, 0,03 s au plus.
+Des minimums 10 % plus bas en laissent jusqu'à 7,4 millions, en 2,7 s.
+
+Vérifié contre toutes les paires jugées une à une, avec les paliers de
+production puis avec trois paliers, et contre une recherche sans limite
+(`tests/demi-builds-utiles.test.ts`).
 
 ### Préréglages emboîtés
 
@@ -334,9 +400,11 @@ en garder le résultat passe par un canal différent, coopératif :
   joker et les bornes de sets de l'autre moitié tirées de son pool. Aucun
   `bucketCap` n'est agrandi.
 - **La profondeur « Exhaustif »** (application de bureau, CLI) n'est pas un
-  préréglage du moteur : elle enchaîne deux recherches entières, Extrême puis
-  toutes les runes et des compartiments agrandis, dans un seul classement.
-  Grâce à cet emboîtement, la seconde contient les builds de la première : le
+  préréglage du moteur : elle cherche avec toutes les runes et les seuls
+  demi-builds utiles, sans rétention ni emboîtement, ou enchaîne deux recherches
+  entières, Extrême puis toutes les runes, dans un seul classement.
+  Même à compartiments limités, la seconde contient les builds de la première,
+  grâce à cet emboîtement : le
   résultat est celui de la seconde seule ([feat-profondeur-exhaustive.md](../../../02-app/optimizer/feat-profondeur-exhaustive.md)).
 - **Les préréglages plus étroits** sont ceux de `SLOT_FILTER_PRESETS` dont le
   `slotFilterCap` est strictement inférieur à celui de la recherche : aucun

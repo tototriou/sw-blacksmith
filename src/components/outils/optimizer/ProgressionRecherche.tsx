@@ -27,10 +27,12 @@ export default function ProgressionRecherche({ status, progress, refusal, compte
   const n = (v: number) => formatNombre(v, langue);
   const ligneExhaustif = ({ palier, fin, resserrer }: EtatExhaustif) => {
     const places = palier.places ?? 0;
-    if (fin === null) return palier.rang === 0 ? px.etapeExtreme : px.etapeLarge(places === Infinity ? px.sansLimite : px.places(n(places)));
+    // Toutes les runes d'emblée : la recherche n'a qu'une étape.
+    const unique = palier.rang === 0 && palier.utiles;
+    if (fin === null) return unique ? px.etapeUnique : palier.rang === 0 ? px.etapeExtreme : px.etapeLarge(places === Infinity ? px.sansLimite : px.places(n(places)));
     if (fin === 'exhaustif') return px.complete;
     if (fin === 'dernier') return px.incomplete(n(places));
-    const ligne = px.coupee(palier.rang + 1, px.raisons[fin]);
+    const ligne = px.coupee(unique ? null : palier.rang + 1, px.raisons[fin]);
     return resserrer ? `${ligne} ${px.resserrer}` : ligne;
   };
   return (

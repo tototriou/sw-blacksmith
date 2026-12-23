@@ -20,7 +20,7 @@
 // (`apparierRapideEnParallele`) attend des Workers enfants, et la main revient
 // d'elle-même entre deux messages.
 
-import { MAX_COLLECTED, PreparedSearch, SearchParams, SearchResult } from '../lib/runeBuildOptim';
+import { MAX_COLLECTED, PreparedSearch, SearchParams, SearchResult, type DemiBuildsSurs } from '../lib/runeBuildOptim';
 import { BlocCandidats, ColonnesCandidats, creerColonnesCandidats, routerMessageDuClasseur } from '../lib/candidatsCompacts';
 import { CompartimentType } from '../lib/demiBuildsTypes';
 import { RelicVide } from '../lib/relicOptim';
@@ -39,8 +39,10 @@ import { avecPlafondDeLaMachine } from '../lib/plafondBuilds';
 import { SeuilDeNote } from '../lib/seuilDeNote';
 import { estEchecAllocation } from '../lib/classementCompact';
 import { compartimentsDuParcours } from '../lib/tranchesDeNote';
+import { cederLaMain } from '../lib/cession';
 import { suiviDeLEspace, type EtapeEspace } from '../lib/progressionEspace';
-import { deroulerPaliers, etatExhaustif, type EtatExhaustif, type Palier } from '../lib/profondeurExhaustive';
+import { TropDeDemiBuilds, deroulerPaliers, etatExhaustif, limiteDesUtiles, type EtatExhaustif, type Palier } from '../lib/profondeurExhaustive';
+import { moitiesUtiles } from '../lib/demiBuildsUtiles';
 
 // La demande d'une recherche : ses paramètres, et ce que la page sait de la
 // machine et que ce Worker ne peut pas lire lui-même — les cœurs physiques,
@@ -90,8 +92,10 @@ export interface WorkerPairingMessage {
   totalPairs: number;
 }
 // Entre les deux : les demi-builds rangés par note, puis les combinaisons
-// comptées (`suiviDeLEspace`). Un seul `pct` pour les deux étapes. Le Worker
-// est occupé d'un bout à l'autre : il poste, mais ne lit « Arrêter » qu'après.
+// comptées (`suiviDeLEspace`), après le tri des demi-builds utiles quand il
+// remplace la construction. Un seul `pct` pour toutes les étapes. Le Worker est
+// occupé pendant chacune : il poste, mais ne lit « Arrêter » qu'après le tri,
+// puis à la fin.
 export interface WorkerEspaceMessage {
   type: 'progress';
   phase: 'espace';
@@ -267,6 +271,7 @@ async function traiterMessage(e: MessageEvent<WorkerRequest>) {
   // Sans la sélection du classeur, personne n'écarterait les builds que la seconde étape retrouve.
   const exhaustif = e.data.exhaustif && params.auDelaDuPlafond === true;
   const travailleurs = nombreDeTravailleurs(self.navigator?.hardwareConcurrency, coeursPhysiques);
+  const machine = { memoireTotale, travailleurs };
   let sequence = 0;
   // Au-delà du plafond : le seuil de la sélection du classeur, que
   // l'appariement suit pour sauter ce qui n'y entrerait plus (seuilDeNote.ts).
@@ -293,10 +298,11 @@ async function traiterMessage(e: MessageEvent<WorkerRequest>) {
   // Les builds envoyés dans le flux, étapes finies comprises, et le plus grand nombre qu'une étape a trouvé.
   let envoyes = 0, trouves = 0;
   // Une recherche entière : le classeur a tout reçu, rien n'est scellé.
-  const mener = async (p: SearchParams): Promise<Bilan> => {
+  const mener = async (p: SearchParams, palier?: Palier): Promise<Bilan> => {
     const flux = new EmetteurCandidats(posterBloc, envoyes);
     emetteur = flux;
-    const { candidates, ...bilan } = await chercher(p, { flux, classement, travailleurs, seuil, dejaTrouves: trouves });
+    const { candidates, ...bilan } = await chercher(p, { flux, classement, travailleurs, seuil, dejaTrouves: trouves,
+      utiles: palier?.utiles ? (demiBuilds) => limiteDesUtiles(palier, demiBuilds, machine) : null });
     const nombre = await flux.sceller(candidates);
     envoyes += nombre; trouves = Math.max(trouves, nombre);
     return bilan;
@@ -309,7 +315,7 @@ async function traiterMessage(e: MessageEvent<WorkerRequest>) {
   try {
     if (!exhaustif) { conclure(await mener(params)); return; }
     const { bilan, etat } = await deroulerPaliers({
-      filetMs: params.maxMs ?? Infinity, machine: { memoireTotale, travailleurs }, sansBroken: params.requirement.sansBroken === true,
+      filetMs: params.maxMs ?? Infinity, machine, sansBroken: params.requirement.sansBroken === true,
       maintenant: () => performance.now(), arret: () => (stopped ? raisonDeLArret : null),
       surPalier: (palier: Palier) => {
         if (palier.rang > 0) {
@@ -323,13 +329,13 @@ async function traiterMessage(e: MessageEvent<WorkerRequest>) {
       },
       lancer: async (palier, p) => {
         try {
-          return await mener({ ...params, ...p });
+          return await mener({ ...params, ...p }, palier);
         } catch (erreur) {
           // La seconde étape ne fait qu'ajouter : sa panne ne reprend rien de ce qui est trouvé.
           if (palier.rang === 0) throw erreur;
           console.error('Seconde étape interrompue par une erreur ; ce qui est trouvé reste :', erreur);
           terminerMoitiesEnCours(); arreterAppariement?.();
-          if (estEchecAllocation(erreur)) arreterRecherche('memoire');
+          if (estEchecAllocation(erreur) || erreur instanceof TropDeDemiBuilds) arreterRecherche('memoire');
           envoyes += await emetteur!.clore();
           return { explored: 0, truncated: true, nearMissByCondition: [], globalNearMiss: null };
         }
@@ -347,10 +353,12 @@ class PreparationRefusee extends Error {
   constructor(readonly reponse: WorkerRefusMessage | WorkerErrorMessage) { super('Préparation refusée'); }
 }
 
-async function chercher(params: SearchParams, { flux, classement, travailleurs, seuil, dejaTrouves }: {
+async function chercher(params: SearchParams, { flux, classement, travailleurs, seuil, dejaTrouves, utiles }: {
   flux: EmetteurCandidats; classement: DemandeDeRecherche['classement']; travailleurs: number; seuil: SeuilDeNote | undefined;
   /** Ce qu'une étape précédente a trouvé, que celle-ci retrouve : le compte montré ne redescend pas. */
   dejaTrouves: number;
+  /** Ne prendre que les demi-builds utiles, et combien au plus (`TropDeDemiBuilds` au-delà) ; `null` : la construction habituelle. */
+  utiles: ((demiBuilds: DemiBuildsSurs) => number) | null;
 }): Promise<SearchResult<ColonnesCandidats>> {
   const startedAt = Date.now();
   // ⚠️ `prepareSearch` peut lever `RechercheRefusee` (pool de reliques vide
@@ -373,6 +381,11 @@ async function chercher(params: SearchParams, { flux, classement, travailleurs, 
     return { candidates: creerColonnesCandidats(), explored: 0, truncated: false, nearMissByCondition: [], globalNearMiss: null, sansHeuristique: true };
   }
   const prepared = outcome.prepared;
+  const suivre = () => suiviDeLEspace((etape, pct) => {
+    const message: WorkerEspaceMessage = { type: 'progress', phase: 'espace', etape, pct };
+    (self as unknown as Worker).postMessage(message);
+  }, PROGRESS_THROTTLE_MS);
+  let suivi = suivre();
 
   // ⚠️ Deux moitiés INDÉPENDANTES (aucune ne dépend du résultat CONSTRUIT de
   // l'autre — seulement de `maxSetsForA`/`maxSetsForB`, déjà calculés par
@@ -381,7 +394,16 @@ async function chercher(params: SearchParams, { flux, classement, travailleurs, 
   // seul pendant cette phase.
   let bucketsA: CompartimentType[];
   let bucketsB: CompartimentType[];
-  try {
+  if (utiles) {
+    // Sur ce fil : le tri lit les deux moitiés l'une contre l'autre. Rien n'est encore parti au classeur : une étape qui se
+    // refuse (`TropDeDemiBuilds`), faute de place comprise, laisse la recherche repartir autrement.
+    try {
+      ({ bucketsA, bucketsB } = moitiesUtiles(prepared, params.combosOrderMode, utiles(prepared.demiBuildsSurs), suivi.tri));
+    } catch (erreur) {
+      throw estEchecAllocation(erreur) ? new TropDeDemiBuilds(Infinity) : erreur;
+    }
+    await cederLaMain();
+  } else try {
     // ⚠️ Pas de throttle ICI (contrairement à la phase d'appariement plus
     // bas) : chacun des Workers enfants (buildHalf.worker.ts) throttle
     // déjà SES PROPRES messages indépendamment — un throttle commun aux DEUX
@@ -436,10 +458,8 @@ async function chercher(params: SearchParams, { flux, classement, travailleurs, 
   // un autre ordre. `sansHeuristique`, lui, se lit sur les compartiments de la
   // construction : les tranches d'un compartiment plein sont plus petites que lui.
   const sansHeuristique = sansHeuristiqueDe(prepared, bucketsA, bucketsB);
-  const suivi = suiviDeLEspace((etape, pct) => {
-    const message: WorkerEspaceMessage = { type: 'progress', phase: 'espace', etape, pct };
-    (self as unknown as Worker).postMessage(message);
-  }, PROGRESS_THROTTLE_MS);
+  // La construction habituelle a ses propres messages : le délai avant le premier de l'espace repart d'ici.
+  if (!utiles) suivi = suivre();
   ({ bucketsA, bucketsB } = compartimentsDuParcours(prepared, params, bucketsA, bucketsB, {}, suivi.rangement));
   const espace = analyserEspace(prepared, bucketsA, bucketsB, suivi.comptage);
   const totalPairs = espace.releve.total;

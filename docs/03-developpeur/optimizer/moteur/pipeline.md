@@ -257,19 +257,21 @@ Le Worker analyse une seule fois l'espace à parcourir,
 - le contrat numérique du noyau et, s'il tient, l'encodage des compartiments,
   en une lecture des demi-builds (`verifierEtEncoder`).
 
-Le rangement par note et cette analyse tiennent un seul fil, celui du
+Le tri des demi-builds utiles (profondeur « Exhaustif », à la place de la
+construction : [elagages.md § Demi-builds utiles](elagages.md#demi-builds-utiles)),
+le rangement par note et cette analyse tiennent un seul fil, celui du
 Worker : quelques dixièmes de seconde d'ordinaire, des dizaines de secondes
 quand les compartiments comptent des millions de demi-builds. Chacun reçoit
 donc un `Avancer` facultatif (`src/lib/progressionEspace.ts`), à qui il dit la
-part faite, et `suiviDeLEspace` en tire une seule barre pour les deux
-(`phase: 'espace'`, étapes `rangement`, `comptage`, puis `lancement`, barre
+part faite, et `suiviDeLEspace` en tire une seule barre pour tous
+(`phase: 'espace'`, étapes `tri`, `rangement`, `comptage`, puis `lancement`, barre
 pleine, le temps que les Workers reçoivent leurs tableaux) : elle ne recule pas,
 un message part au plus tous les `PROGRESS_THROTTLE_MS`, et rien n'est montré
 d'un espace analysé plus vite que cela. Les poids des étapes sont des durées
-relevées sur une recherche ; ils ne servent qu'à la barre. Suivis ou non, les
-deux calculs rendent la même chose (`tests/tranches-de-note.test.ts`,
+relevées sur une recherche ; ils ne servent qu'à la barre. Suivis ou non, ces
+calculs rendent la même chose (`tests/tranches-de-note.test.ts`,
 `tests/progression-espace.test.ts`). ⚠️ Le Worker ne rend pas la main pendant
-ce temps : « Arrêter » n'est lu qu'à la fin de l'analyse.
+chacun d'eux : « Arrêter » n'est lu qu'après le tri, puis à la fin de l'analyse.
 
 L'appariement reprend cette analyse telle quelle (`espace`, passé à
 `lancerAppariement`) : ni le contrat ni l'encodage ne se refont, et le plan
@@ -1019,7 +1021,8 @@ plus borné que par l'épuisement, le filet de temps et « Arrêter ».
 
 ### Une recherche qui en prolonge une autre
 
-La profondeur « Exhaustif » mène deux recherches entières l'une après l'autre
+Quand ses demi-builds utiles sont trop nombreux pour une seule étape, la
+profondeur « Exhaustif » mène deux recherches entières l'une après l'autre
 ([feat-profondeur-exhaustive.md](../../../02-app/optimizer/feat-profondeur-exhaustive.md)),
 et leurs builds forment un seul classement.
 

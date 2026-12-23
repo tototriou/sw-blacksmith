@@ -16,11 +16,10 @@ ne garde que les meilleurs selon l'objectif lancé (§ Plafond dépassé).
   recherche peut prendre de temps. Valeurs
   (`SLOT_FILTER_PRESETS`, `runeBuildOptim.ts` — runes gardées par
   emplacement) : **Bas 40 · Moyen 80 (défaut) · Haut 150 · Extrême 300**,
-  et, dans l'application de bureau, **« Exhaustif »**, qui montre les builds
-  d'Extrême, puis ajoute au même classement ceux d'une recherche avec toutes
-  les runes et des compartiments agrandis
+  et, dans l'application de bureau, **« Exhaustif »**, qui prend toutes les
+  runes sans rien écarter, en passant par Extrême quand les minimums sont lâches
   ([feat-profondeur-exhaustive.md](feat-profondeur-exhaustive.md)) : le filet
-  de temps vaut alors pour les deux étapes.
+  de temps vaut alors pour toutes ses étapes.
 - **Bouton « Arrêter »** — l'utilisateur reprend la main quand il l'estime
   suffisant. Pendant l'appariement, l'arrêt est **coopératif** : le
   moteur rend la main régulièrement et renvoie le **meilleur trouvé
