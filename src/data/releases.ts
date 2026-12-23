@@ -70,14 +70,20 @@ export function journal(langue: Langue): Release[] {
 // Si une ligne dépasse ~15 mots, c'est qu'elle raconte l'implémentation.
 export const RELEASES: Release[] = [
   {
-    version: null,
-    date: '2026-12-21',
-    title: 'La profondeur « Exhaustif » se comporte comme une recherche normale',
+    version: '2.8.2',
+    date: '2026-12-23',
+    title: 'L’Optimizer règle l’ordre de tour et le tick, et trouve plus de builds',
+    highlights: [
+      'Optimizer : choisis le rang et le tick de chaque monstre, la recherche ne propose que des builds qui les tiennent.',
+      'Optimizer : la recherche trouve plus de builds, et « Exhaustif » finit en quelques secondes quand les minimums sont serrés.',
+      'Siège : les sorts et les cibles choisis dans « Voir le speed tune » restent à l’équipe.',
+    ],
     changes: [
       { kind: 'fix', scope: 'Optimizer', text: 'La profondeur « Exhaustif » montre les builds d’Extrême, puis ajoute au même classement ceux d’une recherche plus large, sans jamais les perdre.' },
       { kind: 'feat', scope: 'Optimizer', text: 'Avec des minimums serrés, la profondeur « Exhaustif » trouve tous les builds possibles en quelques secondes au lieu d’une minute ou plus.' },
       { kind: 'feat', scope: 'Optimizer', text: 'De Bas à Extrême, la recherche trouve plus de builds, et finit plus vite quand les minimums sont serrés.' },
       { kind: 'feat', scope: 'Optimizer', text: 'Nouvelle option « Plafonner l’efficience » : Taux Crit et RES au-delà de 100 %, Précision au-delà de 85 %, lead et auras compris, ne comptent plus.' },
+      { kind: 'feat', scope: 'Optimizer', text: '« État de mon monstre » propose aussi les leads de RES et de Précision.' },
       { kind: 'fix', scope: 'Optimizer', text: 'Les sets Tolérance et Précision apportent 10 % par set, comme en jeu, et non plus 8 %.' },
       { kind: 'feat', scope: 'Siège', text: 'Les sorts et les cibles choisis dans « Voir le speed tune » restent à l’équipe, même après un réimport, et « Vérifier mes speed » en tient compte.' },
       { kind: 'fix', scope: 'Siège', text: '« Vérifier mes speed » ne reste plus sur « Vitesses en cours de chargement… » quand l’app s’ouvre sur tes équipes.' },
