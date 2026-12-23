@@ -4,7 +4,7 @@
 import { diagnostiquerSequence, simuler } from '../src/lib/speedTune';
 import { ligneVierge, tuneDe, uidReference, type Ligne } from '../src/lib/speedTuneLignes';
 import { planDepuisSpeedTune, plateauDuPlan, planTient, type PlanSpeedTune } from '../src/lib/planSpeedTune';
-import { appliquerPlanALEquipe, criteresAvecRepli, etatDepuisMembres, etatDepuisPlan, jugerApplication, ouvertureDeLEquipe, perdOrigine, vitesseManquante, type EtatOutil } from '../src/lib/speedTuneDepuisPlan';
+import { appliquerPlanALEquipe, criteresAvecRepli, etatDepuisMembres, etatDepuisPlan, jugerApplication, ouvertureDeLEquipe, perdOrigine, setsAvecSwift, swiftAReporter, vitesseManquante, type EtatOutil } from '../src/lib/speedTuneDepuisPlan';
 import { baseCompleteCriteres } from '../src/lib/criteresOptimizer';
 import { CODE_206 } from '../src/lib/contrainteSpeedTune';
 import type { ExclusionSelector } from '../src/lib/optimizerExclusion';
@@ -33,11 +33,11 @@ export function testSpeedTuneDepuisPlanFidele() {
       }
   egal(accords, n, `les ${n} plans rouverts donnent les mêmes actions que leur projection`);
 
-  // Un plan sans sort choisi pour le lanceur : l'outil ne lui prête pas celui de son kit.
+  // Un plan sans sort choisi pour le lanceur : l'état ne lui en prête pas, l'analyse d'ouverture le fera.
   const sansChoix = planDepuisSpeedTune(lignesDe({ a: 200, b: 160, c: 150, e: 150 }), leads, { sort: {} }, ordre, donnees);
   if (!('plan' in sansChoix)) throw new Error('refus');
   const e = rouvert(sansChoix.plan);
-  egal(e.choix.sort['allie:9001'], '', 'choix absent : « aucun sort » explicite');
+  egal(e.choix.sort['allie:9001'], undefined, 'choix absent : laissé à l’analyse d’ouverture');
   egal(actions(tuneDe(e.lignes, e.leads, donnees, e.choix)), actions(plateauDuPlan(sansChoix.plan, donnees, bestiaire)), 'et le plateau reste celui du plan');
   egal([e.ordreRange, e.ordre], [true, ordre], 'ordre voulu du plan, rangé');
 
@@ -47,6 +47,11 @@ export function testSpeedTuneDepuisPlanFidele() {
   if (!('plan' in avecRef)) throw new Error('refus');
   const r = rouvert(avecRef.plan).lignes.find((l) => l.uid === uidReference(A.id));
   ok(!!r?.reference && r.runeSpeed === 150, 'adversaire de référence : rendu tel quel, référence comprise');
+  const reglee = planDepuisSpeedTune([...lignesDe({ a: 200, b: 160, c: 150, e: 150 }), { ...ref, reference: false }], leads, choix, ordre, donnees);
+  if (!('plan' in reglee)) throw new Error('refus');
+  const main = rouvert(reglee.plan).lignes.find((l) => l.uid === uidReference(A.id));
+  ok(!main?.reference && main?.runeSpeed === 150, 'référence réglée à la main : rendue comme un adversaire à part entière, l’analyse ne la repose pas');
+  ok(!('referenceReglee' in avecRef.plan.lignes.find((l) => l.uid === uidReference(A.id))!), 'référence intacte : rien de plus dans le plan');
   const manque = etatDepuisPlan(planDe(analysees(lignesDe({ a: 200, b: 160, c: 150, e: 150 }))), donnees, new Map([[A.id, A], [B.id, B], [E.id, E]]));
   egal(manque, { motif: 'monstre-introuvable', monsterId: C.id }, 'monstre absent du bestiaire : la modale ne s’ouvre pas');
 }
@@ -106,6 +111,32 @@ export function testSpeedTuneAppliquerALEquipe() {
   egal(apres.st.membres.map((m) => m.uid), ['allie:9001', 'allie:9002'], 'membre sans ligne : lien retiré');
   egal(apres.replis.map((r) => [(r.selector as { unitKey: string }).unitKey, r.vitesseMin]), [['c', 102 + 150]], 'attaché : ses valeurs de repli se posent comme par « Détacher »');
   ok(planTient(apres.st.plan!, donnees, bestiaire) !== null, 'le plan appliqué se juge');
+}
+
+export function testSpeedTuneSwiftReporte() {
+  titre('Speed tune depuis l’Optimizer · Rapidité reportée dans les sets recherchés');
+  const intacts = ['swift', 'will'];
+  ok(setsAvecSwift(intacts, true, false) === intacts, 'déjà recherchée : rien ne change');
+  egal(setsAvecSwift([], true, false), ['swift'], 'aucun set : Rapidité');
+  egal(setsAvecSwift(['will'], true, false), ['will', 'swift'], 'elle tient avec le set choisi : ajoutée');
+  egal(setsAvecSwift(['violent', 'will'], true, false), ['swift', 'will'], 'elle ne tient pas : elle passe devant, le set de deux runes reste');
+  egal(setsAvecSwift(['will', 'shield', 'revenge'], true, false), ['swift', 'will'], 'trois sets de deux : le premier qui tient reste');
+  egal(setsAvecSwift(['swift', 'will'], false, true), ['will'], 'décochée, portée par le plan précédent : retirée');
+  const main = ['swift', 'will'];
+  ok(setsAvecSwift(main, false, false) === main, 'décochée, jamais portée par le plan : choisie à la main, elle reste');
+
+  const sa: ExclusionSelector = { source: 'box', unitKey: 'a' }, sb: ExclusionSelector = { source: 'box', unitKey: 'b' };
+  const avec = (swift: string[]) => {
+    const p = planDe(analysees(lignesDe({ a: 200, b: 160, c: 150, e: 150 })));
+    return { ...p, lignes: p.lignes.map((l) => ({ ...l, swift: swift.includes(l.uid) })) };
+  };
+  const repli = { vitesseMin: null, effet206: 0 };
+  const st = (plan: PlanSpeedTune, attacheB: boolean): SpeedTuneEquipe => ({ plan, membres: [
+    { uid: 'allie:9001', selector: sa, attache: true, repli }, { uid: 'allie:9002', selector: sb, attache: attacheB, repli }] });
+  egal(swiftAReporter(undefined, st(avec(['allie:9001']), true)), [{ selector: sa, swift: true, avant: false }, { selector: sb, swift: false, avant: false }],
+    'chaque membre attaché suit sa ligne');
+  egal(swiftAReporter(st(avec(['allie:9001']), true), st(avec(['allie:9002']), false)), [{ selector: sa, swift: false, avant: true }],
+    'membre détaché : laissé à ses critères');
 }
 
 export function testSpeedTuneJugerApplication() {
@@ -173,5 +204,5 @@ export function testSpeedTuneOuvertureEquipe() {
 }
 
 export const verificationsSpeedTuneDepuisPlan: [string, () => void][] = [
-  testSpeedTuneDepuisPlanFidele, testSpeedTuneDepuisMembres, testSpeedTuneAppliquerALEquipe, testSpeedTuneJugerApplication, testSpeedTuneOuvertureEquipe,
+  testSpeedTuneDepuisPlanFidele, testSpeedTuneDepuisMembres, testSpeedTuneAppliquerALEquipe, testSpeedTuneSwiftReporte, testSpeedTuneJugerApplication, testSpeedTuneOuvertureEquipe,
 ].map((t) => [t.name, t]);

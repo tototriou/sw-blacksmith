@@ -24,6 +24,8 @@ export const RELEASES_EN: Release[] = [
       { kind: 'feat', scope: 'Optimizer', text: 'Lists have two more contents, RTA and Rift Raid, with their own ticks.' },
       { kind: 'feat', scope: 'Siege', text: 'A recommended deck arrives in the Optimizer with its turn order and its fast or slow tick.' },
       { kind: 'fix', scope: 'Optimizer', text: 'After an export from a scrolled page, the Optimizer shows in full, without losing the top of the page.' },
+      { kind: 'feat', scope: 'Optimizer', text: 'Speed tuning opened from a team runs the analysis on its own.' },
+      { kind: 'fix', scope: 'Optimizer', text: '“Apply to the team” puts the Swift set ticked in speed tuning into the monster’s searched sets.' },
     ],
   },
   {

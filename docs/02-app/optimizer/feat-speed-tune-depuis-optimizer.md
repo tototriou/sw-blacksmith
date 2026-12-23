@@ -2,7 +2,8 @@
 
 Une équipe d'une liste de siège ouvre l'outil de speed tuning en modale, prérempli avec son
 plan ou ses membres. « Appliquer à l'équipe » remplace son plan sans créer de liste : la zone et
-le verdict de chaque membre se recalculent. Le même geste corrige un plan mal réglé.
+le verdict de chaque membre se recalculent. Le même geste corrige un plan mal réglé. L'analyse
+est déjà lancée à l'ouverture, et la Rapidité cochée dans l'outil passe dans les sets recherchés.
 
 Voir aussi : [feat-contrainte-speed-tune.md](feat-contrainte-speed-tune.md) (le plan, les liens,
 la zone), [../speed-tuning/feat-export-optimizer.md](../speed-tuning/feat-export-optimizer.md)
@@ -37,22 +38,18 @@ L'équipe a un plan : chaque ligne du plan redevient une ligne de l'outil.
   « Recalculer » ou « Restaurer » y a écrit).
 - Les cases saisies des deux grilles reviennent comme saisies. Les cases automatiques sont
   celles de la **projection du plan** (`projecteur` : choix tels quels, `deviner: false`, saisies
-  prioritaires, zéro compris), posées comme automatiques : l'outil ne relance **pas**
-  l'analyse à l'ouverture, qui compléterait les choix absents depuis les kits et poserait un
-  adversaire de référence. La projection attend les kits de **toutes** les lignes du plan, des
-  deux camps ; d'ici là, la modale dit « lecture des kits ». Ainsi l'outil rouvert donne le
-  plateau du plan, donc son verdict.
+  prioritaires, zéro compris), posées comme automatiques, puis l'analyse d'ouverture passe
+  (section suivante). La projection attend les kits de **toutes** les lignes du plan, des
+  deux camps ; d'ici là, la modale dit « lecture des kits ».
 - Leads des deux camps, sorts, sorts du second tour, cibles et remplissages choisis, ordre voulu
-  (rangé, donc figé) : ceux du plan. Une ligne sans sort choisi dans le plan reçoit le choix
-  explicite « aucun sort » (chaîne vide) : l'outil ne lui prête pas le sort de son kit, que la
-  projection (`deviner: false`) n'a pas compté.
+  (rangé, donc figé) : ceux du plan. Une ligne sans sort choisi dans le plan reste sans choix :
+  l'analyse d'ouverture lui donne celui de son kit. « Aucun sort » choisi à la main (chaîne vide)
+  reste « aucun sort ».
 - Un adversaire de référence revient **tel quel**, référence comprise (`ennemi:ref:<id>`, aux
-  valeurs du plan) : l'ouverture ne le repose pas. Sans sort choisi, il reçoit lui aussi « aucun sort ». Relancer l'analyse le repose comme dans la
-  page. Un plan sans adversaire revient sans adversaire.
+  valeurs du plan). Réglé à la main dans l'outil, il est gardé comme tel dans le plan
+  (`LignePlan.referenceReglee`) et revient en adversaire ordinaire, que l'analyse ne repose jamais.
 - Une ligne dont le monstre manque au bestiaire ne peut pas revenir : la modale ne s'ouvre pas
   et dit lequel (appliquer sans lui supprimerait sa ligne du plan).
-
-Relancer l'analyse reste un geste de l'utilisateur, comme dans la page.
 
 ### Préremplissage sans plan
 
@@ -65,6 +62,24 @@ arrive avec une vitesse de runes vide, à saisir, comme une ligne ajoutée à la
 refuse l'application tant qu'une vitesse de runes alliée manque (nouveau motif de refus,
 « vitesse de runes de X à saisir » : le plan compterait sinon 0). Le lead de l'équipe devient le lead allié. Le camp adverse est vide ; l'analyse pose
 l'adversaire de référence comme à l'ordinaire.
+
+### L'analyse à l'ouverture
+
+L'analyse part **toute seule**, une fois, dès que les kits de « Ton équipe » sont lus, avec ou sans
+plan : le verdict est là sans cliquer « Analyser ». Avant elle, « Appliquer » attend (« lecture des
+kits »).
+
+Sur un plan, elle ne défait rien de ce qui a été réglé :
+
+- les cases saisies gardent leur valeur à leur tick, zéro compris ;
+- le camp d'en face reste celui du plan : une équipe déjà réglée retrouve son plateau, donc son
+  verdict. Un adversaire supprimé avant « Appliquer », référence comprise, ne revient pas : c'est la
+  façon de ne juger que l'ordre de l'équipe, sans se soucier de se faire cut ;
+- l'ordre voulu et les sorts choisis restent ; un sort absent vient du kit.
+
+Ensuite, l'outil se comporte comme la page après une analyse : changer un sort la relance,
+« Relancer » repose l'adversaire de référence, et changer une vitesse ne relance rien. Rien n'est
+écrit dans l'équipe avant « Appliquer ».
 
 ## Appliquer à l'équipe
 
@@ -101,6 +116,17 @@ Les liens se reconstruisent sur le nouveau plan :
   est le membre affiché, sinon dans sa mémoire (la base complète des critères s'il n'en a pas
   encore) ; s'il était détaché, ses critères ne bougent pas.
 
+La **Rapidité** cochée sur une ligne passe dans les sets recherchés de son membre, affiché ou non
+(`setsAvecSwift`) : la zone suppose ses 25 %, une recherche sans elle viserait une vitesse que ses
+sets ne donnent pas.
+
+- Elle s'ajoute aux sets déjà choisis s'ils tiennent ensemble sur six runes ; sinon elle passe
+  devant, et les autres restent dans leur ordre tant qu'ils tiennent (Violent + Volonté devient
+  Rapidité + Volonté).
+- Décochée, elle se retire des sets si le plan précédent la portait ; choisie à la main sans que le
+  speed tune l'ait posée, elle reste.
+- Un membre détaché garde ses sets, comme ses autres critères.
+
 L'origine du plan (« Restaurer ») devient celle du nouveau plan : appliquer est un nouveau
 réglage, pas un recalcul. Une ligne recalculée perd donc la valeur d'origine qu'elle gardait ;
 quand le plan chargé en porte, la modale le dit au-dessus du bouton (« Appliquer remplace les
@@ -111,11 +137,13 @@ valeurs d'origine du speed tuning »). Les builds validés ne sont pas touchés 
 
 - `src/lib/speedTuneDepuisPlan.ts` : l'état rouvert (`etatDepuisPlan`, `etatDepuisMembres`,
   `ouvertureDeLEquipe`), le geste jugé (`jugerApplication`, `perdOrigine`), le plan appliqué
-  (`appliquerPlanALEquipe`, `criteresAvecRepli`). Tests : `tests/speed-tune-depuis-plan.test.ts`.
-- `src/hooks/useSpeedTune.ts` : l'espace `speedTune.optimizer.` et le chargement à l'ouverture ;
+  (`appliquerPlanALEquipe`, `criteresAvecRepli`, `swiftAReporter`, `setsAvecSwift`). Tests : `tests/speed-tune-depuis-plan.test.ts`.
+- `src/hooks/useSpeedTune.ts` : l'espace `speedTune.optimizer.`, le chargement et l'analyse à
+  l'ouverture (`analyser({ respecterPlan })`) ;
   `src/components/outils/SpeedTuningSection.tsx` : « Appliquer à l'équipe » et sa confirmation.
   Rendu : `testRenduSpeedTuneAppliquer` (`tests/rendu/speed-tune.test.tsx`).
-- `src/hooks/useSpeedTuneDepuisOptimizer.ts` : ouvrir, appliquer, poser les replis ; monté par
+- `src/hooks/useSpeedTuneDepuisOptimizer.ts` : ouvrir, appliquer, poser les replis et la
+  Rapidité ; monté par
   `OptimizerSection.tsx`, bouton dans `MonstresDeLaListe.tsx` et dans `SpeedTuneEncart.tsx`.
   Branchement aux deux formats : `tests/rendu/optimizer-speed-tune-outil-preuves.ts`.
 

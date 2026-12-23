@@ -306,8 +306,9 @@ const OPT_SPEED_TUNE: Etape[] = [
   { cliquer: { role: 'texte', nom: 'Cassie', dans: '[role="dialog"]' } },
   { cliquer: { role: 'button', nom: 'Lier', dans: '[role="dialog"]' } },
   { cliquer: bouton('Régler le speed tune') },
-  // Cassie n'est pas possédée : sa vitesse de runes se saisit.
-  { saisir: { role: 'textbox', nom: 'Vitesse des runes de Cassie' }, texte: '60' },
+  // Cassie n'est pas possédée : sa vitesse de runes se saisit, au-dessus de
+  // l'adversaire de référence (la copie de Vanessa) que l'analyse a posé.
+  { saisir: { role: 'textbox', nom: 'Vitesse des runes de Cassie' }, texte: '120' },
   { cliquer: bouton("Appliquer à l'équipe") },
 ];
 // Vanessa, par son nom : le centre de la carte tombe sur son statut au doigt.

@@ -85,6 +85,7 @@ function ligne(v: unknown): v is LignePlan {
   return entrees(v) && objet(v) && texte(v.uid) && camps.includes(v.camp as Camp)
     && (texte(v.monsterId) || nombre(v.monsterId))
     && nombre(v.cumulsPassif) && (v.passifActif === undefined || typeof v.passifActif === 'boolean')
+    && (v.referenceReglee === undefined || typeof v.referenceReglee === 'boolean')
     && nombre(v.lead) && grille(v.atb) && grille(v.speed);
 }
 

@@ -819,7 +819,7 @@ export default function SpeedTuningSection({
                     libelle={auto ? st.analyse.relancer : st.analyse.analyser}
                     disabled={!aAllie}
                     title={!aAllie ? st.analyse.equipeVide : st.analyse.analyserAide}
-                    onClick={analyser}
+                    onClick={() => analyser()}
                   />
                 </span>
               </div>
