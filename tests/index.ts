@@ -455,7 +455,7 @@ import { testDiscordDroits, testDiscordSession, testDiscordRecoSalon, testDiscor
   testDiscordRouteurBureau, testDiscordRouteurSources, testDiscordRouteurSalonEtPublication, testDiscordRouteurToutEtLimites } from './discord-service.test';
 import { testCaptureImage, testCapturePortraits, testCaptureChiffres, testCaptureEcran, testCaptureSansVit, testCapturesReelles, testSpeedtuneAnalyse,
   testSpeedtuneChoixSorts, testSpeedtuneEtat, testSpeedtuneEmojis, testSpeedtuneInteractions, testSpeedtuneSansVit } from './speedtune-capture.test';
-import { testRecoDiscordEtat, testRecoDiscordRecevoir, testRecoDiscordSynchro, testRecoDiscordPublication, testRecoDiscordFusion,
+import { testRecoDiscordEtat, testRecoDiscordEtatMemorise, testRecoDiscordRecevoir, testRecoDiscordSynchro, testRecoDiscordPublication, testRecoDiscordFusion,
   testRecoDiscordFavorisEtStockage } from './reco-discord.test';
 import { testRenduRecoDiscordStockage } from './rendu/reco-discord-stockage.test';
 import { testProvenancesRecos, testClientDiscord } from './provenances-recos.test';
@@ -703,6 +703,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testSpeedtuneInteractions', testSpeedtuneInteractions],
   ['testSpeedtuneSansVit', testSpeedtuneSansVit],
   ['testRecoDiscordEtat', testRecoDiscordEtat],
+  ['testRecoDiscordEtatMemorise', testRecoDiscordEtatMemorise],
   ['testRecoDiscordRecevoir', testRecoDiscordRecevoir],
   ['testRecoDiscordSynchro', testRecoDiscordSynchro],
   ['testRecoDiscordPublication', testRecoDiscordPublication],
