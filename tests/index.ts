@@ -479,6 +479,7 @@ import { testRenduLangueReglage, testRenduLangueParametres, testRenduLangueApp, 
 import { testLexiqueJeuCouverture, testLexiqueJeuLibelles } from './lexique-jeu.test';
 import { preparerPages, testRenduAppRoutes, testRenduAppNavigation, testRenduAppMobile, testRenduAppFil, testRenduAppLiensMorts, testRenduAppRunesDimension } from './rendu/app.test';
 import { testRenduTelephoneOnglets } from './rendu/onglets-telephone.test';
+import { testRenduTelephoneMouvement, testRenduTelephoneMouvementReduit } from './rendu/mouvement.test';
 import { testEcranPartageMediaQueryVolet, testEcranPartageMemePage, testRenduEcranPartageApp,
   testRenduEcranPartageBarre, testRenduEcranPartageBouton, testRenduEcranPartageSelecteur,
   testRenduEcranPartageSeparateur, testRenduEcranPartageVolet } from './rendu/ecran-partage.test';
@@ -902,6 +903,8 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testRenduAppNavigation', testRenduAppNavigation],
   ['testRenduAppMobile', testRenduAppMobile],
   ['testRenduTelephoneOnglets', testRenduTelephoneOnglets],
+  ['testRenduTelephoneMouvement', testRenduTelephoneMouvement],
+  ['testRenduTelephoneMouvementReduit', testRenduTelephoneMouvementReduit],
   ['testRenduAppFil', testRenduAppFil],
   ['testRenduAppRunesDimension', testRenduAppRunesDimension],
   ['testRenduEcranPartageVolet', testRenduEcranPartageVolet],

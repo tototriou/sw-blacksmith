@@ -38,7 +38,6 @@
   "dependencies": {
     "@capacitor/core": "^9.2.0",
     "@vercel/functions": "^3.11.1",
-    "framer-motion": "^11.3.19",
     "jpeg-js": "^0.4.4",
     "lucide-react": "^0.407.0",
     "pngjs": "^7.0.0",
