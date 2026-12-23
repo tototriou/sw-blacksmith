@@ -9,9 +9,10 @@ modèle et ses raisons :
 
 Fichiers :
 - [recoDiscord.ts](src/lib/recoDiscord.ts) — état, synchronisation, publication, fusion à trois voies, favoris (calcul pur).
+- [etatDiscord.ts](../../../../src/lib/etatDiscord.ts) — l'état de Discord, unique pour toute l'app : fraîcheur, lecture en cours.
 - [useSiegeRecos.ts](src/hooks/useSiegeRecos.ts) — les gestes sur une recommandation liée, et la relecture du lien.
 - [useGestesDeck.ts](src/hooks/useGestesDeck.ts) — les gestes d'édition d'un deck, communs aux cartes et à la fenêtre de fusion.
-- Tests : [tests/reco-discord.test.ts](tests/reco-discord.test.ts), [tests/rendu/recos-conflit.test.ts](tests/rendu/recos-conflit.test.ts), [tests/rendu/reco-discord-stockage.test.tsx](tests/rendu/reco-discord-stockage.test.tsx).
+- Tests : [tests/reco-discord.test.ts](tests/reco-discord.test.ts), [tests/rendu/recos-conflit.test.ts](tests/rendu/recos-conflit.test.ts), [tests/rendu/reco-discord-stockage.test.tsx](tests/rendu/reco-discord-stockage.test.tsx), [tests/etat-discord.test.ts](../../../../tests/etat-discord.test.ts), [tests/rendu/discord-pages.test.ts](../../../../tests/rendu/discord-pages.test.ts).
 
 ## Le lien
 
@@ -149,8 +150,23 @@ ceux du salon.
   connexion refusée. Éteint, la page n'appelle jamais le service. La session
   elle-même vit dans un cookie que la page ne lit pas — dans l'application de
   bureau, dans le processus principal.
+- ⚠️ **Un seul état pour toute l'app** ([etatDiscord.ts](../../../../src/lib/etatDiscord.ts)) :
+  Recommandations, Statistiques, la fenêtre d'ajout de Mes équipes et Paramètres › Discord
+  appellent chacune `useDiscord`, qui lit et change le même état, en mémoire. Une seule
+  lecture court à la fois, partagée par les pages ouvertes côte à côte ; celle qui aboutit
+  après une déconnexion est ignorée.
+- **Relire seulement ce qui n'est plus frais** : ouvrir une de ces pages ne relit pas des
+  salons lus depuis moins d'**une minute** (`FRAICHEUR_MS`). Une publication d'un autre membre,
+  ou un droit retiré, peut donc se voir une minute plus tard en changeant de page ;
+  « Actualiser » relit toujours, et publier relit le salon en direct côté service. La page relit
+  quand même si la dernière lecture a échoué, ou si un salon rempli n'a plus sa recommandation
+  sur l'appareil (« Tout effacer ») : seule une lecture la ramène.
+- **Le contenu déjà là ne revient pas** : la lecture dit au service les versions que
+  l'appareil a (`versionsConnues` : la base de chaque liée, et celle en attente) ; il répond
+  « inchangée » pour celles-là, et `lireTout` reprend le contenu de l'appareil. La
+  synchronisation reçoit la même chose que d'une lecture complète.
 - **À l'ouverture de la page**, Discord activé, puis sur « Actualiser » :
-  les sources, puis la version de chaque salon, en parallèle, et la
+  les sources, puis la version de chaque salon, et la
   synchronisation. Un salon refusé compte comme un accès perdu ; un salon en
   panne garde sa recommandation telle quelle.
 - **À l'ouverture de Siège › Statistiques** aussi, Discord activé : la même

@@ -36,13 +36,14 @@ recommandation. Aucun n'est atteint aujourd'hui.
 
 | Dette | Mesure | Comment la retrouver | Depuis |
 | --- | --- | --- | --- |
-| **La lecture de tous les salons tient en une réponse.** La route `tout` rend la recommandation de chaque salon que le membre lit, tous serveurs confondus, et Vercel refuse une réponse de plus de 4,5 Mo. Au-delà, la synchronisation échoue en entier pour ce membre, à chaque ouverture (« Discord ne répond pas »), tant qu'aucune recommandation ne maigrit | toutes les sorties YouTube dans des salons qu'un même membre lit : 2,6 Mo compact (2026-11-21) | `api/_source/service/routeur.ts`, route `GET tout` | 2026-11-21 |
+| **La lecture de tous les salons tient en une réponse.** La route `tout` rend la recommandation de chaque salon que le membre lit et dont l'appareil n'a pas déjà la version, tous serveurs confondus, et Vercel refuse une réponse de plus de 4,5 Mo. À la première lecture (ou sans « Garder mes données »), au-delà, la synchronisation échoue en entier pour ce membre, à chaque ouverture (« Discord ne répond pas »), tant qu'aucune recommandation ne maigrit | toutes les sorties YouTube dans des salons qu'un même membre lit : 2,6 Mo compact (2026-11-21) | `api/_source/service/routeur.ts`, route `GET tout` | 2026-11-21 |
 | **Les recommandations se gardent dans `localStorage`**, d'environ 5 Mo par site selon le navigateur, avec le reste de l'app (prépa RTA, Optimizer…). Un dépassement est avalé sans rien dire par `saveLocal` : les recommandations valent pour la session et disparaissent au prochain lancement, sans avertissement | toutes les sorties YouTube importées : environ 2,6 Mo à elles seules (2026-11-21) | `src/hooks/useSiegeRecos.ts`, `saveLocal` de `src/hooks/usePersistence.ts` | 2026-11-21 |
 
 Pistes envisagées :
 
-- **Ne rendre que les versions dans `tout`** : l'identifiant et la date de chaque salon, puis les
-  seuls contenus qui ont changé, par une route qui en lit plusieurs avec une seule vérification
+- **Borner le volume d'une réponse de `tout`** : elle ne porte déjà plus les contenus que
+  l'appareil a (`?connus=`). Reste à ne rendre que l'identifiant et la date des autres au-delà d'un
+  volume, puis à les lire par une route qui en lit plusieurs avec une seule vérification
   des droits et un volume borné par appel (un appel par salon relirait serveur et membre chez
   Discord, dont les quotas sont serrés). Pour le joueur : rien ne change quand rien n'a changé ;
   à la première connexion ou après des publications, un temps de chargement de plus, et un salon

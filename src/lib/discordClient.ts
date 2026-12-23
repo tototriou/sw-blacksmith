@@ -72,11 +72,17 @@ export async function lireSalon(recuperer: Recuperer, salonId: string): Promise<
 // un appel par salon relirait chaque fois le serveur et le membre chez
 // Discord, dont les quotas sont serrés. Un salon que le membre ne lit plus
 // n'est pas dans la réponse : la synchronisation le traite comme un accès perdu.
-export async function lireTout(recuperer: Recuperer): Promise<Reponse<{ sources: Sources; salons: SalonAccessible[]; versions: Map<string, VersionSalon | null> }>> {
-  const r = await appeler<Sources & { versions: Record<string, VersionSalon | null> }>(recuperer, '/tout');
+//
+// `connues` : les versions que l'appareil a déjà, par message. Le service les
+// marque `inchangee` au lieu d'en renvoyer le contenu, repris ici ; un service
+// qui ignore le paramètre renvoie tout, et se lit de même.
+export const CONNUES_MAX = 200; // celui de `routeAutorisee` (discordConnexion.ts)
+export async function lireTout(recuperer: Recuperer, connues: ReadonlyMap<string, VersionValide> = new Map()): Promise<Reponse<{ sources: Sources; salons: SalonAccessible[]; versions: Map<string, VersionSalon | null> }>> {
+  const ids = [...connues.keys()].filter((id) => /^\d{1,20}$/.test(id)).slice(0, CONNUES_MAX);
+  const r = await appeler<Sources & { versions: Record<string, (VersionSalon & { inchangee?: true }) | null> }>(recuperer, ids.length ? `/tout?connus=${ids.join(',')}` : '/tout');
   if (!r.ok) return { ok: false, echec: r.echec };
   const { versions, ...sources } = r.valeur;
-  return { ok: true, valeur: { sources, salons: salonsAccessibles(sources), versions: new Map(Object.entries(versions ?? {})) } };
+  return { ok: true, valeur: { sources, salons: salonsAccessibles(sources), versions: new Map(Object.entries(versions ?? {}).map(([id, v]) => [id, v?.inchangee ? connues.get(v.messageId) ?? null : v])) } };
 }
 
 export type ResultatPublication =

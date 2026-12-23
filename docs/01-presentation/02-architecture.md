@@ -195,7 +195,8 @@ lib `siegePublie`), `SiegeTeam.tsx`,
 d'un deck), `AjoutCounter.tsx` (« + Ajouter un counter » : capture, mes decks et équipes, deck
 vide), `ChoixFusionRecos.tsx` (fusionner ou ajouter à part un import qui complète une
 recommandation), `EtoilesFiabilite.tsx` (la fiabilité d'un deck contre une défense, en étoiles),
-`LeadPill.tsx`. Hooks `useSiegeState`, `useSiegeRecos`. Lib `recoMatch`, `recoSearch`, `recoShare`,
+`LeadPill.tsx`. Hooks `useSiegeState`, `useSiegeRecos`, `useDiscord` (l'état, partagé par les pages :
+lib `etatDiscord`). Lib `recoMatch`, `recoSearch`, `recoShare`,
 `recoFromSiege` (un deck depuis un deck d'offense ou une équipe de Mes équipes), `ajoutOffenseReco`
 (une offense venue d'ailleurs — un combat gagné des statistiques, une équipe de Mes équipes — ajoutée à
 une recommandation en un geste, sans doublon), `recoDefenses` (les

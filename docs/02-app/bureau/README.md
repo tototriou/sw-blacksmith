@@ -237,7 +237,8 @@ côté du service : [service-discord.md § Application de bureau](../siege/feat-
 - ⚠️ **La page ne voit jamais la session** : elle demande une route au
   processus principal (`discord.appeler`), qui l'appelle avec la session en
   `Authorization: Bearer` et rend le statut et le corps. Seules les routes de
-  la page passent (`session`, `sources`, `tout`, `salon?id=`, `publier`,
+  la page passent (`session`, `sources`, `tout`, `tout?connus=`,
+  `salon?id=`, `publier`,
   `deconnexion`, pour le compte rendu de siège `salons-ecriture` et
   `compte-rendu`, pour les sièges publiés `sieges`, `siege?salon=&message=` et
   `publier-siege` ; `routeAutorisee`), avec leur méthode : jamais une adresse
