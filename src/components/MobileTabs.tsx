@@ -1,6 +1,5 @@
 import { ReactNode, useRef } from 'react';
 import { SlidersHorizontal } from 'lucide-react';
-import { motion } from 'framer-motion';
 import { Bouton } from '../ui';
 import MonsterAvatar from './MonsterAvatar';
 import type { Monster } from '../types';
@@ -73,6 +72,7 @@ export default function MobileTabs({
   // Le dernier monstre reste rendu pendant que son icône glisse hors du bouton.
   const dernierMonstre = useRef<Monster | null>(null);
   if (monstre) dernierMonstre.current = monstre;
+  const rangActif = onglets.findIndex((o) => o.actif);
 
   // ⚠️ **Démontée, pas masquée.** Un `opacity-0` la laisserait cliquable et
   // dans le parcours de tabulation, derrière le clavier — on quitterait la page
@@ -126,7 +126,27 @@ export default function MobileTabs({
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       aria-label={t.navigationPrincipale}
     >
-      <div className="grid grid-cols-5">
+      <div className="relative grid grid-cols-5">
+        {/* ⚠️ **UN SEUL** trait, qui GLISSE d'un onglet à l'autre au lieu de
+            disparaître ici pour réapparaître là. Le déplacement montre d'où l'on
+            vient — c'est la seule chose qu'une barre d'onglets peut dire de plus
+            qu'un simple surlignage. Sa boîte a la largeur d'UNE colonne
+            (`w-1/5`, contre `grid-cols-5`) : 100 % de translation font une
+            colonne, quelle que soit la largeur de l'écran.
+            Hors des cinq sections il n'existe pas ; il reparaît alors en place,
+            sans glisser depuis nulle part.
+            Posé en HAUT : en bas, il tomberait dans la zone de geste du
+            téléphone. */}
+        {rangActif >= 0 && (
+          <span
+            aria-hidden
+            data-trait-onglet
+            className="pointer-events-none absolute left-0 top-0 w-1/5 px-3 transition-transform duration-200 ease-out"
+            style={{ transform: `translateX(${rangActif * 100}%)` }}
+          >
+            <span className="block h-[2px] rounded-full bg-ctx" />
+          </span>
+        )}
         {onglets.map((o) => {
           // ⚠️ Un BOUTON quand l'onglet ouvre une section, un LIEN quand il mène
           // quelque part. Le premier ne va nulle part : il n'a rien à faire dans
@@ -145,24 +165,11 @@ export default function MobileTabs({
             // voir docs/03-developpeur/interface/design/typographie-et-rayons.md), « Accueil » remplit une colonne de 64 px sur un
             // écran de 320. Le libellé était à 9,5 px — sous le plancher, donc
             // flou au doigt. On resserre la marge plutôt que le texte.
-            className={`relative flex flex-col items-center gap-1 px-0.5 pt-2.5 pb-2.5 text-micro
+            className={`flex flex-col items-center gap-1 px-0.5 pt-2.5 pb-2.5 text-micro
                         leading-none transition-colors ${
                           o.actif ? 'text-ctx' : 'text-ink-dimmer'
                         }`}
           >
-            {/* ⚠️ **UN SEUL** trait, qui GLISSE d'un onglet à l'autre
-                (`layoutId`) au lieu de disparaître ici pour réapparaître là.
-                Le déplacement montre d'où l'on vient — c'est la seule chose
-                qu'une barre d'onglets peut dire de plus qu'un simple surlignage.
-                Posé en HAUT : en bas, il tomberait dans la zone de geste du
-                téléphone. */}
-            {o.actif && (
-              <motion.span
-                layoutId="onglet-actif"
-                className="absolute inset-x-3 top-0 h-[2px] rounded-full bg-ctx"
-                transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
-              />
-            )}
             {o.icon}
             {o.label}
           </Balise>

@@ -22,6 +22,7 @@ import { PREFIXE_FICHIER } from '../marque';
 import { OPTIMIZER_MEMBERS_STORAGE_KEY } from './optimizerMemberStorage';
 import { OPTIMIZER_BACKUP_STORAGE_KEY } from './optimizerBackup';
 import { lireCompetencesInvocateur } from './competencesInvocateur';
+import { recosCompletes } from './recoStockage';
 import { triDesResultats } from './colonnesResultats';
 import { CLE_ECRAN_PARTAGE } from './volets';
 import { LANGUES } from '../i18n/langue';
@@ -196,7 +197,7 @@ export function composerSession(s: SourcesSession): Session {
   const stockage: Session['stockage'] = {};
   for (const cle of CLES_SESSION) {
     const v = s.stockage[cle];
-    if (typeof v === 'string') stockage[cle] = v;
+    if (typeof v === 'string') stockage[cle] = cle === 'swblacksmith-siege-recos-v1' ? recosCompletes(v) : v;
   }
   const memoire: Record<string, unknown> = {};
   for (const [cle, v] of Object.entries(s.memoire)) {

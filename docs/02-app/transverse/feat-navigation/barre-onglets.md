@@ -102,14 +102,12 @@ pour trouver, alors que les trois inventaires suffisent à s'orienter.
 - On repart **toujours du premier temps** à l'ouverture. Rouvrir « Compte » sur
   les vues de Runes parce qu'on y était la fois d'avant ferait apparaître une
   liste dont le titre ne dit pas d'où elle sort.
-- ⚠️ **Le passage d'un temps à l'autre GLISSE**, du même mouvement que les deux
-  niveaux de la barre latérale — `GLISSEMENT` et `COURBE` sont **importés de
-  `Sidebar`**, pas réécrits : descendre d'un niveau est le même geste quel que
-  soit le format, et deux définitions dériveraient au premier réglage. On
-  entre par la droite, on ressort par la gauche (8 px, 180 ms) : un fondu seul
-  dirait « ça a changé » sans dire « tu es descendu ».
-  - ⚠️ **`mode="popLayout"`** : le niveau sortant quitte le **flux** au lieu de
-    rester empilé sous l'entrant. C'est ce qui permet de re-mesurer la hauteur
+- ⚠️ **Le passage d'un temps à l'autre GLISSE.** On entre par la droite, on
+  ressort par la gauche (8 px, 180 ms) : un fondu seul dirait « ça a changé »
+  sans dire « tu es descendu ». Remonter pendant la descente reprend les deux
+  listes là où elles sont.
+  - ⚠️ **Le niveau sortant quitte le flux** (`absolute`) au lieu de rester
+    empilé sous l'entrant. C'est ce qui permet de re-mesurer la hauteur
     sur le seul niveau entrant — les deux en flux, elle relèverait la **somme
     des deux** et le panneau se figerait à une hauteur qui n'existe à aucun
     moment. Le conteneur est `relative` : sans ancêtre positionné, le sortant se

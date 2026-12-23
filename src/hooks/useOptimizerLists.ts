@@ -521,7 +521,7 @@ export function useOptimizerLists(): UseOptimizerLists {
   const synchroniserLeadsEquipes = useCallback((data: ExclusionSourceData) => {
     const synchroniser = (s: State) => s.activeListId
       ? synchroniserLeadsMembresOptimizer({ ...s.memberStorage, members: s.members }, s.activeListId, data, textesVivants.current) : null;
-    // Appelée après chaque rendu : aucune mise à jour envoyée sans écriture.
+    // Appelée à chaque changement de ses entrées : aucune mise à jour envoyée sans écriture.
     if (!synchroniser(courant.current)?.ecrits.length) return;
     setState((s) => {
       const resultat = synchroniser(s);

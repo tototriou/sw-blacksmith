@@ -46,6 +46,12 @@ champ : une copie relue du stockage (une possibilité de runage vide s'y écrit
 Un deck sans monstre n'est jamais publié : l'ajouter ne rend pas la
 recommandation modifiée.
 
+⚠️ **La comparaison se fait une fois par version de la recommandation**
+(`estModifiee`, cache par identité d'objet) : la page la demande à chaque
+affichage, et une empreinte encode tout le contenu. Une recommandation ne se
+modifie donc jamais en place : tout changement, base comprise, en fait un nouvel
+objet.
+
 ## Lire les salons
 
 `synchroniser` prend les salons que le membre peut lire et la version courante

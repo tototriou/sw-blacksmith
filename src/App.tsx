@@ -46,6 +46,7 @@ import {
   persistenceChoisie,
   setPersistence,
   storageAvailable,
+  useStockagePlein,
 } from './hooks/usePersistence';
 import { ConfirmDialog, KeepAccountDialog, Modale } from './ui/Dialogs';
 import { useEquipesEnregistrees } from './hooks/useEquipesEnregistrees';
@@ -1183,6 +1184,17 @@ function Application() {
     }),
     [rta.state.entries, siegeDef.state.teams, siegeOff.state.teams, recos.state.recos]
   );
+
+  // Le stockage est plein : le dire UNE fois par lancement, et le laisser à
+  // l'écran jusqu'à la croix. ⚠️ Pas à chaque refus : près du plafond, chaque
+  // frappe en est un.
+  const stockagePlein = useStockagePlein();
+  const stockagePleinDit = useRef(false);
+  useEffect(() => {
+    if (!stockagePlein || stockagePleinDit.current) return;
+    stockagePleinDit.current = true;
+    notifier({ message: textes.donnees.stockagePlein, persistante: true, alerte: true });
+  }, [stockagePlein, notifier, textes]);
 
   // Après le redémarrage d'un chargement : l'annonce, ce qui n'a pas pu être
   // repris, l'Optimizer rejoué (`restaurerOptimizer`) une fois le compte relu

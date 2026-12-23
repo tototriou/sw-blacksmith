@@ -817,22 +817,42 @@ export function useOptimizerState(contexte?: ContexteMembresOptimizer): Optimize
       damageSetup: { ...v.criteres.damageSetup, leaderSkill: setup.leaderSkill, leaderSpeedPct: setup.leaderSpeedPct },
     });
   }
+  // Tout ce que `reconcilierMembre` et `synchroniserLeads` lisent pour décider :
+  // une lecture de plus dans l'une d'elles s'ajoute ici, sinon son changement
+  // passe inaperçu. Les refs et la revérification en attente n'y sont pas de
+  // trop : elles changent sans rendu, un tableau de dépendances écrit sur les
+  // valeurs du rendu les manquerait. Des critères, seul le combat est lu.
+  function entreesDeCoherence(): readonly unknown[] {
+    const v = vivant.current, l = v.contexte?.lists;
+    return [v.contexte?.data, v.contexte?.reverificationEnAttente?.() ?? false,
+      l?.lists, l?.activeListId, l?.members, l?.identities, l?.memories, l?.teams, l?.listContents,
+      v.selectedId, v.sourceSelector, v.proprietaire, v.criteres.damageSetup,
+      captureEnAttente.current, refusIdentite.current, listePrecedente.current];
+  }
+  const entreesTraitees = useRef<readonly unknown[] | null>(null);
   // Les callbacks utilisent le dernier contexte publié, y compris lorsqu'un
   // geste a été groupé avec une mutation des listes dans le même rendu.
-  useEffect(() => { reconcilierMembre(); synchroniserLeads(); });
+  // L'effet compare à chaque rendu, mais ne parcourt les listes et le compte
+  // que si une entrée a changé. Les entrées se relèvent AVANT le traitement :
+  // ce qu'il change lui-même est revu au rendu suivant.
+  useEffect(() => {
+    const entrees = entreesDeCoherence(), traitees = entreesTraitees.current;
+    if (traitees && entrees.every((e, i) => Object.is(e, traitees[i]))) return;
+    entreesTraitees.current = entrees;
+    reconcilierMembre(); synchroniserLeads();
+  });
   // Au changement de mesure, les mémoires de tous les membres fixent la
   // mesure de leurs bornes d'Efficience écrites sans elle (mémoires d'avant) :
   // celle qui s'achève (`fixerMesureDesBornes`). Les bornes affichées l'ont
   // fixée au rendu, plus haut ; un effet ici, la mémoire ne s'écrit pas en
   // rendant.
   const mesureDesMemoires = useRef(mesure);
-  function fixerMesureDesMemoires() {
+  useEffect(() => {
     if (mesureDesMemoires.current === mesure) return;
     const precedente = mesureDesMemoires.current;
     mesureDesMemoires.current = mesure;
     vivant.current.contexte?.lists.fixerMesureDesBornes(precedente);
-  }
-  useEffect(() => { fixerMesureDesMemoires(); });
+  }, [mesure]);
 
   function resetSearch(motif: 'monstre' | 'compte' = 'monstre') {
     effacerProprietaireCriteres();
