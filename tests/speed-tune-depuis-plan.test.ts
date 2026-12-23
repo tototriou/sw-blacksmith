@@ -4,7 +4,7 @@
 import { diagnostiquerSequence, simuler } from '../src/lib/speedTune';
 import { ligneVierge, tuneDe, uidReference, type Ligne } from '../src/lib/speedTuneLignes';
 import { planDepuisSpeedTune, plateauDuPlan, planTient, type PlanSpeedTune } from '../src/lib/planSpeedTune';
-import { appliquerPlanALEquipe, criteresAvecRepli, etatDepuisMembres, etatDepuisPlan, jugerApplication, ouvertureDeLEquipe, perdOrigine, vitesseManquante, type EtatOutil } from '../src/lib/speedTuneDepuisPlan';
+import { appliquerPlanALEquipe, criteresAvecRepli, etatDepuisMembres, etatDepuisPlan, jugerApplication, ouvertureDeLEquipe, perdOrigine, setsAvecSwift, swiftAReporter, vitesseManquante, type EtatOutil } from '../src/lib/speedTuneDepuisPlan';
 import { baseCompleteCriteres } from '../src/lib/criteresOptimizer';
 import { CODE_206 } from '../src/lib/contrainteSpeedTune';
 import type { ExclusionSelector } from '../src/lib/optimizerExclusion';
@@ -108,6 +108,32 @@ export function testSpeedTuneAppliquerALEquipe() {
   ok(planTient(apres.st.plan!, donnees, bestiaire) !== null, 'le plan appliqué se juge');
 }
 
+export function testSpeedTuneSwiftReporte() {
+  titre('Speed tune depuis l’Optimizer · Rapidité reportée dans les sets recherchés');
+  const intacts = ['swift', 'will'];
+  ok(setsAvecSwift(intacts, true, false) === intacts, 'déjà recherchée : rien ne change');
+  egal(setsAvecSwift([], true, false), ['swift'], 'aucun set : Rapidité');
+  egal(setsAvecSwift(['will'], true, false), ['will', 'swift'], 'elle tient avec le set choisi : ajoutée');
+  egal(setsAvecSwift(['violent', 'will'], true, false), ['swift', 'will'], 'elle ne tient pas : elle passe devant, le set de deux runes reste');
+  egal(setsAvecSwift(['will', 'shield', 'revenge'], true, false), ['swift', 'will'], 'trois sets de deux : le premier qui tient reste');
+  egal(setsAvecSwift(['swift', 'will'], false, true), ['will'], 'décochée, portée par le plan précédent : retirée');
+  const main = ['swift', 'will'];
+  ok(setsAvecSwift(main, false, false) === main, 'décochée, jamais portée par le plan : choisie à la main, elle reste');
+
+  const sa: ExclusionSelector = { source: 'box', unitKey: 'a' }, sb: ExclusionSelector = { source: 'box', unitKey: 'b' };
+  const avec = (swift: string[]) => {
+    const p = planDe(analysees(lignesDe({ a: 200, b: 160, c: 150, e: 150 })));
+    return { ...p, lignes: p.lignes.map((l) => ({ ...l, swift: swift.includes(l.uid) })) };
+  };
+  const repli = { vitesseMin: null, effet206: 0 };
+  const st = (plan: PlanSpeedTune, attacheB: boolean): SpeedTuneEquipe => ({ plan, membres: [
+    { uid: 'allie:9001', selector: sa, attache: true, repli }, { uid: 'allie:9002', selector: sb, attache: attacheB, repli }] });
+  egal(swiftAReporter(undefined, st(avec(['allie:9001']), true)), [{ selector: sa, swift: true, avant: false }, { selector: sb, swift: false, avant: false }],
+    'chaque membre attaché suit sa ligne');
+  egal(swiftAReporter(st(avec(['allie:9001']), true), st(avec(['allie:9002']), false)), [{ selector: sa, swift: false, avant: true }],
+    'membre détaché : laissé à ses critères');
+}
+
 export function testSpeedTuneJugerApplication() {
   titre('Speed tune depuis l’Optimizer · « Appliquer à l’équipe » jugé');
   const lignes = analysees(lignesDe({ a: 200, b: 160, c: 150, e: 150 }));
@@ -173,5 +199,5 @@ export function testSpeedTuneOuvertureEquipe() {
 }
 
 export const verificationsSpeedTuneDepuisPlan: [string, () => void][] = [
-  testSpeedTuneDepuisPlanFidele, testSpeedTuneDepuisMembres, testSpeedTuneAppliquerALEquipe, testSpeedTuneJugerApplication, testSpeedTuneOuvertureEquipe,
+  testSpeedTuneDepuisPlanFidele, testSpeedTuneDepuisMembres, testSpeedTuneAppliquerALEquipe, testSpeedTuneSwiftReporte, testSpeedTuneJugerApplication, testSpeedTuneOuvertureEquipe,
 ].map((t) => [t.name, t]);

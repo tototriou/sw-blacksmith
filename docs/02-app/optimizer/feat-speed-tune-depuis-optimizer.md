@@ -2,7 +2,8 @@
 
 Une équipe d'une liste de siège ouvre l'outil de speed tuning en modale, prérempli avec son
 plan ou ses membres. « Appliquer à l'équipe » remplace son plan sans créer de liste : la zone et
-le verdict de chaque membre se recalculent. Le même geste corrige un plan mal réglé.
+le verdict de chaque membre se recalculent. Le même geste corrige un plan mal réglé. La
+Rapidité cochée dans l'outil passe dans les sets recherchés.
 
 Voir aussi : [feat-contrainte-speed-tune.md](feat-contrainte-speed-tune.md) (le plan, les liens,
 la zone), [../speed-tuning/feat-export-optimizer.md](../speed-tuning/feat-export-optimizer.md)
@@ -101,6 +102,17 @@ Les liens se reconstruisent sur le nouveau plan :
   est le membre affiché, sinon dans sa mémoire (la base complète des critères s'il n'en a pas
   encore) ; s'il était détaché, ses critères ne bougent pas.
 
+La **Rapidité** cochée sur une ligne passe dans les sets recherchés de son membre, affiché ou non
+(`setsAvecSwift`) : la zone suppose ses 25 %, une recherche sans elle viserait une vitesse que ses
+sets ne donnent pas.
+
+- Elle s'ajoute aux sets déjà choisis s'ils tiennent ensemble sur six runes ; sinon elle passe
+  devant, et les autres restent dans leur ordre tant qu'ils tiennent (Violent + Volonté devient
+  Rapidité + Volonté).
+- Décochée, elle se retire des sets si le plan précédent la portait ; choisie à la main sans que le
+  speed tune l'ait posée, elle reste.
+- Un membre détaché garde ses sets, comme ses autres critères.
+
 L'origine du plan (« Restaurer ») devient celle du nouveau plan : appliquer est un nouveau
 réglage, pas un recalcul. Une ligne recalculée perd donc la valeur d'origine qu'elle gardait ;
 quand le plan chargé en porte, la modale le dit au-dessus du bouton (« Appliquer remplace les
@@ -111,11 +123,12 @@ valeurs d'origine du speed tuning »). Les builds validés ne sont pas touchés 
 
 - `src/lib/speedTuneDepuisPlan.ts` : l'état rouvert (`etatDepuisPlan`, `etatDepuisMembres`,
   `ouvertureDeLEquipe`), le geste jugé (`jugerApplication`, `perdOrigine`), le plan appliqué
-  (`appliquerPlanALEquipe`, `criteresAvecRepli`). Tests : `tests/speed-tune-depuis-plan.test.ts`.
+  (`appliquerPlanALEquipe`, `criteresAvecRepli`, `swiftAReporter`, `setsAvecSwift`). Tests : `tests/speed-tune-depuis-plan.test.ts`.
 - `src/hooks/useSpeedTune.ts` : l'espace `speedTune.optimizer.` et le chargement à l'ouverture ;
   `src/components/outils/SpeedTuningSection.tsx` : « Appliquer à l'équipe » et sa confirmation.
   Rendu : `testRenduSpeedTuneAppliquer` (`tests/rendu/speed-tune.test.tsx`).
-- `src/hooks/useSpeedTuneDepuisOptimizer.ts` : ouvrir, appliquer, poser les replis ; monté par
+- `src/hooks/useSpeedTuneDepuisOptimizer.ts` : ouvrir, appliquer, poser les replis et la
+  Rapidité ; monté par
   `OptimizerSection.tsx`, bouton dans `MonstresDeLaListe.tsx` et dans `SpeedTuneEncart.tsx`.
   Branchement aux deux formats : `tests/rendu/optimizer-speed-tune-outil-preuves.ts`.
 

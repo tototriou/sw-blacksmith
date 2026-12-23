@@ -23,6 +23,7 @@ export const RELEASES_EN: Release[] = [
       { kind: 'feat', scope: 'Optimizer', text: 'A build that breaks the order, the tick or the speed tune is flagged before you validate it, and the monster’s card says by how much.' },
       { kind: 'feat', scope: 'Optimizer', text: 'Lists have two more contents, RTA and Rift Raid, with their own ticks.' },
       { kind: 'feat', scope: 'Siege', text: 'A recommended deck arrives in the Optimizer with its turn order and its fast or slow tick.' },
+      { kind: 'fix', scope: 'Optimizer', text: '“Apply to the team” puts the Swift set ticked in speed tuning into the monster’s searched sets.' },
     ],
   },
   {

@@ -1291,12 +1291,17 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
     data: exclusionData, runeById, artifactById, artifacts, allMonsters, pool, comboSets,
     setTeams: lists.setTeams, poserRepli: poserRepliSpeedTune,
   });
+  const poserSetsSpeedTune = useCallback((sets: string[]) => {
+    setComboSets(sets);
+    if (sets.length > 0) setSetPickerInvalid(false);
+  }, [setComboSets, setSetPickerInvalid]);
   // L'outil de speed tuning ouvert sur une équipe de la liste, et son plan
   // appliqué à l'équipe (feat-speed-tune-depuis-optimizer.md).
   const speedTuneOutil = useSpeedTuneDepuisOptimizer({
     teams: lists.teams, validated: lists.validated, activeListId: lists.activeListId, data: exclusionData,
     runeById, artifactById, allMonsters, memories: lists.memories, selectionne: ownSelectorKey,
     setTeams: lists.setTeams, writeMemory: lists.writeMemory, poserRepli: poserRepliSpeedTune,
+    comboSets, poserSets: poserSetsSpeedTune,
   });
   const speedTuneAttache = !!speedTuneMembre?.lien.attache;
   const contrainteSpeedTune = speedTuneMembre?.contrainte ?? null;

@@ -13,6 +13,7 @@ import type { MembreLigne, SpeedTuneEquipe } from './speedTuneEquipe';
 import type { EquipeOptimizer } from './optimizerMemberStorage';
 import type { CriteresOptimizer } from './criteresOptimizer';
 import { CODE_206 } from './contrainteSpeedTune';
+import { canAddSet } from './effects';
 
 // L'état de l'outil que la modale charge.
 export interface EtatOutil {
@@ -211,6 +212,26 @@ export function appliquerPlanALEquipe(
   };
   const membres = [...garde, ...nouveaux].map((m) => ({ ...m, repli: repliDe(m.uid) }));
   return { st: { plan, membres }, replis };
+}
+
+// Les sets recherchés d'un membre attaché, Rapidité suivant sa ligne du plan
+// appliqué. Cochée, elle passe devant : les sets déjà choisis qui ne tiennent
+// plus avec elle sur six runes tombent. Décochée, elle ne se retire que si le
+// plan précédent la portait (`avant`) : choisie à la main, elle reste. Rend
+// `sets` lui-même quand rien ne change.
+export function setsAvecSwift(sets: string[], swift: boolean, avant: boolean): string[] {
+  if (swift === sets.includes('swift')) return sets;
+  if (!swift) return avant ? sets.filter((s) => s !== 'swift') : sets;
+  if (canAddSet(sets, 'swift')) return [...sets, 'swift'];
+  return sets.reduce((gardes, s) => (canAddSet(gardes, s) ? [...gardes, s] : gardes), ['swift']);
+}
+
+// Rapidité à reporter, membre par membre, après `appliquerPlanALEquipe` : les
+// membres attachés seulement, les critères d'un membre détaché sont à lui.
+export function swiftAReporter(ancien: SpeedTuneEquipe | undefined, st: SpeedTuneEquipe): { selector: ExclusionSelector; swift: boolean; avant: boolean }[] {
+  const swiftDe = (plan: PlanSpeedTune | null | undefined, uid: string) => plan?.lignes.find((l) => l.uid === uid)?.swift ?? false;
+  return st.membres.filter((m) => m.attache)
+    .map((m) => ({ selector: m.selector, swift: swiftDe(st.plan, m.uid), avant: swiftDe(ancien?.plan, m.uid) }));
 }
 
 // Les critères mémorisés d'un membre, son repli posé : VIT minimum (retirée si

@@ -8,7 +8,7 @@ import { cleMemoireMembre } from '../lib/optimizerMemberStorage';
 import { baseCompleteCriteres, type CriteresOptimizer } from '../lib/criteresOptimizer';
 import { exclusionSelectorKey, findValidatedBuild, resolveExclusionEntry, type ExclusionSelector, type ExclusionSourceData, type ValidatedBuild } from '../lib/optimizerExclusion';
 import type { PlanSpeedTune } from '../lib/planSpeedTune';
-import { appliquerPlanALEquipe, criteresAvecRepli, ouvertureDeLEquipe, type OuvertureOptimizer } from '../lib/speedTuneDepuisPlan';
+import { appliquerPlanALEquipe, criteresAvecRepli, ouvertureDeLEquipe, setsAvecSwift, swiftAReporter, type OuvertureOptimizer } from '../lib/speedTuneDepuisPlan';
 import { membresEnPlace } from '../lib/toursOptimizer';
 import { entreesDuGear, gearDuBuildValide } from '../lib/speedTuneMembre';
 import { reinitialiserSticky } from './useStickyState';
@@ -31,13 +31,16 @@ export function useSpeedTuneDepuisOptimizer(e: {
   setTeams: (teams: EquipeOptimizer[]) => void;
   writeMemory: (membre: Omit<MemoireMembreOptimizer, 'criteres'>, criteres: CriteresOptimizer, data: ExclusionSourceData) => void;
   poserRepli: (vitesseMin: number | null, verrou206: number | null) => void;
+  // Les sets recherchés du membre affiché, et de quoi les poser.
+  comboSets: string[];
+  poserSets: (sets: string[]) => void;
 }) {
   const o = useTraduction().optimizer.speedTune;
   const monstres = useMemo(() => bestiaireDe(e.allMonsters), [e.allMonsters]);
   const [ouverte, setOuverte] = useState<{ equipeId: string; ouverture: OuvertureOptimizer } | null>(null);
   const [messages, setMessages] = useState<string[]>([]);
 
-  const { teams, validated, activeListId, data, runeById, artifactById, memories, selectionne, setTeams, writeMemory, poserRepli } = e;
+  const { teams, validated, activeListId, data, runeById, artifactById, memories, selectionne, setTeams, writeMemory, poserRepli, comboSets, poserSets } = e;
   const ouvrir = useCallback((equipe: EquipeOptimizer) => {
     // Build validé exploitable, sinon équipement porté complet ; sinon vitesse à saisir.
     const membreDe = (s: ExclusionSelector) => {
@@ -69,6 +72,17 @@ export function useSpeedTuneDepuisOptimizer(e: {
     // La place des monstres réglée dans l'outil devient celle de l'équipe : elle
     // départage deux vitesses égales, et reste si le plan se perd.
     setTeams(teams.map((t) => (t.id === equipe.id ? { ...t, speedTune: st, members: [...membresEnPlace({ members: t.members, speedTune: st })] } : t)));
+    // Les critères d'un membre qui n'est pas affiché vivent dans sa mémoire ;
+    // sans mémoire, la base complète, comme à sa première ouverture.
+    const ecrireCriteres = (selector: ExclusionSelector, changer: (c: CriteresOptimizer) => CriteresOptimizer) => {
+      const memoire = memories.get(cleMemoireMembre(equipe.listId, selector));
+      const resolu = resolveExclusionEntry(selector, data);
+      const com2usId = memoire?.com2usId ?? resolu?.monster.com2usId;
+      if (com2usId == null) return;
+      const avant = memoire?.criteres ?? baseCompleteCriteres(resolu?.gear);
+      const apres = changer(avant);
+      if (apres !== avant) writeMemory({ listId: equipe.listId, selector, com2usId }, apres, data);
+    };
     // Un membre attaché qui perd son lien reçoit son repli, comme par « Détacher » :
     // dans l'écran s'il est affiché, sinon dans sa mémoire.
     for (const r of replis) {
@@ -76,16 +90,23 @@ export function useSpeedTuneDepuisOptimizer(e: {
         poserRepli(r.vitesseMin, r.verrou206);
         continue;
       }
-      // Sans mémoire, la base complète des critères, comme à sa première ouverture.
-      const memoire = memories.get(cleMemoireMembre(equipe.listId, r.selector));
-      const resolu = resolveExclusionEntry(r.selector, data);
-      const com2usId = memoire?.com2usId ?? resolu?.monster.com2usId;
-      if (com2usId == null) continue;
-      const criteres = memoire?.criteres ?? baseCompleteCriteres(resolu?.gear);
-      writeMemory({ listId: equipe.listId, selector: r.selector, com2usId }, criteresAvecRepli(criteres, r), data);
+      ecrireCriteres(r.selector, (c) => criteresAvecRepli(c, r));
+    }
+    // Rapidité cochée dans l'outil : la recherche du membre doit la demander,
+    // sinon elle vise une vitesse que ses sets ne donnent pas.
+    for (const { selector, swift, avant } of swiftAReporter(equipe.speedTune, st)) {
+      if (exclusionSelectorKey(selector) === selectionne) {
+        const sets = setsAvecSwift(comboSets, swift, avant);
+        if (sets !== comboSets) poserSets(sets);
+        continue;
+      }
+      ecrireCriteres(selector, (c) => {
+        const sets = setsAvecSwift(c.comboSets, swift, avant);
+        return sets === c.comboSets ? c : { ...c, comboSets: sets };
+      });
     }
     setOuverte(null);
-  }, [ouverte, teams, data, monstres, setTeams, selectionne, poserRepli, memories, writeMemory]);
+  }, [ouverte, teams, data, monstres, setTeams, selectionne, poserRepli, comboSets, poserSets, memories, writeMemory]);
 
   return { ouverte, ouvrir, fermer, appliquer, messages };
 }
