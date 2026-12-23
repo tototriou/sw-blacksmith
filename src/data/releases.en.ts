@@ -11,8 +11,9 @@ export const RELEASES_EN: Release[] = [
   {
     version: '2.8.3',
     date: '2026-12-23',
-    title: 'The app keeps your data safer and uses the network less',
+    title: 'The app opens faster and keeps your data safer',
     changes: [
+      { kind: 'fix', scope: 'Application', text: 'The app opens faster: each page loads when you need it, in your language only.' },
       { kind: 'fix', scope: 'Application', text: 'When the browser’s storage is full, the app says so instead of silently losing your changes.' },
       { kind: 'fix', scope: 'Application', text: 'After a network drop, a monster’s skills load again without restarting the app.' },
       { kind: 'fix', scope: 'Application', text: 'Fonts ship with the app: same look offline, and no more requests to Google.' },

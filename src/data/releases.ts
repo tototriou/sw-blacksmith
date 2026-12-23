@@ -72,8 +72,9 @@ export const RELEASES: Release[] = [
   {
     version: '2.8.3',
     date: '2026-12-23',
-    title: 'L’app garde mieux tes données et sollicite moins le réseau',
+    title: 'L’app s’ouvre plus vite et garde mieux tes données',
     changes: [
+      { kind: 'fix', scope: 'Application', text: 'L’app s’ouvre plus vite : chaque page se charge quand on en a besoin, dans ta langue seulement.' },
       { kind: 'fix', scope: 'Application', text: 'Quand le stockage du navigateur est plein, l’app le dit au lieu de perdre tes modifications sans prévenir.' },
       { kind: 'fix', scope: 'Application', text: 'Après une coupure du réseau, les compétences d’un monstre se rechargent sans relancer l’app.' },
       { kind: 'fix', scope: 'Application', text: 'Les polices sont livrées avec l’app : même aspect sans réseau, et plus aucune demande à Google.' },
