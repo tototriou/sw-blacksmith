@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { ChoixLangue, ETIQUETTE, LANGUE_SOURCE, Langue, estUneLangue, resoudreLangue } from '../i18n/langue';
+import { CLE_LANGUE, ChoixLangue, ETIQUETTE, LANGUE_SOURCE, Langue, estUneLangue, resoudreLangue } from '../i18n/langue';
 import { chargerDictionnaire, dictionnaire, dictionnaireCharge, type Dictionnaire } from '../i18n';
 
 // Langue de l'interface : le réglage « Langue » des Paramètres.
@@ -11,7 +11,7 @@ import { chargerDictionnaire, dictionnaire, dictionnaireCharge, type Dictionnair
 
 // **Persisté** même si la conservation est refusée : c'est un RÉGLAGE, pas une
 // donnée de l'utilisateur (docs/02-app/transverse/feat-import-compte/persistance.md).
-export const CLE_LANGUE = 'swblacksmith-langue-v1';
+export { CLE_LANGUE };
 
 function charger(): ChoixLangue {
   try {

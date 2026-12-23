@@ -1576,6 +1576,13 @@
       "occurrences": 3,
       "statut": "exception",
       "justification": "Garde du premier chargement : le graphe des imports est celui des vraies entrées de l'app, construit par esbuild sans rien lire comme du texte ; le changement de langue est éprouvé par rendu dans le même test."
+    },
+    {
+      "fichier": "tests/precharger-app.test.ts",
+      "cible": "src/i18n/fr.ts",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Nom de fichier cherché dans un build fabriqué par le test : rien n'est lu."
     }
   ]
 }

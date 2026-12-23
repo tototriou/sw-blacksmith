@@ -5,6 +5,7 @@
 import { readFileSync } from 'fs';
 import { runInNewContext } from 'vm';
 import { aPrecharger, insererAvantLePremierFichier, pagesDesChargeurs, scriptDeLaPage, type Morceau } from '../scripts/lib/prechargerApp';
+import { CLE_LANGUE, estUneLangue, resoudreLangue } from '../src/i18n/langue';
 import { pageDeLAdresse } from '../src/pages/adresses';
 import { PAGES } from '../src/pages/chargeurs';
 import { ADRESSES } from './navigation-adresses.test';
@@ -56,5 +57,27 @@ export function testPrechargerAppPages() {
       document: { createElement: () => ({}), head: { appendChild: (l: { rel: string; href: string }) => annonces.push(`${l.rel} ${l.href}`) } },
     });
     egal(annonces, [`modulepreload /${pageDeLAdresse(hash)}.js`], hash || '(vide)');
+  }
+}
+
+export function testPrechargerAppLangue() {
+  titre('préchargement — les textes annoncés sont ceux de la langue affichée');
+  const r = aPrecharger([...build([]), morceau('fr.js', [], ['i18n/jeu/fr.ts', 'i18n/fr.ts'])], {}, { fr: 'src/i18n/fr.ts' });
+  egal(r.langues, { fr: ['fr.js'] }, 'le morceau du dictionnaire');
+
+  const script = scriptDeLaPage({ accueil: [] }, { fr: ['fr.js'], en: ['en.js'] });
+  const cas: [string | null, string[]][] = [
+    [null, ['de-DE', 'fr-CA']], [null, ['de-DE']], ['auto', ['fr']], ['en', ['fr-FR']], ['fr', ['en-US']], ['klingon', ['en']],
+  ];
+  for (const [garde, preferees] of cas) {
+    const annonces: string[] = [];
+    runInNewContext(script, {
+      location: { hash: '' },
+      localStorage: { getItem: (cle: string) => (cle === CLE_LANGUE ? garde : null) },
+      navigator: { languages: preferees },
+      document: { createElement: () => ({}), head: { appendChild: (l: { href: string }) => annonces.push(l.href) } },
+    });
+    const choix = estUneLangue(garde) ? garde : 'auto';
+    egal(annonces, [`/${resoudreLangue(choix, preferees)}.js`], `${garde} · ${preferees.join(', ')}`);
   }
 }

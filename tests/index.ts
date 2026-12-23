@@ -500,7 +500,7 @@ import { testRenduBureauTextes } from './rendu/bureau-textes.test';
 import { testRenduMobileTextes } from './rendu/mobile-textes.test';
 import { testPolicesHebergees, testPolicesGraisses } from './polices.test';
 import { testModuleALaDemande, testPagesAdresses, testPagesAttente } from './pages-a-la-demande.test';
-import { testPrechargerAppFichiers, testPrechargerAppPages } from './precharger-app.test';
+import { testPrechargerAppFichiers, testPrechargerAppPages, testPrechargerAppLangue } from './precharger-app.test';
 import { testThemesBlocs, testThemesContrastes, testThemeClairReglage } from './themes.test';
 import { testRenduBureauCoeursRecherche } from './rendu/recherche-coeurs.test';
 import { testRenduBarreSession } from './rendu/barre-session.test';
@@ -1657,6 +1657,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testPagesAttente', testPagesAttente],
   ['testPrechargerAppFichiers', testPrechargerAppFichiers],
   ['testPrechargerAppPages', testPrechargerAppPages],
+  ['testPrechargerAppLangue', testPrechargerAppLangue],
   ['testThemesBlocs', testThemesBlocs],
   ['testThemesContrastes', testThemesContrastes],
   ['testThemeClairReglage', testThemeClairReglage],
