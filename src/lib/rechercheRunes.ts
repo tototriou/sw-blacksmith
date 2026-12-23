@@ -276,7 +276,7 @@ export function* searchBuildsSteps(params: SearchParams): Generator<BuildingProg
     'B', [3, 4, 5], prepared, prepared.maxSetsForB, params.combosOrderMode
   );
   const resultat = yield* apparier(prepared, bucketsA, bucketsB);
-  return { ...resultat, sansHeuristique: sansHeuristiqueDe(prepared, bucketsA, bucketsB), poolsSurs: prepared.poolsSurs };
+  return { ...resultat, sansHeuristique: sansHeuristiqueDe(prepared, bucketsA, bucketsB), poolsSurs: prepared.poolsSurs, demiBuildsSurs: prepared.demiBuildsSurs };
 }
 
 /** Le générateur drainé jusqu'au bout, en un appel synchrone. */

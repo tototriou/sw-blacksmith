@@ -2,7 +2,7 @@ import { type BuildOptimProgress, type BuildOptimStatus } from '../../../hooks/u
 import { type RelicVide } from '../../../lib/relicOptim';
 import { useLangue, useTraduction } from '../../../hooks/useLangue';
 import { formatNombre } from '../../../i18n/format';
-import type { EtatExhaustif, Palier } from '../../../lib/profondeurExhaustive';
+import type { EtatExhaustif } from '../../../lib/profondeurExhaustive';
 
 export interface ProgressionRechercheProps {
   status: BuildOptimStatus;
@@ -15,7 +15,7 @@ export interface ProgressionRechercheProps {
   // « … combinaisons examinées · … trouvée(s) » et « Attendez la fin… ». Le
   // téléphone ne la passe pas.
   compacte?: boolean;
-  // Profondeur « Exhaustif » : le palier en cours, puis celui où la série s'est arrêtée, et pourquoi.
+  // Profondeur « Exhaustif » : l'étape en cours, puis comment la recherche s'est finie.
   exhaustif?: EtatExhaustif | null;
 }
 
@@ -25,21 +25,19 @@ export default function ProgressionRecherche({ status, progress, refusal, compte
   const px = pr.exhaustif;
   const langue = useLangue();
   const n = (v: number) => formatNombre(v, langue);
-  // Le premier palier se nomme par son préréglage, « toutes les runes » par ce
-  // qu'il fait, les autres par leur pré-filtrage.
-  const nomDe = (p: Palier) => (p.rang === 0 ? o.prereglages.extreme.libelle : p.tout ? px.toutesLesRunes : px.runesParEmplacement(n(p.cap)));
-  const ligneExhaustif = (e: EtatExhaustif) => {
-    const ligne = e.coupe
-      ? px.garde(nomDe(e.coupe.palier), px.raisons[e.coupe.raison], nomDe(e.palier))
-      : e.fin === 'exhaustif' ? px.complete(nomDe(e.palier))
-      : e.fin ? px.fin(nomDe(e.palier), px.raisons[e.fin])
-      : e.affiche ? px.affiche(nomDe(e.palier), nomDe(e.affiche))
-      : px.palier(nomDe(e.palier));
-    return e.resserrer ? `${ligne} ${px.resserrer}` : ligne;
+  const ligneExhaustif = ({ palier, fin, resserrer }: EtatExhaustif) => {
+    const places = palier.places ?? 0;
+    // Toutes les runes d'emblée : la recherche n'a qu'une étape.
+    const unique = palier.rang === 0 && palier.utiles;
+    if (fin === null) return unique ? px.etapeUnique : palier.rang === 0 ? px.etapeExtreme : px.etapeLarge(places === Infinity ? px.sansLimite : px.places(n(places)));
+    if (fin === 'exhaustif') return px.complete;
+    if (fin === 'dernier') return px.incomplete(n(places));
+    const ligne = px.coupee(unique ? null : palier.rang + 1, px.raisons[fin]);
+    return resserrer ? `${ligne} ${px.resserrer}` : ligne;
   };
   return (
     <>
-      {/* Une ligne de plus, au-dessus de la progression du palier : elle ne
+      {/* Une ligne de plus, au-dessus de la progression de l'étape : elle ne
           déplace rien de ce qu'on vient de cliquer, qui est au-dessus du bloc. */}
       {((status === 'running' && exhaustif && exhaustif.fin === null) || (status === 'done' && exhaustif?.fin)) && (
         <p className="text-micro tabular-nums text-ink-dim">{ligneExhaustif(exhaustif!)}</p>
@@ -85,6 +83,23 @@ export default function ProgressionRecherche({ status, progress, refusal, compte
               </div>
             );
           })}
+        </div>
+      )}
+      {/* Entre les deux : un seul calcul long, sans compteur lisible, donc un
+          pourcentage. La teinte est celle de la préparation. */}
+      {status === 'running' && progress?.phase === 'espace' && (
+        <div>
+          {!compacte && (
+            <div className="h-2 w-full overflow-hidden rounded-full border border-border bg-panel2">
+              <div
+                className="h-full bg-accent/60 transition-[width] duration-150 ease-out"
+                style={{ width: `${Math.round(progress.pct * 100)}%` }}
+              />
+            </div>
+          )}
+          <p className={`${compacte ? '' : 'mt-1 '}text-micro tabular-nums text-ink-dim`}>
+            {pr.espace[progress.etape](n(Math.round(progress.pct * 100)))}
+          </p>
         </div>
       )}
       {status === 'running' && (progress === null || progress.phase === 'pairing') && (

@@ -3669,7 +3669,7 @@ export const en: Dictionnaire = {
       },
       exhaustif: {
         libelle: 'Exhaustive',
-        aide: 'Searches at Extreme first, whose results stay on screen, then runs a much wider search: all runes, unlimited compartments, when your inventory allows it, and the widest pre-filter otherwise. If the build cap is reached, the search stops and keeps its results: tighten the criteria then.',
+        aide: 'Searches with all your runes, ruling nothing out. With very low minimums, shows the Extreme builds first, then goes as far as your PC’s memory allows. New builds join the same ranking as the search goes on. Beyond the build cap, better builds replace weaker ones.',
       },
     },
     criteres: {
@@ -4230,24 +4230,32 @@ export const en: Dictionnaire = {
         runes: (lues: string, total: string) => `${lues} / ${total} runes`,
         enAttente: 'waiting…',
         preparation: 'Preparing…',
+        espace: {
+          tri: (pct: string) => `Preparing — filtering half-builds: ${pct}%`,
+          rangement: (pct: string) => `Preparing — sorting half-builds by score: ${pct}%`,
+          comptage: (pct: string) => `Preparing — counting combinations: ${pct}%`,
+          lancement: () => 'Preparing — starting the search…',
+        },
         examinees: (examinees: string, total: string, trouvees: string) =>
           `${examinees} / ${total} combinations examined · ${trouvees} found`,
         attendez: 'Wait for the search to finish to be sure to find your optimal build.',
         exhaustif: {
-          palier: (nom: string) => `Exhaustive search: ${nom} step`,
-          affiche: (nom: string, affiche: string) => `Exhaustive search: ${nom} step; results of the ${affiche} step shown meanwhile.`,
-          runesParEmplacement: (n: string) => `${n} runes per slot`,
-          toutesLesRunes: 'all runes, unlimited compartments',
-          complete: (nom: string) => `Exhaustive search: complete at the ${nom} step, with no heuristic elimination at all.`,
-          fin: (nom: string, raison: string) => `Exhaustive search: stopped at the ${nom} step, ${raison}.`,
-          garde: (coupe: string, raison: string, nom: string) => `Exhaustive search: ${raison} at the ${coupe} step; results of the ${nom} step, the last complete one.`,
-          resserrer: 'Tighten the criteria so the search can be exhaustive.',
+          etapeUnique: 'Exhaustive search: all runes, nothing ruled out.',
+          etapeExtreme: 'Exhaustive search, step 1 of 2: Extreme depth.',
+          etapeLarge: (compartiments: string) => `Exhaustive search, step 2 of 2: all runes, ${compartiments}. New builds join the ranking.`,
+          sansLimite: 'unlimited compartments',
+          places: (n: string) => `compartments of ${n} places`,
+          complete: 'Exhaustive search finished and complete: no possibility was ruled out.',
+          incomplete: (n: string) =>
+            `Exhaustive search finished: all runes were considered, but compartments of ${n} places overflowed, for lack of memory to enlarge them. Some builds may be missing.`,
+          coupee: (etape: number | null, raison: string) =>
+            `Exhaustive search stopped${etape === null ? '' : ` at step ${etape} of 2`}: ${raison}. The builds found so far stay in the ranking.`,
+          resserrer: 'Tighten the criteria so it can run to the end.',
           raisons: {
-            plafond: 'build cap reached',
             memoire: 'device memory reached',
-            temps: '10-minute safety limit reached',
-            arret: 'search stopped',
-            dernier: 'last step reached',
+            temps: '10-minute limit reached',
+            arret: 'stop requested',
+            erreur: 'an error occurred',
           },
         },
         classement: (trouves: string) => `Search finished: ${trouves} builds found. Ranking…`,

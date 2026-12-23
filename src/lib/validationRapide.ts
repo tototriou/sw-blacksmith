@@ -43,6 +43,7 @@ import { ColonnesCandidats, GabaritCandidat, ajouterValeursCandidat } from './ca
 import { AUCUNE_AURA_PROPRE, AurasPropres, DEF_FACTOR_COEF, DEF_FACTOR_CONST, POINTS_RES_PRE_PAR_AURA, PreparationReglage, SetAura, nombreAura, pctPvEtDefDebutCombat } from './damage';
 import { apportExclusive, facteurTenacite } from './relicExclusive';
 import { AxeDeMajorant, BUDGET_DE_PARCOURS, TableDeMajorants, construireTableDeMajorants } from './tableDeMajorants';
+import type { Avancer } from './progressionEspace';
 import { PLAFONDS_EFFICIENCE, echelle, ratioDeLaRune, retenueDeLaStat, supplementDuPlafond, type PlafondEfficience } from './efficiencePlafonnee';
 import type { OptimMetric } from './runeOptim';
 
@@ -746,10 +747,10 @@ export class ValidationTypee {
    * `null` pour Efficience et Vitesse, que le potentiel des compartiments
    * range déjà, et quand la borne de l'objectif est refusée.
    */
-  clesDeParcours(objectif: Objective, hors?: NoteHorsRecherche): { a: Float64Array; b: Float64Array } | null {
+  clesDeParcours(objectif: Objective, hors?: NoteHorsRecherche, avancer?: Avancer): { a: Float64Array; b: Float64Array } | null {
     if (this.motif || !hors) return null;
     if (objectif === 'ehp') return this.bornesPvEffectifs(hors);
-    if (objectif === 'degats_reels') return this.bornesDegatsReels(hors, -Infinity, BUDGET_DE_PARCOURS);
+    if (objectif === 'degats_reels') return this.bornesDegatsReels(hors, -Infinity, BUDGET_DE_PARCOURS, avancer);
     return null;
   }
 
@@ -977,7 +978,7 @@ export class ValidationTypee {
    * baisse vue sur sa grille. Un sort en exception à la règle R n'arrive pas
    * ici (`NoteHorsRecherche.degats` vaut `null`).
    */
-  private bornesDegatsReels(hors: NoteHorsRecherche, seuil: number, budget?: number): BornesDeNote | null {
+  private bornesDegatsReels(hors: NoteHorsRecherche, seuil: number, budget?: number, avancer?: Avancer): BornesDeNote | null {
     const noter = this.noteur('degats_reels', hors);
     if (!noter || this.nA === 0 || this.nB === 0) return null;
     const pourcentage = hors.relique?.unique?.percent;
@@ -988,10 +989,14 @@ export class ValidationTypee {
     const voieDuSet = sets.map((s) => (this.voieBonus[s] >= 8 ? this.voieBonus[s] - 8 : this.voieBonus[s]));
     const pointsDuSet = sets.map((s, q) => this.pointsDuSet(s, voieDuSet[q]));
     const n = CLES.length;
+    // Chaque axe lit tous les demi-builds ; la table et sa clé pèsent à peu près deux axes.
+    const nAxes = n + SETS_AURA.length + sets.length;
+    let axesFaits = 0;
+    const compte = (axe: AxeDeMajorant) => { avancer?.(++axesFaits / (nAxes + 2)); return axe; };
     const axes: AxeDeMajorant[] = [
-      ...CLES.map((_, i) => this.partsDeStat(i, undefined, true)),
-      ...SETS_AURA.map((set) => this.partsDActivations(this.clesDesSets.indexOf(set))),
-      ...sets.map((s) => this.partsDActivations(s)),
+      ...CLES.map((_, i) => compte(this.partsDeStat(i, undefined, true))),
+      ...SETS_AURA.map((set) => compte(this.partsDActivations(this.clesDesSets.indexOf(set)))),
+      ...sets.map((s) => compte(this.partsDActivations(s))),
     ];
     const totaux = new Float64Array(n);
     const table = construireTableDeMajorants(axes, (x) => {

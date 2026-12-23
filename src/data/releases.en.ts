@@ -11,9 +11,10 @@ export const RELEASES_EN: Release[] = [
   {
     version: null,
     date: '2026-12-21',
-    title: 'The “Exhaustive” depth shows its results along the way',
+    title: 'The “Exhaustive” depth behaves like a normal search',
     changes: [
-      { kind: 'fix', scope: 'Optimizer', text: 'At the “Exhaustive” depth, the Extreme results show up and stay usable during the wider search, which starts right away without intermediate steps.' },
+      { kind: 'fix', scope: 'Optimizer', text: 'The “Exhaustive” depth shows the Extreme builds, then adds those of a wider search to the same ranking, never losing any.' },
+      { kind: 'feat', scope: 'Optimizer', text: 'With tight minimums, the “Exhaustive” depth finds every possible build in a few seconds instead of a minute or more.' },
       { kind: 'feat', scope: 'Optimizer', text: 'New “Cap efficiency” option: Crit Rate and RES past 100% and Accuracy past 85%, leader skill and auras included, no longer count.' },
       { kind: 'fix', scope: 'Optimizer', text: 'Tolerance and Accuracy sets now give 10% per set, as in the game, instead of 8%.' },
       { kind: 'feat', scope: 'Siege', text: 'The skills and targets picked in “See the speed tune” stay with the team, even after a re-import, and “Check my speeds” uses them.' },

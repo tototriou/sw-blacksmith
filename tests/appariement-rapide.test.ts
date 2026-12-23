@@ -175,7 +175,7 @@ function quickOkRecords(prepared: PreparedSearch, comboA: Bucket['combos'][numbe
 
 // Toutes les paires de l'espace — boucles imbriquées simples, indépendantes
 // de l'ordre du noyau ; prédicats de production.
-function enumerer(prepared: PreparedSearch, bucketsA: Bucket[], bucketsB: Bucket[]): { total: number; passantes: Set<string> } {
+export function enumerer(prepared: PreparedSearch, bucketsA: Bucket[], bucketsB: Bucket[]): { total: number; passantes: Set<string> } {
   const { distinctKeys, requirement, minEntries, maxEntries, guaranteed, guaranteedMin, relPctMax, relPctMin, artFlatMax, artFlatMin, totalOf } = prepared;
   let total = 0;
   const passantes = new Set<string>();

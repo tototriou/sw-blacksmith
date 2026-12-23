@@ -103,6 +103,7 @@ export function ObjectifGabarit({ ctx, etat, cadre = true }: { ctx: ContexteGaba
 
 const APPARIEMENT: BuildOptimProgress = { phase: 'pairing', explored: 12_345_678, found: 1_234, pct: 0.42, totalPairs: 29_393_280 };
 const CONSTRUCTION: BuildOptimProgress = { phase: 'building', halves: { A: { scanned: 1_234, total: 2_468, pct: 0.5 }, B: null } };
+const ESPACE: BuildOptimProgress = { phase: 'espace', etape: 'rangement', pct: 0.35 };
 const CLASSEMENT: BuildOptimProgress = { phase: 'classement', trouves: 14_000_000 };
 
 function etatsObjectif(largeur?: number) {
@@ -113,6 +114,7 @@ function etatsObjectif(largeur?: number) {
     { id: 'degats-reels', nom: 'Dégâts réels : résumé du combat (résumé de vue)', rendu: r({ objectif: 'degats_reels' }), largeur },
     { id: 'preparation', nom: 'Recherche lancée : « Arrêter », préparation', rendu: r({ objectif: 'efficience', statut: 'running', progression: null }), largeur },
     { id: 'construction', nom: 'Recherche lancée : préparation des deux moitiés (chiffres de vue)', rendu: r({ objectif: 'efficience', statut: 'running', progression: CONSTRUCTION }), largeur },
+    { id: 'espace', nom: 'Recherche lancée : demi-builds rangés par note (chiffres de vue)', rendu: r({ objectif: 'efficience', statut: 'running', progression: ESPACE }), largeur },
     { id: 'appariement', nom: 'Recherche en cours : progression (chiffres de vue)', rendu: r({ objectif: 'efficience', statut: 'running', progression: APPARIEMENT }), largeur },
     { id: 'classement', nom: 'Recherche finie, builds en cours de classement : « Arrêter » grisé (chiffres de vue)', rendu: r({ objectif: 'efficience', statut: 'running', progression: CLASSEMENT }), largeur },
     { id: 'erreur', nom: 'Recherche échouée', rendu: r({ objectif: 'efficience', statut: 'error' }), largeur },

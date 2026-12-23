@@ -3,64 +3,134 @@
 « Exhaustif » est le cinquième cran de la « Profondeur de recherche », après
 Extrême
 ([ecran/conditions-et-reglages.md § Réglages avancés](ecran/conditions-et-reglages.md)).
-La recherche part d'Extrême, dont les résultats s'affichent aussitôt, puis
-lance un seul palier de plus, le plus large qu'elle s'autorise, qui vise une
-recherche qu'aucune heuristique n'a amputée : son résultat contient alors tous
-les builds valides, et l'optimum. Moyen reste le défaut.
+Elle prend toutes les runes que les élagages sûrs laissent. Quand les minimums
+sont serrés, elle va droit au résultat exact, **en une étape** : le classement
+contient tous les builds valides, et l'optimum. Quand ils sont lâches, elle
+montre d'abord les builds d'Extrême, puis cherche plus large et ajoute ce
+qu'elle trouve au même classement. Pour l'utilisateur, c'est toujours **une
+seule recherche**. Moyen reste le défaut.
 
 **Dans l'application de bureau seulement**, aux deux formats de sa fenêtre
 (décision de l'utilisateur). Sur le site, « Exhaustif » n'est pas proposé ; une
 valeur « Exhaustif » venue d'une recette ou d'une session se montre et cherche
 en Moyen (`profondeurPermise`), et l'import d'une recette le dit
 (`optimizer.section.recette.exhaustifBureau`). Le CLI
-(`scripts/optimizer-search.ts`) déroule les mêmes paliers.
+(`scripts/optimizer-search.ts`) déroule les mêmes étapes.
 
-## Paliers
+## Une étape, ou deux
 
-Le premier palier est Extrême, 300 runes par emplacement (`PREMIER_PALIER`,
-`src/lib/profondeurExhaustive.ts`). Après lui, un seul palier, choisi par
-l'espace des demi-builds que les élagages sûrs laissent (`espaceDesMoities` :
-le produit des runes sûres des trois emplacements de chaque moitié,
-`SearchResult.poolsSurs`) :
+La règle (`src/lib/profondeurExhaustive.ts`) et son déroulement
+(`deroulerPaliers`) n'existent qu'une fois, pour le Worker de recherche et le
+CLI. Tout part des **demi-builds utiles** (`src/lib/demiBuildsUtiles.ts`) :
+ceux qu'au moins un demi-build de l'autre moitié complète jusqu'à tous les
+minimums à la fois. Les autres n'entrent dans aucun build : les écarter n'est
+pas une heuristique
+([elagages.md § Demi-builds utiles](../../03-developpeur/optimizer/moteur/elagages.md#demi-builds-utiles)).
+Les trier prend une à trois secondes, sans rien construire.
 
-- **espace d'au plus 6 millions** (`ESPACE_TOUT_MAX`) : un seul palier
-  « toutes les runes, compartiments sans limite », au pré-filtrage du plus
-  grand emplacement et à rétention sans limite (`bucketCap` infini,
-  `parametresDuPalier`). Il est sans heuristique par construction : complet,
-  il fait la recherche exhaustive. Les préréglages emboîtés n'y sont pas
-  construits : la rétention sans limite garde déjà tout ce qu'ils retiendraient ;
-- **au-delà** (ou runes sûres inconnues) : le palier de 38 400 runes par
-  emplacement (`CAP_MAX`), au-delà des plus gros comptes connus, la rétention
-  avec lui (`bucketCapFor` : chaque tranche d'un compartiment garde 22 500
-  demi-builds à 300, 2 880 000 à 38 400 ; 25 fois moins sous « Interdire les
-  broken sets »,
-  [elagages.md § Interdire les broken sets](../../03-developpeur/optimizer/moteur/elagages.md#interdire-les-broken-sets)).
-  Il peut rester amputé par la rétention : la série s'arrête là
-  (`fin: 'dernier'`).
+**En une étape** (`PALIER_DIRECT`), s'il y en a au plus quatre millions
+(`UTILES_DIRECTS`) et qu'ils tiennent en mémoire : la recherche ne garde
+qu'eux, sans pré-filtrage ni rétention, et rend le résultat exact.
 
-**Pas de paliers intermédiaires** (décision de l'utilisateur, 2026-12-21).
-La série doublait le pré-filtrage d'Extrême jusqu'à 38 400 (600, 1 200…),
-chaque palier une recherche entière dont rien ne s'affichait. Mesuré sur un
-export réel (Lushen, Rage, Dégâts réels, CLI, un cœur) : 124 millions de
-demi-builds sûrs, huit paliers et 7 minutes sans rien à l'écran ; les cinq
-meilleurs builds étaient les mêmes à chaque palier (le 1 000e passait de
-51 704 à 51 851) ; le palier de 38 400 lancé seul prend 2 minutes, au même
-pic de mémoire que dans la série (environ 8 Go au CLI, atteint dès 19 200).
+**En deux étapes** au-delà (`TropDeDemiBuilds`), parce que les premiers builds
+se feraient attendre des dizaines de secondes :
 
-Mesures sur un export réel (CLI, plafond d'un million, efficience, VIT ≥ 320) :
-après les élagages sûrs, 94 à 215 runes par emplacement, déjà toutes gardées
-par Extrême, mais une moitié compte 3,8 millions de demi-builds. Huit
-doublements (environ 110 s cumulées, pic de 2,8 Go) ne prouvaient rien ; un
-palier « toutes les runes » prouve la recherche exhaustive en 25 s (59 967
-builds, pic de 2,6 Go). Le seuil est fixe, choisi avec l'utilisateur ; une
-recherche qui garde peu de demi-builds reste vers 0,6 Go. Il borne aussi la
-mémoire de la construction des moitiés, qu'aucun garde-fou ne surveille
+1. **Extrême** (`PALIER_EXTREME`) : 300 runes par emplacement, ses
+   compartiments. Ses builds sont tous classés dès qu'elle finit. Si elle n'a
+   rien écarté (`SearchResult.sansHeuristique`), la recherche est finie.
+2. **Toutes les runes** de chaque emplacement que les élagages sûrs laissent.
+   Si les demi-builds utiles tiennent en mémoire, elle ne garde qu'eux, et le
+   résultat est exact ; sinon elle construit des compartiments agrandis
+   (`bucketCap`, § Taille des compartiments).
+
+Jamais d'autre étape : après la seconde, la recherche a pris tout ce que la
+machine permet. Une étape ne change que `slotFilterCap`, `bucketCap`, `maxMs`
+(le reste du filet de 10 minutes, commun à toutes) et le tri des demi-builds
+utiles.
+
+Mesuré sur un export réel (Lushen, Rage, Dégâts réels ; vrais Workers sous
+Node, quatre cœurs, 16 Go), les minimums de la recette puis les mêmes baissés :
+
+| Minimums | Demi-builds utiles | Déroulement | Premiers builds | Fin | Mémoire |
+| --- | --- | --- | --- | --- | --- |
+| ATQ 3 400, Taux Crit 100, Dgts Crit 220 | 584 552 | une étape | 3 s | 6 s | 1,4 Go |
+| les mêmes, sans le tri des utiles | (18,95 millions sûrs) | deux étapes, 1 440 000 places | 3 s | 71 à 79 s | 7,1 Go |
+| − 3 % | 2,95 millions | une étape | 12 s | 82 s, plafond de builds dépassé | 4,7 Go |
+| − 7 % | 9,41 millions | deux étapes | 5 s | 206 s, plafond de builds dépassé | 10,9 Go |
+
+Les deux premières lignes rendent les mêmes 547 913 builds.
+
+La seconde étape est une recherche entière, qui retrouve les builds de la
+première : le classement les écarte (§ Un seul classement).
+
+**Sans le tri des utiles, ce sont les compartiments qui comptent**, pas les runes. Mesuré sur un
+export réel (Lushen, Rage, Dégâts réels, CLI ; 147 à 860 runes par
+emplacement après les élagages sûrs) :
+
+| Recherche | Builds valides |
+| --- | --- |
+| Extrême | 400 558 |
+| toutes les runes, compartiments d'Extrême (22 500 places) | 400 879 |
+| toutes les runes, 90 000 places | 489 606 |
+| toutes les runes, 360 000 places | 541 517 |
+| toutes les runes, 1 440 000 places, ou sans limite | 547 913 |
+
+## Taille des compartiments
+
+Un compartiment réunit les demi-builds d'une moitié qui portent les mêmes
+sets ; `bucketCap` est le nombre de places de chacune de ses tranches de
+rétention
+([elagages.md § Pré-filtrage heuristique et compartiments](../../03-developpeur/optimizer/moteur/elagages.md#pré-filtrage-heuristique-et-compartiments)).
+Quand les demi-builds utiles ne tiennent pas en mémoire, la seconde étape
+choisit cette taille avant de construire quoi que ce soit
+(`placesDesCompartiments`), sur les **demi-builds sûrs**, ceux que les sets
+laissent vivre :
+
+- **sans limite** s'ils tiennent tous : au plus 40 % de
+  la mémoire de la machine (`PART_DES_DEMI_BUILDS`), 40 millions en tout
+  (`DEMI_BUILDS_MAX`, au-delà la construction prend des minutes) et 2^24 par
+  compartiment (`COMPARTIMENT_MAX`, la limite d'un `Set`) ;
+- **sinon la plus grande taille qui tient**, celle d'Extrême doublée autant
+  de fois que possible, au moins une.
+
+**Les demi-builds sûrs se comptent sans être construits**
+(`compterLesDemiBuilds`, `SearchResult.demiBuildsSurs`, relevés dès Extrême) :
+compartiment par compartiment, ceux que les sets demandés, le crédit de joker
+et « Interdire les broken sets » laissent vivre. Le produit des runes par
+emplacement surestime : sur la recherche ci-dessus, 124,6 millions de
+triplets, dont 18,95 millions sûrs. Le compte est celui d'une construction
+sans limite, au demi-build près (`testDemiBuildsSurs`).
+
+**Leur poids** (`octetsDesDemiBuilds`) compte les colonnes, le rangement et
+une copie par Worker d'appariement. Calé sur cette même recherche : 9,1 Go
+mesurés au pic avec deux Workers, processus entier compris. Le même poids borne
+les demi-builds utiles (`limiteDesUtiles`, `suiteExhaustive`), dont la
+construction, sans tas ni `Set`, pèse moins.
+
+La construction des moitiés n'a pas d'autre garde-fou que ce compte
 ([limites-connues.md](limites-connues.md)).
 
-Les paliers sont emboîtés : un palier complet trouve tous les builds valides
-du précédent, et d'autres
+## Un seul classement
+
+Quand il y a deux étapes, le Worker de recherche les mène dans le même flux, et le Worker de
+classement les range ensemble
+([pipeline.md § Une recherche qui en prolonge une autre](../../03-developpeur/optimizer/moteur/pipeline.md#une-recherche-qui-en-prolonge-une-autre)) :
+
+- **les builds d'Extrême restent**, triables, filtrables et validables,
+  pendant toute la seconde étape ;
+- **les nouveaux builds les rejoignent** toutes les quelques secondes, chacun
+  à son rang ; un build retrouvé ne compte et ne paraît qu'une fois ;
+- **au-delà du plafond de builds**, les meilleurs selon l'objectif
+  remplacent les moins bons, comme dans toute recherche
+  ([plafond-de-builds.md](../../04-decisions/adr/plafond-de-builds.md)) : le
+  plafond, entier pour les deux étapes, n'arrête jamais la recherche ;
+- **coupée, elle garde tout** ce qui est trouvé : la seconde étape ne fait
+  qu'ajouter, jusque dans la panne d'un de ses Workers.
+
+Le résultat est celui d'une seule recherche aux paramètres de la seconde
+étape : exacte, elle contient tous les builds ; à compartiments limités, l'union
+des préréglages emboîtés contient déjà les builds d'Extrême
 ([elagages.md § Préréglages emboîtés](../../03-developpeur/optimizer/moteur/elagages.md#préréglages-emboîtés)).
-Chaque palier est une recherche entière, au pré-filtrage du palier.
 
 ## Recherche « sans heuristique »
 
@@ -76,7 +146,7 @@ un build (`SearchResult.sansHeuristique`). Deux conditions :
   Un demi-build entre dans toutes les tranches de son compartiment, et une
   tranche n'évince qu'une fois pleine : sous le plafond, rien n'a été écarté.
   Un compartiment rempli pile au plafond compte comme plein (jamais un faux
-  « oui »).
+  « oui »). Sans plafond, comme pour les demi-builds utiles, rien ne déborde.
 
 Le relevé se fait sur les moitiés construites, au Worker de recherche
 (`runeBuildOptim.worker.ts`), au CLI (`scripts/lib/runSearch.ts`) et au moteur
@@ -86,101 +156,83 @@ L'indicateur ne dit rien de la troncature, qui se lit à côté (`truncated`).
 L'optimum garanti l'est avec la réserve de la dominance : conditions, objectif
 et efficience ([limites-connues.md](limites-connues.md)).
 
-## Quand la série s'arrête
+## Quand elle s'arrête
 
-La règle est `suiteExhaustive`, la même à l'écran et au CLI :
+`suiteExhaustive` donne l'étape suivante ou la raison de s'arrêter
+(`FinExhaustive`) :
 
-- **un palier complet sans heuristique** (« toutes les runes » l'est
-  toujours) : la recherche est exhaustive, son résultat est le résultat ;
-- **un palier coupé** (plafond de builds, mémoire, filet de temps,
-  « Arrêter ») : le palier complet qui le précède fait le résultat ;
-- **Extrême coupé**, qui n'a rien avant lui : la série s'arrête là et garde
-  ses builds (règle de l'utilisateur : une recette peu contrainte ne perd pas
-  ses résultats) ;
-- **un palier complet au-delà du plafond de builds** (`depasse`) : la
-  recherche ne s'arrête plus au plafond, elle va au bout et ne garde que les
-  meilleurs selon l'objectif (`auDelaDuPlafond`,
-  [plafond-de-builds.md](../../04-decisions/adr/plafond-de-builds.md)). Ce palier, complet, fait le
-  résultat (ses meilleurs viennent d'un espace plus large que ceux du palier
-  gardé) et la série s'arrête là, comme saturée : un palier plus large
-  trouverait encore plus de builds que le plafond n'en garde. S'il est aussi
-  sans heuristique, la recherche reste exhaustive : ses meilleurs sont ceux de
-  la recherche exacte ;
-- **le palier après Extrême**, complet mais amputé par la rétention, ou un
-  palier « toutes les runes » qui ne se dirait pas sans heuristique : il fait
-  le résultat, et rien au-delà (jamais une boucle).
-
-Coupée par le plafond de builds ou par la mémoire, ou arrêtée au-delà du plafond
-sans être sans heuristique, la recherche n'a pas pu être exhaustive : l'écran demande de **resserrer les critères**
-(`EtatExhaustif.resserrer`). Il n'y a pas de budget de temps propre aux
-paliers ; le filet de 10 minutes vaut pour l'ensemble, chaque palier reçoit ce
-qu'il en reste (`filetDuPalier`).
-
-⚠️ **Un palier coupé peut être moins bon que le palier complet qui le précède**
-: il ne garde que les premiers builds visités. Mesuré sur un export réel
-(VIT ≥ 300, efficience) : 600 runes par emplacement, saturé au million, meilleur
-build 701,3 ; Moyen, complet, 732,9. D'où le repli sur le dernier palier
-complet, jamais sur le palier coupé.
-
-## Le palier complet est gardé, affiché, pas relancé
-
-Pendant qu'un palier tourne, le précédent, complet, est **gardé** : son
-classeur (le Worker qui tient le classement, avec ses résolveurs) reste à
-l'écran et le nouveau palier reçoit le sien (`useBuildOptimSearch`, `Garde`).
-
-- **Ses résultats restent affichés et utilisables** pendant le palier
-  suivant (demande de l'utilisateur, 2026-12-21) : ses pages, sa photo (les
-  chiffres des cartes), sa file de résolution qui continue ; un changement de
-  tri ou de page va à son classeur, et à celui du palier en cours. Les pages
-  du palier en cours attendent sa fin, aucune ne s'affiche avant
-  (`enCoursRef` : la dernière page de la recherche en cours, affichée ou
-  non ; `publicationRef` : la page à l'écran).
-- Le palier finit complet : ses résultats remplacent ceux du gardé à
-  l'écran, et l'ancien classeur est libéré.
-- Le palier est coupé : son classeur est libéré, le gardé, déjà à l'écran,
-  le reste tel quel, avec sa dernière page, son bilan et sa photo. Rien ne
-  se relance.
-- Perdu (panne de son Worker), le gardé est oublié et le palier en cours
-  continue, sans repli.
-
-**Mémoire** : le palier lancé pendant qu'un autre est gardé reçoit le reste
-du plafond de builds (`plafondDuPalier` : le plafond moins les builds
-gardés), pour que les deux classements tiennent ensemble dans son budget.
-
-Le CLI garde de même le résultat du palier précédent.
-
-Variante écartée : écrire le palier complet sur le disque pour le relire. Le
-classement devrait être sérialisé puis relu, plus lentement qu'un classeur
-gardé, pour le même pic de mémoire pendant le palier suivant.
+- `exhaustif` : une étape complète sans heuristique ; le classement est
+  celui de la recherche exacte ;
+- `dernier` : la seconde étape est allée au bout, mais des compartiments ont
+  débordé ; des builds peuvent manquer ;
+- `memoire`, `temps` (le filet de 10 minutes), `arret` (« Arrêter »),
+  `erreur` (un Worker tombé) : coupée, elle garde ce qui est trouvé. Seule la
+  mémoire invite à resserrer les critères (`EtatExhaustif.resserrer`).
 
 ## À l'écran
 
-Pendant Extrême, les résultats arrivent en direct ; pendant le palier
-suivant, ceux d'Extrême restent à l'écran. Une ligne au-dessus de la
-progression nomme le palier (« Recherche exhaustive : palier Extrême », puis
-« … palier toutes les runes, compartiments sans limite ; résultats du palier
-Extrême affichés en attendant. » ou « … palier 38 400 runes par
-emplacement ; … »). À la fin, elle
-dit le palier complet sans heuristique, ou le palier atteint et la raison, ou
-le palier coupé, sa raison et le palier gardé qui fait le résultat ; suivie,
-sur le plafond ou la mémoire, de l'invitation à resserrer les critères
-(`ProgressionRecherche`, `ligneExhaustif` ; textes
-`optimizer.resultats.progression.exhaustif`).
+Une ligne au-dessus de la progression (`ProgressionRecherche`,
+`ligneExhaustif` ; textes `optimizer.resultats.progression.exhaustif`) dit :
+
+- pendant la recherche en une étape, « Recherche exhaustive : toutes les runes,
+  sans rien écarter. » ;
+- en deux, l'étape : « Recherche exhaustive, étape 1 sur 2 : profondeur
+  Extrême. », puis « … étape 2 sur 2 : toutes les runes, compartiments sans
+  limite. Les nouveaux builds rejoignent le classement. », ou « compartiments
+  de N places » ;
+- à la fin, « terminée et complète », « terminée » avec les compartiments
+  qui ont débordé, ou « arrêtée » (« à l'étape N sur 2 » s'il y en a deux) et
+  sa raison.
+
+La ligne d'une étape paraît dès le lancement ; le temps de compter les
+demi-builds utiles, celle d'Extrême peut la remplacer. Une étape qui range et
+compte des millions de demi-builds avant ses premiers builds le montre en
+pourcentage
+([pipeline.md § Choix du régime](../../03-developpeur/optimizer/moteur/pipeline.md#choix-du-régime)),
+et les builds d'Extrême restent utilisables pendant ce temps.
+
+L'écran ne parle jamais de « runes par emplacement » pour la seconde étape :
+elle les prend toutes.
 
 ## Recette
 
 `slotFilterPreset: "exhaustif"` (`ProfondeurRecherche`, validé par
-`PROFONDEURS_ACCEPTEES`). Un script qui ne déroule pas les paliers prend le
-pré-filtrage du dernier (`capDeProfondeur`), et `chargerRecette` le signale.
+`PROFONDEURS_ACCEPTEES`). Un script qui ne déroule pas les étapes prend un
+pré-filtrage qui garde toutes les runes (`capDeProfondeur`), et
+`chargerRecette` le signale.
+
+## Ce qui a été écarté
+
+- **Des étapes intermédiaires** (pré-filtrage doublé de 600 à 38 400, retirées
+  le 2026-12-21) : chacune une recherche entière, huit sur l'export ci-dessus
+  et sept minutes, pour les mêmes cinq meilleurs builds.
+- **Toujours commencer par Extrême** (retiré le 2026-12-23) : avec des minimums
+  serrés, la seconde étape construisait 18,95 millions de demi-builds, dont
+  97 % n'entraient dans aucun build, et la recherche exacte finit en moins de
+  temps qu'Extrême seul.
+- **Toujours une seule étape** tant que la mémoire suffit : avec 9,41 millions
+  de demi-builds utiles, la fin arrive un peu plus tôt (171 s au lieu de
+  206 s), mais le premier build se fait attendre 37 s au lieu de 5 s.
+- **Garder le classement d'Extrême à côté de celui de la seconde étape**, et
+  choisir l'un des deux à la fin (retiré le 2026-12-23) : les nouveaux builds
+  ne se voyaient qu'à la fin, le plafond se partageait entre les deux, et une
+  seconde étape coupée était jetée.
 
 ## Tests
 
-`tests/profondeur-exhaustive.test.ts` (règle, recette, CLI, source de l'écran,
-hook avec Workers simulés : paliers, palier gardé affiché pendant le suivant
-et rendu, pages du palier en cours retenues jusqu'à sa fin, plafond réduit,
-vue servie aux deux classeurs, palier « toutes les runes », arrêt sans
-heuristique, Extrême saturé, palier au-delà du plafond, « Arrêter ») ; `tests/recherche-sans-heuristique.test.ts` (l'indicateur contre
-une référence exhaustive à rétention étroite et sans limite, les runes sûres
-et le pré-filtrage complet à 120 runes par emplacement, la source du Worker) ; `tests/rendu/optimizer-ecran.test.tsx`,
-`testRenduOptimizerProfondeurExhaustive` (cran au bureau seulement, lignes de
-progression) ; `tests/rendu/langue.test.tsx` (la ligne en anglais).
+- `tests/demi-builds-utiles.test.ts` : aucun demi-build utile perdu contre
+  toutes les paires jugées une à une, mêmes builds et mêmes quasi-succès
+  qu'une recherche sans limite, compartiments identiques à ceux d'une
+  construction, l'échelle de 200 000 demi-builds, la limite de nombre ;
+- `tests/profondeur-exhaustive.test.ts` : la règle (une étape ou deux, taille
+  des compartiments selon la mémoire, raisons d'arrêt), le déroulement des
+  étapes, la recette et le CLI, la source de l'écran ;
+- `tests/recherche-sans-heuristique.test.ts` : l'indicateur contre une
+  référence exhaustive, le compte des demi-builds sûrs contre une construction sans
+  limite, la source du Worker ;
+- `tests/selection-meilleurs.test.ts` : la seconde étape contre un seul flux
+  sans doublon, à la sélection (`testSelectionMeilleursProlongee`), au
+  classeur (`testClassementProlonge`) et au CLI ;
+- `tests/rendu/optimizer-ecran.test.tsx`,
+  `testRenduOptimizerProfondeurExhaustive` (cran au bureau seulement, lignes
+  de progression) ; `tests/rendu/langue.test.tsx` (la ligne en anglais).

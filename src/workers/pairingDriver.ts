@@ -67,7 +67,8 @@ export class EmetteurCandidats {
   private enVol = 0;
   private nombre = 0;
   private scelle = false;
-  constructor(private readonly poster: (bloc: BlocCandidats, transfert: ArrayBuffer[]) => void) {}
+  /** `origine` : les builds déjà partis dans ce flux, d'une recherche que celle-ci prolonge ; ses blocs se numérotent à la suite. */
+  constructor(private readonly poster: (bloc: BlocCandidats, transfert: ArrayBuffer[]) => void, private readonly origine = 0) {}
   acquitter(): void {
     if (this.enVol === 0) return;
     this.enVol--;
@@ -84,14 +85,20 @@ export class EmetteurCandidats {
       // Installer le crédit avant l'envoi : une réception de test peut être synchrone.
       this.enVol++;
       this.nombre += bloc.longueur;
+      bloc.debut += this.origine;
       this.poster(bloc, tamponsCandidats([bloc]));
     }
   }
+  /** Tout est parti et reçu : rend le nombre de builds de cette recherche. */
   async sceller(sortie: ColonnesCandidats): Promise<number> {
     await this.transmettre(sortie);
-    while (this.enVol > 0) await this.attendreCredit();
     if (sortie.length !== this.nombre) throw new Error('Candidats manquants au scellement');
+    return this.clore();
+  }
+  /** Rien ne partira plus : rend le nombre de builds partis, tous reçus. */
+  async clore(): Promise<number> {
     this.scelle = true;
+    while (this.enVol > 0) await this.attendreCredit();
     return this.nombre;
   }
 }

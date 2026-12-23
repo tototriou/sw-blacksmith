@@ -857,8 +857,8 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
   // « Exhaustif » n'existe que dans l'application de bureau : ailleurs, une
   // profondeur « Exhaustif » venue d'une recette ou d'une session cherche en Moyen.
   const profondeur = profondeurPermise(slotFilterPreset, estBureau());
-  // « Exhaustif » : le pré-filtrage de son dernier palier, ce que la recherche
-  // peut atteindre (estimation) ; le hook pose celui de chaque palier.
+  // « Exhaustif » : toutes les runes, ce que la recherche atteint (estimation) ;
+  // le Worker pose le pré-filtrage de chaque étape.
   const slotFilterCap = capDeProfondeur(profondeur);
   // Filet de sécurité fixe, large, PAS un réglage utilisateur : le bouton
   // « Arrêter » reste le vrai moyen de reprendre la main. 10 min, pas 15 s :
@@ -2445,10 +2445,12 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
   // progression pendant l'appariement (non plafonné, contrairement à l'aperçu).
   // Au-delà du plafond, le classeur ne garde que les meilleurs : les trouvées
   // affichées s'arrêtent au plafond (la ligne « Plafond dépassé » le dit).
+  // La seconde étape d'« Exhaustif » verse des builds nouveaux avant d'avoir
+  // retrouvé tous ceux de la première : jamais moins que ce qui est classé.
   const recus = instantane?.comptes.recus ?? 0;
   const plafondGarde = instantane?.depassement?.plafond ?? Infinity;
-  const trouvesParLeMoteur = result ? result.nombre : Math.min(plafondGarde,
-    progress?.phase === 'pairing' ? progress.found : progress?.phase === 'classement' ? progress.trouves : recus);
+  const trouvesParLeMoteur = result ? result.nombre : Math.min(plafondGarde, Math.max(recus,
+    progress?.phase === 'pairing' ? progress.found : progress?.phase === 'classement' ? progress.trouves : recus));
   // Le compte des TROUVÉES : trouvés par le moteur moins les écartés de la
   // résolution, mesurés comme reçus moins affichables (deux comptes de
   // l'instantané), jamais lus dans le cache de la file (voir

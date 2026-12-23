@@ -257,6 +257,22 @@ Le Worker analyse une seule fois l'espace à parcourir,
 - le contrat numérique du noyau et, s'il tient, l'encodage des compartiments,
   en une lecture des demi-builds (`verifierEtEncoder`).
 
+Le tri des demi-builds utiles (profondeur « Exhaustif », à la place de la
+construction : [elagages.md § Demi-builds utiles](elagages.md#demi-builds-utiles)),
+le rangement par note et cette analyse tiennent un seul fil, celui du
+Worker : quelques dixièmes de seconde d'ordinaire, des dizaines de secondes
+quand les compartiments comptent des millions de demi-builds. Chacun reçoit
+donc un `Avancer` facultatif (`src/lib/progressionEspace.ts`), à qui il dit la
+part faite, et `suiviDeLEspace` en tire une seule barre pour tous
+(`phase: 'espace'`, étapes `tri`, `rangement`, `comptage`, puis `lancement`, barre
+pleine, le temps que les Workers reçoivent leurs tableaux) : elle ne recule pas,
+un message part au plus tous les `PROGRESS_THROTTLE_MS`, et rien n'est montré
+d'un espace analysé plus vite que cela. Les poids des étapes sont des durées
+relevées sur une recherche ; ils ne servent qu'à la barre. Suivis ou non, ces
+calculs rendent la même chose (`tests/tranches-de-note.test.ts`,
+`tests/progression-espace.test.ts`). ⚠️ Le Worker ne rend pas la main pendant
+chacun d'eux : « Arrêter » n'est lu qu'après le tri, puis à la fin de l'analyse.
+
 L'appariement reprend cette analyse telle quelle (`espace`, passé à
 `lancerAppariement`) : ni le contrat ni l'encodage ne se refont, et le plan
 des morceaux du parallèle se découpe sur le relevé, sans réévaluer un
@@ -988,8 +1004,7 @@ plafond, comme avant.
   retransmis se reconnaît à sa plage. Au scellé, la dernière réduction
   laisse le reclassement à `activer`, qui reclasse alors tous les builds
   gardés, même quand l'aperçu en tenait déjà autant que le plafond (un
-  plafond sous les 3 000 lignes de l'aperçu : le reste de plafond d'un
-  palier d'« Exhaustif »), ou d'abord les meilleurs d'une grande sélection
+  plafond sous les 3 000 lignes de l'aperçu), ou d'abord les meilleurs d'une grande sélection
   ([§ Au scellé d'une grande sélection, ses meilleures lignes d'abord](#au-scellé-dune-grande-sélection-ses-meilleures-lignes-dabord)).
 - **L'instantané** porte `depassement` (`plafond`, `trouves`) dès que la
   recherche a trouvé plus que le plafond, pendant la collecte comme après ;
@@ -1003,6 +1018,50 @@ plafond, comme avant.
 La mémoire du classeur reste bornée par le plafond : `plafond + lot` lignes
 au plus, plus un bloc. Le temps d'une recherche qui dépasse le plafond n'est
 plus borné que par l'épuisement, le filet de temps et « Arrêter ».
+
+### Une recherche qui en prolonge une autre
+
+Quand ses demi-builds utiles sont trop nombreux pour une seule étape, la
+profondeur « Exhaustif » mène deux recherches entières l'une après l'autre
+([feat-profondeur-exhaustive.md](../../../02-app/optimizer/feat-profondeur-exhaustive.md)),
+et leurs builds forment un seul classement.
+
+- **Le Worker de recherche** déroule les étapes (`deroulerPaliers`) dans un
+  seul flux : les blocs de la seconde continuent la numérotation de la
+  première (`EmetteurCandidats`, `origine`), et le classeur n'est scellé
+  qu'une fois, à la fin, avec le bilan des deux (`bilanDesPaliers`). Entre
+  elles, il poste `{ type: 'palier' }` au classeur et l'étape à la page. Le
+  seuil de la sélection passe de la première à la seconde : elle saute dès
+  son départ ce qui ne peut plus entrer. Une erreur de la seconde étape clôt
+  le flux sur ce qui est déjà envoyé (`clore`).
+- **La sélection** (`nouvelleRecherche`) retient que ses lignes gardées
+  viennent d'avant. Un build reçu ensuite se cherche parmi elles par ses six
+  runes, dans une table d'ordinaux de quatre octets par case, refaite après
+  chaque réduction. Une recherche ne rend jamais deux fois le même build : il
+  suffit de comparer aux lignes d'avant. Un build d'avant que la réduction a
+  écarté ne se reconnaît plus, et n'a pas à l'être : sa note ne dépasse pas
+  le seuil.
+- **Le classeur** (`palierTermine`) classe tout ce que la première étape a
+  trouvé, comme au scellé, sans fermer la collecte. Puis il refait le
+  classement avec les builds arrivés depuis (`rafraichir`), au plus toutes
+  les 3 secondes et dix fois moins souvent que le temps qu'un classement
+  prend, tant que le flux tient sous quatre millions de lignes. L'ancien
+  classement reste servi jusqu'à ce que le nouveau soit prêt ; le cache des
+  vérifiés, lu par clé de build, vaut pour les deux.
+- **Une réduction pendant la seconde étape** ne retire pas le classement de
+  l'écran : l'index porte ses propres lignes. Ses notes ne se relisent plus
+  dans la sélection, dont les ordinaux ont changé (`generationDeLIndex`).
+- **Au scellé**, tout se reclasse sur les lignes gardées, sauf si le dernier
+  classement les porte déjà toutes. L'ancien reste servi pendant ce temps
+  (`indexServiJusquAuSuivant`), sans passer par une tête, qui le ramènerait à
+  3 000 lignes ; au-delà de quatre millions de lignes, il est rendu d'abord,
+  comme sans étape.
+- **Les confirmations en fond**, des drapeaux du magasin, passent d'un
+  classement au suivant (`reporterLesConfirmations`).
+
+Vérifié contre un classeur nourri d'un seul flux sans doublon
+(`testClassementProlonge`), et la sélection contre un tri stable de la réunion
+(`testSelectionMeilleursProlongee`).
 
 ### Au scellé d'une grande sélection, ses meilleures lignes d'abord
 
@@ -1214,7 +1273,7 @@ d'autant plus vite que le plafond est largement dépassé.
   `SearchParams.noteHorsRecherche`, produit par `noteHorsRechercheDe`
   (contexteResultat.ts) depuis la photo du lancement, celle qui note. Deux
   appelants le posent, le hook de l'écran à l'envoi de la demande (`lancer`,
-  useBuildOptimSearch.ts, paliers d'« Exhaustif » compris) et le CLI. Absent
+  useBuildOptimSearch.ts) et le CLI. Absent
   (harnais, scripts de diagnostic), ou quand deux runes du pool portent le
   même identifiant, ces deux objectifs n'ont ni borne ni note à
   l'appariement.
@@ -1358,7 +1417,8 @@ paires et les builds sont les mêmes ; seul leur ordre change.
   contrat et encodage, plan des morceaux, noyau, Workers, seuil.
 - **Quand.** La recherche va au-delà du plafond (`auDelaDuPlafond`), en PV
   effectifs ou en Dégâts réels, sans build traceur ; elle ouvre au moins
-  `PAIRES_POUR_TRANCHER` paires (`compterPaires`) ; et chaque demi-build a
+  `PAIRES_POUR_TRANCHER` paires (`compteAuMoins`, les prédicats de
+  `compterPaires` arrêtés au seuil) ; et chaque demi-build a
   une clé finie. Sinon l'appariement parcourt les compartiments de la
   construction, tels quels. La clé manque sans ce que la note lit hors de la
   recherche (`noteHorsRecherche`), hors du contrat de la validation typée
