@@ -26,6 +26,11 @@ function fenetre(hash: string) {
   };
 }
 
+// ⚠️ `App` charge ses pages à la demande : sans cet appel, fait une fois par
+// tests/index.ts avant les vérifications, un rendu serveur n'en montrerait que
+// l'écran d'attente.
+export { chargerToutesLesPages as preparerPages } from '../../src/pages/chargeurs';
+
 export function rendreApp(hash: string): string {
   faussLocalStorage();
   fenetre(hash);

@@ -943,6 +943,12 @@ a[data-bouton]:active {
    l'échelle déforme les lettres pendant l'animation — c'est visible et ça n'a
    aucun sens ici (rien ne « grandit », le message se pose).
    Sert au retour d'import et à tout bloc qui apparaît à sa place définitive. */
+/* L'écran d'attente d'une page chargée à la demande : muet pendant 300 ms, pour
+   qu'une page qui arrive vite ne fasse pas clignoter un message. */
+.attente-page {
+  animation: apparition 200ms var(--ease-out) 300ms backwards;
+}
+
 @keyframes apparition {
   from {
     opacity: 0;

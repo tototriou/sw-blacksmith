@@ -468,9 +468,7 @@ Les pistes du calcul des dégâts réels sont dans [pistes-degats-reels.md](pist
   Restent hors du premier livrable : l'affichage des deux leads quand le
   lead effectif du membre diffère de celui du plan ; l'annonce, sur
   « Recalculer », que les gains d'une ligne changent ; le verdict d'équipe
-  dans la liste des équipes (il n'est que dans l'encart du membre) ; un
-  échec de lecture des kits, qui laisse l'encart sur « lecture des kits »
-  (`src/hooks/useZoneSpeedTune.ts`).
+  dans la liste des équipes (il n'est que dans l'encart du membre).
 - **Idée** : chacun est un ajout d'écran sur le calcul existant
   (`src/lib/speedTuneMembre.ts`).
 - **Bloque** : rien de technique ; à prioriser.

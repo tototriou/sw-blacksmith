@@ -111,18 +111,49 @@ export function variantes(img: Image, [x, y, l, h]: [number, number, number, num
 
 // ---- La banque ----------------------------------------------------------
 
-// Forme sérialisée : `dessins` est un Int8Array en base64, chaque valeur du
-// dessin multipliée par ECHELLE × √TAILLE (une valeur centrée-réduite, entre
-// -4 et 4 en pratique, tient sur un octet signé).
+// `dessins` : chaque valeur du dessin multipliée par ECHELLE × √TAILLE (une
+// valeur centrée-réduite, entre -4 et 4 en pratique, tient sur un octet signé).
 export const ECHELLE = 30;
-export interface BanqueSerialisee {
-  version: 1;
-  cote: number;
+export interface ContenuBanque {
   // L'identifiant de référence (paire collab ramenée à la forme au plus petit
   // com2usId, comme le bestiaire de l'app) : deux portraits peuvent le partager.
   ids: number[];
-  teintes: number[]; // 2 par portrait
-  dessins: string;
+  teintes: Float32Array; // 2 par portrait
+  dessins: Int8Array; // TAILLE par portrait
+}
+
+// Le fichier de la banque (banque-portraits.bin), petit-boutiste :
+//   u32 VERSION_BANQUE, u32 COTE, u32 n, puis n × u32 (ids),
+//   2n × f32 (teintes), n × TAILLE × i8 (dessins).
+// ⚠️ Binaire, pas du JSON : le navigateur le lit sans analyser 2,7 Mo de texte
+// ni décoder de base64.
+const VERSION_BANQUE = 2;
+const ENTETE = 12;
+const longueurBanque = (n: number) => ENTETE + n * (4 + 8 + TAILLE);
+
+export function ecrireBanque(c: ContenuBanque): Uint8Array {
+  const n = c.ids.length;
+  const octets = new Uint8Array(longueurBanque(n));
+  const vue = new DataView(octets.buffer);
+  [VERSION_BANQUE, COTE, n, ...c.ids].forEach((v, i) => vue.setUint32(i * 4, v, true));
+  c.teintes.forEach((v, i) => vue.setFloat32(ENTETE + n * 4 + i * 4, v, true));
+  octets.set(new Uint8Array(c.dessins.buffer, c.dessins.byteOffset, c.dessins.length), ENTETE + n * 12);
+  return octets;
+}
+
+// Lève si le fichier n'est pas une banque entière de cette version.
+export function lireBanque(octets: Uint8Array): ContenuBanque {
+  const vue = new DataView(octets.buffer, octets.byteOffset, octets.byteLength);
+  if (octets.length < ENTETE || vue.getUint32(0, true) !== VERSION_BANQUE || vue.getUint32(4, true) !== COTE)
+    throw new Error('banque de portraits incompatible');
+  const n = vue.getUint32(8, true);
+  if (octets.length !== longueurBanque(n)) throw new Error('banque de portraits tronquée');
+  return {
+    ids: Array.from({ length: n }, (_, i) => vue.getUint32(ENTETE + i * 4, true)),
+    teintes: Float32Array.from({ length: n * 2 }, (_, i) => vue.getFloat32(ENTETE + n * 4 + i * 4, true)),
+    // Une vue sur le fichier, pas une copie : c'est l'essentiel de son poids.
+    dessins: new Int8Array(octets.buffer, octets.byteOffset + ENTETE + n * 12, n * TAILLE),
+  };
 }
 
 // Sous ce score, le portrait n'est pas celui d'un monstre : la capture n'est
@@ -180,17 +211,10 @@ export class Banque {
   // Les portraits de chaque monstre (deux pour une paire collab).
   private readonly portraitsDe = new Map<number, number[]>();
 
-  constructor(s: BanqueSerialisee) {
-    if (s.version !== 1 || s.cote !== COTE) throw new Error('banque de portraits incompatible');
+  constructor(s: ContenuBanque) {
     this.ids = s.ids;
-    this.teintes = Float32Array.from(s.teintes);
-    // ⚠️ `atob`, pas `Buffer` : la banque se lit dans le navigateur (l'app)
-    // comme dans Node (le service), où `atob` existe aussi.
-    const binaire = atob(s.dessins);
-    const octets = new Uint8Array(binaire.length);
-    for (let i = 0; i < binaire.length; i++) octets[i] = binaire.charCodeAt(i);
-    this.dessins = new Int8Array(octets.buffer);
-    if (this.dessins.length !== s.ids.length * TAILLE) throw new Error('banque de portraits tronquée');
+    this.teintes = s.teintes;
+    this.dessins = s.dessins;
     this.gros = new Float32Array(s.ids.length * TAILLE_GROS);
     for (let k = 0; k < s.ids.length; k++) {
       grossir(this.dessins, this.gros.subarray(k * TAILLE_GROS, (k + 1) * TAILLE_GROS), k * TAILLE);
