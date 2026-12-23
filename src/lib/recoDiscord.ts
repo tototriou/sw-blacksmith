@@ -30,8 +30,30 @@ export const estValide = (v: VersionSalon | null | undefined): v is VersionValid
 // version reçue. Comparé sous la forme normalisée de l'export, jamais champ à
 // champ : une copie relue du stockage et la même version décodée d'un fichier
 // doivent se reconnaître.
+//
+// ⚠️ **Une fois par version de la recommandation** : la page le demande pour
+// chacune à chaque affichage, et une empreinte encode tout le contenu. Une
+// recommandation modifiée, ou dont la base change, est un NOUVEL objet
+// (useSiegeRecos.ts) : le cache par identité n'est jamais périmé.
+const modifiees = new WeakMap<Reco, boolean>();
+
 export function estModifiee(r: Reco): boolean {
-  return !!r.lien && empreinteContenu(r) !== empreinteContenu(r.lien.base.reco);
+  if (!r.lien) return false;
+  let m = modifiees.get(r);
+  if (m === undefined) {
+    m = empreinteContenu(r) !== empreinteBase(r.lien.base.reco);
+    modifiees.set(r, m);
+  }
+  return m;
+}
+
+// L'empreinte de la dernière base comparée : à la frappe, c'est toujours la
+// même. Une seule est gardée, une empreinte pèse autant que la recommandation.
+let derniereBase: { reco: RecoPayload; empreinte: string } | null = null;
+
+function empreinteBase(reco: RecoPayload): string {
+  if (derniereBase?.reco !== reco) derniereBase = { reco, empreinte: empreinteContenu(reco) };
+  return derniereBase.empreinte;
 }
 
 export function etatLien(r: Reco): EtatLien | null {

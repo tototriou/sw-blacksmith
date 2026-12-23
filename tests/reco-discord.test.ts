@@ -43,6 +43,27 @@ export function testRecoDiscordEtat() {
   egal(etatLien(delier(r)), null, 'déliée : plus d\'état, recommandation locale');
 }
 
+// Combien de fois le contenu est lu : une empreinte le parcourt en entier.
+export function testRecoDiscordEtatMemorise() {
+  titre('Recos Discord — l\'état se calcule une fois par version');
+  let lues = 0;
+  const compter = <T extends { decks: RecoDeck[] }>(x: T): T => {
+    const { decks } = x;
+    return Object.defineProperty({ ...x }, 'decks', { enumerable: true, get: () => { lues++; return decks; } });
+  };
+  const nue = recoLiee(salon(), version('m1', payload([deck([1, 2, 3])])), newId);
+  const base = { ...nue.lien!.base, reco: compter(nue.lien!.base.reco) };
+  const r = compter({ ...nue, lien: { ...nue.lien!, base } });
+  egal([etatLien(r), lues], ['a-jour', 2], 'premier affichage : la copie et la base');
+  egal([etatLien(r), estModifiee(r), lues], ['a-jour', false, 2], 'affichages suivants : rien n\'est relu');
+  const tapee = compter({ ...nue, note: 'à moi', lien: r.lien });
+  lues = 0;
+  egal([etatLien(tapee), lues], ['modifiee', 1], 'une frappe : la copie seule, pas la base');
+  const publiee: Reco = { ...tapee, lien: { ...r.lien!, base: version('m2', payload([deck([1, 2, 3])], { note: 'à moi' })) } };
+  egal(etatLien(publiee), 'a-jour', 'une nouvelle base : recalculé');
+  egal([etatLien(r), etatLien(tapee)], ['a-jour', 'modifiee'], 'les versions précédentes gardent leur état');
+}
+
 export function testRecoDiscordRecevoir() {
   titre('Recos Discord — une version reçue');
   const r = recoLiee(salon(), version('m1', payload([deck([1, 2, 3])])), newId);

@@ -13,6 +13,7 @@ import { droitsMiseEnForme, droitsServeur, droitsSurSalon, estAdministrateur, re
 import type { Monster } from '../../../src/types';
 import type { Emojis } from '../speedtune/emojis';
 import { encadresCompteRendu, lireCompteRendu } from './compteRendu';
+import { Cache } from './cache';
 import { categorieDe, ordreDuServeur } from './categories';
 import { parLots } from './parLots';
 import { buildCouvert, clePanneau, fichiersDiffuses, plafondBuild, type MessageDiffusion } from './diffusionSalon';
@@ -96,20 +97,6 @@ export interface Version { messageId: string; date: string; texte: string }
 export interface VersionLue { messageId: string; date: string; reco: RecoPayload | null }
 
 interface Acces { serveurId: string; salon: Salon; membre: MembreDiscord; utilisateur: DroitsSalon; bot: DroitsSalon; botForme: DroitsMiseEnForme }
-
-class Cache<T> {
-  private valeurs = new Map<string, { expire: number; valeur: Promise<T> }>();
-  constructor(private maintenant: () => number, private duree: number) {}
-  obtenir(cle: string, calculer: () => Promise<T>): Promise<T> {
-    const v = this.valeurs.get(cle);
-    if (v && v.expire > this.maintenant()) return v.valeur;
-    const valeur = calculer();
-    this.valeurs.set(cle, { expire: this.maintenant() + this.duree, valeur });
-    // Un échec ne reste pas en cache : la requête suivante réessaie.
-    valeur.catch(() => this.valeurs.delete(cle));
-    return valeur;
-  }
-}
 
 function json(statut: number, corps: unknown, entetes: Record<string, string> = {}, cookies: string[] = []): Response {
   const h = new Headers({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...entetes });

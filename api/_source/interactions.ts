@@ -11,9 +11,9 @@ import { waitUntil } from '@vercel/functions';
 import type { Monster } from '../../src/types';
 import type { DetailMonstre } from '../../src/lib/monsterSkills';
 import donneesMonstres from '../../public/data/monsters.json';
-import banqueSerialisee from '../../src/lib/capture/banque-portraits.json';
+import banquePortraits from '../../src/lib/capture/banque-portraits.bin';
 import gabarits from '../../src/lib/capture/chiffres-gabarits.json';
-import { Banque, type BanqueSerialisee } from '../../src/lib/capture/portraits';
+import { Banque, lireBanque } from '../../src/lib/capture/portraits';
 import type { Gabarits } from '../../src/lib/capture/chiffres';
 import { creerInteractions, type Ressources } from './speedtune/interactions';
 import { creerEmojis } from './speedtune/emojis';
@@ -27,7 +27,7 @@ function obtenirRessources(): Ressources {
     const fiches = new Map<number, DetailMonstre | null>();
     const contournement = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
     ressources = {
-      banque: new Banque(banqueSerialisee as BanqueSerialisee),
+      banque: new Banque(lireBanque(banquePortraits)),
       gabarits: gabarits as Gabarits,
       monstre: (id) => parId.get(id),
       // Le jeton du bot (celui du service des recos) gère ses émojis ; sans
