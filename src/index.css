@@ -960,6 +960,25 @@ a[data-bouton]:active {
   }
 }
 
+/* ---- Entrée d'un bloc de page -------------------------------------------- */
+/* Fondu + 16 px de montée : les blocs de l'accueil, une page à venir. Sans
+   `to` : l'animation finit sur le style propre de l'élément. */
+@keyframes montee {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+/* ---- Flottement ----------------------------------------------------------- */
+/* La boucle des cinq éléments de l'accueil. ⚠️ Seul `ease-in-out` natif de
+   l'app : un va-et-vient ralentit à ses deux extrémités. */
+@keyframes flottement {
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
 /* Décalage du contenu sous la barre latérale FIXE.
    ⚠️ Au-dessus de `lg` seulement : sous cette largeur la barre n'existe pas
    (c'est la barre d'onglets du bas qui prend le relais).
@@ -1293,9 +1312,12 @@ html:has([data-page-fenetre]) [data-pied-de-page] {
 
 /* ---- Mouvement réduit --------------------------------------------------- */
 /* ⚠️ On coupe les DÉPLACEMENTS et les boucles infinies, on garde les fondus :
-   un mouvement réduit reste un mouvement, pas une absence de retour. */
+   un mouvement réduit reste un mouvement, pas une absence de retour.
+   ⚠️ `data-fondu` : un élément qui garde son fondu à sa durée. Il retire
+   lui-même son déplacement ou son échelle (`motion-reduce:`), que cette règle
+   ne sait pas séparer du fondu. */
 @media (prefers-reduced-motion: reduce) {
-  *,
+  *:not([data-fondu]),
   *::before,
   *::after {
     animation-duration: 0.01ms !important;

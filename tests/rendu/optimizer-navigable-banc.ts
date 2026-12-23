@@ -80,14 +80,7 @@ export async function navigateurOptimizer(telephone = false, entreeBanc = 'tests
     for (const [, nom] of code.matchAll(/require\(["']([^"']+)["']\)/g)) {
       const chemin = resolve(dirname(fichier), nom);
       const local = nom.startsWith('.') && [chemin, ...['.ts', '.tsx', '.js', '/index.ts', '/index.tsx', '/index.js'].map(e => chemin + e)].find(p => existsSync(p) && /\.(ts|tsx|js|json)$/.test(p));
-      let cible: string;
-      try { cible = local || createRequire(fichier).resolve(nom); }
-      catch (erreur) {
-        // Dépendance facultative de framer-motion, également absente en
-        // production : son propre try/catch traite le refus de require.
-        if (nom === '@emotion/is-prop-valid') continue;
-        throw erreur;
-      }
+      const cible = local || createRequire(fichier).resolve(nom);
       if (!existsSync(cible)) throw new Error(`Module du navigateur non résolu : ${nom}`);
       liens[nom] = ajouter(cible);
     }
@@ -158,7 +151,6 @@ export async function navigateurOptimizer(telephone = false, entreeBanc = 'tests
       globalThis.__APP_VERSION__ = 'test';
       const modules = ${JSON.stringify(modules)}, cache = {};
       function charger(id) {
-        if (id === undefined) throw new Error('Module facultatif absent');
         if (cache[id]) return cache[id].exports;
         const module = cache[id] = { exports: {} };
         new Function('module', 'exports', 'require', modules[id].code)(module, module.exports, nom => charger(modules[id].liens[nom]));
