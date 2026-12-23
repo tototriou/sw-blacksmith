@@ -52,6 +52,17 @@ l'expliquer**. Le hook tient un compteur : le blocage tombe quand le dernier
 verrou est relâché, jamais avant, jamais après — et le résultat ne dépend pas
 de l'ordre de démontage.
 
+⚠️ **Sous un verrou, `window.scrollY` vaut 0 et `window.scrollTo` ne fait
+rien** : `body` est hors du flux, décalé par un `top` négatif. Deux
+conséquences :
+
+- **changer de page passe par `remonterEnHaut()`** (même fichier), jamais par
+  `window.scrollTo` : un dialogue peut être ouvert à ce moment-là (le compte
+  rendu d'un export vers l'Optimizer), et la nouvelle page garderait le
+  décalage de l'ancienne ;
+- **une position dans la page se mesure depuis le haut de `body`**
+  (`getBoundingClientRect`), jamais avec `window.scrollY`.
+
 ### L'échelle des plans
 
 ⚠️ Deux éléments au **même `z-index`** se départagent par leur ordre dans le

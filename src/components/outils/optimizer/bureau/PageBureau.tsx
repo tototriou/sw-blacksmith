@@ -79,7 +79,9 @@ function useHauteurVisible(racine: RefObject<HTMLDivElement>): Mesure {
       const haut = el.getBoundingClientRect().top;
       const dessus = defile
         ? haut - defile.getBoundingClientRect().top - defile.clientTop + defile.scrollTop
-        : haut + window.scrollY;
+        // ⚠️ Depuis le haut de `body`, pas `window.scrollY` : sous un dialogue
+        // ouvert, `body` est décalé et `scrollY` vaut 0 (`useScrollBloque`).
+        : haut - document.body.getBoundingClientRect().top;
       const visible = defile ? defile.clientHeight : window.innerHeight;
       const style: CSSProperties = {
         marginLeft: `${-gauche}px`, marginRight: `${-droite}px`,
