@@ -1,6 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
-import { motion } from 'framer-motion';
 import { ArrowRight, LayoutGrid, Download, ShieldCheck } from 'lucide-react';
 // ⚠️ Les cartes de SECTION (outils, « Ton espace ») portent les icônes
 // d'atelier de la navigation (rebranding R5 — le mainteneur : une section a la
@@ -52,19 +51,11 @@ const ELEMENT_ORDER: ElementKey[] = ['fire', 'water', 'wind', 'light', 'dark'];
 const SW_EXPORTER = 'https://github.com/Xzandro/sw-exporter';
 const DEPOT_GITHUB = 'https://github.com/tototriou/sw-forge';
 
-// ⚠️ La MÊME courbe que le reste de l'app (`--ease-out` de index.css), écrite
-// ici en points de Bézier : Framer ne lit pas les variables CSS dans `ease`.
-// Voir la section « Mouvement » de docs/03-developpeur/interface/.
-const EASE_OUT = [0.23, 1, 0.32, 1] as const;
-
-const container = {
-  hidden: {},
-  show: { transition: { staggerChildren: 0.07, delayChildren: 0.04 } },
-};
-const item = {
-  hidden: { opacity: 0, y: 16 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.4, ease: EASE_OUT } },
-};
+// Les blocs de l'accueil montent en fondu l'un après l'autre : 40 ms, puis 70 ms
+// de décalage par bloc. ⚠️ `backwards` : chacun reste caché jusqu'à son tour.
+// En mouvement réduit, le même fondu sans la montée.
+const MONTEE = 'animate-[montee_400ms_var(--ease-out)_backwards] motion-reduce:animate-[voile_400ms_var(--ease-out)_backwards]';
+const decalage = (rang: number): CSSProperties => ({ animationDelay: `${40 + rang * 70}ms` });
 
 // Carte de l'accueil — fond de panneau, contour discret ; au survol, le fond
 // s'appuie et le contour se précise.
@@ -105,6 +96,8 @@ export default function HomePage({ stats, onImport, monstres = [] }: Props) {
   const versions = journal(useLangue());
   const derniere = versions.find((r) => r.version !== null) ?? versions[0];
   const aDesDonnees = stats.rta > 0 || stats.defense > 0 || stats.offense > 0 || stats.recos > 0;
+  // « Ton espace » prend un rang quand il est là : la cascade reste régulière.
+  const rang = aDesDonnees ? 2 : 1;
   const parCom2us: ParCom2us = useMemo(() => {
     const m: ParCom2us = new Map();
     for (const mon of monstres) if (mon.com2usId != null && !m.has(mon.com2usId)) m.set(mon.com2usId, mon);
@@ -126,18 +119,19 @@ export default function HomePage({ stats, onImport, monstres = [] }: Props) {
     // ⚠️ `@container` : les dispositions suivent la largeur RÉELLE de la page
     // (barre latérale ouverte ou repliée, écran partagé), pas celle de la
     // fenêtre — à 1366 px avec la barre, la page n'a plus que 1070 px.
-    <motion.div variants={container} initial="hidden" animate="show" className="@container flex flex-col gap-6 pt-4 pb-6 max-lg:gap-4">
+    <div className="@container flex flex-col gap-6 pt-4 pb-6 max-lg:gap-4">
       {/* ---- Héros : le titre qui parle au joueur, les actions, la zone de dépôt */}
-      <motion.header
-        variants={item}
+      <header
+        data-fondu
         // Deux colonnes seulement quand la page les tient (le nom sur une
         // ligne, les trois boutons sur une ligne) ; sinon le texte en pleine
         // largeur, puis la zone de dépôt, à l'horizontale.
-        className="grid items-center gap-10 rounded-3xl border border-border-soft px-10 py-14 @[1200px]:grid-cols-[1.15fr_0.85fr]
-                   max-lg:gap-6 max-lg:rounded-2xl max-lg:px-4 max-lg:py-7"
+        className={`${MONTEE} grid items-center gap-10 rounded-3xl border border-border-soft px-10 py-14 @[1200px]:grid-cols-[1.15fr_0.85fr]
+                   max-lg:gap-6 max-lg:rounded-2xl max-lg:px-4 max-lg:py-7`}
         // Deux lueurs de la palette (braise, violet du sombre) : l'ambiance,
         // sans couleur hors des jetons.
         style={{
+          ...decalage(0),
           background:
             'radial-gradient(640px 360px at 6% 8%, rgb(var(--accent) / 0.14), transparent 70%),' +
             'radial-gradient(560px 340px at 96% 92%, rgb(var(--el-dark) / 0.12), transparent 70%), rgb(var(--panel))',
@@ -189,11 +183,11 @@ export default function HomePage({ stats, onImport, monstres = [] }: Props) {
             </a>
           </p>
         </div>
-      </motion.header>
+      </header>
 
       {/* ---- Reprise (habitués) ------------------------------------------- */}
       {aDesDonnees && (
-        <motion.section variants={item}>
+        <section data-fondu className={MONTEE} style={decalage(1)}>
           <SectionTitle icon={LayoutGrid} title={a.tonEspace} />
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Resume href="#/rta" icon={IconeRta} accent={COULEUR_SECTION.rta} value={stats.rta} unit={a.monstres(stats.rta)} label={a.prepaRta} />
@@ -201,11 +195,11 @@ export default function HomePage({ stats, onImport, monstres = [] }: Props) {
             <Resume href="#/siege/offense" icon={IconeOffense} accent={COULEUR_SIEGE_SUB.offense} value={stats.offense} unit={a.equipes(stats.offense)} label={a.offenseSiege} />
             <Resume href="#/siege/recommandations" icon={IconeRecos} accent={COULEUR_SIEGE_SUB.recos} value={stats.recos} unit={a.recos(stats.recos)} label={a.recommandations} />
           </div>
-        </motion.section>
+        </section>
       )}
 
       {/* ---- Les outils, montrés ------------------------------------------ */}
-      <motion.section variants={item} id="features" className="px-2 py-10 max-lg:px-0 max-lg:py-4">
+      <section data-fondu id="features" className={`${MONTEE} px-2 py-10 max-lg:px-0 max-lg:py-4`} style={decalage(rang)}>
         <TitreSection debut={v.outilsTitre} accent={v.outilsAccent} />
         <p className="mx-auto mt-3 max-w-2xl text-center text-md text-ink-dim">{v.outilsChapeau}</p>
         <div className="mt-12 flex flex-col gap-16 max-lg:mt-6 max-lg:gap-10">
@@ -235,13 +229,13 @@ export default function HomePage({ stats, onImport, monstres = [] }: Props) {
             </>
           )}
         </nav>
-      </motion.section>
+      </section>
 
       {/* ---- La communauté ------------------------------------------------ */}
       {/* ⚠️ COMPACTE (le mainteneur : « trop grosse comparée au reste ») :
           trois cartes de même taille sur une rangée, sans grande bande ;
           le Discord se distingue par sa teinte, pas par sa taille. */}
-      <motion.section variants={item} className="px-2 py-6 max-lg:px-0 max-lg:py-2">
+      <section data-fondu className={`${MONTEE} px-2 py-6 max-lg:px-0 max-lg:py-2`} style={decalage(rang + 1)}>
         <h2 className="text-center font-display text-[clamp(22px,2.4vw,28px)] font-bold leading-tight text-ink">
           {v.commuTitre} <span className="text-accent-lisible">{v.commuAccent}</span>
         </h2>
@@ -277,10 +271,10 @@ export default function HomePage({ stats, onImport, monstres = [] }: Props) {
             </CarteCommu>
           </div>
         </div>
-      </motion.section>
+      </section>
 
       {/* ---- Dernier appel -------------------------------------------------- */}
-      <motion.section variants={item} className="flex flex-col items-center gap-3 py-10 text-center max-lg:py-6">
+      <section data-fondu className={`${MONTEE} flex flex-col items-center gap-3 py-10 text-center max-lg:py-6`} style={decalage(rang + 2)}>
         <h2 className="font-display text-[clamp(26px,3.4vw,38px)] font-bold leading-tight text-ink">{a.pretTitre}</h2>
         <p className="max-w-xl text-md text-ink-dim">{a.pretTexte}</p>
         <Bouton ton="accent" fond="plein" icone={<Download size={16} />} libelle={a.importerMonCompte} onClick={importer} className="mt-2 max-lg:w-full" />
@@ -295,8 +289,8 @@ export default function HomePage({ stats, onImport, monstres = [] }: Props) {
             if (f) f.text().then(onImport);
           }}
         />
-      </motion.section>
-    </motion.div>
+      </section>
+    </div>
   );
 }
 
@@ -462,9 +456,9 @@ function Dropzone({ onImport }: { onImport: (text: string) => void }) {
         {/* Les cinq éléments qui flottent (rendus du jeu, leur couleur reste). */}
         <div className="mt-1 flex items-center gap-3">
           {ELEMENT_ORDER.map((el, i) => (
-            <motion.div key={el} animate={{ y: [0, -5, 0] }} transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut', delay: i * 0.18 }}>
+            <div key={el} className="animate-[flottement_2600ms_ease-in-out_infinite]" style={{ animationDelay: `${i * 180}ms` }}>
               <ElementIcon element={el} size={18} />
-            </motion.div>
+            </div>
           ))}
         </div>
       </div>

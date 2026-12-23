@@ -60,7 +60,7 @@ Affiche **tous les monstres montés 6★** du compte importé. Composant :
 - ⚠️ **La box n'est PAS paginée** : un compte fait quelques centaines de 6★, et
   on veut tout voir d'un coup. Ce qui la garde fluide :
   - **aucune animation de grille** : la tuile est un bouton ordinaire, son survol
-    se fait en CSS — le FLIP de framer-motion saccaderait sur des centaines de
+    se fait en CSS — une animation de disposition (FLIP) saccaderait sur des centaines de
     tuiles à chaque filtre ;
   - **`content-visibility: auto` sur chaque section** : hors de l'écran, elle
     n'est ni mise en page ni peinte. Sa hauteur réservée

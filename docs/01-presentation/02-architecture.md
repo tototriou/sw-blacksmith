@@ -387,6 +387,7 @@ exemptés.
 | `useRuneMetric`, `useOvercapDisplay`, `useTheme` | réglages globaux (menu ⚙) |
 | `useLangue`, `useTraduction` | réglage global de la langue ; la langue affichée et ses textes (dictionnaires de `src/i18n/`) : [feat-langues.md](../02-app/transverse/feat-langues.md) |
 | `useMediaQuery` | une media query lue depuis React ; ⚠️ dans un volet de l'écran partagé, une requête de largeur répond selon le volet (`LargeurVolet`) |
+| `useSortant` / `useEnPlace` | l'entrée et la sortie d'un élément par transition CSS : ce qui sort reste rendu, figé, le temps de sa transition ([mouvement-et-gestes.md](../03-developpeur/interface/design/mouvement-et-gestes.md#une-entrée-et-une-sortie)) |
 | `useScrollBloque` | ⚠️ **compteur de verrous** — blocage du défilement, verrou `position: fixed` sur `body` (iOS ignore `overflow: hidden` au toucher) ; `remonterEnHaut` ramène la page en haut à chaque changement d'écran, verrou compris |
 | `useZoomGraphe` | zoom et déplacement d'un graphe : la vue (`useVueGraphe`) et les gestes (`useGestesGraphe` : molette, glisser à la souris, pincement si l'appelant le permet), calcul dans `src/lib/zoomGraphe.ts` ; « Revenir à la vue entière » est `src/components/BoutonVueEntiere.tsx`. Branché sur `CurveChart` et les graphes du Siège ([courbes.md](../02-app/compte/feat-runes/courbes.md), [statistiques.md](../02-app/siege/statistiques.md)) |
 | `useClavierOuvert` | clavier virtuel déployé ? via `visualViewport` |
