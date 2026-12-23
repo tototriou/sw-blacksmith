@@ -1,7 +1,7 @@
 // Quelle page affiche une adresse, avant même que l'app soit là : src/main.tsx
 // et le script que le build pose dans index.html (scripts/lib/prechargerApp.ts)
 // s'en servent pour la demander d'avance. Un test tient cette table d'accord
-// avec `parseHash` (App.tsx), qui décide de ce qui s'affiche.
+// avec `parseHash` (src/pages/routes.ts), qui décide de ce qui s'affiche.
 //
 // ⚠️ Pur, sans import : la configuration de Vite le lit aussi.
 

@@ -55,7 +55,7 @@ export default function MobileTabs({
   // `false` en dur mentirait au lecteur d'écran dès que le panneau est déplié.
   sectionOuverte?: string | null;
   // Ouvre le panneau d'actions de la page (`MobileSheet`). Absent = la page n'en
-  // a pas, et le bouton ne s'affiche pas — voir `PAGES_AVEC_MENU` dans App.tsx.
+  // a pas, et le bouton ne s'affiche pas — voir `PAGES_AVEC_MENU` dans src/pages/routes.ts.
   onOuvrirActions?: () => void;
   actionsOuvertes?: boolean;
   // Monstre optimisé dont la ligne est sortie de l'écran : son icône passe

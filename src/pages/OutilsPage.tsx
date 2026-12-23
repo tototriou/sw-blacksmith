@@ -6,7 +6,7 @@ import { LoadState } from '../hooks/useMonsters';
 import { OptimizerState } from '../hooks/useOptimizerState';
 import { UseOptimizerLists } from '../hooks/useOptimizerLists';
 import type { EquipeOptimizer } from '../lib/optimizerMemberStorage';
-import { ToolSub } from '../App';
+import type { ToolSub } from './routes';
 import OptimizerSection from '../components/outils/OptimizerSection';
 import SpeedTuningSection from '../components/outils/SpeedTuningSection';
 import { estAdresseGabarits } from '../lib/optimizerGabarits';

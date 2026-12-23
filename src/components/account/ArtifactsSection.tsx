@@ -1,5 +1,5 @@
 import { ArtifactDetail } from '../../types';
-import type { AccountView } from '../../App';
+import type { AccountView } from '../../pages/routes';
 import ArtifactsSummary from './ArtifactsSummary';
 import ArtifactsList from './ArtifactsList';
 

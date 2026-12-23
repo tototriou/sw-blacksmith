@@ -117,10 +117,11 @@ joueur qui envoie sa capture à Discord. Détail :
 
 Fichier central, gros et volontairement : il tient tout ce qui doit être partagé entre pages.
 
-- **Routage** : `parseHash()` sur `window.location.hash`, sans router externe — table des adresses
+- **Routage** : `parseHash()` (`src/pages/routes.ts`) sur `window.location.hash`, sans router externe — table des adresses
   et garde-fou : [feat-navigation/barre-laterale-et-adresses.md](../02-app/transverse/feat-navigation/barre-laterale-et-adresses.md).
 - **Nav** : barre latérale (`Sidebar`), barre supérieure (`TopBar`), onglets mobiles
-  (`MobileTabs`), recherche de nav (`SidebarSearch`).
+  (`MobileTabs`), recherche de nav (`SidebarSearch`), tous nourris par `construireMenus`
+  (`src/components/menus.tsx`).
 - **Écran partagé** (bureau) : l'adresse décrit le volet actif, l'état des volets
   (`useStickyState`, `src/lib/volets.ts`) tient l'autre ; `pageDe()` rend une page par
   volet, dans un `VoletEcran` (en-tête, verrou, « Options »), les deux posés dans
@@ -134,9 +135,9 @@ Fichier central, gros et volontairement : il tient tout ce qui doit être partag
 - **Sauvegarde de session** (`sauvegarderSession`, `sauvegarderSessionSous`, Ctrl+S) :
   [transverse/feat-sauvegarde-session.md](../02-app/transverse/feat-sauvegarde-session.md).
 
-⚠️ **Cycle d'imports** : `src/pages/AccountPage.tsx` et `src/pages/OutilsPage.tsx` importent des
-types depuis `src/App.tsx`. Un parcours automatique des dépendances depuis ces deux pages remonte
-donc **toute la codebase** : se fier à la table « Par écran », pas à un arbre calculé.
+⚠️ **Rien n'importe `src/App.tsx`** hors `src/main.tsx` et les tests : un type d'adresse vient de
+`src/pages/routes.ts`. Une page qui importerait le shell ferait remonter toute la codebase dans un
+parcours automatique des dépendances.
 
 ⚠️ **`src/ui/index.ts` est un baril** : importer un seul composant depuis `src/ui/` fait apparaître
 tous les autres dans n'importe quelle analyse de dépendances.

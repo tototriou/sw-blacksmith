@@ -5,7 +5,7 @@
 
 import AccountPage from '../../src/pages/AccountPage';
 import RunesSection from '../../src/components/account/RunesSection';
-import type { AccountView } from '../../src/App';
+import type { AccountView } from '../../src/pages/routes';
 import type { Monster } from '../../src/types';
 import { egal, faussLocalStorage, monstersJson, ok, titre } from '../outils';
 import { runesUtiliseesVides } from '../../src/lib/importAccount';

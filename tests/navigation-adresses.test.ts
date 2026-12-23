@@ -6,9 +6,9 @@
 // `#/…` affiché : un lien ajouté à l'app sans être inscrit ici fait échouer
 // la suite — c'est voulu, on dit alors où il mène.
 
-import { parseHash } from '../src/App';
+import { parseHash } from '../src/pages/routes';
 import { VUES_INVENTAIRE, hashVue, vueParDefaut, vueValide } from '../src/lib/accountViews';
-import type { AccountSub } from '../src/App';
+import type { AccountSub } from '../src/pages/routes';
 import { egal, ok, titre } from './outils';
 
 // La page RÉELLEMENT affichée pour une adresse, en une chaîne lisible :

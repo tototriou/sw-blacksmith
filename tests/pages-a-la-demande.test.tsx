@@ -2,7 +2,7 @@
 // le chargeur, l'accord entre l'adresse et la page demandée d'avance, et ce que
 // l'écran montre avant l'arrivée d'une page.
 
-import { parseHash } from '../src/App';
+import { parseHash } from '../src/pages/routes';
 import { AttentePage, composantALaDemande, EchecPage } from '../src/components/composantALaDemande';
 import { fr } from '../src/i18n/fr';
 import { moduleALaDemande } from '../src/lib/moduleALaDemande';
