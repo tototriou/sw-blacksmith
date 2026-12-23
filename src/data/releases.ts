@@ -75,6 +75,7 @@ export const RELEASES: Release[] = [
     title: 'L’app s’ouvre plus vite et garde mieux tes données',
     changes: [
       { kind: 'fix', scope: 'Application', text: 'L’app s’ouvre plus vite : chaque page se charge quand on en a besoin, dans ta langue seulement.' },
+      { kind: 'fix', scope: 'Application', text: 'Ouvrir un menu ou la recherche répond plus vite, surtout dans l’Optimizer, la RTA et le siège.' },
       { kind: 'fix', scope: 'Application', text: 'Quand le stockage du navigateur est plein, l’app le dit au lieu de perdre tes modifications sans prévenir.' },
       { kind: 'fix', scope: 'Application', text: 'Après une coupure du réseau, les compétences d’un monstre se rechargent sans relancer l’app.' },
       { kind: 'fix', scope: 'Application', text: 'Les polices sont livrées avec l’app : même aspect sans réseau, et plus aucune demande à Google.' },

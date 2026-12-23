@@ -14,6 +14,7 @@ export const RELEASES_EN: Release[] = [
     title: 'The app opens faster and keeps your data safer',
     changes: [
       { kind: 'fix', scope: 'Application', text: 'The app opens faster: each page loads when you need it, in your language only.' },
+      { kind: 'fix', scope: 'Application', text: 'Opening a menu or the search responds faster, especially in the Optimizer, RTA and Siege.' },
       { kind: 'fix', scope: 'Application', text: 'When the browser’s storage is full, the app says so instead of silently losing your changes.' },
       { kind: 'fix', scope: 'Application', text: 'After a network drop, a monster’s skills load again without restarting the app.' },
       { kind: 'fix', scope: 'Application', text: 'Fonts ship with the app: same look offline, and no more requests to Google.' },
