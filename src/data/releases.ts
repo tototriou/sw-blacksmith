@@ -70,7 +70,19 @@ export function journal(langue: Langue): Release[] {
 // Si une ligne dépasse ~15 mots, c'est qu'elle raconte l'implémentation.
 export const RELEASES: Release[] = [
   {
-    version: null,
+    version: '2.8.3',
+    date: '2026-12-23',
+    title: 'L’app garde mieux tes données et sollicite moins le réseau',
+    changes: [
+      { kind: 'fix', scope: 'Application', text: 'Quand le stockage du navigateur est plein, l’app le dit au lieu de perdre tes modifications sans prévenir.' },
+      { kind: 'fix', scope: 'Application', text: 'Après une coupure du réseau, les compétences d’un monstre se rechargent sans relancer l’app.' },
+      { kind: 'fix', scope: 'Application', text: 'Les polices sont livrées avec l’app : même aspect sans réseau, et plus aucune demande à Google.' },
+      { kind: 'fix', scope: 'Recommandations', text: 'Une recommandation s’enregistre quand tu poses la frappe, plus à chaque lettre, et celles de Discord prennent jusqu’à deux fois moins de place.' },
+      { kind: 'fix', scope: 'Siège', text: 'Passer des recommandations aux statistiques ou aux paramètres ne relit plus tous les salons Discord à chaque fois.' },
+    ],
+  },
+  {
+    version: '2.8.2',
     date: '2026-12-21',
     title: 'La profondeur « Exhaustif » montre ses résultats en cours de route',
     changes: [
