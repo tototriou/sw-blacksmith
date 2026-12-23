@@ -9,21 +9,18 @@ import type { Browser, Page } from 'playwright';
 let cssConstruit: string | undefined;
 let cssPolices: string | undefined;
 
-// ⚠️ Les polices de l'app, celles qu'`index.html` charge (Google Fonts) et
-// que le `<body>` applique par `font-body` : sans elles, le texte tombe sur
-// la police système de la machine (Segoe UI sous Windows, une autre sous
-// Linux), et une mesure de largeur — le seuil du tableau des résultats —
-// change d'une machine à l'autre. Lues dans `@fontsource` (dépendances de
-// développement), pour rester hors ligne.
+// ⚠️ Les polices de l'app, celles de `src/polices.css`, que le `<body>`
+// applique par `font-body` : sans elles, le texte tombe sur la police système
+// de la machine (Segoe UI sous Windows, une autre sous Linux), et une mesure de
+// largeur — le seuil du tableau des résultats — change d'une machine à l'autre.
+// Les fichiers sont lus dans `node_modules` et inclus dans la feuille.
 const POLICES = [
-  { famille: 'Source Sans 3', paquet: 'source-sans-3', graisses: [400, 500, 600, 700] },
-  { famille: 'JetBrains Mono', paquet: 'jetbrains-mono', graisses: [400, 500, 700] },
+  { famille: 'Source Sans 3', graisses: [400, 500, 600, 700] },
+  { famille: 'JetBrains Mono', graisses: [400, 500, 700] },
 ];
 function declarerPolices(): string {
-  return POLICES.flatMap(({ famille, paquet, graisses }) => graisses.map((g) => {
-    const woff2 = readFileSync(resolve('node_modules', '@fontsource', paquet, 'files', `${paquet}-latin-${g}-normal.woff2`)).toString('base64');
-    return `@font-face{font-family:"${famille}";font-style:normal;font-weight:${g};font-display:block;src:url(data:font/woff2;base64,${woff2}) format("woff2");}`;
-  })).join('\n');
+  return readFileSync('src/polices.css', 'utf8').replace(/url\('([^']+\.woff2)'\)/g, (_, fichier: string) =>
+    `url(data:font/woff2;base64,${readFileSync(resolve('node_modules', fichier)).toString('base64')})`);
 }
 
 // Conteneur Linux (claude.ai/code) : Chromium y est préinstallé pour une autre
@@ -57,8 +54,8 @@ export async function lancerChromium(): Promise<Browser> {
 }
 
 export async function navigateurOptimizer(telephone = false, entreeBanc = 'tests/rendu/optimizer-memoire-banc.tsx'): Promise<{ browser: Browser; page: Page; recharger: () => Promise<void> }> {
-  const feuille = await feuilleApp();
   cssPolices ??= declarerPolices();
+  const feuille = await feuilleApp();
   const modules: { code: string; liens: Record<string, number> }[] = [];
   const ids = new Map<string, number>();
   const workers = new Map<string, number>();

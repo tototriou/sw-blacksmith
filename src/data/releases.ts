@@ -74,6 +74,7 @@ export const RELEASES: Release[] = [
     date: '2026-12-21',
     title: 'La profondeur « Exhaustif » montre ses résultats en cours de route',
     changes: [
+      { kind: 'fix', scope: 'Application', text: 'Les polices sont livrées avec l’app : même aspect sans réseau, et plus aucune demande à Google.' },
       { kind: 'fix', scope: 'Optimizer', text: 'En profondeur « Exhaustif », les résultats d’Extrême s’affichent et restent utilisables pendant la recherche plus large, qui part aussitôt sans paliers intermédiaires.' },
       { kind: 'feat', scope: 'Optimizer', text: 'Nouvelle option « Plafonner l’efficience » : Taux Crit et RES au-delà de 100 %, Précision au-delà de 85 %, lead et auras compris, ne comptent plus.' },
       { kind: 'fix', scope: 'Optimizer', text: 'Les sets Tolérance et Précision apportent 10 % par set, comme en jeu, et non plus 8 %.' },

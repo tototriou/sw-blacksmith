@@ -488,6 +488,7 @@ import { testRenduCompteDirect } from './rendu/compte-direct.test';
 import { testRenduNotifPlugin } from './rendu/notif-plugin.test';
 import { testRenduBureauTextes } from './rendu/bureau-textes.test';
 import { testRenduMobileTextes } from './rendu/mobile-textes.test';
+import { testPolicesHebergees, testPolicesGraisses } from './polices.test';
 import { testThemesBlocs, testThemesContrastes, testThemeClairReglage } from './themes.test';
 import { testRenduBureauCoeursRecherche } from './rendu/recherche-coeurs.test';
 import { testRenduBarreSession } from './rendu/barre-session.test';
@@ -1621,6 +1622,8 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testRenduOptimizerCombatEffectifAffiche', testRenduOptimizerCombatEffectifAffiche],
   ['testRenduTelephoneOptimizerCombatEffectifAffiche', testRenduTelephoneOptimizerCombatEffectifAffiche],
   ['testOptimizerEquipesJetons', testOptimizerEquipesJetons],
+  ['testPolicesHebergees', testPolicesHebergees],
+  ['testPolicesGraisses', testPolicesGraisses],
   ['testThemesBlocs', testThemesBlocs],
   ['testThemesContrastes', testThemesContrastes],
   ['testThemeClairReglage', testThemeClairReglage],
