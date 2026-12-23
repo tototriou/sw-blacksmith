@@ -86,8 +86,9 @@ export const PREREQUIS: Record<string, string[]> = {
 // transpile le banc et tout ce qu'il importe. Les lectures de sa fonction de
 // chargement sont le graphe du banc, construit comme une racine secondaire
 // (identique au relevé à l'exécution : vérification `testSelectionFichiersChargeur`).
+// `avec` : le module que le chargeur exécute avant chaque banc, joint à son graphe.
 export const CHARGEURS = [
-  { fichier: 'tests/rendu/optimizer-navigable-banc.ts', fonction: 'navigateurOptimizer', parametre: 'entreeBanc', chargement: 'ajouter' },
+  { fichier: 'tests/rendu/optimizer-navigable-banc.ts', fonction: 'navigateurOptimizer', parametre: 'entreeBanc', chargement: 'ajouter', avec: 'tests/prechargement.ts' },
 ];
 
 /* --------------------------------------------------------------------------
@@ -881,12 +882,18 @@ export async function inventaire(racine0: string, metafichier?: Metafile, worker
       // les Workers que ces modules démarrent. Leurs `new Worker(new URL(…,
       // import.meta.url))` se résolvent depuis le module lui-même.
       const navigateur = new Set<string>();
-      const ajouter = async (r: string, type: string, via: string, dansNavigateur = false) => {
+      const ajouter = async (r: string, type: string, via: string, dansNavigateur = false, avec?: string) => {
         if (vus.has(r) || !fichiers.has(r)) return;
         vus.add(r);
         const p = graphesRacines.get(r);
         if (!p) { demandes.push({ ft, racine: r, type, via }); return; }
-        const g = await p;
+        let g = await p;
+        if (avec && fichiers.has(avec)) {
+          const a = graphesRacines.get(avec);
+          if (!a) { demandes.push({ ft, racine: avec, type, via }); return; }
+          const joint = await a;
+          g = { fichiers: [...new Set([...g.fichiers, ...joint.fichiers])], erreur: g.erreur ?? joint.erreur };
+        }
         racines.push({ racine: r, type, via, fichiers: g.fichiers, erreur: g.erreur });
         for (const f of g.fichiers) if (fichiers.has(f)) { S.add(f); an.sites(f); if (dansNavigateur) navigateur.add(f); }
       };
@@ -900,7 +907,7 @@ export async function inventaire(racine0: string, metafichier?: Metafile, worker
           const fn = an.fnParNom(ch.fichier, ch.fonction);
           const idx = fn ? fn.params.indexOf(ch.parametre) : -1;
           if (!fn || idx < 0 || !an.fnParNom(ch.fichier, ch.chargement)) { incoherences.push(`chargeur ${ch.fichier} : ${ch.fonction}(…${ch.parametre}) ou ${ch.chargement} introuvable`); continue; }
-          for (const v of an.resoudre([jetonParam(fn.id, idx)], S)) if (!v.includes(INCONNU) && !v.includes(JETON) && v !== SANS_APPELANT) await ajouter(posix.normalize(v), 'chargeur-maison', ch.fichier, true);
+          for (const v of an.resoudre([jetonParam(fn.id, idx)], S)) if (!v.includes(INCONNU) && !v.includes(JETON) && v !== SANS_APPELANT) await ajouter(posix.normalize(v), 'chargeur-maison', ch.fichier, true, ch.avec);
         }
         for (const f of [...S]) for (const s of an.sites(f)) {
           const vueNavigateur = s.genre === 'worker' && navigateur.has(f);
