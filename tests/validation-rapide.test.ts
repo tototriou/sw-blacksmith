@@ -35,6 +35,7 @@ import { egal, ok, titre } from './outils';
 import { configDuProfil, trouverProfil } from '../scripts/lib/diagnosticProfils';
 import { executerHarnais, evaluerCompletude, resoudreConfig } from '../scripts/lib/diagnosticHarness';
 import { construireMoitieTypee } from '../src/lib/rechercheRunes';
+import { trierLesPrereglages } from '../src/lib/constructionTriee';
 import { objetsDesCompartiments } from '../src/lib/demiBuildsTypes';
 
 // Oracle figé : écarts complets avant toute coupure, indépendant de l'état du collecteur.
@@ -45,7 +46,7 @@ function ecartsOracle(this: any, a: number, f: number): number {
   for (let e = 0; e < E; e++) {
     const c = this.conditions[e];
     let actual = (c.stat === voie ? this.ficheTotal[f] : this.total[c.stat]) + this.decalage[a * E + e];
-    if (c.aura) actual = actual + c.auraExterne + 8 * (c.key === 'res' ? this.auraRes : this.auraAcc);
+    if (c.aura) actual = actual + c.auraExterne + 10 * (c.key === 'res' ? this.auraRes : this.auraAcc);
     if (c.kind === 'min' ? actual < c.seuil : actual > c.seuil) {
       this.echecs[n] = e;
       this.actuels[n] = actual;
@@ -358,7 +359,7 @@ function scenes(): Scene[] {
     const aura = rng();
     const requirement: BuildRequirement = {
       sets: demandes[s % demandes.length], minStats, maxStats,
-      ...(aura < 0.4 ? { auraResPre: { res: 16, acc: 8, compter: true } } : aura < 0.6 ? { auraResPre: { res: 16, acc: 8, compter: false } } : {}),
+      ...(aura < 0.4 ? { auraResPre: { res: 20, acc: 10, compter: true } } : aura < 0.6 ? { auraResPre: { res: 20, acc: 10, compter: false } } : {}),
     };
     const artefacts = rng() < 0.5 ? [artefact(1, 100, 1500 + Math.floor(rng() * 1000)), artefact(2, 101, 60 + Math.floor(rng() * 40))] : [];
     const possibles = rng() < 0.6;
@@ -413,7 +414,7 @@ function testCasEcrits(): void {
     const runes = c.sets.map((set, r) => rune(1000 * i + r + 1, r + 1, set));
     const params: SearchParams = {
       base: { ...BASE, ...c.base }, artifacts: [], pool: runes, metric: 'eff', maxMs: Infinity,
-      requirement: { sets: [], minStats: { spd: 1, res: 1 }, maxStats: { cr: 1000, acc: 1000 }, auraResPre: { res: 8, acc: 0, compter: true } },
+      requirement: { sets: [], minStats: { spd: 1, res: 1 }, maxStats: { cr: 1000, acc: 1000 }, auraResPre: { res: 10, acc: 0, compter: true } },
     };
     const prepared = prepareSearch(params);
     if (!prepared) throw new Error(`préparation vide (${c.nom})`);
@@ -513,8 +514,11 @@ async function testProfilsHarnais(): Promise<void> {
     const config = configDuProfil(trouverProfil(nom), { overrides: { maxMs: Infinity, maxCollected: Infinity } });
     const { params } = resoudreConfig(config);
     const p = prepareSearch(params)!;
-    const A = drain(construireMoitieTypee('A', [0, 1, 2], p, p.maxSetsForA));
-    const B = drain(construireMoitieTypee('B', [3, 4, 5], p, p.maxSetsForB));
+    // Les moitiés du harnais, celles de la production : le tri, qui garde ici tous les demi-builds utiles.
+    const tri = trierLesPrereglages(p, params.combosOrderMode);
+    egal(tri.issue, 'tous', `${nom} : précondition, le tri garde tout`);
+    const A = tri.repondre({ half: 'A', rangPrereglage: 0 })!;
+    const B = tri.repondre({ half: 'B', rangPrereglage: 0 })!;
     const objetsA = objetsDesCompartiments(A, p.filtered);
     const objetsB = objetsDesCompartiments(B, p.filtered);
     const total = totalPairCount(p, objetsA, objetsB);
@@ -559,7 +563,7 @@ async function testIntervallesEtAuras(): Promise<void> {
       requirement: {
         sets: [], minStats: { hp: 12000, atk: 500, spd: 130, res: 40, acc: 20 },
         maxStats: { hp: 25000, atk: 2000, spd: 250, res: 70, acc: 60 },
-        auraResPre: { compter, res: 16, acc: 8 },
+        auraResPre: { compter, res: 20, acc: 10 },
       },
       relicContext: resoudreContexteRelique({ mode: 'recherche', principale: 'libre', type: 'libre', seuil: 0 }, undefined, relics),
       artifactBounds: { max: { hp: 3000, atk: 200, def: 200 }, min: { hp: 0, atk: 0, def: 0 }, possibles: [{ hp: 3000 }, { hp: 1500, atk: 100 }, { atk: 200 }, { def: 200 }] },
@@ -628,7 +632,7 @@ async function testBoutEnBout(): Promise<void> {
       sets: [[], ['violent'], ['swift'], ['energy']][s % 4],
       minStats: { spd: 120 + Math.floor(rng() * 50), ...(rng() < 0.5 ? { hp: 9000 + Math.floor(rng() * 4000) } : {}), ...(rng() < 0.5 ? { res: 30 + Math.floor(rng() * 40) } : {}) },
       maxStats: rng() < 0.5 ? { def: 700 + Math.floor(rng() * 500) } : {},
-      ...(rng() < 0.6 ? { auraResPre: { res: 16, acc: 8, compter: true } } : {}),
+      ...(rng() < 0.6 ? { auraResPre: { res: 20, acc: 10, compter: true } } : {}),
     };
     const params: SearchParams = {
       base: BASE, artifacts: [], pool, requirement, metric: 'eff', maxMs: Infinity, maxCollected: Infinity, slotFilterCap: 80,

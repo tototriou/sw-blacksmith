@@ -348,7 +348,8 @@ export function suivre(e: Espace, objectif: Objective, noter: (c: BuildCandidate
 const PLAFONDS = [1, 7, 60];
 
 export function testSequentiel(espaces: EspaceNote[], objective: Objective): void {
-  let cas = 0, divergences = 0, comptesFaux = 0, avecSauts = 0, lignesSousSeuil = 0, pairesSousProduit = 0, pairesSousTable = 0, buildsSousNote = 0;
+  let cas = 0, divergences = 0, comptesFaux = 0, avecSauts = 0, lignesSousSeuil = 0, pairesSousProduit = 0, pairesSousTable = 0, pairesSousRetenue = 0, buildsSousNote = 0;
+  const plafonnee = espaces.every((e) => e.params.plafondEfficience != null);
   const premieres: string[] = [];
   espaces.forEach((e, rang) => {
     const noter = noterPour(e);
@@ -365,6 +366,7 @@ export function testSequentiel(espaces: EspaceNote[], objective: Objective): voi
       lignesSousSeuil += r.compteurs.lignesSousSeuil;
       pairesSousProduit += r.compteurs.pairesSousProduit;
       pairesSousTable += r.compteurs.pairesSousTable;
+      pairesSousRetenue += r.compteurs.pairesSousRetenue;
       buildsSousNote += r.compteurs.buildsSousNote;
     };
     for (const forcer of [undefined, 'dichotomie', 'lineaire'] as const) juger(`au fil, chemin ${forcer ?? 'automatique'}`, suivre(e, objective, noter, k, forcer));
@@ -379,8 +381,10 @@ export function testSequentiel(espaces: EspaceNote[], objective: Objective): voi
     `${objective} : ${pairesSousProduit} paires que la somme laissait passer écartées par le produit`);
   // Seule une borne par table relit chaque survivant dans la table.
   ok(objective === 'degats_reels' ? pairesSousTable > 0 : pairesSousTable === 0, `${objective} : ${pairesSousTable} paires que la clé laissait passer écartées par la table`);
-  // PV effectifs et Dégâts réels notent chaque build valide avant de le collecter ; Efficience et Vitesse se lisent dans une colonne du bloc.
-  ok(NOTES_A_L_APPARIEMENT.includes(objective) ? buildsSousNote > 0 : buildsSousNote === 0,
+  // Seule « Plafonner l'efficience » retire à la mesure brute la retenue que la paire subit au moins.
+  ok(plafonnee ? pairesSousRetenue > 0 : pairesSousRetenue === 0, `${objective} : ${pairesSousRetenue} paires que la mesure brute laissait passer écartées par la retenue`);
+  // PV effectifs et Dégâts réels notent chaque build valide avant de le collecter, l'Efficience plafonnée lit sa mesure ; Efficience et Vitesse se lisent dans une colonne du bloc.
+  ok(plafonnee || NOTES_A_L_APPARIEMENT.includes(objective) ? buildsSousNote > 0 : buildsSousNote === 0,
     `${objective} : ${buildsSousNote} builds valides laissés hors de la collecte par leur note`);
 }
 
@@ -407,7 +411,8 @@ function lancerSimule(rng: () => number, sansSeuil = false): LancerTravailleur {
 }
 
 export async function testMorceaux(espaces: EspaceNote[], objective: Objective): Promise<void> {
-  let cas = 0, divergences = 0, comptesFaux = 0, avecSauts = 0, pairesSousProduit = 0, pairesSousTable = 0, buildsSousNote = 0;
+  let cas = 0, divergences = 0, comptesFaux = 0, avecSauts = 0, pairesSousProduit = 0, pairesSousTable = 0, pairesSousRetenue = 0, buildsSousNote = 0;
+  const plafonnee = espaces.every((e) => e.params.plafondEfficience != null);
   const premieres: string[] = [];
   const rng = mulberry32(73);
   let temoin = false;
@@ -440,6 +445,7 @@ export async function testMorceaux(espaces: EspaceNote[], objective: Objective):
     if (r.candidates.length < ref.textes.length) avecSauts++;
     pairesSousProduit += r.compteurs.pairesSousProduit;
     pairesSousTable += r.compteurs.pairesSousTable;
+    pairesSousRetenue += r.compteurs.pairesSousRetenue;
     buildsSousNote += r.compteurs.buildsSousNote;
     if (!temoin) {
       // Hors d'une recherche au-delà du plafond, ou vers un Worker qui ne sait pas le recevoir, le seuil ne saute rien.
@@ -456,7 +462,8 @@ export async function testMorceaux(espaces: EspaceNote[], objective: Objective):
   ok(objective === 'ehp' ? pairesSousProduit > 0 : pairesSousProduit === 0,
     `${objective} : en morceaux, ${pairesSousProduit} paires que la somme laissait passer écartées par le produit`);
   ok(objective === 'degats_reels' ? pairesSousTable > 0 : pairesSousTable === 0, `${objective} : en morceaux, ${pairesSousTable} paires que la clé laissait passer écartées par la table`);
-  ok(NOTES_A_L_APPARIEMENT.includes(objective) ? buildsSousNote > 0 : buildsSousNote === 0,
+  ok(plafonnee ? pairesSousRetenue > 0 : pairesSousRetenue === 0, `${objective} : en morceaux, ${pairesSousRetenue} paires que la mesure brute laissait passer écartées par la retenue`);
+  ok(plafonnee || NOTES_A_L_APPARIEMENT.includes(objective) ? buildsSousNote > 0 : buildsSousNote === 0,
     `${objective} : en morceaux, ${buildsSousNote} builds valides laissés hors de la collecte par leur note`);
 }
 
@@ -608,6 +615,9 @@ const CAS_PV: CasPv[] = [
   { nom: 'deux sets demandés, aucun emplacement libre', setup: AURAS, sets: ['violent', 'energy'], setsDuPool: ['violent', 'energy', 'guard', 'enhance', 'intangible'], parEmplacement: 8 },
   // Un set de deux pièces demandé : il s'active d'une à trois fois, un autre deux fois au plus.
   { nom: 'set de PV demandé, quatre emplacements libres', sets: ['energy'], setsDuPool: ['energy', 'guard', 'determination', 'intangible'], parEmplacement: 6 },
+  // Le lead et les compétences d'invocateur entrent dans la note même, sans relique.
+  { nom: 'lead de PV, contenu de guilde', setup: { ...LEAD, summonerSkills: 'guilde' } },
+  { nom: 'lead de DEF, contenu normal', setup: { ...AURAS, leaderSkill: { stat: 'Defense', pct: 44 } } },
 ];
 
 /**
@@ -644,8 +654,8 @@ const runeJuste = (id: number, slot: number, main: [number, number], subs: [numb
 
 /**
  * Un cas où chaque `ceil` de la note arrondit de presque un point : 77 % de
- * 5 013 PV font 3 860,01 et une aura 401,04 ; 77 % de 1 013 DEF font 780,01 et
- * une aura 81,04. Les runes d'identifiant impair portent ensemble 77 % de PV
+ * 5 013 PV font 3 860,01 et 108 % (invocateur et onze auras) 5 414,04 ; 77 % de
+ * 1 013 DEF font 780,01 et 108 % 1 094,04. Les runes d'identifiant impair portent ensemble 77 % de PV
  * et 77 % de DEF, sans bonus de set : la borne de leur build ne dépasse sa
  * note que des restes de ces quatre arrondis, et un point retiré à l'un des
  * majorants la fait passer dessous.
@@ -653,7 +663,7 @@ const runeJuste = (id: number, slot: number, main: [number, number], subs: [numb
 const CAS_JUSTE: CasPv = {
   nom: 'arrondis au plus juste',
   base: { ...BASE_PV, hp: 5013, def: 1013 },
-  setup: { ...DEFAULT_DAMAGE_SETUP, setsAuraExternes: [{ set: 'enhance', nombre: 1 }, { set: 'determination', nombre: 1 }] },
+  setup: { ...DEFAULT_DAMAGE_SETUP, setsAuraExternes: [{ set: 'enhance', nombre: 11 }, { set: 'determination', nombre: 11 }] },
   pool: [
     runeJuste(1, 1, [3, 160], [[2, 7], [6, 7]]), runeJuste(2, 1, [3, 160], [[2, 9], [6, 4]]),
     runeJuste(3, 2, [2, 63], [[5, 30]]), runeJuste(4, 2, [2, 63], [[1, 250]]),
@@ -809,6 +819,7 @@ function testRefusPv(): void {
 
   const refuse = (nom: string, c: CasPv) => ok(sansBorne(espacePv(c, 9100)), `${nom} : aucune borne`);
   refuse('aura externe négative', { nom: 'aura négative', setup: { ...DEFAULT_DAMAGE_SETUP, setsAuraExternes: [{ set: 'enhance', nombre: -1 }] } });
+  refuse('lead négatif qui dépasse les compétences d’invocateur', { nom: 'lead de DEF négatif', setup: { ...DEFAULT_DAMAGE_SETUP, leaderSkill: { stat: 'Defense', pct: -40 } } });
   refuse('effet unique à pourcentage négatif', { nom: 'pourcentage négatif', relic: relique(12, 5000, -4) });
   refuse('effet unique à pourcentage négatif, première tranche au-dessus des bases', { nom: 'pourcentage négatif, tranche haute', relic: relique(12, 20000, -4) });
   refuse('lead négatif qui rend négatif l’apport de l’effet unique', { nom: 'lead négatif', relic: relique(6, 4000, 3), setup: { ...DEFAULT_DAMAGE_SETUP, leaderSkill: { stat: 'HP', pct: -200 } } });

@@ -32,7 +32,9 @@ mémorisé** : ce qui en est tiré est conservé ou non selon le réglage unique
 **« Remplacer les données présentes ? »** — « Cet import va remplacer ta prépa
 RTA, tes équipes de siège et ta box par le contenu du fichier. Tes
 recommandations enregistrées ne sont pas touchées. » Un import **remplace**
-toujours la prépa RTA, les équipes de siège et la box.
+toujours la prépa RTA, les équipes de siège et la box. Seuls restent les sorts
+et les cibles de speed tuning d'une équipe qui a gardé ses monstres
+([feat-speed-tick.md](../../siege/feat-speed-tick.md)).
 
 Un import complet prend une vingtaine de millisecondes (un seul parse) : **pas
 d'écran d'attente**, il ne ferait que clignoter.
@@ -114,7 +116,8 @@ latérale, qui devient alors un menu.
   - **Siège et arène classique** : les runes des decks reconnus à leurs monstres ; un deck que le jeu
     a changé prend la place de l'équipe du même rang, avec son identité (les listes de l'Optimizer la
     désignent) ; un deck nouveau s'ajoute ; un deck retiré en jeu part. Restent : le lead, les ticks,
-    une vitesse saisie, l'ordre des monstres déplacés, une équipe composée, changée ou reçue. Une
+    une vitesse saisie, l'ordre des monstres déplacés, les sorts et les cibles de speed tuning, une
+    équipe composée, changée ou reçue. Une
     équipe supprimée ne revient pas. Une vitesse qui change redonne son alerte de tick.
   - ⚠️ **`importes`** (état RTA, état d'équipes) : ce que le dernier import a apporté. Il distingue un
     deck nouveau en jeu d'un deck que l'utilisateur a supprimé. Absent (état d'avant ce champ) : ce

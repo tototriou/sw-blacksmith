@@ -36,6 +36,22 @@ export const ACTIVITE_LEADS_OPTIMIZER = {
     Guild: 'inactif',
     Dungeon: 'actif',
   },
+  // La RTA applique les leads d'arène, le raid des mondes ceux de donjon
+  // (`CONTENU_LEADS_JEU`) : seule la taille de leur tick diffère.
+  rta: {
+    General: 'actif',
+    Element: 'element',
+    Arena: 'actif',
+    Guild: 'inactif',
+    Dungeon: 'inactif',
+  },
+  raid: {
+    General: 'actif',
+    Element: 'element',
+    Arena: 'inactif',
+    Guild: 'inactif',
+    Dungeon: 'actif',
+  },
   // ToA et temple du chaos : aucun lead de zone, seulement les leads globaux
   // et élémentaires (relevé de l'utilisateur, 2026-11-22).
   autre: {
@@ -68,7 +84,7 @@ export const CONTENU_LEADS_JEU = {
   subjugation: 'guilde',
   cairos: 'donjon',
   'faille-mondes': 'donjon',
-  'raid-mondes': 'donjon',
+  'raid-mondes': 'raid',
   'passage-dimensions': 'donjon', 'raid-dimensionnel-1': 'donjon', 'raid-dimensionnel-2': 'donjon', 'raid-dimensionnel-3': 'donjon',
   'tribunal-ascension': 'autre', 'tour-eau': 'autre', 'tour-feu': 'autre', 'tour-vent': 'autre', 'tour-lumiere': 'autre',
   'tour-tenebres': 'autre', 'tour-celeste': 'autre',
@@ -113,7 +129,8 @@ export function leadEffectifMembreOptimizer(
   if (!activite) return aucun('porteeInconnue');
   if (activite === 'inactif') return aucun('porteeInactive');
   if (activite === 'element' && (!lead.element || lead.element !== element)) return aucun('autreElement');
-  // damage.ts : RES et Précision n’entrent pas dans les stats de lead calculées.
+  // damage.ts : une stat hors `LEADER_SKILL_STATS` reste sans effet ; RES et
+  // Précision y sont, pour « Plafonner l’efficience » seule.
   if (!LEADER_SKILL_STATS.includes(lead.stat as LeaderSkillStat)) return aucun('statSansEffet');
   if (!Number.isFinite(lead.amount) || lead.amount < 0) return aucun('montantInvalide');
   return { type: 'equipe', lead: { stat: lead.stat as LeaderSkillStat, pct: lead.amount } };

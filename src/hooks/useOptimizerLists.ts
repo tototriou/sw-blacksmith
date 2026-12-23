@@ -9,6 +9,7 @@ import {
 import { lireTravail, saveLocal, usePersistence } from './usePersistence';
 import type { CriteresOptimizer } from '../lib/criteresOptimizer';
 import { synchroniserLeadsMembresOptimizer } from '../lib/equipesOptimizer';
+import { lireReglageTour, normaliserRangs } from '../lib/ordreEtTick';
 import { nomNouvelleListeOptimizer } from '../lib/optimizerListNames';
 import { useTraduction } from './useLangue';
 import type { Dictionnaire } from '../i18n/fr';
@@ -82,10 +83,11 @@ export function loadOptimizerLists(): StoredState {
     if (Array.isArray(parsed.members)) {
       for (const item of parsed.members) {
         if (!item || typeof item !== 'object') continue;
-        const { listId, selector } = item as { listId?: unknown; selector?: unknown };
+        const { listId, selector, tour } = item as { listId?: unknown; selector?: unknown; tour?: unknown };
         if (typeof listId !== 'string' || !listIds.has(listId)) continue;
         if (!isSelector(selector)) continue;
-        members.push({ listId, selector });
+        const regle = lireReglageTour(tour);
+        members.push({ listId, selector, ...(regle ? { tour: regle } : {}) });
       }
     }
     const validated: ValidatedBuild[] = [];
@@ -174,6 +176,8 @@ export interface UseOptimizerLists {
   /** Au changement de mesure : les bornes d'Efficience des mémoires écrites sans mesure prennent `mesure`, celle qui s'achève. */
   fixerMesureDesBornes: (mesure: OptimMetric) => void;
   setTeams: (teams: EquipeOptimizer[]) => void;
+  /** Règle les rangs et les ticks des membres (`poserRang`, `numeroterEquipe`, `poserTick` de ordreEtTick.ts). */
+  reglerTours: (regler: (members: OptimizerListMember[]) => OptimizerListMember[]) => void;
   /** Écrit le lead effectif des membres d’équipe de la liste active dans leur mémoire. */
   synchroniserLeadsEquipes: (data: ExclusionSourceData) => void;
   /** Applique en une mise à jour le résultat de la revérification commune. */
@@ -208,7 +212,13 @@ export function useOptimizerLists(): UseOptimizerLists {
     const appliquer = (avant: State) => {
       const connu = resultats.get(avant);
       if (connu) return connu;
-      const apres = transformer(avant);
+      let apres = transformer(avant);
+      // Une équipe modifiée, dissoute ou un membre retiré laisse des rangs sans
+      // objet : ils se resserrent dans la même écriture, quel que soit le geste.
+      if (apres.members !== avant.members || apres.memberStorage.teams !== avant.memberStorage.teams) {
+        const members = normaliserRangs(apres.members, apres.memberStorage.teams);
+        if (members !== apres.members) apres = { ...apres, members };
+      }
       resultats.set(avant, apres);
       return apres;
     };
@@ -284,6 +294,10 @@ export function useOptimizerLists(): UseOptimizerLists {
     const validesAvant = new Set(avant.validated.map(v => `${v.listId}|${exclusionSelectorKey(v.selector)}`));
     const equipesAvant = new Set(avant.teams.map(e => e.id));
     const membres = apres.members.filter(m => m.listId === listId && !membresAvant.has(cleMembre(m)));
+    // Les réglages d'ordre et de tick que l'équipe importée donne à un membre déjà présent.
+    const toursAvant = new Map(avant.members.map(m => [cleMembre(m), m.tour]));
+    const tours = new Map(apres.members.filter(m => membresAvant.has(cleMembre(m)) && m.tour && m.tour !== toursAvant.get(cleMembre(m)))
+      .map(m => [cleMembre(m), { avant: toursAvant.get(cleMembre(m)), apres: m.tour! }]));
     const valides = apres.validated.filter(v => v.listId === listId && !validesAvant.has(`${v.listId}|${exclusionSelectorKey(v.selector)}`));
     const identites = [...apres.identities].filter(([cle, m]) => m.listId === listId && !avant.identities.has(cle));
     const memoires = [...apres.memories].filter(([cle, m]) => m.listId === listId && !avant.memories.has(cle));
@@ -292,7 +306,8 @@ export function useOptimizerLists(): UseOptimizerLists {
       if (!s.lists.some(l => l.id === listId)) return s;
       const presents = new Set(s.members.map(cleMembre));
       return { ...s, activeListId: listId,
-        members: [...s.members, ...membres.filter(m => !presents.has(cleMembre(m)))],
+        members: [...s.members.map(m => { const regle = tours.get(cleMembre(m)); return regle && m.tour === regle.avant ? { ...m, tour: regle.apres } : m; }),
+          ...membres.filter(m => !presents.has(cleMembre(m)))],
         validated: [...s.validated, ...valides],
         memberStorage: { ...s.memberStorage, raw: null,
           identities: new Map([...s.memberStorage.identities, ...identites]),
@@ -484,6 +499,10 @@ export function useOptimizerLists(): UseOptimizerLists {
     });
   }, [setState]);
 
+  const reglerTours = useCallback((regler: (members: OptimizerListMember[]) => OptimizerListMember[]) => {
+    setState((s) => ({ ...s, members: regler(s.members) }));
+  }, [setState]);
+
   const setTeams = useCallback((teams: EquipeOptimizer[]) => {
     setState((s) => {
       const r = validerEquipesOptimizer(teams, textesVivants.current);
@@ -541,6 +560,7 @@ export function useOptimizerLists(): UseOptimizerLists {
     memories: state.memberStorage.memories,
     identities: state.memberStorage.identities,
     teams: state.memberStorage.teams,
+    reglerTours,
     listContents: state.memberStorage.listContents,
     rapportStockage: state.memberStorage.rapport,
     rejets: state.memberStorage.rejets,

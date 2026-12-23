@@ -193,6 +193,19 @@ Le noyau garde sa clé unique par demi-build en deux temps :
 Un facteur négatif ou non fini refuse les colonnes, comme une part non
 finie.
 
+### Une retenue sur les survivants
+
+Sous « Plafonner l'efficience », la clé reste la mesure brute, et chaque
+survivant de la ligne perd ce que le plafond lui retire au moins
+(`survivantsSousRetenue`, `NotesDeSaut.retenue`), avec les parts de B
+arrondies vers le bas en simple précision ; ceux qui restent gardent leur
+ordre. `pairesSousRetenue` compte les paires que la mesure brute laissait
+passer et que la retenue écarte. D'où vient ce minorant :
+[elagages.md § Plafonner l'efficience](elagages.md#plafonner-lefficience).
+Un build validé dont la mesure ne dépasse pas `seuilDeProduit(seuil)` n'est
+pas collecté (`Collecteur.viserObjectif`, `buildsSousNote`) ; il n'écrit
+aucune colonne `note`, sa mesure étant celle de la colonne `efficience`.
+
 ### Une borne par table
 
 La note « Dégâts réels » n'a pas de forme fermée : c'est le calcul de dégâts

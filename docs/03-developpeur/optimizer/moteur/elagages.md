@@ -117,7 +117,7 @@ en garder le résultat passe par un canal différent, coopératif :
     encore ajouter** (`guaranteedMin`) : le bonus d'un set non demandé, ou
     d'une activation de plus d'un set demandé
     (`additionalSetActivationHeadroom`), et, interrupteur RES/PRE activé,
-    8 points par activation Tolerance ou Accuracy **propre** possible
+    10 points par activation Tolerance ou Accuracy **propre** possible
     (`auraResPreHeadroom`, `pointsAuraResPrePropres`) — une Intangible
     pouvant, dans les deux cas, en compléter la dernière pièce. Le compte
     porte sur tout le pool, plafonné aux emplacements libres : une borne
@@ -248,8 +248,12 @@ en garder le résultat passe par un canal différent, coopératif :
     soit `round(BUCKET_CAP × slotFilterCap / 40)` avec `BUCKET_CAP` = 3000 :
     il suit la largeur du pré-filtrage, qui multiplie les combinaisons en
     concurrence. `SearchParams.bucketCap` le remplace pour la mesure, et
-    depuis l'écran au seul palier « toutes les runes » de la profondeur
-    « Exhaustif », où il est infini.
+    depuis l'écran à la seule profondeur « Exhaustif » : infini quand elle ne
+    garde que les demi-builds utiles, sinon agrandi à sa seconde étape selon la
+    mémoire de la machine.
+  - À l'écran et au CLI, ces places ne se disputent qu'entre demi-builds
+    **utiles**, et ne limitent rien quand ils sont peu nombreux
+    ([§ Le tri avant la rétention](#le-tri-avant-la-rétention)).
   - Les tas sont binaires (`heapPush`) : une insertion ou une éviction
     coûte O(log cap), et une combinaison moins bonne que la pire déjà gardée
     s'écarte en un test. Les tranches sont fusionnées sans doublon et triées
@@ -299,9 +303,161 @@ en garder le résultat passe par un canal différent, coopératif :
   d'un compartiment plein sont plus petites que lui. Vérifié contre une référence
   exhaustive à rétention étroite (`tests/recherche-sans-heuristique.test.ts`).
   Les runes sûres de chaque emplacement (`PreparedSearch.poolsSurs`) voyagent
-  avec l'indicateur (`SearchResult.poolsSurs`) : « Exhaustif » en déduit si
-  un palier à rétention sans limite (`bucketCap` infini, sans préréglage
-  emboîté, `prepareSearch`) tient en mémoire.
+  avec l'indicateur (`SearchResult.poolsSurs`), et avec le nombre de
+  demi-builds sûrs de chaque compartiment (`SearchResult.demiBuildsSurs`,
+  `compterLesDemiBuilds`) : le compte qu'une construction sans limite
+  garderait, obtenu sans construire, en combinant les runes de même set et en
+  appliquant les coupes de sets de la construction (pièces demandées, crédit
+  de joker, broken sets interdits). Il ne dépend pas du pré-filtrage de la
+  recherche qui le fait. « Exhaustif » en déduit la taille des compartiments
+  de sa seconde étape, quand ses demi-builds utiles
+  ([§ Demi-builds utiles](#demi-builds-utiles)) ne tiennent pas en mémoire
+  ([feat-profondeur-exhaustive.md § Taille des compartiments](../../../02-app/optimizer/feat-profondeur-exhaustive.md#taille-des-compartiments)).
+  À rétention sans limite, aucun préréglage emboîté n'est construit
+  (`prepareSearch`). Vérifié contre la construction, compartiment par
+  compartiment (`testDemiBuildsSurs`).
+
+### Demi-builds utiles
+
+Un demi-build est **utile** si au moins un demi-build de l'autre moitié le
+complète jusqu'à tous les minimums à la fois, avec des sets qui s'accordent.
+Les autres n'entrent dans aucune paire que `quickOk` accepte, donc dans aucun
+build ni aucun quasi-succès. Les écarter est un élagage SÛR, qui ne dépend ni du
+pré-filtrage ni de la rétention. `demiBuildsUtiles`
+(`src/lib/demiBuildsUtiles.ts`) les trouve sans construire ni les moitiés ni
+les paires. La profondeur « Exhaustif » les garde tous
+([feat-profondeur-exhaustive.md](../../../02-app/optimizer/feat-profondeur-exhaustive.md)) ;
+Bas à Extrême trient les leurs avant leur rétention
+([§ Le tri avant la rétention](#le-tri-avant-la-rétention)).
+
+**Le test.** Par stat contrainte, un demi-build se réduit à l'entier `W` du
+noyau d'appariement (`b × % + 100 × fixe` pour PV, ATQ et DEF, la valeur fixe
+sinon). Une paire passe un minimum si et seulement si `W_A + W_B ≥ S`, avec le
+seuil `S` du noyau (`constantesNoyau`), artéfacts, relique, auras et bonus de
+set garantis compris. Hors de ce contrat entier, le tri se refuse (`null`).
+
+**L'enveloppe d'une moitié** retient ce qu'elle peut apporter à plusieurs stats
+**à la fois**, là où `maxPct` et `maxFlat` jugent chaque stat à part. Pour
+trois minimums, une table dit, à deux d'entre eux au moins atteints, le plus
+grand `W` du troisième. Un demi-build à qui l'enveloppe de l'autre moitié ne
+peut pas donner ce qui lui manque est inutile. Chaque compartiment a la sienne,
+et n'est jugé que sur celles des compartiments dont les sets s'accordent avec
+lui (`satisfiesSets`).
+
+**Trois passages** sur les triplets de runes, groupés par set :
+
+1. la plus petite moitié, jugée sur les bornes seules de l'autre ; elle donne
+   son enveloppe ;
+2. l'autre, jugée sur cette enveloppe ; elle donne la sienne ;
+3. la plus petite, de nouveau, jugée sur celle-ci.
+
+Chaque passage coupe aussi une rune, ou deux, que même les meilleures runes des
+emplacements restants ne sauvent pas. Les moitiés que les sets condamnent
+(`demiBuildMort`, `moitieSansBrokenMorte`) ne sont jamais parcourues, comme à la
+construction.
+
+**Une limite de nombre** borne ce qu'il garde en mémoire. Au-delà, il rend
+seulement le compte, dont « Exhaustif » a besoin pour choisir ses étapes ; avec
+`sansCompter`, il s'arrête dès la limite passée et ne rend pas de compte.
+
+**Il garde, dans le doute.** Les axes des tables ont au plus 160 paliers,
+arrondis du côté qui garde ; au-delà de trois minimums, chaque trio se juge à
+part ; un maximum ne se juge que stat par stat ; au-delà de 40 000 couples de
+compartiments, l'accord des sets ne se juge plus. Un demi-build inutile gardé
+ne coûte que du temps : l'appariement et la validation exacte restent seuls
+juges.
+
+**Les compartiments** (`moitiesUtiles`, `compartimentsDesCodes`) se construisent
+sur cette liste, sans tas ni union : mêmes colonnes, même potentiel et même
+ordre qu'une construction sans limite. Leurs bornes ne couvrent plus que les
+demi-builds utiles, et l'appariement écarte d'autant plus de paires.
+
+Mesuré sur un export réel (Lushen, Rage, Dégâts réels, toutes les runes, un
+cœur) :
+
+| | Sans le tri | Demi-builds utiles |
+| --- | --- | --- |
+| demi-builds | 18 945 315 | 584 552 |
+| paires à parcourir | 2,2 × 10¹¹ | 1,6 × 10⁹ |
+| temps du tri | | 0,3 s |
+
+Sur les sept cas de la batterie (`scripts/lib/perfShared.ts`), dont les
+minimums sont ceux du build porté : 1 à 119 demi-builds utiles, 0,03 s au plus.
+Des minimums 10 % plus bas en laissent jusqu'à 7,4 millions, en 2,7 s.
+
+Vérifié contre toutes les paires jugées une à une, avec les paliers de
+production puis avec trois paliers, et contre une recherche sans limite
+(`tests/demi-builds-utiles.test.ts`).
+
+### Le tri avant la rétention
+
+La rétention garde les mieux notés de chaque tranche sans savoir s'ils servent.
+Mesuré sur un export réel (Lushen, Rage, ATQ 3 400, Taux Crit 100,
+Dgts Crit 220), en Moyen : les trois quarts des demi-builds retenus n'entraient
+dans aucun build, et occupaient les places d'autres qui en font.
+`trierLesPrereglages` (`src/lib/constructionTriee.ts`) trie donc d'abord les
+demi-builds utiles de chaque préréglage, sur SES runes, celles de son
+pré-filtrage. Leur nombre décide de la suite :
+
+| Demi-builds utiles du préréglage | Ce qu'il garde |
+| --- | --- |
+| au plus 50 fois ses places (`PLACES_EN_TOUT`) : 150 000 en Bas, 300 000 en Moyen, 562 500 en Haut, 1 125 000 en Extrême | tous |
+| au-delà, jusqu'à 3 millions (`UTILES_MAX`) | dans chaque tranche, les `bucketCap` meilleurs des utiles, et tous ceux qui égalent le dernier gardé |
+| plus de 3 millions, ou pas la place de trier | sa construction, sans tri |
+
+Le nombre se compte, il ne s'estime pas : aucune règle ne devine si des minimums
+sont « bas ». « Interdire les broken sets » divise les places de chaque
+compartiment, pas ce total (`placesEnTout`).
+
+- **Rien d'utile n'est perdu.** Tout demi-build utile que la construction
+  gardait est gardé. Dans une tranche, écarter les inutiles ne peut que faire
+  monter le rang des autres. ⚠️ D'où les égalités : les notes par stat sont
+  entières, et un tas seul les départage par l'ordre d'arrivée ; la même
+  tranche, sans ses inutiles, en garderait d'autres. Garder tous ceux qui
+  égalent le dernier coûte environ 5 % de demi-builds en plus.
+- **Ce qui peut changer** : au-delà du plafond de builds, un build moins bien
+  classé cède sa place à un meilleur que la recherche ne trouvait pas.
+- **Les préréglages emboîtés** se trient de la même façon, à leur requête. Quand
+  la recherche garde tous ses utiles, ils n'ont rien à ajouter : leurs runes
+  sont les siennes. Sinon, l'union
+  ([§ Préréglages emboîtés](#préréglages-emboîtés)) ne reçoit d'eux que les
+  compartiments que la recherche a gardés. Ceux qui passent les 3 millions se
+  construisent. L'inclusion Bas ⊆ Moyen ⊆ Haut ⊆ Extrême vaut entre demi-builds
+  utiles, donc en builds valides.
+- **Le tri se fait sur le fil de la recherche**, avant tout Worker : il lit les
+  deux moitiés l'une contre l'autre. Il remplace la construction, il ne s'y
+  ajoute que s'il renonce
+  ([pipeline.md § Construction des moitiés](pipeline.md#construction-des-moitiés)).
+- **`sansHeuristique`** se lit comme avant, sur les compartiments rendus : un
+  compartiment trié plus grand que `bucketCap` compte comme plein, jamais un
+  faux « oui ».
+- ⚠️ **La référence ne trie pas** : `searchBuilds`, `searchBuildsSteps` et
+  `construireMoitieTypee`, que seuls les tests et les outils appellent, gardent
+  la rétention seule. L'écran, le CLI, la batterie et le harnais trient.
+
+Mesuré sur le même export (Dégâts réels, CLI, quatre cœurs), sans puis avec le
+tri :
+
+| Recherche | Bas | Moyen | Haut | Extrême |
+| --- | --- | --- | --- | --- |
+| minimums de la recette, builds | 184 694 → 239 464 | 274 170 → 452 992 | 343 586 → 522 034 | 400 558 → 545 810 |
+| durée | 2,1 → 2,1 s | 3,3 → 3,9 s | 4,7 → 4,9 s | 7,1 → 6,0 s |
+| minimums plus serrés, builds | 6 737 → 16 283 | 10 995 → 20 474 | 14 076 → 21 989 | 16 751 → 24 323 |
+| durée | 1,4 → 0,9 s | 2,4 → 1,0 s | 3,9 → 1,2 s | 6,7 → 1,4 s |
+
+Avec des minimums 3 % plus bas, un million de builds gardés : la dernière note
+gardée monte (Extrême, 603,3 → 604,1) pour 0 à 1,5 s de plus sur 5 à 14. À
+− 10 % en Extrême, le tri renonce : 0,7 s perdue sur 11. Le meilleur build était
+le même avec et sans le tri dans toutes ces recherches.
+
+Les deux constantes viennent de là. À 50 fois les places, l'appariement parcourt
+encore moins de paires que la rétention seule ; à 100, davantage, et la recherche
+dure plus longtemps. À deux millions d'utiles, trier ne change plus que la fin du
+classement : au-delà de trois, il ne rend plus son coût.
+
+Vérifié par `tests/construction-triee.test.ts` : les builds de la référence, plus
+d'autres, tous valides ; les trois lignes du tableau, chacune à sa limite ; aucun
+demi-build utile perdu, égalités comprises ; le branchement au Worker.
 
 ### Préréglages emboîtés
 
@@ -325,9 +481,12 @@ en garder le résultat passe par un canal différent, coopératif :
   joker et les bornes de sets de l'autre moitié tirées de son pool. Aucun
   `bucketCap` n'est agrandi.
 - **La profondeur « Exhaustif »** (application de bureau, CLI) n'est pas un
-  préréglage du moteur : elle enchaîne des recherches entières à des
-  pré-filtrages croissants, à partir d'Extrême, et s'appuie sur cet
-  emboîtement pour garder le dernier palier complet ([feat-profondeur-exhaustive.md](../../../02-app/optimizer/feat-profondeur-exhaustive.md)).
+  préréglage du moteur : elle cherche avec toutes les runes et les seuls
+  demi-builds utiles, sans rétention ni emboîtement, ou enchaîne deux recherches
+  entières, Extrême puis toutes les runes, dans un seul classement.
+  Même à compartiments limités, la seconde contient les builds de la première,
+  grâce à cet emboîtement : le
+  résultat est celui de la seconde seule ([feat-profondeur-exhaustive.md](../../../02-app/optimizer/feat-profondeur-exhaustive.md)).
 - **Les préréglages plus étroits** sont ceux de `SLOT_FILTER_PRESETS` dont le
   `slotFilterCap` est strictement inférieur à celui de la recherche : aucun
   pour Bas (ou un `slotFilterCap` omis, 40), Bas pour Moyen, Moyen et Bas
@@ -353,8 +512,9 @@ en garder le résultat passe par un canal différent, coopératif :
     leur ordre suivis des ajouts : les premiers gardent leur ordre relatif,
     les ajouts prennent leur place selon `combosOrderMode`, et un
     compartiment sans ajout est rendu tel quel.
-- **Un Worker par préréglage** (`construireMoitiesEmboiteesTypees`,
-  `src/lib/constructionEmboitee.ts`) : à l'écran, chaque moitié construit
+- **Un Worker par préréglage à construire** (`construireMoitiesEmboiteesTypees`,
+  `src/lib/constructionEmboitee.ts` ; le tri en épargne d'ordinaire tous ou
+  presque) : à l'écran, chaque moitié construit
   ses 1 + n préréglages en même temps, chacun dans son Worker, et l'union se
   fait ensuite, dans l'ordre des préréglages ; le résultat est exactement
   celui de `construireMoitieTypee` d'un bloc, qui les construit l'un après
@@ -483,6 +643,75 @@ le pic de mémoire du CLI monte quand il baisse (0,9 Go à 100, 1,6 Go à 25,
 2,3 Go à 10). 25 est le choix de l'utilisateur. `estimatePairBound`
 (outils de mesure) ne connaît pas le réglage.
 
+### Plafonner l'efficience
+
+Réglage avancé « Plafonner l'efficience »
+([conditions-et-reglages.md § Réglages avancés](../../../02-app/optimizer/ecran/conditions-et-reglages.md#réglages-avancés)) :
+la mesure d'un build (`BuildCandidate.effTotal`, Efficience ou Score SW)
+perd ce que Taux Crit et RES apportent au-delà de 100 % et la Précision
+au-delà de 85 %, sur le total de la fiche plus le lead d'« État de mon
+monstre », plus, sous `compterAurasResPre`, 10 points par aura
+Tolerance ou Accuracy, externe ou propre au build (la règle de
+`totalCondition`). `SearchParams.plafondEfficience` n'a qu'un producteur,
+`plafondEfficienceDe` (efficiencePlafonnee.ts), appelé par l'écran
+(`handleSearch`, lead effectif du membre) et par le CLI
+(`recipeToSearchParams`, lead de la recette) ; il fige le lead et les
+auras externes en points (`PlafondEfficience.lead`, `.auras`). Les auras
+propres sont celles du build ; `supplementDuPlafond` est le seul calcul de ce
+qui s'ajoute au total de la fiche, à partir de leur nombre d'activations.
+
+- **Une seule formule** : `mesureDesRunes` (runeBuildOptim.ts) écrit
+  `effTotal` dans `pairBuckets` et dans `Collecteur.valider`
+  (appariementRapide.ts), et `candidateMetricTotal` la relit pour
+  l'affichage et le tri. Le noyau typé (`ValidationTypee.effTotal`) refait
+  l'expression de `retenueDePlafond` avec la même `retenueDeLaStat`, sur ses
+  totaux et sur des `ratioDeLaRune` précalculés par demi-build, sommés dans
+  l'ordre des six runes. Les quatre écrivent la même valeur au bit près
+  (`tests/efficience-plafonnee.test.ts`).
+- **Des lectures que la paire a déjà faites.** Le noyau typé lit les
+  activations des auras propres dans les comptes de sets de la paire
+  (`aurasDeLaPaire`), sans relire les six runes, et ne calcule la mesure
+  qu'une fois par paire (`mesureDeLaPaire`). `retenueDesLignes`, qui n'a que
+  le build, sort d'abord par `peutDepasser` : la retenue est nulle quand ni
+  Taux Crit, ni RES, ni PRÉ ne peut dépasser son seuil.
+- **Une retenue, jamais une note recalculée** : la mesure plafonnée vaut la
+  mesure brute moins une retenue positive. Le potentiel des compartiments et
+  la somme brute des runes restent donc des majorants sûrs.
+- **La borne perd déjà ce que la paire perd au moins.** Au-delà du plafond de
+  résultats, la mesure plafonnée est plus basse, donc le seuil de la
+  sélection aussi : comparée à la somme brute, il n'écarterait presque plus
+  rien. `ValidationTypee.retenueDesParts` minore la retenue d'une paire en
+  parts de demi-build, `Σ max(0, min(eA + eB, rA + rB))` sur les stats
+  plafonnées (`e` : l'excès, `r` : ce que les runes donnent à la stat), et
+  `survivantsSousRetenue` la retire à chaque survivant de la ligne. L'excès y
+  est exact, sauf pour un bonus de set ou une aura propre, comptés seulement
+  s'ils viennent des sets demandés ou de trois runes d'une même moitié : la
+  retenue ne baisse jamais quand un total monte, moins d'activations la
+  minorent. Un bonus de set négatif retire le minorant. Un build validé dont
+  la mesure ne dépasse pas le seuil n'est pas collecté non plus
+  (`Collecteur.viserObjectif`).
+- **Pré-filtrage** : il classe toujours les runes sur leur mesure brute. Il
+  est heuristique de toute façon ; sous ce réglage, il peut garder une rune
+  dont l'apport au-delà du seuil ne compte plus.
+- **Coût au-delà du plafond.** Mesuré sur un compte réel de 4 426 runes
+  (Efficience, sans set, plafond d'un million, CLI séquentiel, appariement
+  seul), mêmes builds gardés avec et sans ces deux filtres :
+
+  | Préréglage, lead et aura | Réglage éteint | Allumé, borne brute | Allumé |
+  | --- | --- | --- | --- |
+  | Bas, aucun | 4,1 s | 5,6 s | 4,6 s |
+  | Bas, Précision 41 % et une Accuracy | 3,3 s | 9,5 s | 5,6 s |
+  | Extrême, aucun | 4,8 à 5,9 s | 8,6 s | 6,4 à 6,8 s |
+  | Extrême, Précision 41 % et une Accuracy | 5,4 à 5,8 s | 18,1 s | 7,7 à 8,5 s |
+
+  Ranger le parcours par tranches de mesure plafonnée, comme pour PV
+  effectifs, a été essayé et ralentit (8,9 à 9,7 s en Extrême avec lead et
+  aura) : la mesure des runes borne déjà la note de près.
+- **Artéfacts et relique** : aucune principale Taux Crit, RES ou Précision
+  (`ARTIFACT_MAIN`, `RELIC_MAIN`). La résolution de l'équipement ne change
+  donc pas la retenue, qui ne lit que les runes, la base, le lead et les
+  auras RES/PRÉ.
+
 ### Élagage min/max, périmètre figé et exécution en générateur
 
 - **Élagage de faisabilité MIN et MAX, pas d'optimisation vers un seul
@@ -557,6 +786,12 @@ n'est pas en production. Les pistes encore ouvertes sont dans
   croît bien plus vite que linéairement avec le nombre de stats suivies,
   au point de ne pas finir à sept. Le prototype est resté dans le code,
   inutilisé ([05-feuille-de-route/pistes-optimizer.md § Prototypes de `buildBuckets`](../../../05-feuille-de-route/pistes-optimizer.md#prototypes-de-buildbuckets)).
+- Ne pas garder TOUS les demi-builds utiles aux profondeurs Bas à Extrême :
+  avec des minimums à peine plus bas, leur nombre passe de quelques centaines de
+  milliers à plusieurs millions, et l'appariement dure plus longtemps qu'avec la
+  rétention, pour les mêmes meilleurs builds. D'où la limite de
+  [§ Le tri avant la rétention](#le-tri-avant-la-rétention) ; sans limite, c'est
+  « Exhaustif ».
 - Ne pas éliminer un set formable par une rune d'un autre set meilleure
   d'au moins le bonus du set (« dominance avec marge ») : le joueur peut
   vouloir le build qui porte ce set, à stats moindres (décision de

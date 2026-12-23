@@ -75,8 +75,23 @@ export async function testRunSelection(): Promise<void> {
     const repli = await cli(['--depuis', 'reference-inexistante-workflow', '--lister', '--max-entrees', '0']);
     ok(repli.code === 2 && repli.sortie.includes('SUITE COMPLÈTE') && repli.sortie.includes('lecture de Git a échoué') && repli.sortie.includes('dépassé'),
       'repli Git : suite complète annoncée puis refusée par la garde, sans réduction silencieuse');
+    // Les lots de la CI : ensemble, exactement la suite, sans doublon.
+    const lister = async (args: string[]) => { const r = await cli(['--lister', ...args]); return { code: r.code, noms: noms(r.sortie) }; };
+    const [suite, ...lots] = await Promise.all([lister([]), ...[1, 2, 3, 4].map((i) => lister(['--lot', `${i}/4`]))]);
+    ok([suite, ...lots].every((l) => l.code === 0) && suite.noms.length > 0, 'lots : la suite et ses quatre lots se listent');
+    egal(lots.flatMap((l) => l.noms).sort(), [...suite.noms].sort(), 'lots : réunis, exactement la suite complète, chaque entrée une fois');
+    const moities = [];
+    for (const i of [1, 2]) {
+      rmSync(manifeste, { force: true });
+      const r = await cli(['--lot', `${i}/2`, '--manifeste', manifeste, ...filtres]);
+      const m = JSON.parse(readFileSync(manifeste, 'utf8'));
+      ok(r.code === 0 && m.complet && m.selection.lot.numero === i, `lot ${i}/2 avec filtres : exécuté, dit par le manifeste`);
+      moities.push(m.attendues);
+    }
+    egal(moities, [['testSuiviLecture'], ['testCompteAffichable']], 'lots avec filtres : la sélection filtrée se partage');
     const invalide = [ ['--max-entrees'], ['--max-entrees', '-1'], ['--max-entrees', '1.5'], ['--max-entrees', '9007199254740992'],
-      ['--inconnue'], ['--depuis'], ['--plage', 'HEAD'], ['--depuis', 'HEAD', '--plage', 'HEAD..HEAD'], ['--lister', '--lister'] ];
+      ['--inconnue'], ['--depuis'], ['--plage', 'HEAD'], ['--depuis', 'HEAD', '--plage', 'HEAD..HEAD'], ['--lister', '--lister'],
+      ['--lot'], ['--lot', '4'], ['--lot', '0/4'], ['--lot', '5/4'] ];
     for (const args of invalide) {
       const r = await cli(args);
       ok(r.code === 2 && r.sortie.includes('Refus'), 'arguments invalides refusés : ' + args.join(' '));

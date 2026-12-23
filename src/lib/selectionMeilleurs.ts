@@ -4,7 +4,7 @@
 // CLI en tiennent un chacun ; le moteur, lui, ne s'arrête plus au plafond
 // (`SearchParams.auDelaDuPlafond`).
 import type { BuildCandidate } from './runeBuildOptim';
-import { LIGNES_PAR_BLOC, candidatDuBloc, colonnesDuBloc, memeGabarit, type BlocCandidats, type GabaritCandidat } from './candidatsCompacts';
+import { LIGNES_PAR_BLOC, brasserId, candidatDuBloc, colonnesDuBloc, memeGabarit, type BlocCandidats, type GabaritCandidat } from './candidatsCompacts';
 
 /**
  * La note d'un build, dans le sens du tri : la plus grande d'abord. Absente
@@ -69,6 +69,52 @@ export function valeurDeRang(t: Float64Array, n: number, rang: number, travail =
   return t[rang];
 }
 
+/** Le brassage des six runes de la ligne `i`, chacune à son emplacement. */
+function empreinteDeLaLigne(b: BlocCandidats, i: number): number {
+  let h = 0;
+  for (let j = 0; j < 6; j++) h = (Math.imul(h, 31) + brasserId(b.ids[j][i])) | 0;
+  return h;
+}
+
+/**
+ * Les `nombre` premières lignes de `blocs`, retrouvées par leurs six runes :
+ * une table à adressage ouvert d'ordinaux (4 octets par case), sans objet ni
+ * copie d'identifiant. À refaire dès que ces lignes changent de place.
+ */
+class LignesConnues {
+  private readonly cases: Uint32Array;
+  private readonly debuts: Float64Array;
+  constructor(private readonly blocs: readonly BlocCandidats[], nombre: number) {
+    let taille = 1024;
+    while (taille < 1.5 * nombre) taille *= 2;
+    this.cases = new Uint32Array(taille);
+    this.debuts = Float64Array.from(blocs, (b) => b.debut);
+    for (let ligne = 0, rang = 0; ligne < nombre; rang++) {
+      const b = blocs[rang], fin = Math.min(b.longueur, nombre - ligne);
+      for (let i = 0; i < fin; i++, ligne++) {
+        let q = empreinteDeLaLigne(b, i) & (taille - 1);
+        while (this.cases[q] !== 0) q = (q + 1) & (taille - 1);
+        this.cases[q] = ligne + 1;
+      }
+    }
+  }
+  contient(b: BlocCandidats, i: number): boolean {
+    const { cases } = this, masque = cases.length - 1;
+    for (let q = empreinteDeLaLigne(b, i) & masque; cases[q] !== 0; q = (q + 1) & masque) if (this.memeBuild(cases[q] - 1, b, i)) return true;
+    return false;
+  }
+  private memeBuild(ligne: number, b: BlocCandidats, i: number): boolean {
+    let gauche = 0, droite = this.debuts.length - 1;
+    while (gauche < droite) {
+      const milieu = Math.ceil((gauche + droite) / 2);
+      if (this.debuts[milieu] <= ligne) gauche = milieu; else droite = milieu - 1;
+    }
+    const connue = this.blocs[gauche], k = ligne - connue.debut;
+    for (let j = 0; j < 6; j++) if (connue.ids[j][k] !== b.ids[j][i]) return false;
+    return true;
+  }
+}
+
 /**
  * Les `plafond` meilleurs builds reçus, rangés par (note décroissante, ordre
  * d'arrivée) : à égalité, le premier trouvé reste. Les lignes gardées
@@ -87,8 +133,13 @@ export function valeurDeRang(t: Float64Array, n: number, rang: number, travail =
  * raccourci de `noter` : le premier bloc reçu se note des deux façons, et au
  * moindre écart tout le flux se note par `noter`.
  *
+ * Une recherche peut en prolonger une autre (`nouvelleRecherche`, les deux
+ * étapes d'« Exhaustif ») : un build déjà gardé qui revient est écarté. Le
+ * résultat est celui d'un seul flux, sans doublon.
+ *
  * Même interface de lecture que `RecepteurCandidats` (`longueur`, `lire`,
- * `blocsRecus`), sur les lignes gardées ; `trouves` compte tout le reçu.
+ * `blocsRecus`), sur les lignes gardées ; `trouves` compte tout le reçu,
+ * doublons compris.
  */
 export class SelectionDesMeilleurs {
   readonly lot: number;
@@ -110,6 +161,12 @@ export class SelectionDesMeilleurs {
   // Une note absente ou `NaN` a été rangée −∞ : les notes tenues ici ne sont plus toutes celles de `noter`.
   // Seul `adopter` en fait entrer : après une réduction, une ligne n'entre qu'au-dessus du seuil.
   private absences = false;
+  // Les lignes gardées des recherches précédentes, les premières du flux : une recherche ne rend jamais deux
+  // fois le même build, un doublon ne peut être que l'un de ces builds. Un build d'avant déjà écarté n'a pas à
+  // être reconnu : sa note ne dépasse pas le seuil, il n'entre pas davantage la seconde fois.
+  private anciennes = 0;
+  private connues: LignesConnues | null = null;
+  private repetes = 0;
 
   constructor(readonly plafond: number, private readonly noter: NoterSelection, lot = Math.ceil(plafond / 8), colonne: ColonneDeNote | null = null) {
     exiger(Number.isSafeInteger(plafond) && plafond >= 1, 'Plafond de sélection invalide');
@@ -122,6 +179,26 @@ export class SelectionDesMeilleurs {
   get longueur(): number { return this.gardes; }
   /** Les lignes reçues : tout ce que la recherche a trouvé jusqu'ici. */
   get trouves(): number { return this.recus; }
+  /** Les lignes reçues d'une recherche qui en prolonge une autre et déjà gardées : comptées dans `trouves`, jamais gardées deux fois. */
+  get doublons(): number { return this.repetes; }
+  /** Vrai si le plafond a écarté des builds, ou en écartera au scellé. */
+  get depasse(): boolean { return this.reductions > 0 || this.gardes > this.plafond; }
+  /**
+   * Une autre recherche prolonge celle-ci dans le même flux : ses builds déjà
+   * gardés ici ne s'ajoutent pas une seconde fois.
+   */
+  nouvelleRecherche(): void {
+    exiger(!this.scelle, 'Flux déjà scellé');
+    this.anciennes = this.gardes; this.connues = null;
+  }
+  /** Vrai, et compté, si la ligne `i` de `b` est déjà gardée depuis une recherche précédente. */
+  private dejaGardee(b: BlocCandidats, i: number): boolean {
+    if (this.anciennes === 0) return false;
+    this.connues ??= new LignesConnues(this.blocs, this.anciennes);
+    if (!this.connues.contient(b, i)) return false;
+    this.repetes++;
+    return true;
+  }
   /** Change à chaque réduction qui retire des lignes : leurs ordinaux ne désignent plus les mêmes builds. */
   get generation(): number { return this.reductions; }
   /**
@@ -198,8 +275,21 @@ export class SelectionDesMeilleurs {
   /**
    * Avant la première réduction, tout entre : le bloc est gardé tel quel, à
    * sa place, sans sa colonne `note`, dont les valeurs sont maintenant ici.
+   * D'une recherche qui en prolonge une autre, sans ses doublons.
    */
-  private adopter(b: BlocCandidats, colonne: Float64Array | null): void {
+  private adopter(recu: BlocCandidats, colonneRecue: Float64Array | null): void {
+    let b = recu, colonne = colonneRecue;
+    if (this.anciennes > 0) {
+      const indices = this.indices;
+      let nombre = 0;
+      for (let i = 0; i < recu.longueur; i++) if (!this.dejaGardee(recu, i)) indices[nombre++] = i;
+      if (nombre === 0) return;
+      if (nombre < recu.longueur) {
+        const nouvelles = (c: Float64Array) => { const n = new Float64Array(nombre); copierColonne(c, n, indices, 0, nombre, 0); return n; };
+        b = { ...recu, longueur: nombre, ids: recu.ids.map(nouvelles), totaux: recu.totaux.map(nouvelles), efficience: nouvelles(recu.efficience) };
+        colonne = colonneRecue && nouvelles(colonneRecue);
+      }
+    }
     const debut = this.gardes;
     this.reserver(debut + b.longueur);
     const notes = this.notes;
@@ -222,9 +312,9 @@ export class SelectionDesMeilleurs {
     const notes = this.notes;
     let nombre = 0;
     if (colonne) {
-      for (let i = 0; i < b.longueur; i++) { const note = colonne[i]; if (note > seuil) { indices[nombre] = i; notes[debut + nombre++] = note; } }
+      for (let i = 0; i < b.longueur; i++) { const note = colonne[i]; if (note > seuil && !this.dejaGardee(b, i)) { indices[nombre] = i; notes[debut + nombre++] = note; } }
     } else {
-      for (let i = 0; i < b.longueur; i++) { const note = rangDe(this.noter(candidatDuBloc(b, i))); if (note > seuil) { indices[nombre] = i; notes[debut + nombre++] = note; } }
+      for (let i = 0; i < b.longueur; i++) { const note = rangDe(this.noter(candidatDuBloc(b, i))); if (note > seuil && !this.dejaGardee(b, i)) { indices[nombre] = i; notes[debut + nombre++] = note; } }
     }
     this.recopier(b, nombre);
   }
@@ -283,12 +373,15 @@ export class SelectionDesMeilleurs {
     const sources = this.blocs, surPlace = this.seuilActif;
     if (!surPlace) this.blocs = [];
     this.gardes = 0;
+    // Les lignes gardées changent de place ; celles des recherches précédentes restent les premières.
+    const anciennes = this.anciennes;
+    this.connues = null; this.anciennes = 0;
     for (let b = 0, ligne = 0, ecrites = 0; ligne < n; b++) {
       const source = sources[b], longueur = surPlace ? Math.min(LIGNES_PAR_BLOC, n - ligne) : source.longueur;
       let nombre = 0;
       for (let i = 0; i < longueur; i++, ligne++) {
         const note = notes[ligne];
-        if (note > seuil || (note === seuil && egalesAGarder-- > 0)) { indices[nombre++] = i; notes[ecrites++] = note; }
+        if (note > seuil || (note === seuil && egalesAGarder-- > 0)) { indices[nombre++] = i; notes[ecrites++] = note; if (ligne < anciennes) this.anciennes++; }
       }
       this.recopier(source, nombre);
       // Rendu dès sa lecture : la première réduction ne double pas la mémoire du flux.
@@ -314,7 +407,7 @@ export class SelectionDesMeilleurs {
   scellerColonnes(nombre: number): void {
     exiger(!this.scelle && nombre === this.recus, 'Scellement incomplet ou répété');
     this.reduire();
-    this.scelle = true; this.tampon = null;
+    this.scelle = true; this.tampon = null; this.connues = null;
   }
 
   /** Comme `scellerColonnes`, et rend les lignes gardées en objets (CLI). */
@@ -329,5 +422,5 @@ export class SelectionDesMeilleurs {
     return candidats;
   }
 
-  liberer(): void { this.blocs = []; this.notes = new Float64Array(0); this.tampon = null; }
+  liberer(): void { this.blocs = []; this.notes = new Float64Array(0); this.tampon = null; this.connues = null; }
 }

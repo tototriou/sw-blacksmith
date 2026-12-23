@@ -131,7 +131,10 @@ recommandation liée sur l'appareil :
   « Se connecter à Discord » et « Installer le bot sur ton serveur ». Dans
   l'application de bureau sans chiffrement sûr (Linux sans trousseau), une
   ligne sous le nom dit que la connexion ne survivra pas à la fermeture.
-- **Le bandeau d'un salon**, au-dessus de la carte quand on regarde un salon :
+- **Le bandeau d'un salon**, au-dessus de la liste et du volet quand on regarde un salon,
+  ⚠️ **dans les deux vues, à la même place** (vérifié dans Chromium :
+  [recos-bandeau-salon.test.ts](../../../../tests/rendu/recos-bandeau-salon.test.ts)) : on modifie
+  dans l'une comme dans l'autre. Il reste quand la recherche ou « Modifiés » ne retient rien :
   serveur › salon, état, date de la version reçue et ce que l'état veut dire,
   puis « Publier » — « Fusionner » en conflit. « Publier » est toujours
   affiché, désactivé avec sa raison (à jour, lecture seule, hors connexion).

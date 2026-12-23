@@ -4,7 +4,7 @@ import type { BoxItem } from '../src/lib/applyAccount';
 import { fr } from '../src/i18n/fr';
 import { en } from '../src/i18n/en';
 import {
-  CATEGORIES_EQUIPES, CONTENU_OPTIMIZER_ONGLET, ONGLETS_EQUIPES, SOUS_CATEGORIES_EQUIPES, MONSTRES_MAX_PREPA, ajouterMonstre, appliquerGroupe, normaliserPrepa, categorieDe, conflitsGroupe, libellePieceEnConflit, nombrePiecesEnConflit, monstresMax, nomGroupeLibre, tropDeMonstres, equipesDuGroupe, groupesDeLOnglet, modifierGroupe, regrouper, comparerPiece, compteParCategorie, compteParOnglet, creerEquipe, deplacerMonstre, designerLeader, dupliquerEquipe,
+  CATEGORIES_EQUIPES, contenuOptimizerDe, ONGLETS_EQUIPES, SOUS_CATEGORIES_EQUIPES, MONSTRES_MAX_PREPA, ajouterMonstre, appliquerGroupe, normaliserPrepa, categorieDe, conflitsGroupe, libellePieceEnConflit, nombrePiecesEnConflit, monstresMax, nomGroupeLibre, tropDeMonstres, equipesDuGroupe, groupesDeLOnglet, modifierGroupe, regrouper, comparerPiece, compteParCategorie, compteParOnglet, creerEquipe, deplacerMonstre, designerLeader, dupliquerEquipe,
   deplacerVersOnglet, equipesFiltrees, gesteSurBrouillon, etatExemplaire, etatPiece, indexerInventaire, lireEquipeEnregistree, modifierTextes,
   libelleRangement, libelleSousCategorie, nomEquipeLibre, rangement, resumeEcarts, sousCategorieDe, retirerMonstre, type EquipeEnregistree, type MonstreEnregistre, type OngletEquipes,
 } from '../src/lib/equipesEnregistrees';
@@ -157,9 +157,11 @@ function testEquipesEnregistreesCategories() {
   egal([rangement('arene', 'offense'), rangement('arene', 'rta'), rangement('cairos', null), rangement('toa', 'eau'), rangement('cairos', 'eau')],
     ['arene/offense', 'arene', 'cairos', 'toa', 'cairos'], 'rangement : l’onglet et sa catégorie ; une catégorie d’un autre onglet est ignorée');
   for (const o of ONGLETS_EQUIPES) egal(rangement(categorieDe(o), sousCategorieDe(o)), o, `${o} : onglet et catégorie refont le rangement`);
-  egal(Object.entries(CONTENU_OPTIMIZER_ONGLET), [['arene', 'arene'], ['rta', 'arene'], ['guilde', 'guilde'], ['cairos', 'donjon'], ['labyrinthe', 'guilde'],
+  const premier = (c: (typeof CATEGORIES_EQUIPES)[number]) => ONGLETS_EQUIPES.find((o) => categorieDe(o) === c)!;
+  egal(CATEGORIES_EQUIPES.map((c) => [c, contenuOptimizerDe(premier(c))]), [['arene', 'arene'], ['rta', 'rta'], ['guilde', 'guilde'], ['cairos', 'donjon'], ['labyrinthe', 'guilde'],
     ['subjugation', 'guilde'], ['passage-dimensions', 'donjon'], ['faille', 'donjon'], ['temple-chaos', 'autre'], ['toa', 'autre']],
     'le lead de chaque onglet, d’après la règle relevée en jeu');
+  egal(ONGLETS_EQUIPES.filter((o) => contenuOptimizerDe(o) === 'raid'), ['faille/raid'], 'seul le raid des mondes a le tick du raid : ni les bêtes de la faille, ni le raid dimensionnel');
   for (const [dico, langue] of [[fr, 'fr'], [en, 'en']] as const) {
     const manquants = ONGLETS_EQUIPES.filter((o) => sousCategorieDe(o) && libelleSousCategorie(categorieDe(o), sousCategorieDe(o)!, dico) === sousCategorieDe(o));
     egal(manquants, [], `${langue} : chaque catégorie a son libellé`);

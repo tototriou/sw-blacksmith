@@ -107,8 +107,8 @@ export function testImportEquipesAnciennesOrphelines() {
 export function testImportEquipesPrepaRtaVitesses() {
   titre('Import · toute la prépa RTA, VIT de fiche et base de l’exemplaire');
   const data = sources(), p = importerPrepaRtaOptimizer(data, fr), r = consommer(p, data);
-  egal(p.contenu, 'arene', 'prépa RTA : contenu Arène proposé');
-  egal(r.stockage.listContents.get(r.activeListId!), 'arene', 'prépa RTA : contenu Arène stocké même sans équipe');
+  egal(p.contenu, 'rta', 'prépa RTA : contenu RTA proposé');
+  egal(r.stockage.listContents.get(r.activeListId!), 'rta', 'prépa RTA : contenu RTA stocké même sans équipe');
   egal(p.membres.map(m => m.selector), [{ source: 'rta', monsterId: '1' }, { source: 'rta', monsterId: '2' }], 'toutes les sections, exemplaires RTA');
   egal(p.equipes, [], 'aucune équipe RTA');
   egal(p.membres.map(m => m.criteres), [{ vitesse: { minimum: 227 } }, {}], 'base 101 + vitesse 126, Swift déjà compris, vitesse absente sans minimum');
@@ -344,8 +344,8 @@ export function testImportEquipesLeadsEtRelecture() {
   for (const stat of ['Resistance', 'Accuracy']) {
     data.monsterById.get('1')!.leaderSkill = { ...lead, stat };
     const rr = consommer(importerOffenseSiegeOptimizer('o1', data, fr), data);
-    egal(rr.stockage.teams[1].lead?.stat, stat, 'lead non calculable conservé');
-    ok(rr.rapport.messages.some(m => m.includes('sans effet calculé')), 'absence d’effet au rapport');
+    egal(rr.stockage.teams[1].lead?.stat, stat, 'lead de RES ou de Précision conservé');
+    ok(!rr.rapport.messages.some(m => m.includes('sans effet calculé')), 'lead de RES ou de Précision appliqué : aucune absence d’effet au rapport');
   }
   data.monsterById.get('1')!.leaderSkill = { ...lead, area: 'Arena' };
   ok(consommer(importerOffenseSiegeOptimizer('o1', data, fr), data).rapport.messages.some(m => m.includes('inactive')), 'lead Arène conservé mais inactif en Siège');

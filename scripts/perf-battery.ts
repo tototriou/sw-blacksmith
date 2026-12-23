@@ -107,6 +107,7 @@ import {
   prepareSearch,
 } from '../src/lib/runeBuildOptim';
 import { construireMoitiesEmboiteesTypees } from '../src/lib/constructionEmboitee';
+import { trierLesPrereglages } from '../src/lib/constructionTriee';
 import { analyserEspace } from '../src/lib/appariementRapide';
 import { identifiantsDesCandidats } from '../src/lib/candidatsCompacts';
 import { nombreDeTravailleurs, regimeAppariement } from '../src/workers/parallelPairing';
@@ -354,18 +355,20 @@ async function runOnce(c: Case, maxMs: number = MAX_MS): Promise<CaseOutcome> {
   // interne de buildBuckets.
   const propres: Partial<Record<'A' | 'B', BuildHalfWorkerResult>> = {};
   const tBuildStart = performance.now();
-  const { bucketsA, bucketsB } = await construireMoitiesEmboiteesTypees(prepared, params.combosOrderMode, async (requete) => {
+  const tri = trierLesPrereglages(prepared, params.combosOrderMode);
+  const msTri = performance.now() - tBuildStart;
+  const { bucketsA, bucketsB } = await construireMoitiesEmboiteesTypees(prepared, params.combosOrderMode, tri.lanceur(async (requete) => {
     const r = await runWorker<BuildHalfWorkerData, BuildHalfWorkerResult>(workerScript, requete);
     // Le fil du préréglage de la recherche (rang 0), celui qui porte le pool entier.
     if (requete.rangPrereglage === 0) propres[requete.half] = r;
     return r.buckets;
-  });
+  }));
   const tBuildB = performance.now();
   // Coût interne au fil du préréglage de la recherche de CHAQUE moitié
   // (diagnostic), vs le temps RÉEL écoulé pour la phase dans son ensemble
   // (`buildWallMs`, ce qui compte pour l'utilisateur).
-  const buildAMs = propres.A!.ms;
-  const buildBMs = propres.B!.ms;
+  const buildAMs = propres.A?.ms ?? msTri;
+  const buildBMs = propres.B?.ms ?? msTri;
   const buildWallMs = tBuildB - tBuildStart;
 
   let foundMs: number | null = null;

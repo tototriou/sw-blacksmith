@@ -13,7 +13,9 @@ import { exclusionSelectorKey, findValidatedBuild, resolveExclusionEntry, type E
 import { ligneDuMembre, type MembreLigne, type SpeedTuneEquipe } from '../lib/speedTuneEquipe';
 import type { Bestiaire, PlanSpeedTune } from '../lib/planSpeedTune';
 import type { DonneesKit } from '../lib/speedTuneAuto';
-import type { ContrainteSpeedTune } from '../lib/contrainteSpeedTune';
+import { enveloppeZone, restreindreZone, type ContrainteSpeedTune } from '../lib/contrainteSpeedTune';
+import { plageDeFiche, type DecalageCombat, type Plage } from '../lib/ordreEtTick';
+import { autresAvecTicks, decalageCombat } from '../lib/toursOptimizer';
 import {
   autresPour, avecRattachement, bornesDuMembre, criteresDetaches, etatsSwiftDuCombo, ecartsDuPlan, entreesDuGear, gearDuBuildValide,
   lignesDeLEquipe, recalculerPlan, restaurerLigne, verdictEquipe, type BuildDuMembre, type EcartLigne, type LigneEquipe, type VerdictEquipe,
@@ -31,6 +33,8 @@ export interface SpeedTuneDuMembre {
   zone: EtatZone;
   // La contrainte que la recherche lit : membre attaché, zone prête.
   contrainte: ContrainteSpeedTune | null;
+  // Le speed tune et le tick fixé, chacun tenable, n'ont aucune vitesse commune.
+  tickIncompatible: boolean;
   verdict: VerdictEquipe | null;
   ecarts: EcartLigne[];
   kitsCharges: boolean;
@@ -62,6 +66,8 @@ export function useSpeedTuneMembre(e: {
   setTeams: (teams: EquipeOptimizer[]) => void;
   // Les deux champs que le rattachement possède : VIT minimum et verrou 206.
   poserRepli: (vitesseMin: number | null, verrou206: number | null) => void;
+  // Les plages de combat des ticks fixés, par ligne du plan (`ticksDesLignes`).
+  ticks: ReadonlyMap<string, Plage>;
 }): (SpeedTuneDuMembre & {
   detacher: () => void; rattacher: () => void;
   recalculer: (ecarts: readonly EcartLigne[]) => void; restaurer: (uid: string) => void;
@@ -98,10 +104,31 @@ export function useSpeedTuneMembre(e: {
   }, [plan, uid, monstres]);
   const etatsSwift = useMemo(() => etatsSwiftDuCombo(e.comboSets), [e.comboSets]);
   const arteMax = useMemo(() => arteMaxInventaire(e.artifacts), [e.artifacts]);
+  const { ticks } = e;
+  const decalages = useMemo(() => {
+    const out = new Map<string, { base: number; decalage: DecalageCombat }>();
+    if (!ticks.size || !kits) return out;
+    for (const l of plan?.lignes ?? []) {
+      const monster = monstres.get(l.monsterId), base = monster?.stats.speed;
+      const decalage = monster && decalageCombat({ monster, lead: l.lead, cumulsPassif: l.cumulsPassif, passifActif: l.passifActif }, kits.donnees);
+      if (base != null && decalage) out.set(l.uid, { base, decalage });
+    }
+    return out;
+  }, [ticks, kits, plan, monstres]);
   const entreeZone = useMemo(() => (plan && uid && base != null ? {
-    plan, uid, autres: autresPour(lignes, uid), bornes: bornesDuMembre(base, e.pool, etatsSwift, arteMax), monstres, kits,
-  } : null), [plan, uid, base, lignes, e.pool, etatsSwift, arteMax, monstres, kits]);
-  const zone = useZoneSpeedTune(entreeZone);
+    plan, uid, autres: autresAvecTicks(plan, uid, autresPour(lignes, uid), ticks, decalages), bornes: bornesDuMembre(base, e.pool, etatsSwift, arteMax), monstres, kits,
+  } : null), [plan, uid, base, lignes, e.pool, etatsSwift, arteMax, monstres, kits, ticks, decalages]);
+  const zoneDuPlan = useZoneSpeedTune(entreeZone);
+  // Le tick du membre resserre sa zone : tout ce qui la lit le suit.
+  const contrainteDuPlan = zoneDuPlan.etat === 'prete' ? zoneDuPlan.contrainte : null;
+  const contrainteZone = useMemo(() => {
+    const tick = uid ? ticks.get(uid) : undefined, d = uid ? decalages.get(uid) : undefined;
+    return contrainteDuPlan && tick && d
+      ? { ...contrainteDuPlan, zone: restreindreZone(contrainteDuPlan.zone, (swift) => plageDeFiche(tick, d.decalage, swift)) } : contrainteDuPlan;
+  }, [contrainteDuPlan, uid, ticks, decalages]);
+  const zone: EtatZone = zoneDuPlan.etat === 'prete' ? { ...zoneDuPlan, contrainte: contrainteZone } : zoneDuPlan;
+  const tickIncompatible = !!contrainteDuPlan && !!contrainteZone && contrainteZone !== contrainteDuPlan
+    && !enveloppeZone(contrainteZone.zone) && !!enveloppeZone(contrainteDuPlan.zone);
   const verdict = useMemo(() => (plan && kits ? verdictEquipe(plan, kits.donnees, monstres, lignes) : null), [plan, kits, monstres, lignes]);
   const ecarts = useMemo(() => {
     if (!plan || !kits) return [];
@@ -135,5 +162,5 @@ export function useSpeedTuneMembre(e: {
 
   if (!trouve) return null;
   const contrainte = trouve.lien.attache && zone.etat === 'prete' ? zone.contrainte : null;
-  return { ...trouve, plan, lignes, zone, contrainte, verdict, ecarts, kitsCharges: !!kits, monstres, donnees: kits?.donnees ?? null, detacher, rattacher, recalculer, restaurer };
+  return { ...trouve, plan, lignes, zone, contrainte, tickIncompatible, verdict, ecarts, kitsCharges: !!kits, monstres, donnees: kits?.donnees ?? null, detacher, rattacher, recalculer, restaurer };
 }

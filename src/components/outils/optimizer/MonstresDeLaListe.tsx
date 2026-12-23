@@ -1,12 +1,17 @@
 import OptimizerBackupBar from '../OptimizerBackupBar';
 import { Bouton, ZoneCliquable, BoutonIcone } from '../../../ui';
-import { CheckCircle2, Trash2, Unlock } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Trash2, Unlock } from 'lucide-react';
 import { IconeEquipes, IconeSpeedTuning } from '../../IconesAtelier';
 import OptimizerLeadInactif, { MotifHorsFlux } from '../OptimizerLeadInactif';
 import { resolveExclusionEntry, exclusionSelectorKey, findValidatedBuild, runesManquantesDuBuild, artefactsManquantsDuBuild, type OptimizerList, type OptimizerListMember, type ExclusionSourceData, type ExclusionSelector } from '../../../lib/optimizerExclusion';
 import { equipeARunesValidees, leadEffectifMembreOptimizer } from '../../../lib/equipesOptimizer';
 import LeadPill, { nomStatLead } from '../../siege/LeadPill';
-import { useTraduction } from '../../../hooks/useLangue';
+import { useLangue, useTraduction } from '../../../hooks/useLangue';
+import { type OrdreEtTick } from '../../../hooks/useOrdreEtTick';
+import { placerAvant } from '../../../lib/ordreEtTick';
+import { tourDe } from '../../../lib/toursOptimizer';
+import { BandeTours, SelecteurRang, SelecteurTick } from './RangEtTick';
+import { textesTour } from './textesTour';
 import { nomZoneLead } from '../../../i18n/jeu';
 import MonsterAvatar from '../../MonsterAvatar';
 import IconeInterdite from '../../IconeInterdite';
@@ -51,13 +56,18 @@ export interface MonstresDeLaListeProps {
   onSpeedTune?: (equipe: EquipeOptimizer) => void;
   // « Enregistrer dans Mes équipes » sur une équipe (docs/02-app/compte/feat-equipes.md).
   onEnregistrerEquipe?: (equipe: EquipeOptimizer) => void;
+  // L'ordre de tour et les ticks (feat-ordre-et-tick.md) : l'état de chaque
+  // membre et les gestes de sa carte.
+  ordreEtTick: OrdreEtTick;
 }
 
-export default function MonstresDeLaListe({ activeList, activeMembers, setEquipeOuverte, lists, optimizer, exclusionData, artifacts, rapportZoneC, groupesMembres, runeById, artifactById, choisirMembreDeLaListe, membreChoisi, setReleaseConfirm, setReleaseArtifactsConfirm, setRemoveMemberConfirm, rappelAuras, listHasValidated, setReleaseAllConfirm, bureau = false, onSpeedTune, onEnregistrerEquipe }: MonstresDeLaListeProps) {
+export default function MonstresDeLaListe({ activeList, activeMembers, setEquipeOuverte, lists, optimizer, exclusionData, artifacts, rapportZoneC, groupesMembres, runeById, artifactById, choisirMembreDeLaListe, membreChoisi, setReleaseConfirm, setReleaseArtifactsConfirm, setRemoveMemberConfirm, rappelAuras, listHasValidated, setReleaseAllConfirm, bureau = false, onSpeedTune, onEnregistrerEquipe, ordreEtTick }: MonstresDeLaListeProps) {
   const textes = useTraduction();
   const jeu = textes.jeu;
   const o = textes.optimizer;
   const z = o.zoneC;
+  const langue = useLangue();
+  const { tours } = ordreEtTick;
   // Au téléphone, le titre nomme la liste et son compte ; au bureau,
   // aucun titre : « Liste active » nomme la liste juste au-dessus.
   const titre = (
@@ -95,7 +105,7 @@ export default function MonstresDeLaListe({ activeList, activeMembers, setEquipe
           {activeList ? z.listeVide : z.choisirListe}
         </p>
       ) : (
-        // Au téléphone, bornés à 308 px : la liste prend la hauteur de ses
+        // Au téléphone, bornés à 412 px : la liste prend la hauteur de ses
         // membres jusque-là, puis défile pour garder les critères accessibles.
         // ⚠️ Au bureau, aucune borne fixe : la liste prend au plus la hauteur
         // que la colonne « Monstre » lui laisse (`HauteurListeContext`), et
@@ -106,7 +116,7 @@ export default function MonstresDeLaListe({ activeList, activeMembers, setEquipe
         // ancêtre positionné était la racine : la liste ne les rognait pas,
         // et ceux des membres cachés sous son bas allongeaient la colonne
         // « Monstre », qui défilait alors que tout semblait tenir.
-        <div data-liste-membres="" className={`relative mt-1 space-y-1 overflow-y-auto ${bureau ? '' : 'max-h-[308px]'}`}
+        <div data-liste-membres="" className={`relative mt-1 space-y-1 overflow-y-auto ${bureau ? '' : 'max-h-[412px]'}`}
           style={bureau && hauteurListe != null ? { maxHeight: hauteurListe } : undefined}>
           {groupesMembres.filter(g => g.members.length > 0).map((g, numero) => {
             const membres = g.members.map(m => {
@@ -114,6 +124,7 @@ export default function MonstresDeLaListe({ activeList, activeMembers, setEquipe
               const lead = resolved ? leadEffectifMembreOptimizer(lists, m.listId, m.selector, resolved.monster.element) : null;
               return { m, resolved, motif: g.equipe?.lead && lead?.type === 'aucun' ? lead.motif : undefined };
             });
+            const groupe = g.equipe && tours?.groupes.find((x) => x.equipe?.id === g.equipe.id);
             const inactifs = membres.filter(m => m.motif).length;
             return <section key={g.equipe?.id ?? 'sans-equipe'} aria-label={g.equipe ? z.equipe(numero + 1) : z.sansEquipe} className={`space-y-0.5 ${g.equipe ? `rounded-lg p-1.5 ${numero % 2 === 0 ? 'bg-equipe-a' : 'bg-equipe-b'}` : ''}`}>
             {g.equipe && <div className="grid grid-cols-[max-content_minmax(0,max-content)_max-content_1fr_max-content_max-content] items-center gap-x-px py-0.5">
@@ -172,41 +183,19 @@ export default function MonstresDeLaListe({ activeList, activeMembers, setEquipe
             // et la braise passent sous 4,5:1 : ses textes secondaires prennent
             // le gris moyen, les pictogrammes gardent leur couleur.
             const encreFaible = choisi ? 'text-ink-dim' : 'text-ink-dimmer';
-            const couleurStatut = absentes.length || artsAbsents.length ? 'text-warn' : 'text-accent';
-            return (
-              // Chaque monstre garde sa carte, au bureau aussi (décision de
-              // l'utilisateur : plus lisible que des lignes sous un trait).
-              // Le monstre affiché se repère d'un coup d'œil, dans la teinte de
-              // sa bande d'équipe (la première hors équipe) — décision de
-              // l'utilisateur : seules les couleurs du contour et du fond
-              // changent, la carte ne bouge pas. ⚠️ Jamais le fond même de la
-              // bande : la carte s'y fondait et semblait désélectionnée.
-              <div key={key} data-carte-membre="" data-membre-optimizer={resolved?.monster.com2usId} aria-current={choisi || undefined}
-                className={`flex flex-wrap items-center gap-x-2 rounded-lg border px-2 py-1.5 ${!choisi ? 'border-border-soft bg-panel/60'
-                  : g.equipe && numero % 2 === 1 ? 'border-equipe-b-trait bg-equipe-b-trait/25' : 'border-equipe-a-trait bg-equipe-a-trait/25'}`}>
-                <ZoneCliquable
-                  imbrique
-                  disabled={!resolved}
-                  onClick={() => choisirMembreDeLaListe(m, resolved)}
-                  className="flex min-w-0 flex-1 items-center gap-2 text-left"
-                >
-                  <MonsterAvatar monster={resolved?.monster ?? null} size={24} className="flex-none" />
-                  <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium text-ink">
-                    {resolved?.monster.name ?? o.equipe.introuvable}
-                    {m.selector.source === 'unowned' && (
-                      <span className={`ml-1 text-[10px] font-normal ${encreFaible}`}>{z.nonPossede}</span>
-                    )}
-                  </span>
-                </ZoneCliquable>
+            const manquants = [absentes.length ? z.runesAbsentes(absentes.length) : '', artsAbsents.length ? z.artefactsAbsents(artsAbsents.length) : ''].filter(Boolean).join(' · ');
+            const tour = tours && tourDe(tours, key);
+            const etat = tour && textesTour(textes, langue, tour.groupe, tours.contenu).etat(tour.membre, !!build);
+            // La ligne d'état : un réglage cassé d'abord, puis les pièces
+            // absentes du compte, puis la vitesse cherchée ou validée.
+            const statut = etat && etat.ton !== 'good' && etat.ton !== 'neutre' ? etat : manquants ? { texte: manquants, ton: 'warn' as const }
+              : etat ?? { texte: build ? o.validation.valide : z.pasValide, ton: 'neutre' as const };
+            const IconeStatut = statut.ton === 'bad' || statut.ton === 'warn' ? AlertTriangle : build ? CheckCircle2 : null;
+            const gestes = (
+              <>
                 <OptimizerLeadInactif motif={motif ? o.motifsLead[motif] : undefined} />
-                {build ? (
+                {build && (
                   <>
-                    <span className={`flex flex-none items-center gap-1 text-[10.5px] font-semibold ${choisi ? 'text-ink-dim' : couleurStatut}`}
-                      title={absentes.length || artsAbsents.length ? z.buildConserve : undefined}>
-                      <CheckCircle2 size={12} className={couleurStatut} />
-                      {absentes.length || artsAbsents.length ? [absentes.length ? z.runesAbsentes(absentes.length) : '',
-                        artsAbsents.length ? z.artefactsAbsents(artsAbsents.length) : ''].filter(Boolean).join(' · ') : o.validation.valide}
-                    </span>
                     {/* ⚠️ **L’icône disait le contraire de l’action.** Ce
                         bouton LIBÈRE, et portait le `CheckCircle2` de la
                         validation — le même pictogramme que le badge
@@ -245,8 +234,6 @@ export default function MonstresDeLaListe({ activeList, activeMembers, setEquipe
                       />
                     )}
                   </>
-                ) : (
-                  <span className={`flex-none text-[10.5px] ${encreFaible}`}>{z.pasValide}</span>
                 )}
                 <BoutonIcone
                   cadre
@@ -259,9 +246,61 @@ export default function MonstresDeLaListe({ activeList, activeMembers, setEquipe
                   }
                   className="h-6 w-6 flex-none"
                 />
+              </>
+            );
+            return (
+              // Chaque monstre garde sa carte, au bureau aussi (décision de
+              // l'utilisateur : plus lisible que des lignes sous un trait).
+              // Le monstre affiché se repère d'un coup d'œil, dans la teinte de
+              // sa bande d'équipe (la première hors équipe) — décision de
+              // l'utilisateur : seules les couleurs du contour et du fond
+              // changent, la carte ne bouge pas. ⚠️ Jamais le fond même de la
+              // bande : la carte s'y fondait et semblait désélectionnée.
+              <div key={key} data-carte-membre="" data-membre-optimizer={resolved?.monster.com2usId} aria-current={choisi || undefined}
+                className={`rounded-lg border px-2 ${bureau ? 'py-1' : 'py-1.5'} ${!choisi ? 'bg-panel/60' : g.equipe && numero % 2 === 1 ? 'bg-equipe-b-trait/25' : 'bg-equipe-a-trait/25'} ${
+                  statut.ton === 'bad' ? 'border-bad' : !choisi ? 'border-border-soft' : g.equipe && numero % 2 === 1 ? 'border-equipe-b-trait' : 'border-equipe-a-trait'}`}>
+                {/* Deux lignes : le rang, le monstre et son tick ; puis son état.
+                    ⚠️ Au bureau, les gestes sont sur la première : plus haute,
+                    la carte faisait passer l'exemplaire dans un onglet sur un
+                    écran de 730 px. Au téléphone, sur la seconde : le nom ne
+                    gardait pas 50 px dans une colonne de 330. */}
+                <div className="flex items-center gap-2">
+                {tour && etat && <SelecteurRang groupe={tour.groupe} m={tour.membre} etat={etat} reglages={ordreEtTick} />}
+                <ZoneCliquable
+                  imbrique
+                  disabled={!resolved}
+                  onClick={() => choisirMembreDeLaListe(m, resolved)}
+                  className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                >
+                  <MonsterAvatar monster={resolved?.monster ?? null} size={24} className="flex-none" />
+                  <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium text-ink">
+                    {resolved?.monster.name ?? o.equipe.introuvable}
+                    {m.selector.source === 'unowned' && (
+                      <span className={`ml-1 text-[10px] font-normal ${encreFaible}`}>{z.nonPossede}</span>
+                    )}
+                  </span>
+                </ZoneCliquable>
+                {tour && etat && <SelecteurTick groupe={tour.groupe} m={tour.membre} etat={etat} reglages={ordreEtTick} contenu={tours.contenu} />}
+                {bureau && gestes}
+                </div>
+                <div className={`flex items-center gap-2 ${bureau ? 'leading-[14px]' : 'mt-1'}`}>
+                <span data-etat-membre="" className={`flex min-w-0 flex-1 items-center gap-1 text-[11px] ${statut.ton === 'bad' ? 'font-semibold text-bad'
+                  : choisi ? 'text-ink-dim' : statut.ton === 'warn' ? 'font-semibold text-warn' : statut.ton === 'good' ? 'font-semibold text-accent' : encreFaible}`}
+                  title={manquants && statut.texte === manquants ? z.buildConserve : statut.texte}>
+                  {IconeStatut && <IconeStatut size={12} className={`flex-none ${statut.ton === 'bad' ? 'text-bad' : statut.ton === 'warn' ? 'text-warn' : 'text-accent'}`} />}
+                  <span className="min-w-0 truncate">{statut.texte}</span>
+                </span>
+                {!bureau && gestes}
+                </div>
               </div>
             );
           })}
+          {tours && groupe && <BandeTours groupe={groupe} contenu={tours.contenu} textes={textesTour(textes, langue, groupe, tours.contenu)} reglages={ordreEtTick}
+            onPlacer={(cle, avant) => {
+              const equipe = groupe.equipe!, cles = placerAvant(equipe.members.map(exclusionSelectorKey), cle, avant);
+              lists.setTeams(lists.teams.map((e) => (e.id === equipe.id
+                ? { ...e, members: cles.map((c) => e.members.find((s) => exclusionSelectorKey(s) === c)!) } : e)));
+            }} />}
           </section>; })}
         </div>
       )}

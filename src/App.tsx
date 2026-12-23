@@ -147,6 +147,7 @@ import { useRtaState } from './hooks/useRtaState';
 import { EquipesAreneContext, useEquipesArene, useSiegeState, type CoteArene } from './hooks/useSiegeState';
 import { useRunesDimension } from './hooks/useRunesDimension';
 import { useSiegeRecos } from './hooks/useSiegeRecos';
+import { remonterEnHaut } from './hooks/useScrollBloque';
 import { useOptimizerState } from './hooks/useOptimizerState';
 import { avecNavigationImportOptimizer } from './lib/actionImportOptimizer';
 import type { RapportImportOptimizer } from './lib/importEquipes';
@@ -1620,10 +1621,9 @@ function Application() {
       // C'est le comportement d'une navigation classique, que le hash nous fait
       // perdre.
       //
-      // ⚠️ `instant` et non `smooth` : ce n'est pas un déplacement DANS la page
-      // qu'on suit du regard, mais un changement de page. Une animation
-      // donnerait à croire qu'on défile encore dans l'écran d'avant.
-      window.scrollTo({ top: 0, behavior: 'instant' });
+      // ⚠️ Jamais `window.scrollTo` ici : sans effet sous un dialogue ouvert,
+      // comme le compte rendu d'un export vers l'Optimizer.
+      remonterEnHaut();
     };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
@@ -2960,6 +2960,8 @@ function Application() {
             allMonsters={allMonsters}
             siegeDefenseTeams={siegeDef.state.teams}
             siegeOffenseTeams={siegeOff.state.teams}
+            onMemoriserSorts={(sorts) =>
+              (speedTuneEquipe.source === 'offense' ? siegeOff : siegeDef).setSortsSpeedTune(speedTuneEquipe.teamId, sorts)}
             onClose={() => setSpeedTuneEquipe(null)}
           />
         )}

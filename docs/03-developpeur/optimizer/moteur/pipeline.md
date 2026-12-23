@@ -20,7 +20,7 @@ avant terme rend. Les contraintes à ne pas casser sont dans
 | --- | --- | --- | --- |
 | Lancement | `src/hooks/useBuildOptimSearch.ts` | `useBuildOptimSearch` (`run`, `stop`, `cancel`) | [02-app/optimizer/feat-interruption.md](../../../02-app/optimizer/feat-interruption.md) |
 | Préparation | `src/workers/prepareForSearch.ts`, `src/lib/runeBuildOptim.ts` | `prepareOrRefuse`, `prepareSearch` | [elagages.md](elagages.md) |
-| Construction des moitiés | `src/workers/runeBuildOptim.worker.ts`, `src/workers/buildHalf.worker.ts`, `src/lib/rechercheRunes.ts`, `src/lib/constructionRapide.ts`, `src/lib/demiBuildsTypes.ts` | `buildHalfInWorker`, `construireMoitieTypee`, `construireMoitieRapideTypee` | [elagages.md](elagages.md) |
+| Construction des moitiés | `src/workers/runeBuildOptim.worker.ts`, `src/workers/buildHalf.worker.ts`, `src/lib/constructionTriee.ts`, `src/lib/demiBuildsUtiles.ts`, `src/lib/rechercheRunes.ts`, `src/lib/constructionRapide.ts`, `src/lib/demiBuildsTypes.ts` | `trierLesPrereglages`, `buildHalfInWorker`, `construireMoitieTypee`, `construireMoitieRapideTypee` | [elagages.md](elagages.md) |
 | Choix du régime | `src/workers/runeBuildOptim.worker.ts`, `src/workers/parallelPairing.ts`, `src/lib/appariementRapide.ts`, `src/lib/tranchesDeNote.ts` | `compartimentsDuParcours`, `analyserEspace` (`releverLignes`, `verifierEtEncoder`), `regimeAppariement`, `nombreDeTravailleurs` | [parallelisation.md](parallelisation.md) |
 | Appariement séquentiel | `src/workers/pairingDriver.ts`, `src/lib/rechercheRunes.ts`, `src/lib/appariementRapide.ts` | `lancerAppariement`, `drivePairing`, `apparier`, `apparierRapide` | [elagages.md](elagages.md), [02-app/optimizer/feat-interruption.md](../../../02-app/optimizer/feat-interruption.md) |
 | Appariement parallèle | `src/lib/appariementRapideParallele.ts`, `src/workers/appariementRapide.worker.ts`, `src/lib/travailleurAppariement.ts`, `src/lib/appariementRapide.ts` | `apparierRapideEnParallele`, `servirAppariement`, `parcourirMorceau` | [parallelisation.md](parallelisation.md) |
@@ -101,6 +101,13 @@ eux-mêmes : [elagages.md § Élagages sûrs](elagages.md),
 
 ## Construction des moitiés
 
+Le Worker trie d'abord les demi-builds utiles (`trierLesPrereglages`,
+`src/lib/constructionTriee.ts`). Le tri rend lui-même les compartiments d'un
+préréglage, sans Worker, sauf quand les minimums n'écartent presque rien
+([elagages.md § Le tri avant la rétention](elagages.md#le-tri-avant-la-rétention)).
+Tout le reste de cette section décrit ce qu'il ne rend pas : son `lanceur` se
+glisse devant celui des Workers, et l'union, elle, ne change pas.
+
 Le Worker construit les moitiés en parallèle, UN Worker enfant par moitié
 ET par préréglage construit (`construireMoitiesEmboiteesTypees`,
 `src/lib/constructionEmboitee.ts`, avec `buildHalfInWorker` sur
@@ -145,6 +152,9 @@ deux moitiés séparément (`halves.A`, `halves.B`). Le compte ne recule jamais
 et finit à `total`. Ce n'est pas une mesure du travail : une rune d'un
 préréglage plus étroit coûte moins (ses deux autres emplacements sont plus
 petits), et ses Workers finissent avant celui du préréglage de la recherche.
+Quand le tri a répondu pour le préréglage de la recherche, ces messages ne
+partent pas : l'écran montre la progression du tri (`phase: 'espace'`, étape
+`tri`).
 
 Hors Worker, `construireMoitieTypee` fait le
 même travail d'un bloc : le préréglage de la recherche, puis chaque
@@ -220,9 +230,10 @@ La référence objet reste disponible à l'outillage : `construireMoitie`
 en a besoin. `motifRepliConstruction` garde les replis de cette API objet
 vers `buildBuckets` (traceur, codes ou capacités hors Int32). Un traceur
 de diagnostic demande cette référence, jamais le chemin de l'écran.
-`searchBuildsSteps` construit directement les deux moitiés en colonnes.
-Le harnais suit le même chemin : `construireMoitiesEnParallele` orchestre
-`construireMoitiesEmboiteesTypees` ; chaque fil Node appelle
+`searchBuildsSteps` construit directement les deux moitiés en colonnes, sans le
+tri : c'est la recherche de référence des tests et des outils.
+Le harnais et le CLI suivent le chemin de l'écran : `construireMoitiesEnParallele`
+trie, puis orchestre `construireMoitiesEmboiteesTypees` ; chaque fil Node appelle
 `construireMoitieTypee` et transfère les tampons des colonnes. Les outils
 qui lisent encore les runes des `HalfCombo` passent explicitement par
 `construireMoitiesObjetsEnParallele`. Les diagnostics `--suivre` adaptent
@@ -256,6 +267,22 @@ Le Worker analyse une seule fois l'espace à parcourir,
   (`compterPaires` en rend le seul total) ;
 - le contrat numérique du noyau et, s'il tient, l'encodage des compartiments,
   en une lecture des demi-builds (`verifierEtEncoder`).
+
+Le tri des demi-builds utiles, à la place de la construction
+([elagages.md § Demi-builds utiles](elagages.md#demi-builds-utiles)),
+le rangement par note et cette analyse tiennent un seul fil, celui du
+Worker : quelques dixièmes de seconde d'ordinaire, des dizaines de secondes
+quand les compartiments comptent des millions de demi-builds. Chacun reçoit
+donc un `Avancer` facultatif (`src/lib/progressionEspace.ts`), à qui il dit la
+part faite, et `suiviDeLEspace` en tire une seule barre pour tous
+(`phase: 'espace'`, étapes `tri`, `rangement`, `comptage`, puis `lancement`, barre
+pleine, le temps que les Workers reçoivent leurs tableaux) : elle ne recule pas,
+un message part au plus tous les `PROGRESS_THROTTLE_MS`, et rien n'est montré
+d'un espace analysé plus vite que cela. Les poids des étapes sont des durées
+relevées sur une recherche ; ils ne servent qu'à la barre. Suivis ou non, ces
+calculs rendent la même chose (`tests/tranches-de-note.test.ts`,
+`tests/progression-espace.test.ts`). ⚠️ Le Worker ne rend pas la main pendant
+chacun d'eux : « Arrêter » n'est lu qu'après le tri, puis à la fin de l'analyse.
 
 L'appariement reprend cette analyse telle quelle (`espace`, passé à
 `lancerAppariement`) : ni le contrat ni l'encodage ne se refont, et le plan
@@ -854,6 +881,8 @@ appelle `stop` (`useBuildOptimSearch`), qui poste `{ stop: true }` au Worker
 de recherche. Le Worker (`self.onmessage`) lève son drapeau `stopped`, puis
 agit selon la phase :
 
+- tri des demi-builds utiles : le Worker lit l'arrêt dès le tri fini, et rend
+  un résultat vide, tronqué ;
 - construction des moitiés : les Workers enfants sont terminés
   (`terminate()`) et `stopBuildReject` fait sortir l'attente : résultat
   vide, tronqué ;
@@ -988,8 +1017,7 @@ plafond, comme avant.
   retransmis se reconnaît à sa plage. Au scellé, la dernière réduction
   laisse le reclassement à `activer`, qui reclasse alors tous les builds
   gardés, même quand l'aperçu en tenait déjà autant que le plafond (un
-  plafond sous les 3 000 lignes de l'aperçu : le reste de plafond d'un
-  palier d'« Exhaustif »), ou d'abord les meilleurs d'une grande sélection
+  plafond sous les 3 000 lignes de l'aperçu), ou d'abord les meilleurs d'une grande sélection
   ([§ Au scellé d'une grande sélection, ses meilleures lignes d'abord](#au-scellé-dune-grande-sélection-ses-meilleures-lignes-dabord)).
 - **L'instantané** porte `depassement` (`plafond`, `trouves`) dès que la
   recherche a trouvé plus que le plafond, pendant la collecte comme après ;
@@ -1003,6 +1031,50 @@ plafond, comme avant.
 La mémoire du classeur reste bornée par le plafond : `plafond + lot` lignes
 au plus, plus un bloc. Le temps d'une recherche qui dépasse le plafond n'est
 plus borné que par l'épuisement, le filet de temps et « Arrêter ».
+
+### Une recherche qui en prolonge une autre
+
+Quand ses demi-builds utiles sont trop nombreux pour une seule étape, la
+profondeur « Exhaustif » mène deux recherches entières l'une après l'autre
+([feat-profondeur-exhaustive.md](../../../02-app/optimizer/feat-profondeur-exhaustive.md)),
+et leurs builds forment un seul classement.
+
+- **Le Worker de recherche** déroule les étapes (`deroulerPaliers`) dans un
+  seul flux : les blocs de la seconde continuent la numérotation de la
+  première (`EmetteurCandidats`, `origine`), et le classeur n'est scellé
+  qu'une fois, à la fin, avec le bilan des deux (`bilanDesPaliers`). Entre
+  elles, il poste `{ type: 'palier' }` au classeur et l'étape à la page. Le
+  seuil de la sélection passe de la première à la seconde : elle saute dès
+  son départ ce qui ne peut plus entrer. Une erreur de la seconde étape clôt
+  le flux sur ce qui est déjà envoyé (`clore`).
+- **La sélection** (`nouvelleRecherche`) retient que ses lignes gardées
+  viennent d'avant. Un build reçu ensuite se cherche parmi elles par ses six
+  runes, dans une table d'ordinaux de quatre octets par case, refaite après
+  chaque réduction. Une recherche ne rend jamais deux fois le même build : il
+  suffit de comparer aux lignes d'avant. Un build d'avant que la réduction a
+  écarté ne se reconnaît plus, et n'a pas à l'être : sa note ne dépasse pas
+  le seuil.
+- **Le classeur** (`palierTermine`) classe tout ce que la première étape a
+  trouvé, comme au scellé, sans fermer la collecte. Puis il refait le
+  classement avec les builds arrivés depuis (`rafraichir`), au plus toutes
+  les 3 secondes et dix fois moins souvent que le temps qu'un classement
+  prend, tant que le flux tient sous quatre millions de lignes. L'ancien
+  classement reste servi jusqu'à ce que le nouveau soit prêt ; le cache des
+  vérifiés, lu par clé de build, vaut pour les deux.
+- **Une réduction pendant la seconde étape** ne retire pas le classement de
+  l'écran : l'index porte ses propres lignes. Ses notes ne se relisent plus
+  dans la sélection, dont les ordinaux ont changé (`generationDeLIndex`).
+- **Au scellé**, tout se reclasse sur les lignes gardées, sauf si le dernier
+  classement les porte déjà toutes. L'ancien reste servi pendant ce temps
+  (`indexServiJusquAuSuivant`), sans passer par une tête, qui le ramènerait à
+  3 000 lignes ; au-delà de quatre millions de lignes, il est rendu d'abord,
+  comme sans étape.
+- **Les confirmations en fond**, des drapeaux du magasin, passent d'un
+  classement au suivant (`reporterLesConfirmations`).
+
+Vérifié contre un classeur nourri d'un seul flux sans doublon
+(`testClassementProlonge`), et la sélection contre un tri stable de la réunion
+(`testSelectionMeilleursProlongee`).
 
 ### Au scellé d'une grande sélection, ses meilleures lignes d'abord
 
@@ -1137,20 +1209,24 @@ d'autant plus vite que le plafond est largement dépassé.
 - **La borne.** `ValidationTypee.bornesDeNote` majore la note de tout build
   retenu (`BornesDeNote`). Efficience et Vitesse : deux parts,
   `note ≤ a[demi-build A] + b[demi-build B]`. Efficience : la somme des
-  valeurs des runes de chaque moitié, sans perte. Vitesse : la VIT des runes
-  de chaque moitié, plus, du côté A, la VIT de base, les apports fixes et
+  valeurs des runes de chaque moitié, sans perte ; sous « Plafonner
+  l'efficience », moins la retenue que la paire subit au moins
+  (`BornesDeNote.retenue`,
+  [elagages.md § Plafonner l'efficience](elagages.md#plafonner-lefficience)).
+  Vitesse : la VIT des runes de chaque moitié, plus, du côté A, la VIT de base, les apports fixes et
   chaque set de VIT compté à son plus grand nombre d'activations
   (`activationsAuPlus` : celles que la recherche demande, plus ce que
   tiennent les emplacements que les sets demandés laissent libres). Sous la
   validation de référence, aucune borne : l'appariement n'y saute rien.
 - **PV effectifs : un produit.** La note vaut
   `PV · (C + K · DEF) / 1000 · ténacité` (`pvEffectifs`, `facteurTenacite`),
-  où PV et DEF sont les totaux de la fiche, leurs points d'aura, externes et
-  propres, et l'apport de l'effet unique de la relique. Chaque facteur se
+  où PV et DEF sont les totaux de la fiche, leurs points du début du combat
+  (invocateur, lead, auras externes et propres, `pctPvEtDefDebutCombat`) et
+  l'apport de l'effet unique de la relique. Chaque facteur se
   majore en deux parts, et `note ≤ (xA + xB) · (yA + yB)`
   (`BornesDeNote.produit`, `bornesPvEffectifs`) :
-  - le `ceil` du bonus en % et celui de l'aura comptent chacun pour un
-    point ;
+  - le `ceil` du bonus en % et celui des points du début du combat comptent
+    chacun pour un point ;
   - un bonus de set (Énergie, Gardien) et une aura propre (Amélioration,
     Détermination) se partagent entre les runes du set, `valeur / pièces`
     par rune ; le joker, qui complète au plus un set, reçoit la plus grande
@@ -1162,7 +1238,8 @@ d'autant plus vite que le plafond est largement dépassé.
     appelée sur les plus grands totaux et sur trois activations de chaque
     aura propre : elle est croissante en chacun ;
   - une valeur négative (base, voie fixe, bonus de set, somme d'une moitié,
-    aura externe, pourcentage de l'effet unique) ou une réduction des dégâts
+    aura externe, invocateur et lead ensemble, pourcentage de l'effet
+    unique) ou une réduction des dégâts
     reçus qui peut atteindre 100 % retirent la borne : le produit de deux
     majorants ne majore que des facteurs positifs.
 - **Dégâts réels : une table.** La note est le calcul de dégâts du sort
@@ -1209,7 +1286,7 @@ d'autant plus vite que le plafond est largement dépassé.
   `SearchParams.noteHorsRecherche`, produit par `noteHorsRechercheDe`
   (contexteResultat.ts) depuis la photo du lancement, celle qui note. Deux
   appelants le posent, le hook de l'écran à l'envoi de la demande (`lancer`,
-  useBuildOptimSearch.ts, paliers d'« Exhaustif » compris) et le CLI. Absent
+  useBuildOptimSearch.ts) et le CLI. Absent
   (harnais, scripts de diagnostic), ou quand deux runes du pool portent le
   même identifiant, ces deux objectifs n'ont ni borne ni note à
   l'appariement.
@@ -1225,8 +1302,10 @@ d'autant plus vite que le plafond est largement dépassé.
   `seuilDeProduit`). Une table passe par la même clé sous une forme affine
   de son logarithme, comparée à `seuilEnLog(seuil)` et refaite quand le
   seuil sort de la plage où elle vaut ; les survivants de la ligne relisent
-  ensuite leur cellule (`survivantsAuDessusDeLaTable`). En PV effectifs et
-  en Dégâts réels, un build validé n'est collecté que si sa note même
+  ensuite leur cellule (`survivantsAuDessusDeLaTable`). La retenue du
+  plafond d'efficience se lit de même sur les survivants
+  (`survivantsSousRetenue`). En PV effectifs, en Dégâts réels et en
+  Efficience plafonnée, un build validé n'est collecté que si sa note même
   dépasse `seuilDeProduit(seuil)`.
 - **Pourquoi le résultat ne change pas.** Le seuil est une note que
   `plafond` builds déjà reçus égalent ou dépassent. Une paire sautée, de
@@ -1260,7 +1339,9 @@ qui retire la borne et la demande que le hook de l'écran envoie. Pour
 Dégâts réels, par `tests/seuil-de-note-degats-reels.test.ts`, de la même
 façon, sur des sorts qui lisent chaque stat, des paliers et des sets
 demandés ; la croissance de la note en chaque stat et en chaque aura propre,
-sur tout le corpus des sorts, par `testMonotonieDegatsCorpus`.
+sur tout le corpus des sorts, par `testMonotonieDegatsCorpus`. Pour
+l'Efficience plafonnée, par `testEfficiencePlafonneeSousSeuil`, sur des
+espaces qui portent chaque set, lead et aura que la retenue lit.
 
 **Mesuré** sur un vrai compte (2026-12-19, CLI, deux Workers d'appariement,
 objectif Efficience, VIT ≥ 300). Au préréglage Bas, plafond de 100 000 :
@@ -1349,7 +1430,8 @@ paires et les builds sont les mêmes ; seul leur ordre change.
   contrat et encodage, plan des morceaux, noyau, Workers, seuil.
 - **Quand.** La recherche va au-delà du plafond (`auDelaDuPlafond`), en PV
   effectifs ou en Dégâts réels, sans build traceur ; elle ouvre au moins
-  `PAIRES_POUR_TRANCHER` paires (`compterPaires`) ; et chaque demi-build a
+  `PAIRES_POUR_TRANCHER` paires (`compteAuMoins`, les prédicats de
+  `compterPaires` arrêtés au seuil) ; et chaque demi-build a
   une clé finie. Sinon l'appariement parcourt les compartiments de la
   construction, tels quels. La clé manque sans ce que la note lit hors de la
   recherche (`noteHorsRecherche`), hors du contrat de la validation typée

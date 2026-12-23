@@ -47,9 +47,14 @@ const identique = (a: unknown, b: unknown, libelle: string) => { const d = ecart
 // Ce que la validation porte en plus de l'oracle, hors de la comparaison champ
 // par champ : les clés des sets, que lisent les bornes de note (`partsDeStat`),
 // et les auras propres de la paire validée, que lit la note exacte de
-// l'objectif lancé (`noteExacte` : `aurasSuivies`, `aurasDeLaPaire`).
+// l'objectif lancé (`noteExacte` : `aurasSuivies`, `aurasDeLaPaire`), et ce que
+// lit la retenue de « Plafonner l'efficience » (`effTotal` ; sa valeur est
+// jugée par efficience-plafonnee.test.ts, ses ratios sont vides sans plafond).
 // Tout autre champ ajouté fait échouer la comparaison.
-const AJOUTS_DEPUIS_L_ORACLE: readonly string[] = ['clesDesSets', 'aurasSuivies', 'aurasDeLaPaire'];
+const AJOUTS_DEPUIS_L_ORACLE: readonly string[] = [
+  'clesDesSets', 'aurasSuivies', 'aurasDeLaPaire',
+  'plafond', 'metric', 'ratiosA', 'ratiosB', 'voiesPlafonnees', 'mesureDeLaPaire',
+];
 const sansAjouts = (v: object) => Object.fromEntries(Object.entries(v).filter(([k]) => !AJOUTS_DEPUIS_L_ORACLE.includes(k)));
 
 interface Cas { nom: string; prepared: PreparedSearch; runesA: RuneDetail[]; runesB: RuneDetail[] }
@@ -67,7 +72,7 @@ function cas(): Cas[] {
     const maxStats: NonNullable<BuildRequirement['maxStats']> = rng() < 0.4 ? { def: 900 + Math.floor(rng() * 400) } : {};
     const requirement: BuildRequirement = {
       sets: rng() < 0.5 ? [SETS_JOKER[Math.floor(rng() * (SETS_JOKER.length - 1))]] : [], minStats, maxStats,
-      ...(rng() < 0.5 ? { auraResPre: { compter: true, res: 8, acc: 0 } } : {}),
+      ...(rng() < 0.5 ? { auraResPre: { compter: true, res: 10, acc: 0 } } : {}),
     };
     const params: SearchParams = { base: BASE, artifacts: [], pool, requirement, metric: rng() < 0.5 ? 'eff' : 'score', maxMs: Infinity, maxCollected: Infinity, slotFilterCap: 80 };
     const prepared = prepareSearch(params);
@@ -112,6 +117,9 @@ export default function testValidationParRune(): void {
     const { clesDesSets, pieces } = nouvelle as unknown as { clesDesSets: readonly string[]; pieces: Uint8Array };
     ok(clesDesSets.length === pieces.length && new Set(clesDesSets.slice(2)).size === clesDesSets.length - 2,
       `${c.nom} : en plus de l’oracle, une clé par indice de set (${clesDesSets.length})`);
+
+    const { plafond, ratiosA, ratiosB } = nouvelle as unknown as { plafond: unknown; ratiosA: Float64Array; ratiosB: Float64Array };
+    egal([plafond, ratiosA.length, ratiosB.length], [null, 0, 0], `${c.nom} : sans « Plafonner l'efficience », aucun ratio calculé`);
 
     // Trois lectures des sous-stats par rune jugée : le contrat, les lignes, la valeur (efficience ou score).
     const k = compteur(c.runesA, c.runesB);

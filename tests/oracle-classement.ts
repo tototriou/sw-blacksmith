@@ -1,5 +1,6 @@
 // Oracle objet conservé pour les différentiels ; aucun chemin de production ne l'importe.
 import { candidateMetricTotal, objectiveScore, sortCandidates, statTotal, type BuildCandidate, type Objective, type OptionsDeClassement, type RealDamageContext } from '../src/lib/runeBuildOptim';
+import type { PlafondEfficience } from '../src/lib/efficiencePlafonnee';
 import type { StatKey } from '../src/lib/effects';
 import type { RuneDetail } from '../src/types';
 import type { OptimMetric } from '../src/lib/runeOptim';
@@ -108,6 +109,7 @@ function scorerPour(
     damageSetup?: DamageSetup;
     runeById?: Map<number, RuneDetail>;
     metric?: OptimMetric;
+    plafondEfficience?: PlafondEfficience | null;
     artefactsDuBuild?: (c: BuildCandidate) => ArtifactDamageProfile | null;
     exclusiveDuBuild?: (c: BuildCandidate) => ApportExclusive | null;
     aurasPropresDe: (c: BuildCandidate) => AurasPropres;
@@ -121,7 +123,8 @@ function scorerPour(
   if (sortBy === 'efficience') {
     const { runeById, metric } = opts;
     if (!runeById || !metric) return null;
-    return (c) => candidateMetricTotal(c, runeById, metric);
+    const plafond = opts.plafondEfficience ?? null;
+    return (c) => candidateMetricTotal(c, runeById, metric, plafond);
   }
   if (sortBy === 'degats_reels') {
     const ctx = opts.realDamage;

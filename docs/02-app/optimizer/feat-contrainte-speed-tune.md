@@ -8,7 +8,8 @@ Voir aussi : [../speed-tuning/feat-export-optimizer.md](../speed-tuning/feat-exp
 [../speed-tuning/feat-ordre-des-sorts.md](../speed-tuning/feat-ordre-des-sorts.md),
 [feat-import-equipes.md](feat-import-equipes.md),
 [feat-speed-tune-depuis-optimizer.md](feat-speed-tune-depuis-optimizer.md) (régler ou corriger le plan sans repasser par une liste),
-[ecran/sous-proprietes-verrouillees.md](ecran/sous-proprietes-verrouillees.md).
+[ecran/sous-proprietes-verrouillees.md](ecran/sous-proprietes-verrouillees.md),
+[feat-ordre-et-tick.md](feat-ordre-et-tick.md) (un tick fixé resserre la zone ; l'ordre par les seules vitesses, sans plan).
 
 Fichiers : `src/lib/planSpeedTune.ts` (le plan, son plateau, sa zone et son
 verdict, calcul pur), `src/lib/contrainteSpeedTune.ts` (la contrainte d'un
@@ -50,7 +51,8 @@ le plan. Son membre est créé dans la liste comme aujourd'hui, sans contrainte.
 
 L'adversaire de référence est une ligne du camp d'en face : il entre dans le
 plan comme un adversaire ordinaire, à ses valeurs du moment. Il ne suit plus
-l'allié qu'il copiait.
+l'allié qu'il copiait. Réglé à la main, il porte `referenceReglee` : l'outil
+rouvert sur le plan ne le repose pas.
 
 ### Provenance des cases
 

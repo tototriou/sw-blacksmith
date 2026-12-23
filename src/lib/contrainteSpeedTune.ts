@@ -66,6 +66,18 @@ export function dansZone(z: ZoneMembre, fiche: number, swift: boolean, cumul206:
   return !!c?.intervalles.some(([a, b]) => fiche >= a && fiche <= b);
 }
 
+// La zone resserrée à une plage de VIT de fiche par état de Rapidité (bornes
+// incluses, `null` : aucune) : le tick fixé d'un membre attaché au speed tune.
+// ⚠️ Ici et non dans l'enveloppe : la zone a des trous, et tout ce qui la lit
+// (enveloppe, résolution, empreinte, recette) suit d'un coup.
+export function restreindreZone(z: ZoneMembre, plage: (swift: boolean) => { min: number | null; max: number | null }): ZoneMembre {
+  return { ...z, parSwift: z.parSwift.map((s) => {
+    const p = plage(s.swift);
+    return { ...s, classes: s.classes.map((c) => ({ ...c, intervalles: c.intervalles
+      .map(([a, b]): [number, number] => [Math.max(a, p.min ?? a), Math.min(b, p.max ?? b)]).filter(([a, b]) => a <= b) })) };
+  }) };
+}
+
 // L'enveloppe de VIT de fiche, toutes classes et tous états de Swift : elle
 // élargit, jamais ne resserre. `null` : zone vide.
 export function enveloppeZone(z: ZoneMembre): { min: number; max: number } | null {

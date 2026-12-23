@@ -216,6 +216,9 @@ son élément par `siegeLeadFor`).
   l'**ordre de jeu** entre monstres au même tick, on ajoute soi-même +1, +2…
   dans le champ bonus ; rien d'autre n'est affiché (ni vitesse de combat, ni
   ordre calculé). Un ordre voulu sans VIT se dit à part (« L'ordre de tour »).
+- Importé dans l'Optimizer, un bouton allumé devient le **tick** du monstre, et l'ordre
+  de tour du deck ses **rangs**
+  ([feat-ordre-et-tick.md](../../optimizer/feat-ordre-et-tick.md)).
 - Le bouton est **allumé** tant que la VIT tombe dans le tick : de pile à
   +15 au-dessus (`TICK_ABOVE_MARGIN`, la marge de `tickDanger`). Un +3 pour
   passer devant le garde allumé. Un clic, allumé ou non, remet la VIT pile au

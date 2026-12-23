@@ -18,6 +18,25 @@ let verrous = 0;
 // Position de défilement au moment du PREMIER verrou — c'est là qu'on revient.
 let departY = 0;
 
+/**
+ * Remonte la page en haut, même derrière un panneau ou un dialogue ouvert.
+ *
+ * ⚠️ Sous un verrou, `window.scrollTo` ne fait rien : `body` est hors du flux,
+ * décalé de `departY`. Changer de page derrière un dialogue (le compte rendu
+ * d'un export, ouvert avant l'arrivée sur l'Optimizer) laissait la nouvelle
+ * page décalée du défilement de l'ancienne, son haut hors de l'écran, puis l'y
+ * ramenait à la fermeture. On remet donc le décalage lui-même à zéro.
+ */
+export function remonterEnHaut(): void {
+  if (verrous > 0) {
+    departY = 0;
+    document.body.style.top = '0';
+  }
+  // ⚠️ `instant` et non `smooth` : ce n'est pas un déplacement DANS la page
+  // qu'on suit du regard, mais un changement de page.
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
 export function useScrollBloque(actif: boolean): void {
   useEffect(() => {
     if (!actif) return;

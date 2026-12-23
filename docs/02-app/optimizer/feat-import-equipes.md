@@ -183,7 +183,7 @@ identité d’espèce, reste ignoré pour son identité.
 
 `importerPrepaRtaOptimizer` propose « Prépa RTA », prend toutes les entrées
 et leurs sélecteurs RTA, sans aucune équipe ni lead importé. Les sections
-ne filtrent pas la prépa. Son contenu de liste est `arene`, même sans équipe.
+ne filtrent pas la prépa. Son contenu de liste est `rta`, même sans équipe.
 Le consommateur dédoublonne par sélecteur,
 jamais par espèce : deux slots d’une même espèce restent deux membres.
 
@@ -295,6 +295,12 @@ possédé. `unowned` ne sert que si aucune des deux faces n’est possédée.
 Une espèce possédée sans équipement résolvable est ignorée, jamais déclarée
 non possédée ; des copies épuisées sont ignorées avec raison. Un slot existant
 mais sans équipement résolvable du deck retenu n’est pas remplacé par la Box.
+
+L'**ordre de tour** du slot devient le rang du membre, et le raccourci « Tick
+rapide » ou « Tick lent » allumé sur sa VIT devient son tick (`tickAtteint`, le même
+calcul que l'écran des recommandations, lead du deck compris ; aucun pour un runage
+tout en Swift). Sur une liste existante, un membre déjà là prend le rang importé et
+garde son propre tick ([feat-ordre-et-tick.md](feat-ordre-et-tick.md)).
 
 Les minimums strictement positifs de `RecoSlot.stats` sont des **totaux de
 fiche**, comme dans `recoMatch.ts` : aucune base soustraite. La VIT passe par

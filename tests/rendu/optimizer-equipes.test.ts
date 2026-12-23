@@ -17,6 +17,8 @@ export const testRenduOptimizerDialogueEquipe = () => verifier('dialogue-equipe'
 export const testRenduTelephoneOptimizerDialogueEquipe = () => verifier('dialogue-equipe', true);
 export const testRenduOptimizerSpeedTuneOutil = () => verifier('speed-tune-outil');
 export const testRenduTelephoneOptimizerSpeedTuneOutil = () => verifier('speed-tune-outil', true);
+export const testRenduOptimizerOrdreEtTick = () => verifier('ordre-tick');
+export const testRenduTelephoneOptimizerOrdreEtTick = () => verifier('ordre-tick', true);
 export const testRenduOptimizerMesEquipesBande = () => verifier('mes-equipes-bande');
 export const testRenduTelephoneOptimizerMesEquipesBande = () => verifier('mes-equipes-bande', true);
 export const testRenduOptimizerCreationContenu = () => verifier('contenu-creation');

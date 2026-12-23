@@ -9,6 +9,7 @@ import type { ArtifactDetail, GearSet, Monster, RelicDetail, RuneDetail } from '
 import type { BoxItem } from './applyAccount';
 import type { ContenuListeOptimizer } from './optimizerMemberStorage';
 import type { ExclusionSelector } from './optimizerExclusion';
+import { lireReglageTour, type ReglageTour } from './ordreEtTick';
 import type { PlanSpeedTune } from './planSpeedTune';
 import type { RepliSpeedTune } from './speedTuneEquipe';
 import { planSpeedTuneValide } from './speedTuneEquipe';
@@ -71,10 +72,11 @@ const ONGLETS_ANCIENS: Readonly<Record<string, OngletEquipes>> = {
 
 // Le contenu de la liste créée par l'export vers l'Optimizer : le lead qui
 // agit dans l'onglet, d'après la règle relevée en jeu (`CONTENU_LEADS_JEU`) ;
-// le même pour toutes ses catégories.
-export const CONTENU_OPTIMIZER_ONGLET: Readonly<Record<CategorieEquipes, ContenuListeOptimizer>> = {
+// le même pour toutes ses catégories, sauf le raid des mondes, dont le tick a
+// sa propre taille (`contenuOptimizerDe`).
+const CONTENU_OPTIMIZER_ONGLET: Readonly<Record<CategorieEquipes, ContenuListeOptimizer>> = {
   arene: 'arene',
-  rta: 'arene',
+  rta: 'rta',
   guilde: 'guilde',
   cairos: 'donjon',
   labyrinthe: 'guilde',
@@ -84,6 +86,9 @@ export const CONTENU_OPTIMIZER_ONGLET: Readonly<Record<CategorieEquipes, Contenu
   'temple-chaos': 'autre',
   toa: 'autre',
 };
+export function contenuOptimizerDe(onglet: OngletEquipes): ContenuListeOptimizer {
+  return onglet === 'faille/raid' ? 'raid' : CONTENU_OPTIMIZER_ONGLET[categorieDe(onglet)];
+}
 
 export const PROVENANCES_EQUIPEMENT = [
   'porte', 'rta', 'siege-defense', 'siege-attaque', 'arene-defense', 'arene-attaque', 'deck', 'optimizer', 'aucun',
@@ -146,6 +151,8 @@ export interface MonstreEnregistre {
   unitId: number | null;
   provenance: ProvenanceEquipement;
   equipement: GearSet | null;
+  // Le rang et le tick réglés dans l'Optimizer, gardés pour y retourner.
+  tour?: ReglageTour;
 }
 
 export interface LienLigneEnregistre {
@@ -333,8 +340,10 @@ function lireLien(v: unknown): LienOptimizerEquipe | null {
 }
 
 function copierMonstre(m: MonstreEnregistre): MonstreEnregistre {
+  // Relu à chaque copie : un réglage malformé dans un fichier se perd seul.
+  const tour = lireReglageTour(m.tour);
   return { uid: m.uid, com2usId: m.com2usId, unitId: m.unitId, provenance: m.provenance,
-    equipement: m.equipement === null ? null : structuredClone(m.equipement) };
+    equipement: m.equipement === null ? null : structuredClone(m.equipement), ...(tour ? { tour } : {}) };
 }
 
 /* --------------------------------------------------------------------------

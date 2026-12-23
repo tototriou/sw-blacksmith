@@ -3729,7 +3729,7 @@ export const fr = {
       introuvable: (source: string) => `exclusion introuvable (${source})`,
     },
     // Le contenu de combat d'une liste, par clé de `ContenuListeOptimizer`.
-    contenus: { guilde: 'Guilde', donjon: 'Donjon', arene: 'Arène', autre: 'Autre' },
+    contenus: { guilde: 'Guilde', arene: 'Arène', rta: 'RTA', donjon: 'Donjon', raid: 'Raid des mondes', autre: 'Autre' },
     listes: {
       contenuListe: 'Contenu de la liste',
       choisirContenu: 'Choisis le contenu de la liste',
@@ -3854,7 +3854,7 @@ export const fr = {
         comptes: 'comptés automatiquement',
         optimiseFin: " sur chaque build, même s'ils ne sont pas recherchés : ne les saisis pas ici.",
         valeurs:
-          "Fight, Determination et Enhance ajoutent chacun 8 % de l'ATQ, de la DEF ou des PV de base ; Accuracy et Tolerance, 8 points de Précision ou de RES.",
+          "Fight, Determination et Enhance ajoutent chacun 8 % de l'ATQ, de la DEF ou des PV de base ; Accuracy et Tolerance, 10 points de Précision ou de RES.",
       },
       rappel: "Pense à vérifier les sets d'aura externes.",
       ajouter: "Ajouter un set d'aura",
@@ -3900,7 +3900,7 @@ export const fr = {
       },
       exhaustif: {
         libelle: 'Exhaustif',
-        aide: 'Part d’Extrême et élargit la recherche palier par palier, jusqu’à une recherche sans aucune élimination heuristique (toutes les runes, compartiments sans limite, quand ton inventaire le permet). Si le plafond de builds est atteint avant, la recherche s’arrête en gardant ses résultats : resserre alors les critères.',
+        aide: 'Cherche avec toutes tes runes, sans rien écarter. Avec des minimums très bas, montre d’abord les builds d’Extrême, puis va aussi loin que la mémoire de ton PC le permet. Les nouveaux builds rejoignent le même classement au fil de la recherche. Au-delà du plafond de builds, les meilleurs remplacent les moins bons.',
       },
     },
     criteres: {
@@ -3956,6 +3956,7 @@ export const fr = {
       kitsEnCours: 'Lecture des kits du plan…',
       zoneEnCours: 'Zone en cours de calcul…',
       zoneVide: 'Aucune vitesse ne tient le speed tune avec les autres lignes actuelles : la recherche ne part pas.',
+      zoneSansTick: 'Le speed tune et le tick fixé n’ont aucune vitesse commune : la recherche ne part pas. Change le tick ou le speed tune.',
       setsImpossibles: 'Aucun jeu de sets ne tient les cumuls de passif du plan : la recherche ne part pas.',
       zoneTitre: (nom: string) => `Vitesses de ${nom} qui respectent l’ordre et le speed tuning comme défini`,
       colonnes: { combat: 'VIT. combat', totale: 'VIT totale', swift: (set: string) => `Set ${set}` },
@@ -3979,8 +3980,6 @@ export const fr = {
       cumulsNonTenus: (noms: string) => `cumuls du plan non tenus pour ${noms}`,
       ordreCasse: 'l’ordre voulu n’est pas tenu',
       rechercheBloquee: 'Speed tune : la zone n’est pas prête, la recherche ne part pas.',
-      validationCasse: 'Ce build casse l’ordre avec les builds actuels.',
-      validationCasseTitre: 'Valider malgré le speed tune ?',
       validerQuandMeme: 'Valider quand même',
       condition: 'Contrainte de speed tune',
       conditionBloquante: (min: string, max: string) =>
@@ -4053,6 +4052,18 @@ export const fr = {
           'Rapide + Volonté est autorisé, Rapide avec deux runes isolées ne l’est pas. Volonté + Protection + Vengeance est autorisé, Volonté + Protection avec deux runes isolées ne l’est pas. Quatre Volonté comptent pour deux sets complets.',
         intangible: 'Une rune Intangible est acceptée quand elle complète un set. La recherche peut être un peu plus lente avec ce réglage.',
       },
+      plafonnerEfficience: 'Plafonner l’efficience',
+      // Les noms de stat viennent du lexique du jeu (`jeu.stats`), jamais écrits ici.
+      plafonnerEfficienceAide: {
+        seuils: (tc: string, res: string, pre: string) =>
+          `Activé, l’efficience d’un build ne compte plus ce qui dépasse ces seuils : ${tc} 100 %, ${res} 100 %, ${pre} 85 %.`,
+        pourquoi: (pre: string) =>
+          `Le jeu plafonne ces stats à 100 %, et tout monstre garde au moins 15 % de chance de résister : au-delà de 85 %, ${pre} n’apporte plus rien.`,
+        lead: (etat: string, pre: string, auras: string) =>
+          `Le lead choisi dans « ${etat} » compte dans le total : avec un lead de 41 % de ${pre}, tout ce qui dépasse 44 % de ${pre} sur le build est retiré. Quand « ${auras} » est activé, ces auras comptent aussi, celles de « ${etat} » comme celles du build.`,
+        bareme:
+          'Les points en trop sont retirés au barème d’une sous-stat, jamais plus que ce que les runes apportent sur cette stat. Le Score est plafonné de la même façon. Le réglage vaut pour la prochaine recherche.',
+      },
       diagnostic: 'Diagnostic approfondi sur 0 résultat',
       diagnosticAide:
         'Après une recherche à 0 résultat, identifie quelle condition posée libère le plus de candidats si on la retire — ',
@@ -4069,7 +4080,7 @@ export const fr = {
         tolerance: 'Tolerance',
         ou: ' ou ',
         accuracy: 'Accuracy',
-        ajoute: ' ajoute 8 points de RES ou de Précision aux ',
+        ajoute: ' ajoute 10 points de RES ou de Précision aux ',
         minMax: 'minimums et aux maximums',
         conditions: (ou: string) =>
           ` de ces deux conditions : ceux des autres monstres, saisis dans ${ou}, et ceux que forment les runes de chaque build.`,
@@ -4219,6 +4230,105 @@ export const fr = {
       retirer: 'Retirer',
     },
     // Les monstres de la liste active (zone C).
+    // L'ordre de tour et le tick d'un membre (feat-ordre-et-tick.md). Une vitesse
+    // de combat s'écrit toujours suivie de son bonus de runes (`vitesse`).
+    tour: {
+      vitesse: (combat: string, bonus: string) => `${combat} (${bonus})`,
+      plage: (a: string, b: string, ba: string, bb: string) => `${a} à ${b} (${ba} à ${bb})`,
+      auMoins: (a: string, ba: string) => `au moins ${a} (${ba})`,
+      auPlus: (b: string, bb: string) => `au plus ${b} (${bb})`,
+      rangDe: (nom: string) => `Rang de ${nom} dans l’ordre de tour`,
+      tickDe: (nom: string) => `Tick de ${nom}`,
+      libre: 'Libre',
+      rang: (n: number) => (n === 1 ? '1er à jouer' : `${n}e à jouer`),
+      numeroter: 'Numéroter dans l’ordre de la liste',
+      retirerRangs: 'Retirer tous les rangs',
+      touteLEquipe: 'Toute l’équipe',
+      tick: (n: number) => `Tick ${n}`,
+      tickVide: 'Tick',
+      optionTick: (n: number, a: string, b: string) => `Tick ${n} (${a} à ${b})`,
+      optionRapide: (n: number, a: string, b: string) => `Tick rapide, ${n} (${a} à ${b})`,
+      optionLent: (n: number, a: string, b: string) => `Tick lent, ${n} (${a} à ${b})`,
+      equipeAuTick: (n: number) => `Toute l’équipe au tick ${n}`,
+      retirerTicks: 'Retirer tous les ticks',
+      rangDuPlan: 'L’ordre vient du speed tune : il se change dans « Speed tune ».',
+      rangHorsPlan: 'Détaché du speed tune : aucun rang.',
+      deCote: (n: number, contenu: string) => `Tick ${n} (${contenu}) mis de côté : choisis un tick de ce contenu`,
+      contenus: { siege: 'siège et arène', raid: 'raid des mondes', rta: 'RTA' },
+      pasValide: 'Pas encore validé',
+      cherche: (plage: string) => `Cherche ${plage}`,
+      valide: (vitesse: string) => `Validé, ${vitesse} en combat`,
+      kits: 'Lecture des sorts…',
+      court: {
+        reglages: (n: number) => `Le tick ${n} contredit l’ordre`,
+        tickBas: (v: string, manque: number, n: number) => `${v} : il manque ${manque} pour le tick ${n}`,
+        tickHaut: (v: string, reel: number, n: number) => `${v} : tick ${reel}, pas ${n}`,
+        apres: (v: string, nom: string) => `${v} : joue après ${nom}`,
+        avant: (v: string, nom: string) => `${v} : joue avant ${nom}`,
+        impossible: 'Aucune vitesse possible',
+      },
+      probleme: {
+        reglages: (a: string, tickA: number, b: string, tickB: number) => `${a} doit jouer avant ${b}, mais son tick ${tickA} est plus lent que le tick ${tickB} de ${b}.`,
+        tickBas: (nom: string, v: string, manque: number, n: number) => `${nom} est à ${v} en combat : il manque ${manque} de VIT pour le tick ${n}.`,
+        tickHaut: (nom: string, v: string, trop: number, reel: number, n: number) => `${nom} est à ${v} en combat : tick ${reel} au lieu du tick ${n}, ${trop} de VIT en trop.`,
+        ordre: (a: string, va: string, b: string, vb: string) => `${a} doit jouer avant ${b}, mais ${b} est plus rapide : ${vb} contre ${va}.`,
+        egalite: (a: string, va: string, b: string, vb: string) => `${a} doit jouer avant ${b}, mais à vitesse égale, ${va} et ${vb}, ${b} joue d’abord : il est placé avant dans l’équipe.`,
+        impossible: (nom: string, raisons: string) => `Aucune vitesse possible pour ${nom}. ${raisons}`,
+      },
+      raison: {
+        apres: (noms: string, v: string, limite: string) => `Il joue après ${noms}, à ${v} : ${limite}.`,
+        avant: (noms: string, v: string, limite: string) => `Il joue avant ${noms}, à ${v} : ${limite}.`,
+        garde: (noms: string, limite: string) => `Une place est gardée pour ${noms}, à chercher : ${limite}.`,
+        tick: (n: number, plage: string) => `Le tick ${n} demande ${plage}.`,
+        et: ' et ',
+      },
+      corriger: {
+        auTick: (nom: string, n: number) => `${nom} au tick ${n}`,
+        echanger: 'Échanger leurs rangs',
+        placer: (a: string, b: string) => `Placer ${a} avant ${b}`,
+        retirerTick: (nom: string) => `Retirer le tick de ${nom}`,
+      },
+      bande: {
+        leads: (plan: number, equipe: number) => `Le speed tune compte un lead de VIT de ${plan} %, l’équipe en a un de ${equipe} %.`,
+        reste: (noms: string) => `Reste à chercher : ${noms}.`,
+        ordreTenu: 'Ordre tenu.',
+        ticksAtteints: 'Ticks atteints.',
+        toutTenu: 'Ordre tenu, ticks atteints.',
+        sorts: (a: string, b: string) => `Les vitesses tiennent l’ordre, mais avec leurs sorts ${a} joue avant ${b}. À vérifier dans « Speed tune ».`,
+      },
+      encart: {
+        titre: (nom: string) => `Vitesse de ${nom} en combat`,
+        ordre: 'Ordre de tour',
+        minimumSaisi: (v: string) => `Ta VIT min saisie, ${v} de VIT totale, relève le minimum.`,
+        cherchee: 'Recherchée',
+        totale: (plage: string) => `VIT totale recherchée : ${plage}.`,
+        totaleEntre: (a: string, b: string) => `${a} à ${b}`,
+        totaleMin: (a: string) => `${a} au moins`,
+        totaleMax: (b: string) => `${b} au plus`,
+        retirerMinimum: 'Retirer la VIT min saisie',
+        bloque: 'La recherche ne part pas.',
+        horsAtteinte: (nom: string, v: string) => `Avec tes runes disponibles, ${nom} atteint au plus ${v} en combat.`,
+        horsAtteinteBas: (nom: string, v: string) => `Même sans rune de VIT, ${nom} est déjà à ${v} en combat.`,
+        avecSpeedTune: 'Le tick resserre les vitesses du speed tune ci-dessous.',
+      },
+      conditions: {
+        ordre: 'Ordre',
+        titre: 'La VIT minimum vient de l’ordre de tour ou du tick réglés sur la carte du monstre ; les retirer la rend saisissable.',
+        maxSousMinimum: (max: string, min: string) => `La VIT maximum (${max}) est sous le minimum que demandent l’ordre de tour ou le tick (${min}) : la recherche ne peut pas partir. Relève-la ou vide le champ.`,
+        minSurMaximum: (min: string, max: string) => `La VIT minimum (${min}) dépasse le maximum que demande l’ordre de tour (${max}) : la recherche ne peut pas partir. Baisse-la ou vide le champ.`,
+      },
+      validation: {
+        titre: 'Ce build casse un réglage',
+        intro: 'Si tu le valides :',
+        speedTune: 'L’ordre du speed tune ne tient plus avec les builds actuels.',
+      },
+      place: {
+        aide: 'À vitesse égale, le monstre placé avant joue avant.',
+        echanger: (a: string, b: string) => `Placer ${b} avant ${a}`,
+        duPlan: 'La place des monstres se règle dans « Speed tune ».',
+        titre: 'Place dans l’équipe',
+      },
+    },
     zoneC: {
       monstresDe: (nom: string) => `Monstres de « ${nom} »`,
       monstres: 'Monstres de la liste',
@@ -4382,28 +4492,37 @@ export const fr = {
         runes: (lues: string, total: string) => `${lues} / ${total} runes`,
         enAttente: 'en attente…',
         preparation: 'Préparation…',
+        // Entre les deux moitiés construites et la recherche (src/lib/progressionEspace.ts).
+        espace: {
+          tri: (pct: string) => `Préparation — demi-builds triés : ${pct} %`,
+          rangement: (pct: string) => `Préparation — demi-builds rangés par note : ${pct} %`,
+          comptage: (pct: string) => `Préparation — combinaisons comptées : ${pct} %`,
+          lancement: () => 'Préparation — la recherche démarre…',
+        },
         examinees: (examinees: string, total: string, trouvees: string) =>
           `${examinees} / ${total} combinaisons examinées · ${trouvees} trouvée(s)`,
         attendez: 'Attendez la fin de la recherche pour être sûr de trouver votre build optimal.',
-        // Profondeur « Exhaustif » (src/lib/profondeurExhaustive.ts) : le palier en cours, puis la raison de l'arrêt.
+        // Profondeur « Exhaustif » (src/lib/profondeurExhaustive.ts) : l'étape en cours, puis comment la recherche s'est finie.
         exhaustif: {
-          palier: (nom: string) => `Recherche exhaustive : palier ${nom}`,
-          // Un palier au-delà d'Extrême se nomme par son pré-filtrage.
-          runesParEmplacement: (n: string) => `${n} runes par emplacement`,
-          // Le palier qui garde toutes les runes et tous les demi-builds (compartiments sans limite).
-          toutesLesRunes: 'toutes les runes, compartiments sans limite',
-          complete: (nom: string) => `Recherche exhaustive : complète au palier ${nom}, sans aucune élimination heuristique.`,
-          fin: (nom: string, raison: string) => `Recherche exhaustive : arrêtée au palier ${nom}, ${raison}.`,
-          // Un palier coupé : le palier complet d'avant, gardé pendant qu'il tournait, fait le résultat.
-          garde: (coupe: string, raison: string, nom: string) => `Recherche exhaustive : ${raison} au palier ${coupe} ; résultats du palier ${nom}, le dernier complet.`,
-          // Plafond de builds ou mémoire : la recette est trop peu contrainte.
-          resserrer: 'Resserre les critères pour que la recherche puisse être exhaustive.',
+          etapeUnique: 'Recherche exhaustive : toutes les runes, sans rien écarter.',
+          etapeExtreme: 'Recherche exhaustive, étape 1 sur 2 : profondeur Extrême.',
+          etapeLarge: (compartiments: string) =>
+            `Recherche exhaustive, étape 2 sur 2 : toutes les runes, ${compartiments}. Les nouveaux builds rejoignent le classement.`,
+          sansLimite: 'compartiments sans limite',
+          places: (n: string) => `compartiments de ${n} places`,
+          complete: 'Recherche exhaustive terminée et complète : aucune possibilité n’a été écartée.',
+          // Toutes les runes, mais la mémoire de l'appareil ne permettait pas des compartiments sans limite.
+          incomplete: (n: string) =>
+            `Recherche exhaustive terminée : toutes les runes ont été prises, mais des compartiments de ${n} places ont débordé, faute de mémoire pour les agrandir. Des builds peuvent manquer.`,
+          // `etape` : `null` pour la recherche en une étape.
+          coupee: (etape: number | null, raison: string) =>
+            `Recherche exhaustive arrêtée${etape === null ? '' : ` à l’étape ${etape} sur 2`} : ${raison}. Les builds trouvés jusque-là restent dans le classement.`,
+          resserrer: 'Resserre les critères pour qu’elle puisse aller au bout.',
           raisons: {
-            plafond: 'plafond de builds atteint',
             memoire: 'mémoire de l’appareil atteinte',
-            temps: 'filet de 10 minutes écoulé',
-            arret: 'recherche arrêtée',
-            dernier: 'dernier palier atteint',
+            temps: 'limite de 10 minutes atteinte',
+            arret: 'arrêt demandé',
+            erreur: 'une erreur est survenue',
           },
         },
         classement: (trouves: string) => `Recherche terminée : ${trouves} builds trouvés. Classement en cours…`,

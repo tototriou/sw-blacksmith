@@ -17,7 +17,7 @@ import EnteteResultats from '../../src/components/outils/optimizer/EnteteResulta
 import PaginationResultats from '../../src/components/outils/optimizer/PaginationResultats';
 import ReglagesAvancesContenu from '../../src/components/outils/optimizer/ReglagesAvancesContenu';
 import ProgressionRecherche from '../../src/components/outils/optimizer/ProgressionRecherche';
-import { PREMIER_PALIER, etatExhaustif, type EtatExhaustif, type Palier } from '../../src/lib/profondeurExhaustive';
+import { PALIER_DIRECT, PALIER_EXTREME, etatExhaustif, type EtatExhaustif, type Palier } from '../../src/lib/profondeurExhaustive';
 import type { BuildOptimStatus } from '../../src/hooks/useBuildOptimSearch';
 import { rechercheClasseeTest } from './optimizer-classement-banc';
 
@@ -27,6 +27,7 @@ const MEULES_ANTIQUES = 'Simuler max meules/gemmes antiques';
 // Retiré de l'écran, comme « Prioriser… » ci-dessous.
 const EPUISEMENT = "Rechercher jusqu'à épuisement complet";
 const SANS_BROKEN = 'Interdire les broken sets';
+const PLAFONNER = 'Plafonner l’efficience';
 const DIAGNOSTIC = 'Diagnostic approfondi sur 0 résultat';
 // Retiré de l'écran : ne doit plus apparaître dans aucun format.
 const PRIORISER = 'Prioriser les stats les plus difficiles';
@@ -65,10 +66,10 @@ export function testRenduOptimizerReglagesAvancesContenu() {
   const telephone = options(MONSTRE);
   const aidesFixes = [...telephone.matchAll(/<div class="flex-none"><div class="relative"><button\b[^>]*aria-label="([^"]+)"/g)].map((m) => decoder(m[1]));
   ok(aidesFixes.includes(COMPTER), 'panneau « Options » : l’aide des auras garde sa largeur, seul le libellé peut rétrécir');
-  egal(noms(telephone), [PLUS15, MEULES, MEULES_ANTIQUES, SANS_BROKEN, DIAGNOSTIC, VERIFIER, COMPTER],
-    'panneau « Options » : les interrupteurs, les trois lignes de simulation en tête, puis les broken sets, l’interrupteur des auras en dernier');
+  egal(noms(telephone), [PLUS15, MEULES, MEULES_ANTIQUES, SANS_BROKEN, PLAFONNER, DIAGNOSTIC, VERIFIER, COMPTER],
+    'panneau « Options » : les interrupteurs, les trois lignes de simulation en tête, puis les broken sets et le plafond d’efficience, l’interrupteur des auras en dernier');
   const sansFile = options({ ...MONSTRE, optimiserArtefacts: false });
-  egal(noms(sansFile), [PLUS15, MEULES, MEULES_ANTIQUES, SANS_BROKEN, DIAGNOSTIC, COMPTER],
+  egal(noms(sansFile), [PLUS15, MEULES, MEULES_ANTIQUES, SANS_BROKEN, PLAFONNER, DIAGNOSTIC, COMPTER],
     'sans optimisation d’artéfacts : « Vérifier toutes… » masqué, l’interrupteur des auras rendu sans condition, en dernier');
 
   const etat = (html: string, nom: string) => interrupteurs(html, ANCRE).find((x) => x.nom === nom)?.coche;
@@ -79,6 +80,9 @@ export function testRenduOptimizerReglagesAvancesContenu() {
   ok(etat(telephone, SANS_BROKEN) === false && etat(options({ ...MONSTRE, interdireBroken: true }), SANS_BROKEN) === true,
     '« Interdire les broken sets » : désactivé par défaut, affiche `interdireBroken`');
   ok(boutons(telephone).some((b) => b.ariaLabel === SANS_BROKEN), '« Interdire les broken sets » a son aide');
+  ok(etat(telephone, PLAFONNER) === false && etat(options({ ...MONSTRE, plafonnerEfficience: true }), PLAFONNER) === true,
+    '« Plafonner l’efficience » : désactivé par défaut, affiche `plafonnerEfficience`');
+  ok(boutons(telephone).some((b) => b.ariaLabel === PLAFONNER), '« Plafonner l’efficience » a son aide');
   const simulation = { plus15: true, meules: { actif: false, grade: 'hero' }, meulesAntiques: { actif: true, grade: 'legend' } };
   const simule = options({ ...MONSTRE, simulationRunes: simulation });
   egal([PLUS15, MEULES, MEULES_ANTIQUES].map((n) => etat(telephone, n)), [false, false, false], 'les trois lignes de simulation : désactivées par défaut');
@@ -131,7 +135,7 @@ export function testRenduOptimizerProfondeurExhaustive() {
       setVerifierToutesLesCombinaisons={() => {}} simulationRunes={{ plus15: false, meules: { actif: false, grade: 'legend' }, meulesAntiques: { actif: false, grade: 'legend' } }}
       setSimulationRunes={() => {}} interrupteurResPrePanneauRef={{ current: null }} interrupteurResPreBureauRef={{ current: null }}
       attentionResPre={null} compterAurasResPre setCompterAurasResPre={() => {}} interdireBroken={false} setInterdireBroken={() => {}}
-      bureau={bureau} />);
+      plafonnerEfficience={false} setPlafonnerEfficience={() => {}} bureau={bureau} />);
   const g = globalThis as { swblacksmithBureau?: unknown };
   const avant = g.swblacksmithBureau;
   try {
@@ -146,7 +150,7 @@ export function testRenduOptimizerProfondeurExhaustive() {
     const app = auTelephone(() => rendreOptimizer({ ...AVEC_MONSTRE, slotFilterPreset: 'exhaustif' }, true));
     egal(paliers(app), [['Bas', false], ['Moyen', false], ['Haut', false], ['Extrême', false], ['Exhaustif', true]],
       'application de bureau, format téléphone : « Exhaustif » après Extrême, choisi');
-    ok(!!boutons(app).find((b) => b.texte === 'Exhaustif')?.title && texteVisible(app).includes('resserre alors les critères'),
+    ok(!!boutons(app).find((b) => b.texte === 'Exhaustif')?.title && texteVisible(app).includes('Les nouveaux builds rejoignent le même classement'),
       '« Exhaustif » expliqué, son avertissement sous les crans');
     egal(paliers(contenu(true)), [['Bas', false], ['Moyen', false], ['Haut', false], ['Extrême', false], ['Exhaustif', true]],
       'application de bureau, format bureau : « Exhaustif » après Extrême, choisi');
@@ -158,26 +162,27 @@ export function testRenduOptimizerProfondeurExhaustive() {
 
   const ligne = (status: BuildOptimStatus, exhaustif: EtatExhaustif | null) =>
     texteVisible(rendre(<ProgressionRecherche status={status} progress={null} refusal={null} compteAffiche={{ compte: 0 }} exhaustif={exhaustif} />));
-  const RESSERRER = 'Resserre les critères pour que la recherche puisse être exhaustive.';
-  const P600: Palier = { rang: 1, cap: 600, tout: false }, P1200: Palier = { rang: 2, cap: 1200, tout: false };
-  ok(ligne('running', etatExhaustif(PREMIER_PALIER)).includes('Recherche exhaustive : palier Extrême'), 'en cours, premier palier : nommé par son préréglage');
-  ok(ligne('running', etatExhaustif(P1200)).includes('Recherche exhaustive : palier 1 200 runes par emplacement'), 'en cours, au-delà : nommé par son pré-filtrage');
-  ok(ligne('done', etatExhaustif({ rang: 1, cap: 400, tout: true }, 'exhaustif'))
-    .includes('Recherche exhaustive : complète au palier toutes les runes, compartiments sans limite, sans aucune élimination heuristique.'),
-  '« toutes les runes » : nommé par ce qu’il fait');
-  const sature = ligne('done', etatExhaustif(PREMIER_PALIER, 'plafond'));
-  ok(sature.includes('Recherche exhaustive : arrêtée au palier Extrême, plafond de builds atteint.') && sature.includes(RESSERRER),
-    'Extrême saturé : arrêt nommé, et l’invitation à resserrer les critères');
-  const coupe = ligne('done', etatExhaustif(P600, 'plafond', { palier: P1200, raison: 'plafond' }));
-  ok(coupe.includes('Recherche exhaustive : plafond de builds atteint au palier 1 200 runes par emplacement ; résultats du palier 600 runes par emplacement, le dernier complet.')
-    && coupe.includes(RESSERRER), 'palier coupé : son nom, la raison, le palier gardé qui fait le résultat, et resserrer');
-  ok(ligne('done', etatExhaustif(P600, 'exhaustif')).includes('Recherche exhaustive : complète au palier 600 runes par emplacement, sans aucune élimination heuristique.'),
-    'palier sans heuristique : la recherche est exhaustive');
-  const arret = ligne('done', etatExhaustif(PREMIER_PALIER, 'arret', { palier: P600, raison: 'arret' }));
-  ok(arret.includes('recherche arrêtée au palier 600 runes par emplacement ; résultats du palier Extrême') && !arret.includes(RESSERRER),
-    '« Arrêter » pendant un palier : même phrase, raison nommée, sans invitation à resserrer');
-  ok(ligne('done', etatExhaustif({ rang: 7, cap: 38_400, tout: false }, 'dernier')).includes('arrêtée au palier 38 400 runes par emplacement, dernier palier atteint.'), 'dernier palier complet : son nom');
-  ok(!ligne('done', null).includes('Recherche exhaustive') && !ligne('running', etatExhaustif(P600, 'plafond')).includes('Recherche exhaustive'),
+  const RESSERRER = 'Resserre les critères pour qu’elle puisse aller au bout.';
+  const LARGE: Palier = { rang: 1, cap: 860, places: Infinity, utiles: false }, LIMITEE: Palier = { ...LARGE, places: 1_440_000 };
+  const directe = ligne('running', etatExhaustif(PALIER_DIRECT));
+  ok(directe.includes('Recherche exhaustive : toutes les runes, sans rien écarter.') && !directe.includes('étape'), `en une étape : ce qu’elle prend, sans parler d’étapes (${directe})`);
+  const directeCoupee = ligne('done', etatExhaustif(PALIER_DIRECT, 'memoire'));
+  ok(directeCoupee.includes('Recherche exhaustive arrêtée : mémoire de l’appareil atteinte.') && directeCoupee.includes(RESSERRER), `en une étape, coupée : la raison sans étape (${directeCoupee})`);
+  ok(ligne('running', etatExhaustif(PALIER_EXTREME)).includes('Recherche exhaustive, étape 1 sur 2 : profondeur Extrême.'), 'en deux étapes, la première');
+  ok(ligne('running', etatExhaustif(LARGE)).includes('étape 2 sur 2 : toutes les runes, compartiments sans limite. Les nouveaux builds rejoignent le classement.'),
+    'en cours, seconde étape : ce qu’elle prend, et où vont ses builds');
+  const limitee = ligne('running', etatExhaustif(LIMITEE));
+  ok(limitee.includes('toutes les runes, compartiments de 1 440 000 places.') && !/par emplacement/.test(limitee), `seconde étape limitée par la mémoire : la taille des compartiments, jamais un nombre de runes par emplacement (${limitee})`);
+  ok(ligne('done', etatExhaustif(LARGE, 'exhaustif')).includes('Recherche exhaustive terminée et complète : aucune possibilité n’a été écartée.'), 'finie sans rien écarter');
+  const debordee = ligne('done', etatExhaustif(LIMITEE, 'dernier'));
+  ok(debordee.includes('Recherche exhaustive terminée : toutes les runes ont été prises, mais des compartiments de 1 440 000 places ont débordé') && !debordee.includes('arrêtée'),
+    `allée au bout, des compartiments ont débordé : « terminée », jamais « arrêtée » (${debordee})`);
+  for (const [fin, raison] of [['memoire', 'mémoire de l’appareil atteinte'], ['temps', 'limite de 10 minutes atteinte'], ['arret', 'arrêt demandé'], ['erreur', 'une erreur est survenue']] as const) {
+    const coupee = ligne('done', etatExhaustif(LARGE, fin));
+    ok(coupee.includes(`Recherche exhaustive arrêtée à l’étape 2 sur 2 : ${raison}. Les builds trouvés jusque-là restent dans le classement.`) && coupee.includes(RESSERRER) === (fin === 'memoire'),
+      `coupée (${fin}) : l’étape, la raison, ce qui reste ; resserrer sur la mémoire seulement`);
+  }
+  ok(!ligne('done', null).includes('Recherche exhaustive') && !ligne('running', etatExhaustif(LARGE, 'arret')).includes('Recherche exhaustive'),
     'sans Exhaustif, ou un état fini pendant une recherche : aucune ligne');
 }
 
@@ -243,6 +248,15 @@ export function testRenduOptimizerResultatsEntete() {
   const enCours = texteVisible(recherche({ status: 'running', result: null,
     progress: { phase: 'pairing', explored: 1234, found: 7, pct: 0.5, totalPairs: 5000, candidates: [] } }));
   ok(enCours.includes('1 234 / 5 000 combinaisons examinées · 7 trouvée(s)'), 'appariement : examinées sur l’espace à épuiser, et le compte des trouvées');
+
+  for (const [etape, ligne] of [['tri', 'Préparation — demi-builds triés : 42 %'], ['rangement', 'Préparation — demi-builds rangés par note : 42 %'], ['comptage', 'Préparation — combinaisons comptées : 42 %'], ['lancement', 'Préparation — la recherche démarre…']] as const) {
+    const props = { status: 'running', progress: { phase: 'espace', etape, pct: 0.42 }, refusal: null, compteAffiche: { compte: 3 } } as const;
+    const telephone = rendre(<ProgressionRecherche {...props} />), bureau = rendre(<ProgressionRecherche {...props} compacte />);
+    ok(telephone.includes('width:42%') && !bureau.includes('width:') && [telephone, bureau].every((h) => texteVisible(h).replace(/\s/g, ' ').trim() === ligne),
+      `entre la préparation et la recherche : « ${ligne} », avec sa barre au téléphone, seule au bureau`);
+  }
+  ok(!texteVisible(recherche({ status: 'running', result: null, progress: { phase: 'espace', etape: 'comptage', pct: 0.42 } })).includes('combinaisons examinées'),
+    'entre la préparation et la recherche : dans l’écran, aucune ligne de recherche à la place');
 
   const vide = recherche({ status: 'done', result: resultat(0) });
   const tVide = texteVisible(vide);

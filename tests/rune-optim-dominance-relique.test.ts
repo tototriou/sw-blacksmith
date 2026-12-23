@@ -160,14 +160,14 @@ function note(cas: Cas, runes: RuneDetail[], rel: RelicDetail | undefined): numb
 }
 
 // Conditions jugées par l'oracle lui-même (relique fixe) : fiche
-// `computeStats`, plus 8 points RES/PRE par activation propre, toggle actif.
+// `computeStats`, plus 10 points RES/PRE par activation propre, toggle actif.
 function respecteOracle(cas: Cas, runes: RuneDetail[], rel: RelicDetail | undefined): boolean {
   const stats = computeStats({ base: BASE, runes, artifacts: cas.paire ?? [], relic: rel });
   const actifs = activeSets(runes.map((r) => r.set));
   const cond = (k: StatKey) => {
     const t = stats.find((s) => s.key === k)?.total ?? 0;
-    if ((cas.compter ?? true) && k === 'res') return t + 8 * actifs.filter((s) => s === 'tolerance').length;
-    if ((cas.compter ?? true) && k === 'acc') return t + 8 * actifs.filter((s) => s === 'accuracy').length;
+    if ((cas.compter ?? true) && k === 'res') return t + 10 * actifs.filter((s) => s === 'tolerance').length;
+    if ((cas.compter ?? true) && k === 'acc') return t + 10 * actifs.filter((s) => s === 'accuracy').length;
     return t;
   };
   for (const [k, v] of Object.entries(cas.minStats ?? {})) if (v != null && v > 0 && cond(k as StatKey) < v) return false;
@@ -398,7 +398,7 @@ export function testDominanceReliqueCasMinimal() {
   const build = (ids: number[]) => ids.map((i) => byId.get(i)!);
   const fight = note(CAS_MINIMAL, build([1, 2, 3, 4, 105, 106]), CAS_MINIMAL.relique);
   const will = note(CAS_MINIMAL, build([1, 2, 3, 4, 5, 6]), CAS_MINIMAL.relique);
-  egal([fight.toFixed(2), will.toFixed(2)], ['125627.78', '124371.51'], 'notes de production : Violent + Fight 125 627,78, Violent + Will 124 371,51');
+  egal([fight.toFixed(2), will.toFixed(2)], ['148247.48', '146765.01'], 'notes de production : Violent + Fight 148 247,48, Violent + Will 146 765,01');
   egal(assiette(4, build([1, 2, 3, 4, 105, 106]), CAS_MINIMAL.relique), 1005, 'ATQ de début de combat du build Fight : 1 005 (une tranche de 1 000)');
   const dom = apresDominance(p);
   ok(dom.includes(105) && dom.includes(106), `les runes Fight 105 et 106 passent la dominance (survivantes : ${dom.join(',')})`);

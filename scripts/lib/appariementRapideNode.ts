@@ -79,6 +79,11 @@ export async function apparierNode(
      * (`noteDuLancement`), la seule note que l'appariement sait borner.
      */
     selection?: SelectionDesMeilleurs;
+    /**
+     * Une étape d'« Exhaustif » : d'autres recherches passent par la même sélection. Ses blocs suivent ceux qu'elle a déjà
+     * reçus, et elle n'est pas scellée : `candidates` reste vide, l'appelant scelle après la dernière étape.
+     */
+    etape?: boolean;
   }
 ): Promise<{ resultat: SearchResult; parallele?: ResultatParallele }> {
   if (options.params.auDelaDuPlafond && !options.selection) throw new Error('Au-delà du plafond sans sélection : les candidats grandiraient sans borne');
@@ -89,12 +94,13 @@ export async function apparierNode(
     // Le seuil de la sélection remonte à l'appariement dès qu'il change.
     if (options.selection) options.seuil?.relever(options.selection.seuilDEntree);
     flux.acquitter();
-  });
+  }, options.etape && options.selection ? options.selection.trouves : 0);
   const r = await lancerAppariement({
     ...options, collecte: creerColonnesCandidats(), flux,
     lancer: lancerTravailleurNode<ColonnesCandidats>(options.cheminBundle ?? await assurerBundleAppariementRapide()),
   });
-  const candidates = recepteur.sceller(await flux.sceller(r.resultat.candidates));
+  const nombre = await flux.sceller(r.resultat.candidates);
+  const candidates = options.etape ? [] : recepteur.sceller(nombre);
   return { resultat: { ...r.resultat, candidates },
     ...(r.parallele ? { parallele: { ...r.parallele, candidates } } : {}) };
 }

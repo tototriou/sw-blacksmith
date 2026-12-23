@@ -104,9 +104,9 @@ export function testRenduOptimizerEpinglesTableau() {
   const e = photoTableau!;
   const runeById = new Map(e.contexte.recherche.pool.map((x) => [x.id, x]));
   const tableau = (vide: string | null) => rendre(
-    <TableauResultats cartes={[e.carte]} premierRang={1} placesEnAttente={0} runeById={runeById} metric="eff" afficherDepassement
+    <TableauResultats cartes={[e.carte]} premierRang={1} placesEnAttente={0} runeById={runeById} metric="eff" plafondEfficience={null} afficherDepassement
       tri={{ tri: 'atk', sens: 'desc' }} trier={() => {}} bornes={{}} poserBorne={() => {}} disponible={(c) => c !== 'degats_reels'}
-      ouvrirDetail={() => {}} vide={vide} epingles={[{ cle: e.cle, numero: 1, carte: e.carte, runeById, base: {} }]} ouvrirEpingle={() => {}} />,
+      ouvrirDetail={() => {}} vide={vide} epingles={[{ cle: e.cle, numero: 1, carte: e.carte, runeById, plafondEfficience: null, base: {} }]} ouvrirEpingle={() => {}} />,
   );
   const plein = tableau(null);
   const iEpingle = plein.indexOf('data-ligne-epinglee'), iRang = plein.indexOf('aria-label="Détail du build n° 1"');
@@ -118,7 +118,7 @@ export function testRenduOptimizerEpinglesTableau() {
 
   // Les lignes compactes du mode cartes : numéro, sets, valeur moyenne, et
   // « Libérer » ; la ligne elle-même ouvre le détail.
-  const lignes = [{ cle: e.cle, numero: 1, carte: e.carte, runeById }, { cle: 'autre', numero: 2, carte: e.carte, runeById }];
+  const lignes = [{ cle: e.cle, numero: 1, carte: e.carte, runeById, plafondEfficience: null }, { cle: 'autre', numero: 2, carte: e.carte, runeById, plafondEfficience: null }];
   const listeTriee = (colonne: 'efficience' | 'atk' | 'degats_reels') => rendre(
     <ListeEpingles epingles={lignes} metric="eff" colonne={colonne} disponible={(c) => c !== 'degats_reels'} afficherDepassement
       ouvrir={() => {}} liberer={() => {}} />,

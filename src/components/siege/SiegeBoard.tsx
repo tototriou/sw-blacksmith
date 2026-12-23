@@ -678,6 +678,7 @@ export default function SiegeBoard({
           allMonsters={monsters}
           siegeDefenseTeams={siegeDefenseTeams}
           siegeOffenseTeams={siegeOffenseTeams}
+          onMemoriserSorts={(sorts) => siege.setSortsSpeedTune(speedTune, sorts)}
           onClose={() => setSpeedTune(null)}
         />
       )}

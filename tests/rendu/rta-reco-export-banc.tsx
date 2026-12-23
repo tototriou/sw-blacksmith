@@ -225,7 +225,7 @@ export async function scenario(s: Source, mobile: boolean, motif = 'accepte', co
       const id = listes.activeListId!, membres = listes.members.filter(m => m.listId === id), equipes = listes.teams.filter(e => e.listId === id);
       verifier(listes.lists.length === 2 && id !== ancienne && membres.length === 3, 'nouvelle liste active et trois membres, ancienne liste conservée');
       verifier(listes.lists.find(l => l.id === id)?.name === (s === 'rta' ? 'Prépa RTA' : 'À runer'), 'nom de la source exacte, aucun autre deck');
-      verifier(listes.listContents.get(id) === (s === 'rta' ? 'arene' : 'guilde'), 'contenu Arène ou Guilde attendu');
+      verifier(listes.listContents.get(id) === (s === 'rta' ? 'rta' : 'guilde'), 'contenu RTA ou Guilde attendu');
       const premier = s === 'rta' ? 'rta:1' : 'siege-offense:o2:1';
       verifier(exclusionSelectorKey(etat.sourceSelector!) === premier && etat.proprietaireCriteres?.listId === id, 'premier membre choisi et gardé après réconciliation');
       verifier(s === 'rta' ? equipes.length === 0 : equipes.length === 1 && equipes[0].members.length === 3

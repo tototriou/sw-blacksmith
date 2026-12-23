@@ -7,6 +7,8 @@
 //
 // `--depuis <ref>` / `--plage <a>..<b>` : ne lancer que les vérifications que
 // touchent les fichiers modifiés (tests/selection.ts), en plus des filtres par nom.
+// `--lot <i>/<n>` : ne lancer qu'une part de la sélection (tests/lots.ts), une
+// par machine de la CI.
 // `--silencieux` : n'affiche que les échecs, les vérifications ignorées et le
 // bilan (et, avec `--depuis`, le nombre d'entrées retenues). Le code de sortie
 // ne change pas ; sans l'option, la sortie est celle que lit `npm run test:suivi`.

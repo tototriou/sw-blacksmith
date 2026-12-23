@@ -37,7 +37,7 @@ import {
 } from './speedTuneAuto';
 import { pointsDeGain } from './speedTunePassif';
 import { ClasseZone, ContrainteSpeedTune, SetsCumuls, ZoneMembre, ZoneSwift } from './contrainteSpeedTune';
-import { Leads, Ligne, casesSaisies, leadPour, visibles } from './speedTuneLignes';
+import { Leads, Ligne, casesSaisies, estUidReference, leadPour, visibles } from './speedTuneLignes';
 
 // Ce qu'un build change sur SA ligne : c'est tout ce que l'adaptateur écrit, et
 // tout ce que « Recalculer » réécrit dans le plan.
@@ -58,6 +58,9 @@ export interface LignePlan extends EntreesLigne {
   // Cumuls de passif tels que l'écran les compte (`cumulsPassif ?? 0`).
   cumulsPassif: number;
   passifActif?: boolean;
+  // L'adversaire de référence, réglé à la main : il ne suit plus l'allié qu'il
+  // copiait, et l'outil rouvert ne doit pas le reposer.
+  referenceReglee?: boolean;
   // Le lead que l'écran applique à CETTE ligne (lead du camp filtré par élément).
   lead: number;
   // Les cases SAISIES des deux grilles.
@@ -152,6 +155,7 @@ export function planDepuisSpeedTune(
       artefactBuff: l.artefactBuff ?? 0,
       cumulsPassif: l.cumulsPassif ?? 0,
       passifActif: l.passifActif,
+      ...(estUidReference(l.uid) && !l.reference ? { referenceReglee: true } : {}),
       lead: leadPour(l.camp === 'allie' ? leads.allie : leads.ennemi, l),
       atb: cases.atb,
       speed: cases.speed,

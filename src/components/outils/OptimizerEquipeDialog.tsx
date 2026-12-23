@@ -1,10 +1,12 @@
-import { useState } from 'react';
-import { Bouton, Case, Modale, Selecteur } from '../../ui';
+import { Fragment, useState } from 'react';
+import { ArrowLeftRight, ChevronRight } from 'lucide-react';
+import { Bouton, BoutonIcone, Case, Modale, Selecteur } from '../../ui';
 import { ELEMENTS, type LeaderSkill } from '../../types';
 import { LEADER_SKILL_STATS, LEADER_SKILL_VALEURS, type LeaderSkillStat } from '../../lib/damage';
 import { exclusionSelectorKey, resolveExclusionEntry, exclusionCandidatesFor, SOURCE_OPTIONS, type ExclusionSelector, type ExclusionSourceData } from '../../lib/optimizerExclusion';
 import { MEMBRES_MAX_EQUIPE_OPTIMIZER, MEMBRES_MIN_EQUIPE_OPTIMIZER, type EquipeOptimizer } from '../../lib/optimizerMemberStorage';
 import { creerEquipeOptimizer, modifierEquipeOptimizer, dissoudreEquipeOptimizer, type ContexteEquipesOptimizer } from '../../lib/equipesOptimizer';
+import { membresEnPlace } from '../../lib/toursOptimizer';
 import { nomStatLead } from '../siege/LeadPill';
 import ExclusionCandidateRow from './ExclusionCandidateRow';
 import { SOUS_LG, useMediaQuery } from '../../hooks/useMediaQuery';
@@ -24,7 +26,9 @@ export default function OptimizerEquipeDialog({ contexte, listId, equipe, data, 
   const o = textes.optimizer;
   const q = o.equipe;
   // L'éditeur garde un brouillon : la liste ne se regroupe qu'à sa fermeture.
-  const [members, setMembers] = useState<ExclusionSelector[]>(() => equipe?.members ?? []);
+  // ⚠️ L'ordre de `members` est la PLACE des monstres : à vitesse égale, le
+  // premier joue avant (feat-ordre-et-tick.md).
+  const [members, setMembers] = useState<ExclusionSelector[]>(() => (equipe ? membresEnPlace(equipe) : []));
   const espece = (s: ExclusionSelector) => resolveExclusionEntry(s, data)?.monster;
   // Le leader se choisit par espèce ; la clé est son com2usId.
   const [leader, setLeader] = useState(() => {
@@ -36,6 +40,7 @@ export default function OptimizerEquipeDialog({ contexte, listId, equipe, data, 
   const telephone = useMediaQuery(SOUS_LG);
   const [id] = useState(() => equipe?.id ?? globalThis.crypto?.randomUUID?.() ?? `equipe_${Date.now()}_${Math.floor(Math.random() * 1e6)}`);
   const selection = new Set(members.map(exclusionSelectorKey));
+  const placeDuPlan = !!equipe?.speedTune?.plan;
   const autreEquipe = (s: ExclusionSelector) => contexte.teams.some(e => e.id !== equipe?.id && e.listId === listId && e.members.some(m => exclusionSelectorKey(m) === exclusionSelectorKey(s)));
   const options = contexte.members.filter(m => m.listId === listId && !autreEquipe(m.selector));
   const creationImpossible = !equipe && options.length < 2;
@@ -104,6 +109,20 @@ export default function OptimizerEquipeDialog({ contexte, listId, equipe, data, 
             {ELEMENTS.map(el => <option key={el.key} value={el.key}>{nomElement(jeu, el.key)}</option>)}
           </Selecteur>
         </label>
+      </div>
+      {/* Un bouton ENTRE deux places, qui les échange : il reste sous le
+          pointeur, là où deux flèches par ligne partiraient avec le monstre. */}
+      <div role="group" aria-label={o.tour.place.titre}>
+        <p className="text-xs text-ink-dim">{o.tour.place.titre}</p>
+        <div className="mt-1 flex flex-wrap items-center gap-1 text-xs text-ink">
+          {members.map((s, i) => <Fragment key={i}>
+            {i > 0 && (placeDuPlan ? <ChevronRight size={12} className="flex-none text-ink-dim" aria-hidden />
+              : <BoutonIcone cadre className="h-6 w-6 flex-none" icone={<ArrowLeftRight size={12} />} libelle={o.tour.place.echanger(nom(members[i - 1]), nom(s))}
+                  onClick={() => setMembers(members.map((x, k) => (k === i - 1 ? s : k === i ? members[i - 1] : x)))} />)}
+            <span className="w-20 truncate rounded-md bg-panel2 px-1.5 py-1" title={nom(s)}><span className="text-ink-dim">{i + 1}</span> {nom(s)}</span>
+          </Fragment>)}
+        </div>
+        <p className="mt-1 text-xs text-ink-dim">{placeDuPlan ? o.tour.place.duPlan : o.tour.place.aide}</p>
       </div>
       <div className="h-12 overflow-y-auto text-xs text-warn" role="status">
         {lead?.stat && !LEADER_SKILL_STATS.includes(lead.stat as LeaderSkillStat) && <p>{q.conserveSansEffet}</p>}

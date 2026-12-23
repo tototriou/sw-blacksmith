@@ -76,6 +76,11 @@ et la progression.
     d'une recette antérieure = broken sets autorisés, à l'écran
     (`importRecipe`) comme au CLI (`exigenceDeLaRecette`), qui l'ajoute à sa
     ligne de résumé.
+    « Plafonner l'efficience » voyage dans le champ optionnel booléen
+    `plafonnerEfficience` (toute autre forme refusée) ; absent d'une recette
+    antérieure = mesure brute, à l'écran (`importRecipe`) comme au CLI
+    (`recipeToSearchParams`, qui compte le lead et les auras RES/PRÉ de la
+    recette et l'ajoute à sa ligne de résumé).
     Les sorts de la précision par sort voyagent dans le champ optionnel
     `sortsPrecision` (liste parmi 1, 2 et 3, toute autre valeur refusée avec
     son chemin), omis sans sort coché ; absent d'une recette antérieure =
@@ -123,11 +128,20 @@ et la progression.
     (dans le bloc), sans place réservée : elle paraît sous
     le bouton qu'on vient de cliquer, jamais au-dessus. Pendant la
     préparation, une ligne par moitié (« Préparation — moitié A : x / y
-    runes »), avec sa barre au téléphone, sans barre au bureau. En
+    runes »), avec sa barre au téléphone, sans barre au bureau ; le plus
+    souvent, elle est remplacée par le tri, plus court, que dit la seule ligne
+    ci-dessous (« Préparation — demi-builds triés : 40 % ») s'il dure. Entre la
+    préparation et la recherche, quand ce passage dure (des compartiments de
+    centaines de milliers de places), une seule ligne et un pourcentage :
+    « Préparation — demi-builds rangés par note : 35 % », puis
+    « Préparation — combinaisons comptées : 80 % », enfin « Préparation — la
+    recherche démarre… » (phase `espace` de `useBuildOptimSearch`), avec sa
+    barre au téléphone. En
     profondeur « Exhaustif » (application de bureau), une ligne de plus,
-    au-dessus, nomme le palier en cours, puis, à la fin, le palier atteint et
-    la raison, et invite à resserrer les critères quand le plafond de builds
-    ou la mémoire l'a coupée
+    au-dessus, dit ce que la recherche prend (toutes les runes, ou l'étape en
+    cours quand il y en a deux), puis, à la fin, si elle est complète, ou la
+    raison de l'arrêt, et invite à resserrer les
+    critères quand la mémoire l'a coupée
     ([feat-profondeur-exhaustive.md](../feat-profondeur-exhaustive.md)). Quand la
     recherche est finie mais que ses builds se classent encore (quelques
     secondes au-delà du million, phase `classement` de `useBuildOptimSearch`),

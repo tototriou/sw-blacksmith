@@ -64,6 +64,7 @@ import { loadMonstersList } from './monstersData';
 import { DEFAULT_DAMAGE_SETUP } from '../../src/lib/damage';
 import { ConfigResolue, resoudreConfig } from './diagnosticConfig';
 import { apparierNode, assurerBundleAppariementRapide } from './appariementRapideNode';
+import type { IssueDuTri } from '../../src/lib/constructionTriee';
 import { construireMoitiesEnParallele, ensureBuildHalfBundle } from './buildHalvesNode';
 // ⚠️ `import type` IMPÉRATIF : `build-half-worker.ts` exécute du code au
 // chargement (`workerData`, `parentPort!`). Un import de valeur le ferait
@@ -157,6 +158,7 @@ interface Passage {
   /** A₂ — les intervalles bruts entre `BuildingProgress`. OPT-IN. */
   progressionA?: ProgressionMoitie;
   progressionB?: ProgressionMoitie;
+  tri?: IssueDuTri;
   msAppariement: number;
   /** L'instant de découverte et la courbe. Absent sans cible complète. */
   decouverte?: ObservateurDecouverte;
@@ -218,6 +220,7 @@ async function deroulerHarnais(
   const arretApres: ArretApres = options.arretApres ?? 'classement';
   const repetitions = Math.max(1, options.repetitions ?? 1);
   const avertissements = [...resolue.avertissements];
+  if (options.horodaterProgression && irAuDelaDeLaPreparation(options.arretApres ?? 'classement')) avertissements.push(AVERTISSEMENT_A2_SANS_TRI);
 
   // ⚠️ Les DEUX bundles sont produits UNE FOIS, AVANT la première mesure : le
   // coût d'esbuild ne doit jamais entrer dans un temps mesuré. Celui des
@@ -325,6 +328,7 @@ async function deroulerHarnais(
     combosA,
     combosB,
     retention: retentionConstruction(dernier.taillesParEtage, combosA, combosB),
+    tri: dernier.tri!,
     memoire: { A: dernier.memoireA!, B: dernier.memoireB!, caveat: CAVEAT_MEMOIRE },
     // ⚠️ Absent quand l'horodatage n'a pas été demandé — A₂ est le seul
     // instrument A-INSTRUMENTÉ du harnais, donc le seul qui se paie.
@@ -595,6 +599,10 @@ function distributionIntervalles(intervalles: number[], classes = 12): Distribut
   };
 }
 
+const AVERTISSEMENT_A2_SANS_TRI =
+  '⚠️ A₂ observe la construction, que le tri des demi-builds utiles remplace d’ordinaire : ce run s’est construit SANS ' +
+  'ce tri, donc ses demi-builds et ses builds ne sont pas exactement ceux de la production.';
+
 /**
  * ⚠️ **La phrase la plus importante d'A₂, et elle part DANS LA SORTIE.**
  * L'instrument est CONSERVÉ bien qu'il ne réponde PAS à la question qui
@@ -689,7 +697,7 @@ function evaluerQuasiSucces(resultat: SearchResult, resolue: ConfigResolue): Non
   const metric = resolue.params.metric;
   const versQuasiSucces = (miss: NearMiss): QuasiSucces => ({
     runeIds: miss.runeIds,
-    total: candidateMetricTotal(miss, runeById, metric),
+    total: candidateMetricTotal(miss, runeById, metric, resolue.params.plafondEfficience ?? null),
     manques: miss.shortfalls.map((s) => ({ stat: s.key, borne: s.kind, demande: s.requested, atteint: s.actual, manque: s.shortfall })),
   });
   return {
@@ -965,7 +973,7 @@ async function unPassage(
   // tronqué par le temps le harnais trouverait MOINS de candidats que la
   // prod. Surcoût mesuré sur la baseline : +0,2 % du run là où l'appariement
   // domine, mais +7 % à +32 % sur les cas où il ne domine pas.
-  const moities = await construireMoitiesEnParallele(prepared, params, cheminBundleMoities!, horodaterProgression);
+  const moities = await construireMoitiesEnParallele(prepared, params, cheminBundleMoities!, horodaterProgression, horodaterProgression);
   const bucketsA = moities.bucketsA;
   const bucketsB = moities.bucketsB;
   const tBuild = performance.now();
@@ -978,6 +986,7 @@ async function unPassage(
   passage.memoireB = moities.memoireB;
   passage.progressionA = moities.progressionA;
   passage.progressionB = moities.progressionB;
+  passage.tri = moities.tri;
   passage.msTotal = tBuild - t0;
 
   // ── Le régime, décidé comme la production le déciderait.
@@ -1229,7 +1238,7 @@ function detailDemiBuild(moitie: 'A' | 'B', runeIds: number[], buckets: Bucket[]
       meilleurs: b.combos.slice(0, top).map(toDto),
     };
   }
-  return { moitie, runeIds, absent: 'ABSENT de tous les compartiments retenus — éliminé par bucketCap, ou en amont de la construction.' };
+  return { moitie, runeIds, absent: 'ABSENT de tous les compartiments retenus : aucun demi-build de l’autre moitié ne le complète, ou bucketCap l’a éliminé, ou il l’a été en amont.' };
 }
 
 /**
@@ -1531,6 +1540,20 @@ interface Divergence {
   consequence: string;
 }
 
+/** Pourquoi un demi-build n'est dans aucun compartiment, selon ce que le tri a fait du préréglage de la recherche. */
+const CAUSE_D_UNE_ABSENCE: Record<IssueDuTri, string> = {
+  tous:
+    'les demi-builds utiles ont TOUS été gardés, donc celui-ci n’entre dans aucun build qui remplit les conditions. ' +
+    'C’est un élagage SÛR : ni `bucketCap` ni une profondeur plus grande n’y changeraient rien.',
+  meilleurs:
+    'soit aucun demi-build de l’autre moitié ne le complète jusqu’aux conditions (élagage SÛR), soit il a été coupé par ' +
+    '`bucketCap` parmi les demi-builds utiles. ⚠️ Cette seconde cause est une rétention HEURISTIQUE : relancer avec un ' +
+    '`--bucketCap` plus haut départagerait les deux.',
+  aucun:
+    'il a été coupé par `bucketCap` pendant la construction. ' +
+    '⚠️ C’est une rétention HEURISTIQUE, pas un élagage prouvé — relancer avec un `--bucketCap` plus haut le dirait.',
+};
+
 /** Pour tout verdict qui se joue AVANT la phase d'appariement. */
 const AVANT_APPARIEMENT =
   'Ce verdict se joue AVANT la phase d’appariement : la troncature n’y change rien, quel que soit l’état ci-dessus.';
@@ -1629,8 +1652,7 @@ function divergence(
       verdict: 'ABSENT_DES_COMPARTIMENTS',
       explication:
         `les six runes survivent à la préparation, mais le demi-build ${absents.map((d) => d.moitie).join(' et ')} ` +
-        'n’est dans AUCUN compartiment retenu : il a été coupé par `bucketCap` pendant la construction. ' +
-        '⚠️ C’est une rétention HEURISTIQUE, pas un élagage prouvé — relancer avec un `--bucketCap` plus haut le dirait.',
+        `n’est dans AUCUN compartiment retenu : ${CAUSE_D_UNE_ABSENCE[resultat.demiBuilds!.tri]}`,
       consequence: AVANT_APPARIEMENT,
     };
   }
@@ -1918,7 +1940,7 @@ export function classer(
   // mesure courante — jamais `effTotal`, figé au moment de la recherche. Il
   // est appliqué à la DEMANDE, pas à toute la liste : le classement peut
   // compter des dizaines de milliers d'entrées dont on n'affiche que vingt.
-  return { classes, total: (c) => candidateMetricTotal(c, runeById, resolue.params.metric) };
+  return { classes, total: (c) => candidateMetricTotal(c, runeById, resolue.params.metric, resolue.params.plafondEfficience ?? null) };
 }
 
 /* --------------------------------------------------------------------------

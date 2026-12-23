@@ -453,7 +453,7 @@ export class ValidationTypee {
     for (let e = 0; e < E; e++) {
       const c = this.conditions[e];
       let actual = (c.stat === voie ? this.ficheTotal[f] : this.total[c.stat]) + this.decalage[a * E + e];
-      if (c.aura) actual = actual + c.auraExterne + 8 * (c.key === 'res' ? this.auraRes : this.auraAcc);
+      if (c.aura) actual = actual + c.auraExterne + 10 * (c.key === 'res' ? this.auraRes : this.auraAcc);
       if (c.kind === 'min' ? actual < c.seuil : actual > c.seuil) {
         this.echecs[n] = e;
         this.actuels[n] = actual;

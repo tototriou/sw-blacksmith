@@ -47,7 +47,7 @@ function Carte({ bureau, boutons, objectif, epingle = false }: OptionsCarte) {
   const [compare, setCompare] = useState(false);
   const [numero, setNumero] = useState<number | null>(null);
   const [ouvert, setOuvert] = useState<string | null>(null);
-  return <BuildCandidateCard rank={2} candidate={candidat} runeById={runeById} artifacts={[]} metric="eff"
+  return <BuildCandidateCard rank={2} candidate={candidat} runeById={runeById} artifacts={[]} metric="eff" plafondEfficience={null}
     openDetailKey={ouvert} onToggleDetail={(k) => setOuvert((o) => (o === k ? null : k))} bureau={bureau}
     pvEffectifs={objectif === 'ehp' ? { total: 123456, delta: compare ? -1234 : undefined } : undefined}
     degatsReels={objectif === 'degats' ? { total: 45678, partPvCible: 87, delta: compare ? 2345 : undefined } : undefined}

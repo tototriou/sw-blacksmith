@@ -106,7 +106,7 @@ export function testOptimizerContenuListeRejetsConserves() {
     const vide = reverifierStockageOptimizer(lu, { ...compte(), box: [] }, new Set(), fr);
     ok(vide.stockage === lu, 'compte vide : aucune purge de contenu');
   } finally { setPersistence(false); }
-  for (const contenu of [null, ['guilde'], { nom: 'guilde' }, 1, 'siege', 'rta']) {
+  for (const contenu of [null, ['guilde'], { nom: 'guilde' }, 1, 'siege', 'faille']) {
     const entree = { listId: 'l1', contenu };
     const lu = lireMembresOptimizer(JSON.stringify({ memories: [], teams: [], listContents: [entree] }), fr);
     egal(lu.listContents.size, 0, 'contenu non admis sans conversion implicite');

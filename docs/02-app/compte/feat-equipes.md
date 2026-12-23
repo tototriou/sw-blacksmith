@@ -42,13 +42,13 @@ l'on filtre dans l'onglet et que l'on choisit pour chaque équipe
 | Onglet | Catégories | Contenu de liste de l'Optimizer |
 | --- | --- | --- |
 | `arene` « Arène » | Offense arène, Défense arène, Défense inter serveur, Arène dimensionnelle | `arene` |
-| `rta` « RTA » (des prépas) | — | `arene` |
+| `rta` « RTA » (des prépas) | — | `rta` |
 | `guilde` « Combat de guilde » | Offense siège, Défense siège, Offense guerre de guilde, Défense guerre de guilde | `guilde` |
 | `cairos` « Cairos » | Géant, Dragon, Nécropolis, Royaume Spirituel, Forteresse d'Acier, Crypte du jugement | `donjon` |
 | `labyrinthe` « Labyrinthe » | Boss, Normal, Sauvetage, Explosion, Vitesse limitée, Temps limité, Temps de pause | `guilde` |
 | `subjugation` « Subjugation » | Eau, Feu, Vent, Boss | `guilde` |
 | `passage-dimensions` « Passage des dimensions » | Karzhan, Ellunia, Lumel, Khalderun, Sacreon, Inferas, Raid dimensionnel (ses trois phases) | `donjon` |
-| `faille` « Rift » | Bête de glace, Orage, Marécages, Enflammée, Radiance, Raid des mondes | `donjon` |
+| `faille` « Rift » | Bête de glace, Orage, Marécages, Enflammée, Radiance, Raid des mondes | `donjon`, `raid` pour le Raid des mondes |
 | `temple-chaos` « Temple du chaos » | Eau, Feu, Vent, Ténèbres, Lumière | `autre` |
 | `toa` « ToA » (tribunal d'ascension et tours) | — | `autre` |
 
@@ -67,10 +67,10 @@ Le détail d'une équipe change son rangement (« Onglet et catégorie », un me
 par onglet, `SelecteurRangement`) ; « Déplacer vers… » du menu de la carte l'envoie
 dans un autre onglet, sans catégorie.
 
-Le contenu de liste suit le lead qui agit dans l'onglet, le même pour toutes ses
-catégories, relevé en jeu par l'utilisateur
+Le contenu de liste suit le lead qui agit dans l'onglet, relevé en jeu par l'utilisateur
 ([§ Lead par contenu du jeu](../optimizer/feat-listes-equipes-et-sauvegarde.md#lead-par-contenu-du-jeu)) :
-chaque onglet s'exporte.
+chaque onglet s'exporte. RTA et Raid des mondes ont leur propre contenu, pour la
+taille de leur tick (`contenuOptimizerDe`).
 
 Les rangements des versions de travail précédentes se relisent dans les nouveaux
 (stockage, fichier, session ; `ONGLETS_ANCIENS`) : `siege-attaque` en Offense siège,
@@ -99,7 +99,7 @@ pas. Une prépa est une `EquipeEnregistree` rangée `rta` (`estPrepa`) :
   sur une prépa, la RTA n'est pas proposée à une équipe, et `deplacerVersOnglet`
   refuse le passage dans un sens comme dans l'autre ;
 - la carte montre ses douze premiers monstres, puis le nombre des autres (« +3 ») ;
-- « Exporter vers l'Optimizer » crée une liste au nom de la prépa, au lead d'arène,
+- « Exporter vers l'Optimizer » crée une liste au nom de la prépa, au contenu RTA,
   avec tous ses membres et **sans équipe** (une équipe de l'Optimizer en a six au
   plus) ; rien n'est lié, « Mettre à jour depuis l'Optimizer » n'est pas proposé.
 
@@ -241,6 +241,8 @@ enregistrée s'exporte donc vers une équipe de l'Optimizer, qui en accepte 2 à
   change aucune désignation ; retirer un monstre remet `leader` à `null` s'il le
   désignait et retire ses liens de lignes (la ligne reste dans le plan, sans
   monstre, comme dans l'Optimizer) ;
+- `tour` (facultatif) : son rang et son tick, repris de l'Optimizer et rendus à
+  l'export ([feat-ordre-et-tick.md](../optimizer/feat-ordre-et-tick.md)) ;
 - `com2usId` : l'espèce. Le `Monster` se re-résout à chaque lecture avec les données
   du jour, jamais figé dans l'enregistrement (même règle que le compte conservé) ;
 - `unitId` : l'unité du jeu (`unit_id`) **quand la source la connaît** : un

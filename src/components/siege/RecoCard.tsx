@@ -65,7 +65,7 @@ import {
   INTANGIBLE_SET,
   MAX_SET_PIECES,
 } from '../../lib/effects';
-import { TOURS, ordreDeTour } from '../../lib/recoOrdre';
+import { TOURS, ordreDeTour, tickAtteint, toutSwift } from '../../lib/recoOrdre';
 import type { GestesDeck } from '../../hooks/useGestesDeck';
 import { UseRecoState } from '../../hooks/useSiegeRecos';
 import { useTraduction } from '../../hooks/useLangue';
@@ -81,7 +81,7 @@ import { JetonSlot, prochainFocus } from './slotVideSuivant';
 import MonsterAvatar from '../MonsterAvatar';
 import LeadPill from './LeadPill';
 import { ApercuNote, ChoixFiabilite, FiabiliteRapide } from './EtoilesFiabilite';
-import { SIEGE_TICKS, TICK_ABOVE_MARGIN, ficheSpeedForTick, siegeLeadFor, speedLeadOf } from '../../lib/speed';
+import { SIEGE_TICKS, ficheSpeedForTick, siegeLeadFor, speedLeadOf } from '../../lib/speed';
 import {
   ContenuDeck,
   MetaReco,
@@ -170,11 +170,9 @@ interface Props {
   // - `onDetacher` : recommandation LIÉE, sa corbeille devient « Détacher de ce salon » ;
   // - `publierDans` : recommandation de cet appareil, « Publier dans… » (raison du
   //   refus, ou `null` s'il est permis) ;
-  // - `sousBandeau` : le bandeau du salon est posé juste au-dessus.
   provenance?: { nom: string; etat: EtatAffiche | null };
   onDetacher?: () => void;
   publierDans?: { raison: string | null; onClick: () => void };
-  sousBandeau?: boolean;
   // « Masquer » / « Afficher » dans le ⋯ (lib/recosMasquees.ts).
   masquage?: MasquageReco;
 }
@@ -213,7 +211,6 @@ export default function RecoCard({
   provenance,
   onDetacher,
   publierDans,
-  sousBandeau = false,
   masquage,
 }: Props) {
   const textes = useTraduction();
@@ -441,7 +438,7 @@ export default function RecoCard({
     // ⚠️ **Le volet d'UNE recommandation** (vue Decks, à droite de la liste) :
     // toujours ouvert, en bandes séparées d'un filet — en-tête, consignes,
     // bilan, pagination, puis les lignes de decks, bord à bord.
-    <section ref={racine} className={`${sousBandeau ? 'rounded-b-xl' : 'rounded-xl'} min-w-0 border transition-colors ${AURA[status]}`} data-volet-reco>
+    <section ref={racine} className={`min-w-0 rounded-xl border transition-colors ${AURA[status]}`} data-volet-reco>
       <div className="border-b border-border-soft px-4 py-3 compact:px-3">
       {/* En-tête de la recommandation.
           ⚠️ **TROIS zones, pas deux.** Le titre et les icônes d'action
@@ -2501,22 +2498,20 @@ export function StatEditor({
   // (docs/02-app/siege/). Une seule option sans Swift suffit : le calcul
   // se fait alors sans lui.
   const baseVit = baseFor('spd', monster);
-  const options = slot.setOptions.filter((o) => o.length > 0);
-  const toutSwift = options.length > 0 && options.every((o) => o.includes('swift'));
-  const vit = slot.stats.spd;
+  const sansTick = toutSwift(slot);
+  const tickAllume = tickAtteint(baseVit, lead, slot.stats.spd);
   const ticks = (
     // Calés à DROITE, sous le champ et le total qu'ils remplissent : à gauche,
     // sous la base, ils ne s'alignaient sur rien de ce qu'ils modifient.
     <div className="flex basis-full items-center justify-end gap-1.5">
       {SIEGE_TICKS.map((t) => {
         const cible = ficheSpeedForTick(baseVit, lead, t.value);
-        const atteint = cible != null && vit != null && vit >= cible && vit <= cible + TICK_ABOVE_MARGIN;
         return (
           <Bouton
             key={t.key}
             onClick={() => cible != null && onSet('spd', cible)}
-            actif={atteint}
-            disabled={cible == null || toutSwift}
+            actif={tickAllume === t.value}
+            disabled={cible == null || sansTick}
             forme="pilule"
             taille="xs"
             // ⚠️ « Tick rapide », pas « Rapide 286 » comme au siège : ici la
@@ -2524,7 +2519,7 @@ export function StatEditor({
             // annonçait 286 pour écrire 269 se lisait comme une erreur. Le
             // tick visé reste dans l'infobulle.
             libelle={cr.tick[t.key]}
-            title={toutSwift ? cr.tickSwift : cible == null ? cr.tickSansBase : cr.tickMettre(jeu.stats.spd, cible, t.value)}
+            title={sansTick ? cr.tickSwift : cible == null ? cr.tickSansBase : cr.tickMettre(jeu.stats.spd, cible, t.value)}
             // Même pastille que les ticks d'une équipe de siège (`TickBtn`) :
             // deux côte à côte, sans zone tactile étendue qui les ferait se
             // chevaucher — c'est l'espacement qui protège du ratage. Sans

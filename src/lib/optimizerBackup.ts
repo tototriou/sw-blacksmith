@@ -1,5 +1,6 @@
 import { exclusionSelectorKey, type ExclusionSelector, type ExclusionSourceData, type OptimizerList, type OptimizerListMember, type ValidatedBuild } from './optimizerExclusion';
 import { ecrireMembresOptimizer, lireMembresOptimizer, reverifierStockageOptimizer, selecteurValide, type StockageOptimizer } from './optimizerMemberStorage';
+import { lireReglageTour } from './ordreEtTick';
 import type { Dictionnaire } from '../i18n/fr';
 
 export const OPTIMIZER_BACKUP_STORAGE_KEY = 'swblacksmith-optimizer-backup-v1';
@@ -63,12 +64,18 @@ export function lirePointOptimizer(brut: string | null, t: Dictionnaire): Lectur
       if (b[marque] !== undefined && (!idsValides(b[marque]) || !(b[marque] as number[]).every(id => (inventaire as number[]).includes(id)))) return refus;
     }
   }
+  // Un réglage d'ordre ou de tick malformé se perd seul : la photo reste bonne.
+  const members = h.members.map(m => {
+    const { tour, ...reste } = m as OptimizerListMember;
+    const regle = lireReglageTour(tour);
+    return regle ? { ...reste, tour: regle } : reste;
+  });
   if (h.activeListId !== null && (typeof h.activeListId !== 'string' || !listes.has(h.activeListId))) return refus;
   try { if (!objet(JSON.parse(v.membres))) return refus; } catch { return refus; }
   // Une sélection absente ou périmée ne change jamais l'identité d'un membre.
   const selection = cibleValide(v.selection) && v.selection.listId === h.activeListId
     && membres.has(`${v.selection.listId}|${exclusionSelectorKey(v.selection.selector)}`) ? v.selection : null;
-  return { point: { version: 1, date: v.date, historique: h as unknown as HistoriquePointOptimizer, membres: v.membres, selection }, rapport: [] };
+  return { point: { version: 1, date: v.date, historique: { ...h, members } as unknown as HistoriquePointOptimizer, membres: v.membres, selection }, rapport: [] };
 }
 
 /** Tout préparer avant de publier : lecture, rattachement et sélection utilisent la même photo. */

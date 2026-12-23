@@ -70,6 +70,35 @@ export function journal(langue: Langue): Release[] {
 // Si une ligne dépasse ~15 mots, c'est qu'elle raconte l'implémentation.
 export const RELEASES: Release[] = [
   {
+    version: '2.8.2',
+    date: '2026-12-23',
+    title: 'L’Optimizer règle l’ordre de tour et le tick, et trouve plus de builds',
+    highlights: [
+      'Optimizer : choisis le rang et le tick de chaque monstre, la recherche ne propose que des builds qui les tiennent.',
+      'Optimizer : la recherche trouve plus de builds, et « Exhaustif » finit en quelques secondes quand les minimums sont serrés.',
+      'Siège : les sorts et les cibles choisis dans « Voir le speed tune » restent à l’équipe.',
+    ],
+    changes: [
+      { kind: 'fix', scope: 'Optimizer', text: 'La profondeur « Exhaustif » montre les builds d’Extrême, puis ajoute au même classement ceux d’une recherche plus large, sans jamais les perdre.' },
+      { kind: 'feat', scope: 'Optimizer', text: 'Avec des minimums serrés, la profondeur « Exhaustif » trouve tous les builds possibles en quelques secondes au lieu d’une minute ou plus.' },
+      { kind: 'feat', scope: 'Optimizer', text: 'De Bas à Extrême, la recherche trouve plus de builds, et finit plus vite quand les minimums sont serrés.' },
+      { kind: 'feat', scope: 'Optimizer', text: 'Nouvelle option « Plafonner l’efficience » : Taux Crit et RES au-delà de 100 %, Précision au-delà de 85 %, lead et auras compris, ne comptent plus.' },
+      { kind: 'feat', scope: 'Optimizer', text: '« État de mon monstre » propose aussi les leads de RES et de Précision.' },
+      { kind: 'fix', scope: 'Optimizer', text: 'Les sets Tolérance et Précision apportent 10 % par set, comme en jeu, et non plus 8 %.' },
+      { kind: 'feat', scope: 'Siège', text: 'Les sorts et les cibles choisis dans « Voir le speed tune » restent à l’équipe, même après un réimport, et « Vérifier mes speed » en tient compte.' },
+      { kind: 'fix', scope: 'Siège', text: '« Vérifier mes speed » ne reste plus sur « Vitesses en cours de chargement… » quand l’app s’ouvre sur tes équipes.' },
+      { kind: 'feat', scope: 'Optimizer', text: 'Les PV effectifs comptent le lead de PV ou de DEF et les compétences d’invocateur, comme les Dégâts réels.' },
+      { kind: 'feat', scope: 'Optimizer', text: 'Sur la carte d’un monstre, choisis son rang dans l’ordre de tour et son tick : la recherche ne propose que des builds qui les tiennent.' },
+      { kind: 'feat', scope: 'Optimizer', text: 'Un build qui casse l’ordre, le tick ou le speed tune est signalé avant d’être validé, et la carte du monstre dit de combien.' },
+      { kind: 'feat', scope: 'Optimizer', text: 'Les listes ont deux contenus de plus, RTA et Raid des mondes, avec leurs propres ticks.' },
+      { kind: 'feat', scope: 'Siège', text: 'Un deck recommandé arrive dans l’Optimizer avec son ordre de tour et son tick rapide ou lent.' },
+      { kind: 'fix', scope: 'Optimizer', text: 'Après un export depuis une page défilée, l’Optimizer s’affiche en entier, sans perdre le haut de la page.' },
+      { kind: 'feat', scope: 'Optimizer', text: 'Le speed tuning ouvert depuis une équipe lance l’analyse tout seul.' },
+      { kind: 'fix', scope: 'Optimizer', text: '« Appliquer à l’équipe » met le set Rapide coché dans le speed tuning dans les sets recherchés du monstre.' },
+      { kind: 'fix', scope: 'Siège', text: 'Recommandations : quand tu regardes un salon Discord, « Publier » s’affiche aussi dans la vue Défenses.' },
+    ],
+  },
+  {
     version: '2.8.1',
     date: '2026-12-21',
     title: 'L’Optimizer va au bout bien plus vite, et la tablette tient en paysage',

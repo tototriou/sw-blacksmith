@@ -7,7 +7,8 @@ npm test
 Affiche une ligne par vérification et sort en code 1 si l'une échoue. Les
 échecs sont répétés à la fin, avec le nom de leur vérification : un journal
 tronqué (celui de la CI) les montre quand même. La suite complète tourne dans
-la CI, sur chaque pull request vers `main` ou `release/**` ; en local, elle ne
+la CI, sur chaque pull request vers `main` ou `release/**`, partagée entre
+plusieurs machines ([lots](#lots---lot)) ; en local, elle ne
 se lance que sur demande, et le travail courant s'en tient aux vérifications
 liées au changement (filtres ou `--depuis`, ci-dessous).
 
@@ -36,6 +37,10 @@ l'application
 ([rendu/optimizer-navigable-banc.ts](rendu/optimizer-navigable-banc.ts),
 dont [rendu/optimizer-ecran-navigateur.test.ts](rendu/optimizer-ecran-navigateur.test.ts)),
 soit par le banc d'affichage, plus bas, hors de la suite.
+
+Les bancs de rendu gardent leurs modules transpilés pour tout le processus :
+seule la première page paie la compilation de l'app. Chaque page évalue les
+siens à neuf, aucun état ne passe d'une vérification à l'autre.
 
 Les deux lancent le Chromium de Playwright et, s'il manque, retombent sur
 celui du conteneur cloud (`/opt/pw-browsers/chromium`, préinstallé pour une
@@ -325,6 +330,31 @@ vérification et avant la création du manifeste**, sans réduire la sélection.
 Cette garde peut aussi accompagner `--lister` ; sans elle, aucun seuil ne
 s’applique. Les options inconnues, répétées ou sans valeur valide sont refusées.
 Vérifié par `node tests/run.mjs runselection`.
+
+## Lots : `--lot`
+
+```bash
+node tests/run.mjs --lot <i>/<n>            # la part i de la suite, partagée en n
+node tests/run.mjs --lister --lot <i>/<n>   # ses entrées, sans les lancer
+```
+
+Ne lance qu'une part de la sélection finale (suite complète, filtres ou
+fichiers modifiés). La CI passe un lot par machine
+([qualite-code.md](../docs/03-developpeur/qualite-code.md), « Garde-fous
+rejoués en CI »). Les entrées sont distribuées à tour de rôle dans l'ordre du
+registre ([lots.ts](lots.ts)), sans relevé de durées à tenir à jour.
+
+- **Les lots réunis sont exactement la sélection**, chaque entrée une fois :
+  vérifié sur le registre réel par `node tests/run.mjs runselection`, la règle
+  par `node tests/run.mjs lots`.
+- **Une entrée et ses prérequis d'ordre** (`PREREQUIS`, selection.ts) vont
+  dans le même lot. ⚠️ Une vérification qui dépend d'une autre sans y être
+  déclarée peut passer dans la suite entière et échouer dans un lot : on la
+  rend indépendante, ou on déclare le prérequis.
+- **Reproduire un échec de la CI** : relancer l'entrée par son nom suffit
+  presque toujours ; sinon la même commande `--lot`.
+- Le manifeste dit le lot (`selection.lot`) ; une forme fausse (`0/4`, `5/4`)
+  est refusée (code 2).
 
 ## Sortie réduite : `--silencieux`
 

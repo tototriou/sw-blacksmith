@@ -4,6 +4,7 @@
 // plus lent avant un plus rapide, la VIT de fiche ne dit pas l'ordre.
 
 import type { RecoSlot } from '../types';
+import { SIEGE_TICKS, TICK_ABOVE_MARGIN, ficheSpeedForTick } from './speed';
 
 export const TOURS = [1, 2, 3] as const;
 
@@ -33,3 +34,22 @@ export function toursUniques(slots: readonly RecoSlot[]): RecoSlot[] {
 // Les emplacements qui ont un tour, du premier à jouer au dernier.
 export const ordreDeTour = (slots: readonly RecoSlot[]): { idx: number; tour: number }[] =>
   slots.flatMap((s, idx) => (s.tour === undefined || s.com2usId === null ? [] : [{ idx, tour: s.tour }])).sort((a, b) => a.tour - b.tour);
+
+// Un runage Swift se speed tune, il ne vise pas de tick : le raccourci est
+// désactivé quand TOUTES les possibilités de runage le portent.
+export function toutSwift(slot: Pick<RecoSlot, 'setOptions'>): boolean {
+  const options = slot.setOptions.filter((o) => o.length > 0);
+  return options.length > 0 && options.every((o) => o.includes('swift'));
+}
+
+// Le tick de siège (286 ou 239) que la VIT recommandée atteint, celui dont le
+// raccourci est allumé : de pile à la marge au-dessus. `null` : aucun. ⚠️ La
+// recommandation ne stocke que la VIT : l'écran et l'export vers l'Optimizer
+// lisent le même tick ici.
+export function tickAtteint(baseVit: number | null, lead: number, vit: number | undefined): number | null {
+  if (vit == null) return null;
+  return SIEGE_TICKS.find((t) => {
+    const cible = ficheSpeedForTick(baseVit, lead, t.value);
+    return cible != null && vit >= cible && vit <= cible + TICK_ABOVE_MARGIN;
+  })?.value ?? null;
+}

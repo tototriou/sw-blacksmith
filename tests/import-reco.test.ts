@@ -11,6 +11,7 @@ import { exclusionSelectorKey, resolveExclusionEntry, type ExclusionSourceData }
 import { collectOwnedBuilds, collectOwnedTeams, countCopiesByCom2us } from '../src/lib/ownedBuilds';
 import { contexteConfrontationReco, matchDeck } from '../src/lib/recoMatch';
 import { computeStats } from '../src/lib/stats';
+import { ficheSpeedForTick } from '../src/lib/speed';
 import { deckComposition, gearComposition, recommandationComposition, sourcesComposition, stockageComposition } from './import-composition-fixtures';
 import { egal, ok, titre } from './outils';
 import { fr } from '../src/i18n/fr';
@@ -195,10 +196,37 @@ export function testImportRecoPureteEtExemplaireInutilisable() {
 }
 
 export const verificationsImportReco: [string, () => void][] = [
-  testImportRecoRunageQuatrePlusDeux, testImportRecoRunageDeuxPlusDeuxPlusDeux, testImportRecoRunageQuatreSeul, testImportRecoRunageVide,
+  testImportRecoRunageQuatrePlusDeux, testImportRecoRunageDeuxPlusDeuxPlusDeux, testImportRecoRunageQuatreSeul, testImportRecoRunageVide, testImportRecoOrdreEtTick,
   testImportRecoMinimumsFiche, testImportRecoLignesPropresEtCommunes, testImportRecoPresenceSurPaire, testImportRecoValeursSansSource,
   testImportRecoZeroMonstreConnu, testImportRecoUnMonstreConnu, testImportRecoSlotVideEtLeadElement,
   testImportRecoCompositionRetrouvee, testImportRecoCompositionAmbigue, testImportRecoCompositionModifiee,
   testImportRecoRepliBox, testImportRecoRepliRta, testImportRecoRepliDefense, testImportRecoAbsentePartout,
   testImportRecoPureteEtExemplaireInutilisable,
 ].map(test => [test.name, test]);
+export function testImportRecoOrdreEtTick() {
+  titre('Import recommandation · ordre de tour et tick');
+  const data = sourcesComposition(), deck = recommandationComposition();
+  // Lead +30 % des Feu : le Feu (1, 3) atteint 286 et 239 à une autre VIT de fiche que l'Eau (2).
+  const vit = (lead: number, tick: number) => ficheSpeedForTick(101, lead, tick)!;
+  deck.slots[0] = { ...deck.slots[0], tour: 2, stats: { spd: vit(30, 239) } };
+  deck.slots[1] = { ...deck.slots[1], tour: 1, stats: { spd: vit(0, 286) + 3 } };
+  deck.slots[2] = { ...deck.slots[2], stats: { spd: vit(30, 286) - 1 } };
+  const { p, stockage } = consommer(deck, data);
+  egal(p.membres.map(m => m.tour ?? null), [{ rang: 2, tick: { n: 6, contenu: 'siege' } }, { rang: 1, tick: { n: 5, contenu: 'siege' } }, null],
+    'le rang indiqué et le tick du raccourci allumé, lead du deck compris ; un point sous le tick : aucun');
+  egal(stockage.members.map(m => m.tour ?? null), p.membres.map(m => m.tour ?? null), 'réglages posés sur les membres de la liste');
+  egal([...stockage.memories.values()].map(m => m.criteres.minStats.spd), [vit(30, 239), vit(0, 286) + 3, vit(30, 286) - 1], 'la VIT recommandée reste importée');
+  deck.slots[0].setOptions = [['swift', 'will'], ['swift']];
+  deck.slots[1].setOptions = [['swift'], ['violent']];
+  egal(importerRecoOptimizer(deck, data, fr).membres.map(m => m.tour?.tick?.n ?? null), [null, 5, null], 'tout en Swift : aucun tick, comme le raccourci désactivé');
+
+  // Une équipe ajoutée à une liste qui contient déjà un des monstres.
+  const autre = { ...recommandationComposition([1, 4, 5]) };
+  const deja = consommer(autre, data).stockage;
+  const libre = { ...deja, teams: [], members: deja.members.map((m, i) => i === 0 ? { ...m, tour: { tick: { n: 7, contenu: 'siege' as const } } } : m) };
+  const q = importerRecoOptimizer({ ...deck, slots: deck.slots.map(s => ({ ...s, setOptions: [['violent']] })) }, data, fr);
+  const memes = q.membres.findIndex(m => libre.members.some(x => exclusionSelectorKey(x.selector) === exclusionSelectorKey(m.selector)));
+  ok(memes === 0, 'témoin : le premier monstre est déjà dans la liste');
+  const ajoute = consommerImportOptimizer(libre, null, q, data, 'nouvelle', fr, 'nouvelle').stockage;
+  egal(ajoute.members[0].tour, { rang: 2, tick: { n: 7, contenu: 'siege' } }, 'membre déjà présent : le rang de l’équipe, son propre tick gardé');
+}

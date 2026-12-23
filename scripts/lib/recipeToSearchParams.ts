@@ -15,6 +15,7 @@ import { OptimizerRecipe } from '../../src/lib/optimizerRecipe';
 import { SIMULATION_RUNES_AUCUNE, poolDeRecherche } from '../../src/lib/runesMaxees';
 import { DEFAULT_RELIC_MIN_UPGRADE, RelicIntent, DEFAULT_RELIC_MAIN_CHOICE } from '../../src/hooks/useOptimizerState';
 import { resoudreContexteRelique } from '../../src/lib/relicOptim';
+import { plafondEfficienceDe } from '../../src/lib/efficiencePlafonnee';
 import {
   DEFAULT_DAMAGE_SETUP,
   aurasPropresDesRunes,
@@ -51,8 +52,8 @@ import { PorteurArtefact } from '../../src/lib/artifacts';
 import { LoadedMonster } from './loadMonster';
 import { loadMonsterSkills } from './skillsData';
 
-// « Exhaustif » rend le pré-filtrage de son dernier palier, comme l'estimation de
-// l'écran ; seul optimizer-search.ts déroule les paliers (`suiteExhaustive`).
+// « Exhaustif » rend un pré-filtrage qui garde toutes les runes, comme l'estimation de
+// l'écran ; seul optimizer-search.ts en déroule les étapes (`deroulerPaliers`).
 export function resolveSlotFilterCap(preset: ProfondeurRecherche): number {
   if (!estProfondeur(preset)) throw new Error(`Préréglage de pré-filtrage inconnu : ${String(preset)}`);
   return capDeProfondeur(preset);
@@ -538,6 +539,10 @@ export function recipeToSearchParams(
     pool: resolvePool(recipe, loaded, exclusionData),
     requirement: exigenceDeLaRecette(recipe, piecesTypeDuCli(recipe, loaded)),
     metric: recipe.metric,
+    // Comme l'écran (`handleSearch`) : absent de la recette = mesure brute ;
+    // le lead et les auras RES/PRÉ comptés sont ceux de la recette.
+    plafondEfficience: plafondEfficienceDe(recipe.plafonnerEfficience ?? false, recipe.damageSetup ?? DEFAULT_DAMAGE_SETUP,
+      recipe.compterAurasResPre ?? true),
     objective: recipe.objective,
     objectiveStats: resolveObjectiveStats(recipe, loaded),
     // Le filet de 10 minutes de l'écran, toujours (l'ancien `exhaustiveSearch`

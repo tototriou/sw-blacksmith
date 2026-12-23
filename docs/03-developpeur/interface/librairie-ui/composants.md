@@ -171,6 +171,9 @@ suivent aucun des deux thèmes — sur fond sombre, une flèche noire disparaît
 ignorait les deux thèmes. **Au doigt, c'est la liste du système** (voir
 plus bas).
 
+- **`resume`** : fermé, une pastille au contenu court (« Tick 5 ») quand le libellé de
+  l'option ne tient pas (« Tick rapide, 5 (286 à 357) ») ; le `<select>`, transparent, la
+  recouvre et garde ses gestes. `vide` : contour en pointillés ; `erreur` : en rouge.
 - ⚠️ **Le champ fermé ne change pas** : on garde le `<select>`, avec sa boîte, sa
   valeur, son `onChange`, son étiquette, ce qu'en lisent les tests de rendu, et
   les classes que les appelants posent sur lui. Seule l'ouverture est

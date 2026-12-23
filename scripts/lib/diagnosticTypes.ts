@@ -12,6 +12,7 @@
 // arrêtée), jamais un état que le moteur ne produirait pas lui-même.
 
 import { MotifTroncature, PrepareStage, SearchResult, TraceCandidat } from '../../src/lib/runeBuildOptim';
+import type { IssueDuTri } from '../../src/lib/constructionTriee';
 import { ModeChargement } from './chargerRecette';
 
 /* --------------------------------------------------------------------------
@@ -126,6 +127,10 @@ export interface ConfigHarnais {
    *
    * ⚠️ OPT-IN : le worker est PARTAGÉ avec `perf-battery.ts`, l'outil de
    * mesure de référence, qui ne doit rien payer ni rien voir changer.
+   *
+   * ⚠️ Le run se construit alors SANS le tri des demi-builds utiles, qui
+   * remplace d'ordinaire la construction qu'A₂ observe : ses demi-builds ne
+   * sont plus ceux de la production, et un avertissement le dit.
    */
   horodaterProgression?: boolean;
   /**
@@ -1053,6 +1058,12 @@ export interface ResultatHarnais {
     combosA: number;
     combosB: number;
     retention: RetentionConstruction;
+    /**
+     * Ce que le tri des demi-builds utiles (`constructionTriee.ts`) a fait du
+     * préréglage de la recherche. C'est lui qui dit si un demi-build absent a
+     * été coupé par une limite ou s'il n'entrait dans aucun build.
+     */
+    tri: IssueDuTri;
     /**
      * ⚠️ Relevé du DERNIER passage — avec `--repetitions`, ce n'est pas une
      * série : le palier léger rend un chiffre par moitié, pas une

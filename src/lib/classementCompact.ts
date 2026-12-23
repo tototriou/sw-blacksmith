@@ -1280,6 +1280,16 @@ const LIGNES_DE_L_APERCU = 3000;
  * arrive avant qu'une page intermédiaire ne serve.
  */
 export const LIGNES_POUR_UNE_TETE = 500_000;
+/**
+ * Pendant qu'une recherche en prolonge une autre (`CorpsClassement.palierTermine`),
+ * le classement se refait avec les builds arrivés depuis : au plus toutes les
+ * trois secondes, et dix fois moins souvent que le temps qu'il prend. Au-delà
+ * de quatre millions de lignes, deux classements côte à côte pèseraient trop :
+ * les nouveaux builds y entrent au scellé.
+ */
+const RAFRAICHISSEMENT_MS = 3000;
+const REPOS_ENTRE_CLASSEMENTS = 10;
+const LIGNES_RAFRAICHIES_MAX = 4_000_000;
 
 function compteurSuivant(n: number): number {
   if (!Number.isSafeInteger(n) || n >= Number.MAX_SAFE_INTEGER) throw new Error('Compteur du classeur épuisé ; recréer le propriétaire');
@@ -1365,6 +1375,14 @@ export class CorpsClassement {
   // se préparent par `etapes` derrière la file ; `pret`, la tâche du
   // classement complet les prend.
   private tete: { lignes: Uint32Array; complet: ClassementCompact | null; fond: EntreeDeBase | null; etapes: Generator<void> | null; pret: boolean } | null = null;
+  // Une recherche en prolonge une autre (`palierTermine`) : tout le reçu est classé, puis reclassé de temps en
+  // temps. L'ancien index reste servi tant que le nouveau n'est pas prêt, réductions comprises.
+  private prolongee = false;
+  // Le classement en cours (ou dû) refait l'index sur le flux, même à nombre de lignes égal.
+  private refaire = false;
+  // La génération de la sélection que lit `index` : une autre, et ses ordinaux ne sont plus ceux du flux.
+  private generationDeLIndex = 0;
+  private rythme: { debut: number | null; fin: number; duree: number } = { debut: null, fin: -Infinity, duree: 0 };
 
   constructor(private readonly sorties: {
     publier: (p: InstantaneClassement) => void;
@@ -1394,7 +1412,9 @@ export class CorpsClassement {
    */
   tranche(maintenant: () => number): boolean {
     const limite = maintenant() + 4;
+    this.rafraichir(limite - 4);
     do { this.avancer(); } while (this.travailEnCours && maintenant() < limite);
+    if (!this.refaire && this.rythme.debut !== null) { const fin = maintenant(); this.rythme = { debut: null, fin, duree: fin - this.rythme.debut }; }
     this.pomper(maintenant());
     if (!this.travailEnCours) {
       if (this.suiteEnCours) for (let t = maintenant(); t < limite && this.avancerLaSuite(t); t = maintenant()) { /* tranche de la suite d'une tête */ }
@@ -1424,7 +1444,7 @@ export class CorpsClassement {
     this.index = null; this.fileExhaustive = null; this.base = new Uint32Array(); this.fondPropre = null; this.bilan = null; this.collecteScellee = false;
     this.auFil = []; this.auFilEnAttente = false; this.travail.notes = 0; this.travail.comparaisons = 0;
     this.ordresDeBase = { index: null, entrees: [] }; this.apercu = null; this.repos = null; this.reposAbandonnes = new Set(); this.fileAuRepos = false;
-    this.curseurConfirmation = null; this.memoire = null; this.tete = null;
+    this.curseurConfirmation = null; this.memoire = null; this.tete = null; this.oublierLeProlongement();
     this.versions = { versionSchema: 1, idRecherche, idInventaire: contexte.idInventaire,
       idContexteResolution: this.versions.idContexteResolution, revisionDonnees: 0, idVue: 0, revisionPubliee: 0, idDemande };
     this.entrees = null;
@@ -1436,6 +1456,10 @@ export class CorpsClassement {
     }
     this.sale = true; this.publicationForcee = false; this.dernierePublication = -Infinity;
     this.changerVue(vue, 1, idDemande);
+  }
+  private oublierLeProlongement(): void {
+    this.prolongee = false; this.refaire = false; this.generationDeLIndex = 0;
+    this.rythme = { debut: null, fin: -Infinity, duree: 0 };
   }
   private get fond(): Uint32Array { return this.fondPropre?.index === this.index && this.fondPropre ? this.fondPropre.ordre : this.base; }
   /** La colonne de l'objectif lancé : l'ordre du fond. Vitesse se classe par VIT, même note. */
@@ -1453,7 +1477,7 @@ export class CorpsClassement {
    * Au-delà du plafond, les lignes gardées seulement : les pages ne
    * promettent rien au-delà.
    */
-  private get trouves(): number { return this.memoire?.trouves ?? this.flux.longueur; }
+  private get trouves(): number { return this.memoire ? this.memoire.trouves - (this.selection?.doublons ?? 0) : this.flux.longueur; }
   /** Ce que le moteur a envoyé, gardé ou non : le compte que le scellé vérifie. */
   private get recusDuMoteur(): number { return this.memoire?.trouves ?? this.selection?.trouves ?? this.flux.longueur; }
   /**
@@ -1481,6 +1505,13 @@ export class CorpsClassement {
    */
   private apresReduction(reclasser: boolean): void {
     this.auFil = []; this.auFilEnAttente = this.flux.longueur > 0;
+    if (this.indexServiJusquAuSuivant(!reclasser)) {
+      // L'index servi porte ses propres lignes : il reste à l'écran. La tâche en cours, elle, lisait le flux.
+      if (!reclasser) { this.tache = null; this.refaire = true; this.nombreCible = 0; return; }
+      if (this.refaire) this.nombreCible = this.flux.longueur;
+      if (this.tache) this.trierBase();
+      return;
+    }
     this.apercu = null; this.repos = null; this.fondPropre = null; this.base = new Uint32Array(); this.curseurConfirmation = null;
     this.index?.invalider(); this.index = null; this.tache = null;
     // Sans reclassement ici (au scellé), `activer` reclasse tout : la cible repart de zéro, sans quoi
@@ -1489,6 +1520,44 @@ export class CorpsClassement {
     if (reclasser && this.nombreCible > 0) this.trierBase();
     this.versions.revisionDonnees = compteurSuivant(this.versions.revisionDonnees);
     this.sale = true;
+  }
+  /**
+   * La recherche passe à une étape plus large dans le même flux (« Exhaustif ») :
+   * tout ce qui est reçu se classe maintenant, comme au scellé, mais la
+   * collecte continue. Les builds déjà gardés qui reviennent sont écartés
+   * (`SelectionDesMeilleurs.nouvelleRecherche`), les nouveaux entrent dans le
+   * classement au fil de l'eau (`rafraichir`).
+   */
+  palierTermine(idRecherche: number): void {
+    if (!this.courant(idRecherche) || this.memoire) return;
+    if (!this.selection || this.collecteScellee) throw new Error('Étape terminée hors d’une sélection ouverte');
+    this.selection.nouvelleRecherche();
+    this.prolongee = true;
+    if (this.flux.longueur > 0) this.reclasser();
+  }
+  private reclasser(): void {
+    this.refaire = true; this.nombreCible = this.flux.longueur;
+    this.trierBase(); this.sale = true;
+  }
+  /**
+   * Une recherche prolongée garde son classement à l'écran pendant que le
+   * suivant se prépare, au scellé compris. Pas au scellé d'un classement si
+   * grand que deux pèseraient trop : il est rendu d'abord, comme sans étape.
+   */
+  private indexServiJusquAuSuivant(auScelle: boolean): boolean {
+    return this.prolongee && this.index !== null && (!auScelle || this.index.magasin.longueur <= LIGNES_RAFRAICHIES_MAX);
+  }
+  /** L'index porte exactement les lignes du flux. */
+  private get indexAJourDuFlux(): boolean {
+    return this.index?.magasin.longueur === this.flux.longueur && this.generationDeLIndex === (this.selection?.generation ?? 0);
+  }
+  private rafraichir(maintenant: number): void {
+    if (this.refaire) this.rythme.debut ??= maintenant;
+    if (!this.prolongee || this.refaire || this.collecteScellee || this.memoire || this.tache || this.indexAJourDuFlux) return;
+    if (this.flux.longueur === 0 || this.flux.longueur > LIGNES_RAFRAICHIES_MAX) return;
+    if (maintenant - this.rythme.fin < Math.max(RAFRAICHISSEMENT_MS, REPOS_ENTRE_CLASSEMENTS * this.rythme.duree)) return;
+    this.rythme.debut = maintenant;
+    this.reclasser();
   }
   private criteresDeBase(): CritereDeBase[] {
     if (!this.contexte || !this.vue) return [];
@@ -1664,6 +1733,8 @@ export class CorpsClassement {
     if (this.memoire) { this.libererSourceScellee(); return; }
     // Sous une tête, la cible est la sienne jusqu'à ce que sa suite pose celle du classement complet.
     if (this.tete || (this.collecteScellee && this.poserLaTete())) return;
+    // Entre deux étapes, tout le reçu est classé, et `rafraichir` seul décide quand le refaire.
+    if (this.prolongee && !this.collecteScellee) return;
     const nombre = this.collecteScellee ? this.flux.longueur : Math.min(LIGNES_DE_L_APERCU, this.flux.longueur);
     if (this.nombreCible !== nombre) { this.nombreCible = nombre; this.trierBase(); this.sale = true; }
     this.libererSourceScellee();
@@ -1684,7 +1755,7 @@ export class CorpsClassement {
    */
   private poserLaTete(): boolean {
     const selection = this.selection, vue = this.vue;
-    if (!this.differe || !selection || !vue || this.nombreCible === selection.longueur) return false;
+    if (!this.differe || !selection || !vue || this.nombreCible === selection.longueur || this.indexServiJusquAuSuivant(true)) return false;
     if (selection.longueur < this.lignesPourUneTete || selection.longueur <= LIGNES_DE_L_APERCU) return false;
     if (!this.vueSuitLeLancement(vue) || this.bornes.actives.length > 0 || !selection.notesGardees) return false;
     this.tete = { lignes: selection.meilleures(LIGNES_DE_L_APERCU), complet: null, fond: null, etapes: null, pret: false };
@@ -1757,6 +1828,8 @@ export class CorpsClassement {
       const generation = this.selection?.generation;
       this.flux.scellerColonnes(nombre);
       if (this.selection && this.selection.generation !== generation) this.apresReduction(false);
+      // Le dernier classement d'une recherche prolongée date d'avant ses derniers builds : `activer` refait tout.
+      else if (this.prolongee && (this.refaire ? this.nombreCible !== this.flux.longueur : !this.indexAJourDuFlux)) this.apresReduction(false);
     } else if (nombre !== this.memoire.trouves) throw new Error('Scellement incomplet ou répété');
     this.bilan = bilan; this.collecteScellee = true;
     // L'appariement est fini : tout le pool résout.
@@ -1915,7 +1988,9 @@ export class CorpsClassement {
       this.garderEntree(index, entree);
       return { entree, connues: undefined };
     }
-    const connues = yield* this.notesConnues(critere, metric, sens, source.length);
+    // Un index d'avant une réduction ne partage plus ses ordinaux avec le flux : ses notes se refont sur son magasin.
+    const duFlux = index !== this.index || this.generationDeLIndex === (this.selection?.generation ?? 0);
+    const connues = duFlux ? yield* this.notesConnues(critere, metric, sens, source.length) : undefined;
     const lireStat = estColonneDeStat(critere as ColonneResultat) ? (i: number) => index.magasin.totalDeLaStat(i, critere, false) : undefined;
     const notes = yield* notesDeCollecteEtapes(source, critere, optionsDuContexte(this.contexte!, null, metric), this.travail, connues, sens, lireStat);
     const entree: EntreeDeBase = { ...notes, cle, ordre: null };
@@ -1957,7 +2032,7 @@ export class CorpsClassement {
   private *trierBaseEtapes(): Generator<void> {
     if (!this.contexte || !this.vue) return;
     let index = this.index;
-    const neuf = !index || index.magasin.longueur !== this.nombreCible;
+    const neuf = !index || this.refaire || index.magasin.longueur !== this.nombreCible;
     const tete = this.tete;
     if (tete?.pret && tete.complet && neuf) {
       index = tete.complet;
@@ -1991,6 +2066,15 @@ export class CorpsClassement {
     } else this.fondPropre = null;
     yield* this.actualiserEtapes(index, fond);
     if (this.tete?.complet === index) this.quitterLaTete(index);
+    if (this.index !== index) {
+      this.generationDeLIndex = this.selection?.generation ?? 0;
+      if (this.prolongee) {
+        // Une tête, elle, les a reportées en se quittant.
+        if (!tete) this.reporterLesConfirmations(index);
+        this.versions.revisionDonnees = compteurSuivant(this.versions.revisionDonnees);
+      }
+    }
+    this.refaire = false;
     this.index = index; this.base = base;
     this.visites = new Uint32Array(index.magasin.longueur); this.passage = 0;
     this.apercu = null;
@@ -2003,16 +2087,18 @@ export class CorpsClassement {
    * celui-ci, sans quoi la file les redemanderait. Les ordinaux changent.
    */
   private quitterLaTete(complet: ClassementCompact): void {
-    const tete = this.index?.magasin;
-    if (tete) {
-      for (const g of tete.chefs()) {
-        if (!tete.confirme(g)) continue;
-        const groupe = complet.magasin.groupeDeCle(tete.cle(g));
-        if (groupe !== undefined) complet.magasin.confirmer(groupe);
-      }
-    }
+    this.reporterLesConfirmations(complet);
     this.tete = null;
     this.versions.revisionDonnees = compteurSuivant(this.versions.revisionDonnees);
+  }
+  private reporterLesConfirmations(suivant: ClassementCompact): void {
+    const quitte = this.index?.magasin;
+    if (!quitte) return;
+    for (const g of quitte.chefs()) {
+      if (!quitte.confirme(g)) continue;
+      const groupe = suivant.magasin.groupeDeCle(quitte.cle(g));
+      if (groupe !== undefined) suivant.magasin.confirmer(groupe);
+    }
   }
   private cacheLecture(): ReadonlyMap<string, ResultatArtefacts> {
     return this.cache;
@@ -2260,7 +2346,7 @@ export class CorpsClassement {
     const gardes = this.index?.magasin.longueur ?? 0;
     this.memoire = { gardes, trouves: this.recusDuMoteur };
     // Sous une tête, l'index gardé est le sien : le classement complet est abandonné avec son magasin.
-    this.nombreCible = gardes; this.tete = null;
+    this.nombreCible = gardes; this.tete = null; this.refaire = false;
     // L'index gardé se reclasse sur lui-même (aucune ligne ajoutée) ; les blocs au-delà sont rendus.
     if (this.index) this.trierBase();
     this.libererSourceScellee();
@@ -2269,7 +2355,7 @@ export class CorpsClassement {
   }
   liberer(): void {
     this.abandonnerReponses();
-    this.memoire = null; this.tete = null;
+    this.memoire = null; this.tete = null; this.oublierLeProlongement();
     this.publicationForcee = false;
     this.collecteScellee = false;
     this.tache = null; this.nombreCible = 0; this.plages = []; this.reponsesEnAttente = [];
@@ -2365,6 +2451,8 @@ export class CorpsClassement {
         degatsReels: avecDegats ? scoreDuCandidat(candidat, 'degats_reels', options) : null };
     });
     // Les comptes de la recherche ne suivent pas les bornes : ceux de la vue vont dans `filtre`.
+    // Un build qu'une étape retrouve ne compte qu'une fois.
+    const doublons = this.selection?.doublons ?? 0;
     const [, notees, ecartes] = parCategorie.map((ligne) => ligne.reduce((s, n) => s + n, 0));
     // Confirmées : notées conformes, plus celles que la confirmation en fond a jugées conformes sans les noter.
     const confirmees = notees + (avecFile ? index?.magasin.confirmeesSansNote ?? 0 : 0);
@@ -2372,10 +2460,10 @@ export class CorpsClassement {
       comptes: { recus, affichables: recus - ecartes, resolus: confirmees + ecartes, confirmees, avecFile },
       filtre: this.filtrePublie(parCategorie, total, confirmes, avecFile, recus),
       page: { premierRang: debut + 1, cartes, placesEnAttente: places }, enAttente, incident: this.incident,
-      arretMemoire: this.memoire ? { ...this.memoire } : null,
+      arretMemoire: this.memoire ? { ...this.memoire, trouves: this.memoire.trouves - doublons } : null,
       // Après un arrêt sur la mémoire, son avis dit seul ce qui est gardé sur ce qui est trouvé.
-      depassement: !this.memoire && this.selection && this.selection.trouves > this.selection.plafond
-        ? { plafond: this.selection.plafond, trouves: this.selection.trouves } : null,
+      depassement: !this.memoire && this.selection?.depasse
+        ? { plafond: this.selection.plafond, trouves: this.selection.trouves - doublons } : null,
       // Sous une tête, la recherche n'est pas finie pour l'écran : le bilan part avec le classement complet.
       bilan: this.tete ? null : this.bilan };
   }

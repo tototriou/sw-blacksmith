@@ -16,16 +16,15 @@ ne garde que les meilleurs selon l'objectif lancé (§ Plafond dépassé).
   recherche peut prendre de temps. Valeurs
   (`SLOT_FILTER_PRESETS`, `runeBuildOptim.ts` — runes gardées par
   emplacement) : **Bas 40 · Moyen 80 (défaut) · Haut 150 · Extrême 300**,
-  et, dans l'application de bureau, **« Exhaustif »**, qui part d'Extrême et
-  double à chaque palier jusqu'à une recherche sans élimination heuristique,
-  en gardant le dernier palier complet
+  et, dans l'application de bureau, **« Exhaustif »**, qui prend toutes les
+  runes sans rien écarter, en passant par Extrême quand les minimums sont lâches
   ([feat-profondeur-exhaustive.md](feat-profondeur-exhaustive.md)) : le filet
-  de temps vaut alors pour l'ensemble des paliers.
+  de temps vaut alors pour toutes ses étapes.
 - **Bouton « Arrêter »** — l'utilisateur reprend la main quand il l'estime
   suffisant. Pendant l'appariement, l'arrêt est **coopératif** : le
   moteur rend la main régulièrement et renvoie le **meilleur trouvé
   jusque-là** plutôt que de tout jeter. Pendant la construction des
-  moitiés, avant qu'aucune paire n'ait été évaluée, il n'y a rien à
+  moitiés, ou le tri qui la remplace, avant qu'aucune paire n'ait été évaluée, il n'y a rien à
   rendre : les Workers enfants sont terminés et le résultat est vide,
   tronqué (voir ../../03-developpeur/optimizer/moteur/pipeline.md § Interruption).
 

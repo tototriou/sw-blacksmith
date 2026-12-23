@@ -72,7 +72,7 @@ function Banc({ largeur, force, bornes: genre, sansSort, enBonus = false, bornes
     ?? (genre === 'pleines' ? BORNES_PLEINES : genre === 'contradictoire' ? { spd: { min: 220, max: 200 } } : {}));
   const disponible = (c: ColonneResultat) => !(sansSort && c === 'degats_reels');
   const tableau = (
-    <TableauResultats cartes={cartes} premierRang={1} placesEnAttente={0} runeById={runeById} metric="eff" afficherDepassement
+    <TableauResultats cartes={cartes} premierRang={1} placesEnAttente={0} runeById={runeById} metric="eff" plafondEfficience={null} afficherDepassement
       tri={tri} trier={setTri} bornes={bornes} disponible={disponible} ouvrirDetail={() => {}}
       poserBorne={(c, cote, v) => setBornes((b) => ({ ...b, [c]: { ...(b[c] ?? { min: null, max: null }), [cote]: v } }))}
       vide={genre === 'contradictoire' ? 'Vue vide : le minimum de VIT (220) dépasse son maximum (200).' : null}

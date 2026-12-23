@@ -431,7 +431,9 @@ configurations : elle occupe la partie visible sous la barre du haut
 marge en bas, sans pied de page de l'app
 ([pied-de-page.md](../../transverse/feat-navigation/pied-de-page.md)). Sa
 hauteur se mesure (`useHauteurVisible`, `PageBureau.tsx`) : la fenêtre ou
-le volet, moins ce qui est au-dessus de la page ; ce qui la suit dans ce
+le volet, moins ce qui est au-dessus de la page, compté depuis le haut de
+`body` pour rester juste derrière un dialogue ouvert
+([flottants-et-defilement.md](../../../03-developpeur/interface/design/flottants-et-defilement.md)) ; ce qui la suit dans ce
 qui défile (rembourrages) est rendu par une marge négative. La fenêtre ne
 défile plus (`data-page-fenetre`, [index.css](src/index.css)). Les hauteurs
 se jugent sur la fenêtre réelle du navigateur (barre des tâches, onglets et

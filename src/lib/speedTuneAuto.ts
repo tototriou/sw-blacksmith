@@ -374,6 +374,9 @@ export interface OptionsAuto {
   // ce que l'analyse écrit — un monstre dont on ne voit pas les modificateurs
   // est un monstre dont on ne peut pas vérifier le calcul.
   idReference?: string;
+  // Personne en face, et c'est voulu : aucun adversaire de référence n'est ajouté
+  // (l'outil rouvert sur un plan appliqué sans adversaire).
+  sansReference?: boolean;
   // ⚠️ **PROJECTION D'UN PLAN** (l'Optimizer rejoue un speed tune à d'autres
   // vitesses). Trois écarts à l'analyse de l'écran, tous trois absents par défaut :
   //   - `deviner: false` : aucun sort du kit à la place d'un choix absent, aucun
@@ -452,7 +455,7 @@ function analyseEnDeuxPasses(
   donnees: DonneesKit,
   options: OptionsAuto = {}
 ): ResultatAuto | TuneMonstre[] {
-  const { horizon = HORIZON_TICKS, choix, idReference, deviner = true, saisiesAllies, plateauSeul = false, sortsSeuls = false } = options;
+  const { horizon = HORIZON_TICKS, choix, idReference, sansReference = false, deviner = true, saisiesAllies, plateauSeul = false, sortsSeuls = false } = options;
 
   // Le sort effectivement lancé : celui qu'on a désigné, sinon celui du kit.
   const sortDe = (e: EntreeAuto): SortVitesse | null => {
@@ -595,6 +598,11 @@ function analyseEnDeuxPasses(
       // alors d'un choix que l'app a fait à la place du joueur.
       if (sort && cibleADesigner(sort) && !ciblesDesignees(cible, sort.ciblesMax)) indecise = true;
       const dernier = derniereOccurrence(e);
+      // Un tour ajouté a sa propre cible : non désignée, elle est devinée aussi.
+      for (let n = 2; n <= dernier; n++) {
+        const x = sortDOccurrence(e, n);
+        if (x && cibleADesigner(x) && !ciblesDesignees(cibleDuTour(n), x.ciblesMax)) indecise = true;
+      }
       const sortsParTour =
         dernier > 1
           ? Array.from({ length: dernier }, (_, i) =>
@@ -629,7 +637,7 @@ function analyseEnDeuxPasses(
     });
   // L'adversaire de RÉFÉRENCE ne s'ajoute que s'il n'y a personne en face :
   // c'est un repère faute d'adversaire, pas un adversaire de plus.
-  if (deviner && modele && adverses.length === 0) {
+  if (deviner && !sansReference && modele && adverses.length === 0) {
     avecSorts.push({
       id: idReference ?? `ref:${modele.id}`,
       combat: combats.get(modele.id)!,

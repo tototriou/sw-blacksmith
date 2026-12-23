@@ -42,9 +42,10 @@
 //   « Le différentiel : l'oracle ») :
 //   diagnostic-harness.ts --profil=<nom> --differentiel=<axe>:<témoin>,<comparé>
 //                         [--repetitions=<n>] [--arret=…]
-//   ex. --profil=complet-sensible --differentiel=bucketCap:6000,500
-//   (⚠️ au `slotFilterCap` 80 du profil, la rétention de Bas, emboîtée,
-//   s'ajoute aux deux bras : sous 3000, `bucketCap` n'y change rien)
+//   ex. --profil=complet-sensible --slotFilterCap=40 --differentiel=bucketCap:6000,100
+//   (⚠️ au `slotFilterCap` 80 du profil, le tri de Bas, emboîté, s'ajoute aux
+//   deux bras et `bucketCap` n'y change rien ; au-dessus de 151, le tri garde
+//   tous les demi-builds utiles)
 // ⚠️ DEUX bras du MÊME cas, exécutés en ALTERNANCE (témoin, comparé, témoin,
 // comparé…) — jamais en blocs, dont le biais se REPRODUIT. C'est l'INVERSE de
 // `--cas` : un lot fait varier le CAS, un différentiel fait varier la
@@ -118,6 +119,7 @@ import {
 import { ModeChargement } from './lib/chargerRecette';
 import { StatKey } from '../src/lib/effects';
 import { ALL_STAT_KEYS } from '../src/lib/runeBuildOptim';
+import type { IssueDuTri } from '../src/lib/constructionTriee';
 
 const args = process.argv.slice(2);
 const drapeau = (nom: string) => args.includes(`--${nom}`);
@@ -225,6 +227,12 @@ function lireStats(nom: string): Partial<Record<StatKey, number>> {
   }
   return out;
 }
+
+const LIBELLE_DU_TRI: Record<IssueDuTri, string> = {
+  tous: 'oui — TOUS les demi-builds utiles sont gardés, `bucketCap` n’en coupe aucun',
+  meilleurs: 'oui — les meilleurs de chaque tranche, parmi les seuls demi-builds utiles',
+  aucun: 'non — la construction habituelle, sous `bucketCap`',
+};
 
 /**
  * `--differentiel=<axe>:<témoin>,<comparé>` — docs/03-developpeur/optimizer/,
@@ -694,6 +702,7 @@ function rendreResultat(r: ResultatHarnais): string {
     l.push('', 'Demi-builds', '─'.repeat(72));
     l.push(`  moitié A : ${nb(r.demiBuilds.compartimentsA)} compartiment(s), ${nb(r.demiBuilds.combosA)} demi-build(s)`);
     l.push(`  moitié B : ${nb(r.demiBuilds.compartimentsB)} compartiment(s), ${nb(r.demiBuilds.combosB)} demi-build(s)`);
+    l.push(`  tri avant la rétention : ${LIBELLE_DU_TRI[r.demiBuilds.tri]}`);
 
     // ⚠️ « Taux de rétention de la CONSTRUCTION » — jamais « du
     // pré-filtrage » (ce serait `filterSlot`, un étage plus haut), jamais un
