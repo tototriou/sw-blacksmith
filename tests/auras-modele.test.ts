@@ -8,7 +8,9 @@ import { evaluerPourRegime, type DegatsContext } from '../src/lib/artifactEvalua
 import { chercherPaires } from '../src/lib/artifactOptim';
 import { buildOptimizerRecipe, parseOptimizerRecipe } from '../src/lib/optimizerRecipe';
 import { aurasPropresParRunes, avecAurasConditions, buildBuckets, conditionsPaireFixePosees, diagnoseFeasibility, objectiveScore, pairBuckets, prepareSearch, pvEffectifs, respecteConditionsAvecRelique, respecteConditionsPaireFixe, respecteMinEtMax, scoreDuCandidat, sortCandidates, contexteDominance, totalPairCount } from '../src/lib/runeBuildOptim';
-import { apparier, construireMoitie, searchBuilds } from '../src/lib/rechercheRunes';
+import { apparier, searchBuilds } from '../src/lib/rechercheRunes';
+import { trierLesPrereglages } from '../src/lib/constructionTriee';
+import { objetsDesCompartiments } from '../src/lib/demiBuildsTypes';
 import { readFileSync } from 'node:fs';
 import { prepareOrRefuse } from '../src/workers/prepareForSearch';
 import { PARALLEL_PAIRING_THRESHOLD } from '../src/workers/parallelPairing';
@@ -975,8 +977,11 @@ export async function testAurasPariteRegimes() {
   const issue = prepareOrRefuse(message);
   if (issue.kind !== 'prepared') throw new Error(`préparation : ${issue.kind}`);
   const prepared = issue.prepared;
-  const bucketsA = drain(construireMoitie('A', [0, 1, 2], prepared, prepared.maxSetsForA, params.combosOrderMode));
-  const bucketsB = drain(construireMoitie('B', [3, 4, 5], prepared, prepared.maxSetsForB, params.combosOrderMode));
+  // En Bas, aucun préréglage emboîté : le tri rend à lui seul les moitiés, comme dans le Worker.
+  const tri = trierLesPrereglages(prepared, params.combosOrderMode);
+  egal(tri.issue, 'tous', 'précondition : le tri garde tous les demi-builds utiles');
+  const moitie = (half: 'A' | 'B') => objetsDesCompartiments(tri.repondre({ half, rangPrereglage: 0 })!, prepared.filtered);
+  const bucketsA = moitie('A'), bucketsB = moitie('B');
   const totalPairs = totalPairCount(prepared, bucketsA, bucketsB);
   ok(totalPairs < PARALLEL_PAIRING_THRESHOLD,
     `FIDÉLITÉ : DIVERGE DE LA PROD — ${totalPairs} paires < ${PARALLEL_PAIRING_THRESHOLD} : parallèle FORCÉ, 3 Workers`);
@@ -995,6 +1000,7 @@ export async function testAurasPariteRegimes() {
   const cles = (res: { candidates: BuildCandidate[] }) => res.candidates.map(cleBuild);
   egal(cles(parallele), cles(sequentiel), 'parallèle (worker_threads) = Worker séquentiel : mêmes builds, dans le même ordre');
   egal(cles(cli), cles(sequentiel), 'CLI (runSearchToCompletion) = Worker séquentiel : mêmes builds, dans le même ordre');
+  egal(cles(searchBuilds(params)).sort(), cles(sequentiel).sort(), 'recherche de référence, sans le tri : les mêmes builds');
 
   // Chaque Worker relance `prepareSearch` sur les paramètres clonés.
   const tranche = structuredClone(params);
