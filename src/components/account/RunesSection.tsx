@@ -1,7 +1,7 @@
 import { Hammer, Gem } from 'lucide-react';
 import { CraftLine, RuneDetail } from '../../types';
 import type { RunesUtilisees } from '../../lib/importAccount';
-import type { AccountView } from '../../App';
+import type { AccountView } from '../../pages/routes';
 import RunesSummary from './RunesSummary';
 import RunesList from './RunesList';
 import RunesCurve from './RunesCurve';

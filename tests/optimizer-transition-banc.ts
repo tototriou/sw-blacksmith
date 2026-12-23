@@ -78,6 +78,8 @@ export async function bancOptimizer() {
     // La mesure globale (Efficience / Score SW) est un store externe lu par
     // `useSyncExternalStore`, absent du faux React : sa valeur par défaut.
     './useRuneMetric': { useRuneMetric: () => 'eff' },
+    // L'identité de l'objet rendu ne compte pas ici : il est relu à chaque geste.
+    './useStable': { useApiStable: <T>(api: T) => api },
     // La langue est un store externe, absent du faux React : le français.
     './useLangue': { useTraduction: () => fr },
   };

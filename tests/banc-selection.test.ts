@@ -42,7 +42,7 @@ export default function testBancSelection() {
   }
 
   // Le coquillage enveloppe chaque page.
-  for (const f of ['src/App.tsx', 'src/components/Sidebar.tsx', 'src/components/TopBar.tsx', 'src/components/MobileTabs.tsx', 'src/components/palette/recherchePalette.ts']) {
+  for (const f of ['src/App.tsx', 'src/pages/routes.ts', 'src/components/menus.tsx', 'src/components/PiedDePage.tsx', 'src/components/Sidebar.tsx', 'src/components/TopBar.tsx', 'src/components/MobileTabs.tsx', 'src/components/palette/recherchePalette.ts']) {
     egal(ecransPourFichiers([f]).details[0].regle, 'tous', `coquillage : ${f} sélectionne tous les écrans`);
   }
 

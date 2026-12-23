@@ -1,4 +1,4 @@
-import type { AccountView } from '../../App';
+import type { AccountView } from '../../pages/routes';
 import { ArtifactDetail, Monster, RuneDetail } from '../../types';
 import type { BoxItem } from '../../lib/applyAccount';
 import { useTraduction } from '../../hooks/useLangue';

@@ -3,7 +3,8 @@
 // transitions (navigation, verrou, fermeture) sont vérifiées sur le calcul pur,
 // dans tests/volets.test.ts.
 
-import App, { memePage } from '../../src/App';
+import App from '../../src/App';
+import { memePage } from '../../src/pages/routes';
 import VoletEcran from '../../src/components/VoletEcran';
 import { RecherchePalette } from '../../src/components/Palette';
 import Sidebar from '../../src/components/Sidebar';

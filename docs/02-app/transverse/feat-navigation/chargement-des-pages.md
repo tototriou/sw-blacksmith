@@ -36,6 +36,25 @@ une modale en cas d'échec.
 - **L'échec se dit, avec « Réessayer »** (réseau coupé, ou version remplacée). ⚠️ Jamais de
   rechargement d'office : sans « Garder mes données », il effacerait le travail en cours.
 
+## Une page ne se redessine que pour elle
+
+`App` porte presque tout l'état de l'app : il se redessine pour un menu ouvert, une notification,
+chaque pas d'une recherche de l'Optimizer. `composantALaDemande` met chaque page en `memo` : elle ne
+suit que si une de ses props change.
+
+⚠️ **Tout ce que `pageDe` donne à une page garde donc son identité d'un rendu à l'autre**
+([useStable.ts](src/hooks/useStable.ts)) :
+
+- un geste passe par `useGestionnaire` (ou `useCallback`), jamais par une fonction écrite dans le
+  JSX ;
+- un objet composé pour la page passe par `useMemo` ;
+- un hook d'état (`useRtaState`, `useSiegeState`, `useOptimizerState`…) rend son objet par
+  `useApiStable` : le même tant qu'aucune de ses valeurs n'a changé. ⚠️ Un état lu par un de ses
+  gestes sans être rendu s'ajoute à ses `sources`, sinon le geste lirait une valeur périmée.
+
+⚠️ L'inverse vaut aussi : une page qui lit autre chose que ses props (l'adresse, un réglage) s'y
+abonne par un hook ; un rendu d'`App` ne la rafraîchit plus.
+
 ## Ajouter une page
 
 L'inscrire dans `PAGES` (`chargeurs.ts`, une par ligne : le build y lit son fichier) et dans
@@ -50,5 +69,6 @@ les morceaux nommés de `vite.config.ts` (`manualChunks`) n'accueillent que Reac
 jamais un module qui lit un réglage à son chargement ; le build s'arrête si le premier fichier
 entraîne un hook. `main.tsx` n'importe la lecture de session que si le bureau en donne une.
 
-Tests : `node tests/run.mjs pages modulealademande precharger`. Les rendus d'`App` en Node ont leurs pages
+Tests : `node tests/run.mjs pages modulealademande precharger`. `pagesstables` ouvre chaque
+adresse au navigateur et nomme la prop dont l'identité change. Les rendus d'`App` en Node ont leurs pages
 chargées d'avance (`preparerPages`, `tests/index.ts`).

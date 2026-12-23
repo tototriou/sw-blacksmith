@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useApiStable } from './useStable';
 import { MAX_COLLECTED, type SearchParams, type SearchResult } from '../lib/runeBuildOptim';
 import type { RelicContext, RelicVide } from '../lib/relicOptim';
 import { coeursPhysiques, memoireTotale } from '../lib/bureau';
@@ -302,5 +303,5 @@ export function useBuildOptimSearch() {
     setStatus('idle'); setResult(null); setProgress(null); setRefusal(null); setRelicContext(undefined); setContexte(null);
   }, [cancel]);
   useEffect(() => () => { terminerRecherche(); detruireClassement(); }, [terminerRecherche, detruireClassement]);
-  return { status, result, progress, refusal, relicContext, contexte, classement, classementInterrompu, exhaustif, changerVue, run, stop, cancel, reset };
+  return useApiStable({ status, result, progress, refusal, relicContext, contexte, classement, classementInterrompu, exhaustif, changerVue, run, stop, cancel, reset });
 }

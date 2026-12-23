@@ -9,7 +9,7 @@ leur carte, suivie ou rejouée : [statistiques-carte.md](statistiques-carte.md))
 - ⚠️ **« Decks de défense » et « Decks d'offense » sont au Siège seulement** :
   l'Arène et l'arène dimensionnelle gardent « Défense » et « Offense ». Le Siège a
   ses propres clés (`navigation.decksDefense`, `navigation.decksOffense`),
-  pointées par `SIEGE_SUBS` de [App.tsx](src/App.tsx) ; les adresses restent
+  pointées par `SIEGE_SUBS` de [menus.tsx](src/components/menus.tsx) ; les adresses restent
   `#/siege/defense` et `#/siege/offense`.
 
 Fichiers :

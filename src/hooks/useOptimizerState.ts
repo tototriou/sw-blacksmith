@@ -25,6 +25,7 @@ import { useRuneMetric } from './useRuneMetric';
 import { combatSelonContenuListeOptimizer } from '../lib/combatListeOptimizer';
 import type { BuildEpingle, EpinglesParMembre } from '../lib/epinglesOptimizer';
 import { SIMULATION_RUNES_AUCUNE, type SimulationRunes } from '../lib/runesMaxees';
+import { useApiStable } from './useStable';
 
 
 export type { SlotFilterPresetKey, ProfondeurRecherche };
@@ -915,7 +916,10 @@ export function useOptimizerState(contexte?: ContexteMembresOptimizer): Optimize
     search.reset();
   }
 
-  return {
+  // ⚠️ Les gestes gardés d'un rendu à l'autre (useApiStable) lisent `vivant`,
+  // ou une valeur rendue ici : un état qu'ils liraient en plus s'ajoute aux
+  // sources, en bas.
+  return useApiStable<OptimizerState>({
     proprietaireCriteres: contexte ? validerProprietaireCriteres(proprietaireCriteres, contexte.lists, { selectedId, sourceSelector }, contexte.data) : null,
     rapportCriteres,
     lireCombatMembre,
@@ -1015,5 +1019,5 @@ export function useOptimizerState(contexte?: ContexteMembresOptimizer): Optimize
     search,
     resetSearch,
     effacerResultats,
-  };
+  }, [contexte?.lists, contexte?.data, contexte?.runeIds, proprietaireCriteres]);
 }

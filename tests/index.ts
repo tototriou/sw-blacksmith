@@ -455,6 +455,7 @@ import { testRenduRecosConflit } from './rendu/recos-conflit.test';
 import { testRenduDiscordPages } from './rendu/discord-pages.test';
 import { testEtatDiscord } from './etat-discord.test';
 import { testRenduExportSuivi } from './rendu/export-suivi.test';
+import { testRenduPagesStables } from './rendu/pages-stables.test';
 import { testSuiviExportEquipes, testSuiviExportRta } from './suivi-export.test';
 import { testRenduRecosApercuCentainesDeDecks } from './rendu/apercu-recos.test';
 import { testPagesRecos, testPagesRecosDeckVise } from './pages-recos.test';
@@ -750,6 +751,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testEtatDiscord', testEtatDiscord],
   ['testSuiviExportRta', testSuiviExportRta],
   ['testRenduExportSuivi', testRenduExportSuivi],
+  ['testRenduPagesStables', testRenduPagesStables],
   ['testSuiviExportEquipes', testSuiviExportEquipes],
   ['testPagesRecos', testPagesRecos],
   ['testPagesRecosDeckVise', testPagesRecosDeckVise],

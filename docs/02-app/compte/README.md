@@ -43,7 +43,7 @@ les artéfacts (score et efficience, sans lire le code) :
 [feat-calcul-artefacts.md](feat-calcul-artefacts.md).
 
 La sous-section courante est déduite du hash (`parseHash` dans
-[App.tsx](src/App.tsx)) et passée en prop `sub` ; `AccountPage` rend la section
+[routes.ts](src/pages/routes.ts)) et passée en prop `sub` ; `AccountPage` rend la section
 correspondante. Le bouton de nav reste **actif** sur n'importe quelle
 sous-section.
 

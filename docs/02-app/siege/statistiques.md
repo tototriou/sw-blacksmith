@@ -12,7 +12,7 @@ Piste encore ouverte (les runes de mes attaques) :
 
 ## La page — `#/siege/statistiques`
 
-Quatrième sous-section du Siège (`SiegeTab` `'stats'`, `SIEGE_SUBS` de [App.tsx](src/App.tsx)),
+Quatrième sous-section du Siège (`SiegeTab` `'stats'`, `SIEGE_SUBS` de [menus.tsx](src/components/menus.tsx)),
 écrite dans [SiegeStatistiques.tsx](src/components/siege/SiegeStatistiques.tsx) ; ses données par
 [useSiegesSwex.ts](src/hooks/useSiegesSwex.ts), relues à chaque changement d'un fichier de guilde
 tant qu'elle est ouverte. Pas de panneau « Options » : aucune action de page (`aPanneau`).
