@@ -676,7 +676,8 @@ calcul dans [ajoutOffenseReco.ts](../../../src/lib/ajoutOffenseReco.ts) ;
   salon), et dit d'avance ce que fera le clic : « Nouveau deck », ou **« Déjà dedans »**,
   désactivée, quand la même équipe (`cleEquipe`) y est déjà — jamais de doublon. « Nouvelle
   recommandation » dans le pied ; la fenêtre reste ouverte après un ajout.
-- **Discord** : la fenêtre lit les salons à son ouverture, Discord activé
+- **Discord** : la fenêtre lit les salons à son ouverture, Discord activé, s'ils
+  n'ont pas été lus à l'instant
   (`AjoutOffenseRecoDiscord`) — la page, elle, ne lit rien. Sans connexion, elle le dit et
   renvoie à la page Recommandations. Un ajout dans une recommandation de salon y est « Modifié »
   jusqu'à sa publication ([interactions.md](../siege/feat-recommandations/interactions.md#modifiés)) ;

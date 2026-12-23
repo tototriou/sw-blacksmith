@@ -36,7 +36,7 @@ const PONT: PontMobile = {
 // Le hook, rendu une fois : ce qu'il rend, et l'interrupteur « Discord activé ».
 function sondeDiscord(): { discord: UseDiscord; actif: () => boolean } {
   let discord: UseDiscord | null = null;
-  const recos = { synchroniserDiscord: () => ({ ajoutees: 0, misesAJour: 0, conflits: 0, retirees: 0, detachees: 0 }), apresPublicationDiscord: rien, apresConflitDiscord: rien };
+  const recos = { state: { recos: [] }, synchroniserDiscord: () => ({ ajoutees: 0, misesAJour: 0, conflits: 0, retirees: 0, detachees: 0 }), apresPublicationDiscord: rien, apresConflitDiscord: rien };
   function Sonde() {
     discord = useDiscord(recos as unknown as Parameters<typeof useDiscord>[0], async () => new Response(null, { status: 503 }));
     return null;

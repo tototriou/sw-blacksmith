@@ -16,6 +16,7 @@ Fichiers :
 - [recoSalon.ts](../../../../api/_source/service/recoSalon.ts) — la version courante d'un salon et le fichier publié (calcul pur).
 - [diffusionSalon.ts](../../../../api/_source/service/diffusionSalon.ts) — les fichiers d'un salon de diffusion (calcul pur).
 - [session.ts](../../../../api/_source/service/session.ts) — cookie chiffré, signature des lectures internes.
+- [parLots.ts](../../../../api/_source/service/parLots.ts) — quelques lectures à la fois.
 - [discordApi.ts](../../../../api/_source/service/discordApi.ts) — les appels à l'API de Discord.
 - [scripts/construire-api.mjs](../../../../scripts/construire-api.mjs) — l'empaquetage au build.
 - [vercel.json](../../../../vercel.json) — région, réécriture des routes, en-têtes de sécurité du site.
@@ -37,7 +38,7 @@ code (`erreur`), que la page traduit.
 | `GET session` | `{ connecte, utilisateur }` ; 401 sans session valide. |
 | `POST deconnexion` | Révoque chez Discord les **deux** jetons (accès et renouvellement) et efface le cookie (204) : la session est sans état, une copie volée du cookie ne vaut plus rien une fois ses jetons révoqués. |
 | `GET sources` | Les serveurs communs au membre et au bot, et dans chacun les salons `blacksmith-reco…` que le bot et le membre peuvent lire, dans l'ordre du serveur, avec le droit de publier (`ecrire`) et leur `categorie` ; `botAdmin` signale un bot administrateur, sans bloquer. Un serveur sans tel salon n'est pas renvoyé. |
-| `GET tout` | La lecture d'ouverture de la page, en une requête : les sources, puis `versions`, la version courante de chaque salon lisible. Le serveur, le bot et le membre n'y sont lus qu'une fois. |
+| `GET tout` | La lecture d'ouverture de la page, en une requête : les sources, puis `versions`, la version courante de chaque salon lisible. Le serveur, le bot et le membre n'y sont lus qu'une fois, et quatre salons à la fois au plus (`SALONS_A_LA_FOIS`). `?connus=<messages>` (facultatif, séparés par des virgules) : les versions que la page a déjà reviennent sans contenu, `{ messageId, date, inchangee: true }`. ⚠️ Une application installée avant ce paramètre ne l'envoie pas et reçoit tout ; une application plus récente que le service reçoit tout aussi, et sait le lire. |
 | `GET salon?id=` | La version courante du salon (`messageId`, `date`, `reco`, ou `null` si le salon n'a jamais été publié) et `ecrire`. 403 si le membre ou le bot ne le lit pas, ou si ce n'est pas un salon de recommandations. |
 | `POST publier` | Corps `{ salon, base, contenu }` : `base` est la version sur laquelle le membre a travaillé (`null` s'il n'en connaissait aucune), `contenu` le fichier JSON d'une recommandation. Voir « Publier ». |
 | `GET salons-ecriture` | Pour le compte rendu de siège : les serveurs communs au membre et au bot, et dans chacun les salons de **texte** (texte, annonces), dans l'ordre du serveur, avec leur `categorie`, où le membre écrit et où le bot écrit et intègre des liens — sans préfixe de nom. Voir « Compte rendu de siège ». |

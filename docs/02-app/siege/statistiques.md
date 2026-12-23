@@ -343,7 +343,7 @@ tant qu'elle est ouverte. Pas de panneau « Options » : aucune action de page (
   - ⚠️ **Les recommandations partagées viennent de Discord.** La page lit les salons **en
     arrière-plan** à son ouverture (`useDiscord`, comme la page Recommandations,
     [synchronisation-discord.md](feat-recommandations/synchronisation-discord.md)) quand Discord
-    est activé : la fenêtre les propose déjà, chacune avec le nom de son salon. Éteint, rien ne
+    est activé et qu'une autre page ne vient pas de les lire : la fenêtre les propose déjà, chacune avec le nom de son salon. Éteint, rien ne
     part. Une zone à **hauteur réservée**, sous le combat, dit l'état de Discord :
     - **pas connecté** (jamais connecté, déconnecté, connexion en attente de son code) : la phrase
       le dit, et « Se connecter à Discord » mène à la page Recommandations, où l'on se connecte ;
@@ -508,7 +508,8 @@ Le service qui les publie et les relit : [service-discord.md](feat-recommandatio
 ### Lire — [useSiegesDiscord.ts](../../../src/hooks/useSiegesDiscord.ts), [SiegeSourcesDiscord.tsx](../../../src/components/siege/SiegeSourcesDiscord.tsx)
 
 - ⚠️ **Rien ne se lit sans s'être connecté à Discord** : la page lit l'index des salons
-  `blacksmith-siege…` (`useIndexSieges`) une fois Discord connecté, comme les recommandations.
+  `blacksmith-siege…` (`useIndexSieges`) une fois Discord connecté, comme les recommandations. Une
+  relecture des recommandations pendant ce temps ne l'efface ni ne le relit.
 - **Une source** : avec le plugin, **ses relevés d'abord** (décision de l'utilisateur) ; chaque salon
   lisible s'ajoute au choix « Source », qui n'apparaît qu'à partir de deux sources (`ChoixSource`).
   Sans le plugin, le premier salon qui a des sièges. Le choix est retenu le temps de la session.

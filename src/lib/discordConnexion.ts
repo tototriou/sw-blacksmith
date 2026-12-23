@@ -30,7 +30,7 @@ export function routeAutorisee(chemin: unknown, methode: unknown): string | null
   if (
     methode === 'GET' &&
     (chemin === 'session' || chemin === 'sources' || chemin === 'tout' || chemin === 'salons-ecriture' || chemin === 'sieges' ||
-      /^salon\?id=\d{1,25}$/.test(chemin) || /^siege\?salon=\d{1,25}&message=\d{1,25}$/.test(chemin))
+      /^tout\?connus=\d{1,25}(,\d{1,25}){0,199}$/.test(chemin) || /^salon\?id=\d{1,25}$/.test(chemin) || /^siege\?salon=\d{1,25}&message=\d{1,25}$/.test(chemin))
   )
     return chemin;
   if (methode === 'POST' && (chemin === 'publier' || chemin === 'compte-rendu' || chemin === 'publier-siege' || chemin === 'deconnexion')) return chemin;

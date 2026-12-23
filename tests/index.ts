@@ -452,6 +452,8 @@ import { testRecoFusionCorrespondance, testRecoFusionDecks, testRecoFusionChef, 
 import { testRenduRecoFusionChoix, testRenduRecoFusionStockage } from './rendu/reco-fusion.test';
 import { testApercuDeuxLignesRecherche, testApercuDeuxLignesBorne, testApercuDeuxLignesNonMonotone, testApercuDeuxLignesFinQuiGrandit, testApercuDeuxLignesRangees } from './apercu-deux-lignes.test';
 import { testRenduRecosConflit } from './rendu/recos-conflit.test';
+import { testRenduDiscordPages } from './rendu/discord-pages.test';
+import { testEtatDiscord } from './etat-discord.test';
 import { testRenduExportSuivi } from './rendu/export-suivi.test';
 import { testSuiviExportEquipes, testSuiviExportRta } from './suivi-export.test';
 import { testRenduRecosApercuCentainesDeDecks } from './rendu/apercu-recos.test';
@@ -742,6 +744,8 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testApercuDeuxLignesRangees', testApercuDeuxLignesRangees],
   ['testRenduRecosApercuCentainesDeDecks', testRenduRecosApercuCentainesDeDecks],
   ['testRenduRecosConflit', testRenduRecosConflit],
+  ['testRenduDiscordPages', testRenduDiscordPages],
+  ['testEtatDiscord', testEtatDiscord],
   ['testSuiviExportRta', testSuiviExportRta],
   ['testRenduExportSuivi', testRenduExportSuivi],
   ['testSuiviExportEquipes', testSuiviExportEquipes],

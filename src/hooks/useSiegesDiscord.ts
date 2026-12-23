@@ -33,7 +33,9 @@ type DiscordSieges = Pick<UseDiscord, 'etat' | 'lireSieges' | 'lireSiege'>;
 export function useIndexSieges(discord: DiscordSieges): { index: IndexSieges; relire: () => void } {
   const statut = discord.etat.statut;
   // « indisponible » : la lecture des recommandations a échoué, la session tient.
-  const connecte = statut === 'connecte' || statut === 'indisponible';
+  // ⚠️ Une RElecture (« lecture », l'utilisateur déjà connu) ne déconnecte pas : l'index
+  // s'effacerait, puis se relirait.
+  const connecte = statut === 'connecte' || statut === 'indisponible' || (statut === 'lecture' && discord.etat.utilisateur !== null);
   const [index, setIndex] = useState<IndexSieges>({ etat: 'hors-connexion' });
   const [tour, setTour] = useState(0);
   const { lireSieges } = discord;

@@ -15,6 +15,7 @@ import type { Emojis } from '../speedtune/emojis';
 import { encadresCompteRendu, lireCompteRendu } from './compteRendu';
 import { Cache } from './cache';
 import { categorieDe, ordreDuServeur } from './categories';
+import { parLots } from './parLots';
 import { buildCouvert, clePanneau, fichiersDiffuses, plafondBuild, type MessageDiffusion } from './diffusionSalon';
 import { candidats, descriptionPublication, lireVersion, messagePublication, nomDeFichier, nomDuMembre, preparerPublication, sourceDuSalon, TAILLE_MAX, type MessageDiscord } from './recoSalon';
 import { entreesSieges, lireNomFichierSiege, meilleursSieges, messageSiege, nomFichierSiege, PAGES_MAX, PREFIXE_SALON_SIEGES, type EntreeSiege } from './siegeSalon';
@@ -47,6 +48,9 @@ const CACHE_SALONS_S = 60; // liste des salons d'un serveur : 10 lectures par mi
 // Le fichier d'un siège publié ne change jamais : son message est remplacé, pas
 // modifié. Une heure de CDN, partagée par toute la guilde.
 const CACHE_FICHIER_SIEGE_S = 3600;
+// Les salons lus en même temps par `tout` : sans borne, un membre de plusieurs
+// guildes ferait partir toutes ses lectures d'un coup, sur le quota du bot.
+const SALONS_A_LA_FOIS = 4;
 const MARGE_RENOUVELLEMENT_MS = 60_000;
 // Un compte rendu : des noms de fichiers et du texte borné (compteRendu.ts),
 // quelques dizaines de Ko au plus.
@@ -618,10 +622,16 @@ export function creerRouteur(d: Dependances) {
       // ⚠️ La lecture d'ouverture de page, en UNE requête : les sources, puis
       // la version de chaque salon lisible. Le serveur, le bot et le membre ne
       // sont lus qu'une fois, là où un appel par salon les relirait chacun.
+      // `connus` : les messages que la page a déjà, dont le contenu ne repart pas.
+      // Une app installée qui ne l'envoie pas reçoit tout, comme avant.
       if (route === 'GET tout') {
         const serveurs = await decouvrir();
         const salons = serveurs.flatMap((s) => s.salons.map((c) => c.id));
-        const lues = await Promise.all(salons.map((id) => lireEnCache(url.origin, id).then(versionLue)));
+        const connus = new Set((url.searchParams.get('connus') ?? '').split(','));
+        const lues = await parLots(SALONS_A_LA_FOIS, salons, async (id) => {
+          const v = await lireEnCache(url.origin, id);
+          return v && connus.has(v.messageId) ? { messageId: v.messageId, date: v.date, inchangee: true as const } : versionLue(v);
+        });
         const versions = Object.fromEntries(salons.map((id, i) => [id, lues[i]]));
         return repondre(200, { utilisateur: session.utilisateur, serveurs, versions });
       }
