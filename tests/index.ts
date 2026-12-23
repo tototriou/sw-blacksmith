@@ -33,6 +33,7 @@ import { testRenduFenetreImportSources, testRenduTelephoneFenetreImportSources }
 import { testRenduGraphesZoom, testRenduTelephoneGraphesZoom } from './rendu/graphes-zoom.test';
 import { testZoomGrapheFenetres, testZoomGrapheGraduations } from './zoom-graphe.test';
 import { testZoomDoubleToucher } from './rendu/zoom-double-toucher.test';
+import { testRenduExportOptimizerDefile, testRenduTelephoneExportOptimizerDefile, testRenduOptimizerHauteurSousDialogue } from './rendu/export-optimizer-defile.test';
 import { verificationsRenduEquipes } from './rendu/equipes.test';
 import { testOptimizerImportNavigation } from './optimizer-import-navigation.test';
 import { testOptimizerColonnes, testOptimizerColonnesOnglet, testOptimizerColonnesGuidages, testOptimizerColonnesAttenteResultats, testOptimizerColonnesCoffreSets, testOptimizerColonnesTableau } from './optimizer-colonnes.test';
@@ -1498,6 +1499,9 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testRenduSpeedTuneExportOptimizer', testRenduSpeedTuneExportOptimizer],
   ['testRenduTelephoneSpeedTuneExportOptimizer', testRenduTelephoneSpeedTuneExportOptimizer],
   ['testRenduSpeedTuneExportAppOptimizer', testRenduSpeedTuneExportAppOptimizer],
+  ['testRenduExportOptimizerDefile', testRenduExportOptimizerDefile],
+  ['testRenduTelephoneExportOptimizerDefile', testRenduTelephoneExportOptimizerDefile],
+  ['testRenduOptimizerHauteurSousDialogue', testRenduOptimizerHauteurSousDialogue],
   ['testRenduSpeedTuneResetAtbApp', testRenduSpeedTuneResetAtbApp],
   ['testRenduTelephoneSpeedTuneResetAtbApp', testRenduTelephoneSpeedTuneResetAtbApp],
   ['testRenduSpeedTuneCiblesMultiplesApp', testRenduSpeedTuneCiblesMultiplesApp],
