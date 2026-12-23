@@ -65,14 +65,14 @@ export function aPrecharger(morceaux: Morceau[], pages: Record<string, string>):
     if (!m) throw new Error(`prechargerApp : ${quoi} n'est pas un morceau du build.`);
     return m.fileName;
   };
-  const deFichier = (f: string) => (m: Morceau) => m.moduleIds.some((id) => chemin(id).replace(/\.tsx?$/, '').endsWith(`/${f}`));
+  const deFichier = (f: string) => (m: Morceau) => m.moduleIds.some((id) => chemin(id).endsWith(`/${f}`) || chemin(id).endsWith(`/${f}.tsx`));
 
   const entree = fermeture(trouver('le premier fichier', (m) => m.isEntry && chemin(m.facadeModuleId).endsWith('/index.html')));
   const tropTot = [...entree].flatMap((f) => parNom.get(f)?.moduleIds ?? []).map(chemin).filter((id) => LISENT_UN_REGLAGE.test(id));
   if (tropTot.length > 0) {
     throw new Error(`prechargerApp : lu avant la session chargée et la migration des clés — ${tropTot.join(', ')}. Voir src/main.tsx et manualChunks (vite.config.ts).`);
   }
-  const app = [...fermeture(trouver('src/App.tsx', deFichier('src/App')))].filter((f) => !entree.has(f));
+  const app = [...fermeture(trouver('src/App.tsx', deFichier('src/App.tsx')))].filter((f) => !entree.has(f));
   const connus = new Set([...entree, ...app]);
   return {
     app,
