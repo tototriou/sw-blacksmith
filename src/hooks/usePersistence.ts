@@ -109,6 +109,10 @@ const listeners = new Set<() => void>();
  * Écriture — le seul chemin autorisé vers `localStorage`
  * ----------------------------------------------------------------------- */
 
+// Les écritures en attente (`saveLocalDiffere`) : la clé, et de quoi composer
+// sa valeur au moment d'écrire.
+const differees = new Map<string, () => string>();
+
 // Le travail tel que les hooks l'ont écrit en dernier, conservation acceptée
 // OU refusée. ⚠️ C'est là que la sauvegarde de session le lit
 // (`lireTravail`) : conservation refusée, rien n'est sur le disque, et une
@@ -119,6 +123,7 @@ const miroir = new Map<string, string>();
 // ici : c'est ce qui garantit qu'un refus de conservation vaut pour l'app
 // entière, et qu'ajouter un état persistant demain n'ouvrira pas une fuite.
 export function saveLocal(key: string, value: string) {
+  differees.delete(key); // plus ancienne que celle-ci
   miroir.set(key, value);
   try {
     if (!current) {
@@ -133,6 +138,43 @@ export function saveLocal(key: string, value: string) {
   }
 }
 
+// Écriture REGROUPÉE, pour une valeur lourde qui change à chaque frappe : elle
+// ne se compose qu'une fois la frappe posée, et au plus tard `ATTENTE_MAX`
+// après le premier changement.
+// ⚠️ Rien ne lit une valeur périmée ni ne se perd : `lireTravail` écrit d'abord
+// ce qui attend, et quitter ou masquer la page aussi (sur un téléphone, une app
+// masquée peut être tuée sans autre signal).
+const ATTENTE = 300;
+const ATTENTE_MAX = 2000;
+let minuteur: ReturnType<typeof setTimeout> | undefined;
+let echeance = 0;
+let quitterEcoute = false;
+
+export function saveLocalDiffere(key: string, composer: () => string) {
+  const maintenant = Date.now();
+  if (differees.size === 0) echeance = maintenant + ATTENTE_MAX;
+  differees.set(key, composer);
+  if (!quitterEcoute && typeof window !== 'undefined' && typeof document !== 'undefined') {
+    quitterEcoute = true;
+    window.addEventListener('pagehide', ecrireDifferees);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') ecrireDifferees();
+    });
+  }
+  clearTimeout(minuteur);
+  minuteur = setTimeout(ecrireDifferees, Math.max(0, Math.min(ATTENTE, echeance - maintenant)));
+}
+
+function ecrireDifferee(key: string) {
+  const composer = differees.get(key);
+  if (composer) saveLocal(key, composer());
+}
+
+export function ecrireDifferees() {
+  clearTimeout(minuteur);
+  for (const key of [...differees.keys()]) ecrireDifferee(key);
+}
+
 // La lecture, elle, n'est jamais bloquée : au démarrage on ne sait pas encore si
 // l'utilisateur a refusé, et ce qui est là lui appartient.
 export function loadLocal(key: string): string | null {
@@ -145,6 +187,7 @@ export function loadLocal(key: string): string | null {
 
 // L'effacement d'une valeur du travail : sur le disque ET dans le miroir.
 export function oublierLocal(key: string) {
+  differees.delete(key);
   miroir.delete(key);
   try {
     localStorage.removeItem(key);
@@ -158,6 +201,7 @@ export function oublierLocal(key: string) {
 // encore écrite). ⚠️ Les hooks y relisent leur état AU DÉMARRAGE : une
 // session chargée sans conservation n'est que dans le miroir.
 export function lireTravail(key: string): string | null {
+  ecrireDifferee(key);
   return miroir.get(key) ?? loadLocal(key);
 }
 
@@ -165,6 +209,7 @@ export function lireTravail(key: string): string | null {
 // Pour les tests, qui simulent un lancement par un faux stockage neuf
 // (`faussLocalStorage`, tests/outils.ts).
 export function viderMiroir() {
+  differees.clear();
   miroir.clear();
 }
 
@@ -195,6 +240,9 @@ export function ecrireDepuisSession(key: string, value: string | null) {
 export async function purgeDonneesConservees(oublierTravail = true) {
   // Refuser le disque garde le travail de la session ; « Tout supprimer »
   // oublie aussi le miroir, y compris les valeurs jamais écrites sur disque.
+  // ⚠️ L'écriture en attente aussi : la page qui se recharge ensuite l'écrirait,
+  // et ressusciterait ce qu'on vient d'effacer.
+  if (oublierTravail) for (const k of differees.keys()) if (estUneCleDeDonnees(k)) differees.delete(k);
   if (oublierTravail) for (const k of miroir.keys()) if (estUneCleDeDonnees(k)) miroir.delete(k);
   for (const k of clesDeDonnees()) {
     try {

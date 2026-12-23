@@ -27,6 +27,7 @@ Fichiers :
 - [recoModifies.ts](../../../../src/lib/recoModifies.ts) — « Modifiés » : les decks d'une recommandation de salon qui diffèrent de la dernière version reçue, pas encore publiés (calcul pur).
 - [recoSearch.ts](src/lib/recoSearch.ts) — recherche d'un monstre dans les recos (calcul pur).
 - [pagesRecos.ts](src/lib/pagesRecos.ts) — une page de decks, de lignes d'analyse ou de défenses à la fois (calcul pur).
+- [recoStockage.ts](src/lib/recoStockage.ts) — la forme stockée : la version reçue d'un salon n'y est pas répétée.
 - [recoDiscord.ts](src/lib/recoDiscord.ts) — recommandations liées à un salon Discord : état, synchronisation, fusion à trois voies (calcul pur).
 - [provenancesRecos.ts](src/lib/provenancesRecos.ts) — les provenances de la page, ce que chacune montre, l'état affiché, les raisons de ne pas publier (calcul pur).
 - [discordClient.ts](src/lib/discordClient.ts), [useDiscord.ts](src/hooks/useDiscord.ts), [useReglagesDiscord.ts](src/hooks/useReglagesDiscord.ts) — appels au service, lecture et publication, réglages « Discord activé » et favoris.
@@ -45,7 +46,7 @@ Fichiers :
 | les sets de runes recommandés | [sets-de-runes.md](sets-de-runes.md) |
 | les défenses visées (« Fort contre »), leur fiabilité, `src/components/siege/EtoilesFiabilite.tsx` | [defenses-visees.md](defenses-visees.md) |
 | les propriétés d'artéfact recommandées | [proprietes-artefact.md](proprietes-artefact.md) |
-| `src/lib/recoShare.ts`, `src/hooks/useSiegeRecos.ts`, `src/lib/recoFusion.ts`, `src/components/siege/ChoixFusionRecos.tsx`, l'export, l'import, sa validation et sa fusion | [persistance-et-partage.md](persistance-et-partage.md) |
+| `src/lib/recoShare.ts`, `src/hooks/useSiegeRecos.ts`, `src/lib/recoStockage.ts`, `src/lib/recoFusion.ts`, `src/components/siege/ChoixFusionRecos.tsx`, l'export, l'import, sa validation et sa fusion | [persistance-et-partage.md](persistance-et-partage.md) |
 | `src/lib/recoMatch.ts`, `src/lib/ownedBuilds.ts`, « Confronter à mon compte », le bilan | [confrontation.md](confrontation.md) |
 | le repli d'un deck, l'édition, `src/lib/annulerEdition.ts`, la pagination des decks, `src/lib/pagesRecos.ts` | [interactions.md](interactions.md) |
 | `src/lib/recoModifies.ts`, « Modifiés », le tag d'un deck pas encore publié | [interactions.md](interactions.md#modifiés) |

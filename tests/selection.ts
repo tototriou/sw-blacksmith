@@ -73,6 +73,7 @@ const APRES_PERSISTANCE = [
   'testMemoireOptimizerReimportBrutPreserve', 'testMemoireOptimizerRejetsConserves', 'testOptimizerContenuListeJsonEtAncienStockage',
   'testOptimizerContenuListeRejetsConserves', 'testOptimizerContenuListeSuppressionEtSession',
   'testOptimizerContenuListeCreationEtModification', 'testOptimizerEquipesHookModificationAvecOrpheline',
+  'testEcritureRegroupee',
 ];
 export const PREREQUIS: Record<string, string[]> = {
   // `testPersistance` met `indexedDB` à null : `testStockage` échoue après elle.

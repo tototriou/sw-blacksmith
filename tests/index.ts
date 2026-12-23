@@ -457,6 +457,7 @@ import { testCaptureImage, testCapturePortraits, testCaptureChiffres, testCaptur
   testSpeedtuneChoixSorts, testSpeedtuneEtat, testSpeedtuneEmojis, testSpeedtuneInteractions, testSpeedtuneSansVit } from './speedtune-capture.test';
 import { testRecoDiscordEtat, testRecoDiscordRecevoir, testRecoDiscordSynchro, testRecoDiscordPublication, testRecoDiscordFusion,
   testRecoDiscordFavorisEtStockage } from './reco-discord.test';
+import { testEcritureRegroupee, testRecoStockageForme } from './reco-stockage.test';
 import { testRenduRecoDiscordStockage } from './rendu/reco-discord-stockage.test';
 import { testProvenancesRecos, testClientDiscord } from './provenances-recos.test';
 import { testRenduRecosDiscordPage, testRenduRecosDiscordComposants } from './rendu/recos-discord.test';
@@ -709,6 +710,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testRecoDiscordFusion', testRecoDiscordFusion],
   ['testRecoDiscordFavorisEtStockage', testRecoDiscordFavorisEtStockage],
   ['testRenduRecoDiscordStockage', testRenduRecoDiscordStockage],
+  ['testRecoStockageForme', testRecoStockageForme],
   ['testProvenancesRecos', testProvenancesRecos],
   ['testClientDiscord', testClientDiscord],
   ['testRenduRecosDiscordPage', testRenduRecosDiscordPage],
@@ -1477,6 +1479,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testPersistance', async () => { await testPersistance(); }],
   // ⚠️ APRÈS testPersistance : ils actionnent l'interrupteur de conservation,
   // que testPersistance veut trouver « jamais choisi » (module partagé).
+  ['testEcritureRegroupee', testEcritureRegroupee],
   ['testDiscordMobile', async () => { await testDiscordMobile(); }],
   ['testMiseAJourMobile', async () => { await testMiseAJourMobile(); }],
   ['testChargementSession', testChargementSession],

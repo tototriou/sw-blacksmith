@@ -7,7 +7,7 @@ import { flushSync } from 'react-dom';
 import RecoBoard from '../../src/components/siege/RecoBoard';
 import { useSiegeRecos, type UseRecoState } from '../../src/hooks/useSiegeRecos';
 import { useSiegeState } from '../../src/hooks/useSiegeState';
-import { setPersistence, viderMiroir } from '../../src/hooks/usePersistence';
+import { ecrireDifferees, setPersistence, viderMiroir } from '../../src/hooks/usePersistence';
 import { fr } from '../../src/i18n/fr';
 import { recoLiee, recevoirVersion, type SalonAccessible, type VersionValide } from '../../src/lib/recoDiscord';
 import { FournisseurNotification } from '../../src/ui/Notification';
@@ -169,5 +169,16 @@ export async function scenario(): Promise<[boolean, string][]> {
   racine = await monter([recevoirVersion(annotee(liee(1)), salon(1), version(11, [deck([1, 2, 3], 'du salon')]))]);
   verifier(!!fenetre(), 'un conflit en attente : la fenêtre s’ouvre à l’arrivée sur la page');
   await geste(() => racine.unmount());
+  // L'écriture est regroupée ; quitter la page écrit ce qui attend.
+  racine = await monter([liee(1)]);
+  const disque = () => localStorage.getItem('swblacksmith-siege-recos-v1') ?? '';
+  ecrireDifferees();
+  verifier(disque().includes('"identique":true'), 'non modifiée : la version du salon n’est pas écrite deux fois');
+  flushSync(() => recos.setMeta('r1', { note: 'tapé' }));
+  verifier(!disque().includes('tapé'), 'pendant la frappe : rien n’est écrit');
+  window.dispatchEvent(new Event('pagehide'));
+  verifier(disque().includes('tapé'), 'la page se ferme aussitôt : la frappe est écrite');
+  await geste(() => racine.unmount());
+
   return preuves;
 }
