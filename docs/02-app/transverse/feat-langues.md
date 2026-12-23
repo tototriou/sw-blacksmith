@@ -44,7 +44,9 @@ un `Segmented` à trois choix.
 - ⚠️ **Seule la langue affichée se télécharge.** `src/i18n/index.ts` charge `fr.ts` ou `en.ts` à
   la demande : `main.tsx` l'attend avant le premier rendu, en même temps que l'app, et après la
   session chargée (qui peut changer la langue). Un changement de langue garde l'ancienne à l'écran
-  le temps que la nouvelle arrive ; hors ligne, elle y reste. Ailleurs dans `src/`, `fr.ts` et
+  le temps que la nouvelle arrive. Si elle n'arrive pas (hors ligne), l'ancienne reste et un
+  dialogue le dit, avec « Réessayer » ([EchecLangue.tsx](../../../src/components/EchecLangue.tsx)) ;
+  rechoisir la même langue la redemande aussi. Ailleurs dans `src/`, `fr.ts` et
   `en.ts` ne s'importent que par `import type` : le vocabulaire français d'un fichier partagé vient
   de [jeu/fr.ts](../../../src/i18n/jeu/fr.ts).
 - **Un composant** lit ses textes par `useTraduction()` (le dictionnaire de la langue affichée) et

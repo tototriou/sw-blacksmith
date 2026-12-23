@@ -15,7 +15,8 @@ Fichiers : [ReleasesPage.tsx](src/pages/ReleasesPage.tsx) ·
 entrée pour entrée** — mêmes versions, dates, tags, même nombre de points mis en
 avant, mêmes changements dans le même ordre ; seuls les textes changent.
 La page charge à la demande celui de la
-langue affichée ([journal.ts](src/data/journal.ts), `useJournal`). L'accueil et « Télécharger » ne
+langue affichée ([journal.ts](src/data/journal.ts), `useJournal`) ; un échec (hors ligne) s'y dit,
+avec « Réessayer ». L'accueil et « Télécharger » ne
 le téléchargent pas : ils lisent `__DERNIERE_PUBLICATION__`, la dernière version publiée et son
 titre, calculée au build ([vite.config.ts](vite.config.ts)).
 Une version ou une ligne ajoutée à l'un s'ajoute à l'autre, au même rang :

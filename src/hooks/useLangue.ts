@@ -40,20 +40,40 @@ function appliquer() {
 }
 appliquer();
 
+// La langue demandée dont le dictionnaire n'a pas pu être téléchargé.
+let echec: Langue | null = null;
+
+function noterEchec(l: Langue | null) {
+  if (l === echec) return;
+  echec = l;
+  for (const a of abonnes) a();
+}
+
 // ⚠️ `langue` est la langue AFFICHÉE : elle ne change qu'une fois son
 // dictionnaire chargé, l'écran garde l'ancienne pendant ce temps.
 function recalculer() {
   const voulue = resoudreLangue(choix, languesDuNavigateur());
+  noterEchec(null);
   if (voulue === langue) return;
   if (!dictionnaireCharge(voulue)) {
     // Le choix est relu à l'arrivée : un autre a pu être fait entre-temps.
-    // Un échec (hors ligne) laisse la langue affichée ; le réglage, lui, est gardé.
-    chargerDictionnaire(voulue).then(recalculer, () => {});
+    // Un échec (hors ligne) laisse la langue affichée et se dit ; le réglage,
+    // lui, est gardé.
+    chargerDictionnaire(voulue).then(recalculer, () => {
+      if (resoudreLangue(choix, languesDuNavigateur()) === voulue) noterEchec(voulue);
+    });
     return;
   }
   langue = voulue;
   appliquer();
   for (const a of abonnes) a();
+}
+
+export const reessayerLangue = () => recalculer();
+export const ignorerEchecLangue = () => noterEchec(null);
+
+export function useEchecLangue(): Langue | null {
+  return useSyncExternalStore(abonner, () => echec, () => echec);
 }
 
 // À attendre avant le premier rendu (`main.tsx`).
@@ -62,7 +82,8 @@ export function preparerLangue(): Promise<void> {
 }
 
 export function setChoixLangue(nouveau: ChoixLangue) {
-  if (nouveau === choix) return;
+  // Rechoisir la même langue redemande un dictionnaire qui n'était pas arrivé.
+  if (nouveau === choix) return recalculer();
   choix = nouveau;
   try {
     localStorage.setItem(CLE_LANGUE, nouveau);

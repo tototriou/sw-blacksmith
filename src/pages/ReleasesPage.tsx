@@ -2,6 +2,7 @@ import { Tag, ExternalLink } from 'lucide-react';
 import { CHANGE_META, ChangeKind, libelleVersion } from '../data/journal';
 import { useJournal } from '../hooks/useJournal';
 import { useLangue, useTraduction } from '../hooks/useLangue';
+import { Bouton } from '../ui';
 import { formatDate } from '../i18n/format';
 import type { Langue } from '../i18n/langue';
 import { NOM_APP } from '../marque';
@@ -17,10 +18,20 @@ function dateDeVersion(iso: string, langue: Langue): string {
 // Ordre d'affichage des changements : nouveautés, puis corrections, puis doc.
 const ORDER: ChangeKind[] = ['feat', 'fix', 'docs'];
 
+export function EchecJournal({ onReessayer }: { onReessayer: () => void }) {
+  const t = useTraduction().nouveautes;
+  return (
+    <div role="alert" className="flex flex-col items-start gap-3 border-t border-border-soft py-5">
+      <p className="text-sm text-ink-dim">{t.echec}</p>
+      <Bouton ton="accent" fond="plein" libelle={t.reessayer} onClick={onReessayer} />
+    </div>
+  );
+}
+
 export default function ReleasesPage() {
   const langue = useLangue();
   const t = useTraduction().nouveautes;
-  const versions = useJournal(langue) ?? [];
+  const { versions, echec, reessayer } = useJournal(langue);
   // ⚠️ Colonne BORNÉE : c'est une liste de textes courts qu'on lit de haut en
   // bas, pas un tableau à parcourir. Étalée sur toute la largeur, chaque entrée
   // devenait une ligne isolée au milieu du vide.
@@ -55,7 +66,8 @@ export default function ReleasesPage() {
           statut · date reste AU-DESSUS du titre, faute de place pour deux
           colonnes. */}
       <div>
-        {versions.map((r, i) => (
+        {echec && <EchecJournal onReessayer={reessayer} />}
+        {(versions ?? []).map((r, i) => (
           <section
             key={r.version ?? 'en-preparation'}
             className="border-t border-border-soft py-5

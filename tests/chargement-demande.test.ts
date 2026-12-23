@@ -3,8 +3,9 @@
 import { build, type Metafile } from 'esbuild';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
-import { setChoixLangue, useTraduction } from '../src/hooks/useLangue';
-import { chargerDictionnaire, oublierDictionnaire } from '../src/i18n';
+import { setChoixLangue, useEchecLangue, useTraduction } from '../src/hooks/useLangue';
+import { EchecJournal } from '../src/pages/ReleasesPage';
+import { CHARGEURS, chargerDictionnaire, oublierDictionnaire } from '../src/i18n';
 import { en } from '../src/i18n/en';
 import { fr } from '../src/i18n/fr';
 import { egal, ok, titre } from './outils';
@@ -58,4 +59,32 @@ export async function testChargementALaDemande() {
     await chargerDictionnaire('en');
     setChoixLangue('auto');
   }
+
+  // Un téléchargement raté se dit, et rechoisir la même langue le redemande.
+  const attendre = () => new Promise((r) => setTimeout(r, 0));
+  // La modale elle-même n'existe qu'au navigateur (portail) : ici, ce qu'elle lit.
+  const manquante = () => renderToString(createElement(() => createElement('i', null, useEchecLangue() ?? '')));
+  const vrai = CHARGEURS.en;
+  setChoixLangue('fr');
+  oublierDictionnaire('en');
+  try {
+    CHARGEURS.en = () => Promise.reject(new Error('hors ligne'));
+    egal(manquante(), '<i></i>', 'rien à dire tant que rien n’a échoué');
+    setChoixLangue('en');
+    await attendre();
+    ok(affiche() === renderToString(createElement('i', null, fr.nouveautes.titre)), 'l’échec laisse la langue affichée');
+    egal(manquante(), '<i>en</i>', 'il est signalé à l’écran');
+    CHARGEURS.en = vrai;
+    setChoixLangue('en');
+    await attendre();
+    egal(affiche(), renderToString(createElement('i', null, en.nouveautes.titre)), 'la même langue rechoisie est redemandée');
+    egal(manquante(), '<i></i>', 'et le message disparaît');
+  } finally {
+    CHARGEURS.en = vrai;
+    await chargerDictionnaire('en');
+    setChoixLangue('auto');
+  }
+
+  const journal = renderToString(createElement(EchecJournal, { onReessayer: () => {} }));
+  ok(journal.includes('role="alert"') && journal.includes(fr.nouveautes.reessayer), 'le journal manquant est annoncé et se réessaie');
 }

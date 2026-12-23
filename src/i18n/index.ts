@@ -14,7 +14,8 @@ import type { Langue } from './langue';
 export type { Dictionnaire } from './fr';
 export * from './langue';
 
-const CHARGEURS: Record<Langue, () => Promise<Dictionnaire>> = {
+// Exporté pour les tests, qui en font échouer un.
+export const CHARGEURS: Record<Langue, () => Promise<Dictionnaire>> = {
   fr: () => import('./fr').then((m) => m.fr),
   en: () => import('./en').then((m) => m.en),
 };
