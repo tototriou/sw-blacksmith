@@ -14,8 +14,8 @@ import MonsterAvatar from './MonsterAvatar';
 // est dans l'infobulle (et lu par le lecteur d'écran), le reste dans la fiche
 // qu'ouvre le clic.
 //
-// ⚠️ Pas d'animation de disposition : sur des centaines de tuiles, le FLIP de
-// framer-motion saccade à chaque filtre. Le survol se fait en CSS.
+// ⚠️ Pas d'animation de disposition : sur des centaines de tuiles, un FLIP
+// saccaderait à chaque filtre. Le survol se fait en CSS.
 const MonsterCard = memo(function MonsterCard({
   monster,
   jumeau,

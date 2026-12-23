@@ -41,7 +41,7 @@
     </application>
 
     <!-- Deux permissions, aucune autre sans décision : le réseau, pour ce que la page charge comme
-         sur le site (polices, portraits des monstres), et l'installation de la mise à jour de l'app
+         sur le site (portraits des monstres), et l'installation de la mise à jour de l'app
          (MiseAJourPlugin.java, décision du 2026-12-16), qu'Android fait encore confirmer à
          chaque fois et qui ne vaut qu'une fois accordée par l'utilisateur. -->
     <uses-permission android:name="android.permission.INTERNET" />

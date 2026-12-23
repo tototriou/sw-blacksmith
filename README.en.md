@@ -65,7 +65,6 @@ A question, feedback or a specific request:
 - [Vite](https://vitejs.dev) — build and dev server
 - [Tailwind CSS](https://tailwindcss.com) — styles
 - [lucide-react](https://lucide.dev) — interface icons
-- [framer-motion](https://www.framer.com/motion/) — animations
 - [react-resizable-panels](https://github.com/bvaughn/react-resizable-panels) — split-screen divider
 - [Electron](https://www.electronjs.org) — desktop app
 - [Capacitor](https://capacitorjs.com) — Android app

@@ -479,6 +479,7 @@ import { testRenduLangueReglage, testRenduLangueParametres, testRenduLangueApp, 
 import { testLexiqueJeuCouverture, testLexiqueJeuLibelles } from './lexique-jeu.test';
 import { preparerPages, testRenduAppRoutes, testRenduAppNavigation, testRenduAppMobile, testRenduAppFil, testRenduAppLiensMorts, testRenduAppRunesDimension } from './rendu/app.test';
 import { testRenduTelephoneOnglets } from './rendu/onglets-telephone.test';
+import { testRenduTelephoneMouvement, testRenduTelephoneMouvementReduit } from './rendu/mouvement.test';
 import { testEcranPartageMediaQueryVolet, testEcranPartageMemePage, testRenduEcranPartageApp,
   testRenduEcranPartageBarre, testRenduEcranPartageBouton, testRenduEcranPartageSelecteur,
   testRenduEcranPartageSeparateur, testRenduEcranPartageVolet } from './rendu/ecran-partage.test';
@@ -495,6 +496,7 @@ import { testRenduStockagePlein } from './rendu/stockage-plein.test';
 import { testRenduNotifPlugin } from './rendu/notif-plugin.test';
 import { testRenduBureauTextes } from './rendu/bureau-textes.test';
 import { testRenduMobileTextes } from './rendu/mobile-textes.test';
+import { testPolicesHebergees, testPolicesGraisses } from './polices.test';
 import { testModuleALaDemande, testPagesAdresses, testPagesAttente } from './pages-a-la-demande.test';
 import { testPrechargerAppFichiers, testPrechargerAppPages } from './precharger-app.test';
 import { testThemesBlocs, testThemesContrastes, testThemeClairReglage } from './themes.test';
@@ -903,6 +905,8 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testRenduAppNavigation', testRenduAppNavigation],
   ['testRenduAppMobile', testRenduAppMobile],
   ['testRenduTelephoneOnglets', testRenduTelephoneOnglets],
+  ['testRenduTelephoneMouvement', testRenduTelephoneMouvement],
+  ['testRenduTelephoneMouvementReduit', testRenduTelephoneMouvementReduit],
   ['testRenduAppFil', testRenduAppFil],
   ['testRenduAppRunesDimension', testRenduAppRunesDimension],
   ['testRenduEcranPartageVolet', testRenduEcranPartageVolet],
@@ -1641,6 +1645,8 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testRenduOptimizerCombatEffectifAffiche', testRenduOptimizerCombatEffectifAffiche],
   ['testRenduTelephoneOptimizerCombatEffectifAffiche', testRenduTelephoneOptimizerCombatEffectifAffiche],
   ['testOptimizerEquipesJetons', testOptimizerEquipesJetons],
+  ['testPolicesHebergees', testPolicesHebergees],
+  ['testPolicesGraisses', testPolicesGraisses],
   ['testModuleALaDemande', testModuleALaDemande],
   ['testPagesAdresses', testPagesAdresses],
   ['testPagesAttente', testPagesAttente],
