@@ -378,6 +378,8 @@ import testIndexCompetences from './index-competences.test';
 import { testChargerMonstres } from './charger-monstres.test';
 import testFiltresBestiaire from './filtres-bestiaire.test';
 import testDonneesAuxiliaires, { testDonneesFastPaceGeneration } from './donnees-auxiliaires.test';
+import { testFichesEnEchec } from './fiches-en-echec.test';
+import { testRenduFichesEnEchec } from './rendu/fiches-en-echec.test';
 import testDegatsAutreForme from './degats-autre-forme.test';
 import testDegatsAttaquesAuxiliaires from './degats-attaques-auxiliaires.test';
 import testStockage from './stockage.test';
@@ -999,6 +1001,8 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testChargerMonstres', testChargerMonstres],
   ['testFiltresBestiaire', testFiltresBestiaire],
   ['testDonneesAuxiliaires', testDonneesAuxiliaires],
+  ['testFichesEnEchec', testFichesEnEchec],
+  ['testRenduFichesEnEchec', testRenduFichesEnEchec],
   ['testDonneesFastPaceGeneration', testDonneesFastPaceGeneration],
   ['testCouleursCourbes', testCouleursCourbes],
   ['testRechargement', testRechargement],
