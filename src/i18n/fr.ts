@@ -37,6 +37,12 @@ export const fr = {
     autoSysteme: 'Suit la langue de ton système',
   },
 
+  // Les textes d'une langue choisie qui ne sont pas arrivés (EchecLangue).
+  chargementLangue: {
+    titre: 'La langue n’a pas pu être chargée',
+    texte: (langue: string) => `Les textes « ${langue} » ne sont pas arrivés. Vérifie ta connexion, puis réessaie. Si l’échec dure, garde ou exporte ton travail, puis recharge l’app.`,
+    reessayer: 'Réessayer',
+  },
   theme: {
     auto: 'Auto',
     autoNavigateur: 'Suit le thème de ton navigateur',
@@ -1387,6 +1393,8 @@ export const fr = {
   },
 
   nouveautes: {
+    echec: 'Impossible de charger le journal. Vérifie ta connexion, puis réessaie.',
+    reessayer: 'Réessayer',
     titre: 'Nouveautés',
     intro: (app: string) => `Ce qui a changé à chaque version de ${app}. La version en cours est rappelée en bas de chaque page.`,
     voirSurGithub: 'Voir les releases sur GitHub',

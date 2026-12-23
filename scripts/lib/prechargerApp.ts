@@ -4,6 +4,9 @@
 // build annonce les deux dans index.html (`modulepreload`) : ils se
 // téléchargent avec le premier fichier, et ne s'exécutent qu'à leur import.
 //
+// Les textes de la langue sont annoncés de même : `main.tsx` les attend avant
+// le premier rendu.
+//
 // ⚠️ Annoncer l'app SANS la page ne gagne rien (mesuré) : la page arriverait
 // toujours un aller-retour plus tard, et c'est elle qu'on attend.
 //
@@ -17,6 +20,7 @@
 import { readFileSync } from 'node:fs';
 import { posix } from 'node:path';
 import type { Plugin } from 'vite';
+import { CLE_LANGUE, LANGUE_DE_REPLI, LANGUES } from '../../src/i18n/langue';
 import { PAGE_PAR_DEBUT } from '../../src/pages/adresses';
 
 // Ce que le plugin lit d'un morceau du build.
@@ -32,6 +36,8 @@ export interface APrecharger {
   app: string[];
   // Par page (`ClePage`), ce qu'elle demande EN PLUS de l'app.
   pages: Record<string, string[]>;
+  // Par langue, son dictionnaire.
+  langues: Record<string, string[]>;
 }
 
 // Tous les réglages lus au chargement d'un module le sont dans un hook.
@@ -50,7 +56,7 @@ export function pagesDesChargeurs(source: string): Record<string, string> {
   return pages;
 }
 
-export function aPrecharger(morceaux: Morceau[], pages: Record<string, string>): APrecharger {
+export function aPrecharger(morceaux: Morceau[], pages: Record<string, string>, langues: Record<string, string> = {}): APrecharger {
   const parNom = new Map(morceaux.map((m) => [m.fileName, m]));
   const chemin = (id: string | null) => (id ?? '').replace(/\\/g, '/');
   // Un morceau et tout ce qu'il importe d'emblée.
@@ -74,30 +80,41 @@ export function aPrecharger(morceaux: Morceau[], pages: Record<string, string>):
   }
   const app = [...fermeture(trouver('src/App.tsx', deFichier('src/App.tsx')))].filter((f) => !entree.has(f));
   const connus = new Set([...entree, ...app]);
-  return {
-    app,
-    pages: Object.fromEntries(
-      Object.entries(pages).map(([cle, f]) => [cle, [...fermeture(trouver(f, deFichier(f)))].filter((x) => !connus.has(x))])
-    ),
-  };
+  const enPlus = (fichiers: Record<string, string>) =>
+    Object.fromEntries(Object.entries(fichiers).map(([cle, f]) => [cle, [...fermeture(trouver(f, deFichier(f)))].filter((x) => !connus.has(x))]));
+  return { app, pages: enPlus(pages), langues: enPlus(langues) };
 }
 
-// Le script d'index.html : il annonce la page de l'adresse. Le même choix que
-// `pageDeLAdresse` (src/pages/adresses.ts), en ligne parce qu'il doit passer
-// avant tout téléchargement ; un test compare les deux.
-export function scriptDeLaPage(pages: Record<string, string[]>): string {
-  const fichiers = [...new Set(Object.values(pages).flat())];
-  const table = Object.fromEntries(Object.entries(pages).map(([cle, fs]) => [cle, fs.map((f) => fichiers.indexOf(f))]));
+// Le script d'index.html : il annonce la page de l'adresse et les textes de la
+// langue. Les mêmes choix que `pageDeLAdresse` (src/pages/adresses.ts) et
+// `resoudreLangue` (src/i18n/langue.ts), en ligne parce qu'ils doivent passer
+// avant tout téléchargement ; un test les compare.
+export function scriptDeLaPage(pages: Record<string, string[]>, langues: Record<string, string[]> = {}): string {
+  const fichiers = [...new Set([...Object.values(pages), ...Object.values(langues)].flat())];
+  const table = (t: Record<string, string[]>) => JSON.stringify(Object.fromEntries(Object.entries(t).map(([cle, fs]) => [cle, fs.map((f) => fichiers.indexOf(f))])));
+  const langue = Object.keys(langues).length === 0 ? '' : `
+  var g = ${table(langues)}, c = null;
+  try { c = localStorage.getItem('${CLE_LANGUE}'); } catch (e) {}
+  if (!g[c]) {
+    var n = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language];
+    c = '${LANGUE_DE_REPLI}';
+    for (var j = 0; j < n.length; j++) {
+      var s = String(n[j]).toLowerCase().split('-')[0];
+      if (g[s]) { c = s; break; }
+    }
+  }
+  g[c].forEach(annoncer);`;
   return `(function () {
-  var f = ${JSON.stringify(fichiers)}, p = ${JSON.stringify(table)}, d = ${JSON.stringify(PAGE_PAR_DEBUT)};
-  var h = location.hash.replace(/^#\\/?/, '').split('/');
-  p[d[h[0] + '/' + h[1]] || d[h[0]] || 'accueil'].forEach(function (i) {
+  var f = ${JSON.stringify(fichiers)}, p = ${table(pages)}, d = ${JSON.stringify(PAGE_PAR_DEBUT)};
+  function annoncer(i) {
     var l = document.createElement('link');
     l.rel = 'modulepreload';
     l.crossOrigin = '';
     l.href = '/' + f[i];
     document.head.appendChild(l);
-  });
+  }
+  var h = location.hash.replace(/^#\\/?/, '').split('/');
+  p[d[h[0] + '/' + h[1]] || d[h[0]] || 'accueil'].forEach(annoncer);${langue}
 })();`;
 }
 
@@ -118,9 +135,10 @@ export function prechargerApp(): Plugin {
       order: 'post',
       handler: (html, { bundle }) => {
         const morceaux = Object.values(bundle ?? {}).filter((o) => o.type === 'chunk');
-        const { app, pages } = aPrecharger(morceaux, pagesDesChargeurs(readFileSync('src/pages/chargeurs.ts', 'utf8')));
+        const dictionnaires = Object.fromEntries(LANGUES.map((l) => [l, `src/i18n/${l}.ts`]));
+        const { app, pages, langues } = aPrecharger(morceaux, pagesDesChargeurs(readFileSync('src/pages/chargeurs.ts', 'utf8')), dictionnaires);
         const liens = app.map((f) => `<link rel="modulepreload" crossorigin href="/${f}">`).join('\n    ');
-        return insererAvantLePremierFichier(html, `<script>${scriptDeLaPage(pages)}</script>\n    ${liens}`);
+        return insererAvantLePremierFichier(html, `<script>${scriptDeLaPage(pages, langues)}</script>\n    ${liens}`);
       },
     },
   };

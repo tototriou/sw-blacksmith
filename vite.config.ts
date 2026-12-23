@@ -4,6 +4,9 @@ import tailwindcss from 'tailwindcss';
 import autoprefixer from 'autoprefixer';
 import pkg from './package.json';
 import { NOM_APP } from './src/marque';
+import { dernierePublication } from './src/data/journal';
+import { RELEASES } from './src/data/releases';
+import { RELEASES_EN } from './src/data/releases.en';
 import { postcssVolets } from './scripts/lib/postcssVolets';
 import { prechargerApp } from './scripts/lib/prechargerApp';
 import { CHEMIN_PLUGIN, texteDuPluginSwex } from './scripts/lib/construirePluginSwex.mjs';
@@ -67,7 +70,11 @@ export default defineConfig({
   base: '/',
   // La version affichée dans l'app vient de package.json : UNE seule source,
   // celle que la release incrémente (voir README, « Versions & releases »).
-  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
+  define: {
+    __APP_VERSION__: JSON.stringify(pkg.version),
+    // La seule entrée du journal que l'accueil et « Télécharger » montrent.
+    __DERNIERE_PUBLICATION__: JSON.stringify(dernierePublication(RELEASES, RELEASES_EN)),
+  },
   // Les pages se chargent à la demande (src/pages/chargeurs.ts). Les icônes,
   // que presque toutes emploient, tiennent dans UN fichier : laissée au
   // découpage automatique, chaque icône partagée par deux pages en devenait un,

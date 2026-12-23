@@ -45,12 +45,15 @@ async function demarrer() {
   // De même dans l'application Android : les barres du système.
   habillerMobile();
 
-  // La page de l'adresse est demandée EN MÊME TEMPS que l'app : demandée par
-  // l'app, elle n'arriverait qu'un aller-retour plus tard. Un échec se dit à sa
-  // place dans l'app (src/components/composantALaDemande.tsx).
+  // La page de l'adresse et la langue affichée sont demandées EN MÊME TEMPS que
+  // l'app : demandées par elle, elles n'arriveraient qu'un aller-retour plus
+  // tard. Après la session, qui peut changer la langue ; l'autre langue n'est
+  // pas téléchargée. Un échec de la page se dit à sa place dans l'app
+  // (src/components/composantALaDemande.tsx).
   const page = PAGES[pageDeLAdresse(window.location.hash)].charger().catch(() => {});
+  const textes = import('./hooks/useLangue').then((m) => m.preparerLangue());
   const { default: App } = await import('./App');
-  await page;
+  await Promise.all([page, textes]);
   // En développement seulement : le cadre « DEV », et le titre de la fenêtre (la
   // barre des tâches) qui le dit aussi. Le build retire tout le bloc.
   let marqueur: React.ReactNode = null;

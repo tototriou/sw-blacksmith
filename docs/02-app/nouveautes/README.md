@@ -14,7 +14,11 @@ Fichiers : [ReleasesPage.tsx](src/pages/ReleasesPage.tsx) ·
 `RELEASES` dans releases.ts, `RELEASES_EN` dans releases.en.ts, de **même forme
 entrée pour entrée** — mêmes versions, dates, tags, même nombre de points mis en
 avant, mêmes changements dans le même ordre ; seuls les textes changent.
-`journal(langue)` rend celui de la langue affichée (page, bandeau de l'accueil).
+La page charge à la demande celui de la
+langue affichée ([journal.ts](src/data/journal.ts), `useJournal`) ; un échec (hors ligne) s'y dit,
+avec « Réessayer ». L'accueil et « Télécharger » ne
+le téléchargent pas : ils lisent `__DERNIERE_PUBLICATION__`, la dernière version publiée et son
+titre, calculée au build ([vite.config.ts](vite.config.ts)).
 Une version ou une ligne ajoutée à l'un s'ajoute à l'autre, au même rang :
 `testJournalAligne` ([journal-langues.test.ts](tests/journal-langues.test.ts))
 refuse un journal désaligné, un texte vide ou resté en français. Les mots du jeu
@@ -71,7 +75,7 @@ préparation »** et une pastille « Pas encore publiée », au lieu du numéro.
 numéro s'écrit **au moment de publier**, en même temps que `package.json` et le
 tag — un seul geste, un seul endroit où se tromper.
 
-`libelleVersion()` ([releases.ts](src/data/releases.ts)) porte le préfixe `v` :
+`libelleVersion()` ([journal.ts](src/data/journal.ts)) porte le préfixe `v` :
 écrit en dur par l'appelant, il donnerait « vEn préparation ». Les deux pages qui
 affichent une version (**Nouveautés** et l'**accueil**) passent par elle.
 

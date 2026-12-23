@@ -30,6 +30,11 @@ export const en: Dictionnaire = {
     autoSysteme: 'Follows your system language',
   },
 
+  chargementLangue: {
+    titre: 'The language could not be loaded',
+    texte: (langue: string) => `The “${langue}” text did not arrive. Check your connection, then try again. If it keeps failing, keep or export your work, then reload the app.`,
+    reessayer: 'Try again',
+  },
   theme: {
     auto: 'Auto',
     autoNavigateur: 'Follows your browser theme',
@@ -1318,6 +1323,8 @@ export const en: Dictionnaire = {
   },
 
   nouveautes: {
+    echec: 'The changelog could not be loaded. Check your connection, then try again.',
+    reessayer: 'Try again',
     titre: "What's new",
     intro: (app: string) => `What changed in each version of ${app}. The current version is shown at the bottom of every page.`,
     voirSurGithub: 'See the releases on GitHub',

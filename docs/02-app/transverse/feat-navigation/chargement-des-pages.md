@@ -19,6 +19,8 @@ Fichiers : [chargeurs.ts](src/pages/chargeurs.ts) (la liste des pages),
    `main.tsx` les demande ensemble, puis les affiche d'un coup : au lancement, pas d'écran
    d'attente. ⚠️ L'app s'importe toujours APRÈS la lecture d'une session chargée : l'annoncer ne
    change pas cet ordre.
+   Les textes de la langue affichée ([feat-langues.md](docs/02-app/transverse/feat-langues.md))
+   sont annoncés de même, d'après le réglage ou le navigateur.
 2. **Le reste, une fois l'écran affiché et le navigateur au repos**, une page après l'autre
    (`chargerLeResteAuRepos`). ⚠️ Sans cela, un onglet resté ouvert perdrait ses autres pages dès que
    le réseau se coupe, ou qu'une nouvelle version remplace les fichiers de la sienne. Pas lancé si

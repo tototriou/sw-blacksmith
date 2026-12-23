@@ -201,7 +201,8 @@ Source de vérité du rendu : [03-developpeur/interface/](../03-developpeur/inte
   [les scripts de diagnostic](../03-developpeur/optimizer/harnais/scripts.md#worktrees-de-comparaison).
 - `scripts/lib/relicOracle.ts` — oracle de contrôle de la dimension relique : N recherches du
   moteur réel, une par principale éligible distincte, et point d'entrée CLI pour les mesures.
-- `src/data/releases.ts` — le journal des versions, lu par l'accueil **et** la page Nouveautés.
+- `src/data/releases.ts` et `releases.en.ts` — le journal des versions, chargé à la demande par la
+  page Nouveautés (`journal.ts`) ; l'accueil n'en reçoit que la dernière version publiée, au build.
 
 ## Tests — `tests/`
 

@@ -82,6 +82,7 @@ import MiseAJourPlugin from './components/MiseAJourPlugin';
 import SuiviSwex from './components/SuiviSwex';
 import { DirectSwexContext, useCompteDirect } from './hooks/useCompteDirect';
 import ChangementCompteDialog from './components/ChangementCompteDialog';
+import EchecLangue from './components/EchecLangue';
 import { GardeChangementCompte } from './hooks/useEtatSwex';
 import { estBureau, messageEchecChargement, messageEchecSession, sessionBureau, swex, type EchecSession } from './lib/bureau';
 import { ArtifactDetail, CraftLine, Monster, RelicDetail, RuneDetail } from './types';
@@ -1729,6 +1730,7 @@ function Application() {
     {/* Application de bureau : « Nouvelle version du plugin SW Blacksmith Live
         disponible · Mettre à jour », vers la page SW Exporter. Inerte sur le site. */}
     <MiseAJourPlugin />
+    <EchecLangue />
     {/* Application de bureau : le dossier SW Exporter importe le compte
         choisi, puis met « Mon compte » à jour. Inerte sur le site. */}
     <SuiviSwex

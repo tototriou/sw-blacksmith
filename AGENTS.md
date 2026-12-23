@@ -70,7 +70,7 @@ src/
   lib/           # calcul pur, testé : vitesse (speed.ts), runes, artéfacts, reliques, dégâts réels
                  # (damage.ts), moteur de l'Optimizer (runeBuildOptim.ts), import de compte, session
   workers/       # Web Workers de l'Optimizer (recherche, appariement parallèle, classement, résolution)
-  data/          # contenu statique (journal des versions : releases.ts, releases.en.ts)
+  data/          # contenu statique (journal des versions : releases.ts, releases.en.ts, chargés par journal.ts)
 bureau/          # application de bureau Electron (main, protocole, session, SW Exporter, mise à jour)
 mobile/          # application Android : android/, le projet que Capacitor remplit du build (activité,
                  # plugin d'enregistrement des fichiers, manifeste, icône) ; configuré par capacitor.config.ts

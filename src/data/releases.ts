@@ -10,57 +10,7 @@
 // La version affichée dans le pied de page vient, elle, de `package.json`
 // (`__APP_VERSION__`, injecté par Vite) : les deux doivent rester alignées.
 
-import type { Langue } from '../i18n/langue';
-import { RELEASES_EN } from './releases.en';
-
-export type ChangeKind = 'feat' | 'fix' | 'docs';
-
-export interface ReleaseChange {
-  kind: ChangeKind;
-  scope: string; // « Siège », « Mon compte »… dans la langue du journal, comme l'interface
-  text: string; // ce que ça change POUR LE JOUEUR, pas le détail technique
-}
-
-export interface Release {
-  // ⚠️ `null` tant que le numéro n'est PAS DÉCIDÉ. Une version se développe
-  // sans savoir si elle sortira en corrective ou en mineure — c'est ce qu'elle
-  // contient à la fin qui tranche. Écrire un numéro d'avance oblige à le
-  // corriger en route ; `null` dit simplement « pas encore fixé », et la page
-  // affiche « En préparation ». Le numéro s'écrit ici au moment de publier.
-  version: string | null; // « 1.1.0 »
-  date: string; // ISO court, « 2026-08-09 »
-  title: string; // résumé en une ligne
-  highlights?: string[]; // 1 à 3 points mis en avant
-  changes: ReleaseChange[];
-  // ⚠️ `false` quand AUCUN tag Git ne correspond : le lien « GitHub ↗ » est
-  // alors masqué au lieu de mener à un 404. C'est le cas de la 1.0.0, publiée
-  // avant que le dépôt existe. Une version en préparation (`version: null`) n'a
-  // pas de tag non plus : le lien est masqué sans avoir à le préciser.
-  tag?: boolean;
-}
-
-// Libellé d'une version pour l'interface : « v1.4.0 », ou, tant que le numéro
-// n'est pas tranché, `enPreparation` (« En préparation », du dictionnaire).
-// ⚠️ Le « v » est porté ICI et non par l'appelant : préfixé en dur, il donnait
-// « vEn préparation ».
-export function libelleVersion(version: string | null, enPreparation: string): string {
-  return version === null ? enPreparation : `v${version}`;
-}
-
-// La couleur de chaque sorte de changement ; son nom vient du dictionnaire
-// (`nouveautes.sortes`).
-export const CHANGE_META: Record<ChangeKind, { color: string }> = {
-  feat: { color: 'text-good' },
-  fix: { color: 'text-warn' },
-  docs: { color: 'text-ink-dim' },
-};
-
-// Le journal dans la langue de l'interface. ⚠️ **Un journal par langue**, de
-// même forme : une version, une ligne ajoutée ici s'ajoute aussi dans
-// releases.en.ts, au même rang (test : `testJournalAligne`).
-export function journal(langue: Langue): Release[] {
-  return langue === 'en' ? RELEASES_EN : RELEASES;
-}
+import type { Release } from './journal';
 
 // Le journal en FRANÇAIS, la plus RÉCENTE en premier — c'est l'ordre d'affichage.
 //
