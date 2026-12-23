@@ -27,6 +27,8 @@ import { StatKey } from '../src/lib/effects';
 import { analyserEspace, apparierRapide, compteAuMoins, compterPaires, runesAPlat } from '../src/lib/appariementRapide';
 import { CompartimentType, nouvellesColonnes, objetsDesCompartiments, typerCompartiments } from '../src/lib/demiBuildsTypes';
 import { retentionPleine, sansHeuristiqueDe } from '../src/lib/rechercheRunes';
+import { construireMoitiesEmboiteesTypees } from '../src/lib/constructionEmboitee';
+import { trierLesPrereglages } from '../src/lib/constructionTriee';
 import { SelectionDesMeilleurs } from '../src/lib/selectionMeilleurs';
 import { SeuilDeNote } from '../src/lib/seuilDeNote';
 import { BornesDeNote, ValidationTypee } from '../src/lib/validationRapide';
@@ -439,5 +441,10 @@ export async function testTranchesDeNoteFils(): Promise<void> {
   // La rétention des compartiments construits est pleine : lu sur leurs tranches, plus petites, l'indicateur dirait le contraire.
   ok(prepared.preFiltrageComplet && !sansHeuristiqueDe(prepared, construits.bucketsA, construits.bucketsB) && sansHeuristiqueDe(prepared, ranges.bucketsA, ranges.bucketsB),
     `une rétention pleine (${construits.bucketsA.map((b) => b.combos.length).join(', ')} demi-builds pour un plafond de ${prepared.bucketCap}) ne se voit plus sur les tranches`);
-  egal([cli.explored, cli.truncated, cli.sansHeuristique], [paires, false, false], 'lanceur du CLI : mêmes paires épuisées, et « sans heuristique » lu sur les compartiments de la construction');
+  // Il trie d'abord ses demi-builds utiles (constructionTriee.ts) : sans minimum, tous le sont, assez peu pour qu'il les garde tous, au-delà de la limite de places.
+  const tri = trierLesPrereglages(prepared, params.combosOrderMode);
+  const tries = await construireMoitiesEmboiteesTypees(prepared, params.combosOrderMode, tri.lanceur(async () => { throw new Error('le tri n’a pas répondu'); }));
+  const pairesTriees = compterPaires(prepared, tries.bucketsA, tries.bucketsB);
+  ok(tri.issue === 'tous' && pairesTriees > paires, `le tri garde tous les demi-builds : ${pairesTriees} paires au lieu de ${paires}`);
+  egal([cli.explored, cli.truncated, cli.sansHeuristique], [pairesTriees, false, false], 'lanceur du CLI : toutes ces paires épuisées, et « sans heuristique » lu sur les compartiments avant leurs tranches');
 }

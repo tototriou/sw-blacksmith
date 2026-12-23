@@ -923,7 +923,7 @@ function materialiser(
   return out;
 }
 
-/** Les demi-builds d'un compartiment donnés par leurs codes, sans tas ni rétention (demiBuildsUtiles.ts). */
+/** Les demi-builds d'un compartiment donnés par leurs codes (demiBuildsUtiles.ts). */
 export interface CodesDeCompartiment { counts: number[]; jokers: number; codes: Float64Array }
 
 /**
@@ -931,9 +931,17 @@ export interface CodesDeCompartiment { counts: number[]; jokers: number; codes: 
  * colonnes, même ordre (aux égalités près) et même potentiel que ceux d'une
  * construction sans limite de places qui n'aurait vu qu'eux. `maxPct` et `maxFlat` ne couvrent
  * que ces demi-builds : l'appariement écarte d'autant plus de paires.
+ *
+ * `retenir` : ne garder que les `ctx.bucketCap` meilleurs de chaque tranche,
+ * selon les notes de la construction, ET tous ceux qui égalent le dernier
+ * gardé. Les notes par stat sont entières, les égalités fréquentes : un tas
+ * seul les départage par l'ordre d'arrivée, et la même tranche, triée de ses
+ * demi-builds inutiles, en perdrait que la construction gardait. Avec eux,
+ * une liste réduite garde tout ce que la liste entière gardait d'elle. Les
+ * bornes et le potentiel restent ceux de toute la liste.
  */
 export function compartimentsDesCodes(
-  ctx: ContexteConstruction, slotIdxs: readonly [number, number, number], listes: readonly CodesDeCompartiment[], combosOrderMode: OrdreCombos = 'objective', avancer?: Avancer
+  ctx: ContexteConstruction, slotIdxs: readonly [number, number, number], listes: readonly CodesDeCompartiment[], combosOrderMode: OrdreCombos = 'objective', avancer?: Avancer, retenir = false
 ): CompartimentType[] {
   refuserTraceur(ctx);
   const noyau = preparerNoyau(ctx, slotIdxs, ctx.distinctKeys.map(() => 0), true, false);
@@ -942,27 +950,36 @@ export function compartimentsDesCodes(
   const n12 = n[1] * n[2], C = constr.length;
   const total = listes.reduce((s, l) => s + l.codes.length, 0);
   let lus = 0;
+  /** Les totaux et les notes d'un demi-build, dans `etat`. */
+  const noter = (code: number): void => {
+    const i0 = Math.floor(code / n12), reste = code - i0 * n12, i1 = Math.floor(reste / n[2]), i2 = reste - i1 * n[2];
+    for (let t = 0; t < T; t++) {
+      etat.sp[t] = cPct[0][i0 * T + t] + cPct[1][i1 * T + t] + cPct[2][i2 * T + t];
+      etat.sf[t] = cFlat[0][i0 * T + t] + cFlat[1][i1 * T + t] + cFlat[2][i2 * T + t];
+    }
+    calculerScores(etat, (eff[0][i0] + eff[1][i1] + eff[2][i2]) / 1000);
+  };
   const compartiments = listes.map(({ counts, jokers, codes }): CompartimentEnCours & { meilleur: number[] } => {
     const maxPct = new Float64Array(C), maxFlat = new Float64Array(C);
     const premierPct = new Float64Array(C).fill(Infinity), premierFlat = new Float64Array(C).fill(Infinity);
     const meilleur = new Array<number>(sliceCount).fill(-Infinity);
+    const tas = retenir && codes.length > noyau.caps[0] ? Array.from(noyau.caps, (cap) => nouveauTas(cap, noyau.codesLarges)) : null;
     codes.sort();
     for (const code of codes) {
       if (avancer && (++lus & (PAS_D_AVANCEMENT - 1)) === 0) avancer((0.4 * lus) / total);
-      const i0 = Math.floor(code / n12), reste = code - i0 * n12, i1 = Math.floor(reste / n[2]), i2 = reste - i1 * n[2];
-      for (let t = 0; t < T; t++) {
-        etat.sp[t] = cPct[0][i0 * T + t] + cPct[1][i1 * T + t] + cPct[2][i2 * T + t];
-        etat.sf[t] = cFlat[0][i0 * T + t] + cFlat[1][i1 * T + t] + cFlat[2][i2 * T + t];
-      }
+      noter(code);
       for (let c = 0; c < C; c++) {
         const p = etat.sp[constr[c]], f = etat.sf[constr[c]];
         if (p > maxPct[c]) { maxPct[c] = p; if (premierPct[c] === Infinity) premierPct[c] = code; }
         if (f > maxFlat[c]) { maxFlat[c] = f; if (premierFlat[c] === Infinity) premierFlat[c] = code; }
       }
-      calculerScores(etat, (eff[0][i0] + eff[1][i1] + eff[2][i2]) / 1000);
       for (let s = 0; s < sliceCount; s++) if (etat.scores[s] > meilleur[s]) meilleur[s] = etat.scores[s];
+      if (tas) for (let s = 0; s < sliceCount; s++) pousser(tas[s], etat.scores[s], code);
     }
-    return { code: 0, premier: codes[0], counts, jokers, tas: [], maxPct, maxFlat, premierPct, premierFlat, codes, meilleur };
+    // Le tas d'une tranche pleine a sa plus petite note en tête.
+    const seuils = tas?.map((h) => h.scores[0]);
+    const gardes = seuils ? codes.filter((code) => { noter(code); return seuils.some((seuil, s) => etat.scores[s] >= seuil); }) : codes;
+    return { code: 0, premier: codes[0], counts, jokers, tas: [], maxPct, maxFlat, premierPct, premierFlat, codes: gardes, meilleur };
   });
   return materialiser(noyau, ctx, compartiments, combosOrderMode, partieDe(avancer, 0.4, 1));
 }

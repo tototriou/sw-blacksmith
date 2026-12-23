@@ -24,7 +24,7 @@ ne garde que les meilleurs selon l'objectif lancé (§ Plafond dépassé).
   suffisant. Pendant l'appariement, l'arrêt est **coopératif** : le
   moteur rend la main régulièrement et renvoie le **meilleur trouvé
   jusque-là** plutôt que de tout jeter. Pendant la construction des
-  moitiés, avant qu'aucune paire n'ait été évaluée, il n'y a rien à
+  moitiés, ou le tri qui la remplace, avant qu'aucune paire n'ait été évaluée, il n'y a rien à
   rendre : les Workers enfants sont terminés et le résultat est vide,
   tronqué (voir ../../03-developpeur/optimizer/moteur/pipeline.md § Interruption).
 

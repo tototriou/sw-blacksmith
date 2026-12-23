@@ -30,6 +30,7 @@ import {
 } from '../lib/appariementRapideParallele';
 import { BuildHalfRequest, BuildHalfResponse } from './buildHalf.worker';
 import { construireMoitiesEmboiteesTypees } from '../lib/constructionEmboitee';
+import { trierLesPrereglages } from '../lib/constructionTriee';
 import { sansHeuristiqueDe } from '../lib/rechercheRunes';
 import { MessageVersAppariement } from './appariementRapide.worker';
 import { nombreDeTravailleurs, regimeAppariement } from './parallelPairing';
@@ -394,6 +395,8 @@ async function chercher(params: SearchParams, { flux, classement, travailleurs, 
   // seul pendant cette phase.
   let bucketsA: CompartimentType[];
   let bucketsB: CompartimentType[];
+  // La construction habituelle a ses propres messages : après elle, le délai avant le premier de l'espace repart.
+  let construit = false;
   if (utiles) {
     // Sur ce fil : le tri lit les deux moitiés l'une contre l'autre. Rien n'est encore parti au classeur : une étape qui se
     // refuse (`TropDeDemiBuilds`), faute de place comprise, laisse la recherche repartir autrement.
@@ -419,6 +422,10 @@ async function chercher(params: SearchParams, { flux, classement, travailleurs, 
       const message: WorkerBuildingMessage = { type: 'progress', phase: 'building', half, scanned, total, pct: total > 0 ? scanned / total : 0 };
       (self as unknown as Worker).postMessage(message);
     };
+    const tri = trierLesPrereglages(prepared, params.combosOrderMode, suivi.tri);
+    construit = tri.issue === 'aucun';
+    await cederLaMain();
+    if (stopped) throw new Error('stopped');
     const abortPromise = new Promise<never>((_, reject) => {
       stopBuildReject = () => reject(new Error('stopped'));
     });
@@ -426,7 +433,7 @@ async function chercher(params: SearchParams, { flux, classement, travailleurs, 
     // emboîtés), tous lancés ensemble ; l'union des rétentions se fait ici,
     // par moitié, dans l'ordre des préréglages (`construireMoitiesEmboitees`).
     ({ bucketsA, bucketsB } = await Promise.race([
-      construireMoitiesEmboiteesTypees(prepared, params.combosOrderMode, buildHalfInWorker, postBuildProgress),
+      construireMoitiesEmboiteesTypees(prepared, params.combosOrderMode, tri.lanceur(buildHalfInWorker), construit ? postBuildProgress : undefined),
       abortPromise,
     ]));
   } catch {
@@ -458,8 +465,7 @@ async function chercher(params: SearchParams, { flux, classement, travailleurs, 
   // un autre ordre. `sansHeuristique`, lui, se lit sur les compartiments de la
   // construction : les tranches d'un compartiment plein sont plus petites que lui.
   const sansHeuristique = sansHeuristiqueDe(prepared, bucketsA, bucketsB);
-  // La construction habituelle a ses propres messages : le délai avant le premier de l'espace repart d'ici.
-  if (!utiles) suivi = suivre();
+  if (construit) suivi = suivre();
   ({ bucketsA, bucketsB } = compartimentsDuParcours(prepared, params, bucketsA, bucketsB, {}, suivi.rangement));
   const espace = analyserEspace(prepared, bucketsA, bucketsB, suivi.comptage);
   const totalPairs = espace.releve.total;

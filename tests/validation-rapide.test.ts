@@ -35,6 +35,7 @@ import { egal, ok, titre } from './outils';
 import { configDuProfil, trouverProfil } from '../scripts/lib/diagnosticProfils';
 import { executerHarnais, evaluerCompletude, resoudreConfig } from '../scripts/lib/diagnosticHarness';
 import { construireMoitieTypee } from '../src/lib/rechercheRunes';
+import { trierLesPrereglages } from '../src/lib/constructionTriee';
 import { objetsDesCompartiments } from '../src/lib/demiBuildsTypes';
 
 // Oracle figé : écarts complets avant toute coupure, indépendant de l'état du collecteur.
@@ -513,8 +514,11 @@ async function testProfilsHarnais(): Promise<void> {
     const config = configDuProfil(trouverProfil(nom), { overrides: { maxMs: Infinity, maxCollected: Infinity } });
     const { params } = resoudreConfig(config);
     const p = prepareSearch(params)!;
-    const A = drain(construireMoitieTypee('A', [0, 1, 2], p, p.maxSetsForA));
-    const B = drain(construireMoitieTypee('B', [3, 4, 5], p, p.maxSetsForB));
+    // Les moitiés du harnais, celles de la production : le tri, qui garde ici tous les demi-builds utiles.
+    const tri = trierLesPrereglages(p, params.combosOrderMode);
+    egal(tri.issue, 'tous', `${nom} : précondition, le tri garde tout`);
+    const A = tri.repondre({ half: 'A', rangPrereglage: 0 })!;
+    const B = tri.repondre({ half: 'B', rangPrereglage: 0 })!;
     const objetsA = objetsDesCompartiments(A, p.filtered);
     const objetsB = objetsDesCompartiments(B, p.filtered);
     const total = totalPairCount(p, objetsA, objetsB);

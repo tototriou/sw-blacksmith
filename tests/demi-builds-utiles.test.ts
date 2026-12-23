@@ -1,6 +1,8 @@
 // Les demi-builds utiles (src/lib/demiBuildsUtiles.ts), sur lesquels la
 // profondeur « Exhaustif » fonde une recherche EXACTE : en perdre un seul
-// ferait mentir l'écran, qui annonce que rien n'a été écarté.
+// ferait mentir l'écran, qui annonce que rien n'a été écarté. Les autres
+// profondeurs trient les leurs avant leur rétention
+// (tests/construction-triee.test.ts).
 //
 // Référence naïve : toutes les paires des deux moitiés construites sans
 // limite, jugées une à une par `quickOk` (`enumerer`,
@@ -170,6 +172,10 @@ export function testDemiBuildsUtilesEchelle() {
 
   const compte = demiBuildsUtiles(p, total - 1)!;
   ok(compte.A.total === u.A.total && compte.B.total === u.B.total && [...compte.A.compartiments, ...compte.B.compartiments].every((c) => c.codes === null), 'au-delà de la limite : le même compte, sans les demi-builds');
+  const arret = demiBuildsUtiles(p, total - 1, { sansCompter: true })!, tenus = demiBuildsUtiles(p, total, { sansCompter: true })!;
+  egal([arret.A.total + arret.B.total, arret.A.compartiments.length, arret.B.compartiments.length], [Infinity, 0, 0], 'sans compter : arrêté dès la limite dépassée, rien n’est rendu');
+  egal([demiBuildsUtiles(p, u.B.total, { sansCompter: true })!.A.total, demiBuildsUtiles(p, 10, { sansCompter: true })!.A.total], [Infinity, Infinity], 'que ce soit sur la première moitié ou sur la seconde');
+  egal([tenus.A.total, tenus.B.total], [u.A.total, u.B.total], 'et à la limite juste : les mêmes demi-builds');
   let leve: unknown = null;
   try { moitiesUtiles(p, undefined, total - 1); } catch (e) { leve = e; }
   ok(leve instanceof TropDeDemiBuilds && leve.utiles === total, 'au-delà de la limite : la recherche en une étape se refuse, et dit combien');

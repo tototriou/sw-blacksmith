@@ -15,6 +15,11 @@ Aucun `bucketCap` n'est agrandi. La chaîne part de Bas : Moyen, le défaut,
 contient Bas. Chaque préréglage d'une moitié se construit **dans son propre
 Worker, en même temps que les autres** ; l'union se fait ensuite.
 
+Depuis le 2026-12-23, chaque préréglage trie d'abord ses demi-builds utiles et
+ne se construit que si ce tri renonce
+([elagages.md § Le tri avant la rétention](../../03-developpeur/optimizer/moteur/elagages.md#le-tri-avant-la-rétention)).
+L'union et sa garantie restent, entre demi-builds utiles, donc en builds valides.
+
 ## Raisons
 
 - **Un préréglage plus large perdait des builds d'un plus étroit.** Son

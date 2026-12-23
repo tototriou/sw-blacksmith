@@ -251,6 +251,9 @@ en garder le résultat passe par un canal différent, coopératif :
     depuis l'écran à la seule profondeur « Exhaustif » : infini quand elle ne
     garde que les demi-builds utiles, sinon agrandi à sa seconde étape selon la
     mémoire de la machine.
+  - À l'écran et au CLI, ces places ne se disputent qu'entre demi-builds
+    **utiles**, et ne limitent rien quand ils sont peu nombreux
+    ([§ Le tri avant la rétention](#le-tri-avant-la-rétention)).
   - Les tas sont binaires (`heapPush`) : une insertion ou une éviction
     coûte O(log cap), et une combinaison moins bonne que la pire déjà gardée
     s'écarte en un test. Les tranches sont fusionnées sans doublon et triées
@@ -322,8 +325,10 @@ Les autres n'entrent dans aucune paire que `quickOk` accepte, donc dans aucun
 build ni aucun quasi-succès. Les écarter est un élagage SÛR, qui ne dépend ni du
 pré-filtrage ni de la rétention. `demiBuildsUtiles`
 (`src/lib/demiBuildsUtiles.ts`) les trouve sans construire ni les moitiés ni
-les paires ; seule la profondeur « Exhaustif » s'en sert
-([feat-profondeur-exhaustive.md](../../../02-app/optimizer/feat-profondeur-exhaustive.md)).
+les paires. La profondeur « Exhaustif » les garde tous
+([feat-profondeur-exhaustive.md](../../../02-app/optimizer/feat-profondeur-exhaustive.md)) ;
+Bas à Extrême trient les leurs avant leur rétention
+([§ Le tri avant la rétention](#le-tri-avant-la-rétention)).
 
 **Le test.** Par stat contrainte, un demi-build se réduit à l'entier `W` du
 noyau d'appariement (`b × % + 100 × fixe` pour PV, ATQ et DEF, la valeur fixe
@@ -347,7 +352,13 @@ lui (`satisfiesSets`).
 3. la plus petite, de nouveau, jugée sur celle-ci.
 
 Chaque passage coupe aussi une rune, ou deux, que même les meilleures runes des
-emplacements restants ne sauvent pas.
+emplacements restants ne sauvent pas. Les moitiés que les sets condamnent
+(`demiBuildMort`, `moitieSansBrokenMorte`) ne sont jamais parcourues, comme à la
+construction.
+
+**Une limite de nombre** borne ce qu'il garde en mémoire. Au-delà, il rend
+seulement le compte, dont « Exhaustif » a besoin pour choisir ses étapes ; avec
+`sansCompter`, il s'arrête dès la limite passée et ne rend pas de compte.
 
 **Il garde, dans le doute.** Les axes des tables ont au plus 160 paliers,
 arrondis du côté qui garde ; au-delà de trois minimums, chaque trio se juge à
@@ -377,6 +388,76 @@ Des minimums 10 % plus bas en laissent jusqu'à 7,4 millions, en 2,7 s.
 Vérifié contre toutes les paires jugées une à une, avec les paliers de
 production puis avec trois paliers, et contre une recherche sans limite
 (`tests/demi-builds-utiles.test.ts`).
+
+### Le tri avant la rétention
+
+La rétention garde les mieux notés de chaque tranche sans savoir s'ils servent.
+Mesuré sur un export réel (Lushen, Rage, ATQ 3 400, Taux Crit 100,
+Dgts Crit 220), en Moyen : les trois quarts des demi-builds retenus n'entraient
+dans aucun build, et occupaient les places d'autres qui en font.
+`trierLesPrereglages` (`src/lib/constructionTriee.ts`) trie donc d'abord les
+demi-builds utiles de chaque préréglage, sur SES runes, celles de son
+pré-filtrage. Leur nombre décide de la suite :
+
+| Demi-builds utiles du préréglage | Ce qu'il garde |
+| --- | --- |
+| au plus 50 fois ses places (`PLACES_EN_TOUT`) : 150 000 en Bas, 300 000 en Moyen, 562 500 en Haut, 1 125 000 en Extrême | tous |
+| au-delà, jusqu'à 3 millions (`UTILES_MAX`) | dans chaque tranche, les `bucketCap` meilleurs des utiles, et tous ceux qui égalent le dernier gardé |
+| plus de 3 millions, ou pas la place de trier | sa construction, sans tri |
+
+Le nombre se compte, il ne s'estime pas : aucune règle ne devine si des minimums
+sont « bas ». « Interdire les broken sets » divise les places de chaque
+compartiment, pas ce total (`placesEnTout`).
+
+- **Rien d'utile n'est perdu.** Tout demi-build utile que la construction
+  gardait est gardé. Dans une tranche, écarter les inutiles ne peut que faire
+  monter le rang des autres. ⚠️ D'où les égalités : les notes par stat sont
+  entières, et un tas seul les départage par l'ordre d'arrivée ; la même
+  tranche, sans ses inutiles, en garderait d'autres. Garder tous ceux qui
+  égalent le dernier coûte environ 5 % de demi-builds en plus.
+- **Ce qui peut changer** : au-delà du plafond de builds, un build moins bien
+  classé cède sa place à un meilleur que la recherche ne trouvait pas.
+- **Les préréglages emboîtés** se trient de la même façon, à leur requête. Quand
+  la recherche garde tous ses utiles, ils n'ont rien à ajouter : leurs runes
+  sont les siennes. Sinon, l'union
+  ([§ Préréglages emboîtés](#préréglages-emboîtés)) ne reçoit d'eux que les
+  compartiments que la recherche a gardés. Ceux qui passent les 3 millions se
+  construisent. L'inclusion Bas ⊆ Moyen ⊆ Haut ⊆ Extrême vaut entre demi-builds
+  utiles, donc en builds valides.
+- **Le tri se fait sur le fil de la recherche**, avant tout Worker : il lit les
+  deux moitiés l'une contre l'autre. Il remplace la construction, il ne s'y
+  ajoute que s'il renonce
+  ([pipeline.md § Construction des moitiés](pipeline.md#construction-des-moitiés)).
+- **`sansHeuristique`** se lit comme avant, sur les compartiments rendus : un
+  compartiment trié plus grand que `bucketCap` compte comme plein, jamais un
+  faux « oui ».
+- ⚠️ **La référence ne trie pas** : `searchBuilds`, `searchBuildsSteps` et
+  `construireMoitieTypee`, que seuls les tests et les outils appellent, gardent
+  la rétention seule. L'écran, le CLI, la batterie et le harnais trient.
+
+Mesuré sur le même export (Dégâts réels, CLI, quatre cœurs), sans puis avec le
+tri :
+
+| Recherche | Bas | Moyen | Haut | Extrême |
+| --- | --- | --- | --- | --- |
+| minimums de la recette, builds | 184 694 → 239 464 | 274 170 → 452 992 | 343 586 → 522 034 | 400 558 → 545 810 |
+| durée | 2,1 → 2,1 s | 3,3 → 3,9 s | 4,7 → 4,9 s | 7,1 → 6,0 s |
+| minimums plus serrés, builds | 6 737 → 16 283 | 10 995 → 20 474 | 14 076 → 21 989 | 16 751 → 24 323 |
+| durée | 1,4 → 0,9 s | 2,4 → 1,0 s | 3,9 → 1,2 s | 6,7 → 1,4 s |
+
+Avec des minimums 3 % plus bas, un million de builds gardés : la dernière note
+gardée monte (Extrême, 603,3 → 604,1) pour 0 à 1,5 s de plus sur 5 à 14. À
+− 10 % en Extrême, le tri renonce : 0,7 s perdue sur 11. Le meilleur build était
+le même avec et sans le tri dans toutes ces recherches.
+
+Les deux constantes viennent de là. À 50 fois les places, l'appariement parcourt
+encore moins de paires que la rétention seule ; à 100, davantage, et la recherche
+dure plus longtemps. À deux millions d'utiles, trier ne change plus que la fin du
+classement : au-delà de trois, il ne rend plus son coût.
+
+Vérifié par `tests/construction-triee.test.ts` : les builds de la référence, plus
+d'autres, tous valides ; les trois lignes du tableau, chacune à sa limite ; aucun
+demi-build utile perdu, égalités comprises ; le branchement au Worker.
 
 ### Préréglages emboîtés
 
@@ -431,8 +512,9 @@ production puis avec trois paliers, et contre une recherche sans limite
     leur ordre suivis des ajouts : les premiers gardent leur ordre relatif,
     les ajouts prennent leur place selon `combosOrderMode`, et un
     compartiment sans ajout est rendu tel quel.
-- **Un Worker par préréglage** (`construireMoitiesEmboiteesTypees`,
-  `src/lib/constructionEmboitee.ts`) : à l'écran, chaque moitié construit
+- **Un Worker par préréglage à construire** (`construireMoitiesEmboiteesTypees`,
+  `src/lib/constructionEmboitee.ts` ; le tri en épargne d'ordinaire tous ou
+  presque) : à l'écran, chaque moitié construit
   ses 1 + n préréglages en même temps, chacun dans son Worker, et l'union se
   fait ensuite, dans l'ordre des préréglages ; le résultat est exactement
   celui de `construireMoitieTypee` d'un bloc, qui les construit l'un après
@@ -704,6 +786,12 @@ n'est pas en production. Les pistes encore ouvertes sont dans
   croît bien plus vite que linéairement avec le nombre de stats suivies,
   au point de ne pas finir à sept. Le prototype est resté dans le code,
   inutilisé ([05-feuille-de-route/pistes-optimizer.md § Prototypes de `buildBuckets`](../../../05-feuille-de-route/pistes-optimizer.md#prototypes-de-buildbuckets)).
+- Ne pas garder TOUS les demi-builds utiles aux profondeurs Bas à Extrême :
+  avec des minimums à peine plus bas, leur nombre passe de quelques centaines de
+  milliers à plusieurs millions, et l'appariement dure plus longtemps qu'avec la
+  rétention, pour les mêmes meilleurs builds. D'où la limite de
+  [§ Le tri avant la rétention](#le-tri-avant-la-rétention) ; sans limite, c'est
+  « Exhaustif ».
 - Ne pas éliminer un set formable par une rune d'un autre set meilleure
   d'au moins le bonus du set (« dominance avec marge ») : le joueur peut
   vouloir le build qui porte ce set, à stats moindres (décision de

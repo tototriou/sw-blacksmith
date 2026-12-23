@@ -13,6 +13,7 @@ selon ce qu'on touche. Avant un chantier Optimizer : [invariants.md](invariants.
 | `src/workers/runeBuildOptim.worker.ts`, `src/workers/prepareForSearch.ts`, `src/hooks/useBuildOptimSearch.ts`, l'enchaînement d'une recherche | [moteur/pipeline.md](moteur/pipeline.md) |
 | l'énumération, les élagages, le pré-filtrage, les bornes de `src/lib/runeBuildOptim.ts` | [moteur/elagages.md](moteur/elagages.md) |
 | `src/lib/rechercheRunes.ts`, `src/lib/constructionRapide.ts`, `src/lib/demiBuildsTypes.ts` | [moteur/pipeline.md](moteur/pipeline.md) |
+| `src/lib/constructionTriee.ts`, `src/lib/demiBuildsUtiles.ts`, le tri des demi-builds utiles | [moteur/elagages.md](moteur/elagages.md) |
 | `src/lib/retentionEmboitee.ts`, `src/lib/constructionEmboitee.ts`, les préréglages emboîtés | [moteur/elagages.md](moteur/elagages.md) |
 | `src/lib/appariementRapide.ts`, `src/lib/validationRapide.ts`, le test rapide et la validation de l'appariement | [moteur/noyau-appariement.md](moteur/noyau-appariement.md) |
 | `src/lib/seuilDeNote.ts`, le seuil de la sélection renvoyé à l'appariement | [moteur/pipeline.md](moteur/pipeline.md#le-seuil-de-la-sélection-renvoyé-à-lappariement), [moteur/noyau-appariement.md](moteur/noyau-appariement.md#le-seuil-de-la-sélection-une-clé-de-plus) |

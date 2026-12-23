@@ -17,6 +17,10 @@ ici.
   compartiment (`buildBuckets`, `bucketCap` places par tranche). Une rune
   ou un demi-build écarté à ces étages n'est jamais revu. Mécanisme :
   [03-developpeur/optimizer/moteur/elagages.md § Pré-filtrage heuristique et compartiments](../../03-developpeur/optimizer/moteur/elagages.md#pré-filtrage-heuristique-et-compartiments).
+  Avec des minimums assez serrés, le second étage n'écarte plus rien d'utile : la
+  recherche garde tous les demi-builds dont un build peut sortir
+  ([§ Le tri avant la rétention](../../03-developpeur/optimizer/moteur/elagages.md#le-tri-avant-la-rétention)).
+  Le premier reste : seule la profondeur « Exhaustif » prend toutes les runes.
 - **Un set d'offset n'est jamais retiré par les élagages sûrs**, même sans
   effet utile à la recherche (une Juno en Despair + Revenge) : la dominance
   ne remplace jamais un set qui peut se former par la rune d'un autre set.

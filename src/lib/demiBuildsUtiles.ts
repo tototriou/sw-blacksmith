@@ -61,8 +61,13 @@ interface Probleme { m: number; S: Int32Array; H: Float64Array; avecMax: boolean
 /** Ce qu'une moitié peut apporter à un compartiment de l'autre. */
 interface Enveloppe { max: Float64Array; min: Float64Array; tables: Int32Array | null }
 
-/** La finesse du tri : plus grossier, il garde davantage de demi-builds inutiles et n'en perd aucun d'utile. */
-export interface ReglagesDuTri { paliers?: number; couplesMax?: number }
+export interface ReglagesDuTri {
+  /** La finesse du tri : plus grossier, il garde davantage de demi-builds inutiles et n'en perd aucun d'utile. */
+  paliers?: number;
+  couplesMax?: number;
+  /** Au-delà de la limite, s'arrêter là : le total rendu est `Infinity`, pas le compte. */
+  sansCompter?: boolean;
+}
 
 /** Les demi-builds utiles d'une moitié, par compartiment. */
 export interface MoitieUtile {
@@ -103,6 +108,8 @@ function moitieDe(prepared: PreparedSearch, slots: readonly [number, number, num
     if (jokers > 1) continue;
     const counts = distinctKeys.map((_, k) => +(a.set === k) + +(b.set === k) + +(c.set === k));
     if (counts.some((n, k) => n + autreMaxSets[k] + jokerCredit < requiredPieces[k])) continue;
+    // Un set de quatre dont la moitié n'a rien, même pas l'Intangible : morte, comme à la construction.
+    if (jokers === 0 && counts.some((n, k) => n === 0 && requiredPieces[k] > 3)) continue;
     if (pieces && moitieSansBrokenMorte(counts, jokers, pieces, autreMaxSets, jokerCredit)) continue;
     const cle = `${counts.join()}|${jokers}`;
     let i = parCle.get(cle);
@@ -186,9 +193,10 @@ class Recolte {
 /**
  * Parcourt les triplets de runes d'une moitié et garde ceux que `filtre` (ce
  * que l'autre moitié peut apporter à chaque compartiment) laisse utiles. Rend
- * leur nombre par compartiment et, si demandé, leur propre enveloppe.
+ * leur nombre par compartiment et, si demandé, leur propre enveloppe. `null` :
+ * arrêté sur une récolte pleine (`sansCompter`).
  */
-function parcourir(p: Probleme, mo: Moitie, filtre: (Enveloppe | null)[], avecTables: boolean, recolte: Recolte | null, avancer?: Avancer): { nombre: Float64Array; env: Enveloppe[] } {
+function parcourir(p: Probleme, mo: Moitie, filtre: (Enveloppe | null)[], avecTables: boolean, recolte: Recolte | null, avancer?: Avancer, sansCompter = false): { nombre: Float64Array; env: Enveloppe[] } | null {
   const { m, S, H, avecMax, G, pas, triplets } = p;
   const nT = triplets.length, G2 = G * G;
   const tx = Int32Array.from(triplets, (t) => t.x), ty = Int32Array.from(triplets, (t) => t.y), tv = Int32Array.from(triplets, (t) => t.v);
@@ -213,6 +221,7 @@ function parcourir(p: Probleme, mo: Moitie, filtre: (Enveloppe | null)[], avecTa
     }
     return true;
   };
+  const trop = (): boolean => sansCompter && recolte !== null && recolte.reste < 0;
   const somme = new Int32Array(m);
   const aVoir = mo.triplets.reduce((n, { c }) => n + c[0].idx.length * c[1].idx.length * c[2].idx.length, 0);
   let vus = 0, dits = 0;
@@ -223,6 +232,7 @@ function parcourir(p: Probleme, mo: Moitie, filtre: (Enveloppe | null)[], avecTa
     const nr0 = c0.idx.length, nr1 = c1.idx.length, nr2 = c2.idx.length, W2 = c2.W;
     let gardes = 0;
     for (let i = 0; i < nr0; i++) {
+      if (trop()) return null;
       vus += nr1 * nr2;
       if (avancer && vus - dits >= PAS_D_AVANCEMENT) { dits = vus; avancer(vus / aVoir); }
       for (let k = 0; k < m; k++) { w0[k] = c0.W[i * m + k]; somme[k] = w0[k] + c1.max[k] + c2.max[k]; }
@@ -235,9 +245,9 @@ function parcourir(p: Probleme, mo: Moitie, filtre: (Enveloppe | null)[], avecTa
           for (let k = 0; k < m; k++) w[k] = w01[k] + W2[r * m + k];
           if (!possible(w, f)) continue;
           if (avecMax) {
-            let trop = false;
-            for (let k = 0; k < m; k++) if (w[k] + f.min[k] > H[k]) trop = true;
-            if (trop) continue;
+            let depasse = false;
+            for (let k = 0; k < m; k++) if (w[k] + f.min[k] > H[k]) depasse = true;
+            if (depasse) continue;
           }
           gardes++;
           for (let k = 0; k < m; k++) { if (w[k] > e.max[k]) e.max[k] = w[k]; if (w[k] < e.min[k]) e.min[k] = w[k]; }
@@ -254,9 +264,13 @@ function parcourir(p: Probleme, mo: Moitie, filtre: (Enveloppe | null)[], avecTa
     }
     nombre[compartiment] += gardes;
   }
+  if (trop()) return null;
   if (avecTables) fermer(p, env);
   return { nombre, env };
 }
+
+/** Plus que la limite, sans savoir combien (`sansCompter`). */
+const TROP = { A: { compartiments: [], total: Infinity }, B: { compartiments: [], total: Infinity } };
 
 /**
  * Les demi-builds utiles des deux moitiés, sur les pools que garde la
@@ -285,6 +299,11 @@ export function demiBuildsUtiles(prepared: PreparedSearch, limite: number, regla
   for (const m of [A, B]) for (const cl of m.classes.flat()) if (cl.W.some((v) => v < 0)) return null;
 
   const m = stats.length;
+  if (m === 0) {
+    // Aucune stat à juger : tout demi-build que les sets laissent est utile. Trop nombreux, ils se comptent sans se parcourir.
+    const nombre = (mo: Moitie) => mo.triplets.reduce((n, { c }) => n + c[0].idx.length * c[1].idx.length * c[2].idx.length, 0);
+    if (nombre(A) + nombre(B) > limite) return reglages.sansCompter ? TROP : { A: { compartiments: [], total: nombre(A) }, B: { compartiments: [], total: nombre(B) } };
+  }
   // Les stats qui ont un minimum à atteindre, de la plus petite étendue à la plus grande : la dernière d'un triplet est sa valeur, jamais un axe.
   const utiles = S.map((_, k) => k).filter((k) => S[k] > 0).sort((x, y) => S[x] - S[y]);
   const triplets: Triplet[] = [];
@@ -306,12 +325,14 @@ export function demiBuildsUtiles(prepared: PreparedSearch, limite: number, regla
   const BdAbord = taille(B) <= taille(A);
   const [petite, grande, pourPetite, pourGrande] = BdAbord ? [B, A, pourB, pourA] as const : [A, B, pourA, pourB] as const;
   const tP = taille(petite), tG = taille(grande), tout = 2 * tP + tG;
-  const brute = parcourir(p, petite, pourPetite(bornesDesClasses(p, grande)), true, null, partieDe(avancer, 0, tP / tout));
+  const brute = parcourir(p, petite, pourPetite(bornesDesClasses(p, grande)), true, null, partieDe(avancer, 0, tP / tout))!;
   const rG = new Recolte(grande.compartiments.length, limite);
-  const g = parcourir(p, grande, pourGrande(brute.env), true, rG, partieDe(avancer, tP / tout, (tP + tG) / tout));
-  const rP = new Recolte(petite.compartiments.length, limite);
-  const q = parcourir(p, petite, pourPetite(g.env), false, rP, partieDe(avancer, (tP + tG) / tout, 1));
-  const total = (n: Float64Array) => n.reduce((x, y) => x + y, 0);
+  const sansCompter = reglages.sansCompter ?? false, total = (n: Float64Array) => n.reduce((x, y) => x + y, 0);
+  const g = parcourir(p, grande, pourGrande(brute.env), true, rG, partieDe(avancer, tP / tout, (tP + tG) / tout), sansCompter);
+  if (!g) return TROP;
+  const rP = new Recolte(petite.compartiments.length, sansCompter ? limite - total(g.nombre) : limite);
+  const q = parcourir(p, petite, pourPetite(g.env), false, rP, partieDe(avancer, (tP + tG) / tout, 1), sansCompter);
+  if (!q) return TROP;
   const tient = total(g.nombre) + total(q.nombre) <= limite;
   const rendre = (mo: Moitie, nombre: Float64Array, r: Recolte): MoitieUtile => ({
     compartiments: mo.compartiments.map((b, i) => ({ counts: b.counts, jokers: b.jokers, nombre: nombre[i], codes: tient ? r.codes[i].slice(0, r.n[i]) : null })).filter((b) => b.nombre > 0),

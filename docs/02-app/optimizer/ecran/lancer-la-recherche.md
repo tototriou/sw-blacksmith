@@ -128,7 +128,9 @@ et la progression.
     (dans le bloc), sans place réservée : elle paraît sous
     le bouton qu'on vient de cliquer, jamais au-dessus. Pendant la
     préparation, une ligne par moitié (« Préparation — moitié A : x / y
-    runes »), avec sa barre au téléphone, sans barre au bureau. Entre la
+    runes »), avec sa barre au téléphone, sans barre au bureau ; le plus
+    souvent, elle est remplacée par le tri, plus court, que dit la seule ligne
+    ci-dessous (« Préparation — demi-builds triés : 40 % ») s'il dure. Entre la
     préparation et la recherche, quand ce passage dure (des compartiments de
     centaines de milliers de places), une seule ligne et un pourcentage :
     « Préparation — demi-builds rangés par note : 35 % », puis
