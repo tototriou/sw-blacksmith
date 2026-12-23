@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { useOptimizerState, type OptimizerState } from '../../src/hooks/useOptimizerState';
@@ -15,6 +15,7 @@ import { buildOptimizerRecipe } from '../../src/lib/optimizerRecipe';
 import { preuvesSupplementaires, preparerClicInclusion, verifierClicInclusion } from './optimizer-memoire-preuves';
 import { preuvesRattachementOptimizer, preuvesIdentiteEnregistree } from './optimizer-rattachement-preuves';
 import { preuvesLeadEquipeOptimizer, preuvesDialogueEquipeOptimizer, preuvesContenuCreationOptimizer } from './optimizer-equipes-preuves';
+import { preuvesCoherenceOptimizer } from './optimizer-coherence-preuves';
 import { preuvesRefusIdentitePerime } from './optimizer-refus-identite-preuves';
 import { preuvesRecetteLeadEquipe, preuvesLeadAncienHorsEquipe, preuvesContenuSansDeplacement, preuvesLigneListe } from './optimizer-combat-preuves';
 import { preuvesCombatAfficheOptimizer } from './optimizer-combat-affiche-preuves';
@@ -74,6 +75,8 @@ const siegeDefenseTeams: SiegeTeam[] = [{ id: 'defense', lead: 0, tickAlertDismi
   slots: [{ monsterId: '1', runeSpeed: 0, tick: 0, gear: { base, runes: [], artifacts: [] } },
     { monsterId: null, runeSpeed: null, tick: 0 }, { monsterId: null, runeSpeed: null, tick: 0 }] }];
 let avecRunes = false;
+// Ce que lit le scénario « coherence » : passages de la synchronisation, rendus, et la revérification d'App.tsx.
+let passages = 0, rendus = 0, reverificationEnAttente = false;
 // Une source inchangée garde son identité : recréer un tableau vide à chaque
 // rendu masquerait une dépendance manquante du combat aux équipes ou au contenu.
 const siegeOffenseTeams: SiegeTeam[] = [];
@@ -92,9 +95,15 @@ function Banc() {
   const [defenses, setDefenses] = useState(siegeDefenseTeams);
   changerDefenses = setDefenses;
   listes = useOptimizerLists();
-  const data: ExclusionSourceData = { box: compte, rtaEntries, siegeDefenseTeams: defenses, siegeOffenseTeams, monsterById: new Map(monstres.map(m => [String(m.id), m])) };
+  rendus++;
+  // Mémorisées comme dans App.tsx : des sources recréées à chaque rendu
+  // relanceraient la mise en cohérence et cacheraient une entrée oubliée.
+  const data = useMemo<ExclusionSourceData>(() => ({ box: compte, rtaEntries, siegeDefenseTeams: defenses, siegeOffenseTeams, monsterById: new Map(monstres.map(m => [String(m.id), m])) }), [compte, defenses]);
+  const runeIds = useMemo(() => new Set(inventaire.map(r => r.id)), [inventaire]);
+  const { synchroniserLeadsEquipes } = listes;
+  const listesComptees = { ...listes, synchroniserLeadsEquipes: (d: ExclusionSourceData) => { passages++; synchroniserLeadsEquipes(d); } };
   compteActuel = data;
-  etat = useOptimizerState({ lists: listes, data, runeIds: new Set(inventaire.map(r => r.id)) });
+  etat = useOptimizerState({ lists: listesComptees, data, runeIds, reverificationEnAttente: () => reverificationEnAttente });
   // Le panneau « Options » du téléphone, tenu ici comme App.tsx le tient.
   const [menu, setMenu] = useState(false);
   menuOuvert = menu; changerMenu = setMenu;
@@ -204,6 +213,8 @@ export async function scenario(nom: string): Promise<[boolean, string][]> {
   if (nom === 'lead-ancien-hors-equipe') return preuvesLeadAncienHorsEquipe(bancEquipes);
   if (nom === 'contenu-sans-deplacement') return preuvesContenuSansDeplacement(bancEquipes);
   if (nom === 'ligne-liste') return preuvesLigneListe(bancEquipes);
+  if (nom === 'coherence') return preuvesCoherenceOptimizer({ ...bancEquipes, passages: () => passages, rendus: () => rendus,
+    rafraichir: () => rafraichir(), mettreEnAttente: (oui) => { reverificationEnAttente = oui; } });
   if (nom === 'refus-identite-perime') return preuvesRefusIdentitePerime(bancEquipes);
   if (nom === 'lead-equipe') return preuvesLeadEquipeOptimizer(bancEquipes);
   if (nom === 'dialogue-equipe') return preuvesDialogueEquipeOptimizer(bancEquipes);

@@ -20,6 +20,7 @@ Fichiers : [Sidebar.tsx](src/components/Sidebar.tsx),
 | Le changement touche… | Lire |
 | --- | --- |
 | `parseHash` et les routes de `src/App.tsx`, `src/lib/accountViews.ts` | [barre-laterale-et-adresses.md](barre-laterale-et-adresses.md), [niveaux-et-repli.md](niveaux-et-repli.md) |
+| `src/pages/chargeurs.ts`, `src/components/composantALaDemande.tsx`, une page ajoutée | [chargement-des-pages.md](chargement-des-pages.md) |
 | ce que fait un clic dans la barre (ouvrir une section, naviguer) | [navigation-seule.md](navigation-seule.md) |
 | `src/components/Sidebar.tsx` : repli, niveaux, survol | [niveaux-et-repli.md](niveaux-et-repli.md) |
 | `src/components/SidebarSearch.tsx`, `src/components/Palette.tsx`, `src/components/palette/recherchePalette.ts` | [recherche-et-palette.md](recherche-et-palette.md) |
@@ -39,6 +40,7 @@ Fichiers : [Sidebar.tsx](src/components/Sidebar.tsx),
 | Document | Contenu |
 | --- | --- |
 | [barre-laterale-et-adresses.md](barre-laterale-et-adresses.md) | La barre latérale et son premier niveau regroupé, l'ordre des pages, et ce que lit la barre d'adresse (routage par hash, `parseHash`). |
+| [chargement-des-pages.md](chargement-des-pages.md) | Chaque page est un fichier à part : l'ordre des demandes, l'attente et l'échec, ajouter une page. |
 | [navigation-seule.md](navigation-seule.md) | La règle centrale : la page ne change qu'au choix d'une destination, jamais en ouvrant une section. |
 | [niveaux-et-repli.md](niveaux-et-repli.md) | Les trois niveaux de « Mon compte », le repli à deux états, pas d'aperçu au survol. |
 | [recherche-et-palette.md](recherche-et-palette.md) | La recherche de navigation en tête de la barre et la palette Ctrl K. |

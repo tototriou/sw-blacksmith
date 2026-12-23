@@ -73,6 +73,7 @@ const APRES_PERSISTANCE = [
   'testMemoireOptimizerReimportBrutPreserve', 'testMemoireOptimizerRejetsConserves', 'testOptimizerContenuListeJsonEtAncienStockage',
   'testOptimizerContenuListeRejetsConserves', 'testOptimizerContenuListeSuppressionEtSession',
   'testOptimizerContenuListeCreationEtModification', 'testOptimizerEquipesHookModificationAvecOrpheline',
+  'testEcritureRegroupee',
 ];
 export const PREREQUIS: Record<string, string[]> = {
   // `testPersistance` met `indexedDB` à null : `testStockage` échoue après elle.
@@ -788,7 +789,7 @@ async function grapheRacine(racine: string, entree: string): Promise<{ fichiers:
     const r = await build({
       absWorkingDir: racine, entryPoints: [entree], bundle: true, platform: 'node', format: 'esm', write: false, metafile: true, outfile: 'graphe.mjs',
       logLevel: 'silent', packages: 'external', plugins: [plugHooks],
-      loader: { '.json': 'json', '.css': 'empty', '.svg': 'dataurl', '.png': 'dataurl', '.webp': 'dataurl' },
+      loader: { '.json': 'json', '.bin': 'empty', '.css': 'empty', '.svg': 'dataurl', '.png': 'dataurl', '.webp': 'dataurl' },
       define: { 'import.meta.env': JSON.stringify({ BASE_URL: '/', MODE: 'test', DEV: false, PROD: true }), __APP_VERSION__: '"test"' },
     });
     return { fichiers: [...fermeture(r.metafile, entree)], erreur: null };

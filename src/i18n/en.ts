@@ -1357,6 +1357,14 @@ export const en: Dictionnaire = {
     confirmer: 'Confirm',
   },
 
+  // Une page chargée à la demande (src/components/composantALaDemande.tsx).
+  chargementPage: {
+    attente: 'Loading the page…',
+    echecTitre: 'This part of the app could not be loaded',
+    echecTexte: 'Check your connection, then try again. If it keeps failing, a new version is probably online: keep or export your work, then reload the app.',
+    reessayer: 'Try again',
+  },
+
   controles: {
     vueEntiere: 'Back to the full view',
     trierCroissant: 'Sort from smallest to largest',
@@ -2056,6 +2064,8 @@ export const en: Dictionnaire = {
     compteEnChargement: 'Your account is still loading: saving waits until it is read again.',
     equipesEnChargement: 'Your saved teams are still loading: saving waits until they are read again.',
     sessionEchec: 'The session was not saved',
+    stockagePlein:
+      'Storage full: your latest changes are not saved and will be lost when you close the app. Export them, then delete what you no longer need.',
     sessionChargee: (nom: string) => `Session loaded · ${nom}`,
     chargement: {
       echecTitre: 'The session was not loaded',

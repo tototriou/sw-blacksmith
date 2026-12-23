@@ -367,8 +367,10 @@ membre dans ses critères personnels et sa mémoire : « Aucun » quand le lead
 n’agit pas sur lui, et l’ancien champ de VIT est effacé. Quitter l’équipe ne
 restaure rien : le membre garde son dernier lead d’équipe. Cette écriture,
 `synchroniserLeadsMembresOptimizer`, vise les équipes de la liste active et
-suit chaque rendu de `useOptimizerState`, quel que soit le geste (dialogue,
-import, reprise, contenu). Un membre sans mémoire en reçoit une depuis la
+suit chaque changement de ce qu’elle lit (compte, listes, équipes, mémoires,
+contenu, combat affiché), quel que soit le geste (dialogue, import, reprise,
+contenu) : `useOptimizerState` compare ces entrées à chaque rendu
+(`entreesDeCoherence`) et ne reparcourt rien si aucune n’a changé. Un membre sans mémoire en reçoit une depuis la
 base complète, comme à l’import ; un exemplaire d’une autre espèce garde sa
 mémoire sans application. Rien ne s’écrit pendant la revérification d’un
 compte réimporté.

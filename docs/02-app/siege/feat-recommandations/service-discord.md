@@ -10,6 +10,7 @@ Fichiers :
 - [api/discord.mjs](../../../../api/discord.mjs) — la fonction Vercel ; elle charge le service empaqueté.
 - [api/_source/discord.ts](../../../../api/_source/discord.ts) — le point d'entrée : variables d'environnement, routeur créé une fois par instance.
 - [routeur.ts](../../../../api/_source/service/routeur.ts) — les routes.
+- [cache.ts](../../../../api/_source/service/cache.ts) — le cache en mémoire de l'instance.
 - [categories.ts](../../../../api/_source/service/categories.ts) — la catégorie d'un salon et l'ordre du serveur (calcul pur).
 - [droits.ts](../../../../api/_source/service/droits.ts) — les droits d'un membre sur un salon (calcul pur).
 - [recoSalon.ts](../../../../api/_source/service/recoSalon.ts) — la version courante d'un salon et le fichier publié (calcul pur).
@@ -359,6 +360,9 @@ service, rien ne la distingue de l'application de bureau.
   vérifiés avant. La publication relit l'index en direct.
 - **Droits** : le serveur (rôles, propriétaire), le bot et chaque membre
   restent **30 s** en mémoire de l'instance. Un échec n'est pas gardé.
+  ⚠️ Une instance vit parfois des heures : chaque écriture retire les entrées
+  expirées, et chaque cache en garde **500** au plus (`ENTREES_MAX`), la plus
+  ancienne sortant d'abord ([cache.ts](../../../../api/_source/service/cache.ts)).
   L'identifiant du bot se tire de son jeton, sans appel.
 - **Autres quotas relevés** : la liste des serveurs (`/users/@me/guilds`)
   1 lecture par seconde ; un membre d'un serveur, 5 par seconde ; les

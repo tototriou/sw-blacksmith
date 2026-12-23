@@ -55,6 +55,25 @@ export default defineConfig({
     // La seule entrée du journal que l'accueil et « Télécharger » montrent.
     __DERNIERE_PUBLICATION__: JSON.stringify(dernierePublication(RELEASES, RELEASES_EN)),
   },
+  // Les pages se chargent à la demande (src/pages/chargeurs.ts). Les icônes,
+  // que presque toutes emploient, tiennent dans UN fichier : laissée au
+  // découpage automatique, chaque icône partagée par deux pages en devenait un,
+  // et une page en demandait une quarantaine.
+  // ⚠️ **Que des modules SANS EFFET ici, jamais un hook ni `src/ui/`.** Un
+  // morceau s'évalue d'un bloc : y ranger un module qui lit un réglage à son
+  // chargement (`useLangue`…) avec React, que src/main.tsx importe d'emblée, le
+  // ferait lire avant la migration des clés et avant une session chargée.
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: (id) => {
+          if (/\/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'react';
+          if (/\/node_modules\/lucide-react\/|\/src\/components\/Icones\w+\.tsx$/.test(id)) return 'icones';
+          return undefined;
+        },
+      },
+    },
+  },
   // PostCSS déclaré ICI et non dans un `postcss.config.js` : le plugin de
   // l'écran partagé est écrit en TypeScript, que seule cette configuration
   // sait charger. ⚠️ `postcssVolets` APRÈS Tailwind : il dédouble les `@media`

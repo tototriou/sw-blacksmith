@@ -1428,6 +1428,14 @@ export const fr = {
     confirmer: 'Confirmer',
   },
 
+  // Une page chargée à la demande (src/components/composantALaDemande.tsx).
+  chargementPage: {
+    attente: 'Chargement de la page…',
+    echecTitre: 'Impossible de charger cette partie de l’app',
+    echecTexte: 'Vérifie ta connexion, puis réessaie. Si l’échec dure, une nouvelle version est sans doute en ligne : garde ou exporte ton travail, puis recharge l’app.',
+    reessayer: 'Réessayer',
+  },
+
   // Les contrôles de src/ui/ et les composants partagés par plusieurs écrans.
   controles: {
     // Les graphes zoomables (src/hooks/useZoomGraphe.ts).
@@ -2163,6 +2171,9 @@ export const fr = {
     compteEnChargement: 'Ton compte se charge encore : la sauvegarde attend qu’il soit relu.',
     equipesEnChargement: 'Tes équipes enregistrées se relisent encore : la sauvegarde attend qu’elles le soient.',
     sessionEchec: 'La session n’a pas été enregistrée',
+    // Le stockage du navigateur refuse d'écrire, faute de place (App.tsx).
+    stockagePlein:
+      'Stockage plein : tes dernières modifications ne sont pas enregistrées et seront perdues à la fermeture. Exporte-les, puis supprime ce qui ne te sert plus.',
     sessionChargee: (nom: string) => `Session chargée · ${nom}`,
     // « Charger… » : pourquoi le fichier n'a pas été chargé
     // (`messageEchecChargement`, src/lib/bureau.ts), et ce qui n'a pas pu en

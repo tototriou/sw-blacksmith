@@ -7,6 +7,13 @@
   ],
   "entrees": [
     {
+      "fichier": "tests/speedtune-capture.test.ts",
+      "cible": "src/lib/capture/banque-portraits.bin",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Fichier de données binaire, pas du code : la vraie banque de portraits, lue par la fonction de l’app (lireBanque) pour contrôler son format et ses identifiants."
+    },
+    {
       "fichier": "tests/mobile.test.ts",
       "cible": "src/index.css",
       "occurrences": 1,

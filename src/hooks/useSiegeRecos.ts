@@ -18,11 +18,12 @@ import {
   apresConflit, apresPublication, appliquerFusion, delier, lireLien, synchroniser,
   type BilanSynchro, type ChoixFusion, type Fusion, type SalonAccessible, type VersionValide,
 } from '../lib/recoDiscord';
+import { ecrireRecos, lienComplet } from '../lib/recoStockage';
 import type { VersionSalon } from '../types';
 import { reinsererA } from '../lib/reinsererA';
 import { tourValide, toursUniques } from '../lib/recoOrdre';
 import { useGestesDeck, type GestesDeck } from './useGestesDeck';
-import { lireTravail, saveLocal, usePersistence } from './usePersistence';
+import { lireTravail, saveLocalDiffere, usePersistence } from './usePersistence';
 
 // Un deck VIDE : celui que `removeDeck` pose quand on retire le dernier — trois
 // slots sans monstre, sans consigne ni défense visée.
@@ -149,7 +150,7 @@ function load(): RecoState {
       recos: parsed.recos.map((r) => {
         // Le lien à un salon Discord : relu tel quel, ou perdu s'il est
         // illisible (la recommandation reste, locale).
-        const lien = lireLien(r?.lien, (x) => (x && typeof x === 'object' ? loadContenu(x) : null));
+        const lien = lireLien(lienComplet(r), (x) => (x && typeof x === 'object' ? loadContenu(x) : null));
         return {
           id: typeof r?.id === 'string' ? r.id : newId(),
           // Enregistrement d'avant l'origine → considéré comme créé localement.
@@ -204,7 +205,8 @@ export function useSiegeRecos(): UseRecoState {
 
   const persist = usePersistence();
   useEffect(() => {
-    saveLocal(STORAGE_KEY, JSON.stringify(state));
+    // Regroupée : l'état entier s'écrit, et il peut peser plus d'un Mo.
+    saveLocalDiffere(STORAGE_KEY, () => ecrireRecos(state));
   }, [state, persist]);
 
   const update = useCallback((id: string, fn: (r: Reco) => Reco) => {
