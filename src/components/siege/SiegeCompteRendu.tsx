@@ -31,6 +31,7 @@ import {
 } from '../../lib/compteRenduSiege';
 import type { ResultatCompteRendu, ServeurEcriture } from '../../lib/discordClient';
 import { estMasquee } from '../../lib/recosMasquees';
+import { salonDuJoueur } from '../../lib/salonsDiscord';
 import type { Monster, Reco } from '../../types';
 import MonsterAvatar from '../MonsterAvatar';
 import MonsterPicker from '../MonsterPicker';
@@ -89,7 +90,18 @@ export default function FenetreCompteRendu({
   // (docs/02-app/siege/feat-recommandations/rendu-de-la-page.md § « Masquées »).
   const masquees = useRecosMasquees();
   const proposees = useMemo(() => recos.filter((r) => !estMasquee(r, masquees)), [recos, masquees]);
-  const [salon, setSalon] = useStickyState<string | null>('siege.compteRendu.salon', null);
+  // Le salon : celui qui porte le nom du joueur, tant qu'on n'en a pas choisi un
+  // autre dans la fenêtre (`salonDuJoueur`) ; sinon le dernier choisi, retenu le
+  // temps de la session. ⚠️ Le salon du joueur n'est pas retenu : le joueur suivant
+  // qui n'a pas le sien retrouve le dernier salon CHOISI, pas celui d'un autre.
+  const [salonRetenu, setSalonRetenu] = useStickyState<string | null>('siege.compteRendu.salon', null);
+  const [salonJoueur, setSalonJoueur] = useState<string | null>(null);
+  const [salonTouche, setSalonTouche] = useState(false);
+  const salon = !salonTouche && salonJoueur ? salonJoueur : salonRetenu;
+  const choisirSalon = (id: string | null) => {
+    setSalonTouche(true);
+    setSalonRetenu(id);
+  };
   const [envoi, setEnvoi] = useState<'repos' | 'envoi' | ResultatCompteRendu>('repos');
   const nom = nomDuJoueur(props.siege, props.joueur) || s.joueurInconnu;
   const siegeLibelle = libelleSiege(props.siege);
@@ -207,7 +219,8 @@ export default function FenetreCompteRendu({
       ) : etape !== 'publier' ? (
         <CorpsCompteRendu {...props} edition={edition} onConseiller={ouvrirConseil} retourA={retourA} />
       ) : (
-        <CorpsPublication {...props} nom={nom} siegeLibelle={siegeLibelle} discord={discord} salon={salon} onSalon={setSalon} envoi={envoi} cr={cr} />
+        <CorpsPublication {...props} nom={nom} siegeLibelle={siegeLibelle} discord={discord} salon={salon} onSalon={choisirSalon}
+          salonDuJoueurActif={!salonTouche} onSalonDuJoueur={setSalonJoueur} onSalonRetenu={setSalonRetenu} envoi={envoi} cr={cr} />
       )}
     </Modale>
   );
@@ -538,6 +551,9 @@ export function CorpsPublication({
   discord,
   salon,
   onSalon,
+  salonDuJoueurActif = false,
+  onSalonDuJoueur,
+  onSalonRetenu = onSalon,
   envoi,
   cr,
   serveursDepart,
@@ -546,7 +562,14 @@ export function CorpsPublication({
   siegeLibelle: string;
   discord: Discord;
   salon: string | null;
+  // Le geste du membre (les deux sélecteurs).
   onSalon: (id: string | null) => void;
+  // Tant que le membre n'a rien choisi : le salon au nom du joueur, montré choisi
+  // dès le rendu et remonté à la fenêtre (`salonDuJoueur`).
+  salonDuJoueurActif?: boolean;
+  onSalonDuJoueur?: (id: string | null) => void;
+  // Le repli quand le salon retenu n'est plus permis : le premier de la liste.
+  onSalonRetenu?: (id: string | null) => void;
   envoi: 'repos' | 'envoi' | ResultatCompteRendu;
   cr: ReturnType<typeof compteRenduDe>;
   // Les salons déjà lus (tests de rendu, où aucun effet ne tourne).
@@ -572,11 +595,17 @@ export function CorpsPublication({
 
   const serveurs = Array.isArray(lecture) ? lecture : [];
   const salons = serveurs.flatMap((g) => g.salons.map((c) => ({ ...c, serveur: g })));
-  const choisi = salons.find((c) => c.id === salon) ?? null;
+  const invocateur = nomDuJoueur(siege, joueur);
+  const duJoueur = salonDuJoueurActif ? salonDuJoueur(invocateur, salons) : null;
+  const choisi = duJoueur ?? salons.find((c) => c.id === salon) ?? null;
+  const idDuJoueur = duJoueur?.id ?? null;
+  useEffect(() => {
+    if (Array.isArray(lecture)) onSalonDuJoueur?.(idDuJoueur);
+  }, [lecture, idDuJoueur, onSalonDuJoueur]);
   // Un salon retenu qui n'est plus permis : le premier de la liste.
   useEffect(() => {
-    if (Array.isArray(lecture) && !choisi) onSalon(salons[0]?.id ?? null);
-  }, [lecture, choisi, salons, onSalon]);
+    if (Array.isArray(lecture) && !choisi) onSalonRetenu(salons[0]?.id ?? null);
+  }, [lecture, choisi, salons, onSalonRetenu]);
   const serveur = choisi?.serveur ?? serveurs[0] ?? null;
 
   const attaques = useMemo(() => attaquesDuCompteRendu(siege, joueur, maGuilde), [siege, joueur, maGuilde]);
