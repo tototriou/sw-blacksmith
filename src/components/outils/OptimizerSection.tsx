@@ -1298,7 +1298,7 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
   // L'outil de speed tuning ouvert sur une équipe de la liste, et son plan
   // appliqué à l'équipe (feat-speed-tune-depuis-optimizer.md).
   const speedTuneOutil = useSpeedTuneDepuisOptimizer({
-    teams: lists.teams, validated: lists.validated, activeListId: lists.activeListId, data: exclusionData,
+    teams: lists.teams, listContents: lists.listContents, validated: lists.validated, activeListId: lists.activeListId, data: exclusionData,
     runeById, artifactById, allMonsters, memories: lists.memories, selectionne: ownSelectorKey,
     setTeams: lists.setTeams, writeMemory: lists.writeMemory, poserRepli: poserRepliSpeedTune,
     comboSets, poserSets: poserSetsSpeedTune,
@@ -2887,7 +2887,7 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
   // panneau ; au bureau elle est à côté, et le bouton y ferait doublon.
   const encartDuMembre = (telephone: boolean) => speedTuneMembre
     ? <SpeedTuneEncart m={speedTuneMembre} monstres={speedTuneMembre.monstres} donnees={speedTuneMembre.donnees}
-        onModifier={telephone && lists.listContents.get(speedTuneMembre.equipe.listId) === 'guilde' ? () => speedTuneOutil.ouvrir(speedTuneMembre.equipe) : undefined}
+        onModifier={telephone ? () => speedTuneOutil.ouvrir(speedTuneMembre.equipe) : undefined}
         zoneChangee={(() => {
           const photo = search.contexte?.resolution?.artifactParams.speedTune;
           return !!photo && empreinteSpeedTune(photo) !== empreinteSpeedTune(contrainteSpeedTune);
@@ -2978,7 +2978,7 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
     rappelAuras: rappelAuras !== null,
     listHasValidated,
     setReleaseAllConfirm,
-    onSpeedTune: activeList && lists.listContents.get(activeList.id) === 'guilde' ? speedTuneOutil.ouvrir : undefined,
+    onSpeedTune: speedTuneOutil.ouvrir,
     onEnregistrerEquipe,
     ordreEtTick,
   };

@@ -1,5 +1,5 @@
 // Branchement — régler le speed tune depuis l'Optimizer : le bouton de l'équipe
-// (liste de siège seulement), la modale prérempli, son état à part, « Appliquer
+// (dans tous les contenus de liste), la modale préremplie, son état à part, « Appliquer
 // à l'équipe » qui refuse ou remplace le plan et reporte Rapidité dans les sets
 // recherchés, l'analyse lancée à l'ouverture, et le geste de l'encart.
 // Spec : docs/02-app/optimizer/feat-speed-tune-depuis-optimizer.md.
@@ -9,7 +9,7 @@ import type { ExclusionSelector } from '../../src/lib/optimizerExclusion';
 import type { Monster } from '../../src/types';
 import { ligneVierge } from '../../src/lib/speedTuneLignes';
 import { planDepuisSpeedTune } from '../../src/lib/planSpeedTune';
-import { cleMemoireMembre } from '../../src/lib/optimizerMemberStorage';
+import { CONTENUS_LISTE_OPTIMIZER, cleMemoireMembre } from '../../src/lib/optimizerMemberStorage';
 import { photographierMemoire } from '../../src/hooks/useStickyState';
 import { fr } from '../../src/i18n/fr';
 
@@ -37,7 +37,9 @@ export async function preuvesSpeedTuneDepuisOptimizer(b: Banc, monstres: readonl
   const pli = boutons('Gérer mes listes')[0];
   if (pli) await b.geste(() => pli.click());
   const sansPlan = { id: 'ea', listId: 'a', members: [b.premier, b.second], lead: { stat: 'Attack Speed', amount: 24, area: 'Guild', element: null } };
-  await b.geste(() => { b.listes().setListContent('a', 'guilde'); b.listes().setTeams([sansPlan]); });
+  await b.geste(() => b.listes().setTeams([sansPlan]));
+  verifier(!b.listes().listContents.get('a') && !!groupe() && boutons(o.regler, groupe()!).length === 1, 'liste sans contenu : « Régler le speed tune »');
+  await b.geste(() => b.listes().setListContent('a', 'guilde'));
 
   const regler = groupe() && boutons(o.regler, groupe()!)[0];
   verifier(!!regler, 'équipe sans plan d’une liste de siège : « Régler le speed tune »');
@@ -127,8 +129,21 @@ export async function preuvesSpeedTuneDepuisOptimizer(b: Banc, monstres: readonl
     await b.geste(() => boutons('Fermer', dialogue()!)[0]!.click());
   }
 
-  await b.geste(() => b.listes().setListContent('a', 'arene'));
-  verifier(!!groupe() && boutons(o.modifier, groupe()!).length === 0, 'liste Arène : aucun bouton de speed tune');
+  // Tous les contenus de liste offrent le geste, sur l'équipe et dans l'encart du téléphone.
+  const encart = () => [...document.querySelectorAll<HTMLElement>(`section[aria-label="${o.titre}"]`)].filter(visible).flatMap(s => boutons(o.modifier, s));
+  for (const contenu of CONTENUS_LISTE_OPTIMIZER) {
+    await b.geste(() => b.listes().setListContent('a', contenu));
+    verifier(!!groupe() && boutons(o.modifier, groupe()!).length === 1 && encart().length === (bureau ? 0 : 1), `liste ${contenu} : « Modifier le speed tune »`);
+  }
+  // Sans plan, l'outil s'ouvre au tick de la liste, un lead d'arène compris en RTA.
+  await b.geste(() => { b.listes().setListContent('a', 'rta'); b.listes().setTeams([{ ...sansPlan, lead: { ...sansPlan.lead, area: 'Arena' } }]); });
+  await b.geste(() => boutons(o.regler, groupe()!)[0]!.click());
+  await jusqua(() => !!appliquer() && !appliquer()!.disabled);
+  const contenuOuvert = () => boutons(fr.speedTuning.contenu.options.rta, dialogue()!.querySelector('[data-contenu-speed-tune]')!)[0];
+  verifier(contenuOuvert()?.getAttribute('aria-pressed') === 'true', 'liste RTA : l’outil s’ouvre sur « RTA »');
+  const lead = dialogue()!.querySelector<HTMLSelectElement>(`select[aria-label="${c.leadAria(fr.speedTuning.tonEquipe)}"]`);
+  verifier(lead?.value === '24|', 'liste RTA : le lead d’arène de l’équipe est compté');
+  await b.geste(() => boutons('Fermer', dialogue()!)[0]!.click());
   verifier(document.documentElement.scrollWidth <= window.innerWidth, 'écran sans débordement horizontal');
   return preuves;
 }

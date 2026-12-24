@@ -9,6 +9,15 @@ import type { Release } from './releases';
 
 export const RELEASES_EN: Release[] = [
   {
+    version: '2.8.3',
+    date: '2026-12-24',
+    title: 'Speed tuning opens from every Optimizer list',
+    changes: [
+      { kind: 'fix', scope: 'Optimizer', text: 'A team’s “Speed tune” button shows in every list: Arena, RTA, Dungeon, Rift Raid and Other, no longer Guild only.' },
+      { kind: 'fix', scope: 'Optimizer', text: 'Speed tuning opened from a team uses its list’s tick, and counts its Arena or Dungeon leader skill.' },
+    ],
+  },
+  {
     version: '2.8.2',
     date: '2026-12-23',
     title: 'The Optimizer sets turn order and tick, and finds more builds',
