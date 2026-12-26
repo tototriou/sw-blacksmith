@@ -9,6 +9,7 @@
 // Ils passent donc tous par `modificateursDuMonstre`, puis par
 // `contexteDegatsReels` pour le contexte de note.
 import {
+  computeTotalDamage,
   monsterBonusDegatsConditionnel,
   monsterBonusDegatsSelonCr,
   monsterBonusDegatsSelonDef,
@@ -29,6 +30,7 @@ import {
   monsterCritSiPlusRapide,
   monsterOffensivePassives,
   type ArtifactDamageProfile,
+  type AurasPropres,
   type BonusDegatsConditionnelProfile,
   type BonusDegatsStackableProfile,
   type BonusMonstreParEffetProfile,
@@ -43,6 +45,7 @@ import {
 } from './damage';
 import type { DetailMonstre } from './monsterSkills';
 import type { RealDamageContext } from './runeBuildOptim';
+import type { StatRow } from './stats';
 import type { ElementKey } from '../types';
 
 /**
@@ -150,6 +153,43 @@ export function contexteDegatsSansArtefacts(
     bonusDegatsSelonDef: monstre.bonusDegatsSelonDef,
     bonusSiAtqSeuil: monstre.bonusSiAtqSeuil,
   };
+}
+
+/**
+ * Les dégâts d'un jeu de stats dans ce contexte : la note « Dégâts réels » de
+ * l'Optimizer, pour qui n'a pas de candidat de recherche (le Damage
+ * Calculator). `dmgPctRelique` est l'apport Conquête de la relique
+ * (`apportExclusive(...).dmgPct`).
+ *
+ * ⚠️ `objectiveScore` (runeBuildOptim.ts) garde son propre appel à
+ * `computeTotalDamage` : il note des millions de candidats et reçoit une
+ * préparation du réglage que ce chemin n'a pas. Les deux doivent rendre le
+ * même nombre ; tests/calculateur-degats.test.ts les compare sur le corpus.
+ */
+export function degatsDuContexte(
+  contexte: RealDamageContext,
+  stats: StatRow[],
+  propres: AurasPropres,
+  dmgPctRelique = 0
+): number {
+  return computeTotalDamage(
+    contexte.profile,
+    contexte.passifs,
+    stats,
+    contexte.setup,
+    propres,
+    contexte.element,
+    contexte.artefacts,
+    contexte.critSiPlusRapide,
+    contexte.bonusDegatsSelonVit,
+    contexte.bonusDegatsStack,
+    contexte.monsterWide,
+    contexte.bonusDegatsConditionnel,
+    contexte.bonusDegatsSelonCr,
+    contexte.bonusDegatsSelonDef,
+    contexte.bonusSiAtqSeuil,
+    dmgPctRelique
+  );
 }
 
 /** Le contexte complet, artéfacts compris. */

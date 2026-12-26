@@ -123,7 +123,11 @@ de ces emplacements, coché explicitement, pas seulement « ça compile » :
       ce que chaque côté lui passe (sort, réglage, élément, artéfacts) : le
       mémo `realDamage` de l'écran, `buildRealDamageContext`
       (scripts/lib/realDamageCli.ts), et tout script qui assemblerait encore
-      le contexte à la main (`grep -rn RealDamageContext scripts/`).
+      le contexte à la main (`grep -rn RealDamageContext scripts/`). Le
+      contexte a deux lecteurs, qui passent chacun ses champs à
+      `computeTotalDamage` : `objectiveScore` (runeBuildOptim.ts) et
+      `degatsDuContexte` (contexteDegats.ts, pour le Damage Calculator) ; le
+      test `calculateurparite` compare leurs nombres sur le corpus.
 - [ ] **Worker de résolution** — un argument ajouté à
       `entreeResolutionDuBuild` doit aussi voyager : `EntreesResolutionSerialisables`
       et `entreesSerialisables` (src/workers/resolutionBody.ts) listent les

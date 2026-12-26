@@ -384,6 +384,8 @@ import testFiltresBestiaire from './filtres-bestiaire.test';
 import testDonneesAuxiliaires, { testDonneesFastPaceGeneration } from './donnees-auxiliaires.test';
 import testDegatsAutreForme from './degats-autre-forme.test';
 import testContexteDegats from './contexte-degats.test';
+import { testCalculateurCombattants, testCalculateurDefenseur, testCalculateurParite, testCalculateurBoucliers,
+  testCalculateurAffrontement } from './calculateur-degats.test';
 import testDegatsAttaquesAuxiliaires from './degats-attaques-auxiliaires.test';
 import testStockage from './stockage.test';
 import testMigrationStockage from './migration-stockage.test';
@@ -1017,6 +1019,11 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testDegatsSequencesAuxiliaire', testDegatsSequencesAuxiliaire],
   ['testDegatsAutreForme', testDegatsAutreForme],
   ['testContexteDegats', testContexteDegats],
+  ['testCalculateurCombattants', testCalculateurCombattants],
+  ['testCalculateurDefenseur', testCalculateurDefenseur],
+  ['testCalculateurParite', testCalculateurParite],
+  ['testCalculateurBoucliers', testCalculateurBoucliers],
+  ['testCalculateurAffrontement', testCalculateurAffrontement],
   ['testDegatsAttaquesAuxiliaires', testDegatsAttaquesAuxiliaires],
   ['testDegatsFormulesApi', testDegatsFormulesApi],
   ['testDegatsPorteesParLaProse', testDegatsPorteesParLaProse],
