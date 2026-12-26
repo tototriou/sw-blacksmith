@@ -6,6 +6,7 @@ import { flushSync } from 'react-dom';
 import App from '../../src/App';
 import { setPersistence, viderMiroir } from '../../src/hooks/usePersistence';
 import type { EquipesSwex, ExportSwex } from '../../src/lib/bureau';
+import type { MarqueursJeu } from '../../src/lib/marqueursJeu';
 import type { RtaState, SiegeState } from '../../src/types';
 import compte from '../fixtures/compte-miniature.json';
 
@@ -26,6 +27,7 @@ const offense = () => lire<SiegeState>('swblacksmith-siege-offense-v1');
 // Un pont où tout répond « rien », sauf les exports du dossier SW Exporter.
 let donner: ((e: ExportSwex) => void) | null = null;
 let donnerEquipes: ((e: EquipesSwex) => void) | null = null;
+let donnerMarqueurs: ((m: MarqueursJeu | null) => void) | null = null;
 const equipesLues: string[] = [];
 const lus: number[] = [];
 const prets: boolean[] = [];
@@ -35,6 +37,7 @@ function posePont() {
   const swex = section({
     surExport: (rappel: (e: ExportSwex) => void) => ((donner = rappel), () => {}),
     surEquipes: (rappel: (e: EquipesSwex) => void) => ((donnerEquipes = rappel), () => {}),
+    surMarqueurs: (rappel: (m: MarqueursJeu | null) => void) => ((donnerMarqueurs = rappel), () => {}),
     equipesLues: (cle: string) => equipesLues.push(cle),
     pret: (incomplete: boolean) => prets.push(incomplete), lu: (m: number) => lus.push(m), dimensionLue: () => {},
   });
@@ -141,6 +144,30 @@ export async function scenario(): Promise<[boolean, string][]> {
   for (const u of reparti.unit_list) for (const r of u.runes ?? []) if (r.rune_id === 1001) r.pri_eff = [8, 32];
   await recevoir(reparti, false, false);
   verifier(spd(defense(), 0, 0) === vitesse - 10, 'et l’export déjà lu l’actualise');
+
+  // Les marqueurs de runes, « Direct » coupé : l'onglet Optimisation les suit.
+  location.hash = '#/compte/runes/optimisation';
+  const bouton = (nom: string) => [...document.querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent ?? '').trim() === nom);
+  await attendre(() => !!bouton('Marqueurs'), 'le filtre « Marqueurs »');
+  flushSync(() => bouton('Marqueurs')!.click());
+  flushSync(() => bouton('Choisir les marqueurs')!.click());
+  await pause();
+  const montre = (texte: string) => (document.body.textContent ?? '').includes(texte);
+  verifier(montre('Target reap (1)') && montre('meule (1)') && montre('Marqueur 7 (1)'), 'marqueurs : ceux de l’export');
+  const avantMarqueurs = lire<unknown>('swblacksmith-account-v1');
+  flushSync(() => donnerMarqueurs!({ runes: { 1002: 3, 2001: 0 }, noms: { 3: 'À meuler' } }));
+  await pause();
+  verifier(montre('À meuler (2)') && !montre('Target reap (') && !montre('Marqueur 7 ('), 'marqueur changé, retiré et renommé en jeu : l’écran suit');
+  verifier(JSON.stringify(lire<unknown>('swblacksmith-account-v1')) === JSON.stringify(avantMarqueurs), 'et le compte de l’app ne bouge pas');
+  flushSync(() => donnerMarqueurs!(null));
+  await pause();
+  verifier(montre('Target reap (1)'), 'plus de session suivie : les marqueurs du compte');
+  // Un nouvel export : ses marqueurs remplacent les précédents, liste ou objet indexé.
+  const remarque = structuredClone(reparti);
+  remarque.rune_lock_list = { 1: { wizard_id: 1, rune_id: 1002, lock_type: 5 }, 3: { wizard_id: 1, rune_id: 2001, lock_type: 5 } };
+  remarque.markers = { 2: { type: 1, sub_type: 5, description: 'À vendre' } };
+  await recevoir(remarque);
+  verifier(montre('À vendre (2)') && !montre('Target reap (') && !montre('meule ('), 'un nouvel export : ses marqueurs et leurs noms');
   racine3.unmount();
   return preuves;
 }

@@ -87,6 +87,14 @@ contextBridge.exposeInMainWorld(
         };
       },
       equipesLues: (cle: string) => ipcRenderer.send('bureau:swex-equipes-lues', cle),
+      // Les marqueurs de runes changés depuis la connexion au jeu.
+      surMarqueurs: (rappel: (marqueurs: unknown) => void) => {
+        const ecouteur = (_e: unknown, marqueurs: unknown) => rappel(marqueurs);
+        ipcRenderer.on('bureau:swex-marqueurs', ecouteur);
+        return () => {
+          ipcRenderer.removeListener('bureau:swex-marqueurs', ecouteur);
+        };
+      },
       // Le direct : le fichier live du plugin, ligne à ligne, l'interrupteur,
       // et « Mettre à jour ».
       etatDirect: () => ipcRenderer.invoke('bureau:swex-direct-etat'),

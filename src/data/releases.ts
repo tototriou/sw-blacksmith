@@ -70,6 +70,15 @@ export function journal(langue: Langue): Release[] {
 // Si une ligne dépasse ~15 mots, c'est qu'elle raconte l'implémentation.
 export const RELEASES: Release[] = [
   {
+    version: null,
+    date: '2026-12-26',
+    title: 'Les marqueurs de runes suivent le jeu',
+    changes: [
+      { kind: 'fix', scope: 'Mon compte', text: 'Au bureau, les marqueurs de runes changés en jeu se mettent à jour pendant la partie, même « Direct » coupé.' },
+      { kind: 'fix', scope: 'Mon compte', text: 'Un marqueur renommé en jeu prend son nouveau nom sans reconnexion, une fois le plugin SW Blacksmith Live mis à jour.' },
+    ],
+  },
+  {
     version: '2.8.3',
     date: '2026-12-24',
     title: 'Le speed tuning s’ouvre depuis toutes les listes de l’Optimizer',

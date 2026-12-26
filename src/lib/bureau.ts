@@ -7,6 +7,7 @@
 
 import type { Dictionnaire } from '../i18n/fr';
 import type { ErreurSession } from './session';
+import type { MarqueursJeu } from './marqueursJeu';
 import type { RelevesSiege } from './siegeStatistiques';
 import { discordMobile, estMobile, natifMiseAJour } from './mobile';
 import { creerMiseAJourMobile, RELEASE_RECENTE, type MiseAJourMobile } from './miseAJourMobile';
@@ -42,6 +43,7 @@ interface PontBureau {
     dimensionLue: (cle: number) => void;
     surEquipes: (rappel: (equipes: EquipesSwex) => void) => () => void;
     equipesLues: (cle: string) => void;
+    surMarqueurs: (rappel: (marqueurs: MarqueursJeu | null) => void) => () => void;
     etatDirect: () => Promise<EtatDirectSwex | null>;
     activerDirect: (oui: boolean) => Promise<EtatDirectSwex | null>;
     surEtatDirect: (rappel: (etat: EtatDirectSwex) => void) => () => void;

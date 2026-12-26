@@ -78,7 +78,8 @@ connexion (`plugin-swex/source/archive.ts`), garde le contenu des combats de gui
 (`plugin-swex/source/dimension.ts`). L'app de bureau lit son fichier live (`bureau/swexLive.ts`) :
 « Mon compte » en direct (`src/lib/compteDirect.ts`, `src/hooks/useCompteDirect.ts`) et « Mettre à
 jour mon compte » (page SW Exporter) ; les équipes du jeu qui changent pendant la partie
-(`bureau/swexEquipes.ts`) actualisent la prépa RTA, le siège et l'arène. Elle lit aussi ses fichiers de guilde (`bureau/swexGuilde.ts`) :
+(`bureau/swexEquipes.ts`) actualisent la prépa RTA, le siège et l'arène, et les marqueurs de runes
+(`bureau/swexMarqueurs.ts`, `src/lib/marqueursJeu.ts`) « Mon compte ». Elle lit aussi ses fichiers de guilde (`bureau/swexGuilde.ts`) :
 les sièges, relevés par `src/lib/siegeStatistiques.ts` ; l'archive du compte
 (`bureau/swexHistorique.ts`) : l'historique des runes de Comparaison › Historique (hook
 `useHistoriqueSwex`, `src/lib/historiqueRunes.ts`) ; et sa saison dimensionnelle
@@ -398,6 +399,7 @@ exemptés.
 | `useObjectifsCompte` | réglage global : les objectifs du compte (Mon compte › Objectifs › Réglage), lus par les vues de la section |
 | `useFormeResultats` | réglage : les résultats de l'Optimizer en cartes ou en tableau (bureau) |
 | `useEtatSwex` | l'état du dossier SW Exporter au bureau, lu par les Réglages et par `SidebarCompte` |
+| `useMarqueursJeu` | les marqueurs de runes changés en jeu, posés sur l'inventaire de « Mon compte » quand « Direct » est coupé |
 | `useCompteDirect` | le compte en direct du plugin SWEX au bureau, pour « Mon compte » seulement ; l'interrupteur « Direct » et « Mettre à jour mon compte » par `DirectSwexContext` |
 
 ## Calcul — `src/lib/`

@@ -30,7 +30,9 @@
 // compte du fichier live part à la page sous la forme d'un export
 // (`bureau:swex-equipes`, bureau/swexEquipes.ts), interrupteur « Direct » coupé
 // ou non. Elle actualise ses pages (prépa RTA, siège, arène), « Mon compte »
-// excepté, et le confirme (`bureau:swex-equipes-lues`).
+// excepté, et le confirme (`bureau:swex-equipes-lues`). Les MARQUEURS de runes
+// changés depuis la connexion partent de même (`bureau:swex-marqueurs`,
+// bureau/swexMarqueurs.ts) : « Mon compte » les montre, « Direct » coupé ou non.
 //
 // Le DIRECT : le plugin SWEX « SW Blacksmith Live » écrit le compte pendant
 // la partie (`SWBlacksmith/<nom>-<id>/compte.live.jsonl`). « Direct » activé
@@ -73,6 +75,7 @@ import {
 } from './swexPur';
 import { cheminLive, enteteDuLive, heureExport, lireLive, LectureLive, lirePluginDe, pluginsInstalles } from './swexLive';
 import { cleEquipes, exportDuLive, suivreEquipes, SuiviEquipes } from './swexEquipes';
+import { suivreMarqueurs, type SuiviMarqueurs } from './swexMarqueurs';
 import { CacheGuilde, lireSieges } from './swexGuilde';
 import { lireEtatCompte, listerEtatsCompte } from './swexHistorique';
 import { lireDimension } from './swexDimension';
@@ -150,6 +153,8 @@ export function brancherSwex(fenetre: BrowserWindow, racine: string, preuve?: Pr
   let fileDirect: Promise<unknown> = Promise.resolve();
   // Les équipes du jeu : ce que le fichier live a déjà donné (bureau/swexEquipes.ts).
   let suiviEquipes: SuiviEquipes | null = null;
+  // Les marqueurs changés depuis la connexion (bureau/swexMarqueurs.ts).
+  let suiviMarqueurs: SuiviMarqueurs | null = null;
   // Les sièges : l'archive de guilde déjà lue (bureau/swexGuilde.ts), et la
   // file de leurs lectures (une à la fois : le cache passe de l'une à l'autre).
   let cacheGuilde: CacheGuilde | null = null;
@@ -299,11 +304,25 @@ export function brancherSwex(fenetre: BrowserWindow, racine: string, preuve?: Pr
         lecture = null;
         envoyer('bureau:swex-direct-lignes', { debut: true, lignes: [] });
       }
+      await donnerMarqueurs(chemin, relire);
       envoyer('bureau:swex-direct-etat', etat);
       return etat;
     });
     fileDirect = suite.catch(() => null);
     return suite.catch(() => null);
+  }
+
+  // Donne à la page les marqueurs de runes changés depuis la connexion,
+  // interrupteur « Direct » coupé ou non. `null` : plus de fichier live à jour.
+  async function donnerMarqueurs(chemin: string | null, relire: boolean) {
+    const avant = suiviMarqueurs;
+    try {
+      suiviMarqueurs = chemin ? await suivreMarqueurs(chemin, avant) : null;
+    } catch {
+      suiviMarqueurs = null; // réécrit à l'instant : le prochain changement relira tout
+      return;
+    }
+    if (relire || suiviMarqueurs?.changes !== avant?.changes) envoyer('bureau:swex-marqueurs', suiviMarqueurs?.changes ?? null);
   }
 
   // Donne à la page les équipes du jeu, si elles ont changé depuis les

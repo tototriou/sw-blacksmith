@@ -100,6 +100,7 @@ export default function testBureauSwex() {
   ok(/complet = false;\s*ecrire\(\);[^}]*donnerEquipes\(\);/.test(principal), 'bureau/swex.ts : l’export appliqué, les équipes changées depuis le suivent');
   const pont = readFileSync('bureau/preload.ts', 'utf8');
   ok(pont.includes("'bureau:swex-equipes'") && pont.includes("'bureau:swex-equipes-lues'"), 'bureau/preload.ts : les deux canaux des équipes');
+  ok(pont.includes("'bureau:swex-marqueurs'") && principal.includes("envoyer('bureau:swex-marqueurs'"), 'bureau : le canal des marqueurs, des deux côtés');
 }
 
 // L'arène dimensionnelle : la saison tenue par le plugin SWEX, lue dans son

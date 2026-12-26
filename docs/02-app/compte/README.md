@@ -77,7 +77,8 @@ ou rune posée y arrive en quelques instants, sans notification.
 - Activé, App.tsx donne à `AccountPage` le compte en direct
   (`useCompteDirect`) à la place du compte de l'app ; **les autres pages
   gardent le compte de l'app**, que seul « Mettre à jour mon compte » (page
-  SW Exporter) change.
+  SW Exporter) change. Coupé, les **marqueurs de runes** suivent quand même le
+  jeu (`useMarqueursJeu`).
 
 Détail : [bureau/feat-swex-direct.md](../bureau/feat-swex-direct.md) § « Dans
 l'application de bureau ».

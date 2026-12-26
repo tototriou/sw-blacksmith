@@ -9,6 +9,15 @@ import type { Release } from './releases';
 
 export const RELEASES_EN: Release[] = [
   {
+    version: null,
+    date: '2026-12-26',
+    title: 'Rune markers follow the game',
+    changes: [
+      { kind: 'fix', scope: 'My account', text: 'On desktop, rune markers changed in game update while you play, even with “Live” off.' },
+      { kind: 'fix', scope: 'My account', text: 'A marker renamed in game takes its new name without logging in again, once the SW Blacksmith Live plugin is updated.' },
+    ],
+  },
+  {
     version: '2.8.3',
     date: '2026-12-24',
     title: 'Speed tuning opens from every Optimizer list',

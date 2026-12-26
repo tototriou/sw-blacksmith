@@ -130,6 +130,7 @@ import MiseAJourBureau from './components/MiseAJourBureau';
 import MiseAJourPlugin from './components/MiseAJourPlugin';
 import SuiviSwex from './components/SuiviSwex';
 import { DirectSwexContext, useCompteDirect } from './hooks/useCompteDirect';
+import { useMarqueursJeu } from './hooks/useMarqueursJeu';
 import ChangementCompteDialog from './components/ChangementCompteDialog';
 import { GardeChangementCompte } from './hooks/useEtatSwex';
 import { estApplication, estBureau, messageEchecChargement, messageEchecSession, selonSupport, sessionBureau, swex, type EchecSession } from './lib/bureau';
@@ -842,6 +843,9 @@ function Application() {
   // compte de l'app ne change qu'à « Mettre à jour » (page SW Exporter), qui
   // l'applique comme un nouvel export du dossier SWEX.
   const { direct, enDirect } = useCompteDirect(monsterByCom2us, rafraichirCompte);
+
+  // « Direct » coupé, « Mon compte » suit quand même les marqueurs posés en jeu.
+  const marques = useMarqueursJeu(runes, runeMarkerLabels);
 
   // « Mes équipes » : ses sources, l'inventaire de comparaison et les listes
   // de l'Optimizer pour l'aller-retour (docs/02-app/compte/feat-equipes.md).
@@ -2369,11 +2373,11 @@ function Application() {
         // qui n'ont pas de courbes, laissait sinon un écran blanc.
         vue={vueValide(n.accountSub, n.accountView)}
         box={enDirect?.box ?? box}
-        runes={enDirect?.runes ?? runes}
+        runes={enDirect?.runes ?? marques.runes}
         artifacts={enDirect?.artifacts ?? artifacts}
         crafts={enDirect?.crafts ?? crafts}
         usedRuneIds={enDirect?.usedRuneIds ?? usedRuneIds}
-        runeMarkerLabels={enDirect?.runeMarkerLabels ?? runeMarkerLabels}
+        runeMarkerLabels={enDirect?.runeMarkerLabels ?? marques.libelles}
         loadState={data.loadState}
         hydrating={accountHydrating}
         // ⚠️ Le bestiaire COMPLET, pas seulement la box : la fiche d'un

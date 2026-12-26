@@ -38,6 +38,7 @@ Code dans **`bureau/`** (hors de `src/` : il tourne dans Node) :
   `swexLive.ts` (le fichier live du plugin SWEX, lu au fil de l'eau : « Mon compte » en direct,
   « Mettre à jour mon compte », la version du plugin installé) ;
   `swexEquipes.ts` (les équipes du jeu changées pendant la partie, tenues par le plugin) ;
+  `swexMarqueurs.ts` (les marqueurs de runes changés depuis la connexion) ;
   `swexDimension.ts` (la saison de l'arène dimensionnelle tenue par le plugin SWEX) ;
   `swexGuilde.ts` (les fichiers de guilde du plugin : les sièges) ;
   `swexHistorique.ts` (l'archive du compte du plugin : l'historique des runes) ;
@@ -64,6 +65,7 @@ mise à jour, cœurs physiques), `src/components/MiseAJourBureau.tsx` (la mise �
 Général des Paramètres : version, mise à jour à portée, dossier SW Exporter), `src/components/SuiviSwex.tsx` (applique l'export : tout après le
 choix d'un invocateur, « Mon compte » ensuite), `src/hooks/useCompteDirect.ts` +
 `src/lib/compteDirect.ts` (« Mon compte » en direct, objet par objet, et « Mettre à jour mon compte »),
+`src/hooks/useMarqueursJeu.ts` + `src/lib/marqueursJeu.ts` (les marqueurs changés en jeu, « Direct » coupé),
 `src/components/account/InterrupteurDirect.tsx` (l'interrupteur « Direct » des vues de « Mon compte »),
 `src/hooks/useEtatSwex.ts` (l'état du dossier, lu
 par les Réglages et par `SidebarCompte`, dont la carte devient le menu des invocateurs ; ses choix
