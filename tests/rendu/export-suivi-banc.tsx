@@ -168,6 +168,30 @@ export async function scenario(): Promise<[boolean, string][]> {
   remarque.markers = { 2: { type: 1, sub_type: 5, description: 'À vendre' } };
   await recevoir(remarque);
   verifier(montre('À vendre (2)') && !montre('Target reap (') && !montre('meule ('), 'un nouvel export : ses marqueurs et leurs noms');
+  // Le fichier JSON importé à la main, deux fois de suite : marqueurs et noms relus à chaque fois.
+  const importer = async (marqueurs: [number, number][], noms: [number, string][]) => {
+    const fichier = structuredClone(reparti);
+    fichier.rune_lock_list = marqueurs.map(([rune_id, lock_type]) => ({ wizard_id: 1, rune_id, lock_type }));
+    fichier.markers = noms.map(([sub_type, description]) => ({ type: 1, sub_type, description }));
+    location.hash = '#/parametres/donnees';
+    await attendre(() => !!document.querySelector('input[type=file][accept*=json]') && !bouton('Marqueurs'), 'le champ d’import');
+    const choix = new DataTransfer();
+    choix.items.add(new File([JSON.stringify(fichier)], 'compte.json', { type: 'application/json' }));
+    const champ = document.querySelector<HTMLInputElement>('input[type=file][accept*=json]')!;
+    champ.files = choix.files;
+    champ.dispatchEvent(new Event('change', { bubbles: true }));
+    await attendre(() => !!bouton('Remplacer'), 'la confirmation de l’import');
+    flushSync(() => bouton('Remplacer')!.click());
+    await pause();
+    location.hash = '#/compte/runes/optimisation';
+    await attendre(() => !!bouton('Choisir les marqueurs'), 'le retour à l’optimisation');
+    flushSync(() => bouton('Choisir les marqueurs')!.click());
+    await pause();
+  };
+  await importer([[1002, 2]], [[2, 'Premier']]);
+  verifier(montre('Premier (1)') && !montre('À vendre ('), 'import manuel : les marqueurs du fichier');
+  await importer([[1002, 2], [2001, 4]], [[2, 'Renommé'], [4, 'Autre']]);
+  verifier(montre('Renommé (1)') && montre('Autre (1)') && !montre('Premier ('), 'le même compte réimporté : marqueurs et noms relus');
   racine3.unmount();
   return preuves;
 }

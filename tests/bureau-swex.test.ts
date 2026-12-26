@@ -98,6 +98,7 @@ export default function testBureauSwex() {
   ok(/pagePrete = true;[^]*?void donner\(pageIncomplete === true\)\.then\(\(\) => donnerEquipes\(pageIncomplete === true\)\);/.test(principal), 'bureau/swex.ts : à la page prête, l’export déjà lu est redonné si elle est incomplète, puis les équipes');
   ok(principal.includes('if (!pagePrete || complet) return;'), 'bureau/swex.ts : jamais d’équipes avant l’import complet qui suit un choix');
   ok(/complet = false;\s*ecrire\(\);[^}]*donnerEquipes\(\);/.test(principal), 'bureau/swex.ts : l’export appliqué, les équipes changées depuis le suivent');
+  ok(/'bureau:swex-aucun-invocateur'[^]*?complet = false;[^]*?void suivreDirect\(true\);[^]*?return repondre\(\);/.test(principal.slice(0, principal.indexOf("'bureau:swex-oublier'"))), 'bureau/swex.ts : un import manuel retire de l’écran le direct et les marqueurs de l’invocateur lâché');
   const pont = readFileSync('bureau/preload.ts', 'utf8');
   ok(pont.includes("'bureau:swex-equipes'") && pont.includes("'bureau:swex-equipes-lues'"), 'bureau/preload.ts : les deux canaux des équipes');
   ok(pont.includes("'bureau:swex-marqueurs'") && principal.includes("envoyer('bureau:swex-marqueurs'"), 'bureau : le canal des marqueurs, des deux côtés');

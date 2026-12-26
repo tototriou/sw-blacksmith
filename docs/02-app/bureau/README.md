@@ -325,6 +325,8 @@ Le compte tenu à jour **pendant la partie** par le plugin SWEX du dépôt :
   ne sont plus appliqués. Sinon, son prochain export remplaçait « Mon
   compte » sous la prépa RTA et le siège du fichier : deux comptes mêlés,
   selon la page. Le rechoisir est un changement de compte : import complet.
+  Le compte en direct et les marqueurs changés en jeu quittent aussi l'écran :
+  ils couvriraient ceux du fichier.
 - ⚠️ **Une page vide importe tout** : ni compte, ni équipes (prépa RTA,
   siège, arènes) — le lancement avec la conservation refusée. L'export de
   l'invocateur suivi s'y importe en entier, comme après un choix : elle n'a

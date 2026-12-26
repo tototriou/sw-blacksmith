@@ -559,6 +559,9 @@ export function brancherSwex(fenetre: BrowserWindow, racine: string, preuve?: Pr
     reglage = { ...reglage, fichier: null, dernierLu: null, dimensionLue: null, equipesLues: null };
     complet = false;
     ecrire();
+    // ⚠️ Le fichier importé fait foi : le compte en direct et les marqueurs de
+    // l'invocateur lâché quittent l'écran, sinon ils le couvriraient.
+    void suivreDirect(true);
     historiqueChange();
     return repondre();
   });
