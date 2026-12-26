@@ -66,34 +66,16 @@ import {
   DEFAULT_DAMAGE_SETUP,
   aurasPropresDesRunes,
   damageRelevantStats,
-  monsterBonusDegatsConditionnel,
-  monsterBonusDegatsSelonCr,
-  monsterBonusDegatsSelonDef,
-  monsterBonusDegatsSelonVit,
-  monsterBonusSiAtqSeuil,
   monsterSeuilsPassifEivor,
-  monsterBonusDegatsStackable,
-  monsterBonusEcartDef,
-  monsterBonusFixeCiblePvMax,
-  monsterBonusFixeMaxHpPropre,
-  monsterBonusParEffetCible,
-  monsterBonusParEffetPropre,
-  monsterBonusSacrifice,
-  monsterBonusStatFixe,
-  monsterCritRateSelonVit,
-  monsterCritInterdit,
-  monsterCritSiPlusRapide,
-  monsterConditionsCombat,
-  monsterCombatStatProfiles,
   monsterDamageSkills,
   monsterModificateursVit,
-  monsterOffensivePassives,
   resolveDamageSkill,
   resumeCibleDegatsRetenue,
   champsDuCombat,
   type DamageSetup,
   artifactDamageProfile,
 } from '../../lib/damage';
+import { contexteDegatsSansArtefacts, modificateursDuMonstre } from '../../lib/contexteDegats';
 import {
   ExclusionCandidate,
   ExclusionSelector,
@@ -638,7 +620,12 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
     ].filter(Boolean);
     return os.etatMonstre(bouts.length > 0 ? bouts.join(' · ') : os.etatVide, echoAurasExternes(damageSetup.setsAuraExternes, textes));
   }, [damageSetup, textes, os]);
-  const critInterdit = useMemo(() => monsterCritInterdit(skillDetail), [skillDetail]);
+  // Les passifs et modificateurs que le monstre porte, lus UNE fois dans sa
+  // fiche par le producteur que la ligne de commande et le Damage Calculator
+  // appellent aussi (contexteDegats.ts). Les noms ci-dessous en sont de simples
+  // lectures : leur identité ne change qu'avec la fiche.
+  const modificateurs = useMemo(() => modificateursDuMonstre(skillDetail), [skillDetail]);
+  const critInterdit = modificateurs.critInterdit;
   /**
    * Ce que l'objectif « Dégâts réels » suppose, en une ligne — le résumé qui
    * remplace la carte dans le flux, et la rouvre au clic.
@@ -681,121 +668,66 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
   // Passifs offensifs de CE monstre (Feng Yan, Sia, Roid… — voir
   // docs/02-app/degats-reels/) — indépendants du sort choisi, calculés dès
   // qu'une fiche est chargée, comme `damageSkills`.
-  const offensivePassives = useMemo(() => monsterOffensivePassives(skillDetail), [skillDetail]);
+  const offensivePassives = modificateurs.passifs;
   // Modificateurs monstre-wide liés à la VIT (Ciri Eau/Rigna/Magic Order
   // Swordsinger, Sonia/Battle Angel) — ne dépendent que de la fiche, pas des
   // artéfacts (contrairement à `artefactsDegats`, calculé plus bas après
   // `searchArtifacts`) : ils font travailler la VIT au pré-filtrage même
   // pour un sort dont la formule ne la lit pas (voir `damageRelevantStats`).
-  const critSiPlusRapide = useMemo(() => monsterCritSiPlusRapide(skillDetail), [skillDetail]);
-  const bonusDegatsSelonVit = useMemo(() => monsterBonusDegatsSelonVit(skillDetail), [skillDetail]);
+  const critSiPlusRapide = modificateurs.critSiPlusRapide;
+  const bonusDegatsSelonVit = modificateurs.bonusDegatsSelonVit;
   // Momo/Mage — le pourcentage EFFECTIF vit dans `damageSetup.stackPersonnalise`
   // (saisi par l'utilisateur), pas ici : ceci ne porte que la DÉTECTION du
   // passif (nom/plafond), comme les deux modificateurs ci-dessus.
-  const bonusDegatsStack = useMemo(() => monsterBonusDegatsStackable(skillDetail), [skillDetail]);
+  const bonusDegatsStack = modificateurs.bonusDegatsStack;
   // Ciri (Feu)/MOS (Feu)/Reyka — Taux Crit selon la VIT, avec surplus
   // reversé en Dgts Crit. Lizardman/Glinodon — points flats de Taux
   // Crit/Dgts Crit, inconditionnels. Les deux touchent directement le
   // Taux/Dgts Crit à chaque instance, groupés en un seul objet pour
   // `computeTotalDamage`/`computeSkillDamageDetail` (voir `monsterWide`).
-  const critRateSelonVit = useMemo(() => monsterCritRateSelonVit(skillDetail), [skillDetail]);
-  const bonusStatFixe = useMemo(() => monsterBonusStatFixe(skillDetail), [skillDetail]);
+  const critRateSelonVit = modificateurs.critRateSelonVit;
   // Spear of Tenacity/Martial Arts Specialist/Sickle Blade/Sand Blade/
   // Calculated Sacrifice — modificateurs ADDITIFS au multiplicateur du sort
   // choisi, toujours actifs (aucun bouton), déduits du passif comme les deux
   // ci-dessus. Backup Code/Blessing of Curse — MULTIPLICATIFS selon un
   // compte d'effets (cible/soi) saisi par l'utilisateur, même famille que
   // `bonusParEffetCible` propre à un sort mais MONSTRE-WIDE ici.
-  const bonusFixeCiblePvMax = useMemo(() => monsterBonusFixeCiblePvMax(skillDetail), [skillDetail]);
-  const bonusEcartDef = useMemo(() => monsterBonusEcartDef(skillDetail), [skillDetail]);
-  const bonusFixeMaxHpPropre = useMemo(() => monsterBonusFixeMaxHpPropre(skillDetail), [skillDetail]);
-  const bonusSacrifice = useMemo(() => monsterBonusSacrifice(skillDetail), [skillDetail]);
-  const bonusParEffetCibleMonstre = useMemo(() => monsterBonusParEffetCible(skillDetail), [skillDetail]);
-  const bonusParEffetPropre = useMemo(() => monsterBonusParEffetPropre(skillDetail), [skillDetail]);
-  const conditionsCombatMonstre = useMemo(() => monsterConditionsCombat(skillDetail), [skillDetail]);
-  const combatStats = useMemo(() => monsterCombatStatProfiles(skillDetail), [skillDetail]);
-  const monsterWide = useMemo(
-    () => ({
-      critRateSelonVit: critRateSelonVit ?? undefined,
-      bonusStatFixe: bonusStatFixe ?? undefined,
-      bonusFixeCiblePvMax: bonusFixeCiblePvMax ?? undefined,
-      bonusEcartDef: bonusEcartDef ?? undefined,
-      bonusFixeMaxHpPropre: bonusFixeMaxHpPropre ?? undefined,
-      bonusSacrifice: bonusSacrifice ?? undefined,
-      bonusParEffetCible: bonusParEffetCibleMonstre ?? undefined,
-      bonusParEffetPropre: bonusParEffetPropre ?? undefined,
-      conditionsCombat: conditionsCombatMonstre,
-      combatStats,
-      critInterdit,
-    }),
-    [
-      critRateSelonVit,
-      bonusStatFixe,
-      bonusFixeCiblePvMax,
-      bonusEcartDef,
-      bonusFixeMaxHpPropre,
-      bonusSacrifice,
-      bonusParEffetCibleMonstre,
-      bonusParEffetPropre,
-      conditionsCombatMonstre,
-      combatStats,
-      critInterdit,
-    ]
-  );
+  const bonusEcartDef = modificateurs.bonusEcartDef;
+  const bonusFixeMaxHpPropre = modificateurs.bonusFixeMaxHpPropre;
+  const bonusSacrifice = modificateurs.bonusSacrifice;
+  const bonusParEffetCibleMonstre = modificateurs.bonusParEffetCible;
+  const bonusParEffetPropre = modificateurs.bonusParEffetPropre;
+  const conditionsCombatMonstre = modificateurs.conditionsCombat;
+  const combatStats = modificateurs.combatStats;
+  const monsterWide = modificateurs.monsterWide;
   // Bonus conditionnel à bouton (Jin Kazama, Cyborg, Brownie Magician,
   // Astar, Jean, Kyle, Satoru Gojo, Werner, Zenitsu, Qilin Slasher, Panda
   // Warrior, Mi Ying…) — condition que l'app ne peut pas déduire (PV
   // propres, état d'un allié, tour précédent…), toggle dans `damageSetup.
   // passifsOffensifs` comme un passif `bonus`/`conditionnel` classique.
-  const bonusDegatsConditionnel = useMemo(() => monsterBonusDegatsConditionnel(skillDetail), [skillDetail]);
+  const bonusDegatsConditionnel = modificateurs.bonusDegatsConditionnel;
   // Zenitsu Agatsuma (Ténèbres)/Qilin Slasher (Ténèbres) — même famille que
   // `bonusDegatsSelonVit`, mais selon le Taux Crit BRUT (voir
   // `monsterBonusDegatsSelonCr`).
-  const bonusDegatsSelonCr = useMemo(() => monsterBonusDegatsSelonCr(skillDetail), [skillDetail]);
+  const bonusDegatsSelonCr = modificateurs.bonusDegatsSelonCr;
   // Gideon (« Aegis Shell ») — même famille ENCORE, mais selon TA PROPRE DEF
   // (voir `monsterBonusDegatsSelonDef`).
-  const bonusDegatsSelonDef = useMemo(() => monsterBonusDegatsSelonDef(skillDetail), [skillDetail]);
+  const bonusDegatsSelonDef = modificateurs.bonusDegatsSelonDef;
   // Brita (« Might of the Mercenary ») — même famille que `critSiPlusRapide`
   // (entièrement déduit, aucun bouton), mais un SEUIL d'ATQ plutôt qu'un
   // écart de VIT (voir `monsterBonusSiAtqSeuil`).
-  const bonusSiAtqSeuil = useMemo(() => monsterBonusSiAtqSeuil(skillDetail), [skillDetail]);
+  const bonusSiAtqSeuil = modificateurs.bonusSiAtqSeuil;
   const seuilsPassifEivor = useMemo(() => monsterSeuilsPassifEivor(skillDetail), [skillDetail]);
   // Contexte commun aux TROIS évaluations de dégâts d'artéfacts de l'écran.
-  // Il est volontairement typé depuis `RealDamageContext` : si le moteur gagne
-  // un modificateur monstre-wide, ces chemins ne peuvent plus l'oublier sans
-  // faire échouer `tsc`.
+  // Il vient du producteur de `contexteDegats.ts`, typé depuis
+  // `RealDamageContext` : si le moteur gagne un modificateur monstre-wide, ni
+  // ces chemins ni la ligne de commande ne peuvent l'oublier.
   const contexteDegatsArtefacts = useMemo<Omit<RealDamageContext, 'artefacts'> | null>(
     () =>
       resolvedSkill
-        ? {
-            profile: resolvedSkill,
-            setup: damageSetup,
-            element: speciesMonster?.element ?? null,
-            passifs: offensivePassives,
-            critSiPlusRapide,
-            bonusDegatsSelonVit,
-            bonusDegatsStack,
-            monsterWide,
-            bonusDegatsConditionnel,
-            bonusDegatsSelonCr,
-            bonusDegatsSelonDef,
-            bonusSiAtqSeuil,
-          }
+        ? contexteDegatsSansArtefacts(modificateurs, resolvedSkill, damageSetup, speciesMonster?.element ?? null)
         : null,
-    [
-      resolvedSkill,
-      damageSetup,
-      speciesMonster?.element,
-      offensivePassives,
-      critSiPlusRapide,
-      bonusDegatsSelonVit,
-      bonusDegatsStack,
-      monsterWide,
-      bonusDegatsConditionnel,
-      bonusDegatsSelonCr,
-      bonusDegatsSelonDef,
-      bonusSiAtqSeuil,
-    ]
+    [resolvedSkill, damageSetup, speciesMonster?.element, modificateurs]
   );
   // Affichage seul (icône/nom/description) des deux modificateurs VIT
   // ci-dessus, pour « Passifs offensifs » — voir `DamageSetupCard.tsx`.

@@ -383,6 +383,7 @@ import testIndexCompetences from './index-competences.test';
 import testFiltresBestiaire from './filtres-bestiaire.test';
 import testDonneesAuxiliaires, { testDonneesFastPaceGeneration } from './donnees-auxiliaires.test';
 import testDegatsAutreForme from './degats-autre-forme.test';
+import testContexteDegats from './contexte-degats.test';
 import testDegatsAttaquesAuxiliaires from './degats-attaques-auxiliaires.test';
 import testStockage from './stockage.test';
 import testMigrationStockage from './migration-stockage.test';
@@ -1015,6 +1016,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testDegatsSequencesApi', testDegatsSequencesApi],
   ['testDegatsSequencesAuxiliaire', testDegatsSequencesAuxiliaire],
   ['testDegatsAutreForme', testDegatsAutreForme],
+  ['testContexteDegats', testContexteDegats],
   ['testDegatsAttaquesAuxiliaires', testDegatsAttaquesAuxiliaires],
   ['testDegatsFormulesApi', testDegatsFormulesApi],
   ['testDegatsPorteesParLaProse', testDegatsPorteesParLaProse],

@@ -6,31 +6,13 @@
 // exactement la règle des « plusieurs constructeurs » (CLAUDE.md), et une
 // copie qui oublierait un champ diverge en silence — `tsc` ne voit qu'un
 // objet valide.
-import {
-  DEFAULT_DAMAGE_SETUP,
-  artifactDamageProfile,
-  monsterBonusDegatsConditionnel,
-  monsterBonusDegatsSelonCr,
-  monsterBonusDegatsSelonDef,
-  monsterBonusDegatsSelonVit,
-  monsterBonusDegatsStackable,
-  monsterBonusEcartDef,
-  monsterBonusFixeCiblePvMax,
-  monsterBonusFixeMaxHpPropre,
-  monsterBonusParEffetCible,
-  monsterBonusParEffetPropre,
-  monsterBonusSacrifice,
-  monsterBonusSiAtqSeuil,
-  monsterCritRateSelonVit,
-  monsterCritInterdit,
-  monsterCritSiPlusRapide,
-  monsterConditionsCombat,
-  monsterCombatStatProfiles,
-  monsterBonusStatFixe,
-  monsterDamageSkills,
-  monsterOffensivePassives,
-  resolveDamageSkill,
-} from '../../src/lib/damage';
+//
+// Ce que le monstre porte et l'assemblage du contexte viennent de
+// `contexteDegats.ts`, que l'écran appelle aussi : ce fichier n'ajoute que la
+// lecture d'une recette et des données du disque.
+import { DEFAULT_DAMAGE_SETUP, artifactDamageProfile, monsterDamageSkills, resolveDamageSkill } from '../../src/lib/damage';
+import { contexteDegatsReels, modificateursDuMonstre } from '../../src/lib/contexteDegats';
+import { normaliserCompetencesInvocateur } from '../../src/lib/competencesInvocateur';
 import { RealDamageContext } from '../../src/lib/runeBuildOptim';
 import { OptimizerRecipe } from '../../src/lib/optimizerRecipe';
 import { ArtifactDetail } from '../../src/types';
@@ -56,32 +38,11 @@ export function buildRealDamageContext(
   const detail = loadMonsterSkills(com2usId);
   const profile = resolveDamageSkill(monsterDamageSkills(detail), recipe.damageSetup?.skillCom2usId ?? null);
   if (!profile) return null;
-  return {
+  return contexteDegatsReels(
+    modificateursDuMonstre(detail),
     profile,
-    passifs: monsterOffensivePassives(detail),
-    setup: normaliserCompetencesInvocateur(recipe.damageSetup ?? DEFAULT_DAMAGE_SETUP),
-    element: loadMonstersList().find((m) => m.com2usId === com2usId)?.element ?? null,
-    artefacts: artifactDamageProfile(artifacts),
-    critSiPlusRapide: monsterCritSiPlusRapide(detail),
-    bonusDegatsSelonVit: monsterBonusDegatsSelonVit(detail),
-    bonusDegatsStack: monsterBonusDegatsStackable(detail),
-    monsterWide: {
-      critRateSelonVit: monsterCritRateSelonVit(detail) ?? undefined,
-      bonusStatFixe: monsterBonusStatFixe(detail) ?? undefined,
-      bonusFixeCiblePvMax: monsterBonusFixeCiblePvMax(detail) ?? undefined,
-      bonusEcartDef: monsterBonusEcartDef(detail) ?? undefined,
-      bonusFixeMaxHpPropre: monsterBonusFixeMaxHpPropre(detail) ?? undefined,
-      bonusSacrifice: monsterBonusSacrifice(detail) ?? undefined,
-      bonusParEffetCible: monsterBonusParEffetCible(detail) ?? undefined,
-      bonusParEffetPropre: monsterBonusParEffetPropre(detail) ?? undefined,
-      conditionsCombat: monsterConditionsCombat(detail),
-      combatStats: monsterCombatStatProfiles(detail),
-      critInterdit: monsterCritInterdit(detail),
-    },
-    bonusDegatsConditionnel: monsterBonusDegatsConditionnel(detail),
-    bonusDegatsSelonCr: monsterBonusDegatsSelonCr(detail),
-    bonusDegatsSelonDef: monsterBonusDegatsSelonDef(detail),
-    bonusSiAtqSeuil: monsterBonusSiAtqSeuil(detail),
-  };
+    normaliserCompetencesInvocateur(recipe.damageSetup ?? DEFAULT_DAMAGE_SETUP),
+    loadMonstersList().find((m) => m.com2usId === com2usId)?.element ?? null,
+    artifactDamageProfile(artifacts)
+  );
 }
-import { normaliserCompetencesInvocateur } from '../../src/lib/competencesInvocateur';
