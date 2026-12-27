@@ -65,6 +65,8 @@ import {
   valeurSaisie,
   type EtatCalculateur,
 } from '../src/lib/calculateurFiche';
+import { CLE_CALCULATEUR_DEGATS } from '../src/hooks/useCalculateurDegats';
+import { composerSession, ecrireSession, lireSession, type CLES_SESSION } from '../src/lib/session';
 import { ARTIFACT_SUB_MAX } from '../src/lib/artifacts';
 import { RELIC_UNIQUE } from '../src/lib/effects';
 import { reductionsDuMonstre } from '../src/lib/reductionsSubies';
@@ -391,6 +393,19 @@ export function testCalculateurEtatRelu() {
   egal(saisie.saisie.setsShield, 3, 'un nombre de sets à virgule est arrondi');
   egal(saisie.saisie.lignesArtefacts, [{ code: 222, value: 20 }], 'ligne en double, code inconnu, valeur négative : écartés');
   egal(saisie.saisie.relique, undefined, 'une propriété unique de type inconnu : aucune relique');
+
+  // Une sauvegarde de session emporte l'état du calculateur, comme le reste du travail.
+  const session = lireSession(ecrireSession(composerSession({
+    maintenant: new Date('2026-12-27T10:00:00Z'),
+    versionApp: '2.9.0',
+    stockage: { [CLE_CALCULATEUR_DEGATS]: JSON.stringify(etat) },
+    compte: null,
+    memoire: {},
+    optimizer: null,
+  })));
+  ok(session.ok, 'la session qui porte l’état du calculateur se relit');
+  const voyage = session.ok ? session.session.stockage[CLE_CALCULATEUR_DEGATS as (typeof CLES_SESSION)[number]] : undefined;
+  egal(lireEtatCalculateur(voyage ?? null), JSON.parse(JSON.stringify(etat)), 'l’état du calculateur voyage dans une session et s’y relit à l’identique');
 }
 
 export function testCalculateurEtatTransitions() {

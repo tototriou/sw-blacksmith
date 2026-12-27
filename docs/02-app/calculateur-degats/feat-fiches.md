@@ -98,6 +98,9 @@ L'état est gardé sous la clé `swblacksmith-calculateur-degats-v1`
 ([useCalculateurDegats.ts](../../../src/hooks/useCalculateurDegats.ts)), par
 `saveLocal` : il n'est conservé que si l'utilisateur a accepté la
 conservation ([persistance.md](../transverse/feat-import-compte/persistance.md)).
+Cette clé est de celles qu'emporte une sauvegarde de session (`CLES_SESSION`,
+[feat-sauvegarde-session.md](../transverse/feat-sauvegarde-session.md)) : les
+deux fiches et l'état du défenseur reviennent avec la session rechargée.
 Le même fichier porte `useDetailMonstre`, qui charge la fiche de compétences
 d'un monstre.
 

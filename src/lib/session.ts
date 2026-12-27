@@ -54,6 +54,9 @@ export const CLES_SESSION = [
   'swblacksmith-optimizer-lists-v1',
   OPTIMIZER_MEMBERS_STORAGE_KEY,
   OPTIMIZER_BACKUP_STORAGE_KEY,
+  // Les deux fiches du Calculateur de dégâts et l'état du défenseur : du JSON,
+  // relu par `lireEtatCalculateur` (calculateurFiche.ts).
+  'swblacksmith-calculateur-degats-v1',
   // Les réglages.
   'swblacksmith-theme-v1',
   'swblacksmith-theme-clair-v1',
