@@ -496,6 +496,9 @@ export interface IssueDuSort extends IssueDuCoup {
   coups: CoupRecu[];
 }
 
+/** Le facteur de variance d'un sort : le même pour tous ses coups, ou celui du coup de chaque rang. */
+export type TirageDeVariance = number | ((rang: number) => number);
+
 /** Ce qu'il faut pour faire encaisser un sort au défenseur, coup après coup. */
 export interface Encaissement {
   pvMax: number;
@@ -558,9 +561,10 @@ export interface Encaissement {
  * Le sort va jusqu'à son dernier coup même si le défenseur tombe avant : les
  * dégâts rendus sont ceux du sort entier.
  *
- * `facteurVariance` porte tous les coups au même tirage (`VARIANCE_DEGATS_PCT`).
+ * `tirage` porte la variance (`VARIANCE_DEGATS_PCT`).
  */
-export function encaisser(e: Encaissement, facteurVariance = 1): IssueDuSort {
+export function encaisser(e: Encaissement, tirage: TirageDeVariance = 1): IssueDuSort {
+  const facteurDuCoup = typeof tirage === 'number' ? () => tirage : tirage;
   let pv = Math.max(0, e.pvActuels);
   let bouclier = Math.max(0, e.bouclier);
   let annulation = e.coupMortelAnnule;
@@ -574,7 +578,7 @@ export function encaisser(e: Encaissement, facteurVariance = 1): IssueDuSort {
     const portes = e.coups(passif.passifPct, pvAvant);
     if (i >= portes.length) break;
     const { degats, critique, skillCom2usId } = portes[i]!;
-    const porte = degats * (critique ? e.facteurCritique : 1) * facteurVariance;
+    const porte = degats * (critique ? e.facteurCritique : 1) * facteurDuCoup(i);
     const plafonne = e.plafondParCoup !== null && porte > e.plafondParCoup;
     const issue = issueDuCoup(plafonne ? e.plafondParCoup! : porte, pv, bouclier);
     const passeLaSurvie = e.passeLaSurvie?.(skillCom2usId) ?? false;
@@ -605,19 +609,28 @@ export function encaisser(e: Encaissement, facteurVariance = 1): IssueDuSort {
  * pour la part proportionnelle aux PV max de la cible). Le calcul des dégâts
  * rend la valeur CENTRALE.
  *
- * ⚠️ `sortCalcule` en tire une ENVELOPPE : le sort est encaissé trois fois,
- * tous ses coups au plus bas, au centre, puis au plus haut, comme si rien
- * n'échappait à la variance. La part ajoutée après elle (dégâts fixes, bombes,
- * lignes d'artéfact de dégâts supplémentaires) n'y est pas soumise et la part
- * aux PV max de la cible varie moins : la fourchette du jeu tient DANS
- * celle-ci. Un verdict « tue » ou « survit » est donc sûr ; « incertain » peut
- * couvrir un sort que le jeu a déjà tranché.
+ * ⚠️ `sortCalcule` en tire une ENVELOPPE : le sort est encaissé tous ses coups
+ * au plus bas, au centre, puis au plus haut, comme si rien n'échappait à la
+ * variance. La part ajoutée après elle (dégâts fixes, bombes, lignes
+ * d'artéfact de dégâts supplémentaires) n'y est pas soumise et la part aux PV
+ * max de la cible varie moins : « incertain » peut couvrir un sort que le jeu
+ * a déjà tranché.
+ *
+ * ⚠️ Ces trois tirages ne bornent le sort que si un coup plus fort ne rend
+ * jamais un autre coup plus faible. Deux règles le font : un seuil de PV
+ * franchi plus tôt réduit les coups suivants (Kugo, Kuhn, Jin Kazama Eau,
+ * Allen), un coup qui tue est annulé (Garo). Le sort est donc encaissé aussi
+ * EN ESCALIER : les coups d'avant un rang à un extrême, les suivants à
+ * l'autre, pour chaque rang et dans les deux sens. C'est un échantillon de
+ * plus, pas une preuve : le pire tirage peut tomber entre deux extrêmes
+ * (mesure et limite : docs/02-app/calculateur-degats/README.md, « Variance
+ * et verdict »).
  */
 export const VARIANCE_DEGATS_PCT = 2.8;
 
 /**
- * Ce que le sort décide : `tue` quand il tue aux trois tirages, `survit`
- * quand il ne tue à aucun, `incertain` sinon.
+ * Ce que le sort décide : `tue` quand il tue à tous les tirages essayés,
+ * `survit` quand il ne tue à aucun, `incertain` sinon.
  */
 export type Verdict = 'tue' | 'incertain' | 'survit';
 
@@ -628,16 +641,26 @@ export interface CoupCalcule extends IssueDuSort {
   verdict: Verdict;
 }
 
-/** Le sort encaissé à sa valeur centrale, encadré par la variance (`VARIANCE_DEGATS_PCT`). */
+/**
+ * Le sort encaissé à sa valeur centrale, encadré par la variance
+ * (`VARIANCE_DEGATS_PCT`) : tous ses coups au même tirage, puis en escalier.
+ */
 export function sortCalcule(encaissement: Encaissement): CoupCalcule {
   const ecart = VARIANCE_DEGATS_PCT / 100;
+  const [bas, haut] = [1 - ecart, 1 + ecart];
   const centre = encaisser(encaissement);
-  const tirages = [encaisser(encaissement, 1 - ecart), centre, encaisser(encaissement, 1 + ecart)];
+  const tirages = [encaisser(encaissement, bas), centre, encaisser(encaissement, haut)];
+  for (let rang = 1; rang < centre.coups.length; rang++) {
+    tirages.push(
+      encaisser(encaissement, (i) => (i < rang ? bas : haut)),
+      encaisser(encaissement, (i) => (i < rang ? haut : bas)),
+    );
+  }
   const tues = tirages.filter((t) => t.tue).length;
   return {
     ...centre,
-    // Un coup annulé peut faire porter moins de dégâts au tirage le plus haut :
-    // la fourchette est celle des trois tirages, pas « bas, haut ».
+    // Des coups plus forts peuvent porter moins de dégâts au total (coup annulé,
+    // seuil franchi plus tôt) : la fourchette est celle de tous les tirages, pas « bas, haut ».
     degatsMin: Math.min(...tirages.map((t) => t.degats)),
     degatsMax: Math.max(...tirages.map((t) => t.degats)),
     verdict: tues === tirages.length ? 'tue' : tues === 0 ? 'survit' : 'incertain',

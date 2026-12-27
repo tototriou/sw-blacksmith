@@ -184,25 +184,42 @@ appliqué avant les dégâts fixes ou supplémentaires (cité de
 [swcalc.cz/game-mechanics](https://swcalc.cz/game-mechanics), « Random
 Variance » ; aucun relevé propre à l'app).
 
-`sortCalcule` fait encaisser le sort trois fois : tous ses coups à − 2,8 %
-(`VARIANCE_DEGATS_PCT`), au centre, puis à + 2,8 %. C'est une enveloppe : elle
-suppose que tous les coups tirent le même extrême et que rien n'échappe à la
-variance, alors que les dégâts ajoutés après elle n'y sont pas soumis et que
-la part aux PV max varie moins. La fourchette du jeu tient donc dans
-celle-ci.
+`sortCalcule` fait encaisser le sort plusieurs fois. D'abord tous ses coups au
+même tirage : à − 2,8 % (`VARIANCE_DEGATS_PCT`), au centre, puis à + 2,8 %.
+C'est une enveloppe : rien n'y échappe à la variance, alors que les dégâts
+ajoutés après elle n'y sont pas soumis et que la part aux PV max varie moins.
+
+Ces trois tirages bornent le sort tant qu'un coup plus fort ne rend jamais un
+autre coup plus faible. Deux règles le font : un seuil de PV franchi plus tôt
+réduit les coups suivants (Kugo, Kuhn, Jin Kazama Eau, Allen), et un coup qui
+tue est annulé (Garo). Le sort est donc encaissé aussi **en escalier** : les
+coups d'avant un rang à un extrême, les suivants à l'autre, pour chaque rang
+et dans les deux sens, soit deux tirages de plus par coup après le premier.
 
 `CoupCalcule` porte l'issue au centre, la fourchette des dégâts (le plus bas et
-le plus haut des trois tirages : un coup annulé peut faire porter moins au
-tirage le plus haut) et un verdict à trois états :
+le plus haut de tous ces tirages : des coups plus forts peuvent porter moins
+au total) et un verdict à trois états :
 
 | Verdict | Quand |
 | --- | --- |
-| `tue` | le sort tue aux trois tirages |
-| `incertain` | il tue à certains tirages seulement |
+| `tue` | le sort tue à tous les tirages essayés |
+| `incertain` | il tue à certains seulement |
 | `survit` | il ne tue à aucun |
 
-« Tue » et « survit » sont sûrs ; « incertain » peut couvrir un sort que le jeu
-a déjà tranché, puisque l'enveloppe est plus large que la variance réelle.
+« Incertain » peut couvrir un sort que le jeu a déjà tranché, puisque
+l'enveloppe est plus large que la variance réelle. ⚠️ « Tue » et « survit » ne
+sont pas prouvés pour autant : les tirages essayés sont des extrêmes, et le
+pire tirage peut tomber entre deux d'entre eux (un seuil franchi de justesse).
+
+Mesure du 2026-12-27, par un script hors du dépôt : sept défenseurs à passif
+(Garo, Kugo, Kuhn, Byungchul, Jin Kazama Eau, Allen au second éveil, Groggo),
+chaque sort à plusieurs coups des attaquants 5 étoiles, les PV restants de 6 à
+100 % par pas de 1,7, et chaque verdict « tue » ou « survit » confronté à 40
+tirages au hasard, un facteur par coup. Avec les trois seuls tirages uniformes,
+5 verdicts sur 211 766 étaient contredits : cinq « survit » que 3 à 28 % des
+tirages démentaient, tous face à un seuil de PV franchi au milieu du sort.
+Avec les tirages en escalier, ces cinq-là et un sixième passent à
+« incertain », et aucun des 211 760 autres n'est contredit.
 
 Le coup écrasant et le coup maladroit restent hors du modèle, comme pour
 l'objectif « Dégâts réels ».

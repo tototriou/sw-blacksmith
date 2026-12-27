@@ -287,6 +287,8 @@ export function testCalculateurEncaissement() {
   egal(auDela.coups[2].pvPerdus, 0, '… le troisième coup ne retire plus de PV');
   egal(encaisser(encaissement([-50, 100])).degats, 100, 'un coup négatif ne soigne pas');
   egal(encaisser(encaissement([1000, 1000]), 1.028).degats, 2056, 'le facteur de variance porte tous les coups au même tirage');
+  egal(encaisser(encaissement([1000, 1000, 1000]), (rang) => (rang < 2 ? 0.972 : 1.028)).coups.map((c) => c.degats), [972, 972, 1028],
+    '… ou chaque coup au sien, selon son rang');
 
   titre('Calculateur — RÈGLE DONNÉE PAR L’UTILISATEUR, sans relevé : la réduction qui suit les PV se recalcule avant chaque coup');
   const suitLesPv: Partial<Encaissement> = {

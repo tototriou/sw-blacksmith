@@ -182,7 +182,27 @@ export function testCalculateurVariance() {
   egal([annule.verdict, annule.degats], ['survit', 9900], 'un coup de 9 900 sur un défenseur qui annule un coup mortel : il survit aux trois tirages');
   egal([annule.degatsMin, annule.degatsMax], [0, 9900], '… au tirage haut le coup tuait, donc il est annulé : la fourchette va de 0 à 9 900');
   egal(sortCalcule(sortFixe([5200, 5200, 5200], 10000, 0, { coupMortelAnnule: true })).verdict, 'tue',
-    'trois coups de 5 200 : le second est annulé, le troisième tue aux trois tirages');
+    'trois coups de 5 200 : le second est annulé, le troisième tue à tous les tirages');
+
+  titre('Calculateur — le verdict quand un coup plus faible en rend un autre plus fort (variance tirée coup par coup, citée de swcalc ; seuil jugé avant chaque coup, règle donnée) : les tirages en escalier');
+  // 40 % retirés sous 50 % de PV, jugés avant chaque coup.
+  const sousLeSeuil = (coups: number[]) => sortCalcule(sortFixe([], 10000, 0, {
+    coups: (passifPct) => coups.map((d) => ({ degats: d * (1 - passifPct / 100), critique: false, skillCom2usId: null })),
+    passif: (pvRestantsPct) => ({ passifPct: pvRestantsPct < 50 ? 40 : 0, passif: null, parLAllie: false }),
+  }));
+  // Tous les coups au même tirage : il survit (au plus bas de 86 PV, sinon le premier coup franchit le seuil).
+  // Premier coup au plus bas, second au plus haut : 5 043 PV, encore au-dessus du seuil, puis 5 243 de dégâts entiers.
+  const basPuisHaut = sousLeSeuil([5100, 5100]);
+  egal([basPuisHaut.tue, basPuisHaut.verdict], [false, 'incertain'],
+    'deux coups de 5 100 : un premier coup faible laisse le second entier, qui tue ; « incertain », jamais « survit »');
+  ok(Math.abs(basPuisHaut.degatsMax - 10200) < 1e-6 && Math.abs(basPuisHaut.degatsMin - 8160) < 1e-6,
+    '… et la fourchette suit : de 8 160 (le centre, seuil franchi) à 10 200 (bas puis haut)');
+  // Tous les coups au même tirage : il meurt. Premier coup au plus haut, les suivants au plus bas :
+  // le seuil est franchi après le deuxième coup, et le troisième, réduit et faible, ne tue plus.
+  const hautPuisBas = sousLeSeuil([2540, 2540, 8300]);
+  egal([hautPuisBas.tue, hautPuisBas.verdict], [true, 'incertain'],
+    'coups de 2 540, 2 540 et 8 300 : un premier coup fort fait franchir le seuil, le dernier ne tue plus ; « incertain », jamais « tue »');
+  egal(sousLeSeuil([3000, 3000, 3000]).verdict, 'survit', 'loin de tout cela : le verdict reste « survit »');
 }
 
 export function testCalculateurFicheSaisie() {
