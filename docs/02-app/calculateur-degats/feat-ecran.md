@@ -88,7 +88,15 @@ boutons restent visibles, désactivés, avec la raison en infobulle.
   qui réduit les dégâts, choisi dans une liste, et le buff Renvoi de dégâts,
   nommé par le lexique du jeu.
 - **Stats acquises en combat** : le bloc de la carte « Dégâts réels »
-  (`StatsCombatSaisie`).
+  (`StatsCombatSaisie`). L'interrupteur d'un état que le passif partage avec
+  une condition de dégâts (« Berserk déjà actif » de Surtr, d'Aegir…) n'a, sur
+  un défenseur, que ce bloc pour le poser : il écrit dans le champ que le
+  calcul lit (`majInterrupteurDEtat` et `interrupteurDEtatActif`, damage.ts).
+
+Tant que la fiche de compétences du défenseur se charge, le bloc des
+réductions dit « Chargement des compétences… ». Si elle n'existe pas (monstre
+perso, fiche indisponible), il dit que ses compétences sont indisponibles et
+qu'aucun de ses passifs n'est compté, jamais qu'il n'en porte aucun.
 
 Ce qu'un passif devient sur le sort se lit sur les coups reçus, coup normal et
 coup critique confondus :

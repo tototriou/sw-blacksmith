@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import {
   autresBuffsPropresDepuisTotal,
+  interrupteurDEtatActif,
+  majInterrupteurDEtat,
   resolvedBuffsPropresCount,
   type CombatStatProfile,
   type DamageSetup,
@@ -91,11 +93,11 @@ export default function StatsCombatSaisie({
               reglage = (
                 <div className={nomDuPassif ? 'mt-1' : undefined}>
                   <PassifInterrupteur
-                    actif={setup.statsCombatActives?.[profile.skillCom2usId] ?? false}
-                    onChange={(v) => maj({ statsCombatActives: { ...(setup.statsCombatActives ?? {}), [profile.skillCom2usId]: v } })}
+                    actif={interrupteurDEtatActif(profile, setup)}
+                    onChange={(v) => maj(majInterrupteurDEtat(profile, setup, v))}
                     icone={nomDuPassif ? undefined : icone}
                     libelle={ph(profile.label)}
-                    title={`${ph(profile.label)}${d.etat(!!setup.statsCombatActives?.[profile.skillCom2usId])}`}
+                    title={`${ph(profile.label)}${d.etat(interrupteurDEtatActif(profile, setup))}`}
                   />
                 </div>
               );

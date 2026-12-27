@@ -6944,6 +6944,33 @@ function defCombat(stats: StatRow[], setup: DamageSetup, propres: AurasPropres, 
   return (defAvecLead * (100 + pctDefBuff)) / 100;
 }
 
+// L'interrupteur d'état d'un profil `toggle` vit dans le champ de la condition
+// de dégâts quand le passif la partage (`togglePartageCondition` : Berserk),
+// sinon dans le sien. ⚠️ L'écran qui le pose et le calcul qui le lit passent
+// tous deux par ces deux fonctions : écrit dans un champ et lu dans l'autre,
+// l'interrupteur d'un défenseur ne faisait rien.
+const champDeLInterrupteurDEtat = (profile: Pick<CombatStatProfile, 'togglePartageCondition'>) =>
+  profile.togglePartageCondition ? 'passifsOffensifs' : 'statsCombatActives';
+
+/** L'interrupteur d'état de ce profil (`source: 'toggle'`) est-il allumé dans ce réglage ? */
+export function interrupteurDEtatActif(
+  profile: Pick<CombatStatProfile, 'skillCom2usId' | 'togglePartageCondition'>,
+  setup: DamageSetup,
+): boolean {
+  return setup[champDeLInterrupteurDEtat(profile)]?.[profile.skillCom2usId] ?? false;
+}
+
+/** Ce qu'il faut écrire dans le réglage pour allumer ou éteindre l'interrupteur d'état de ce profil. */
+export function majInterrupteurDEtat(
+  profile: Pick<CombatStatProfile, 'skillCom2usId' | 'togglePartageCondition'>,
+  setup: DamageSetup,
+  actif: boolean,
+): Partial<DamageSetup> {
+  const champ = champDeLInterrupteurDEtat(profile);
+  const valeur = { ...(setup[champ] ?? {}), [profile.skillCom2usId]: actif };
+  return champ === 'passifsOffensifs' ? { passifsOffensifs: valeur } : { statsCombatActives: valeur };
+}
+
 function combatStatCount(profile: CombatStatProfile, setup: DamageSetup): number {
   const max = profile.max ?? Number.POSITIVE_INFINITY;
   let count = 0;
@@ -6952,9 +6979,7 @@ function combatStatCount(profile: CombatStatProfile, setup: DamageSetup): number
       count = 1;
       break;
     case 'toggle':
-      count = profile.togglePartageCondition
-        ? (setup.passifsOffensifs?.[profile.skillCom2usId] ? 1 : 0)
-        : (setup.statsCombatActives?.[profile.skillCom2usId] ? 1 : 0);
+      count = interrupteurDEtatActif(profile, setup) ? 1 : 0;
       break;
     case 'stacks':
       count = setup.stackPersonnalise?.[profile.skillCom2usId] ?? 0;

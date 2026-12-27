@@ -19,7 +19,7 @@ import type { ReactElement } from 'react';
 import EtatDefenseur from '../../src/components/outils/calculateur/EtatDefenseur';
 import ResultatCoup, { BandeResultat, DetailResultat, ResumeResultat } from '../../src/components/outils/calculateur/ResultatCoup';
 import { CalculateurVue } from '../../src/components/outils/calculateur/CalculateurSection';
-import { DEFAULT_DAMAGE_SETUP } from '../../src/lib/damage';
+import { DEFAULT_DAMAGE_SETUP, majInterrupteurDEtat } from '../../src/lib/damage';
 import { modificateursDuMonstre } from '../../src/lib/contexteDegats';
 import { entier, resumeDesCoups } from '../../src/lib/calculateurAffichage';
 import {
@@ -56,6 +56,7 @@ const THEOMARS = 19211; // Endurer : une survie à un coup mortel que le calcul 
 const TREVOR = 20012; // Brawler's Will : une réduction dont le jeu n'écrit pas l'échelle
 const BRAWLERS_WILL = 10812;
 const VIOLENT_SWING = 18603; // S1 de Byungchul : le bonus de dégâts de son passif n'est pas compté
+const SURTR = 18812; // Berserk : un état qui baisse sa DEF, partagé avec une condition de dégâts
 
 const MONSTRES = loadMonstersList();
 const PAR_ID: ReadonlyMap<string, Monster> = new Map(MONSTRES.map((m) => [String(m.id), m]));
@@ -267,6 +268,24 @@ export function testRenduCalculateurEtatDefenseur() {
   ok(sansEchelle?.raison === 'courbe', 'précondition : Brawler’s Will (Trevor) est hors calcul, faute d’échelle');
   egal(ligne(etatDefenseur(surTrevor), 'data-reduction-hors-calcul', BRAWLERS_WILL),
     `${sansEchelle?.nom} non compté : sa valeur suit une échelle que le jeu ne donne pas`, 'Trevor en défenseur : sa réduction est dite non comptée, et pourquoi');
+
+  // L'interrupteur d'un état que le passif partage avec une condition de dégâts
+  // (Berserk) : sur un défenseur, c'est le seul endroit qui le pose.
+  titre('Calculateur · rendu — l’interrupteur d’état d’un défenseur agit sur ses stats de combat');
+  const berserk = modificateursDuMonstre(loadMonsterSkills(SURTR)).combatStats.find((p) => p.source === 'toggle' && p.togglePartageCondition);
+  ok(berserk?.defPct === -30, 'précondition : Surtr porte un état Berserk (−30 % de DEF) partagé avec une condition de dégâts');
+  if (!berserk) return;
+  const surSurtr = scene(LUSHEN, FLYING_CARDS, SURTR);
+  const surSurtrBerserk = scene(LUSHEN, FLYING_CARDS, SURTR, {
+    reglageDefenseur: { ...DEFAULT_DAMAGE_SETUP, ...majInterrupteurDEtat(berserk, DEFAULT_DAMAGE_SETUP, true) },
+  });
+  ok(surSurtr.calcul.pret && surSurtrBerserk.calcul.pret, 'précondition : les deux calculs sont prêts');
+  if (!surSurtr.calcul.pret || !surSurtrBerserk.calcul.pret) return;
+  const etatDe = (s: Scene) => interrupteurs(etatDefenseur(s)).find((i) => i.nom === berserk.label)?.actif;
+  egal([etatDe(surSurtr), etatDe(surSurtrBerserk)], [false, true], 'l’interrupteur « Berserk déjà actif » se lit éteint, puis allumé une fois posé');
+  const defDe = (s: Scene) => (s.calcul.pret ? s.calcul.affrontement.defenseur.def : 0);
+  ok(Math.abs(defDe(surSurtrBerserk) / defDe(surSurtr) - 0.7) < 1e-9, `… et allumé, la DEF de combat du défenseur perd 30 % (${Math.round(defDe(surSurtr))} → ${Math.round(defDe(surSurtrBerserk))})`);
+  ok(surSurtrBerserk.calcul.affrontement.normal.degats > surSurtr.calcul.affrontement.normal.degats, '… donc le même sort lui retire plus de PV');
 
   titre('Calculateur · rendu — l’état du défenseur en anglais');
   setChoixLangue('en');
