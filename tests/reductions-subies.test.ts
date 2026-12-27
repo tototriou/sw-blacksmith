@@ -100,6 +100,8 @@ const XING_ZHE = 16813;
 // Deux alliés dont le passif réduit les dégâts que reçoivent leurs alliés.
 const DARION_2A = 15234;
 const PRIZ = 10814;
+// La ligne d'artéfact « Dgts supp. en prop. de ATQ » : des dégâts qui s'ajoutent au coup.
+const LIGNE_DGTS_SUPP_ATQ = 219;
 const BASE_LUSHEN: BaseStats = { hp: 9225, atk: 900, def: 461, spd: 103, cr: 15, cd: 50, res: 15, acc: 0 };
 const BASE_XING_ZHE: BaseStats = { hp: 11700, atk: 703, def: 659, spd: 117, cr: 15, cd: 50, res: 15, acc: 0 };
 
@@ -921,7 +923,18 @@ export function testReductionsAffrontement() {
   const camilla = reductionsDuMonstre(porteurDe(6011).detail).protections;
   const contreCamilla = calculerAffrontement(attaquant, contexte, nu, etat({ protections: camilla }));
   egal([contreCamilla.oppose.facteurCritique, contreCamilla.oppose.passifCritique?.skillCom2usId], [0.5, 6011], 'First Aid : un facteur de 0,5 sur le coup critique reçu');
-  ok(proche(contreCamilla.critique.degats, sansPassif.critique.degats * 0.5), 'le coup critique est divisé par deux');
+  ok(proche(contreCamilla.critique.degats, sansPassif.critique.degats * 0.5), 'RÈGLE DONNÉE PAR L’UTILISATEUR, sans relevé : la moitié porte sur tout le coup critique');
+  // Un attaquant dont une ligne d'artéfact ajoute des dégâts supplémentaires : eux aussi sont divisés.
+  const avecSupplement = combattantDeLaSaisie(BASE_LUSHEN, 'wind', {
+    bonus: { atk: 1700, spd: 60, cr: 70, cd: 120 },
+    lignesArtefacts: [{ code: LIGNE_DGTS_SUPP_ATQ, value: 30 }],
+  });
+  const supplementSeul = calculerAffrontement(avecSupplement, contexte, nu, etat());
+  ok(supplementSeul.critique.degats > sansPassif.critique.degats, 'précondition : la ligne « Dgts supp. en prop. de ATQ » ajoute des dégâts au coup');
+  ok(
+    proche(calculerAffrontement(avecSupplement, contexte, nu, etat({ protections: camilla })).critique.degats, supplementSeul.critique.degats * 0.5),
+    '… sa part de dégâts supplémentaires comprise',
+  );
   egal(contreCamilla.normal.degats, sansPassif.normal.degats, 'le coup normal n’est pas touché');
   const sansCrit = calculerAffrontement(attaquant, contexte, nu, etat({ protections: camilla }), { sansCritique: true });
   egal(sansCrit.critique.degats, calculerAffrontement(attaquant, contexte, nu, etat(), { sansCritique: true }).critique.degats,

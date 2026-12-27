@@ -53,6 +53,8 @@ const DARION_2A = 15234; // −30 % pour ses alliés, pas pour lui
 const SEARA = 15713;
 const FATE_OF_DESTRUCTION = 7108; // une bombe : jamais critique
 const THEOMARS = 19211; // Endurer : une survie à un coup mortel que le calcul ne lit pas
+const TREVOR = 20012; // Brawler's Will : une réduction dont le jeu n'écrit pas l'échelle
+const BRAWLERS_WILL = 10812;
 const VIOLENT_SWING = 18603; // S1 de Byungchul : le bonus de dégâts de son passif n'est pas compté
 
 const MONSTRES = loadMonstersList();
@@ -258,6 +260,13 @@ export function testRenduCalculateurEtatDefenseur() {
     `${horsCalcul.nom} +15 % de dégâts reçus verrouillé`, '… la ligne le dit alors verrouillé');
   egal(lisible(ligne(resultatOrdinateur(darionVerrouille), 'data-oppose')), 'Il oppose : rien', '… et le résultat ne le cite plus');
   egal(ligne(etatDefenseur(scene(LUSHEN, FLYING_CARDS, XING_ZHE)), 'data-hausse-subie'), ABSENTE, 'un défenseur sans ce passif : aucune ligne de hausse');
+
+  // Un passif dont le jeu n'écrit pas l'échelle : dit non compté, avec cette raison.
+  const surTrevor = scene(LUSHEN, FLYING_CARDS, TREVOR);
+  const sansEchelle = surTrevor.calcul.pret ? surTrevor.calcul.reductions.horsCalcul.find((r) => r.skillCom2usId === BRAWLERS_WILL) : undefined;
+  ok(sansEchelle?.raison === 'courbe', 'précondition : Brawler’s Will (Trevor) est hors calcul, faute d’échelle');
+  egal(ligne(etatDefenseur(surTrevor), 'data-reduction-hors-calcul', BRAWLERS_WILL),
+    `${sansEchelle?.nom} non compté : sa valeur suit une échelle que le jeu ne donne pas`, 'Trevor en défenseur : sa réduction est dite non comptée, et pourquoi');
 
   titre('Calculateur · rendu — l’état du défenseur en anglais');
   setChoixLangue('en');
