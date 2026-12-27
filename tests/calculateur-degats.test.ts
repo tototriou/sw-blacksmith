@@ -1,4 +1,4 @@
-// Le calcul du Damage Calculator (calculateurDegats.ts) : un monstre en frappe
+// Le calcul du Calculateur de dégâts (calculateurDegats.ts) : un monstre en frappe
 // un autre, et le coup tue ou non.
 //
 // Ce qui serait GRAVE ET INVISIBLE :

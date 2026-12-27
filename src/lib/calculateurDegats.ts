@@ -1,4 +1,4 @@
-// Le calcul du Damage Calculator : un monstre en frappe un autre.
+// Le calcul du Calculateur de dégâts : un monstre en frappe un autre.
 //
 // ⚠️ **Aucune formule de dégâts ici.** Les dégâts sont ceux de l'objectif
 // « Dégâts réels » de l'Optimizer (`computeTotalDamage`, par

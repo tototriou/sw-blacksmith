@@ -621,7 +621,7 @@ export default function OptimizerSection({ recommandations = AUCUNE_RECOMMANDATI
     return os.etatMonstre(bouts.length > 0 ? bouts.join(' · ') : os.etatVide, echoAurasExternes(damageSetup.setsAuraExternes, textes));
   }, [damageSetup, textes, os]);
   // Les passifs et modificateurs que le monstre porte, lus UNE fois dans sa
-  // fiche par le producteur que la ligne de commande et le Damage Calculator
+  // fiche par le producteur que la ligne de commande et le Calculateur de dégâts
   // appellent aussi (contexteDegats.ts). Les noms ci-dessous en sont de simples
   // lectures : leur identité ne change qu'avec la fiche.
   const modificateurs = useMemo(() => modificateursDuMonstre(skillDetail), [skillDetail]);

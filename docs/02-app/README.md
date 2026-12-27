@@ -20,7 +20,7 @@ l'application de bureau, `mobile` pour l'application Android. Les fichiers de co
 | [outils/](outils/README.md) | `#/outils` | Live | La page Outils : navigation entre les outils, garde d'accès aux données de compte, briques de calcul partagées |
 | [optimizer/](optimizer/README.md) | `#/outils/optimizer` | Live | L'Optimizer : écran carte par carte, listes de travail et équipes, import d'équipes, exclusion, interruption, limites connues |
 | [speed-tuning/](speed-tuning/README.md) | `#/outils/speed-tuning` | Live | Le speed tuning : formule ATB, chaîne d'ouverture, écran, export vers l'Optimizer, inventaire des passifs de vitesse |
-| [damage-calculator/](damage-calculator/README.md) | aucune à ce jour | Calcul seul | Le Damage Calculator : un monstre en frappe un autre (dégâts, boucliers, verdict), sur le modèle des dégâts réels |
+| [calculateur-degats/](calculateur-degats/README.md) | aucune à ce jour | Calcul seul | Le Calculateur de dégâts : un monstre en frappe un autre (dégâts, boucliers, verdict), sur le modèle des dégâts réels |
 | [degats-reels/](degats-reels/README.md) | objectif « Dégâts réels » de l'Optimizer | Live | Le modèle de calcul des dégâts réels : formules, artéfacts, bombes, séquences de coups, passifs, effets d'équipe, conditions |
 | [arene/](arene/README.md) | `#/arene/defense`, `#/arene/offense`, `#/arene/interserveur` | Live | L'arène : défense, offense et défense interserveur, des équipes de 4 monstres, leads d'arène |
 | [arene-dimensionnelle/](arene-dimensionnelle/README.md) | `#/arene-dimensionnelle/defense`, `/offense`, `/runes` | Live (bureau) | L'arène dimensionnelle, sur sa propre box : défense, offense et runes, tenues par le plugin SWEX et lues par l'application de bureau ; sur le site, « version web à venir » |

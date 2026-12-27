@@ -30,7 +30,7 @@ sur tout le corpus à un assemblage écrit champ par champ.
 Ce contexte a deux lecteurs : `objectiveScore` (runeBuildOptim.ts), qui note
 les candidats d'une recherche, et `degatsDuContexte` (contexteDegats.ts), qui
 rend les dégâts d'un jeu de stats hors de toute recherche, pour le
-[Damage Calculator](../damage-calculator/README.md). Un champ ajouté au
+[Calculateur de dégâts](../calculateur-degats/README.md). Un champ ajouté au
 contexte se passe à `computeTotalDamage` dans les deux ;
 [tests/calculateur-degats.test.ts](../../../tests/calculateur-degats.test.ts)
 compare leurs deux nombres sur chaque sort calculable du corpus.

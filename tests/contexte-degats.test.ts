@@ -2,7 +2,7 @@
 // d'un monstre apporte au calcul, et le contexte de note qui en sort.
 //
 // Ce qui serait GRAVE ET INVISIBLE : un modificateur oublié par le producteur.
-// L'écran de l'Optimizer, la ligne de commande et le Damage Calculator
+// L'écran de l'Optimizer, la ligne de commande et le Calculateur de dégâts
 // l'appellent tous ; un champ optionnel de `monsterWide` qui manquerait
 // resterait un objet valide pour `tsc`, et les trois côtés noteraient sans lui.
 // D'où une comparaison, sur TOUT le corpus des fiches, à un assemblage écrit à

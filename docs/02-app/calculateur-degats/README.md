@@ -1,4 +1,4 @@
-# Damage Calculator — le calcul
+# Calculateur de dégâts — le calcul
 
 Voir aussi : [../degats-reels/](../degats-reels/README.md), [../optimizer/](../optimizer/README.md).
 

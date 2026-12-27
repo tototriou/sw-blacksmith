@@ -2,7 +2,7 @@
 // contexte de calcul qui en sort.
 //
 // ⚠️ **Producteur UNIQUE.** L'écran de l'Optimizer, la ligne de commande et le
-// Damage Calculator lisent tous la même vingtaine de passifs et de
+// Calculateur de dégâts lisent tous la même vingtaine de passifs et de
 // modificateurs dans la fiche de compétences. Assemblés à la main de chaque
 // côté, un modificateur ajouté au moteur manquait à l'un d'eux sans que `tsc`
 // le voie (un champ optionnel de `monsterWide` oublié reste un objet valide).
