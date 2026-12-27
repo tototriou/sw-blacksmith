@@ -49,11 +49,9 @@ export interface DonjonConnu {
 }
 
 // ⚠️ **Deux règles du jeu portées par `cibles`, données par l'utilisateur
-// (2026-12-27) ou tirées de son récit, sans relevé en jeu** :
+// (2026-12-27), sans relevé en jeu** :
 // - toute l'équipe vise l'ennemi marqué, sans qu'on ait à le désigner ;
-// - sa mort finit la vague, les ennemis restants disparaissent avec lui (le
-//   récit passe à la vague suivante dès que le mini-boss tombe, et un donjon
-//   se finit à la mort du boss).
+// - sa mort finit la vague, les ennemis restants disparaissent avec lui.
 export const DONJONS_CONNUS: readonly DonjonConnu[] = [
   { cle: 'geant-abysses-hard', niveau: 799, cibles: { 1: 1, 3: 0 } },
   { cle: 'dragon-abysses-hard', niveau: 801, cibles: { 1: 1, 3: 0 } },

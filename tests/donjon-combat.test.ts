@@ -188,7 +188,7 @@ export function testDonjonCombatIaParfaite() {
   const entier = allies(scene(degats / 0.5).tours);
   ok(entier[1].raison !== 'ennemiFaible', 'un ennemi à 50 % de PV ne déclenche rien');
 
-  titre('Donjon · combat — la cible d’office d’une vague');
+  titre('Donjon · combat — la cible d’office d’une vague, dont la mort finit la vague (règle donnée par l’utilisateur)');
   const cible = ennemiComme(d.vagues[1][1], { pv: 1000, vit: 1 });
   const vague = [ennemiComme(golem, MANNEQUIN), cible, ennemiComme(golem, MANNEQUIN)];
   const visee = simulerCombat(combatSur([prilea], [vague], { cibles: [1] }), null, { journal: true });
@@ -329,6 +329,9 @@ export function testDonjonCombatAleatoire() {
     null, { journal: true }).tours);
   egal(deux.slice(0, 5).map((t) => [t.vague, t.allie, t.buffAtq]), [[0, julie.id, false], [0, frodo.id, true], [1, julie.id, false], [1, frodo.id, true], [1, julie.id, true]],
     'le buff posé à la fin de la première vague est tombé au début de la suivante : il ne revient que parce que Frodo le repose');
+  // À la mort du premier ennemi, Julie a 98 % de barre et Frodo 0 : gardées, Julie jouerait deux fois avant lui.
+  egal(deux.filter((t) => t.vague === 1).slice(0, 3).map((t) => t.allie), [julie.id, frodo.id, julie.id],
+    'les barres d’attaque repartent de zéro à chaque vague : la deuxième se joue dans l’ordre de la première (règle donnée par l’utilisateur)');
 
   titre('Donjon · combat — chance de pose et avantage d’élément');
   egal([chanceDePose(100, 50, 0), chanceDePose(100, 50, 85), chanceDePose(50, 15, 0), chanceDePose(100, 0, 100)], [0.5, 0.85, 0.425, 0.85],

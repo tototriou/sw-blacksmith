@@ -59,6 +59,9 @@ tests et ces pages disent pour chacune d'où elle vient.
 - à chaque nouvelle vague, toutes les recharges de l'équipe baissent d'un
   tour ;
 - les effets bénéfiques et nocifs sont remis à zéro d'une vague à l'autre ;
+- les barres d'attaque repartent de zéro à chaque vague ;
+- la mort du mini-boss, ou du boss, finit la vague, les autres ennemis
+  disparaissant avec lui ;
 - à 100 % de PV, une Pierrette lance toujours son sort 3 (« IA parfaite »),
   pour les cinq éléments ;
 - dès qu'un ennemi est à 30 % de PV ou moins, les monstres qui jouent ensuite
@@ -71,12 +74,7 @@ tests et ces pages disent pour chacune d'où elle vient.
 - une relique ne se cherche que si elle sert les dégâts du monstre
   ([feat-recherche.md](feat-recherche.md#la-relique)).
 
-**Hypothèses**, tirées de son récit ou posées faute de mieux :
-
-- la mort du mini-boss, ou du boss, finit la vague, les autres ennemis
-  disparaissant avec lui ;
-- les barres d'attaque repartent de zéro à chaque vague ;
-- les sorts sont améliorés au maximum.
+**Hypothèse**, posée faute de mieux : les sorts sont améliorés au maximum.
 
 **Reprises du Calculateur de dégâts**, avec leurs propres réserves
 ([../calculateur-degats/](../calculateur-degats/README.md)) : ce que la fiche

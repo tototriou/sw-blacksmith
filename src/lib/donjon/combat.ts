@@ -17,14 +17,14 @@
 // fin d'une vague est un risque que le résultat ne chiffre pas.
 //
 // ⚠️ Les règles de combat ci-dessous sont DONNÉES PAR L'UTILISATEUR
-// (2026-12-27) ou tirées de son récit, sans relevé en jeu : recharges qui
-// baissent d'un tour à chaque vague, effets bénéfiques et nocifs remis à zéro
-// à chaque vague, « IA parfaite » d'une Pierrette à 100 % de PV et de tout
-// monstre quand un ennemi est à 30 % de PV ou moins, sort tiré à parts égales
-// sinon, cible tirée selon l'avantage d'élément, mini-boss ou boss visé par
-// toute l'équipe tant que le joueur ne désigne pas une autre cible. Deux
-// hypothèses s'y ajoutent, jamais confirmées : barres remises à zéro à chaque
-// vague, vague finie à la mort de son mini-boss ou de son boss.
+// (2026-12-27), sans relevé en jeu : recharges qui baissent d'un tour à
+// chaque vague, effets bénéfiques et nocifs remis à zéro à chaque vague,
+// barres d'attaque remises à zéro à chaque vague, vague finie à la mort de
+// son mini-boss ou de son boss, « IA parfaite » d'une Pierrette à 100 % de PV
+// et de tout monstre quand un ennemi est à 30 % de PV ou moins, sort tiré à
+// parts égales sinon, cible tirée selon l'avantage d'élément, mini-boss ou
+// boss visé par toute l'équipe tant que le joueur ne désigne pas une autre
+// cible.
 import {
   attaquantAuCombat,
   combattantDeLaSaisie,
