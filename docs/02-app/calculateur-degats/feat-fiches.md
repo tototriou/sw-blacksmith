@@ -67,6 +67,10 @@ Les passifs verrouillés sont ceux de l'effet Oubli, dont le texte du jeu dit
 « Passive skills will be locked » : ni les passifs de réduction et de
 protection du défenseur, ni celui qui augmente les dégâts qu'il reçoit, ni ses
 stats acquises en combat ne comptent. Le passif de l'allié compte toujours.
+Une attaque dont le texte dit qu'elle n'active pas les passifs des ennemis
+(Jaara) les verrouille d'elle-même, sans toucher à cet interrupteur, et
+éteint aussi celui de l'allié :
+[feat-reductions-subies.md](feat-reductions-subies.md#lattaque-qui-nactive-pas-les-passifs-des-ennemis).
 
 L'allié qui réduit les dégâts est un monstre du bestiaire, gardé par son
 `Monster.id`. `alliesReducteurs` rend ceux que l'écran propose : parmi les

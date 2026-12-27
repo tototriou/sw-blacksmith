@@ -48,7 +48,9 @@ import {
   CODES_LIGNES_DEFENSIVES,
   PASSE_LA_SURVIE_CLASSES,
   REDUCTIONS_CLASSEES,
+  VERROUILLE_LES_PASSIFS_CLASSES,
   coupIgnoreLesReductions,
+  coupVerrouilleLesPassifs,
   coupsQuiPassentLaSurvie,
   lignesDefensives,
   passifDeReductionRetenu,
@@ -57,6 +59,7 @@ import {
   reductionsDuMonstre,
   regleSuitLesPv,
   type PorteeSurLaSurvie,
+  type PorteeSurLesPassifs,
   type ProtectionDuPorteur,
   type RaisonHorsCalcul,
   type RegleDeReduction,
@@ -1374,6 +1377,88 @@ export function testReductionsSurvieIgnoree() {
     [[false, false, false, false, true], 'survit'],
     'ce que l’autre hypothèse donnerait (Final Strike arrêté comme un autre coup) : annulé, Garo survit',
   );
+}
+
+// Les attaques qui n'activent pas les passifs des ennemis, écrites ici une seconde fois avec les mots du jeu.
+const EXPLOSION_DU_BOSS = /This attack does not activate passive skills of the enemies/;
+const PASSIFS_NON_ACTIVES_ATTENDUS: { ids: number[]; qui: string; texte: RegExp; portee: PorteeSurLesPassifs; fondement: string }[] = [
+  {
+    ids: [3216], qui: 'Fiery Path (Jaara, Phoenix Ténèbres, passif : toutes ses attaques à son tour)',
+    texte: /When you attack on your turn, your attack does not activate the passive effects of all enemies \(boss excluded\)/,
+    portee: 'tousSesSorts', fondement: 'RÈGLE DONNÉE PAR L’UTILISATEUR, sans relevé',
+  },
+  {
+    ids: [13714], qui: 'Final Touch (Hanwul)',
+    texte: /all passive skills of the enemies \(bosses excluded\) are not activated/,
+    portee: 'sonSort', fondement: 'HYPOTHÈSE, la règle donnée ne nomme que Jaara',
+  },
+  {
+    ids: [17214, 17714], qui: 'Air Assassination (Ezio Lumière) et The Piercer (Ian)',
+    texte: /passive skills of all enemies excluding the boss are not activated/,
+    portee: 'sonSort', fondement: 'HYPOTHÈSE, la règle donnée ne nomme que Jaara',
+  },
+  {
+    ids: [160104, 160204, 160304, 161104, 161204, 161304, 162104, 162204, 162304, 163104, 163204, 163304, 164104, 164204, 164304],
+    qui: 'une explosion du Twisted Wraithlord (boss)', texte: EXPLOSION_DU_BOSS,
+    portee: 'sonSort', fondement: 'HYPOTHÈSE, la règle donnée ne nomme que Jaara',
+  },
+];
+const JAARA = 14515;
+const PHOENIX_TENEBRES = 14505;
+const ARCANE_BLAST = 3205;
+const HANWUL = 23714;
+const FINAL_TOUCH = 13714;
+const EZIO_LUMIERE = 27414;
+const IAN = 27914;
+
+export function testReductionsPassifsNonActives() {
+  titre('Réductions subies · passifs non activés — chaque attaque qui n’active pas les passifs des ennemis, avec les mots du jeu');
+  const parId = new Map<number, Competence>();
+  for (const { detail } of fiches()) {
+    for (const c of detail.competences.flatMap((p) => [p, ...(p.auxiliaires ?? []).map((a) => a.competence)])) {
+      if (c.com2usId !== null) parId.set(c.com2usId, c);
+    }
+  }
+  for (const a of PASSIFS_NON_ACTIVES_ATTENDUS) {
+    for (const id of a.ids) {
+      ok(a.texte.test(parId.get(id)?.description ?? ''), `${a.qui}, ${id} : le texte du jeu dit toujours « ${a.texte.source.replace(/\\/g, '')} »`);
+      egal(VERROUILLE_LES_PASSIFS_CLASSES[id], a.portee, `${a.fondement} : ${a.qui}, ${id}, verrouille les passifs du défenseur`);
+    }
+  }
+  egal(
+    Object.keys(VERROUILLE_LES_PASSIFS_CLASSES).map(Number).sort((x, y) => x - y),
+    PASSIFS_NON_ACTIVES_ATTENDUS.flatMap((a) => a.ids).sort((x, y) => x - y),
+    'la table ne porte aucune compétence sans son test, et inversement',
+  );
+
+  titre('Réductions subies · passifs non activés — la table suit le texte du jeu, sur tout le corpus, compétences auxiliaires comprises');
+  // L'effet Oubli (« Passive skills are not activated in the Oblivion state ») ne parle pas des passifs « des ennemis » : il n'est pas ce motif.
+  const leDit = (c: Competence) =>
+    /does not activate (the )?passive (effects|skills) of (all |the )*enem|passive skills of (all |the )*enemies[^.]*are not activated/i.test(c.description ?? '');
+  const quiLeDisent = [...parId].filter(([, c]) => leDit(c)).map(([id]) => id).sort((x, y) => x - y);
+  ok(parId.size > 3000 && quiLeDisent.length >= 4, `${parId.size} compétences relues, dont ${quiLeDisent.length} dont l’attaque n’active pas les passifs des ennemis`);
+  egal(
+    quiLeDisent.filter((id) => VERROUILLE_LES_PASSIFS_CLASSES[id] === undefined).map((id) => `${id} ${parId.get(id)?.nom}`),
+    [],
+    'aucune compétence dont le texte le dit ne manque à la table',
+  );
+  // Tout autre texte qui parle de passifs non activés doit avoir été lu : l'Oubli, ou une compétence classée.
+  const autres = [...parId]
+    .filter(([id, c]) => /passive[^.]*(not|n't) (be )?activated/i.test(c.description ?? '') && VERROUILLE_LES_PASSIFS_CLASSES[id] === undefined)
+    .filter(([, c]) => !/Oblivion/.test(c.description ?? ''))
+    .map(([id, c]) => `${id} ${c.nom}`);
+  egal(autres, [], 'hors de la table, seul l’effet Oubli parle de passifs non activés');
+
+  titre('Réductions subies · passifs non activés — sur quels sorts d’un attaquant');
+  const verrouille = (com2usId: number, skillCom2usId: number | null) => coupVerrouilleLesPassifs(fiche(com2usId), skillCom2usId);
+  egal(
+    [verrouille(JAARA, ARCANE_BLAST), verrouille(JAARA, 3217), verrouille(JAARA, null), verrouille(PHOENIX_TENEBRES, ARCANE_BLAST)],
+    [true, true, true, true],
+    'Jaara, et le Phoenix Ténèbres non éveillé qui porte le même passif : tous leurs sorts',
+  );
+  egal([verrouille(HANWUL, FINAL_TOUCH), verrouille(HANWUL, 13704), verrouille(HANWUL, null)], [true, false, false], 'Hanwul : Final Touch seul');
+  egal([verrouille(EZIO_LUMIERE, 17214), verrouille(EZIO_LUMIERE, 17204), verrouille(IAN, 17714)], [true, false, true], 'Ezio Lumière et Ian : leur troisième sort seul');
+  egal([verrouille(LUSHEN, AMPUTATION_MAGIC), coupVerrouilleLesPassifs(null, FINAL_TOUCH)], [false, false], 'Lushen, ou aucune fiche : non');
 }
 
 export function testReductionsIgnorees() {

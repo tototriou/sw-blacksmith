@@ -32,7 +32,7 @@ import {
   survieIgnoree,
 } from '../src/lib/calculateurAffichage';
 import type { CoupCalcule, CoupRecu, DefenseOpposee, IssueDuSort } from '../src/lib/calculateurDegats';
-import type { PassifDeProtection, PassifDeReduction, ReductionsDuMonstre } from '../src/lib/reductionsSubies';
+import type { PassifDeProtection, PassifDeReduction, ReductionsDuMonstre, VerrouDesPassifs } from '../src/lib/reductionsSubies';
 import { nomEffet } from '../src/i18n/jeu';
 import { fr } from '../src/i18n/fr';
 import { en } from '../src/i18n/en';
@@ -100,35 +100,46 @@ export function testCalculateurAffichageRegles() {
 export function testCalculateurAffichageEtats() {
   titre('Calculateur · affichage — ce que devient un passif sur le sort, lu sur les coups reçus');
   const constant = [sort([coup({ passifPct: 35, passif: STONE_MONKEY }), coup({ passifPct: 35, passif: STONE_MONKEY })])];
-  egal(etatDuPassif(STONE_MONKEY, constant, false), { etat: 'compte', pctMin: 35, pctMax: 35 }, 'chaque coup le reçoit : il compte, 35 %');
-  egal(phraseDeLEtat(etatDuPassif(STONE_MONKEY, constant, false), fr), 'compte pour ce sort : −35 %', '… dit avec son pourcentage');
-  egal(etatDuPassif(BARRIER, constant, false), { etat: 'sansEffet', pctMin: 0, pctMax: 0 }, 'un autre passif, qu’aucun coup ne reçoit : sans effet');
-  egal(phraseDeLEtat(etatDuPassif(BARRIER, constant, false), fr), 'sans effet sur ce sort', '… dit ainsi');
-  egal(etatDuPassif(STONE_MONKEY, constant, true), { etat: 'coupe', pctMin: 0, pctMax: 0 }, 'passifs verrouillés : coupé, même si des coups le portaient');
-  egal(phraseDeLEtat(etatDuPassif(STONE_MONKEY, constant, true), fr), 'verrouillé', '… dit « verrouillé »');
-  egal(etatDuPassif(STONE_MONKEY, [], false).etat, 'sansEffet', 'aucun sort calculé : sans effet');
+  egal(etatDuPassif(STONE_MONKEY, constant, null), { etat: 'compte', pctMin: 35, pctMax: 35 }, 'chaque coup le reçoit : il compte, 35 %');
+  egal(phraseDeLEtat(etatDuPassif(STONE_MONKEY, constant, null), fr), 'compte pour ce sort : −35 %', '… dit avec son pourcentage');
+  egal(etatDuPassif(BARRIER, constant, null), { etat: 'sansEffet', pctMin: 0, pctMax: 0 }, 'un autre passif, qu’aucun coup ne reçoit : sans effet');
+  egal(phraseDeLEtat(etatDuPassif(BARRIER, constant, null), fr), 'sans effet sur ce sort', '… dit ainsi');
+  egal(etatDuPassif(STONE_MONKEY, constant, 'ecran'), { etat: 'coupe', pctMin: 0, pctMax: 0 }, 'passifs verrouillés : coupé, même si des coups le portaient');
+  egal(phraseDeLEtat(etatDuPassif(STONE_MONKEY, constant, 'ecran'), fr), 'verrouillé', '… dit « verrouillé »');
+  egal(etatDuPassif(STONE_MONKEY, [], null).etat, 'sansEffet', 'aucun sort calculé : sans effet');
+  egal(
+    [etatDuPassif(STONE_MONKEY, constant, 'sort'), phraseDeLEtat(etatDuPassif(STONE_MONKEY, constant, 'sort'), fr), phraseDeLEtat(etatDuPassif(STONE_MONKEY, constant, 'sort'), en)],
+    [{ etat: 'ignore', pctMin: 0, pctMax: 0 }, 'ignoré par ce sort', 'ignored by this skill'],
+    'une attaque qui n’active pas les passifs des ennemis : ignoré, et dit ainsi',
+  );
 
   const variable = [sort([coup({ passifPct: 30, passif: FULL_OF_SPIRIT }), coup({ passifPct: 23.74, passif: FULL_OF_SPIRIT }), coup({ passifPct: 18.2, passif: FULL_OF_SPIRIT })])];
-  egal(etatDuPassif(FULL_OF_SPIRIT, variable, false), { etat: 'compte', pctMin: 18.2, pctMax: 30 }, 'une réduction qui baisse d’un coup à l’autre : du plus bas au plus haut');
-  egal(phraseDeLEtat(etatDuPassif(FULL_OF_SPIRIT, variable, false), fr), 'compte pour ce sort : entre −18,2 % et −30 % selon le coup', '… dite en fourchette');
-  egal(phraseDeLEtat(etatDuPassif(FULL_OF_SPIRIT, variable, false), en), 'counts for this skill: between −18.2% and −30% depending on the hit', '… et en anglais');
+  egal(etatDuPassif(FULL_OF_SPIRIT, variable, null), { etat: 'compte', pctMin: 18.2, pctMax: 30 }, 'une réduction qui baisse d’un coup à l’autre : du plus bas au plus haut');
+  egal(phraseDeLEtat(etatDuPassif(FULL_OF_SPIRIT, variable, null), fr), 'compte pour ce sort : entre −18,2 % et −30 % selon le coup', '… dite en fourchette');
+  egal(phraseDeLEtat(etatDuPassif(FULL_OF_SPIRIT, variable, null), en), 'counts for this skill: between −18.2% and −30% depending on the hit', '… et en anglais');
 
   // Un seuil franchi au milieu du sort : le passif ne compte que pour la fin.
   const seuil = [sort([coup(), coup(), coup({ passifPct: 40, passif: BARRIER })])];
-  egal(etatDuPassif(BARRIER, seuil, false), { etat: 'compte', pctMin: 40, pctMax: 40 }, 'reçu par un seul coup du sort : il compte');
+  egal(etatDuPassif(BARRIER, seuil, null),{ etat: 'compte', pctMin: 40, pctMax: 40 }, 'reçu par un seul coup du sort : il compte');
   // Le coup normal et le coup critique sont lus tous les deux.
   const deuxSorts = [sort([coup()]), sort([coup({ passifPct: 40, passif: BARRIER })])];
-  egal(etatDuPassif(BARRIER, deuxSorts, false).etat, 'compte', 'reçu par le seul coup critique : il compte');
+  egal(etatDuPassif(BARRIER, deuxSorts, null).etat,'compte', 'reçu par le seul coup critique : il compte');
 
   titre('Calculateur · affichage — la réduction de l’allié se lit à part');
   const parLAllie = [sort([coup({ passifPct: 30, parLAllie: true })])];
-  egal(etatDeLAllie(parLAllie), { etat: 'compte', pctMin: 30, pctMax: 30 }, 'un coup réduit par l’allié : elle compte');
-  egal(etatDuPassif(STONE_MONKEY, parLAllie, false).etat, 'sansEffet', '… et le passif du défenseur, passé derrière, est sans effet');
-  egal(etatDeLAllie(constant).etat, 'sansEffet', 'des coups réduits par le passif du défenseur : l’allié est sans effet');
+  egal(etatDeLAllie(parLAllie, null), { etat: 'compte', pctMin: 30, pctMax: 30 }, 'un coup réduit par l’allié : elle compte');
+  egal(etatDuPassif(STONE_MONKEY, parLAllie, null).etat, 'sansEffet', '… et le passif du défenseur, passé derrière, est sans effet');
+  egal(etatDeLAllie(constant, null).etat, 'sansEffet', 'des coups réduits par le passif du défenseur : l’allié est sans effet');
+  egal(etatDeLAllie(parLAllie, 'ecran').etat, 'compte', 'les passifs du défenseur verrouillés par l’écran (Oubli) : l’allié compte toujours');
+  egal(
+    etatDeLAllie(parLAllie, 'sort').etat,
+    'ignore',
+    'HYPOTHÈSE lue dans le texte (« passive effects of all enemies ») : une attaque qui n’active pas les passifs des ennemis ignore aussi celui de l’allié',
+  );
 
   titre('Calculateur · affichage — ce que devient une protection sur le sort');
-  const etatDe = (p: PassifDeProtection, sorts: IssueDuSort[], passifDesactive = false, critPossible = true) =>
-    etatDeLaProtection(p, sorts, { passifDesactive, critPossible });
+  const etatDe = (p: PassifDeProtection, sorts: IssueDuSort[], verrou: VerrouDesPassifs | null = null, critPossible = true) =>
+    etatDeLaProtection(p, sorts, { verrou, critPossible });
   const plafonne = [sort([coup(), coup({ plafonne: true })])];
   egal([etatDe(NOBLE_BLOOD, plafonne), etatDe(NOBLE_BLOOD, constant)], ['compte', 'sansEffet'], 'plafond : compte quand un coup y bute, sinon sans effet');
   const annule = [sort([coup({ annule: true, degats: 0, pvPerdus: 0 }), coup()])];
@@ -140,8 +151,13 @@ export function testCalculateurAffichageEtats() {
     'coup mortel annulé : ignoré quand tous les coups passent les effets de survie ; un plafond ne l’est pas',
   );
   egal(phraseDeLEtatDeProtection('ignore', NARROW_ESCAPE, fr), 'ignoré par ce sort', '… et la ligne le dit');
-  egal([etatDe(FIRST_AID, constant), etatDe(FIRST_AID, constant, false, false)], ['compte', 'sansEffet'], 'coup critique réduit : compte si le sort peut être critique');
-  egal([etatDe(NOBLE_BLOOD, plafonne, true), etatDe(NARROW_ESCAPE, annule, true), etatDe(FIRST_AID, constant, true)], ['coupe', 'coupe', 'coupe'], 'passifs verrouillés : coupées');
+  egal([etatDe(FIRST_AID, constant), etatDe(FIRST_AID, constant, null, false)], ['compte', 'sansEffet'], 'coup critique réduit : compte si le sort peut être critique');
+  egal([etatDe(NOBLE_BLOOD, plafonne, 'ecran'), etatDe(NARROW_ESCAPE, annule, 'ecran'), etatDe(FIRST_AID, constant, 'ecran')], ['coupe', 'coupe', 'coupe'], 'passifs verrouillés : coupées');
+  egal(
+    [etatDe(NOBLE_BLOOD, plafonne, 'sort'), etatDe(NARROW_ESCAPE, annule, 'sort'), etatDe(FIRST_AID, constant, 'sort')],
+    ['ignore', 'ignore', 'ignore'],
+    'une attaque qui n’active pas les passifs des ennemis : ignorées',
+  );
   egal(
     [phraseDeLEtatDeProtection('compte', NOBLE_BLOOD, fr), phraseDeLEtatDeProtection('compte', NARROW_ESCAPE, fr), phraseDeLEtatDeProtection('compte', FIRST_AID, fr)],
     ['plafonne un coup de ce sort', 'annule un coup de ce sort', 'compte sur le coup critique'],
@@ -180,7 +196,7 @@ export function testCalculateurAffichageParts() {
   egal(partsOpposees(hausse, fr, 'Dias').map((p) => [p.cle, p.texte]), [['passif', 'Dias −30 %'], ['hausse', 'Knighthood +15 %']],
     'un passif qui augmente les dégâts reçus : nommé, après les réductions, avec un « + »');
   egal(partsOpposees({ ...OPPOSE, haussePct: 15, hausses: [knighthood] }, en).map((p) => p.texte), ['Knighthood +15%'], '… en anglais aussi, seul');
-  egal([etatDeLaHausse(false), etatDeLaHausse(true)], ['compte', 'coupe'], 'il compte sur tout sort, sauf passifs verrouillés');
+  egal([etatDeLaHausse(null), etatDeLaHausse('ecran'), etatDeLaHausse('sort')], ['compte', 'coupe', 'ignore'], 'il compte sur tout sort, sauf passifs verrouillés par l’écran ou non activés par l’attaque');
   egal(
     [fr.calculateur.defenseur.reductions.hausse('15'), fr.calculateur.defenseur.reductions.etats.hausse('15')],
     ['+15 % de dégâts reçus', 'compte pour ce sort : +15 %'],
@@ -213,41 +229,52 @@ export function testCalculateurAffichageCoups() {
     horsCalcul: [{ skillCom2usId: 10012, nom: 'Elemental King', raison: 'coupMortel' }, { skillCom2usId: 1, nom: 'Autre', raison: 'etat' }],
   };
   const calcule = (verdict: CoupCalcule['verdict']): CoupCalcule => ({ ...sort([coup()]), degatsMin: 0, degatsMax: 0, verdict });
-  egal(survieAuCoupMortel(reductions, [calcule('survit'), calcule('survit')]), [], 'aucun coup ne tue : rien à signaler');
-  egal(survieAuCoupMortel(reductions, [calcule('survit'), calcule('tue')]).map((r) => r.skillCom2usId), [10012], 'un coup tue : la compétence est signalée, elle seule');
-  egal(survieAuCoupMortel(reductions, [calcule('incertain')]).length, 1, 'un coup incertain suffit');
+  const survieSansVerrou = (coups: readonly CoupCalcule[]) => survieAuCoupMortel(reductions, coups, null);
+  egal(
+    [survieAuCoupMortel(reductions, [calcule('tue')], 'ecran'), survieAuCoupMortel(reductions, [calcule('tue')], 'sort')],
+    [[], []],
+    'passifs verrouillés, par l’écran ou par l’attaque : la survie ne joue plus, rien à signaler même si un coup tue',
+  );
+  egal(survieSansVerrou([calcule('survit'), calcule('survit')]), [], 'aucun coup ne tue : rien à signaler');
+  egal(survieSansVerrou([calcule('survit'), calcule('tue')]).map((r) => r.skillCom2usId), [10012], 'un coup tue : la compétence est signalée, elle seule');
+  egal(survieSansVerrou([calcule('incertain')]).length, 1, 'un coup incertain suffit');
 
   titre('Calculateur · affichage — un coup qui ignore les effets de survie : plus d’avertissement, et l’écran dit ce qu’il ignore');
   // Trois coups de 1 000 : les deux premiers entament, le dernier tue.
   const tue = (passent: boolean[], verdict: CoupCalcule['verdict'] = 'tue'): CoupCalcule => ({
     ...sort(passent.map((passeLaSurvie) => coup({ passeLaSurvie }))), tue: verdict === 'tue', pvRestants: verdict === 'tue' ? 0 : 1, degatsMin: 0, degatsMax: 0, verdict,
   });
-  egal(survieAuCoupMortel(reductions, [tue([true, true, true])]), [], 'le sort tue et tous ses coups ignorent la survie : rien à signaler');
-  egal(survieAuCoupMortel(reductions, [tue([false, false, true])]), [], 'le coup qui tue l’ignore (Final Strike après le sort) : rien à signaler');
-  egal(survieAuCoupMortel(reductions, [tue([true, true, false])]).length, 1, 'le coup qui tue ne l’ignore pas : la compétence reste signalée');
+  egal(survieSansVerrou([tue([true, true, true])]), [], 'le sort tue et tous ses coups ignorent la survie : rien à signaler');
+  egal(survieSansVerrou([tue([false, false, true])]), [], 'le coup qui tue l’ignore (Final Strike après le sort) : rien à signaler');
+  egal(survieSansVerrou([tue([true, true, false])]).length, 1, 'le coup qui tue ne l’ignore pas : la compétence reste signalée');
   egal(
-    survieAuCoupMortel(reductions, [{ ...tue([false, true, false]), coups: [coup(), coup({ passeLaSurvie: true }), coup({ pvPerdus: 0 })] }]),
+    survieSansVerrou([{ ...tue([false, true, false]), coups: [coup(), coup({ passeLaSurvie: true }), coup({ pvPerdus: 0 })] }]),
     [],
     'le coup qui tue est le dernier à retirer des PV, pas le dernier du sort',
   );
-  egal(survieAuCoupMortel(reductions, [tue([false, false, true], 'incertain')]).length, 1, 'verdict incertain, un coup ne l’ignore pas : signalée');
-  egal(survieAuCoupMortel(reductions, [tue([true, true, true], 'incertain')]), [], 'verdict incertain, tous les coups l’ignorent : rien à signaler');
-  egal(survieAuCoupMortel(reductions, [tue([true]), tue([false])]).length, 1, 'un des deux sorts montrés tue sans l’ignorer : signalée');
+  egal(survieSansVerrou([tue([false, false, true], 'incertain')]).length, 1, 'verdict incertain, un coup ne l’ignore pas : signalée');
+  egal(survieSansVerrou([tue([true, true, true], 'incertain')]), [], 'verdict incertain, tous les coups l’ignorent : rien à signaler');
+  egal(survieSansVerrou([tue([true]), tue([false])]).length, 1, 'un des deux sorts montrés tue sans l’ignorer : signalée');
 
   const avecGaro: ReductionsDuMonstre = { ...reductions, protections: [NARROW_ESCAPE, NOBLE_BLOOD] };
   egal(coupsPassantLaSurvie([sort([coup(), coup()])]), 'aucun', 'aucun coup ne l’ignore');
-  egal(survieIgnoree(avecGaro, [sort([coup(), coup()])]), null, '… rien à dire');
+  egal(survieIgnoree(avecGaro, [sort([coup(), coup()])], null), null, '… rien à dire');
   egal(
-    survieIgnoree(avecGaro, [sort([coup({ passeLaSurvie: true }), coup({ passeLaSurvie: true })])]),
+    [survieIgnoree(avecGaro, [sort([coup({ passeLaSurvie: true })])], 'ecran'), survieIgnoree(avecGaro, [sort([coup({ passeLaSurvie: true })])], 'sort')],
+    [null, null],
+    'passifs verrouillés : ils ne jouent déjà plus, rien à dire de la survie ignorée',
+  );
+  egal(
+    survieIgnoree(avecGaro, [sort([coup({ passeLaSurvie: true }), coup({ passeLaSurvie: true })])], null),
     { noms: ['Narrow Escape', 'Elemental King'], tousLesCoups: true },
     'tous les coups l’ignorent : le coup mortel annulé et la survie hors calcul sont nommés, pas le plafond ni les autres raisons',
   );
   egal(
-    survieIgnoree(avecGaro, [sort([coup(), coup({ passeLaSurvie: true })])])?.tousLesCoups,
+    survieIgnoree(avecGaro, [sort([coup(), coup({ passeLaSurvie: true })])], null)?.tousLesCoups,
     false,
     'un coup seulement l’ignore : dit tel',
   );
-  egal(survieIgnoree({ passifs: [], protections: [NOBLE_BLOOD], hausses: [], horsCalcul: [] }, [sort([coup({ passeLaSurvie: true })])]), null, 'un défenseur sans effet de survie : rien à dire');
+  egal(survieIgnoree({ passifs: [], protections: [NOBLE_BLOOD], hausses: [], horsCalcul: [] }, [sort([coup({ passeLaSurvie: true })])], null), null, 'un défenseur sans effet de survie : rien à dire');
   egal(
     [fr.calculateur.resultat.survieIgnoree('Narrow Escape', true), fr.calculateur.resultat.survieIgnoree('Narrow Escape', false)],
     [

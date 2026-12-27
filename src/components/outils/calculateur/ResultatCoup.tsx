@@ -211,8 +211,8 @@ function OpposeEtRemarques({ calcul, allie }: Pick<Props, 'calcul' | 'allie'>) {
   const a = calcul.affrontement;
   const parts = partsOpposees(a.oppose, textes, allie?.name ?? null);
   const sorts = [a.normal, ...(calcul.critPossible ? [a.critique] : [])];
-  const survie = survieAuCoupMortel(calcul.reductions, sorts);
-  const ignoree = survieIgnoree(calcul.reductions, sorts);
+  const survie = survieAuCoupMortel(calcul.reductions, sorts, calcul.verrouDesPassifs);
+  const ignoree = survieIgnoree(calcul.reductions, sorts, calcul.verrouDesPassifs);
   const memesDegats = calcul.critPossible && Math.round(a.normal.degats) === Math.round(a.critique.degats);
   return (
     <div className="flex min-h-12 flex-col text-xs leading-4 text-ink-dim" data-remarques>
@@ -222,7 +222,8 @@ function OpposeEtRemarques({ calcul, allie }: Pick<Props, 'calcul' | 'allie'>) {
       {calcul.ficheDefenseurAbsente && <p className="text-warn" data-fiche-absente>{r.ficheDefenseurAbsente}</p>}
       {memesDegats && <p>{r.memesDegats}</p>}
       {calcul.ignoreLesReductions && <p>{r.ignore(nomEffet(textes.jeu, EFFET_RENVOI))}</p>}
-      {ignoree && <p data-survie-ignoree>{r.survieIgnoree(ignoree.noms.join(', '), ignoree.tousLesCoups)}</p>}
+      {calcul.verrouDesPassifs === 'sort' && <p data-passifs-non-actives>{r.passifsNonActives}</p>}
+      {ignoree &&<p data-survie-ignoree>{r.survieIgnoree(ignoree.noms.join(', '), ignoree.tousLesCoups)}</p>}
       {survie.map((s) => (
         <p key={s.skillCom2usId} className="text-warn">{r.coupMortel(s.nom)}</p>
       ))}

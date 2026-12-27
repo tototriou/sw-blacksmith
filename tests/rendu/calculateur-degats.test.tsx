@@ -58,6 +58,8 @@ const BRAWLERS_WILL = 10812;
 const VIOLENT_SWING = 18603; // S1 de Byungchul : le bonus de dégâts de son passif n'est pas compté
 const SURTR = 18812; // Berserk : un état qui baisse sa DEF, partagé avec une condition de dégâts
 const SUMMARY_CONVICTION = 9612; // S3 de Surtr : ignore les effets qui résistent à la mort
+const JAARA = 14515; // son passif Fiery Path : ses attaques n'activent pas les passifs des ennemis
+const ARCANE_BLAST = 3205;
 
 const MONSTRES = loadMonstersList();
 const PAR_ID: ReadonlyMap<string, Monster> = new Map(MONSTRES.map((m) => [String(m.id), m]));
@@ -203,6 +205,15 @@ export function testRenduCalculateurEtatDefenseur() {
   const allieSeul = etatDefenseur(scene(LUSHEN, FLYING_CARDS, XING_ZHE, { allieReducteur: String(darion.id), passifDesactive: true }));
   egal(ligne(allieSeul, 'data-regle-de-l-allie'), '−30 % de dégâts reçus compte pour ce sort : −30 %', 'passifs du défenseur verrouillés : l’allié compte');
   ok(ligne(allieSeul, 'data-passif-reduction', passif.skillCom2usId).endsWith('verrouillé'), '… le passif de Xing Zhe est verrouillé');
+
+  // Une attaque qui n'active pas les passifs des ennemis (Jaara) les ignore d'elle-même, celui de l'allié compris.
+  const sousJaara = etatDefenseur(scene(JAARA, ARCANE_BLAST, XING_ZHE, { allieReducteur: String(darion.id) }));
+  egal(
+    [ligne(sousJaara, 'data-passif-reduction', passif.skillCom2usId), ligne(sousJaara, 'data-regle-de-l-allie')],
+    [`${passif.nom} −35 % de dégâts reçus ignoré par ce sort`, '−30 % de dégâts reçus ignoré par ce sort'],
+    'sous l’attaque de Jaara : le passif de Xing Zhe et celui de l’allié sont dits ignorés par ce sort',
+  );
+  egal(interrupteurs(sousJaara).find((i) => i.nom.startsWith('Passifs verrouillés'))?.actif, false, '… sans que l’interrupteur de l’écran change : il reste celui de l’utilisateur');
 
   egal(selecteur(etatDefenseur(scene(LUSHEN, FLYING_CARDS, LUSHEN, { allieReducteur: 'inconnu' })), ALLIE_ARIA).choisie, 'Aucun',
     'un allié gardé que le bestiaire ne connaît plus se lit « Aucun »');
@@ -434,6 +445,21 @@ export function testRenduCalculateurResultat() {
   ok(
     surtrSurTheomars.includes(`Ce sort ignore ce qui fait survivre à un coup mortel : ${endurer?.nom} ne l'arrête pas.`) && !surtrSurTheomars.includes('peut faire survivre'),
     'Summary Conviction sur Theomars : son Endurer est nommé comme ignoré, et l’avertissement « le verdict n’en tient pas compte » ne paraît plus',
+  );
+
+  // L'attaque de Jaara n'active pas les passifs des ennemis : le résultat le dit, et n'avertit plus d'une survie qui ne joue pas.
+  const NON_ACTIVES = "Cette attaque n'active pas les passifs des ennemis : ceux du défenseur et de son allié ne comptent pas.";
+  const jaaraSurTheomars = scene(JAARA, ARCANE_BLAST, THEOMARS, { pvRestantsPct: 5 });
+  ok(jaaraSurTheomars.calcul.pret && jaaraSurTheomars.calcul.affrontement.critique.verdict === 'tue', 'précondition : Theomars à 5 % de PV meurt sous Arcane Blast de Jaara');
+  for (const [format, html] of [['téléphone', resultatTelephone(jaaraSurTheomars)], ['ordinateur', resultatOrdinateur(jaaraSurTheomars)]] as const) {
+    ok(texteVisible(html).includes(NON_ACTIVES), `${format} · l’attaque de Jaara : la remarque dit que les passifs ne comptent pas`);
+    ok(!texteVisible(html).includes('peut faire survivre'), `${format} · … et l’avertissement de survie se tait : Endurer ne s’active pas`);
+  }
+  ok(!texteVisible(resultatOrdinateur(theomarsMenace)).includes("n'active pas les passifs"), 'sous un sort ordinaire : pas de remarque');
+  const theomarsSousOubli = texteVisible(resultatOrdinateur(scene(LUSHEN, AMPUTATION_MAGIC, THEOMARS, { pvRestantsPct: 5, passifDesactive: true })));
+  ok(
+    !theomarsSousOubli.includes('peut faire survivre') && !theomarsSousOubli.includes("n'active pas les passifs"),
+    'passifs verrouillés par l’écran : l’avertissement de survie se tait aussi, sans la remarque de l’attaque',
   );
 
   const surCamilla = scene(LUSHEN, FLYING_CARDS, CAMILLA);

@@ -103,6 +103,13 @@ const SURTR = 18812;
 const SUMMARY_CONVICTION = 9612;
 const YUJI_ITADORI_EAU = 30411;
 const TRIPLE_ASSAULT = 20101;
+// Le passif Fiery Path de Jaara (3216) : ses attaques n'activent pas les passifs des ennemis. Final Touch de
+// Hanwul le dit de lui seul.
+const JAARA = 14515;
+const ARCANE_BLAST = 3205;
+const HANWUL = 23714;
+const MARK_OF_BRUSH_TIP = 13704;
+const FINAL_TOUCH = 13714;
 
 function espece(com2usId: number): Monster {
   const m = monstersJson().find((x) => x.com2usId === com2usId);
@@ -614,6 +621,64 @@ export function testCalculateurCalculDeLEtat() {
     surGaro(YUJI_ITADORI_EAU, TRIPLE_ASSAULT),
     [[false, false, false], true, 'tue'],
     '… Triple Assault (Yuji Itadori Eau) non plus : son passif Soul Strike, lu sur sa fiche, le dit de toutes ses attaques',
+  );
+
+  // Une attaque qui n'active pas les passifs des ennemis les verrouille d'elle-même : Fiery Path de Jaara le dit de
+  // toutes ses attaques, Final Touch de Hanwul de la sienne.
+  const jaara = espece(JAARA);
+  const parJaara = { monstre: jaara, detail: fiche(JAARA) };
+  const etatJaara: EtatCalculateur = {
+    ...etat,
+    attaquant: avecSaisie(ficheDeLEspece(String(jaara.id)), { bonus: { atk: 1700, cd: 120 } }),
+    reglageAttaquant: { ...DEFAULT_DAMAGE_SETUP, skillCom2usId: ARCANE_BLAST },
+  };
+  const jaaraSurXingZhe = calculDeLEtat(etatJaara, parJaara, defenseur, () => null);
+  const jaaraSousOubli = calculDeLEtat({ ...etatJaara, passifDesactive: true }, parJaara, defenseur, () => null);
+  egal([calcul.verrouDesPassifs, coupe.pret && coupe.verrouDesPassifs], [null, 'ecran'], 'Flying Cards (Lushen) : aucun verrou, ou celui de l’écran');
+  egal(
+    jaaraSurXingZhe.pret && [jaaraSurXingZhe.verrouDesPassifs, jaaraSurXingZhe.affrontement.oppose.passifPct, jaaraSurXingZhe.reductions.passifs.length],
+    ['sort', 0, 1],
+    'RÈGLE DONNÉE PAR L’UTILISATEUR, sans relevé : l’attaque de Jaara coupe la réduction permanente de Xing Zhe (35 % sinon), que la fiche continue de nommer',
+  );
+  egal(
+    jaaraSurXingZhe.pret && jaaraSousOubli.pret &&
+      [jaaraSousOubli.verrouDesPassifs, jaaraSurXingZhe.affrontement.critique.degats === jaaraSousOubli.affrontement.critique.degats],
+    ['sort', true],
+    '… ses dégâts sont ceux qu’elle fait sur un Xing Zhe aux passifs verrouillés, et le verrou du sort prime sur celui de l’écran',
+  );
+  ok(
+    jaaraSurXingZhe.pret && jaaraSurXingZhe.affrontement.bouclier > 0 && jaaraSurXingZhe.affrontement.critique.bouclierAbsorbe > 0,
+    '… le set Shield de Xing Zhe, qui n’est pas un passif, absorbe toujours',
+  );
+  const jaaraEtDarion = calculDeLEtat(avecAllieReducteur(etatJaara, String(darion.id)), parJaara, defenseur, bestiaire);
+  egal(
+    jaaraEtDarion.pret && [jaaraEtDarion.reductionDeLAllie?.skillCom2usId, jaaraEtDarion.affrontement.oppose.passifPct, jaaraEtDarion.affrontement.oppose.parLAllie],
+    [6664, 0, false],
+    'HYPOTHÈSE lue dans le texte (« passive effects of all enemies ») : le passif de l’allié Darion n’est pas activé non plus (30 % sinon), il reste nommé',
+  );
+  egal(
+    surGaro(JAARA, ARCANE_BLAST),
+    [[false], false, 'tue'],
+    'HYPOTHÈSE, même lecture : le coup mortel annulé de Garo ne joue pas sous son attaque',
+  );
+  const jaaraSurGardien = calculDeLEtat({ ...etatGardien, attaquant: etatJaara.attaquant, reglageAttaquant: etatJaara.reglageAttaquant }, parJaara, { monstre: gardien, detail: ficheGardien }, () => null);
+  egal(
+    jaaraSurGardien.pret && jaaraSurGardien.affrontement.defenseur.def,
+    defenseurAuCombat(combattantGardien, DEFAULT_DAMAGE_SETUP).def,
+    'HYPOTHÈSE, même lecture : la DEF du défenseur ne compte plus ses passifs de stats',
+  );
+  const hanwul = espece(HANWUL);
+  const parHanwul = (skillCom2usId: number) => {
+    const lu = calculDeLEtat(
+      { ...etat, attaquant: avecSaisie(ficheDeLEspece(String(hanwul.id)), { bonus: { atk: 1700, cd: 120 } }), reglageAttaquant: { ...DEFAULT_DAMAGE_SETUP, skillCom2usId } },
+      { monstre: hanwul, detail: fiche(HANWUL) }, defenseur, () => null,
+    );
+    return lu.pret && [lu.sort.skillCom2usId, lu.verrouDesPassifs, lu.affrontement.oppose.passifPct];
+  };
+  egal(
+    [parHanwul(FINAL_TOUCH), parHanwul(MARK_OF_BRUSH_TIP)],
+    [[FINAL_TOUCH, 'sort', 0], [MARK_OF_BRUSH_TIP, null, 35]],
+    'HYPOTHÈSE (la règle donnée ne nomme que Jaara) : Final Touch de Hanwul, dont le texte dit la même chose, verrouille de même ; son S1 non',
   );
 
   // PV restants : les PV actuels suivent, le verdict aussi.

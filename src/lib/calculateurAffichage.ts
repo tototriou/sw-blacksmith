@@ -13,6 +13,7 @@ import type {
   ReductionHorsCalcul,
   ReductionsDuMonstre,
   RegleDeReduction,
+  VerrouDesPassifs,
 } from './reductionsSubies';
 
 /** Le code de la ligne d'artéfact « Dgts CRIT reçus ». */
@@ -71,7 +72,8 @@ export function phraseDeLaProtection(protection: ProtectionDuPorteur, t: Diction
  * allié : `coupe`, l'écran a verrouillé ses passifs ; `compte`, au moins un
  * coup l'a reçu ; `sansEffet`, sa condition n'est remplie pour aucun coup, ou
  * une réduction plus forte passe devant lui ; `ignore`, le sort passe ce qu'il
- * fait (un coup mortel annulé, face à un sort qui ignore les effets de survie).
+ * fait (un coup mortel annulé, face à un sort qui ignore les effets de survie ;
+ * tout passif, face à une attaque qui n'active pas les passifs des ennemis).
  */
 export type EtatSurLeSort = 'compte' | 'sansEffet' | 'ignore' | 'coupe';
 
@@ -84,6 +86,10 @@ export interface EtatDUneReduction {
 
 const SANS_EFFET: EtatDUneReduction = { etat: 'sansEffet', pctMin: 0, pctMax: 0 };
 const COUPE: EtatDUneReduction = { etat: 'coupe', pctMin: 0, pctMax: 0 };
+const IGNORE: EtatDUneReduction = { etat: 'ignore', pctMin: 0, pctMax: 0 };
+
+// Un passif verrouillé : par l'écran, « verrouillé » ; par le sort, « ignoré par ce sort ».
+const etatSousVerrou = (verrou: VerrouDesPassifs): EtatSurLeSort => (verrou === 'sort' ? 'ignore' : 'coupe');
 
 // L'état d'une réduction d'après les coups qui l'ont reçue.
 function etatDApresLesCoups(sorts: readonly IssueDuSort[], recu: (coup: IssueDuSort['coups'][number]) => boolean): EtatDUneReduction {
@@ -92,13 +98,18 @@ function etatDApresLesCoups(sorts: readonly IssueDuSort[], recu: (coup: IssueDuS
 }
 
 /** Ce que devient un passif de réduction du défenseur sur ces sorts (le coup normal, et le critique s'il existe). */
-export function etatDuPassif(passif: PassifDeReduction, sorts: readonly IssueDuSort[], passifDesactive: boolean): EtatDUneReduction {
-  if (passifDesactive) return COUPE;
+export function etatDuPassif(passif: PassifDeReduction, sorts: readonly IssueDuSort[], verrou: VerrouDesPassifs | null): EtatDUneReduction {
+  if (verrou) return verrou === 'sort' ? IGNORE : COUPE;
   return etatDApresLesCoups(sorts, (coup) => coup.passif?.skillCom2usId === passif.skillCom2usId);
 }
 
-/** Ce que devient la réduction de l'allié sur ces sorts. Le verrou des passifs du défenseur ne la touche pas. */
-export function etatDeLAllie(sorts: readonly IssueDuSort[]): EtatDUneReduction {
+/**
+ * Ce que devient la réduction de l'allié sur ces sorts. Le verrou que pose
+ * l'écran sur les passifs du défenseur ne la touche pas ; une attaque qui
+ * n'active pas les passifs des ennemis l'ignore, elle aussi.
+ */
+export function etatDeLAllie(sorts: readonly IssueDuSort[], verrou: VerrouDesPassifs | null): EtatDUneReduction {
+  if (verrou === 'sort') return IGNORE;
   return etatDApresLesCoups(sorts, (coup) => coup.parLAllie);
 }
 
@@ -111,9 +122,9 @@ export function etatDeLAllie(sorts: readonly IssueDuSort[]): EtatDUneReduction {
 export function etatDeLaProtection(
   passif: PassifDeProtection,
   sorts: readonly IssueDuSort[],
-  coup: { passifDesactive: boolean; critPossible: boolean }
+  coup: { verrou: VerrouDesPassifs | null; critPossible: boolean }
 ): EtatSurLeSort {
-  if (coup.passifDesactive) return 'coupe';
+  if (coup.verrou) return etatSousVerrou(coup.verrou);
   const unCoup = (test: (c: IssueDuSort['coups'][number]) => boolean) => sorts.some((s) => s.coups.some(test));
   switch (passif.protection.genre) {
     case 'plafondParCoup':
@@ -135,8 +146,8 @@ export function phraseDeLEtat(etat: EtatDUneReduction, t: Dictionnaire): string 
 }
 
 /** Ce que devient, sur ce sort, un passif qui augmente les dégâts reçus : il compte, sauf verrouillé. */
-export function etatDeLaHausse(passifDesactive: boolean): EtatSurLeSort {
-  return passifDesactive ? 'coupe' : 'compte';
+export function etatDeLaHausse(verrou: VerrouDesPassifs | null): EtatSurLeSort {
+  return verrou ? etatSousVerrou(verrou) : 'compte';
 }
 
 /** L'état d'une protection, dit en quelques mots. */
@@ -213,11 +224,16 @@ export function phraseDuPassifDuSort(resume: ResumeDesCoups, t: Dictionnaire): s
  * Les compétences du défenseur qui peuvent le faire survivre à un coup mortel
  * et que le calcul ne lit pas, quand un des deux coups peut le tuer : le
  * verdict n'en tient pas compte, et l'écran le dit. Vide quand aucun coup ne
- * tue, ou que le coup qui tue ignore les effets de survie : il n'y a alors
- * rien dont le verdict ne tienne pas compte.
+ * tue, que le coup qui tue ignore les effets de survie, ou que les passifs du
+ * défenseur sont verrouillés : il n'y a alors rien dont le verdict ne tienne
+ * pas compte.
  */
-export function survieAuCoupMortel(reductions: ReductionsDuMonstre, coups: readonly CoupCalcule[]): ReductionHorsCalcul[] {
-  if (coups.every((c) => c.verdict === 'survit' || tueEnPassantLaSurvie(c))) return [];
+export function survieAuCoupMortel(
+  reductions: ReductionsDuMonstre,
+  coups: readonly CoupCalcule[],
+  verrou: VerrouDesPassifs | null
+): ReductionHorsCalcul[] {
+  if (verrou || coups.every((c) => c.verdict === 'survit' || tueEnPassantLaSurvie(c))) return [];
   return reductions.horsCalcul.filter((r) => r.raison === 'coupMortel');
 }
 
@@ -251,12 +267,17 @@ export interface SurvieIgnoree {
 /**
  * Ce que le sort ignore de la survie du défenseur, pour le dire : le passif
  * qui annule un coup mortel (Garo) et ceux, hors du calcul, qui font survivre
- * à un coup mortel. `null` quand aucun coup ne les ignore, ou que le défenseur
- * n'en porte pas.
+ * à un coup mortel. `null` quand aucun coup ne les ignore, que le défenseur
+ * n'en porte pas, ou que ses passifs sont verrouillés (ils ne jouent déjà
+ * plus).
  */
-export function survieIgnoree(reductions: ReductionsDuMonstre, sorts: readonly IssueDuSort[]): SurvieIgnoree | null {
+export function survieIgnoree(
+  reductions: ReductionsDuMonstre,
+  sorts: readonly IssueDuSort[],
+  verrou: VerrouDesPassifs | null
+): SurvieIgnoree | null {
   const portee = coupsPassantLaSurvie(sorts);
-  if (portee === 'aucun') return null;
+  if (verrou || portee === 'aucun') return null;
   const noms = [
     ...reductions.protections.filter((p) => p.protection.genre === 'coupMortelAnnule').map((p) => p.nom),
     ...reductions.horsCalcul.filter((r) => r.raison === 'coupMortel').map((r) => r.nom),

@@ -5204,6 +5204,8 @@ export const fr = {
       // Le sort, ou un de ses coups, ignore les effets qui résistent à la mort ; `noms` : les passifs du défenseur concernés.
       survieIgnoree: (noms: string, tousLesCoups: boolean) =>
         `${tousLesCoups ? 'Ce sort' : 'Un coup de ce sort'} ignore ce qui fait survivre à un coup mortel : ${noms} ne l'arrête pas.`,
+      // L'attaque dont le texte dit qu'elle n'active pas les passifs des ennemis.
+      passifsNonActives: "Cette attaque n'active pas les passifs des ennemis : ceux du défenseur et de son allié ne comptent pas.",
       detail: 'Détail du résultat',
       defenseurAuCombat: 'Défenseur au combat',
       bouclierPose: 'Bouclier',

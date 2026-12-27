@@ -37,11 +37,13 @@ import { damageSetupLu } from './optimizerRecipe';
 import {
   CODES_LIGNES_DEFENSIVES,
   coupIgnoreLesReductions,
+  coupVerrouilleLesPassifs,
   coupsQuiPassentLaSurvie,
   reductionPourSesAllies,
   reductionsDuMonstre,
   type ReductionPourAllies,
   type ReductionsDuMonstre,
+  type VerrouDesPassifs,
 } from './reductionsSubies';
 import { STATS_AVEC_BASE, monsterBaseStats } from './stats';
 import type { SummonerSkills } from './competencesInvocateur';
@@ -449,6 +451,13 @@ export type CalculDeLEtat =
       critPossible: boolean;
       /** Le sort ignore les effets bénéfiques qui réduisent les dégâts reçus : les boucliers et le buff de DEF. */
       ignoreLesReductions: boolean;
+      /**
+       * Ce qui verrouille les passifs du défenseur, `null` s'ils comptent :
+       * l'attaque elle-même (`sort` : elle n'active pas les passifs des
+       * ennemis, celui de l'allié choisi compris) ou l'interrupteur de l'écran
+       * (`ecran` : l'effet Oubli, qui ne touche pas l'allié). Le sort prime.
+       */
+      verrouDesPassifs: VerrouDesPassifs | null;
       /** Ce que porte la fiche du défenseur : passifs lus, protections, et réductions hors calcul. */
       reductions: ReductionsDuMonstre;
       /** La réduction que l'allié choisi pose sur le défenseur ; `null` : aucun allié, ou il n'en pose pas. */
@@ -482,23 +491,30 @@ export function calculDeLEtat(
   const ignoreLesReductions = coupIgnoreLesReductions(attaquant.detail, sort.skillCom2usId);
   const critPossible = champsDuCombat(sort).crit && !modificateurs.critInterdit;
   const reductionDeLAllie = reductionDeLAllieChoisi(etat, monstreDe);
+  const verrou: VerrouDesPassifs | null = coupVerrouilleLesPassifs(attaquant.detail, sort.skillCom2usId)
+    ? 'sort'
+    : etat.passifDesactive
+      ? 'ecran'
+      : null;
   const affrontement = calculerAffrontement(
     combattantDeLaFiche(etat.attaquant, attaquant.monstre),
     contexte,
     combattantDeLaFiche(etat.defenseur, defenseur.monstre),
     {
       reglage: etat.reglageDefenseur,
-      combatStats: etat.passifDesactive ? [] : modificateursDuMonstre(defenseur.detail).combatStats,
+      combatStats: verrou ? [] : modificateursDuMonstre(defenseur.detail).combatStats,
       pvRestantsPct: etat.pvRestantsPct,
       alliesShield: etat.alliesShield.flatMap((a) => {
         const porteur = monstreDe(a.monstreId);
         return porteur ? [{ pvBase: monsterBaseStats(porteur).hp, sets: a.sets }] : [];
       }),
       bouclierEnPlus: etat.bouclierEnPlus,
-      passifsDeReduction: etat.passifDesactive ? [] : reductions.passifs,
-      protections: etat.passifDesactive ? [] : reductions.protections,
-      haussesSubies: etat.passifDesactive ? [] : reductions.hausses,
-      reductionDeLAllie: reductionDeLAllie?.regle,
+      passifsDeReduction: verrou ? [] : reductions.passifs,
+      protections: verrou ? [] : reductions.protections,
+      haussesSubies: verrou ? [] : reductions.hausses,
+      // L'Oubli posé sur le défenseur ne touche pas son allié ; une attaque
+      // qui n'active pas les passifs des ennemis n'active pas le sien non plus.
+      reductionDeLAllie: verrou === 'sort' ? undefined : reductionDeLAllie?.regle,
       renvoiDeDegats: etat.renvoiDeDegats,
     },
     { ignoreLesReductions, passeLaSurvie: coupsQuiPassentLaSurvie(attaquant.detail) }
@@ -510,6 +526,7 @@ export function calculDeLEtat(
     sort,
     critPossible,
     ignoreLesReductions,
+    verrouDesPassifs: verrou,
     reductions,
     reductionDeLAllie,
   };

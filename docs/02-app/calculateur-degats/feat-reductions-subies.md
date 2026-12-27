@@ -177,7 +177,9 @@ une liste. Le test la compare au corpus.
   l'écran (même source) : la liste ne montre que les formes jouables, donc
   son second éveil.
 - **Les passifs verrouillés du défenseur ne touchent pas l'allié** : son passif
-  est le sien.
+  est le sien. Seule une
+  [attaque qui n'active pas les passifs des ennemis](#lattaque-qui-nactive-pas-les-passifs-des-ennemis)
+  l'éteint aussi.
 
 ## Le passif qui augmente les dégâts reçus
 
@@ -250,6 +252,44 @@ ignore (`survieAuCoupMortel`).
 La table se garde par un balayage : toute compétence dont le texte parle de
 « resist death » ou de « death resistance » doit y être, sinon la
 vérification échoue (`testReductionsSurvieIgnoree`).
+
+## L'attaque qui n'active pas les passifs des ennemis
+
+Le texte de quelques compétences dit que leur attaque « n'active pas les
+passifs des ennemis ». `VERROUILLE_LES_PASSIFS_PAR_ID_CONNUS` les relève dans
+le texte, par identifiant, sur tout le corpus, et `coupVerrouilleLesPassifs`
+dit si le sort choisi en est :
+
+| Portée | Compétences |
+| --- | --- |
+| `tousSesSorts` | le passif Fiery Path (Jaara, et le Phoenix Ténèbres non éveillé) : « When you attack on your turn, your attack does not activate the passive effects of all enemies » |
+| `sonSort` | Final Touch (Hanwul), Air Assassination (Ezio Lumière), The Piercer (Ian), les explosions du Twisted Wraithlord (boss) : « passive skills of all enemies are not activated » |
+
+Sous une telle attaque, `calculDeLEtat` verrouille les passifs sans que
+l'interrupteur de l'écran y soit pour rien (`verrouDesPassifs: 'sort'`) : ni
+les réductions du défenseur, ni ses protections, ni le passif qui augmente les
+dégâts qu'il reçoit, ni ses stats acquises en combat, ni le passif de l'allié
+choisi ne comptent. Les lignes d'artéfact, la Ténacité, les boucliers et le
+buff Renvoi de dégâts ne sont pas des passifs : ils comptent toujours.
+
+Ce que cela repose sur :
+
+- **Règle donnée par l'utilisateur le 2026-12-27, sans relevé en jeu** :
+  l'attaque de Jaara coupe aussi un passif permanent, comme la réduction de
+  Xing Zhe.
+- ⚠️ **Hypothèse** : les autres compétences de la table, que la règle ne
+  nomme pas, font de même, parce que leur texte dit la même chose. Si leur
+  attaque n'empêchait que les passifs qui se déclenchent, une réduction
+  permanente compterait encore contre elles (35 % pour Xing Zhe).
+- ⚠️ **Hypothèse**, lue dans le texte (« of all enemies ») : tous les passifs
+  du défenseur sont concernés, et celui d'un allié du défenseur ne s'active
+  pas non plus. L'autre lecture laisserait compter les 30 % de Darion.
+
+L'effet Oubli que pose un sort ou un passif (Tesarion, Isis, Herne) n'est pas
+dans cette table : c'est un effet posé sur la cible, que l'écran règle par
+son interrupteur (`verrouDesPassifs: 'ecran'`), et qui ne touche pas l'allié.
+Sous l'un ou l'autre verrou, une survie à un coup mortel ne joue plus :
+l'écran n'en avertit pas.
 
 ## Ce qui reste hors du calcul
 

@@ -30,7 +30,7 @@ import {
 } from '../../../lib/calculateurAffichage';
 import type { DetailMonstre } from '../../../lib/monsterSkills';
 import { renduStatsCombat } from '../../../lib/proseStatsCombat';
-import { reductionPourSesAllies, reductionsDuMonstre } from '../../../lib/reductionsSubies';
+import { reductionPourSesAllies, reductionsDuMonstre, type VerrouDesPassifs } from '../../../lib/reductionsSubies';
 import { monsterBaseStats } from '../../../lib/stats';
 import { nomEffet, nomSet } from '../../../i18n/jeu';
 import { useTraduction } from '../../../hooks/useLangue';
@@ -79,6 +79,8 @@ export default function EtatDefenseur({ etat, setEtat, detail, chargement, comba
     () => (calcul.pret ? [calcul.affrontement.normal, ...(calcul.critPossible ? [calcul.affrontement.critique] : [])] : AUCUN_SORT),
     [calcul]
   );
+  // Ce qui verrouille ses passifs : le calcul le dit (l'attaque prime sur l'interrupteur) ; sans calcul, l'interrupteur.
+  const verrou: VerrouDesPassifs | null = calcul.pret ? calcul.verrouDesPassifs : etat.passifDesactive ? 'ecran' : null;
   const icone = (skillCom2usId: number) => {
     const url = detail?.competences.find((c) => c.com2usId === skillCom2usId)?.icone;
     return url ? <img src={url} alt="" className="h-4 w-4 rounded" loading="lazy" /> : undefined;
@@ -187,7 +189,7 @@ export default function EtatDefenseur({ etat, setEtat, detail, chargement, comba
         ) : (
           <ul className="flex flex-col gap-1.5 text-xs text-ink-dim">
             {reductions.passifs.map((passif) => {
-              const surLeSort = etatDuPassif(passif, sorts, etat.passifDesactive);
+              const surLeSort = etatDuPassif(passif, sorts, verrou);
               return (
                 <li key={passif.skillCom2usId} className="flex flex-wrap items-center gap-x-2 gap-y-1" data-passif-reduction={passif.skillCom2usId}>
                   <Jeton icone={icone(passif.skillCom2usId)} libelle={passif.nom} />
@@ -198,7 +200,7 @@ export default function EtatDefenseur({ etat, setEtat, detail, chargement, comba
             })}
             {reductions.protections.map((passif) => {
               const surLeSort = etatDeLaProtection(passif, sorts, {
-                passifDesactive: etat.passifDesactive,
+                verrou,
                 critPossible: calcul.pret && calcul.critPossible,
               });
               return (
@@ -210,7 +212,7 @@ export default function EtatDefenseur({ etat, setEtat, detail, chargement, comba
               );
             })}
             {reductions.hausses.map((h) => {
-              const surLeSort = etatDeLaHausse(etat.passifDesactive);
+              const surLeSort = etatDeLaHausse(verrou);
               const pct = pourcent(h.pct, textes);
               return (
                 <li key={`hausse-${h.skillCom2usId}`} className="flex flex-wrap items-center gap-x-2 gap-y-1" data-hausse-subie={h.skillCom2usId}>
@@ -253,7 +255,7 @@ export default function EtatDefenseur({ etat, setEtat, detail, chargement, comba
             {reductionDeLAllie && (
               <>
                 <span>{phraseDeLaRegle(reductionDeLAllie.regle, textes)}</span>
-                {calcul.pret && <EtatSurCeSort etat={etatDeLAllie(sorts).etat} phrase={phraseDeLEtat(etatDeLAllie(sorts), textes)} />}
+                {calcul.pret && <EtatSurCeSort etat={etatDeLAllie(sorts, verrou).etat} phrase={phraseDeLEtat(etatDeLAllie(sorts, verrou), textes)} />}
               </>
             )}
           </p>

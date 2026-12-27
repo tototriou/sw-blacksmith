@@ -658,6 +658,75 @@ export function coupsQuiPassentLaSurvie(detail: DetailMonstre | null): (skillCom
 }
 
 /**
+ * Qui verrouille les passifs du défenseur : `ecran`, l'interrupteur de l'effet
+ * Oubli posé sur lui ; `sort`, l'attaque elle-même, dont le texte dit qu'elle
+ * n'active pas les passifs des ennemis. Le sort va plus loin que l'Oubli : il
+ * n'active pas non plus le passif d'un allié du défenseur.
+ */
+export type VerrouDesPassifs = 'sort' | 'ecran';
+
+/** Ce qu'une compétence empêche d'activer : sa propre attaque, ou toute attaque de son porteur à son tour. */
+export type PorteeSurLesPassifs = 'sonSort' | 'tousSesSorts';
+
+/**
+ * Les compétences dont le texte du jeu dit que leur attaque n'active pas les
+ * passifs des ennemis (« does not activate the passive effects of all
+ * enemies », « passive skills of all enemies are not activated »). La donnée
+ * ne porte aucun effet pour cela : la table est relevée dans le texte, par
+ * identifiant, sur tout le corpus (tests/reductions-subies.test.ts le
+ * rebalaye).
+ *
+ * Ce que « ne pas activer » recouvre :
+ *
+ * - RÈGLE DONNÉE PAR L'UTILISATEUR (2026-12-27), sans relevé en jeu, pour
+ *   Jaara (Fiery Path, 3216) : son attaque coupe aussi un passif permanent,
+ *   comme la réduction de Xing Zhe.
+ * - ⚠️ HYPOTHÈSE pour les autres compétences, que la règle ne nomme pas : leur
+ *   texte dit la même chose, elles font de même. Si leur attaque n'empêchait
+ *   que les passifs qui se déclenchent, une réduction permanente compterait
+ *   encore contre elles.
+ * - ⚠️ HYPOTHÈSE, lue dans le texte (« of all enemies ») : tout passif du
+ *   défenseur est concerné (réductions, protections, hausse des dégâts reçus,
+ *   stats), et le passif d'un allié du défenseur ne s'active pas non plus
+ *   (Darion, Dias…). Les lignes d'artéfact, la Ténacité, les boucliers et le
+ *   buff Renvoi de dégâts ne sont pas des passifs : ils comptent toujours.
+ *
+ * L'effet Oubli que pose un sort ou un passif (Tesarion, Isis, Herne) n'est
+ * pas ici : c'est un effet posé sur la cible, que l'écran règle par son
+ * interrupteur.
+ */
+const VERROUILLE_LES_PASSIFS_PAR_ID_CONNUS: Record<number, PorteeSurLesPassifs> = {
+  3216: 'tousSesSorts', // Fiery Path (Jaara, Phoenix Ténèbres, passif)
+  13714: 'sonSort', // Final Touch (Hanwul)
+  17214: 'sonSort', // Air Assassination (Ezio Lumière)
+  17714: 'sonSort', // The Piercer (Ian)
+  // Les explosions du Twisted Wraithlord (boss), les cinq éléments.
+  160104: 'sonSort', 160204: 'sonSort', 160304: 'sonSort',
+  161104: 'sonSort', 161204: 'sonSort', 161304: 'sonSort',
+  162104: 'sonSort', 162204: 'sonSort', 162304: 'sonSort',
+  163104: 'sonSort', 163204: 'sonSort', 163304: 'sonSort',
+  164104: 'sonSort', 164204: 'sonSort', 164304: 'sonSort',
+};
+
+/** La table, pour la vérification du corpus (tests/reductions-subies.test.ts). */
+export const VERROUILLE_LES_PASSIFS_CLASSES: Readonly<Record<number, PorteeSurLesPassifs>> = VERROUILLE_LES_PASSIFS_PAR_ID_CONNUS;
+
+/**
+ * L'attaque de ce sort n'active-t-elle pas les passifs des ennemis ? Oui si
+ * le sort choisi le dit, ou si un passif de l'attaquant le dit de toutes ses
+ * attaques. Ce qui tombe alors est décidé par l'appelant (`calculDeLEtat`,
+ * calculateurFiche.ts).
+ */
+export function coupVerrouilleLesPassifs(detail: DetailMonstre | null, skillCom2usId: number | null): boolean {
+  const competences = detail?.competences ?? [];
+  const porteeDe = (c: Competence) => (c.com2usId === null ? undefined : VERROUILLE_LES_PASSIFS_PAR_ID_CONNUS[c.com2usId]);
+  if (competences.some((c) => c.passif && porteeDe(c) === 'tousSesSorts')) return true;
+  // Le sort choisi peut être une compétence auxiliaire : elles sont lues aussi.
+  const toutes = competences.flatMap((c) => [c, ...(c.auxiliaires ?? []).map((a) => a.competence)]);
+  return skillCom2usId !== null && toutes.some((c) => c.com2usId === skillCom2usId && porteeDe(c) === 'sonSort');
+}
+
+/**
  * Les identifiants classés, pour la vérification du corpus
  * (tests/reductions-subies.test.ts). `lues`, `protections` et `horsCalcul` se
  * partagent les compétences d'un PORTEUR ; `pourAllies` (des compétences) et

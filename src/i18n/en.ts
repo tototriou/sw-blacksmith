@@ -4895,6 +4895,7 @@ export const en: Dictionnaire = {
       coupMortel: (nom: string) => `${nom} can let the defender survive a lethal hit: the verdict does not account for it.`,
       survieIgnoree: (noms: string, tousLesCoups: boolean) =>
         `${tousLesCoups ? 'This skill' : 'One hit of this skill'} ignores what lets a monster survive a lethal hit: ${noms} does not stop it.`,
+      passifsNonActives: "This attack does not activate the enemies' passives: the defender's and its ally's do not count.",
       detail: 'Result detail',
       defenseurAuCombat: 'Defender in combat',
       bouclierPose: 'Shield',

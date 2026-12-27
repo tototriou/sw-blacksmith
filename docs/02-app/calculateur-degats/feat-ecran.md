@@ -105,7 +105,7 @@ coup critique confondus :
 | --- | --- | --- |
 | `compte` | au moins un coup l'a reçu | « compte pour ce sort : −35 % », ou la fourchette d'un coup à l'autre |
 | `sansEffet` | sa condition n'est remplie pour aucun coup, ou une réduction plus forte passe devant lui | « sans effet sur ce sort » |
-| `ignore` | le coup mortel annulé (Garo), quand tous les coups du sort ignorent les effets de survie | « ignoré par ce sort » |
+| `ignore` | le coup mortel annulé (Garo), quand tous les coups du sort ignorent les effets de survie ; tout passif du défenseur et celui de son allié, sous une attaque qui n'active pas les passifs des ennemis (Jaara) | « ignoré par ce sort » |
 | `coupe` | les passifs du défenseur sont verrouillés | « verrouillé » |
 
 Une protection compte quand un coup a buté sur son plafond, quand un coup a
@@ -140,8 +140,10 @@ sa place sous le sélecteur : le choisir ne pousse rien.
   le buff Renvoi de dégâts, nommé par le lexique) et ce qui compte encore ;
   une survie à un coup mortel que le calcul ne lit pas, signalée dès qu'un
   coup peut tuer (`survieAuCoupMortel`), sauf quand le coup qui tue ignore
-  les effets de survie ; un sort dont un coup ignore ces effets le dit, en
-  nommant les passifs du défenseur qu'il passe (`survieIgnoree`).
+  les effets de survie ou que les passifs du défenseur sont verrouillés ; un
+  sort dont un coup ignore ces effets le dit, en nommant les passifs du
+  défenseur qu'il passe (`survieIgnoree`) ; une attaque qui n'active pas les
+  passifs des ennemis le dit aussi (`verrouDesPassifs`).
 
 Sur la fiche de l'attaquant, la carte « Dégâts réels » garde son étiquette
 « Calcul partiel » : un sort dont le total omet une part connue du jeu le dit
