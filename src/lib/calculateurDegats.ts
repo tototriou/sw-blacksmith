@@ -16,6 +16,8 @@ import {
   ARTIFACT_DAMAGE_NEUTRE,
   artifactDamageProfile,
   aurasPropresDesRunes,
+  autresBuffsPropresDepuisTotal,
+  resolvedBuffsPropresCount,
   statsDeCombat,
   type AurasPropres,
   type CombatStatProfile,
@@ -165,6 +167,27 @@ export function defenseurAuCombat(
     defenseur.artefacts.length ? artifactDamageProfile(defenseur.artefacts) : ARTIFACT_DAMAGE_NEUTRE,
     { combatStats }
   );
+}
+
+/**
+ * Le réglage du défenseur vu par un sort qui ignore son buff de DEF : le buff
+ * ne hausse plus sa DEF, mais il reste posé sur lui. Un passif qui compte les
+ * effets bénéfiques de son porteur (Crane au second éveil : +25 % de DEF par
+ * effet) garde donc celui-là dans son compte.
+ *
+ * ⚠️ Choix par défaut accepté par l'utilisateur (2026-12-27), sans relevé en
+ * jeu. L'autre lecture (le buff ignoré ne compte plus pour le passif) retire
+ * à Crane 25 % de DEF de plus sous un tel sort.
+ */
+export function reglageSansLeBuffDeDef(reglage: DamageSetup, combatStats: readonly CombatStatProfile[]): DamageSetup {
+  const sansBuff: DamageSetup = { ...reglage, defBuff: false };
+  const comptes = { ...reglage.buffsPropresCount };
+  for (const profil of combatStats) {
+    if (profil.source !== 'buffsPropres') continue;
+    // Le compte que le passif lisait avec le buff, reporté dans la saisie.
+    comptes[profil.skillCom2usId] = autresBuffsPropresDepuisTotal(resolvedBuffsPropresCount(profil.skillCom2usId, reglage), sansBuff);
+  }
+  return { ...sansBuff, buffsPropresCount: comptes };
 }
 
 /** L'état du défenseur au moment du coup. */
@@ -641,10 +664,11 @@ export interface Affrontement {
  *
  * Un sort qui « ignore les effets bénéfiques qui réduisent les dégâts reçus »
  * (`coup.ignoreLesReductions`) passe les boucliers, ne lit pas le buff de DEF
- * du défenseur et passe son buff Renvoi de dégâts ; les passifs de réduction,
- * les lignes d'artéfact et la Ténacité comptent toujours (règles données par
- * l'utilisateur, 2026-12-27, qui y range aussi l'Invincibilité, hors de ce
- * calcul).
+ * du défenseur (`reglageSansLeBuffDeDef` : le buff reste compté par un passif
+ * qui compte ses effets) et passe son buff Renvoi de dégâts ; les passifs de
+ * réduction, les lignes d'artéfact et la Ténacité comptent toujours (règles
+ * données par l'utilisateur, 2026-12-27, qui y range aussi l'Invincibilité,
+ * hors de ce calcul).
  */
 export function calculerAffrontement(
   attaquant: Combattant,
@@ -657,7 +681,7 @@ export function calculerAffrontement(
   // La DEF que le sort traverse : sans le buff de DEF pour un sort qui l'ignore.
   const combatLu =
     coup.ignoreLesReductions && etat.reglage.defBuff
-      ? { ...combat, def: defenseurAuCombat(defenseur, { ...etat.reglage, defBuff: false }, etat.combatStats).def }
+      ? { ...combat, def: defenseurAuCombat(defenseur, reglageSansLeBuffDeDef(etat.reglage, etat.combatStats ?? []), etat.combatStats).def }
       : combat;
   const auCombat = attaquantAuCombat(attaquant, contexte);
   const pvRestantsPct = Math.min(100, Math.max(0, etat.pvRestantsPct));

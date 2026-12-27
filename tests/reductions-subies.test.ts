@@ -38,6 +38,8 @@ import {
   calculerAffrontement,
   combattantDeLaSaisie,
   defenseOpposee,
+  defenseurAuCombat,
+  reglageSansLeBuffDeDef,
   type Combattant,
   type EtatDuDefenseur,
   type SaisieCombattant,
@@ -698,6 +700,8 @@ export function testReductionsLignesArtefact() {
 
 // Ténacité selon la DEF (type 5) : −1 % de dégâts reçus par tranche.
 const TENACITE_SELON_DEF = 5;
+const CRANE_2A = 20833;
+const STRANGE_REVERSIBLE_REACTION = 11663;
 
 export function testReductionsAffrontement() {
   titre('Réductions subies · calculateur — Lushen sur Xing Zhe : Stone Monkey compte d’office');
@@ -1030,6 +1034,48 @@ export function testReductionsAffrontement() {
     [renvoiIgnore.oppose.facteurRenvoi, renvoiIgnore.critique.degats, renvoiIgnore.normal.degats],
     [1, quiIgnore.critique.degats, quiIgnore.normal.degats],
     'RÈGLE DONNÉE PAR L’UTILISATEUR, sans relevé : un sort qui ignore passe aussi le buff Renvoi de dégâts',
+  );
+
+  titre('Réductions subies · affrontement — CHOIX PAR DÉFAUT ACCEPTÉ PAR L’UTILISATEUR, sans relevé : sous un sort qui ignore son buff de DEF, Crane garde la DEF que son passif tire de ce buff');
+  // Strange Reversible Reaction (11663) : +25 % de DEF par effet bénéfique posé sur Crane (second éveil).
+  const statsDeCrane = modificateursDuMonstre(fiche(CRANE_2A)).combatStats;
+  ok(statsDeCrane.some((p) => p.skillCom2usId === STRANGE_REVERSIBLE_REACTION && p.source === 'buffsPropres' && p.defPct === 25), 'précondition : son passif compte ses effets bénéfiques, 25 % de DEF chacun');
+  const crane = combattantDeLaSaisie(BASE_XING_ZHE, 'wind', { bonus: { hp: 9000, def: 500 } });
+  const defDeCrane = (reglage: DamageSetup) => defenseurAuCombat(crane, reglage, statsDeCrane).def;
+  const sousBuff: DamageSetup = { ...DEFAULT_DAMAGE_SETUP, defBuff: true };
+  const unEffetSansBuff: DamageSetup = { ...DEFAULT_DAMAGE_SETUP, buffsPropresCount: { [STRANGE_REVERSIBLE_REACTION]: 1 } };
+  ok(
+    defDeCrane(DEFAULT_DAMAGE_SETUP) < defDeCrane(unEffetSansBuff) && defDeCrane(unEffetSansBuff) < defDeCrane(sousBuff),
+    'précondition : sans effet < un effet compté par le passif < le buff de DEF et sa part du passif',
+  );
+  egal(
+    defDeCrane(reglageSansLeBuffDeDef(sousBuff, statsDeCrane)),
+    defDeCrane(unEffetSansBuff),
+    'la DEF que lit le sort : sans la hausse du buff, avec le buff toujours compté par le passif',
+  );
+  egal(
+    defDeCrane(reglageSansLeBuffDeDef({ ...sousBuff, buffsPropresCount: { [STRANGE_REVERSIBLE_REACTION]: 2 } }, statsDeCrane)),
+    defDeCrane({ ...DEFAULT_DAMAGE_SETUP, buffsPropresCount: { [STRANGE_REVERSIBLE_REACTION]: 3 } }),
+    '… avec deux autres effets saisis : trois effets comptés, comme avant',
+  );
+  // Une ancienne recette saisit le TOTAL, où le buff de DEF compte au moins pour un.
+  const ancienne: DamageSetup = { ...sousBuff, buffsPropresCountAutres: false };
+  egal(
+    defDeCrane(reglageSansLeBuffDeDef(ancienne, statsDeCrane)),
+    defDeCrane({ ...ancienne, defBuff: false, buffsPropresCount: { [STRANGE_REVERSIBLE_REACTION]: 1 } }),
+    '… une ancienne recette, sans compte saisi : le buff reste compté pour un',
+  );
+  egal(reglageSansLeBuffDeDef(sousBuff, []).buffsPropresCount, {}, 'un défenseur sans tel passif : aucun compte ajouté');
+  const etatDeCrane = (reglage: DamageSetup) => etat({ reglage, combatStats: statsDeCrane });
+  const surCrane = calculerAffrontement(attaquant, contexte, crane, etatDeCrane(sousBuff), { ignoreLesReductions: true }).critique.degats;
+  egal(
+    surCrane,
+    calculerAffrontement(attaquant, contexte, crane, etatDeCrane(unEffetSansBuff), { ignoreLesReductions: true }).critique.degats,
+    'les dégâts du sort qui ignore : ceux d’un Crane sans buff de DEF dont le passif compte un effet',
+  );
+  ok(
+    surCrane < calculerAffrontement(attaquant, contexte, crane, etatDeCrane(DEFAULT_DAMAGE_SETUP), { ignoreLesReductions: true }).critique.degats,
+    'ce que l’autre hypothèse donnerait (le buff ignoré ne compte plus pour le passif) : des dégâts plus hauts',
   );
 }
 

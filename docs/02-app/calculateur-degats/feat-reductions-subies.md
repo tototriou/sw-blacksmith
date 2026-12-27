@@ -216,6 +216,13 @@ boucliers, lit la DEF du défenseur sans son buff, et `defenseOpposee` lui rend
 un facteur de Renvoi de dégâts de 1. Sous ce buff, un tel sort porte donc
 1 / 0,7 fois plus qu'un sort ordinaire.
 
+Le buff de DEF ignoré **reste posé** sur le défenseur : il ne hausse plus sa
+DEF, mais un passif qui compte les effets bénéfiques de son porteur le compte
+toujours (`reglageSansLeBuffDeDef`). Crane au second éveil garde donc les
+25 % de DEF que Strange Reversible Reaction tire de ce buff. ⚠️ Choix par
+défaut accepté par l'utilisateur le 2026-12-27, sans relevé en jeu : l'autre
+lecture lui retire ces 25 % avec le buff.
+
 ## Le coup qui ignore les effets de survie
 
 Le texte de certaines compétences dit que leur attaque « ignore tous les
