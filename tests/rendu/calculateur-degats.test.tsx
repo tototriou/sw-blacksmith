@@ -60,6 +60,16 @@ const SURTR = 18812; // Berserk : un état qui baisse sa DEF, partagé avec une 
 const SUMMARY_CONVICTION = 9612; // S3 de Surtr : ignore les effets qui résistent à la mort
 const JAARA = 14515; // son passif Fiery Path : ses attaques n'activent pas les passifs des ennemis
 const ARCANE_BLAST = 3205;
+const KINKI = 25114; // ne reçoit pas de coup critique
+const CIRI_EAU = 29311; // ne reçoit pas de coup critique d'un attaquant plus lent
+const HELENA = 21512; // −50 % de dégâts reçus d'un attaquant Eau
+const SONORA = 20312; // +30 % de dégâts reçus
+const HALPHAS = 16314; // invincible quand ses PV passent sous 50 % : hors calcul
+const WOLYUNG = 18315;
+const DAGGER_OF_GRUDGE = 9115; // quatre coups qui ignorent les effets bénéfiques qui réduisent les dégâts
+const RINA = 15311; // un bouclier posé par son passif : hors calcul
+const VARUS = 11515; // à l'éveil simple, sa DEF +50 % n'est pas lue : hors calcul
+const MIHO_2A = 15035; // ne meurt pas d'un coup critique : hors calcul
 
 const MONSTRES = loadMonstersList();
 const PAR_ID: ReadonlyMap<string, Monster> = new Map(MONSTRES.map((m) => [String(m.id), m]));
@@ -256,6 +266,33 @@ export function testRenduCalculateurEtatDefenseur() {
   ok(bombe.calcul.pret && !bombe.calcul.critPossible, 'précondition : la bombe de Seara ne peut pas être critique');
   ok(ligne(etatDefenseur(bombe), 'data-passif-protection', protectionCamilla.skillCom2usId).endsWith('sans effet sur ce sort'),
     '… sans effet sous un sort qui ne peut pas être critique');
+
+  // Un coup critique interdit : la ligne dit la règle du passif, et ce qu'il fait de ce sort.
+  const surKinki = scene(LUSHEN, FLYING_CARDS, KINKI);
+  ok(surKinki.calcul.pret && surKinki.calcul.critiqueInterdit?.skillCom2usId === 15014, 'précondition : Kinki interdit le coup critique de Flying Cards');
+  egal(ligne(etatDefenseur(surKinki), 'data-passif-protection', 15014),
+    'Banging Head Against A Brick Wall ne reçoit pas de coup critique retire à ce sort son coup critique', 'Kinki : sa protection est dite, et elle retire au sort son coup critique');
+  egal(ligne(etatDefenseur(scene(SEARA, FATE_OF_DESTRUCTION, KINKI)), 'data-passif-protection', 15014),
+    'Banging Head Against A Brick Wall ne reçoit pas de coup critique sans effet sur ce sort', '… sans effet sous un sort qui n’avait pas de coup critique');
+  egal(ligne(etatDefenseur(scene(LUSHEN, FLYING_CARDS, CIRI_EAU)), 'data-passif-protection', 19011),
+    "Lady of Space and Time ne reçoit pas de coup critique d'un attaquant plus lent que lui au combat sans effet sur ce sort", 'Ciri face à un Lushen plus rapide : sa condition est dite, et elle est sans effet');
+
+  // Les passifs que seul le texte du jeu signale : comptés (Helena, Sonora) ou dits non comptés, avec leur raison.
+  egal(ligne(etatDefenseur(scene(LUSHEN, FLYING_CARDS, HELENA)), 'data-passif-reduction', 12312),
+    "Eternal Flame −50 % de dégâts reçus d'un attaquant Eau sans effet sur ce sort", 'Helena face à Lushen (Vent) : sa réduction face à l’Eau est dite, sans effet ici');
+  egal(ligne(etatDefenseur(scene(LUSHEN, FLYING_CARDS, SONORA)), 'data-hausse-subie', 11112),
+    'Burning Body +30 % de dégâts reçus compte pour ce sort : +30 %', 'Sonora : ses 30 % de dégâts reçus en plus sont dits, et comptés');
+  const nonCompte = (defenseurId: number, skillCom2usId: number) => ligne(etatDefenseur(scene(LUSHEN, FLYING_CARDS, defenseurId)), 'data-reduction-hors-calcul', skillCom2usId);
+  egal(
+    [nonCompte(HALPHAS, 7514), nonCompte(RINA, 6711), nonCompte(VARUS, 2515), nonCompte(MIHO_2A, 6165)],
+    [
+      "Endless Attachment non compté : le rend invincible quand ses PV passent sous un seuil : le verdict n'en tient pas compte",
+      'Mana Shield non compté : peut poser un bouclier sur lui : à saisir dans « Autre bouclier »',
+      'Dark Guardian non compté : hausse sa DEF ou ses PV max : le calcul ne lit pas cette hausse',
+      "Eye For An Eye non compté : fait survivre à un coup mortel : le verdict n'en tient pas compte",
+    ],
+    'Halphas, Rina, Varus à l’éveil simple et Miho au second éveil : chacun est dit non compté, avec sa raison',
+  );
 
   // La fiche de compétences du défenseur porte ses passifs : en route, le calcul
   // l'attend ; absente, l'écran dit que rien n'en est compté.
@@ -474,6 +511,54 @@ export function testRenduCalculateurResultat() {
     egal(valeurs(html, 'data-verdict').length, 1, `${format} · … un seul verdict, celui du coup normal`);
   }
   ok(texteVisible(rendre(<ResumeResultat calcul={bombe.calcul} />)).includes('Coup critique Ce sort ne peut pas être critique.'), 'résumé : de même');
+
+  // Un défenseur qui ne reçoit pas de coup critique : l'écran dit que c'est lui qui l'interdit, pas le sort.
+  const surKinki = scene(LUSHEN, FLYING_CARDS, KINKI);
+  for (const [format, html] of [['téléphone', resultatTelephone(surKinki)], ['ordinateur', resultatOrdinateur(surKinki)]] as const) {
+    const texte = texteVisible(html);
+    ok(texte.includes('Critique interdit par le défenseur.') && !texte.includes('Ce sort ne peut pas être critique.'), `${format} · Flying Cards sur Kinki : le critique est dit interdit par le défenseur`);
+    egal(valeurs(html, 'data-verdict').length, 1, `${format} · … un seul verdict, celui du coup normal`);
+  }
+  ok(texteVisible(rendre(<ResumeResultat calcul={surKinki.calcul} />)).includes('Coup critique Critique interdit par le défenseur.'), 'résumé : de même');
+  ok(
+    texteVisible(resultatOrdinateur(scene(SEARA, FATE_OF_DESTRUCTION, KINKI))).includes('Ce sort ne peut pas être critique.'),
+    'la bombe de Seara sur Kinki : c’est le sort qui n’a pas de coup critique, l’écran ne l’impute pas au défenseur',
+  );
+
+  // Halphas devient invincible quand ses PV passent sous 50 % : le calcul ne le lit pas, et le verdict d'un sort
+  // à plusieurs coups qui peut tuer le dit.
+  const INVINCIBLE = "Endless Attachment peut rendre le défenseur invincible au milieu du sort : le verdict n'en tient pas compte.";
+  const halphasMenace = scene(LUSHEN, AMPUTATION_MAGIC, HALPHAS, { pvRestantsPct: 60 }, 6000);
+  ok(
+    halphasMenace.calcul.pret && halphasMenace.calcul.affrontement.critique.verdict === 'tue' && halphasMenace.calcul.affrontement.critique.coups.length === 3,
+    'précondition : Halphas à 60 % de PV meurt sous les trois coups d’Amputation Magic',
+  );
+  for (const [format, html] of [['téléphone', resultatTelephone(halphasMenace)], ['ordinateur', resultatOrdinateur(halphasMenace)]] as const) {
+    ok(texteVisible(html).includes(INVINCIBLE), `${format} · Amputation Magic sur Halphas : l’avertissement dit que le verdict ne compte pas son invincibilité`);
+    egal(valeurs(html, 'data-survie-non-comptee'), ['invincible'], `${format} · … et lui seul`);
+  }
+  ok(
+    !texteVisible(resultatOrdinateur(scene(LUSHEN, FLYING_CARDS, HALPHAS, { pvRestantsPct: 5 }))).includes('invincible'),
+    'un sort d’un seul coup qui tue : pas d’avertissement, l’invincibilité viendrait après',
+  );
+  ok(
+    !texteVisible(resultatOrdinateur(scene(LUSHEN, AMPUTATION_MAGIC, HALPHAS, { pvRestantsPct: 60 }, 100))).includes('invincible'),
+    'un sort qui ne tue pas : pas d’avertissement',
+  );
+  ok(
+    !texteVisible(resultatOrdinateur(scene(LUSHEN, AMPUTATION_MAGIC, HALPHAS, { pvRestantsPct: 60, passifDesactive: true }, 6000))).includes('invincible'),
+    'passifs verrouillés : pas d’avertissement',
+  );
+  // Règle donnée par l'utilisateur : un sort qui « ignore les effets qui réduisent les dégâts » passe l'invincibilité.
+  const halphasSousIgnore = scene(WOLYUNG, DAGGER_OF_GRUDGE, HALPHAS, { pvRestantsPct: 60 }, 6000);
+  ok(
+    halphasSousIgnore.calcul.pret &&
+      halphasSousIgnore.calcul.ignoreLesReductions &&
+      halphasSousIgnore.calcul.affrontement.critique.verdict === 'tue' &&
+      halphasSousIgnore.calcul.affrontement.critique.coups.length === 4,
+    'précondition : les quatre coups de Dagger of Grudge ignorent les réductions et tuent Halphas à 60 % de PV',
+  );
+  egal(valeurs(resultatOrdinateur(halphasSousIgnore), 'data-survie-non-comptee'), [], '… sans avertissement : ce sort passe l’invincibilité');
 
   const ignore = scene(LAIKA, DRAGONS_MIGHT, XING_ZHE, { defenseur: avecSaisie(ficheDeLEspece(String(espece(XING_ZHE).id)), { bonus: { hp: 9000, def: 500 }, setsShield: 2 }) });
   ok(ignore.calcul.pret && ignore.calcul.ignoreLesReductions, 'précondition : Dragon’s Might ignore les effets qui réduisent les dégâts');

@@ -395,7 +395,8 @@ import { testCalculateurAffichageNombres, testCalculateurAffichageRegles, testCa
   testCalculateurAffichageCoups } from './calculateur-affichage.test';
 import { testReductionsModeleTerme, testReductionsModeleCorpus, testReductionsModeleRecette, testReductionsTable,
   testReductionsProtections, testReductionsPourAllies, testReductionsCorpus, testReductionsLignesArtefact, testReductionsAffrontement,
-  testReductionsCoupParCoup, testReductionsIgnorees, testReductionsSurvieIgnoree, testReductionsPassifsNonActives } from './reductions-subies.test';
+  testReductionsCoupParCoup, testReductionsIgnorees, testReductionsSurvieIgnoree, testReductionsPassifsNonActives,
+  testReductionsCritiqueInterdit, testReductionsCorpusDuTexte } from './reductions-subies.test';
 import testDegatsAttaquesAuxiliaires from './degats-attaques-auxiliaires.test';
 import testStockage from './stockage.test';
 import testMigrationStockage from './migration-stockage.test';
@@ -1061,6 +1062,8 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testReductionsIgnorees', testReductionsIgnorees],
   ['testReductionsSurvieIgnoree', testReductionsSurvieIgnoree],
   ['testReductionsPassifsNonActives', testReductionsPassifsNonActives],
+  ['testReductionsCritiqueInterdit', testReductionsCritiqueInterdit],
+  ['testReductionsCorpusDuTexte', testReductionsCorpusDuTexte],
   ['testDegatsAttaquesAuxiliaires', testDegatsAttaquesAuxiliaires],
   ['testDegatsFormulesApi', testDegatsFormulesApi],
   ['testDegatsPorteesParLaProse', testDegatsPorteesParLaProse],

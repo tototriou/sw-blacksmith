@@ -121,7 +121,10 @@ compétences encore en route), ou :
   aucun de ses passifs n'est lu, et l'écran le dit ;
 - l'affrontement (`calculerAffrontement`) en coup normal et en coup critique ;
 - le sort retenu (`resolveDamageSkill`) ;
-- `critPossible` : le sort peut-il être critique ;
+- `critPossible` : le sort peut-il être critique sur ce défenseur ;
+- `critiqueInterdit` : le passif du défenseur qui retire au sort son coup
+  critique (Kinki, Ciri, Rigna), `null` quand le sort n'en avait pas ou que
+  rien ne l'interdit ;
 - `ignoreLesReductions` : le sort ignore-t-il les effets bénéfiques qui
   réduisent les dégâts (les boucliers, le buff de DEF et le buff Renvoi de
   dégâts) ;

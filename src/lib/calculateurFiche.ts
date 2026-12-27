@@ -41,6 +41,7 @@ import {
   coupsQuiPassentLaSurvie,
   reductionPourSesAllies,
   reductionsDuMonstre,
+  type PassifDeProtection,
   type ReductionPourAllies,
   type ReductionsDuMonstre,
   type VerrouDesPassifs,
@@ -447,8 +448,14 @@ export type CalculDeLEtat =
       affrontement: Affrontement;
       /** Le sort retenu (`resolveDamageSkill`). */
       sort: SkillDamageProfile;
-      /** Ce sort peut-il être critique ? Sinon les deux coups sont le même. */
+      /** Ce sort peut-il être critique sur ce défenseur ? Sinon les deux coups sont le même. */
       critPossible: boolean;
+      /**
+       * Le passif du défenseur qui retire au sort son coup critique, `null`
+       * quand aucun ne le fait : le sort n'en avait pas, le défenseur n'en
+       * porte pas, ou sa condition n'est pas remplie.
+       */
+      critiqueInterdit: PassifDeProtection | null;
       /** Le sort ignore les effets bénéfiques qui réduisent les dégâts reçus : les boucliers et le buff de DEF. */
       ignoreLesReductions: boolean;
       /**
@@ -489,7 +496,7 @@ export function calculDeLEtat(
   const contexte = contexteDegatsSansArtefacts(modificateurs, sort, etat.reglageAttaquant, attaquant.monstre.element);
   const reductions = reductionsDuMonstre(defenseur.detail);
   const ignoreLesReductions = coupIgnoreLesReductions(attaquant.detail, sort.skillCom2usId);
-  const critPossible = champsDuCombat(sort).crit && !modificateurs.critInterdit;
+  const critDuSort = champsDuCombat(sort).crit && !modificateurs.critInterdit;
   const reductionDeLAllie = reductionDeLAllieChoisi(etat, monstreDe);
   const verrou: VerrouDesPassifs | null = coupVerrouilleLesPassifs(attaquant.detail, sort.skillCom2usId)
     ? 'sort'
@@ -519,12 +526,15 @@ export function calculDeLEtat(
     },
     { ignoreLesReductions, passeLaSurvie: coupsQuiPassentLaSurvie(attaquant.detail) }
   );
+  // Le défenseur peut retirer au sort un critique qu'il avait ; il ne lui en donne pas.
+  const critiqueInterdit = critDuSort ? affrontement.critiqueInterdit : null;
   return {
     pret: true,
     ficheDefenseurAbsente: defenseur.detail === null,
     affrontement,
     sort,
-    critPossible,
+    critPossible: critDuSort && critiqueInterdit === null,
+    critiqueInterdit,
     ignoreLesReductions,
     verrouDesPassifs: verrou,
     reductions,

@@ -5135,6 +5135,7 @@ export const fr = {
             plafondParCoup: 'plafonne un coup de ce sort',
             coupMortelAnnule: 'annule un coup de ce sort',
             critiqueReduit: 'compte sur le coup critique',
+            critiqueInterdit: 'retire à ce sort son coup critique',
           },
         },
         regles: {
@@ -5150,6 +5151,10 @@ export const fr = {
           plafondParCoup: (pct: number) => `un coup ne lui retire pas plus de ${pct} % de ses PV max`,
           coupMortelAnnule: 'le premier coup qui devait le tuer est annulé',
           critiqueReduit: (facteur: string) => `les dégâts d'un coup critique reçu sont multipliés par ${facteur}`,
+          critiqueInterdit: {
+            toujours: 'ne reçoit pas de coup critique',
+            attaquantPlusLent: "ne reçoit pas de coup critique d'un attaquant plus lent que lui au combat",
+          },
         },
         // Un passif qui augmente les dégâts que reçoit son porteur.
         hausse: (pct: string) => `+${pct} % de dégâts reçus`,
@@ -5158,6 +5163,10 @@ export const fr = {
           etat: "dépend d'un état du combat que les fiches ne disent pas",
           courbe: 'sa valeur suit une échelle que le jeu ne donne pas',
           coupMortel: "fait survivre à un coup mortel : le verdict n'en tient pas compte",
+          invincible: "le rend invincible quand ses PV passent sous un seuil : le verdict n'en tient pas compte",
+          // « Autre bouclier » : le champ de la carte, `boucliers.enPlus`.
+          bouclier: 'peut poser un bouclier sur lui : à saisir dans « Autre bouclier »',
+          stat: 'hausse sa DEF ou ses PV max : le calcul ne lit pas cette hausse',
           autre: "n'est pas un pourcentage des dégâts",
           nonClasse: 'pas encore lu',
         },
@@ -5198,9 +5207,12 @@ export const fr = {
       verdicts: { tue: 'Tue', incertain: 'Incertain', survit: 'Ne tue pas' },
       incertain: (pct: string) => `La variance des dégâts (± ${pct} %) décide.`,
       critImpossible: 'Ce sort ne peut pas être critique.',
+      // Un passif du défenseur lui épargne le coup critique de cet attaquant.
+      critInterdit: 'Critique interdit par le défenseur.',
       memesDegats: 'Coup normal et coup critique infligent ici les mêmes dégâts.',
       ficheDefenseurAbsente: "Les compétences du défenseur sont indisponibles : aucun de ses passifs n'est compté.",
       coupMortel: (nom: string) => `${nom} peut faire survivre le défenseur à un coup mortel : le verdict n'en tient pas compte.`,
+      invincible: (nom: string) => `${nom} peut rendre le défenseur invincible au milieu du sort : le verdict n'en tient pas compte.`,
       // Le sort, ou un de ses coups, ignore les effets qui résistent à la mort ; `noms` : les passifs du défenseur concernés.
       survieIgnoree: (noms: string, tousLesCoups: boolean) =>
         `${tousLesCoups ? 'Ce sort' : 'Un coup de ce sort'} ignore ce qui fait survivre à un coup mortel : ${noms} ne l'arrête pas.`,

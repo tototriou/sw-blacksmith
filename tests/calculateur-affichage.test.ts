@@ -44,6 +44,8 @@ const BARRIER: PassifDeReduction = { skillCom2usId: 2411, nom: 'Barrier', regle:
 const NOBLE_BLOOD: PassifDeProtection = { skillCom2usId: 7812, nom: 'Noble Blood', protection: { genre: 'plafondParCoup', pctPvMax: 24 } };
 const NARROW_ESCAPE: PassifDeProtection = { skillCom2usId: 4812, nom: 'Narrow Escape', protection: { genre: 'coupMortelAnnule' } };
 const FIRST_AID: PassifDeProtection = { skillCom2usId: 6011, nom: 'First Aid', protection: { genre: 'critiqueReduit', facteur: 0.5 } };
+const KINKI: PassifDeProtection = { skillCom2usId: 15014, nom: 'Banging Head Against A Brick Wall', protection: { genre: 'critiqueInterdit', quand: 'toujours' } };
+const CIRI: PassifDeProtection = { skillCom2usId: 19011, nom: 'Lady of Space and Time', protection: { genre: 'critiqueInterdit', quand: 'attaquantPlusLent' } };
 
 // Un coup reçu, sans passif ni protection par défaut.
 function coup(extra: Partial<CoupRecu> = {}): CoupRecu {
@@ -84,7 +86,18 @@ export function testCalculateurAffichageRegles() {
     ok(phraseDeLaProtection(NOBLE_BLOOD.protection, t).includes('24'), `${langue} · plafond par coup : le pourcentage des PV max`);
     ok(phraseDeLaProtection(FIRST_AID.protection, t).includes(pourcent(0.5, t)), `${langue} · coup critique réduit : le facteur`);
     ok(phraseDeLaProtection(NARROW_ESCAPE.protection, t).length > 10, `${langue} · coup mortel annulé : une phrase`);
+    const [toujours, plusLent] = [phraseDeLaProtection(KINKI.protection, t), phraseDeLaProtection(CIRI.protection, t)];
+    ok(plusLent.startsWith(toujours) && plusLent.length > toujours.length, `${langue} · coup critique interdit : la même phrase, plus sa condition pour l’attaquant plus lent (${plusLent})`);
+    ok(
+      t.calculateur.defenseur.reductions.raisons.bouclier.includes(t.calculateur.defenseur.boucliers.enPlus),
+      `${langue} · un bouclier de passif renvoie au champ « ${t.calculateur.defenseur.boucliers.enPlus} », sous son libellé`,
+    );
   }
+  egal(
+    [phraseDeLaProtection(KINKI.protection, fr), phraseDeLaProtection(CIRI.protection, fr)],
+    ['ne reçoit pas de coup critique', "ne reçoit pas de coup critique d'un attaquant plus lent que lui au combat"],
+    'fr · coup critique interdit : les deux phrases entières',
+  );
   egal(
     phraseDeLaRegle({ quand: 'statAttaquantPlusBasse', stat: 'spd', pct: 20 }, fr),
     "−20 % de dégâts reçus d'un attaquant dont la stat VIT au combat est plus basse que la sienne",
@@ -164,6 +177,22 @@ export function testCalculateurAffichageEtats() {
     'chaque protection qui compte dit ce qu’elle a fait',
   );
   egal([phraseDeLEtatDeProtection('sansEffet', NOBLE_BLOOD, fr), phraseDeLEtatDeProtection('coupe', NOBLE_BLOOD, fr)], ['sans effet sur ce sort', 'verrouillé'], 'sinon : les mêmes mots que pour une réduction');
+
+  titre('Calculateur · affichage — le coup critique interdit compte quand c’est ce passif qui retire au sort son coup critique');
+  const interdit = (p: PassifDeProtection, critiqueInterditPar: number | null | undefined, verrou: VerrouDesPassifs | null = null) =>
+    etatDeLaProtection(p, constant, { verrou, critPossible: false, critiqueInterditPar });
+  egal(
+    [interdit(KINKI, 15014), interdit(KINKI, null), interdit(KINKI, undefined), interdit(KINKI, 19011)],
+    ['compte', 'sansEffet', 'sansEffet', 'sansEffet'],
+    'il compte quand le calcul le désigne ; sans effet quand le sort n’avait pas de coup critique, ou qu’un autre passif l’a retiré',
+  );
+  egal(interdit(CIRI, null), 'sansEffet', 'Ciri face à un attaquant plus rapide : sans effet');
+  egal([interdit(KINKI, 15014, 'ecran'), interdit(KINKI, 15014, 'sort')], ['coupe', 'ignore'], 'verrouillé par l’écran ou ignoré par l’attaque, comme les autres protections');
+  egal(
+    [phraseDeLEtatDeProtection('compte', KINKI, fr), phraseDeLEtatDeProtection('compte', KINKI, en)],
+    ['retire à ce sort son coup critique', 'removes this skill’s critical hit'],
+    'la ligne dit ce qu’il a fait, dans les deux langues',
+  );
 }
 
 export function testCalculateurAffichageParts() {
@@ -238,6 +267,31 @@ export function testCalculateurAffichageCoups() {
   egal(survieSansVerrou([calcule('survit'), calcule('survit')]), [], 'aucun coup ne tue : rien à signaler');
   egal(survieSansVerrou([calcule('survit'), calcule('tue')]).map((r) => r.skillCom2usId), [10012], 'un coup tue : la compétence est signalée, elle seule');
   egal(survieSansVerrou([calcule('incertain')]).length, 1, 'un coup incertain suffit');
+
+  titre('Calculateur · affichage — une invincibilité sous un seuil de PV, hors calcul, n’est signalée que si un sort à plusieurs coups peut tuer');
+  const halphas: ReductionsDuMonstre = { passifs: [], protections: [], hausses: [], horsCalcul: [{ skillCom2usId: 7514, nom: 'Endless Attachment', raison: 'invincible' }] };
+  const enCoups = (nombre: number, verdict: CoupCalcule['verdict']): CoupCalcule => ({
+    ...sort(Array.from({ length: nombre }, () => coup())), degatsMin: 0, degatsMax: 0, verdict,
+  });
+  const invincible = (coups: readonly CoupCalcule[], verrou: VerrouDesPassifs | null = null, ignoreLesReductions = false) =>
+    survieAuCoupMortel(halphas, coups, verrou, ignoreLesReductions).map((r) => r.skillCom2usId);
+  egal(invincible([enCoups(3, 'tue')]), [7514], 'un sort de trois coups qui tue : signalée, un coup suivant pouvait ne plus porter');
+  egal(invincible([enCoups(1, 'tue')]), [], 'un sort d’un seul coup : rien, l’invincibilité vient après le coup');
+  egal(invincible([enCoups(3, 'survit')]), [], 'aucun sort ne tue : rien');
+  egal(invincible([enCoups(1, 'tue'), enCoups(2, 'incertain')]), [7514], 'un des deux sorts montrés, à plusieurs coups, peut tuer : signalée');
+  egal(
+    invincible([enCoups(3, 'tue')], null, true),
+    [],
+    'RÈGLE DONNÉE PAR L’UTILISATEUR, sans relevé : un sort qui ignore les effets de réduction passe l’invincibilité, rien à signaler',
+  );
+  egal([invincible([enCoups(3, 'tue')], 'ecran'), invincible([enCoups(3, 'tue')], 'sort')], [[], []], 'passifs verrouillés : rien à signaler');
+  egal(
+    survieAuCoupMortel(halphas, [{ ...enCoups(3, 'tue'), coups: [coup({ passeLaSurvie: true }), coup({ passeLaSurvie: true }), coup({ passeLaSurvie: true })], tue: true }], null).length,
+    1,
+    'un sort qui ignore les effets qui résistent à la mort ne passe pas l’invincibilité pour autant : signalée',
+  );
+  egal(survieSansVerrou([enCoups(3, 'tue')]).map((r) => r.raison), ['coupMortel'], 'une survie à un coup mortel reste signalée pour elle-même, quel que soit le nombre de coups');
+  egal(survieAuCoupMortel(reductions, [calcule('tue')], null, true).length, 1, '… et un sort qui ignore les effets de réduction ne la fait pas taire');
 
   titre('Calculateur · affichage — un coup qui ignore les effets de survie : plus d’avertissement, et l’écran dit ce qu’il ignore');
   // Trois coups de 1 000 : les deux premiers entament, le dernier tue.

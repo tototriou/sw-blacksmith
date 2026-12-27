@@ -109,13 +109,18 @@ coup critique confondus :
 | `coupe` | les passifs du défenseur sont verrouillés | « verrouillé » |
 
 Une protection compte quand un coup a buté sur son plafond, quand un coup a
-été annulé, ou, pour un coup critique réduit, quand le sort peut être
-critique. Un passif qui augmente les dégâts que reçoit le défenseur (Darion
-au second éveil) a sa ligne, « +15 % de dégâts reçus », et compte pour tout
+été annulé, pour un coup critique réduit quand le sort peut être critique, et
+pour un coup critique interdit (Kinki, Ciri, Rigna) quand c'est ce passif qui
+retire au sort son coup critique : elle dit alors « retire à ce sort son coup
+critique », et « sans effet sur ce sort » sous un sort qui n'en avait pas. Un
+passif qui augmente les dégâts que reçoit le défenseur (Darion au second
+éveil, Sonora) a sa ligne, « +15 % de dégâts reçus », et compte pour tout
 sort tant que ses passifs ne sont pas verrouillés. Une réduction hors du
 calcul est signalée « non compté », avec sa raison : un passif dont le jeu
-n'écrit pas l'échelle (Trevor, Stark…) le dit ainsi. La ligne de l'allié garde
-sa place sous le sélecteur : le choisir ne pousse rien.
+n'écrit pas l'échelle (Trevor, Stark…) le dit ainsi, un passif qui peut poser
+un bouclier renvoie au champ « Autre bouclier », une hausse de DEF ou de PV
+max que le calcul ne lit pas est dite telle. La ligne de l'allié garde sa
+place sous le sélecteur : le choisir ne pousse rien.
 
 ## Le résultat
 
@@ -125,7 +130,8 @@ sa place sous le sélecteur : le choisir ne pousse rien.
 - **Pour chaque coup**, normal et critique : le verdict (`tue`, `incertain`,
   `survit`, dit par un mot, une icône et une teinte), les dégâts, leur part des
   PV max, la fourchette de la variance. Un sort qui ne peut pas être critique
-  le dit à la place du coup critique.
+  le dit à la place du coup critique ; quand c'est un passif du défenseur qui
+  l'interdit, l'écran dit « Critique interdit par le défenseur. ».
 - **Le détail de chaque coup** : les coups du sort (« 3, dont 1 annulé »), la
   réduction du passif du premier coup au dernier, la part absorbée par le
   bouclier, les PV perdus, les PV restants.
@@ -140,8 +146,10 @@ sa place sous le sélecteur : le choisir ne pousse rien.
   le buff Renvoi de dégâts, nommé par le lexique) et ce qui compte encore ;
   une survie à un coup mortel que le calcul ne lit pas, signalée dès qu'un
   coup peut tuer (`survieAuCoupMortel`), sauf quand le coup qui tue ignore
-  les effets de survie ou que les passifs du défenseur sont verrouillés ; un
-  sort dont un coup ignore ces effets le dit, en nommant les passifs du
+  les effets de survie ou que les passifs du défenseur sont verrouillés ;
+  l'invincibilité qu'un passif donne au défenseur au milieu du sort (Halphas),
+  signalée quand un sort à plusieurs coups peut le tuer, sauf s'il ignore les
+  effets de réduction ; un sort dont un coup ignore ces effets le dit, en nommant les passifs du
   défenseur qu'il passe (`survieIgnoree`) ; une attaque qui n'active pas les
   passifs des ennemis le dit aussi (`verrouDesPassifs`).
 

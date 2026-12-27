@@ -107,6 +107,14 @@ const TRIPLE_ASSAULT = 20101;
 // Hanwul le dit de lui seul.
 const JAARA = 14515;
 const ARCANE_BLAST = 3205;
+// Kinki ne reçoit pas de coup critique (15014) ; Ciri Eau non plus, d'un attaquant plus lent qu'elle (19011).
+const KINKI = 25114;
+const CIRI_EAU = 29311;
+// Trois passifs que le calcul ne lit pas : l'invincibilité de Halphas (7514), la survie de Miho au second éveil
+// (6165), le bouclier de Rina (6711).
+const HALPHAS = 16314;
+const MIHO_2A = 15035;
+const RINA = 15311;
 const HANWUL = 23714;
 const MARK_OF_BRUSH_TIP = 13704;
 const FINAL_TOUCH = 13714;
@@ -679,6 +687,66 @@ export function testCalculateurCalculDeLEtat() {
     [parHanwul(FINAL_TOUCH), parHanwul(MARK_OF_BRUSH_TIP)],
     [[FINAL_TOUCH, 'sort', 0], [MARK_OF_BRUSH_TIP, null, 35]],
     'HYPOTHÈSE (la règle donnée ne nomme que Jaara) : Final Touch de Hanwul, dont le texte dit la même chose, verrouille de même ; son S1 non',
+  );
+
+  // Un défenseur qui ne reçoit pas de coup critique : Kinki toujours, Ciri d'un attaquant plus lent au combat.
+  const kinki = espece(KINKI);
+  const cibleKinki = { monstre: kinki, detail: fiche(KINKI) };
+  const etatKinki = { ...etat, defenseur: avecSaisie(ficheDeLEspece(String(kinki.id)), { bonus: { hp: 9000, def: 500 } }) };
+  const surKinki = calculDeLEtat(etatKinki, attaquant, cibleKinki, () => null);
+  egal(
+    surKinki.pret && [surKinki.critPossible, surKinki.critiqueInterdit?.skillCom2usId, surKinki.affrontement.critique === surKinki.affrontement.normal],
+    [false, 15014, true],
+    'Flying Cards sur Kinki : pas de coup critique, le calcul nomme le passif qui l’interdit, et le sort n’a qu’une issue',
+  );
+  const kinkiSousOubli = calculDeLEtat({ ...etatKinki, passifDesactive: true }, attaquant, cibleKinki, () => null);
+  egal(
+    kinkiSousOubli.pret && [kinkiSousOubli.critPossible, kinkiSousOubli.critiqueInterdit, kinkiSousOubli.affrontement.critique.degats > kinkiSousOubli.affrontement.normal.degats],
+    [true, null, true],
+    'passifs de Kinki verrouillés : le coup critique revient',
+  );
+  const jaaraSurKinki = calculDeLEtat({ ...etatKinki, attaquant: etatJaara.attaquant, reglageAttaquant: etatJaara.reglageAttaquant }, parJaara, cibleKinki, () => null);
+  egal(
+    jaaraSurKinki.pret && [jaaraSurKinki.verrouDesPassifs, jaaraSurKinki.critPossible, jaaraSurKinki.critiqueInterdit],
+    ['sort', true, null],
+    'HYPOTHÈSE, même lecture que pour ses autres passifs : sous l’attaque de Jaara, le passif de Kinki n’interdit rien',
+  );
+  const bombeSurKinki = calculDeLEtat(
+    { ...etatKinki, attaquant: avecSaisie(ficheDeLEspece(String(seara.id)), { bonus: { atk: 1700 } }), reglageAttaquant: { ...DEFAULT_DAMAGE_SETUP, skillCom2usId: FATE_OF_DESTRUCTION } },
+    { monstre: seara, detail: fiche(SEARA) }, cibleKinki, () => null,
+  );
+  egal(
+    bombeSurKinki.pret && [bombeSurKinki.critPossible, bombeSurKinki.critiqueInterdit],
+    [false, null],
+    'un sort sans coup critique (la bombe de Seara) : Kinki ne lui retire rien, aucun passif n’est nommé',
+  );
+  const ciri = espece(CIRI_EAU);
+  const surCiri = (vitEnPlus: number) => {
+    const lu = calculDeLEtat(
+      { ...etat, defenseur: avecSaisie(ficheDeLEspece(String(ciri.id)), { bonus: { hp: 9000, def: 500, spd: vitEnPlus } }) },
+      attaquant, { monstre: ciri, detail: fiche(CIRI_EAU) }, () => null,
+    );
+    return lu.pret && [lu.affrontement.attaquant.spd > lu.affrontement.defenseur.spd, lu.critPossible, lu.critiqueInterdit?.skillCom2usId ?? null];
+  };
+  egal(
+    [surCiri(0), surCiri(150)],
+    [[true, true, null], [false, false, 19011]],
+    'HYPOTHÈSE sur les vitesses comparées (celles du combat) : Ciri plus lente que Lushen reçoit son coup critique, plus rapide elle ne le reçoit pas',
+  );
+
+  // Ce que la fiche du défenseur porte et que le calcul ne lit pas reste nommé, avec sa raison.
+  const horsCalculDe = (com2usId: number) => {
+    const monstre = espece(com2usId);
+    const lu = calculDeLEtat(
+      { ...etat, defenseur: avecSaisie(ficheDeLEspece(String(monstre.id)), { bonus: { hp: 9000, def: 500 } }) },
+      attaquant, { monstre, detail: fiche(com2usId) }, () => null,
+    );
+    return lu.pret && lu.reductions.horsCalcul.map((h) => [h.skillCom2usId, h.raison]);
+  };
+  egal(
+    [horsCalculDe(HALPHAS), horsCalculDe(MIHO_2A), horsCalculDe(RINA)],
+    [[[7514, 'invincible']], [[6165, 'coupMortel']], [[6711, 'bouclier']]],
+    'Halphas (invincible sous 50 % de PV), Miho au second éveil (pas de mort sur coup critique) et Rina (bouclier de son passif) : dits hors calcul, chacun avec sa raison',
   );
 
   // PV restants : les PV actuels suivent, le verdict aussi.

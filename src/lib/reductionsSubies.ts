@@ -90,6 +90,15 @@ export type StatComparee = 'atk' | 'def' | 'spd';
  * - `coupMortel` : le porteur survit à un coup qui devait le tuer (Endurer,
  *   Invincible, dégâts annulés et la suite) : c'est le VERDICT qui n'en tient
  *   pas compte, pas les dégâts ;
+ * - `invincible` : le porteur devient invincible quand ses PV passent sous un
+ *   seuil, au milieu d'un sort à plusieurs coups : là aussi, c'est le verdict
+ *   qui n'en tient pas compte ;
+ * - `bouclier` : le passif peut poser un bouclier sur son porteur. Le calcul
+ *   ne le pose pas de lui-même (il dépend du tour, d'un coup déjà porté ou
+ *   reçu) : il se saisit avec les boucliers ;
+ * - `stat` : le passif hausse la DEF ou les PV max de son porteur, et le
+ *   modèle ne le lit pas (`STATS_COMBAT_PAR_ID_CONNUS`, damage.ts) : le
+ *   défenseur est calculé sans cette hausse ;
  * - `autre` : elle n'est pas un pourcentage des dégâts (dégâts annulés par
  *   chance ou par tour, points retirés) ;
  * - `nonClasse` : une compétence que la donnée marque « Decrease Damage » et
@@ -101,6 +110,9 @@ export type RaisonHorsCalcul =
   | 'etat'
   | 'courbe'
   | 'coupMortel'
+  | 'invincible'
+  | 'bouclier'
+  | 'stat'
   | 'autre'
   | 'nonClasse';
 
@@ -168,6 +180,12 @@ const REDUCTIONS_SUBIES_PAR_ID_CONNUS: Record<number, RegleDeReduction> = {
   // ⚠️ Le texte ne dit pas qui est protégé : « pour elle seule » est une règle
   // DONNÉE PAR L'UTILISATEUR (2026-12-27), sans relevé en jeu.
   2313: face(['fire'], 50),
+  // Eternal Flame (Helena) : « Reduces the damage dealt by Water attribute by
+  // 50% ». La donnée ne porte aucun effet. ⚠️ Même tournure que Blessing : le
+  // texte ne dit pas qui est protégé. « Pour elle seule » est le choix par
+  // défaut ACCEPTÉ PAR L'UTILISATEUR (2026-12-27), jamais mesuré en jeu ; si
+  // elle protégeait ses alliés, elle se rangerait parmi les passifs d'allié.
+  12312: face(['water'], 50),
 
   // ⚠️ Les trois suivants comparent une stat de l'attaquant à celle du
   // porteur. Le texte ne dit pas laquelle le jeu lit : les stats AU COMBAT des
@@ -221,12 +239,15 @@ const REDUCTIONS_SUBIES_PAR_ID_CONNUS: Record<number, RegleDeReduction> = {
  *   du porteur ;
  * - `coupMortelAnnule` : le premier coup qui devait tuer le porteur est annulé,
  *   les suivants frappent ;
- * - `critiqueReduit` : un coup critique reçu est multiplié par `facteur`.
+ * - `critiqueReduit` : un coup critique reçu est multiplié par `facteur` ;
+ * - `critiqueInterdit` : le porteur ne reçoit pas de coup critique, `toujours`
+ *   ou seulement d'un attaquant plus lent que lui (`attaquantPlusLent`).
  */
 export type ProtectionDuPorteur =
   | { genre: 'plafondParCoup'; pctPvMax: number }
   | { genre: 'coupMortelAnnule' }
-  | { genre: 'critiqueReduit'; facteur: number };
+  | { genre: 'critiqueReduit'; facteur: number }
+  | { genre: 'critiqueInterdit'; quand: 'toujours' | 'attaquantPlusLent' };
 
 // Les passifs de protection que le calcul lit, par identifiant de compétence.
 // Comme les réductions : chaque valeur vient du texte du jeu, cité.
@@ -249,6 +270,24 @@ const PROTECTIONS_PAR_ID_CONNUS: Record<number, ProtectionDuPorteur> = {
   // moitié porte sur tout le coup critique, sa part de dégâts supplémentaires
   // comprise : règle DONNÉE PAR L'UTILISATEUR (2026-12-27).
   6011: { genre: 'critiqueReduit', facteur: 0.5 },
+  // Banging Head Against A Brick Wall (Kinki) : « Critical Hits won't occur
+  // when being attacked or attacking the enemy ». La donnée ne porte aucun
+  // effet. Le côté « attacking » est celui de damage.ts
+  // (`CRIT_INTERDIT_PASSIFS_CONNUS`). ⚠️ Qu'il éteigne aussi un critique que
+  // l'attaquant FORCE (sort à critique garanti, Ciri plus rapide) est une
+  // HYPOTHÈSE, lue du « won't occur » : dans l'autre sens, un tel coup
+  // resterait critique sur elle.
+  15014: { genre: 'critiqueInterdit', quand: 'toujours' },
+  // Lady of Space and Time (Ciri), Speed Difference (Rigna) : « Critical Hits
+  // won't occur when you're attacked by the enemy with a slower Attack Speed
+  // than you ». La donnée ne porte aucun effet. ⚠️ Les vitesses comparées sont
+  // celles du COMBAT, comme pour la première phrase du même passif (« always
+  // land as a Critical Hit when you attack the enemy with a slower Attack
+  // Speed than you » : `critSiPlusRapide`, damage.ts) : une HYPOTHÈSE pour ce
+  // côté-ci, jamais mesurée. Rigna est la version Summoners War de Ciri
+  // (`jumeauCollab`, même groupe de compétences).
+  19011: { genre: 'critiqueInterdit', quand: 'attaquantPlusLent' },
+  19411: { genre: 'critiqueInterdit', quand: 'attaquantPlusLent' },
 };
 
 // Les passifs qui réduisent les dégâts que reçoivent les ALLIÉS de leur
@@ -312,6 +351,13 @@ const HAUSSES_SUBIES_PAR_ID_CONNUS: Record<number, number> = {
   // Knighthood (Darion, second éveil) : « Decreases the damage that other
   // allies receive by 30%, but increases the damage you receive by 15% ».
   6664: 15,
+  // Burning Body (Sonora) : « Receives 30% more damage but returns 30% of the
+  // incoming damage back to the attacker ». La donnée ne porte aucun effet.
+  // ⚠️ La règle donnée ne nomme que Darion : que les +30 % de Sonora
+  // s'ajoutent eux aussi dans la somme est une HYPOTHÈSE (sous 20 % de
+  // réduction, × 1,10 ; en facteur à part, × 1,04). Les dégâts renvoyés à
+  // l'attaquant ne sont pas des dégâts reçus : hors de ce calcul.
+  11112: 30,
 };
 
 // Les compétences qui réduisent, annulent ou plafonnent des dégâts reçus et que
@@ -319,8 +365,16 @@ const HAUSSES_SUBIES_PAR_ID_CONNUS: Record<number, number> = {
 //
 // Celles que la donnée marque « Decrease Damage » y sont TOUTES, lues une par
 // une (le test du corpus le vérifie). Celles que seul le texte du jeu signale
-// (aucun effet dans la donnée : Kiel, les protections contre un coup mortel…)
-// y sont à mesure qu'on les relève : cette part-là n'est pas garantie complète.
+// (aucun effet dans la donnée : Kiel, les protections contre un coup mortel,
+// les boucliers de passif, les hausses de DEF ou de PV max…) se trouvent par
+// le texte : le test du corpus du texte désigne chaque passif d'un monstre
+// obtenable dont la description parle de dégâts reçus, de survie, de
+// bouclier, d'invincibilité, de coup critique reçu ou d'une stat défensive, et
+// refuse celui qui n'est ni classé dans une table de ce fichier, ni lu par
+// `STATS_COMBAT_PAR_ID_CONNUS` de `damage.ts`, ni lu et écarté à la main dans
+// le test, avec sa raison. Ce filet est une expression régulière : un passif
+// défensif qu'elle ne désigne pas reste invisible, comme celui d'un monstre
+// non obtenable.
 const REDUCTIONS_HORS_CALCUL_PAR_ID_CONNUS: Record<number, Exclude<RaisonHorsCalcul, 'nonClasse'>> = {
   // ── Protègent les alliés du porteur ──────────────────────────────────────
   1714: 'allies', // Resist Element (Priz) : « on the ally », Eau, Feu et Vent
@@ -375,12 +429,16 @@ const REDUCTIONS_HORS_CALCUL_PAR_ID_CONNUS: Record<number, Exclude<RaisonHorsCal
   11687: 'courbe', // Rage Charge (non jouable)
   18914: 'courbe', // Adrenaline Rush (Geralt) : jusqu'à 25 %, selon le score
   19314: 'courbe', // Adrenaline Activation (Lars) : idem
-  25111: 'courbe', // I'm Still Standing (Stark) : jusqu'à 50 %, selon les PV perdus
+  23314: 'courbe', // Energy Shield (Christine) : sa jauge d'attaque baisse d'abord, « in proportion to the HP to be lost » — sans effet dans la donnée
+  25111: 'courbe', // I'm Still Standing (Stark) : jusqu'à 50 %, selon les PV perdus ; Endurer sous 50 % de PV
   25611: 'courbe', // Unyielding Axe (Robust) : idem
 
   // ── Le porteur survit à un coup mortel (aucun effet « Decrease Damage ») ─
   1563: 'coupMortel', // Enrage (Gamir) : Endurer
   1578: 'coupMortel', // Enrage (Gamir, non jouable)
+  6165: 'coupMortel', // Eye For An Eye (Miho, second éveil) : « You won't get defeated with Critical Hit attacks »
+  6180: 'coupMortel', // Eye For An Eye (non jouable) : idem
+  6514: 'coupMortel', // Immortality (Julianne) : prend 10 % de PV à chaque allié sous un coup mortel
   10012: 'coupMortel', // Elemental King (Theomars) : Endurer
   13015: 'coupMortel', // Weight of Death (Trasar) : annule les dégâts mortels, arme hors de la main
   13616: 'coupMortel', // Rider (Barbara) : descend de sa monture
@@ -388,17 +446,49 @@ const REDUCTIONS_HORS_CALCUL_PAR_ID_CONNUS: Record<number, Exclude<RaisonHorsCal
   13618: 'coupMortel', // Rider (Savannah)
   13619: 'coupMortel', // Rider (Narsha)
   13620: 'coupMortel', // Rider (Xiana)
+  15015: 'coupMortel', // Indomitable (Ongyouki) : « You won't die under inability effects »
   16411: 'coupMortel', // Angel Blessing (Madeleine Cookie) : annule le coup mortel et la suite
   16911: 'coupMortel', // Chocolatier Blessing (Ganache) : idem
   17412: 'coupMortel', // Ares' Last Breath (Kassandra) : Invincible
   17912: 'coupMortel', // Survival Instincts (Federica) : idem
   19713: 'coupMortel', // Backup Code (570RM) : annule le coup mortel et la suite
-  21613: 'coupMortel', // Man Strong in Crisis (Zenitsu) : idem
+  21414: 'coupMortel', // Blood Demon Art (Nezuko Kamado Lumière) : Endurer pour 1 tour après son attaque
+  21613: 'coupMortel', // Man Strong in Crisis (Zenitsu) : annule le coup mortel et la suite
   21712: 'coupMortel', // Last Stand (Tityus) : Endurer, sur une attaque qui ignore la DEF
+  22014: 'coupMortel', // Immortal Wings (Vermilion Bird Dancer Lumière) : Endurer pour 1 tour après son attaque
   22213: 'coupMortel', // Against the Current (Qilin Slasher) : annule le coup mortel et la suite
   23312: 'coupMortel', // Emergency Drive (Cynthia) : reste en armature mécanique
   25013: 'coupMortel', // Defensive Magic (Fern) : annule le coup mortel, puis Invincible
   25513: 'coupMortel', // Safety Barrier (Ruhe) : idem
+
+  // ── Le porteur devient invincible sous un seuil de PV ────────────────────
+  7514: 'invincible', // Endless Attachment (Halphas) : « Becomes invincible for 1 turn if your HP falls below 50% from above 50% »
+
+  // ── Peuvent poser un bouclier sur leur porteur : à saisir avec les boucliers ─
+  6711: 'bouclier', // Mana Shield (Rina) : 20 % de ses PV max, après un coup critique reçu
+  7513: 'bouclier', // Wall of the Dead (Fuco) : à chaque tour, selon son niveau
+  8613: 'bouclier', // Lord of Labyrinthos (Eintau) : le soin en trop de ses attaques, pour 1 tour
+  10814: 'bouclier', // Born to Fight (Lucas) : les dégâts de ses attaques, pour 1 tour
+  11212: 'bouclier', // Savior (Khmun) : 20 % de ses PV, à l'allié le plus bas en PV (lui compris)
+  11515: 'bouclier', // The Night's Comfort (Dusky) : sur tous les alliés, s'il finit son tour sans attaquer
+  12511: 'bouclier', // Heavenly Blessing (Josephine) : sur tous les alliés, quand l'un d'eux subit une incapacité
+  12814: 'bouclier', // Deep Rooted Tree (Felleria) : sur les alliés sans effet nocif
+  13413: 'bouclier', // Soul Stealer (Mephisto) : 20 % de ses PV max après son attaque
+  16113: 'bouclier', // Graceful Determination (Pure Vanilla Cookie) : à l'allié le plus bas en PV (lui compris)
+  16613: 'bouclier', // Bittersweet Taste (Angela) : idem
+  18913: 'bouclier', // Metamorphosis (Geralt) : un Bouclier parmi trois effets, après son attaque
+  19313: 'bouclier', // Reaction (Henrik) : idem
+  21411: 'bouclier', // Unique Blood (Nezuko Kamado Eau) : 30 % de ses PV max au début de son tour
+  22011: 'bouclier', // Vermilion Blood (Vermilion Bird Dancer Eau) : idem
+
+  // ── Haussent la DEF ou les PV max du porteur, sans que le modèle le lise ─
+  2515: 'stat', // Dark Guardian (Varus, éveil simple) : DEF +50 % ; lu au second éveil (2565)
+  7712: 'stat', // Lava Armor (Iron, éveil simple) : PV max selon sa DEF, sans échelle écrite
+  7762: 'stat', // Lava Armor (Iron, second éveil) : idem
+  11613: 'stat', // Strange Reversible Reaction (Crane, éveil simple) : DEF +25 % par effet bénéfique ; lu au second éveil (11663)
+  12515: 'stat', // Internal Force (Leona) : la plus basse de son ATQ et de sa DEF monte à la plus haute ; son bouclier vient quand elle est attaquée
+  13013: 'stat', // Weight of Survival (Skogul) : DEF +50 % tant que son arme n'est pas en main
+  15012: 'stat', // Forestall (Kaki) : DEF + 20 % de son ATQ au début du combat
 
   // ── Ne sont pas un pourcentage des dégâts ────────────────────────────────
   4714: 'autre', // Camouflage (Figaro) : annule les dégâts, 25 % de chances — sans effet dans la donnée
@@ -569,6 +659,25 @@ export function passifDeReductionRetenu(passifs: readonly PassifDeReduction[], s
     if (pct > 0 && (retenu === null || pct > retenu.pct)) retenu = { passif, pct };
   }
   return retenu;
+}
+
+/**
+ * Le passif du défenseur qui lui épargne tout coup critique de cet attaquant,
+ * `null` si aucun. « Attaquant plus lent » se juge sur les vitesses au combat
+ * des deux monstres ; sans elles, le passif ne joue pas.
+ */
+export function critiqueInterditPar(
+  protections: readonly PassifDeProtection[],
+  situation: Pick<SituationDuCoup, 'statsAuCombat'>
+): PassifDeProtection | null {
+  const stats = situation.statsAuCombat;
+  return (
+    protections.find(
+      (p) =>
+        p.protection.genre === 'critiqueInterdit' &&
+        (p.protection.quand === 'toujours' || (stats !== undefined && stats.attaquant.spd < stats.defenseur.spd))
+    ) ?? null
+  );
 }
 
 // « … inflicts damage that ignores all beneficial effects that reduce damage

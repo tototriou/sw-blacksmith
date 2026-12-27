@@ -27,6 +27,7 @@ import {
 import { coupsDuContexte, degatsDuContexte, type CoupPorte } from './contexteDegats';
 import { activeSets, type StatKey } from './effects';
 import {
+  critiqueInterditPar,
   lignesDefensives,
   passifDeReductionRetenu,
   reductionDeLaRegle,
@@ -206,7 +207,8 @@ export interface EtatDuDefenseur {
   passifsDeReduction?: readonly PassifDeReduction[];
   /**
    * Ses passifs de protection (`reductionsDuMonstre(...).protections`) : un
-   * plafond par coup, un coup mortel annulé, un coup critique réduit.
+   * plafond par coup, un coup mortel annulé, un coup critique réduit ou
+   * interdit.
    */
   protections?: readonly PassifDeProtection[];
   /**
@@ -648,6 +650,12 @@ export interface Affrontement {
   pvActuels: number;
   /** Les boucliers posés sur lui, que le sort les traverse ou les ignore. */
   bouclier: number;
+  /**
+   * Le passif du défenseur qui lui épargne tout coup critique de cet
+   * attaquant (`critiqueInterditPar`), `null` si aucun. Le sort n'a alors
+   * qu'une issue : `critique` est `normal`.
+   */
+  critiqueInterdit: PassifDeProtection | null;
   normal: CoupCalcule;
   critique: CoupCalcule;
 }
@@ -669,6 +677,11 @@ export interface Affrontement {
  * réduction, les lignes d'artéfact et la Ténacité comptent toujours (règles
  * données par l'utilisateur, 2026-12-27, qui y range aussi l'Invincibilité,
  * hors de ce calcul).
+ *
+ * Un défenseur qui ne reçoit pas de coup critique (`critiqueInterditPar`)
+ * éteint le critique par l'interrupteur du modèle (`critInterdit`, celui d'un
+ * attaquant qui ne critique jamais) : il éteint donc aussi un critique que
+ * l'attaquant force, ce qui reste une hypothèse (reductionsSubies.ts).
  */
 export function calculerAffrontement(
   attaquant: Combattant,
@@ -701,6 +714,8 @@ export function calculerAffrontement(
   for (const p of protections) {
     if (p.protection.genre === 'plafondParCoup' && (plafondPct === null || p.protection.pctPvMax < plafondPct)) plafondPct = p.protection.pctPvMax;
   }
+  const critiqueInterdit = critiqueInterditPar(protections, situation(pvRestantsPct));
+  const contexteLu = critiqueInterdit ? { ...contexte, monsterWide: { ...contexte.monsterWide, critInterdit: true } } : contexte;
   const sort = (critique: boolean): CoupCalcule => {
     // Une passe du modèle par part du passif et par suite de PV : les trois
     // tirages de la variance partagent celles qu'ils ont en commun.
@@ -717,7 +732,7 @@ export function calculerAffrontement(
           // `enemyHpPct` reste les PV au début du sort : ce que le réglage en
           // lit se juge là ; les PV de chaque coup viennent de `pvAvant`.
           const reglage = reglageContreLeDefenseur(contexte.setup, defenseur, combatLu, pvRestantsPct, opposeIci, critique);
-          coups = coupsDuCombattant(attaquant, { ...contexte, setup: reglage }, pvAvant);
+          coups = coupsDuCombattant(attaquant, { ...contexteLu, setup: reglage }, pvAvant);
           passes.set(cle, coups);
         }
         return coups;
@@ -729,6 +744,7 @@ export function calculerAffrontement(
       passeLaSurvie: coup.passeLaSurvie,
     });
   };
+  const normal = sort(false);
   return {
     defenseur: combat,
     attaquant: auCombat,
@@ -736,7 +752,8 @@ export function calculerAffrontement(
     pvMax,
     pvActuels,
     bouclier,
-    normal: sort(false),
-    critique: sort(true),
+    critiqueInterdit,
+    normal,
+    critique: critiqueInterdit ? normal : sort(true),
   };
 }

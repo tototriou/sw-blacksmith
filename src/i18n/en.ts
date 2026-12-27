@@ -4833,6 +4833,7 @@ export const en: Dictionnaire = {
             plafondParCoup: 'caps a hit of this skill',
             coupMortelAnnule: 'cancels a hit of this skill',
             critiqueReduit: 'counts on the critical hit',
+            critiqueInterdit: 'removes this skill’s critical hit',
           },
         },
         regles: {
@@ -4848,6 +4849,10 @@ export const en: Dictionnaire = {
           plafondParCoup: (pct: number) => `a hit never takes more than ${pct}% of its max HP`,
           coupMortelAnnule: 'the first hit that should have killed it is cancelled',
           critiqueReduit: (facteur: string) => `the damage of a critical hit it takes is multiplied by ${facteur}`,
+          critiqueInterdit: {
+            toujours: 'takes no critical hit',
+            attaquantPlusLent: 'takes no critical hit from an attacker slower than it in combat',
+          },
         },
         hausse: (pct: string) => `+${pct}% damage taken`,
         raisons: {
@@ -4855,6 +4860,9 @@ export const en: Dictionnaire = {
           etat: 'depends on a combat state the sheets do not tell',
           courbe: 'its value follows a scale the game does not give',
           coupMortel: 'lets it survive a lethal hit: the verdict does not account for it',
+          invincible: 'makes it invincible when its HP falls below a threshold: the verdict does not account for it',
+          bouclier: 'can grant it a shield: enter it under “Other shield”',
+          stat: 'raises its DEF or max HP: the calculation does not read this increase',
           autre: 'is not a percentage of the damage',
           nonClasse: 'not read yet',
         },
@@ -4890,9 +4898,11 @@ export const en: Dictionnaire = {
       verdicts: { tue: 'Kills', incertain: 'Uncertain', survit: 'Does not kill' },
       incertain: (pct: string) => `The damage variance (± ${pct}%) decides.`,
       critImpossible: 'This skill cannot be critical.',
+      critInterdit: 'The defender takes no critical hit.',
       memesDegats: 'Normal and critical hits deal the same damage here.',
       ficheDefenseurAbsente: "The defender's skills are unavailable: none of its passives is counted.",
       coupMortel: (nom: string) => `${nom} can let the defender survive a lethal hit: the verdict does not account for it.`,
+      invincible: (nom: string) => `${nom} can make the defender invincible in the middle of the skill: the verdict does not account for it.`,
       survieIgnoree: (noms: string, tousLesCoups: boolean) =>
         `${tousLesCoups ? 'This skill' : 'One hit of this skill'} ignores what lets a monster survive a lethal hit: ${noms} does not stop it.`,
       passifsNonActives: "This attack does not activate the enemies' passives: the defender's and its ally's do not count.",

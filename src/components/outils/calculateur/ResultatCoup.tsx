@@ -98,7 +98,7 @@ export function ResumeResultat({ calcul }: Pick<Props, 'calcul'>) {
                   <VerdictDuCoup verdict={coup.verdict} surface="panel" />
                 </>
               ) : (
-                <span className="text-xs text-ink-dim">{r.critImpossible}</span>
+                <span className="text-xs text-ink-dim">{calcul.critiqueInterdit ? r.critInterdit : r.critImpossible}</span>
               )}
             </div>
           );
@@ -144,7 +144,13 @@ function CoupEssentiel({ cle, calcul }: { cle: CleCoup; calcul: CalculDeLEtat })
         )}
       </p>
       <p className="min-h-4 text-xs leading-4 text-ink-dim">
-        {coup ? r.fourchette(entier(coup.degatsMin, textes), entier(coup.degatsMax, textes)) : calcul.pret ? r.critImpossible : ''}
+        {coup
+          ? r.fourchette(entier(coup.degatsMin, textes), entier(coup.degatsMax, textes))
+          : !calcul.pret
+            ? ''
+            : calcul.critiqueInterdit
+              ? r.critInterdit
+              : r.critImpossible}
       </p>
     </div>
   );
@@ -211,7 +217,7 @@ function OpposeEtRemarques({ calcul, allie }: Pick<Props, 'calcul' | 'allie'>) {
   const a = calcul.affrontement;
   const parts = partsOpposees(a.oppose, textes, allie?.name ?? null);
   const sorts = [a.normal, ...(calcul.critPossible ? [a.critique] : [])];
-  const survie = survieAuCoupMortel(calcul.reductions, sorts, calcul.verrouDesPassifs);
+  const survie = survieAuCoupMortel(calcul.reductions, sorts, calcul.verrouDesPassifs, calcul.ignoreLesReductions);
   const ignoree = survieIgnoree(calcul.reductions, sorts, calcul.verrouDesPassifs);
   const memesDegats = calcul.critPossible && Math.round(a.normal.degats) === Math.round(a.critique.degats);
   return (
@@ -225,7 +231,9 @@ function OpposeEtRemarques({ calcul, allie }: Pick<Props, 'calcul' | 'allie'>) {
       {calcul.verrouDesPassifs === 'sort' && <p data-passifs-non-actives>{r.passifsNonActives}</p>}
       {ignoree &&<p data-survie-ignoree>{r.survieIgnoree(ignoree.noms.join(', '), ignoree.tousLesCoups)}</p>}
       {survie.map((s) => (
-        <p key={s.skillCom2usId} className="text-warn">{r.coupMortel(s.nom)}</p>
+        <p key={s.skillCom2usId} className="text-warn" data-survie-non-comptee={s.raison}>
+          {s.raison === 'invincible' ? r.invincible(s.nom) : r.coupMortel(s.nom)}
+        </p>
       ))}
     </div>
   );

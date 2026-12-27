@@ -6,8 +6,9 @@ Voir aussi : [README.md](README.md),
 Ce que le défenseur oppose aux dégâts au-delà de ses PV et de sa DEF : les
 lignes d'artéfact de dégâts reçus, la propriété Ténacité de sa relique, son
 passif de réduction de dégâts, celui qu'un allié pose sur lui, le buff Renvoi
-de dégâts, les passifs qui plafonnent, annulent ou divisent un coup, et celui
-qui augmente les dégâts qu'il reçoit. Trois fichiers se partagent le sujet :
+de dégâts, les passifs qui plafonnent, annulent ou divisent un coup ou lui
+retirent son coup critique, et ceux qui augmentent les dégâts qu'il reçoit.
+Trois fichiers se partagent le sujet :
 
 - [reductionsSubies.ts](../../../src/lib/reductionsSubies.ts) dit **combien et
   quand** : les lignes d'artéfact, les tables des passifs, le sort qui ignore.
@@ -37,7 +38,7 @@ Crit = 1 + Skillups + CDrune + CDarti + CDbonus − CDtaken
 | `enemyReductionPct` | % de dégâts reçus en moins : lignes d'artéfact 305 à 309, Ténacité, passif de réduction (celui du défenseur, ou celui de son allié) | dans la somme de `Réductions`, avec la Marque et Mirinae |
 | `enemyCritDmgRecuPct` | points de « Dgts CRIT reçus » en moins : ligne d'artéfact 214 | retranchés du terme Crit (`CDtaken`) ; sans effet sur un coup non critique |
 | `enemyReductionFacteur` | le produit des réductions multiplicatives, entre 0 et 1 : buff Renvoi de dégâts (× 0,7). Le facteur de Camilla sur un coup critique (× 0,5) n'y est pas : il dépend du coup, et se pose à l'encaissement | un facteur à part, sur le total du coup |
-| `enemyDmgRecuEnPlusPct` | % de dégâts reçus **en plus** par un passif du défenseur : Darion au second éveil (15 %) | dans la somme de `Réductions`, du côté de la Marque (règle donnée par l'utilisateur) |
+| `enemyDmgRecuEnPlusPct` | % de dégâts reçus **en plus** par un passif du défenseur : Darion au second éveil (15 %), Sonora (30 %) | dans la somme de `Réductions`, du côté de la Marque (règle donnée par l'utilisateur pour Darion) |
 
 - **Une somme, pas un second facteur.** La Marque (+25 %) contre un passif de
   35 % donne × 0,90, et non × 1,25 × 0,65 = × 0,8125.
@@ -89,7 +90,8 @@ combat des deux monstres), puis la somme des trois premières :
 | Ligne d'artéfact 214 | `lignesDefensives` | « Dgts CRIT reçus » : toujours, en points de Dgts CRIT |
 | Buff Renvoi de dégâts | `RENVOI_REDUCTION_PCT` | 30 % de dégâts reçus en moins, en facteur (swcalc, cité) ; rien face à un sort qui ignore les effets de réduction |
 | Coup critique réduit | `PROTECTIONS_PAR_ID_CONNUS` | le facteur d'un passif sur un coup critique reçu (Camilla), posé par `encaisser` sur chaque coup que le modèle dit critique : un sort toujours critique le reçoit aussi en coup normal, un coup aux dégâts fixes jamais |
-| Hausse des dégâts reçus | `HAUSSES_SUBIES_PAR_ID_CONNUS` | ce qu'un passif du défenseur ajoute aux dégâts qu'il reçoit (Darion au second éveil, 15 %) : `haussePct`, à part de la somme des réductions |
+| Hausse des dégâts reçus | `HAUSSES_SUBIES_PAR_ID_CONNUS` | ce qu'un passif du défenseur ajoute aux dégâts qu'il reçoit (Darion au second éveil, 15 % ; Sonora, 30 %) : `haussePct`, à part de la somme des réductions |
+| Coup critique interdit | `PROTECTIONS_PAR_ID_CONNUS`, `critiqueInterditPar` | un passif du défenseur qui retire au sort son coup critique (Kinki ; Ciri et Rigna face à un attaquant plus lent) : `Affrontement.critiqueInterdit` |
 
 Les passifs de réduction ne se cumulent pas : seul le plus fort s'applique
 (swcalc). Le texte du jeu dit de chaque réduction posée par un allié qu'elle
@@ -109,7 +111,7 @@ manque Grego et Ragdoll).
 | Règle (`RegleDeReduction`) | Passifs |
 | --- | --- |
 | `toujours` | Ragion 15 %, Gruda 25 %, Grego 50 %, Ragdoll 10 %, Xing Zhe 35 %, Molly 15 %, Momo 30 % |
-| `elementAttaquant` : face à un élément d'attaquant | Shamann (Ténèbres, 50 %, éveil et second éveil), Dias (Lumière, 50 %), Kernodon (Vent, 50 %), Ermeda (Feu, 50 %) |
+| `elementAttaquant` : face à un élément d'attaquant | Shamann (Ténèbres, 50 %, éveil et second éveil), Dias (Lumière, 50 %), Kernodon (Vent, 50 %), Ermeda (Feu, 50 %), Helena (Eau, 50 %) |
 | `pvSousSeuil` : sous un seuil de PV | Kuhn et Kugo (sous 50 % : 40 %), Allen (sous 30 % : 50 % ; second éveil : à 30 % ou moins), Jin Kazama Eau et Kai Eau (à 23,5 % ou moins : 50 %) |
 | `selonPvRestants` : en proportion des PV restants | Byungchul : 30 % à pleins PV, en ligne droite jusqu'à 0 % à 0 PV |
 | `statAttaquantPlusBasse` : face à un attaquant dont une stat est plus basse | Misty (VIT, 20 %), Feng Yan (DEF, 20 %), Mi Ying (ATQ, 40 %) |
@@ -125,6 +127,10 @@ donnée.
   compare. Ce sont les stats **au combat** des deux monstres (lead, buffs et
   passifs compris) : `attaquantAuCombat` et `defenseurAuCombat`.
 - **Ermeda** : le texte ne dit pas qui est protégé. Elle l'est seule.
+- **Helena** : son texte (« Reduces the damage dealt by Water attribute by
+  50% ») est celui d'Ermeda, et la donnée ne porte aucun effet pour lui. Elle
+  est protégée seule : choix par défaut accepté par l'utilisateur, sans relevé
+  en jeu. L'autre lecture en ferait un allié à proposer dans la liste.
 - **Kuhn, Kugo et Jin Kazama Eau** : leur seuil de PV est jugé avant chaque
   coup du sort, comme l'échelle de Byungchul. Kai Eau, version Summoners War
   de Jin Kazama, suit la même règle. Pour Allen, que la règle ne nomme pas,
@@ -133,13 +139,14 @@ donnée.
 ## Les protections
 
 Un passif de protection agit sur un coup sans être un pourcentage des dégâts.
-`PROTECTIONS_PAR_ID_CONNUS` en lit trois genres (`ProtectionDuPorteur`) :
+`PROTECTIONS_PAR_ID_CONNUS` en lit quatre genres (`ProtectionDuPorteur`) :
 
 | Genre | Passifs | Effet |
 | --- | --- | --- |
 | `plafondParCoup` | Groggo (20 %), Laika (24 %) | un coup ne retire pas plus que cette part des PV max du porteur |
 | `coupMortelAnnule` | Garo | le premier coup qui devait tuer le porteur est annulé, les suivants frappent ; un coup qui [ignore les effets de survie](#le-coup-qui-ignore-les-effets-de-survie) n'est pas annulé |
 | `critiqueReduit` | Camilla (× 0,5) | un coup critique reçu est multiplié par ce facteur |
+| `critiqueInterdit` | Kinki (`toujours`) ; Ciri et Rigna (`attaquantPlusLent`) | le porteur ne reçoit pas de coup critique : le sort n'a plus qu'une issue |
 
 Le plafond et l'annulation se jouent coup par coup :
 [README.md](README.md#le-sort-coup-par-coup). ⚠️ Ce que « annulé » veut dire
@@ -148,6 +155,28 @@ pour un sort à plusieurs coups est une règle donnée par l'utilisateur le
 Gamir, Fern…) ne sont pas la même mécanique, et restent hors du calcul (même
 source). De même source : le plafond et la moitié de Camilla portent sur le
 coup entier, sa part de dégâts supplémentaires comprise.
+
+Le coup critique interdit se lit dans le seul texte du jeu, la donnée ne porte
+aucun effet pour lui : « Critical Hits won't occur when being attacked or
+attacking the enemy » (Kinki), « Critical Hits won't occur when you're
+attacked by the enemy with a slower Attack Speed than you » (Ciri, Rigna).
+`critiqueInterditPar` dit quel passif l'interdit pour ce sort, et
+`calculerAffrontement` passe alors au modèle `monsterWide.critInterdit`, le
+champ que l'Optimizer pose pour un attaquant qui ne fait pas de coup critique :
+le coup critique rendu est le coup normal, et `calculDeLEtat` dit
+`critPossible: false` avec le passif en cause (`critiqueInterdit`). Un sort qui
+n'avait pas de coup critique (bombe, dégâts fixes) n'est imputé à aucun passif.
+
+- ⚠️ **Hypothèse** : l'interdiction éteint aussi un coup critique que
+  l'attaquant **force** (sort à coup critique garanti, Ciri plus rapide que sa
+  cible), parce que le texte dit « won't occur ». Dans l'autre lecture, un tel
+  coup resterait critique sur Kinki.
+- ⚠️ **Hypothèse** : Ciri et Rigna comparent les vitesses **au combat** des
+  deux monstres (lead, buffs et passifs compris), comme Misty, et « plus lent »
+  est strict : à vitesse égale, le coup critique passe. Lue sur les vitesses
+  hors combat, la règle changerait de côté sous un buff ou un malus de VIT.
+- Rigna est la version Summoners War de Ciri : même groupe de compétences, même
+  règle.
 
 ## L'allié qui réduit les dégâts
 
@@ -184,10 +213,17 @@ une liste. Le test la compare au corpus.
 ## Le passif qui augmente les dégâts reçus
 
 Knighthood, au second éveil de Darion, protège ses alliés « but increases the
-damage you receive by 15% ». `HAUSSES_SUBIES_PAR_ID_CONNUS` range ces passifs
+damage you receive by 15% ». Burning Body, de Sonora, dit « Receives 30% more
+damage but returns 30% of the incoming damage back to the attacker » : la
+donnée ne porte aucun effet pour cette hausse, et le renvoi vers l'attaquant
+n'est pas de ce calcul. `HAUSSES_SUBIES_PAR_ID_CONNUS` range ces passifs
 par identifiant de compétence, avec leur pourcentage ; `reductionsDuMonstre`
 les rend dans `hausses`, à côté de la réduction pour alliés que la même
 compétence garde hors du calcul.
+
+⚠️ **Hypothèse pour Sonora** : la règle donnée par l'utilisateur ne nomme que
+Darion. Ses 30 % sont comptés de même, dans la somme : sous 20 % posés par un
+allié, × 1,10 ; un facteur à part donnerait × 1,04.
 
 - Quand ce monstre est le **défenseur**, `defenseOpposee` rend `haussePct` et
   `reglageContreLeDefenseur` l'écrit dans `enemyDmgRecuEnPlusPct`. Que ces
@@ -302,16 +338,47 @@ ignorée en silence : `reductionsDuMonstre` la rend avec sa raison
 | `allies` | elle protège les alliés du porteur, pas le porteur | Darion (éveil et second éveil), Kiel, Himmel, Priz ; la part « autres alliés » de Dias ; Nigong, Ludo, Euldong, Gideon |
 | `etat` | elle dépend d'un état du combat que les deux fiches ne disent pas | Elise, Dr. Albert, Jessica, Amber ; l'attaquant provoqué d'Allen (second éveil) |
 | `courbe` | sa valeur suit une échelle que le jeu n'écrit pas | Trevor, Stark, Robust, Fermion, Crawler, Geralt, Lars |
-| `coupMortel` | le porteur survit à un coup qui devait le tuer : c'est le verdict qui n'en tient pas compte | Theomars, Gamir, les Beast Riders, Fern |
+| `coupMortel` | le porteur survit à un coup qui devait le tuer : c'est le verdict qui n'en tient pas compte | Theomars, Gamir, les Beast Riders, Fern ; Miho au second éveil (« You won't get defeated with Critical Hit attacks »), Ongyouki, Julianne |
+| `invincible` | le porteur devient invincible quand ses PV passent sous un seuil : le verdict d'un sort à plusieurs coups n'en tient pas compte | Halphas (sous 50 % de PV) |
+| `bouclier` | son passif peut poser un bouclier sur lui : sa valeur se saisit dans « Autre bouclier » | Rina, Lushen, Varus au second éveil |
+| `stat` | il hausse sa DEF ou ses PV max, et le modèle partagé ne lit pas cette hausse | Varus et Crane à l'éveil simple, Iron, Leona, Skogul, Kaki |
 | `autre` | elle n'est pas un pourcentage des dégâts | Figaro, Frieren, Talc, Ryu, Satoru Gojo |
 | `nonClasse` | une compétence que la donnée marque « Decrease Damage » et que personne n'a lue | aucune : le test le refuse |
 
 - **La part marquée par la donnée est complète** : le test balaie tout le
   corpus et refuse une compétence « Decrease Damage » absente des tables
   (passifs lus, protections, hors calcul), qui ne se recouvrent pas.
-- **La part relevée dans le seul texte ne l'est pas** : une réduction que la
-  donnée ne marque pas (Kiel, Groggo, Laika, Amber…) n'entre dans une table
-  que parce que quelqu'un l'a lue.
+- **La part que seul le texte signale se garde par un second balayage**
+  (`testReductionsCorpusDuTexte`). La donnée ne marque ni Helena, ni Sonora, ni
+  Kinki, ni Ciri, ni Miho : une expression régulière désigne donc chaque passif
+  d'un monstre obtenable dont la description parle de dégâts reçus, de survie,
+  de bouclier, d'invincibilité, de coup critique reçu ou d'une stat défensive.
+  Le test refuse celui qui n'est ni dans une table de ce fichier, ni lu par
+  `STATS_COMBAT_PAR_ID_CONNUS` de `damage.ts`, ni **lu et écarté** à la main
+  dans le test, avec sa raison :
+
+  | Écarté parce que | Ce qu'il fait |
+  | --- | --- |
+  | `offensif` | il parle des dégâts que son porteur inflige |
+  | `riposte` | ce qu'il fait quand il est attaqué ne change pas les dégâts reçus : contre-attaque, dégâts renvoyés, effet posé sur l'attaquant |
+  | `resurrection` | il revient après sa mort : le verdict « tue » reste vrai |
+  | `chance` | il change la chance d'un coup critique ou d'un coup faible : l'écran montre le coup normal et le coup critique, pas leurs chances |
+  | `allies` | il ne protège que ses alliés (bouclier, invincibilité, mort évitée), jamais lui |
+  | `buff` | il pose ou amplifie un buff que l'écran sait régler |
+  | `autre` | des dégâts hors d'un coup (dégâts continus) |
+
+  ⚠️ Ce filet désigne ce qu'il faut **lire**, jamais comment le classer : un
+  passif défensif que l'expression ne désigne pas reste invisible, comme celui
+  d'un monstre non obtenable.
+- **L'invincibilité de Halphas n'est pas modélisée** : l'écran en avertit sous
+  le verdict quand un sort à plusieurs coups peut le tuer, parce qu'un coup
+  suivant trouverait le défenseur invincible. Il n'avertit pas sous un sort
+  qui ignore les effets de réduction (il passe l'invincibilité, règle donnée
+  par l'utilisateur), ni sous un sort d'un seul coup.
+- **Les passifs de stat non lus** (`stat`) pourraient l'être par
+  `STATS_COMBAT_PAR_ID_CONNUS`, que l'Optimizer partage : ils sont laissés hors
+  du calcul pour ne pas changer ses résultats dans ce chantier
+  ([piste](../../05-feuille-de-route/pistes-degats-reels-stats.md#passifs-de-def-et-de-pv-max-non-lus)).
 - Un passif peut être lu **et** garder une clause hors du calcul
   (`resteHorsCalcul`) : Dias (sa part pour les alliés), Allen au second éveil
   (l'attaquant provoqué).

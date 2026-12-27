@@ -270,6 +270,26 @@ les coups. La forme d'une piste et des relevés en jeu est celle de
   Chacha, S1 avant puis après la S3 contre une ATQ plus haute. Le plafond
   de VIT d'équipe de Leo n'est pas modélisé : rien de décidé.
 
+### Passifs de DEF et de PV max non lus
+
+- **Constat** : `STATS_COMBAT_PAR_ID_CONNUS` (`src/lib/damage.ts`) lit Dark
+  Guardian au second éveil de Varus (`2565`) et Strange Reversible Reaction
+  au second éveil de Crane (`11663`), pas à leur éveil simple (`2515`,
+  `11613`), qui hausse aussi la DEF. Il ne lit ni Weight of Survival
+  (`13013`, Skogul : DEF +50 % tant que son arme n'est pas en main), ni
+  Forestall (`15012`, Kaki : DEF + 20 % de son ATQ), ni Lava Armor (`7712`,
+  `7762`, Iron : PV max selon sa DEF), ni l'équilibrage d'Internal Force
+  (`12515`, Leona). Le Calculateur de dégâts dit ces passifs « non compté »
+  sur la fiche du défenseur (raison `stat` de
+  `REDUCTIONS_HORS_CALCUL_PAR_ID_CONNUS`, `src/lib/reductionsSubies.ts` ;
+  [02-app/calculateur-degats/feat-reductions-subies.md § Ce qui reste hors du calcul](../02-app/calculateur-degats/feat-reductions-subies.md#ce-qui-reste-hors-du-calcul)).
+- **Idée** : les lire dans la table partagée, pour l'attaquant comme pour le
+  défenseur, et retirer alors leur raison `stat`.
+- **Bloque** : un changement de code qui touche les nombres de l'Optimizer ;
+  l'assiette de ces hausses (piste « Assiette des « +X % » de passif ») ;
+  l'échelle de Lava Armor, que le jeu n'écrit pas ; les relevés de Leona et
+  de Kaki (piste « Mécanismes de stats neufs »).
+
 ### Formes transformées dans la modale
 
 - **Constat** : `autreForme` (`src/lib/monsterForms.ts`) ne sert que la

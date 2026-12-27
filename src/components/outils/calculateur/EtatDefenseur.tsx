@@ -202,6 +202,7 @@ export default function EtatDefenseur({ etat, setEtat, detail, chargement, comba
               const surLeSort = etatDeLaProtection(passif, sorts, {
                 verrou,
                 critPossible: calcul.pret && calcul.critPossible,
+                critiqueInterditPar: calcul.pret ? calcul.critiqueInterdit?.skillCom2usId : null,
               });
               return (
                 <li key={`protection-${passif.skillCom2usId}`} className="flex flex-wrap items-center gap-x-2 gap-y-1" data-passif-protection={passif.skillCom2usId}>

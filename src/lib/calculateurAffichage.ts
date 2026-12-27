@@ -64,6 +64,8 @@ export function phraseDeLaProtection(protection: ProtectionDuPorteur, t: Diction
       return p.coupMortelAnnule;
     case 'critiqueReduit':
       return p.critiqueReduit(pourcent(protection.facteur, t));
+    case 'critiqueInterdit':
+      return p.critiqueInterdit[protection.quand];
   }
 }
 
@@ -117,12 +119,14 @@ export function etatDeLAllie(sorts: readonly IssueDuSort[], verrou: VerrouDesPas
  * Ce que devient un passif de protection sur ces sorts : un plafond compte
  * quand un coup y a buté, une annulation quand un coup a été annulé (elle est
  * ignorée quand tous les coups passent les effets de survie), un critique
- * réduit quand le sort peut être critique.
+ * réduit quand le sort peut être critique, un critique interdit quand c'est
+ * ce passif qui retire au sort son coup critique (`critiqueInterditPar`, son
+ * identifiant de compétence).
  */
 export function etatDeLaProtection(
   passif: PassifDeProtection,
   sorts: readonly IssueDuSort[],
-  coup: { verrou: VerrouDesPassifs | null; critPossible: boolean }
+  coup: { verrou: VerrouDesPassifs | null; critPossible: boolean; critiqueInterditPar?: number | null }
 ): EtatSurLeSort {
   if (coup.verrou) return etatSousVerrou(coup.verrou);
   const unCoup = (test: (c: IssueDuSort['coups'][number]) => boolean) => sorts.some((s) => s.coups.some(test));
@@ -133,6 +137,8 @@ export function etatDeLaProtection(
       return unCoup((c) => c.annule) ? 'compte' : coupsPassantLaSurvie(sorts) === 'tous' ? 'ignore' : 'sansEffet';
     case 'critiqueReduit':
       return coup.critPossible ? 'compte' : 'sansEffet';
+    case 'critiqueInterdit':
+      return coup.critiqueInterditPar === passif.skillCom2usId ? 'compte' : 'sansEffet';
   }
 }
 
@@ -227,14 +233,23 @@ export function phraseDuPassifDuSort(resume: ResumeDesCoups, t: Dictionnaire): s
  * tue, que le coup qui tue ignore les effets de survie, ou que les passifs du
  * défenseur sont verrouillés : il n'y a alors rien dont le verdict ne tienne
  * pas compte.
+ *
+ * Le passif qui rend invincible sous un seuil de PV (`invincible`) en est,
+ * quand un sort qui peut tuer porte plusieurs coups : l'invincibilité ne
+ * sauve que d'un coup SUIVANT. Un sort qui ignore les effets de réduction la
+ * passe (`ignoreLesReductions` ; règle donnée par l'utilisateur, 2026-12-27).
  */
 export function survieAuCoupMortel(
   reductions: ReductionsDuMonstre,
   coups: readonly CoupCalcule[],
-  verrou: VerrouDesPassifs | null
+  verrou: VerrouDesPassifs | null,
+  ignoreLesReductions = false
 ): ReductionHorsCalcul[] {
-  if (verrou || coups.every((c) => c.verdict === 'survit' || tueEnPassantLaSurvie(c))) return [];
-  return reductions.horsCalcul.filter((r) => r.raison === 'coupMortel');
+  if (verrou) return [];
+  const peuventTuer = coups.filter((c) => c.verdict !== 'survit');
+  const coupMortel = peuventTuer.some((c) => !tueEnPassantLaSurvie(c));
+  const invincible = !ignoreLesReductions && peuventTuer.some((c) => c.coups.length > 1);
+  return reductions.horsCalcul.filter((r) => (r.raison === 'coupMortel' && coupMortel) || (r.raison === 'invincible' && invincible));
 }
 
 // Le sort tue-t-il par un coup qui ignore les effets de survie ? Au tirage

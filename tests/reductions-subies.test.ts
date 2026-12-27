@@ -28,6 +28,7 @@ import {
   AUCUNE_AURA_PROPRE,
   DEFAULT_DAMAGE_SETUP,
   estPrisEnCharge,
+  idsStatsCombatConnus,
   monsterDamageSkills,
   type DamageSetup,
   type SkillDamageProfile,
@@ -52,6 +53,7 @@ import {
   coupIgnoreLesReductions,
   coupVerrouilleLesPassifs,
   coupsQuiPassentLaSurvie,
+  critiqueInterditPar,
   lignesDefensives,
   passifDeReductionRetenu,
   reductionDeLaRegle,
@@ -375,12 +377,53 @@ const ATTENDUS: Attendu[] = [
   // ⚠️ Le texte ne dit pas qui est protégé : « pour elle seule » est une règle
   // donnée par l'utilisateur le 2026-12-27, sans relevé.
   { id: 2313, qui: 'Blessing (Ermeda)', texte: /Reduces damage dealt by Fire attributes by 50%/, pct: 50, quand: 'element', face: 'fire', pasFace: 'water' },
+  // ⚠️ Même tournure que Blessing. « Pour elle seule » est le choix par défaut
+  // accepté par l'utilisateur le 2026-12-27, jamais mesuré.
+  { id: 12312, qui: 'Eternal Flame (Helena)', texte: /Reduces the damage dealt by Water attribute by 50%/, pct: 50, quand: 'element', face: 'water', pasFace: 'fire' },
   // ⚠️ Le texte ne dit pas quelles stats le jeu compare : celles des deux
   // monstres AU COMBAT est une règle donnée par l'utilisateur le 2026-12-27,
   // sans relevé.
   { id: 11514, qui: 'Long Waiting (Misty)', texte: /the damage you receive from the enemy who has slower Attack Speed than you is decreased by 20%/, pct: 20, quand: 'stat', stat: 'spd' },
   { id: 12013, qui: 'Winds and Clouds (Feng Yan)', texte: /The damage received from the enemy with lower Defense than yours decreases by 20%/, pct: 20, quand: 'stat', stat: 'def' },
   { id: 12015, qui: 'Almighty Strength (Mi Ying)', texte: /Decreases the incoming damage by 40% .* if the enemy's Attack Power is lower than yours/, pct: 40, quand: 'stat', stat: 'atk' },
+];
+
+// Les passifs que seul le TEXTE du jeu signale (la donnée ne leur donne aucun
+// effet « Decrease Damage ») et que le calcul ne lit pas : chacun avec ses
+// mots et sa raison. Relevés par le balayage du texte de tous les passifs
+// (`testReductionsCorpusDuTexte`).
+const HORS_CALCUL_DU_TEXTE: { id: number; qui: string; texte: RegExp; raison: RaisonHorsCalcul }[] = [
+  { id: 6165, qui: 'Eye For An Eye (Miho, second éveil)', texte: /You won't get defeated with Critical Hit attacks/, raison: 'coupMortel' },
+  { id: 6180, qui: 'Eye For An Eye (non jouable)', texte: /You won't get defeated with Critical Hit attacks/, raison: 'coupMortel' },
+  { id: 6514, qui: 'Immortality (Julianne)', texte: /absorbs 10% HP each from all other allies when you're inflicted with fatal damage/, raison: 'coupMortel' },
+  { id: 15015, qui: 'Indomitable (Ongyouki)', texte: /You won't die under inability effects/, raison: 'coupMortel' },
+  { id: 21414, qui: 'Blood Demon Art (Nezuko Kamado Lumière)', texte: /Grants Endure on yourself for 1 turn after you attack an enemy/, raison: 'coupMortel' },
+  { id: 22014, qui: 'Immortal Wings (Vermilion Bird Dancer Lumière)', texte: /Grants Endure on yourself for 1 turn after you attack an enemy/, raison: 'coupMortel' },
+  { id: 7514, qui: 'Endless Attachment (Halphas)', texte: /Becomes invincible for 1 turn if your HP falls below 50% from above 50%/, raison: 'invincible' },
+  { id: 23314, qui: 'Energy Shield (Christine)', texte: /decreases your Attack Bar first in proportion to the HP to be lost/, raison: 'courbe' },
+  { id: 6711, qui: 'Mana Shield (Rina)', texte: /Acquires a shield that equals to 20% of your MAX HP for 2 turns when you're attacked with a Critical Hit/, raison: 'bouclier' },
+  { id: 7513, qui: 'Wall of the Dead (Fuco)', texte: /Creates a shield every turn to absorb incoming damage proportionate to your level/, raison: 'bouclier' },
+  { id: 8613, qui: 'Lord of Labyrinthos (Eintau)', texte: /you'll gain a shield for 1 turn by the exceeded recovery amount/, raison: 'bouclier' },
+  { id: 10814, qui: 'Born to Fight (Lucas)', texte: /The attacks performed on your turns will generate a shield that's equivalent to the damage dealt for 1 turn/, raison: 'bouclier' },
+  { id: 11212, qui: 'Savior (Khmun)', texte: /grants a shield which is equivalent to 20% of your HP and lasts for 2 turns to an ally with the lowest HP ratio/, raison: 'bouclier' },
+  { id: 11515, qui: 'The Night’s Comfort (Dusky)', texte: /a shield that is proportionate to your level and lasts for 3 turns is generated on all allies/, raison: 'bouclier' },
+  { id: 12511, qui: 'Heavenly Blessing (Josephine)', texte: /Creates a shield that's proportionate to 30% of your HP on all allies for 2 turns/, raison: 'bouclier' },
+  { id: 12814, qui: 'Deep Rooted Tree (Felleria)', texte: /Creates a shield that's equivalent to 15% of your HP on the allies with no harmful effects for 2 turns/, raison: 'bouclier' },
+  { id: 13413, qui: 'Soul Stealer (Mephisto)', texte: /creates a shield equal to 20% of your MAX HP for 2 turns if you attack an enemy on your turn/, raison: 'bouclier' },
+  { id: 16113, qui: 'Graceful Determination (Pure Vanilla Cookie)', texte: /creates a shield equal to 15% of your MAX HP on the ally for 2 turns when your turn starts/, raison: 'bouclier' },
+  { id: 16613, qui: 'Bittersweet Taste (Angela)', texte: /creates a shield equal to 15% of your MAX HP on the ally for 2 turns when your turn starts/, raison: 'bouclier' },
+  { id: 18913, qui: 'Metamorphosis (Geralt)', texte: /grants yourself one of the following beneficial effects you do not already have for 2 turns: Shield, Immunity, or Counterattack/, raison: 'bouclier' },
+  { id: 19313, qui: 'Reaction (Henrik)', texte: /grants yourself one of the following beneficial effects you do not already have for 2 turns: Shield, Immunity, or Counterattack/, raison: 'bouclier' },
+  { id: 21411, qui: 'Unique Blood (Nezuko Kamado Eau)', texte: /creates a Shield equal to 30% of your MAX HP on yourself for 2 turns at the start of your turn/, raison: 'bouclier' },
+  { id: 22011, qui: 'Vermilion Blood (Vermilion Bird Dancer Eau)', texte: /creates a Shield equal to 30% of your MAX HP on yourself for 2 turns at the start of your turn/, raison: 'bouclier' },
+  // Une hausse de DEF ou de PV max que le modèle ne lit pas (`STATS_COMBAT_PAR_ID_CONNUS`).
+  { id: 2515, qui: 'Dark Guardian (Varus, éveil simple)', texte: /Increases Defense by 50%/, raison: 'stat' },
+  { id: 7712, qui: 'Lava Armor (Iron, éveil simple)', texte: /Your MAX HP is increased proportionately to your Defense that you enter battle with/, raison: 'stat' },
+  { id: 7762, qui: 'Lava Armor (Iron, second éveil)', texte: /Increases the MAX HP in proportion to the Defense at the start of the battle/, raison: 'stat' },
+  { id: 11613, qui: 'Strange Reversible Reaction (Crane, éveil simple)', texte: /Your Defense is increased by 25% for every beneficial effect on you/, raison: 'stat' },
+  { id: 12515, qui: 'Internal Force (Leona)', texte: /balances the Defense and Attack Power so that the value of the lower stat will equal that of the higher stat/, raison: 'stat' },
+  { id: 13013, qui: 'Weight of Survival (Skogul)', texte: /while the weapon is not in your hand, but your Defense will be increased by 50%/, raison: 'stat' },
+  { id: 15012, qui: 'Forestall (Kaki)', texte: /Increases your Defense by 20% of your Attack Power when the battle begins/, raison: 'stat' },
 ];
 
 // Les stats au combat des deux monstres, égales partout sauf sur la stat comparée.
@@ -454,6 +497,16 @@ export function testReductionsTable() {
   egal(raisonDe(9811), 'autre', 'Trained Skin (Talc) : la moitié sous un seuil de dégâts, pas un pourcentage des dégâts');
   egal(raisonDe(7415), 'allies', 'Control (Dias) : pour lui, sa part pour les alliés reste hors calcul, sa part face à la Lumière est lue');
   egal(raisonDe(6661), 'etat', 'Strong Will (Allen, second éveil) : l’attaquant provoqué reste hors calcul, le seuil de PV est lu');
+  for (const h of HORS_CALCUL_DU_TEXTE) {
+    const { detail, competence } = porteurDe(h.id);
+    ok(h.texte.test(competence.description ?? ''), `${h.qui} : le texte du jeu dit toujours « ${h.texte.source.replace(/\\/g, '')} »`);
+    egal(
+      reductionsDuMonstre(detail).horsCalcul.filter((r) => r.skillCom2usId === h.id).map((r) => r.raison),
+      [h.raison],
+      `${h.qui} : hors calcul, « ${h.raison} »`,
+    );
+    ok(!competence.effets.some((e) => e.nom === 'Decrease Damage'), `${h.qui} : la donnée ne le marque pas, seul le texte le dit`);
+  }
   egal(reductionsDuMonstre(fiche(LUSHEN)), { passifs: [], protections: [], hausses: [], horsCalcul: [] }, 'Lushen : aucune réduction');
   egal(reductionsDuMonstre(null), { passifs: [], protections: [], hausses: [], horsCalcul: [] }, 'sans fiche : aucune réduction');
 
@@ -466,7 +519,13 @@ export function testReductionsTable() {
   ok(/increases the damage you receive by 15%/i.test(porteurDe(6664).competence.description ?? ''), '… le texte du jeu le dit en ces mots');
   egal(reductionsDuMonstre(porteurDe(6614).detail).hausses, [], 'Knighthood (Darion, éveil simple) : rien de tel');
   egal(reductionsDuMonstre(fiche(XING_ZHE)).hausses, [], 'Xing Zhe : rien de tel');
-  egal([...REDUCTIONS_CLASSEES.hausses], [6664], 'la table ne porte aucune entrée sans son test, et inversement');
+  egal(
+    reductionsDuMonstre(porteurDe(11112).detail),
+    { passifs: [], protections: [], hausses: [{ skillCom2usId: 11112, nom: 'Burning Body', pct: 30 }], horsCalcul: [] },
+    'Burning Body (Sonora) — HYPOTHÈSE, la règle donnée ne nomme que Darion : ses +30 % sont comptés de même, et rien d’autre sur sa fiche',
+  );
+  ok(/Receives 30% more damage but returns 30% of the incoming damage back to the attacker/.test(porteurDe(11112).competence.description ?? ''), '… le texte du jeu le dit en ces mots');
+  egal([...REDUCTIONS_CLASSEES.hausses], [6664, 11112], 'la table ne porte aucune entrée sans son test, et inversement');
   egal(
     [
       porteurDe(7913).competence.nom,
@@ -522,10 +581,24 @@ const PROTECTIONS_ATTENDUES: { id: number; qui: string; texte: RegExp; protectio
     id: 6011, qui: 'First Aid (Camilla)', texte: /When hit by a Critical Hit, decreases the damage taken by half/, protection: { genre: 'critiqueReduit', facteur: 0.5 },
     note: 'CITÉ de swcalc, non mesuré : une réduction multiplicative',
   },
+  {
+    id: 15014, qui: 'Banging Head Against A Brick Wall (Kinki)', texte: /Critical Hits won.t occur when being attacked or attacking the enemy/,
+    protection: { genre: 'critiqueInterdit', quand: 'toujours' },
+  },
+  {
+    id: 19011, qui: 'Lady of Space and Time (Ciri)', texte: /Critical Hits won't occur when you're attacked by the enemy with a slower Attack Speed than you/,
+    protection: { genre: 'critiqueInterdit', quand: 'attaquantPlusLent' },
+    note: 'HYPOTHÈSE, jamais mesurée : les vitesses comparées sont celles du combat',
+  },
+  {
+    id: 19411, qui: 'Speed Difference (Rigna)', texte: /Critical Hits won't occur when you're attacked by the enemy with a slower Attack Speed than you/,
+    protection: { genre: 'critiqueInterdit', quand: 'attaquantPlusLent' },
+    note: 'HYPOTHÈSE, jamais mesurée : les vitesses comparées sont celles du combat',
+  },
 ];
 
 export function testReductionsProtections() {
-  titre('Réductions subies · protections — plafond par coup, coup mortel annulé, coup critique réduit : chaque passif avec les mots du jeu');
+  titre('Réductions subies · protections — plafond par coup, coup mortel annulé, coup critique réduit ou interdit : chaque passif avec les mots du jeu');
   for (const a of PROTECTIONS_ATTENDUES) {
     const { detail, competence } = porteurDe(a.id);
     ok(a.texte.test(competence.description ?? ''), `${a.qui} : le texte du jeu dit toujours « ${a.texte.source.replace(/\\/g, '')} »`);
@@ -549,6 +622,34 @@ export function testReductionsProtections() {
   const raisonDe = (skillCom2usId: number) =>
     reductionsDuMonstre(porteurDe(skillCom2usId).detail).horsCalcul.find((h) => h.skillCom2usId === skillCom2usId)?.raison;
   egal([raisonDe(10012), raisonDe(1563), raisonDe(25013)], ['coupMortel', 'coupMortel', 'coupMortel'], 'Theomars, Gamir et Fern : leur survie à un coup mortel reste hors calcul');
+
+  titre('Réductions subies · protections — le coup critique interdit : toujours, ou d’un attaquant plus lent au combat');
+  const protectionsDe = (skillCom2usId: number) => reductionsDuMonstre(porteurDe(skillCom2usId).detail).protections;
+  const interdit = (skillCom2usId: number, vitAttaquant?: number, vitDefenseur?: number) =>
+    critiqueInterditPar(
+      protectionsDe(skillCom2usId),
+      vitAttaquant === undefined || vitDefenseur === undefined ? {} : { statsAuCombat: statsComparees('spd', vitAttaquant, vitDefenseur) },
+    )?.skillCom2usId ?? null;
+  egal(
+    [interdit(15014), interdit(15014, 300, 100), interdit(15014, 100, 300)],
+    [15014, 15014, 15014],
+    'Kinki : aucun coup critique reçu, quelles que soient les vitesses',
+  );
+  for (const [id, qui] of [[19011, 'Ciri'], [19411, 'Rigna']] as const) {
+    egal(
+      [interdit(id, 199, 200), interdit(id, 200, 200), interdit(id, 201, 200)],
+      [id, null, null],
+      `${qui} — HYPOTHÈSE sur les vitesses comparées (celles du combat) : interdit face à un attaquant plus lent, pas à égalité ni face à un plus rapide`,
+    );
+    egal(interdit(id), null, `${qui} : rien sans les stats au combat des deux monstres`);
+    egal(
+      critiqueInterditPar(protectionsDe(id), { statsAuCombat: { attaquant: { atk: 1, def: 1, spd: 200 }, defenseur: { atk: 9000, def: 9000, spd: 200 } } }),
+      null,
+      `${qui} : une ATQ ou une DEF plus basse ne compte pas`,
+    );
+  }
+  egal(critiqueInterditPar(protectionsDe(6011), { statsAuCombat: statsComparees('spd', 1, 500) }), null, 'Camilla : son coup critique est réduit, pas interdit');
+  egal(critiqueInterditPar([], {}), null, 'sans protection : rien');
 }
 
 // Ce qu'un allié pose sur le défenseur, écrit ici une seconde fois avec les mots du jeu.
@@ -625,6 +726,12 @@ export function testReductionsPourAllies() {
     'Blessing (Ermeda) — RÈGLE DONNÉE PAR L’UTILISATEUR, sans relevé : pour elle seule, elle ne pose rien sur ses alliés',
   );
   ok((porteurs.get(2313) ?? []).length > 0, 'précondition : un monstre obtenable porte Blessing');
+  egal(
+    (porteurs.get(12312) ?? []).map((monstre) => reductionPourSesAllies(monstre)),
+    (porteurs.get(12312) ?? []).map(() => null),
+    'Eternal Flame (Helena) — CHOIX PAR DÉFAUT ACCEPTÉ PAR L’UTILISATEUR, jamais mesuré : pour elle seule, elle ne pose rien sur ses alliés',
+  );
+  ok((porteurs.get(12312) ?? []).length > 0, 'précondition : un monstre obtenable porte Eternal Flame');
   // Les passifs pour alliés qui dépendent d'un état du combat restent hors calcul.
   for (const [id, qui] of [[9414, 'Heavenly Protection (Nigong)'], [18614, 'Triumph Over Evil (Euldong)'], [21711, 'Aegis Shell (Gideon)']] as const) {
     egal(
@@ -674,6 +781,196 @@ export function testReductionsCorpus() {
     for (const h of reductionsDuMonstre(detail).horsCalcul) if (h.raison === 'nonClasse') nonClasses.push(`${com2usId} ${h.nom}`);
   }
   egal(nonClasses, [], 'aucune fiche ne ressort « non classée »');
+}
+
+// Ce qui, dans le TEXTE d'un passif, parle de dégâts reçus, de survie, de
+// bouclier, de coup critique reçu ou d'une hausse de DEF ou de PV max.
+// ⚠️ Un filet, pas une règle : il désigne ce qu'il faut LIRE, jamais comment
+// le classer. Il est large exprès (il prend aussi des passifs offensifs) : la
+// donnée ne marque « Decrease Damage » ni Helena, ni Sonora, ni Kinki, ni
+// Ciri, ni Miho, que seul leur texte signale.
+const MOTIF_DEFENSIF = new RegExp(
+  [
+    'damage (you |that you )?(receive|taken|take|dealt (by|to you)|inflicted (on|to) you)',
+    'incoming damage|inflicted damage|damage received|receiv\\w+ .{0,20}damage',
+    'critical hits? won|when .{0,30}attacked|fatal damage|invincib|endure|shield',
+    'damage .{0,40}(is|are|will be) (reduced|decreased|nullified|halved)',
+    '(reduces|decreases|increases|nullif\\w+|offsets?|absorbs?) .{0,40}damage',
+    'won.t exceed|HP won.t|won.t (die|get defeated)|instead of dying|not die',
+    '(increases?|increased|balances?) .{0,60}(defense|max hp)',
+    '(defense|max hp) .{0,40}(increases?|is increased|will be increased|will equal)',
+  ].join('|'),
+  'i',
+);
+
+/**
+ * Pourquoi un passif que le filet désigne n'entre dans aucune table du
+ * calcul, une fois lu :
+ *
+ * - `offensif` : il parle des dégâts que son porteur INFLIGE (ou de sa
+ *   vitesse, de son soin, de la mort d'un ennemi) ;
+ * - `riposte` : ce qu'il fait quand il est attaqué ne change pas les dégâts
+ *   reçus (contre-attaque, dégâts renvoyés, effet posé sur l'attaquant, jauge
+ *   d'attaque) ;
+ * - `resurrection` : il revient après sa mort : le verdict « tue » reste vrai ;
+ * - `chance` : il change la CHANCE d'un coup critique ou d'un coup faible
+ *   (Glancing), ou l'avantage d'attribut : le calculateur montre le coup
+ *   normal et le coup critique, pas leurs chances ;
+ * - `allies` : il ne protège que ses alliés (bouclier, invincibilité, mort
+ *   évitée), jamais lui ;
+ * - `buff` : il pose ou amplifie un buff que l'écran sait régler (le buff de
+ *   DEF du défenseur) ;
+ * - `autre` : des dégâts hors d'un coup (dégâts continus).
+ */
+type Ecart = 'offensif' | 'riposte' | 'resurrection' | 'chance' | 'allies' | 'buff' | 'autre';
+
+const LUS_ET_ECARTES: Record<number, Ecart> = {
+  1215: 'offensif', // Massacre (Garok)
+  1414: 'riposte', // Silent Rage (Arkajan)
+  1861: 'resurrection', // Spirit's Will (Dagora)
+  2415: 'riposte', // Reflection of Pain (Maggi)
+  2614: 'allies', // Absolute Defense (Icasha)
+  4711: 'resurrection', // Revival Magic (Sian)
+  4715: 'riposte', // Shadow Revenge (Liebli)
+  5411: 'offensif', // Slaughter (Huga)
+  5412: 'offensif', // Marauder (Geoffrey)
+  5615: 'riposte', // Contaminated Blood (Jultan)
+  5663: 'offensif', // Disdain (Shakan)
+  5665: 'riposte', // Contaminated Blood (Jultan, second éveil)
+  5715: 'chance', // Elaborate Plan (Guillaume)
+  6014: 'chance', // God's Shield (Akroma)
+  6115: 'riposte', // Eye For An Eye (Miho, éveil simple)
+  6163: 'offensif', // Tiger's Appearance (Naomi)
+  6262: 'autre', // Living Hell (Sath)
+  6658: 'offensif', // Slash Waves (Roid)
+  6663: 'offensif', // Slash Wind (Roid)
+  7711: 'riposte', // Glacier Armor (Nickel)
+  7764: 'offensif', // Ruins (Silver)
+  8712: 'chance', // Brutal Skin (Igmanodon)
+  8713: 'riposte', // Bone Scale (Velfinodon)
+  8714: 'offensif', // Detect Weakspot (Glinodon)
+  8814: 'offensif', // Small Grudge (Gemini)
+  9214: 'allies', // Secretive Guard (Hwadam)
+  11113: 'riposte', // Poisoned Body (Namib)
+  11513: 'allies', // The Shadow of the Moon (Windy)
+  11661: 'riposte', // Twisted Senses (Tractor)
+  11814: 'allies', // Buddy (Dova)
+  12311: 'buff', // Protection Wings (Amelia)
+  12313: 'riposte', // Messenger of the Wind (Diana)
+  12314: 'chance', // Dazzling Flesh (Eleanor)
+  12315: 'riposte', // Other Side of the Moon (Alexandra)
+  12612: 'offensif', // Precision (Shaina)
+  12936: 'riposte', // Druid's Wit (Abellio)
+  12939: 'riposte', // Druid's Agility (Valantis)
+  13012: 'resurrection', // Return of Fighter (Vidurr)
+  13318: 'offensif', // Coy Revenge (Christina)
+  13414: 'offensif', // Red Battlefield (Lucifer)
+  13513: 'riposte', // Statue of Pain (Malite)
+  13614: 'offensif', // Wild Chase (Narsha)
+  13912: 'chance', // Martial Art's Instinct (Ryu)
+  14211: 'offensif', // Anatman (Dhalsim)
+  14412: 'chance', // Attack is the Best Form of Defense (Douglas)
+  14711: 'offensif', // Strategic Advantage (Poison Master)
+  14726: 'offensif', // Strategic Advantage (Kyle)
+  14913: 'offensif', // Comeuppance (Giou)
+  15013: 'offensif', // Calculated Sacrifice (Fuuki)
+  15311: 'resurrection', // Revival Sequence (ROBO-R40)
+  15412: 'riposte', // Ancestor's Wisdom (Totemist)
+  15432: 'riposte', // Ancestor's Wisdom (Nora)
+  15612: 'buff', // Blacksmith's Technique (Miriam)
+  15613: 'riposte', // Customization (Celine)
+  15615: 'buff', // Blacksmith's Discernment (Deborah)
+  15808: 'offensif', // Foresight Dream (Nebelung)
+  15809: 'offensif', // Foresight Dream (Siamese)
+  15913: 'chance', // Evasion (Sonia)
+  16211: 'allies', // Parrying (Hollyberry Cookie)
+  16214: 'buff', // Burning Passion (Hollyberry Cookie)
+  16311: 'offensif', // Cold Brew (Espresso Cookie)
+  16313: 'buff', // Caffeine (Espresso Cookie)
+  16711: 'allies', // Fat Macaron (Manon)
+  16714: 'buff', // King of Desserts (Audrey)
+  16811: 'offensif', // Iced Tea (Rosemary)
+  16813: 'buff', // Mind and Body Rest (Chamomile)
+  17512: 'offensif', // Idunn's Heart (Eivor)
+  18012: 'offensif', // Innate Physical (Solveig)
+  18115: 'offensif', // Overcharge (Indra)
+  18135: 'offensif', // Overcharge (Devaraja)
+  18315: 'riposte', // God of Wrath (Vritra)
+  18612: 'offensif', // Fire Bead (Moogwang)
+  19813: 'offensif', // Self Repair (Eliza)
+  20011: 'buff', // Six Eyes (Satoru Gojo)
+  20412: 'offensif', // Path of the Brave Warrior (Deragron)
+  20414: 'buff', // Dragon Scales (Fridrion)
+  20611: 'buff', // Honored One (Werner)
+  21113: 'riposte', // Eternal Revenge (Gronn)
+  21612: 'offensif', // Protective Power (Zenitsu Agatsuma)
+  21615: 'offensif', // Hidden Sense of Justice (Zenitsu Agatsuma)
+  21714: 'riposte', // Guardian's Duty (Hyllus)
+  22212: 'offensif', // Retributive Power (Qilin Slasher)
+  22215: 'offensif', // Lethal Intent (Qilin Slasher)
+  22514: 'chance', // Punch Parry (Hwoarang)
+  22611: 'chance', // Strongest in the Universe! (Paul Phoenix)
+  23014: 'chance', // Backsteps (Taebaek)
+  23111: 'chance', // Fighter's Intuition (Duke)
+  23411: 'riposte', // Spear of Vengeance (Rhoetus)
+  23413: 'offensif', // Spear of Tenacity (Pholus)
+  23711: 'riposte', // Maia's Authority (Gandalf)
+  23713: 'chance', // The Wisest (Gandalf)
+  24211: 'riposte', // World Tree Roots (Old Wood)
+  24213: 'chance', // World Tree Wisdom (Old Wood)
+  24712: 'offensif', // Transmission (Dr. Matteo)
+  25113: 'offensif', // One Step Ahead (Stark)
+  25211: 'offensif', // Sharp Intuition (Übel)
+  25613: 'offensif', // Unwavering Axe (Robust)
+  25711: 'offensif', // Giant Killer (Irren)
+  10114000: 'resurrection', // Magic Power Explosion (Homunculus d'attaque, Eau)
+  10124000: 'resurrection', // Magic Power Explosion (Homunculus d'attaque, Feu)
+  10134000: 'resurrection', // Magic Power Explosion (Homunculus d'attaque, Vent)
+  10244000: 'resurrection', // Magic Power Explosion II (Homunculus de soutien, Lumière)
+  10254000: 'resurrection', // Magic Power Explosion II (Homunculus de soutien, Ténèbres)
+};
+
+export function testReductionsCorpusDuTexte() {
+  titre('Réductions subies · corpus du texte — tout passif d’un monstre obtenable que le filet désigne a été lu : classé, lu par les stats de combat, ou écarté avec sa raison');
+  const obtenables = new Set(
+    (JSON.parse(readFileSync(resolve(racine, 'public/data/monsters.json'), 'utf8')).monsters as { com2usId: number; obtainable: boolean }[])
+      .filter((m) => m.obtainable)
+      .map((m) => m.com2usId),
+  );
+  const passifs = new Set<number>();
+  const designes = new Map<number, string>();
+  for (const { com2usId, detail } of fiches()) {
+    if (!obtenables.has(com2usId)) continue;
+    for (const c of detail.competences) {
+      if (!c.passif || c.com2usId == null) continue;
+      passifs.add(c.com2usId);
+      if (MOTIF_DEFENSIF.test(c.description ?? '')) designes.set(c.com2usId, c.nom);
+    }
+  }
+  const classes = new Set([
+    ...REDUCTIONS_CLASSEES.lues,
+    ...REDUCTIONS_CLASSEES.protections,
+    ...REDUCTIONS_CLASSEES.hausses,
+    ...REDUCTIONS_CLASSEES.horsCalcul,
+    ...REDUCTIONS_CLASSEES.pourAllies,
+    // Ce que le passif d'un ATTAQUANT fait de la survie et des passifs du défenseur.
+    ...Object.keys(PASSE_LA_SURVIE_CLASSES).map(Number),
+    ...Object.keys(VERROUILLE_LES_PASSIFS_CLASSES).map(Number),
+  ]);
+  const statsLues = new Set(idsStatsCombatConnus());
+  const ecartes = Object.keys(LUS_ET_ECARTES).map(Number);
+  ok(designes.size > 200, `le filet désigne ${designes.size} passifs sur ${passifs.size}`);
+  egal(
+    [...designes].filter(([id]) => !classes.has(id) && !statsLues.has(id) && !(id in LUS_ET_ECARTES)).map(([id, nom]) => `${id} ${nom}`),
+    [],
+    'aucun n’est resté sans lecture',
+  );
+  egal(ecartes.filter((id) => !designes.has(id)), [], 'aucun passif écarté ici n’a quitté le corpus, ni cessé d’être désigné');
+  egal(ecartes.filter((id) => classes.has(id)), [], 'aucun passif n’est à la fois écarté ici et classé dans une table du calcul');
+  // Ce que seul le texte signale : le filet doit le désigner, sans quoi il ne garde rien.
+  const duTexte = [12312, 11112, 15014, 19011, 19411, ...HORS_CALCUL_DU_TEXTE.map((h) => h.id)].filter((id) => passifs.has(id));
+  ok(duTexte.length >= 30, `précondition : ${duTexte.length} passifs classés ne sont signalés que par leur texte`);
+  egal(duTexte.filter((id) => !designes.has(id)), [], 'le filet désigne chacun des passifs que seul le texte signale (Helena, Sonora, Kinki, Ciri, Miho et la suite)');
 }
 
 export function testReductionsLignesArtefact() {
@@ -827,6 +1124,37 @@ export function testReductionsAffrontement() {
     'un sort qui ignore les effets de réduction la subit toujours : ce n’est pas un effet bénéfique',
   );
   egal(calculerAffrontement(attaquant, contexte, nu, etat({ haussesSubies: [] })).normal.degats, sansPassif.normal.degats, 'sans ce passif (ou verrouillé) : le même nombre, au dernier bit');
+
+  titre('Réductions subies · calculateur — HYPOTHÈSE, la règle donnée ne nomme que Darion : Sonora en défense reçoit 30 % de dégâts en plus, ajoutés dans la somme');
+  const haussesSonora = reductionsDuMonstre(porteurDe(11112).detail).hausses;
+  const surSonora = calculerAffrontement(attaquant, contexte, nu, etat({ haussesSubies: haussesSonora }));
+  egal([surSonora.oppose.haussePct, surSonora.oppose.hausses.map((h) => h.skillCom2usId)], [30, [11112]], 'la hausse est dite avec le passif qui la donne');
+  ok(
+    proche(surSonora.normal.degats, sansPassif.normal.degats * 1.3) && proche(surSonora.critique.degats, sansPassif.critique.degats * 1.3),
+    'seule : × 1,30 sur le coup normal et sur le coup critique',
+  );
+  const sonoraSousAllie = calculerAffrontement(attaquant, contexte, nu, etat({ haussesSubies: haussesSonora, reductionDeLAllie: { quand: 'toujours', pct: 20 } }));
+  ok(
+    proche(sonoraSousAllie.normal.degats, sansPassif.normal.degats * 1.1),
+    'avec 20 % posés par un allié : × (1 + 0,30 − 0,20) = × 1,10 ; un facteur à part donnerait × 1,04',
+  );
+
+  titre('Réductions subies · calculateur — CHOIX PAR DÉFAUT ACCEPTÉ PAR L’UTILISATEUR, jamais mesuré : Helena réduit de moitié les dégâts d’un attaquant Eau, pour elle seule');
+  const helena = reductionsDuMonstre(porteurDe(12312).detail).passifs;
+  const attaquantEau = combattantDeLaSaisie(BASE_LUSHEN, 'water', { bonus: { atk: 1700, spd: 60, cr: 70, cd: 120 } });
+  const contexteEau = contexteDegatsSansArtefacts(modificateursDuMonstre(fiche(LUSHEN)), sortDe(LUSHEN, FLYING_CARDS), reglageAttaquant, 'water');
+  const eauSans = calculerAffrontement(attaquantEau, contexteEau, nu, etat());
+  const eauSurHelena = calculerAffrontement(attaquantEau, contexteEau, nu, etat({ passifsDeReduction: helena }));
+  egal([eauSurHelena.oppose.passifPct, eauSurHelena.oppose.passif?.skillCom2usId], [50, 12312], 'face à un attaquant Eau : Eternal Flame, 50 %');
+  ok(
+    proche(eauSurHelena.normal.degats, eauSans.normal.degats * 0.5) && proche(eauSurHelena.critique.degats, eauSans.critique.degats * 0.5),
+    'les dégâts d’un attaquant Eau sont réduits de moitié',
+  );
+  egal(
+    calculerAffrontement(attaquant, contexte, nu, etat({ passifsDeReduction: helena })).normal.degats,
+    sansPassif.normal.degats,
+    'face à un attaquant Vent : rien, le même nombre au dernier bit',
+  );
 
   titre('Réductions subies · calculateur — un passif à condition suit l’élément de l’attaquant et les PV du défenseur');
   egal(defenseOpposee(nu, etat({ passifsDeReduction: kuhn }), face('wind', 49)).passifPct, 40, 'Barrier à 49 % de PV : 40 %');
@@ -1124,6 +1452,55 @@ const BONUS = { atk: 1700, hp: 15000, def: 500, spd: 60, cr: 70, cd: 120 };
 const cible = (pv: number) => combattantDeLaSaisie(BASE_XING_ZHE, 'wind', { bonus: { hp: pv - BASE_XING_ZHE.hp, def: 500 } });
 const duel = (f: ReturnType<typeof frappeur>, defenseur: Combattant, e: EtatDuDefenseur = etat()) =>
   calculerAffrontement(f.combattant, f.contexte, defenseur, e, { passeLaSurvie: coupsQuiPassentLaSurvie(f.detail) });
+
+// Ciri Eau : son passif force son coup critique sur un ennemi plus lent.
+const CIRI_EAU = 29311;
+const SLASH = 19001;
+
+export function testReductionsCritiqueInterdit() {
+  titre('Réductions subies · critique interdit — Kinki ne reçoit pas de coup critique : le sort n’a qu’une issue');
+  const kinki = reductionsDuMonstre(porteurDe(15014).detail).protections;
+  const lushen = frappeur(LUSHEN, FLYING_CARDS, BONUS);
+  const defenseur = cible(40000);
+  const sans = duel(lushen, defenseur);
+  const surKinki = duel(lushen, defenseur, etat({ protections: kinki }));
+  ok(sans.critique.degats > sans.normal.degats * 1.5, 'précondition : sans ce passif, le coup critique de Lushen porte bien plus que son coup normal');
+  egal(sans.critiqueInterdit, null, 'sans ce passif : aucun critique interdit');
+  egal(surKinki.critiqueInterdit?.skillCom2usId, 15014, 'sur Kinki : le calcul dit quel passif interdit le coup critique');
+  egal(surKinki.normal.degats, sans.normal.degats, 'son coup normal est celui d’un défenseur sans ce passif, au dernier bit');
+  ok(surKinki.critique === surKinki.normal, 'il n’y a pas de coup critique : le sort n’a qu’une issue');
+  egal(surKinki.normal.coups.map((c) => c.critique), sans.normal.coups.map(() => false), 'aucun de ses coups n’est critique');
+  egal(sans.critique.coups.map((c) => c.critique), sans.critique.coups.map(() => true), 'précondition : sans ce passif, chaque coup du coup critique l’est');
+
+  titre('Réductions subies · critique interdit — HYPOTHÈSE : Kinki éteint aussi un critique que l’attaquant force (dans l’autre sens, ce coup resterait critique)');
+  const ciri = frappeur(CIRI_EAU, SLASH, BONUS);
+  const ciriSans = duel(ciri, defenseur);
+  ok(ciriSans.attaquant.spd > ciriSans.defenseur.spd, `précondition : Ciri (${ciriSans.attaquant.spd} de VIT) est plus rapide que sa cible (${ciriSans.defenseur.spd})`);
+  egal(ciriSans.normal.coups.map((c) => c.critique), [true, true], 'précondition : plus rapide, Ciri critique à coup sûr, même en coup normal');
+  const ciriSansForce = duel({ ...ciri, contexte: { ...ciri.contexte, critSiPlusRapide: false } }, defenseur);
+  ok(ciriSans.normal.degats > ciriSansForce.normal.degats * 1.5, 'précondition : ce critique forcé porte bien plus que le coup non critique');
+  const ciriSurKinki = duel(ciri, defenseur, etat({ protections: kinki }));
+  egal(ciriSurKinki.normal.coups.map((c) => c.critique), [false, false], 'sur Kinki : aucun des deux coups de Slash n’est critique');
+  egal(ciriSurKinki.normal.degats, ciriSansForce.normal.degats, '… et ses dégâts sont ceux du coup non critique, au dernier bit');
+
+  titre('Réductions subies · critique interdit — Ciri et Rigna : seulement d’un attaquant plus lent, les vitesses prises AU COMBAT (HYPOTHÈSE, jamais mesurée)');
+  for (const [id, qui] of [[19011, 'Ciri'], [19411, 'Rigna']] as const) {
+    const protections = reductionsDuMonstre(porteurDe(id).detail).protections;
+    const sur = (vitEnPlus: number, reglage: DamageSetup = DEFAULT_DAMAGE_SETUP) =>
+      duel(lushen, combattantDeLaSaisie(BASE_XING_ZHE, 'wind', { bonus: { hp: 28300, def: 500, spd: vitEnPlus } }), etat({ protections, reglage }));
+    const plusLente = sur(40);
+    ok(plusLente.attaquant.spd > plusLente.defenseur.spd, `précondition : à ${plusLente.defenseur.spd} de VIT, ${qui} est plus lente que Lushen (${plusLente.attaquant.spd})`);
+    egal(plusLente.critiqueInterdit, null, `${qui} plus lente que l’attaquant : le coup critique passe`);
+    ok(plusLente.critique.degats > plusLente.normal.degats * 1.5, '… et il porte bien plus que le coup normal');
+    const plusRapide = sur(60);
+    ok(plusRapide.attaquant.spd < plusRapide.defenseur.spd, `précondition : à ${plusRapide.defenseur.spd} de VIT, elle est plus rapide`);
+    egal(plusRapide.critiqueInterdit?.skillCom2usId, id, `${qui} plus rapide que l’attaquant : aucun coup critique`);
+    ok(plusRapide.critique === plusRapide.normal, '… le sort n’a qu’une issue');
+    const sousBuff = sur(40, { ...DEFAULT_DAMAGE_SETUP, spdBuff: true });
+    ok(sousBuff.attaquant.spd < sousBuff.defenseur.spd, `précondition : la même fiche sous le buff de VIT passe à ${sousBuff.defenseur.spd} de VIT`);
+    egal(sousBuff.critiqueInterdit?.skillCom2usId, id, `${qui} plus lente sur sa fiche, plus rapide au combat : aucun coup critique`);
+  }
+}
 
 export function testReductionsCoupParCoup() {
   const garo = reductionsDuMonstre(porteurDe(4812).detail).protections;
