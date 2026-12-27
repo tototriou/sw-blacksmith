@@ -443,6 +443,11 @@ export function testRenduCalculateurResultat() {
   if (!surLaika.calcul.pret) return;
   const plafonnes = resumeDesCoups(surLaika.calcul.affrontement.critique).plafonnes;
   ok(texteVisible(resultatOrdinateur(surLaika)).includes(`Coups du sort 3, dont ${plafonnes} plafonné${plafonnes > 1 ? 's' : ''}`), 'Laika : les coups plafonnés sont dits');
+  // Une ligne du détail ne se replie pas : son libellé peut être coupé, et se lit alors en infobulle.
+  const infobulles = valeurs(resultatOrdinateur(surLaika), 'title');
+  for (const libelle of ['Coups du sort', 'Réduction du passif', 'Absorbé par le bouclier']) {
+    ok(infobulles.includes(libelle), `le libellé « ${libelle} » du détail se lit en entier en infobulle`);
+  }
 
   // Tous les coups plafonnés, critiques ou non : les deux coups se valent, et c'est dit.
   const toutPlafonne = scene(LUSHEN, AMPUTATION_MAGIC, LAIKA, {}, 9000);
@@ -463,6 +468,12 @@ export function testRenduCalculateurResultat() {
   const theomarsSauf = scene(LUSHEN, FLYING_CARDS, THEOMARS, {}, 100);
   ok(theomarsSauf.calcul.pret && theomarsSauf.calcul.affrontement.critique.verdict === 'survit', 'précondition : Theomars à pleins PV survit à un coup faible');
   ok(!texteVisible(resultatOrdinateur(theomarsSauf)).includes('peut faire survivre'), '… et l’avertissement se tait');
+  // À l'ordinateur les remarques ont une hauteur fixe et défilent au-delà : l'avertissement, écrit le premier, reste en vue.
+  const laikaSurTheomars = scene(LAIKA, DRAGONS_MIGHT, THEOMARS, { pvRestantsPct: 5 });
+  const remarques = texteVisible(resultatOrdinateur(laikaSurTheomars));
+  const [rangAvertissement, rangPrecision] = [remarques.indexOf(avertissement), remarques.indexOf('Ce sort ignore les effets bénéfiques qui réduisent les dégâts')];
+  ok(rangAvertissement >= 0 && rangPrecision >= 0, 'précondition : Dragon’s Might sur Theomars menacé porte un avertissement de survie et la remarque du sort qui ignore');
+  ok(rangAvertissement < rangPrecision, '… l’avertissement se lit avant la précision');
 
   // Summary Conviction (Surtr) ignore les effets de survie : l'écran dit ce que le sort ignore, et n'avertit plus.
   const surtrSurGaro = scene(SURTR, SUMMARY_CONVICTION, GARO, { pvRestantsPct: 5 });
@@ -627,6 +638,13 @@ export function testRenduCalculateurVue() {
   const texteSets = texteVisible(rendre(vue(avecSets)));
   egal([(texteSets.match(/0 \/ 3/g) ?? []).length, (texteSets.match(/3 \/ 3/g) ?? []).length], [1, 1],
     'un set Fight et deux sets Shield en défense : son compteur dit 3 / 3, celui de l’attaquant 0 / 3');
+  // La provenance d'une fiche : celle qu'on lit, et elle seule. La place gardée aux deux autres textes ne se lit pas.
+  const provenances = (t: string) => ['Sans équipement', 'Saisie à la main', 'Build importé, modifiable'].map((p) => t.split(p).length - 1);
+  egal(provenances(texte), [0, 2, 0], 'deux fiches saisies : chacune dit « Saisie à la main », et rien d’autre');
+  const sansEquipement = scene(LUSHEN, FLYING_CARDS, XING_ZHE, { attaquant: ficheDeLEspece(String(espece(LUSHEN).id)) });
+  egal(provenances(texteVisible(rendre(vue(sansEquipement)))), [1, 1, 0], 'un attaquant sans équipement le dit, le défenseur reste saisi');
+  const importe = scene(LUSHEN, FLYING_CARDS, XING_ZHE, { attaquant: { ...s.etat.attaquant, source: 'box' } });
+  egal(provenances(texteVisible(rendre(vue(importe)))), [0, 1, 1], 'un attaquant venu d’un build le dit');
   egal([bouton(ordinateur, 'Importer un build')?.desactive, bouton(ordinateur, 'Équipement connu')?.desactive], [true, true],
     'hors de l’app, sans équipement connu : les deux boutons restent à leur place, désactivés');
   ok(valeurs(ordinateur, 'title').includes("L'app ne connaît aucun équipement de ce monstre : importe un compte, ou saisis ses stats."), '… avec la raison en infobulle');

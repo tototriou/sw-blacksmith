@@ -160,6 +160,7 @@ import { testProsesSortAuClic, testEffetsActifsInfobulle } from './proses-sort.t
 import { testProseStatsCombat, testProseStatsCombatCarte, testProseStatsCombatPassifMasque } from './prose-stats-combat.test';
 import { testRenduStatsCombatDansLaCarte, testRenduStatsCombatSaisie, testRenduStatsCombatSaisieAnglais } from './rendu/stats-combat-saisie.test';
 import { testRenduCalculateurEtatDefenseur, testRenduCalculateurResultat, testRenduCalculateurVue } from './rendu/calculateur-degats.test';
+import { testRenduCalculateurStabilite, testRenduTelephoneCalculateurStabilite } from './rendu/calculateur-stabilite.test';
 import { testRenduCarteDegatsAdversaireFourni, testRenduLignesArtefactsSaisie } from './rendu/carte-degats-hote.test';
 import { testBuffsDePassifTable, testBuffsDePassifRappel, testBuffsDePassifEcran } from './buffs-de-passif.test';
 import { testCalculPartielTable, testCalculPartielAffichage, testCalculPartielEcran } from './calcul-partiel.test';
@@ -1452,6 +1453,8 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testRenduCalculateurEtatDefenseur', testRenduCalculateurEtatDefenseur],
   ['testRenduCalculateurResultat', testRenduCalculateurResultat],
   ['testRenduCalculateurVue', testRenduCalculateurVue],
+  ['testRenduCalculateurStabilite', testRenduCalculateurStabilite],
+  ['testRenduTelephoneCalculateurStabilite', testRenduTelephoneCalculateurStabilite],
   ['testRenduStatsCombatDansLaCarte', testRenduStatsCombatDansLaCarte],
   ['testRenduCarteDegatsAdversaireFourni', testRenduCarteDegatsAdversaireFourni],
   ['testRenduLignesArtefactsSaisie', testRenduLignesArtefactsSaisie],

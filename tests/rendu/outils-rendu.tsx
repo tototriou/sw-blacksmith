@@ -36,15 +36,16 @@ export function rendre(element: ReactElement): string {
 
 // Le texte qu'un joueur lit : balises retirées, espaces fusionnés.
 export function texteVisible(html: string): string {
-  // La réserve en gras des onglets est invisible et aria-hidden. Compter
-  // les spans imbriqués permet aussi les libellés composés (texte et chiffre).
+  // Une réserve est invisible et aria-hidden : le gras d'un onglet, ou la
+  // place gardée à un texte plus long que celui qu'on lit. Compter les spans
+  // imbriqués permet aussi les libellés composés (texte et chiffre).
   let depuis = 0, profondeur = 0, sansReserve = '';
   for (const m of html.matchAll(/<\/?span\b[^>]*>/g)) {
     const ferme = m[0].startsWith('</');
     if (profondeur > 0) {
       profondeur += ferme ? -1 : 1;
       if (profondeur === 0) depuis = m.index! + m[0].length;
-    } else if (!ferme && /\sdata-reserve-onglet(?:\s|=|>)/.test(m[0])) {
+    } else if (!ferme && /\sdata-reserve-(?:onglet|texte)(?:\s|=|>)/.test(m[0])) {
       sansReserve += html.slice(depuis, m.index);
       profondeur = 1;
     }

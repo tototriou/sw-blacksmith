@@ -40,12 +40,32 @@ Sous `2xl`, chaque fiche de l'ordinateur a la largeur d'un téléphone : ses
 tableaux et la carte du sort prennent leur forme étroite (`SOUS_2XL`,
 [useMediaQuery.ts](../../../src/hooks/useMediaQuery.ts)).
 
-Le résumé, la bande et le détail gardent leur hauteur quel que soit le calcul :
-chaque ligne a sa place, tenue par un tiret tant que rien n'est calculé. Un
-réglage qui change le résultat ne déplace pas ce qu'on vient de toucher.
-
 Le contenu du combat (normal ou guilde), en tête de page, vaut pour les deux
 monstres : il fixe leurs compétences d'invocateur.
+
+### Rien ne bouge sous le doigt
+
+Un réglage qui change le résultat ne déplace pas ce qu'on vient de toucher :
+tout ce qui est placé au-dessus d'un contrôle garde sa hauteur, quel que soit
+le calcul.
+
+- **Le résumé, la bande et le détail** : chaque ligne a sa place, tenue par un
+  tiret tant que rien n'est calculé. Dans le résumé du téléphone, la ligne
+  d'un coup critique absent a la hauteur d'une ligne qui porte son verdict.
+- **Une ligne du détail tient sur une ligne** : sa valeur ne se replie pas
+  (« de 0 % à 30 % », « 3, dont 1 annulé »), c'est le libellé qui cède, par
+  des points de suspension, son texte entier en infobulle.
+- **Les remarques, à l'ordinateur**, occupent cinq lignes, ni plus ni moins :
+  les fiches sont dessous. Au-delà, le bloc défile sans grandir, et les
+  avertissements, écrits les premiers, restent en vue. Au téléphone, rien ne
+  se règle sous le résultat : trois lignes sont réservées et le bloc grandit.
+- **La provenance de la fiche** réserve la place du plus long de ses trois
+  textes : passer de « Sans équipement » à « Saisie à la main » ne renvoie
+  rien à la ligne.
+
+Seul un navigateur mesure une position : la page est touchée contrôle par
+contrôle dans
+[tests/rendu/calculateur-stabilite.test.ts](../../../tests/rendu/calculateur-stabilite.test.ts).
 
 ## La fiche d'un monstre
 
@@ -54,7 +74,7 @@ De haut en bas, pour l'attaquant comme pour le défenseur :
 1. **Le monstre** : sa recherche (`MonsterPicker`), puis « Importer un build »
    et « Équipement connu ». Les deux boutons et la provenance de la fiche
    (saisie à la main, build importé, sans équipement) gardent leur place d'un
-   monstre à l'autre.
+   monstre à l'autre, et d'une provenance à l'autre.
 2. **Stats** : base, « + » de l'équipement et total pour PV, ATQ, DEF et VIT ;
    Tx crit et Dgts crit de l'attaquant en total.
 3. **Sets portés** : les sets d'aura, et les sets Shield du défenseur.
@@ -140,18 +160,19 @@ place sous le sélecteur : le choisir ne pousse rien.
   réduction d'un allié porte le nom de l'allié ; un passif qui augmente les
   dégâts reçus vient en dernier, sous son nom, avec un « + ». Le buff Renvoi
   de dégâts n'y paraît pas face à un sort qui l'ignore.
-- **Les remarques** : les compétences du défenseur indisponibles (aucun de
-  ses passifs n'est alors compté) ; coup normal et coup critique de mêmes dégâts ; un sort
-  qui ignore les effets de réduction, avec ce qu'il passe (les boucliers et
-  le buff Renvoi de dégâts, nommé par le lexique) et ce qui compte encore ;
-  une survie à un coup mortel que le calcul ne lit pas, signalée dès qu'un
-  coup peut tuer (`survieAuCoupMortel`), sauf quand le coup qui tue ignore
-  les effets de survie ou que les passifs du défenseur sont verrouillés ;
+- **Les remarques**, les avertissements d'abord : les compétences du
+  défenseur indisponibles (aucun de ses passifs n'est alors compté) ; une
+  survie à un coup mortel que le calcul ne lit pas, signalée dès qu'un coup
+  peut tuer (`survieAuCoupMortel`), sauf quand le coup qui tue ignore les
+  effets de survie ou que les passifs du défenseur sont verrouillés ;
   l'invincibilité qu'un passif donne au défenseur au milieu du sort (Halphas),
   signalée quand un sort à plusieurs coups peut le tuer, sauf s'il ignore les
-  effets de réduction ; un sort dont un coup ignore ces effets le dit, en nommant les passifs du
-  défenseur qu'il passe (`survieIgnoree`) ; une attaque qui n'active pas les
-  passifs des ennemis le dit aussi (`verrouDesPassifs`).
+  effets de réduction. Les précisions ensuite : coup normal et coup critique
+  de mêmes dégâts ; un sort qui ignore les effets de réduction, avec ce qu'il
+  passe (les boucliers et le buff Renvoi de dégâts, nommé par le lexique) et
+  ce qui compte encore ; une attaque qui n'active pas les passifs des ennemis
+  (`verrouDesPassifs`) ; un sort dont un coup ignore les effets de survie, en
+  nommant les passifs du défenseur qu'il passe (`survieIgnoree`).
 
 Sur la fiche de l'attaquant, la carte « Dégâts réels » garde son étiquette
 « Calcul partiel » : un sort dont le total omet une part connue du jeu le dit
@@ -172,6 +193,10 @@ des passifs sont ceux de la donnée, sans le suffixe « (Passive) ».
 - [tests/rendu/calculateur-degats.test.tsx](../../../tests/rendu/calculateur-degats.test.tsx) :
   l'état du défenseur, le résultat et la page, rendus depuis de vrais calculs
   sur le corpus, aux deux formats et dans les deux langues.
+- [tests/rendu/calculateur-stabilite.test.ts](../../../tests/rendu/calculateur-stabilite.test.ts) :
+  la page montée dans un navigateur sur trois duels, à 430 px et dans une
+  fenêtre d'ordinateur de 1 100 px ; chaque contrôle des deux fiches est
+  touché, et aucun n'a bougé après le clic.
 - Le banc d'affichage (`node tests/banc/run.mjs --ecrans calculateur-degats`) :
   la page vide, le choix d'équipement, un affrontement, un allié qui réduit
   les dégâts sous le buff Renvoi de dégâts, un sort qui ignore les effets de

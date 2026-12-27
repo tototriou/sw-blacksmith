@@ -90,7 +90,10 @@ export function ResumeResultat({ calcul }: Pick<Props, 'calcul'>) {
         COUPS.map((cle) => {
           const coup = coupDe(calcul, cle);
           return (
-            <div key={cle} className="flex items-center gap-2 py-0.5" data-coup={cle}>
+            // La hauteur d'une ligne qui porte son verdict (26 px). Sans elle, la ligne d'un
+            // coup critique absent, faite de texte seul, perdait 4 px, et verrouiller les
+            // passifs d'un défenseur qui interdit le coup critique poussait la fiche.
+            <div key={cle} className="flex min-h-[1.625rem] items-center gap-2 py-0.5" data-coup={cle}>
               <span className="w-24 flex-none text-xs text-ink-dim">{r.coups[cle]}</span>
               {coup ? (
                 <>
@@ -156,11 +159,18 @@ function CoupEssentiel({ cle, calcul }: { cle: CleCoup; calcul: CalculDeLEtat })
   );
 }
 
+// Une ligne du détail tient sur UNE ligne, quelle que soit sa valeur : la
+// valeur ne se replie pas, et c'est le libellé qui cède (points de suspension,
+// son texte entier en infobulle). Sinon une valeur longue (« de 0 % à 40 % »,
+// « 3, dont 1 annulé ») repliait le libellé voisin dans une case étroite, le
+// détail grandissait, et les fiches, dessous, descendaient sous le doigt.
+const GRILLE_DES_LIGNES = 'grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 text-xs';
+
 function Ligne({ libelle, valeur }: { libelle: string; valeur: string }) {
   return (
     <>
-      <dt className="text-ink-dim">{libelle}</dt>
-      <dd className="text-right font-mono tabular-nums text-ink">{valeur}</dd>
+      <dt className="truncate text-ink-dim" title={libelle}>{libelle}</dt>
+      <dd className="whitespace-nowrap text-right font-mono tabular-nums text-ink">{valeur}</dd>
     </>
   );
 }
@@ -177,7 +187,7 @@ function CoupDetail({ cle, calcul, titre }: { cle: CleCoup; calcul: CalculDeLEta
   return (
     <div className="flex min-w-0 flex-col gap-1" data-coup-detail={cle}>
       {titre && <p className="label">{titre}</p>}
-      <dl className="grid grid-cols-[1fr_auto] gap-x-3 text-xs">
+      <dl className={GRILLE_DES_LIGNES}>
         <Ligne libelle={r.coupsDuSort} valeur={resume ? phraseDesCoups(resume, textes) : VIDE} />
         <Ligne libelle={r.passifDuSort} valeur={resume ? phraseDuPassifDuSort(resume, textes) : VIDE} />
         <Ligne libelle={r.bouclier} valeur={valeur(coup?.bouclierAbsorbe)} />
@@ -198,7 +208,7 @@ function DefenseurAuCombat({ calcul }: { calcul: CalculDeLEtat }) {
   return (
     <div className="flex min-w-0 flex-col gap-1" data-defenseur-au-combat>
       <p className="label">{r.defenseurAuCombat}</p>
-      <dl className="grid grid-cols-[1fr_auto] gap-x-3 text-xs">
+      <dl className={GRILLE_DES_LIGNES}>
         <Ligne libelle={jeu.stats.hp} valeur={a ? `${entier(a.pvActuels, textes)} / ${entier(a.pvMax, textes)}` : VIDE} />
         <Ligne libelle={jeu.stats.def} valeur={a ? entier(a.defenseur.def, textes) : VIDE} />
         <Ligne libelle={r.bouclierPose} valeur={a ? entier(a.bouclier, textes) : VIDE} />
@@ -208,12 +218,24 @@ function DefenseurAuCombat({ calcul }: { calcul: CalculDeLEtat }) {
 }
 
 // Ce que le défenseur oppose au premier coup du sort, puis ce que le calcul ne
-// dit pas de lui-même. Trois lignes réservées : une remarque qui paraît ne
-// pousse rien.
-function OpposeEtRemarques({ calcul, allie }: Pick<Props, 'calcul' | 'allie'>) {
+// dit pas de lui-même : les avertissements d'abord, les précisions ensuite.
+//
+// À l'ordinateur (`fixe`), les fiches sont SOUS ce bloc : sa hauteur ne dépend
+// pas du calcul, sinon choisir un sort ou toucher un réglage pousserait ce
+// qu'on vient de toucher. Cinq lignes tiennent ce qu'un sort accumule de plus
+// long à la plus petite largeur de ce format (ce qu'il oppose, un sort qui
+// ignore les effets de réduction sur deux lignes, un avertissement de survie,
+// des dégâts identiques) ; au-delà, le bloc défile sans grandir, et les
+// avertissements, premiers, restent en vue. Au téléphone, rien ne se règle
+// sous le résultat : trois lignes réservées, et le bloc grandit.
+const REMARQUES_FIXES = 'h-20 overflow-y-auto';
+const REMARQUES_LIBRES = 'min-h-12';
+
+function OpposeEtRemarques({ calcul, allie, fixe = false }: Pick<Props, 'calcul' | 'allie'> & { fixe?: boolean }) {
   const textes = useTraduction();
   const r = textes.calculateur.resultat;
-  if (!calcul.pret) return <div className="min-h-12" data-remarques />;
+  const hauteur = fixe ? REMARQUES_FIXES : REMARQUES_LIBRES;
+  if (!calcul.pret) return <div className={hauteur} data-remarques />;
   const a = calcul.affrontement;
   const parts = partsOpposees(a.oppose, textes, allie?.name ?? null);
   const sorts = [a.normal, ...(calcul.critPossible ? [a.critique] : [])];
@@ -221,20 +243,20 @@ function OpposeEtRemarques({ calcul, allie }: Pick<Props, 'calcul' | 'allie'>) {
   const ignoree = survieIgnoree(calcul.reductions, sorts, calcul.verrouDesPassifs);
   const memesDegats = calcul.critPossible && Math.round(a.normal.degats) === Math.round(a.critique.degats);
   return (
-    <div className="flex min-h-12 flex-col text-xs leading-4 text-ink-dim" data-remarques>
+    <div className={`flex ${hauteur} flex-col text-xs leading-4 text-ink-dim`} data-remarques>
       <p data-oppose>
         {r.oppose.titre} : {parts.length === 0 ? r.oppose.rien : parts.map((p) => p.texte).join(' · ')}
       </p>
       {calcul.ficheDefenseurAbsente && <p className="text-warn" data-fiche-absente>{r.ficheDefenseurAbsente}</p>}
-      {memesDegats && <p>{r.memesDegats}</p>}
-      {calcul.ignoreLesReductions && <p>{r.ignore(nomEffet(textes.jeu, EFFET_RENVOI))}</p>}
-      {calcul.verrouDesPassifs === 'sort' && <p data-passifs-non-actives>{r.passifsNonActives}</p>}
-      {ignoree &&<p data-survie-ignoree>{r.survieIgnoree(ignoree.noms.join(', '), ignoree.tousLesCoups)}</p>}
       {survie.map((s) => (
         <p key={s.skillCom2usId} className="text-warn" data-survie-non-comptee={s.raison}>
           {s.raison === 'invincible' ? r.invincible(s.nom) : r.coupMortel(s.nom)}
         </p>
       ))}
+      {memesDegats && <p>{r.memesDegats}</p>}
+      {calcul.ignoreLesReductions && <p>{r.ignore(nomEffet(textes.jeu, EFFET_RENVOI))}</p>}
+      {calcul.verrouDesPassifs === 'sort' && <p data-passifs-non-actives>{r.passifsNonActives}</p>}
+      {ignoree && <p data-survie-ignoree>{r.survieIgnoree(ignoree.noms.join(', '), ignoree.tousLesCoups)}</p>}
     </div>
   );
 }
@@ -277,7 +299,7 @@ export function DetailResultat({ calcul, allie }: Pick<Props, 'calcul' | 'allie'
         </div>
       ))}
       <div className="col-span-3 px-1">
-        <OpposeEtRemarques calcul={calcul} allie={allie} />
+        <OpposeEtRemarques calcul={calcul} allie={allie} fixe />
       </div>
     </section>
   );

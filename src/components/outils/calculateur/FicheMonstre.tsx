@@ -58,6 +58,9 @@ interface Props {
 
 const SANS_GUIDE = () => {};
 
+// Les provenances qu'une fiche peut dire, dont la plus longue réserve la place.
+const ORIGINES = ['vide', 'saisie', 'build'] as const;
+
 // La fiche d'un des deux monstres du Calculateur de dégâts
 // (docs/02-app/calculateur-degats/feat-ecran.md). Un build importé et une
 // saisie à la main remplissent les mêmes champs : la fiche ne montre que ce
@@ -99,7 +102,17 @@ export default function FicheMonstre({
             disabled={!equipementConnu}
             title={monstre && !equipementConnu ? f.equipementAucun : undefined}
           />
-          <span className="min-h-[1rem] text-xs text-ink-dim" data-origine>{origine}</span>
+          {/* Les trois provenances se superposent, une seule visible : la plus
+              longue réserve la largeur, et la rangée se replie de la même
+              façon quel que soit le texte. Sans cela, la première valeur
+              saisie changeait « Sans équipement » en « Saisie à la main », la
+              rangée perdait une ligne et le champ touché remontait. */}
+          <span className="grid min-h-[1rem] text-xs text-ink-dim">
+            {ORIGINES.map((o) => (
+              <span key={o} data-reserve-texte aria-hidden className="invisible col-start-1 row-start-1">{f.origines[o]}</span>
+            ))}
+            <span className="col-start-1 row-start-1" data-origine>{origine}</span>
+          </span>
         </div>
       </div>
 
