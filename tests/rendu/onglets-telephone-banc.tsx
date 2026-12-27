@@ -54,12 +54,12 @@ export async function scenario(): Promise<[boolean, string][]> {
       verifier(Math.round(dessin.width) === 24, `son dessin garde 24 px (${Math.round(dessin.width)})`);
     }
 
-    // « Outils » : les trois outils, rien d'autre.
+    // « Outils » : les quatre outils, rien d'autre.
     await geste(() => onglet('Outils')!.click());
     await patienter(() => entrees().length > 0);
     verifier(
-      panneau()?.getAttribute('aria-label') === 'Outils' && noms() === 'Optimizer, Speed tuning, Calculateur de dégâts',
-      `« Outils » ouvre l’Optimizer, le Speed tuning et le Calculateur de dégâts, rien d’autre : ${noms()}`,
+      panneau()?.getAttribute('aria-label') === 'Outils' && noms() === 'Optimizer, Speed tuning, Calculateur de dégâts, Optimizer de donjon',
+      `« Outils » ouvre l’Optimizer, le Speed tuning, le Calculateur de dégâts et l’Optimizer de donjon, rien d’autre : ${noms()}`,
     );
     await geste(() => entree('Speed tuning')!.click());
     await patienter(() => adresse() === '#/outils/speed-tuning' && !panneau());
