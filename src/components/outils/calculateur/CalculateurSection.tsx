@@ -78,17 +78,17 @@ export default function CalculateurSection({ allMonsters, importCommun, runes, a
       ...sourcesImportEquipes(importCommun.ctx, null, inventaire, 'arene', textes).filter((s) => s.source === 'jeu'),
     ];
   }, [importCommun, runes, artifacts, relics, textes]);
-  const monstreDuCalcul = (monstre: Monster | null, detail: ReturnType<typeof useDetailMonstre>['detail']): MonstreDuCalcul | null =>
-    monstre ? { monstre, detail } : null;
+  // Les DEUX fiches comptent : celle du défenseur porte ses passifs de réduction.
+  const monstreDuCalcul = (monstre: Monster | null, fiche: ReturnType<typeof useDetailMonstre>): MonstreDuCalcul | null =>
+    monstre ? { monstre, detail: fiche.detail, chargement: fiche.chargement } : null;
   return (
     <CalculateurVue
       etat={etat}
       setEtat={setEtat}
       monstres={allMonsters}
       monstreParId={monstreParId}
-      attaquant={monstreDuCalcul(attaquant, detailAttaquant.detail)}
-      defenseur={monstreDuCalcul(defenseur, detailDefenseur.detail)}
-      chargementAttaquant={detailAttaquant.chargement}
+      attaquant={monstreDuCalcul(attaquant, detailAttaquant)}
+      defenseur={monstreDuCalcul(defenseur, detailDefenseur)}
       ctx={importCommun?.ctx ?? null}
       sourcesImport={sourcesImport}
     />
@@ -103,13 +103,12 @@ interface VueProps {
   // Les deux monstres et leur fiche de compétences ; `null` : aucun monstre choisi.
   attaquant: MonstreDuCalcul | null;
   defenseur: MonstreDuCalcul | null;
-  chargementAttaquant: boolean;
   // `null` : un rendu hors de l'app, sans équipement connu.
   ctx: ContexteSourcesEquipes | null;
   sourcesImport: readonly SourceImportEquipe[];
 }
 
-export function CalculateurVue({ etat, setEtat, monstres, monstreParId, attaquant, defenseur, chargementAttaquant, ctx, sourcesImport }: VueProps) {
+export function CalculateurVue({ etat, setEtat, monstres, monstreParId, attaquant, defenseur, ctx, sourcesImport }: VueProps) {
   const textes = useTraduction();
   const c = textes.calculateur;
   const f = c.fiche;
@@ -199,7 +198,7 @@ export function CalculateurVue({ etat, setEtat, monstres, monstreParId, attaquan
             setup={etat.reglageAttaquant}
             setSetup={setReglageAttaquant}
             monstres={monstres}
-            chargement={chargementAttaquant}
+            chargement={attaquant?.chargement ?? false}
             etroit={etroit}
             critSiPlusRapide={modificateurs.critSiPlusRapide}
             bonusDegatsSelonVit={modificateurs.bonusDegatsSelonVit}
@@ -221,6 +220,7 @@ export function CalculateurVue({ etat, setEtat, monstres, monstreParId, attaquan
           etat={etat}
           setEtat={setEtat}
           detail={detailDefenseur}
+          chargement={defenseur?.chargement ?? false}
           combatStats={combatStatsDefenseur}
           monstres={monstres}
           monstreParId={monstreParId}
@@ -231,7 +231,6 @@ export function CalculateurVue({ etat, setEtat, monstres, monstreParId, attaquan
   );
   const duResultat = {
     calcul,
-    chargement: chargementAttaquant,
     attaquant: attaquant?.monstre ?? null,
     defenseur: defenseur?.monstre ?? null,
     // L'allié ne se nomme que s'il pose une réduction : c'est elle que le résultat cite.
@@ -279,7 +278,7 @@ export function CalculateurVue({ etat, setEtat, monstres, monstreParId, attaquan
           />
           {onglet !== 'resultat' && (
             <div className="sticky z-10" style={{ top: 'calc(3rem + env(safe-area-inset-top))' }}>
-              <ResumeResultat calcul={calcul} chargement={chargementAttaquant} />
+              <ResumeResultat calcul={calcul} />
             </div>
           )}
           {onglet === 'resultat' ? <ResultatCoup {...duResultat} /> : fiche(onglet)}

@@ -5120,6 +5120,7 @@ export const fr = {
         titre: 'Réductions de dégâts',
         aide: "Les passifs du défenseur qui réduisent les dégâts qu'il reçoit comptent d'office. Ils ne se cumulent pas : seul le plus fort s'applique, et celui d'un allié le remplace s'il est plus fort. Un passif qui suit ses PV est recalculé avant chaque coup du sort.",
         aucune: 'Ce monstre ne porte aucun passif de réduction de dégâts.',
+        ficheAbsente: "Les compétences de ce monstre sont indisponibles : aucun de ses passifs n'est compté.",
         etats: {
           compte: (pct: string) => `compte pour ce sort : −${pct} %`,
           // Du premier coup au dernier : la réduction change à mesure que les PV baissent.
@@ -5196,6 +5197,7 @@ export const fr = {
       incertain: (pct: string) => `La variance des dégâts (± ${pct} %) décide.`,
       critImpossible: 'Ce sort ne peut pas être critique.',
       memesDegats: 'Coup normal et coup critique infligent ici les mêmes dégâts.',
+      ficheDefenseurAbsente: "Les compétences du défenseur sont indisponibles : aucun de ses passifs n'est compté.",
       coupMortel: (nom: string) => `${nom} peut faire survivre le défenseur à un coup mortel : le verdict n'en tient pas compte.`,
       detail: 'Détail du résultat',
       defenseurAuCombat: 'Défenseur au combat',

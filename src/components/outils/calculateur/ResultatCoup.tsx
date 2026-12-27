@@ -18,8 +18,6 @@ import { nomEffet } from '../../../i18n/jeu';
 
 interface Props {
   calcul: CalculDeLEtat;
-  // La fiche de compétences de l'attaquant se charge : le sort n'est pas encore connu.
-  chargement: boolean;
   attaquant: Monster | null;
   defenseur: Monster | null;
   // L'allié du défenseur dont le passif réduit les dégâts ; `null` sans allié choisi.
@@ -43,10 +41,9 @@ const TEINTE_DU_VERDICT: Record<Verdict, string> = {
 const ICONE_DU_VERDICT = { tue: Skull, incertain: HelpCircle, survit: ShieldCheck } as const;
 
 // Ce qui manque pour calculer, dit à la place du résultat.
-function useMessageManque(calcul: CalculDeLEtat, chargement: boolean): string | null {
+function useMessageManque(calcul: CalculDeLEtat): string | null {
   const m = useTraduction().calculateur.resultat.manque;
-  if (calcul.pret) return null;
-  return calcul.manque === 'sort' && chargement ? m.chargement : m[calcul.manque];
+  return calcul.pret ? null : m[calcul.manque];
 }
 
 // Le coup à montrer ; `null` tant que le calcul n'est pas prêt, ou pour un
@@ -80,10 +77,10 @@ function VerdictDuCoup({ verdict, surface = 'panel2' }: { verdict: Verdict; surf
  * il reste sous les onglets pendant qu'on règle une fiche ; sa hauteur ne
  * dépend pas du calcul.
  */
-export function ResumeResultat({ calcul, chargement }: Pick<Props, 'calcul' | 'chargement'>) {
+export function ResumeResultat({ calcul }: Pick<Props, 'calcul'>) {
   const textes = useTraduction();
   const r = textes.calculateur.resultat;
-  const manque = useMessageManque(calcul, chargement);
+  const manque = useMessageManque(calcul);
   return (
     <div className="flex min-h-[3.75rem] flex-col justify-center rounded-lg border border-border bg-panel px-3 py-1.5" aria-live="polite" data-resume-resultat>
       {!calcul.pret ? (
@@ -111,9 +108,9 @@ export function ResumeResultat({ calcul, chargement }: Pick<Props, 'calcul' | 'c
 }
 
 // Qui frappe qui, avec quel sort ; ou ce qui manque pour calculer.
-function ContexteDuCoup({ calcul, chargement, attaquant, defenseur }: Props) {
+function ContexteDuCoup({ calcul, attaquant, defenseur }: Props) {
   const r = useTraduction().calculateur.resultat;
-  const manque = useMessageManque(calcul, chargement);
+  const manque = useMessageManque(calcul);
   const phrase = calcul.pret ? r.contre(attaquant?.name ?? '', calcul.sort.nom, defenseur?.name ?? '') : manque;
   return (
     <div className="flex min-w-0 flex-col gap-1" data-contexte-du-coup>
@@ -219,6 +216,7 @@ function OpposeEtRemarques({ calcul, allie }: Pick<Props, 'calcul' | 'allie'>) {
       <p data-oppose>
         {r.oppose.titre} : {parts.length === 0 ? r.oppose.rien : parts.map((p) => p.texte).join(' · ')}
       </p>
+      {calcul.ficheDefenseurAbsente && <p className="text-warn" data-fiche-absente>{r.ficheDefenseurAbsente}</p>}
       {memesDegats && <p>{r.memesDegats}</p>}
       {calcul.ignoreLesReductions && <p>{r.ignore(nomEffet(textes.jeu, EFFET_RENVOI))}</p>}
       {survie.map((s) => (

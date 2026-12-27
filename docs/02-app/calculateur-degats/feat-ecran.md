@@ -133,7 +133,8 @@ sa place sous le sélecteur : le choisir ne pousse rien.
   réduction d'un allié porte le nom de l'allié ; un passif qui augmente les
   dégâts reçus vient en dernier, sous son nom, avec un « + ». Le buff Renvoi
   de dégâts n'y paraît pas face à un sort qui l'ignore.
-- **Les remarques** : coup normal et coup critique de mêmes dégâts ; un sort
+- **Les remarques** : les compétences du défenseur indisponibles (aucun de
+  ses passifs n'est alors compté) ; coup normal et coup critique de mêmes dégâts ; un sort
   qui ignore les effets de réduction, avec ce qu'il passe (les boucliers et
   le buff Renvoi de dégâts, nommé par le lexique) et ce qui compte encore ;
   une survie à un coup mortel que le calcul ne lit pas, signalée dès qu'un

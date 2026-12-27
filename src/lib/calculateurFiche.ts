@@ -415,20 +415,32 @@ export function lireEtatCalculateur(brut: string | null): EtatCalculateur {
  * De l'état au calcul
  * ----------------------------------------------------------------------- */
 
-/** Un monstre et sa fiche de compétences (`null` tant qu'elle n'est pas chargée). */
+/** Un monstre et sa fiche de compétences. */
 export interface MonstreDuCalcul {
   monstre: Monster;
+  /** `null` : la fiche se charge (`chargement`), ou ce monstre n'en a pas (monstre perso, fiche indisponible). */
   detail: DetailMonstre | null;
+  /** Sa fiche est demandée et n'est pas encore là : le calcul l'attend. */
+  chargement?: boolean;
 }
 
 export type CalculDeLEtat =
   | {
       pret: false;
-      /** Ce qui manque pour calculer : un monstre, ou un sort que le calcul sait lire. */
-      manque: RoleCalculateur | 'sort';
+      /**
+       * Ce qui manque pour calculer : un monstre, un sort que le calcul sait
+       * lire, ou une fiche de compétences encore en route (`chargement`).
+       */
+      manque: RoleCalculateur | 'sort' | 'chargement';
     }
   | {
       pret: true;
+      /**
+       * Le défenseur n'a pas de fiche de compétences : aucun de ses passifs
+       * n'est lu (réductions, protections, stats acquises en combat), et
+       * l'écran le dit.
+       */
+      ficheDefenseurAbsente: boolean;
       affrontement: Affrontement;
       /** Le sort retenu (`resolveDamageSkill`). */
       sort: SkillDamageProfile;
@@ -458,6 +470,9 @@ export function calculDeLEtat(
 ): CalculDeLEtat {
   if (!attaquant) return { pret: false, manque: 'attaquant' };
   if (!defenseur) return { pret: false, manque: 'defenseur' };
+  // ⚠️ Une fiche en route n'est pas une fiche absente : calculer sans elle
+  // montrerait, le temps du chargement, un résultat sans les passifs du monstre.
+  if (attaquant.chargement || defenseur.chargement) return { pret: false, manque: 'chargement' };
   const sort = resolveDamageSkill(monsterDamageSkills(attaquant.detail), etat.reglageAttaquant.skillCom2usId);
   if (!sort) return { pret: false, manque: 'sort' };
   const modificateurs = modificateursDuMonstre(attaquant.detail);
@@ -487,7 +502,16 @@ export function calculDeLEtat(
     },
     { ignoreLesReductions, sansCritique: !critPossible }
   );
-  return { pret: true, affrontement, sort, critPossible, ignoreLesReductions, reductions, reductionDeLAllie };
+  return {
+    pret: true,
+    ficheDefenseurAbsente: defenseur.detail === null,
+    affrontement,
+    sort,
+    critPossible,
+    ignoreLesReductions,
+    reductions,
+    reductionDeLAllie,
+  };
 }
 
 /** La réduction que l'allié choisi pose sur le défenseur ; `null` sans allié, ou s'il n'en pose pas. */

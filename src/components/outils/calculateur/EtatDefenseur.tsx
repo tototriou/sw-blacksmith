@@ -43,8 +43,9 @@ import StatsCombatSaisie from '../StatsCombatSaisie';
 interface Props {
   etat: EtatCalculateur;
   setEtat: (maj: (etat: EtatCalculateur) => EtatCalculateur) => void;
-  // La fiche de compétences du défenseur ; `null` : pas encore chargée, ou absente.
+  // La fiche de compétences du défenseur ; `null` : elle se charge (`chargement`), ou il n'en a pas.
   detail: DetailMonstre | null;
+  chargement: boolean;
   // Ses hausses de stats de passif (`modificateursDuMonstre`), avec leur réglage dans `reglageDefenseur`.
   combatStats: CombatStatProfile[];
   monstres: Monster[];
@@ -59,7 +60,7 @@ const AUCUN_SORT: readonly IssueDuSort[] = [];
 // L'état du défenseur au moment du sort : ses PV restants, les boucliers posés
 // sur lui, ses réductions de dégâts et les stats que ses passifs lui donnent
 // (docs/02-app/calculateur-degats/feat-ecran.md).
-export default function EtatDefenseur({ etat, setEtat, detail, combatStats, monstres, monstreParId, calcul }: Props) {
+export default function EtatDefenseur({ etat, setEtat, detail, chargement, combatStats, monstres, monstreParId, calcul }: Props) {
   const textes = useTraduction();
   const jeu = textes.jeu;
   const d = textes.calculateur.defenseur;
@@ -176,7 +177,12 @@ export default function EtatDefenseur({ etat, setEtat, detail, combatStats, mons
           <p className="label">{d.reductions.titre}</p>
           <HelpPopover title={d.reductions.titre}>{d.reductions.aide}</HelpPopover>
         </div>
-        {reductions.passifs.length === 0 && reductions.protections.length === 0 && reductions.hausses.length === 0 && reductions.horsCalcul.length === 0 ? (
+        {chargement ? (
+          <p className="text-xs text-ink-dim">{textes.calculateur.resultat.manque.chargement}</p>
+        ) : detail === null ? (
+          // Sans fiche, « aucun passif » serait une affirmation que rien ne fonde.
+          <p className="text-xs text-warn" data-fiche-absente>{d.reductions.ficheAbsente}</p>
+        ) : reductions.passifs.length === 0 && reductions.protections.length === 0 && reductions.hausses.length === 0 && reductions.horsCalcul.length === 0 ? (
           <p className="text-xs text-ink-dim">{d.reductions.aucune}</p>
         ) : (
           <ul className="flex flex-col gap-1.5 text-xs text-ink-dim">

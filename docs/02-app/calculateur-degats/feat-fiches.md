@@ -102,7 +102,7 @@ Cette clé est de celles qu'emporte une sauvegarde de session (`CLES_SESSION`,
 [feat-sauvegarde-session.md](../transverse/feat-sauvegarde-session.md)) : les
 deux fiches et l'état du défenseur reviennent avec la session rechargée.
 Le même fichier porte `useDetailMonstre`, qui charge la fiche de compétences
-d'un monstre.
+d'un monstre et dit si elle est encore en route (`chargement`).
 
 ## De l'état au calcul
 
@@ -110,8 +110,11 @@ d'un monstre.
 compétences, et une fonction qui rend un monstre du bestiaire par son
 `Monster.id` : un allié porteur de sets Shield y prend ses PV de base, l'allié
 qui réduit les dégâts son passif ; un allié inconnu ne compte pas. Il rend ce
-qui manque (un monstre, ou un sort que le calcul sait lire), ou :
+qui manque (un monstre, un sort que le calcul sait lire, ou une fiche de
+compétences encore en route), ou :
 
+- `ficheDefenseurAbsente` : le défenseur n'a pas de fiche de compétences,
+  aucun de ses passifs n'est lu, et l'écran le dit ;
 - l'affrontement (`calculerAffrontement`) en coup normal et en coup critique ;
 - le sort retenu (`resolveDamageSkill`) ;
 - `critPossible` : le sort peut-il être critique ;
@@ -126,3 +129,8 @@ Tout ce que le coup lit vient des producteurs de l'Optimizer : passifs de
 l'attaquant (`modificateursDuMonstre`), contexte de dégâts
 (`contexteDegatsSansArtefacts`). Les hausses de stats des passifs du défenseur
 (`combatStats`) viennent de la même fonction, appelée sur sa fiche.
+
+⚠️ **Les deux fiches de compétences comptent, et le calcul les attend.** Celle
+du défenseur porte ses passifs de réduction : tant que l'une des deux se
+charge (`MonstreDuCalcul.chargement`), `calculDeLEtat` rend
+`manque: 'chargement'` au lieu d'un résultat sans ces passifs.

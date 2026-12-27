@@ -4820,6 +4820,7 @@ export const en: Dictionnaire = {
         titre: 'Damage reductions',
         aide: 'The defender’s passives that reduce the damage it takes always count. They do not stack: only the strongest applies, and an ally’s passive replaces it when stronger. A passive that follows its HP is worked out again before each hit of the skill.',
         aucune: 'This monster has no damage-reduction passive.',
+        ficheAbsente: "This monster's skills are unavailable: none of its passives is counted.",
         etats: {
           compte: (pct: string) => `counts for this skill: −${pct}%`,
           compteEntre: (max: string, min: string) => `counts for this skill: between −${min}% and −${max}% depending on the hit`,
@@ -4889,6 +4890,7 @@ export const en: Dictionnaire = {
       incertain: (pct: string) => `The damage variance (± ${pct}%) decides.`,
       critImpossible: 'This skill cannot be critical.',
       memesDegats: 'Normal and critical hits deal the same damage here.',
+      ficheDefenseurAbsente: "The defender's skills are unavailable: none of its passives is counted.",
       coupMortel: (nom: string) => `${nom} can let the defender survive a lethal hit: the verdict does not account for it.`,
       detail: 'Result detail',
       defenseurAuCombat: 'Defender in combat',

@@ -99,13 +99,14 @@ const etatDefenseur = (s: Scene): string =>
       etat={s.etat}
       setEtat={() => {}}
       detail={s.defenseur.detail}
+      chargement={s.defenseur.chargement ?? false}
       combatStats={modificateursDuMonstre(s.defenseur.detail).combatStats}
       monstres={MONSTRES}
       monstreParId={PAR_ID}
       calcul={s.calcul}
     />
   );
-const duResultat = (s: Scene) => ({ calcul: s.calcul, chargement: false, attaquant: s.attaquant.monstre, defenseur: s.defenseur.monstre, allie: s.allie });
+const duResultat = (s: Scene) => ({ calcul: s.calcul, attaquant: s.attaquant.monstre, defenseur: s.defenseur.monstre, allie: s.allie });
 const resultatTelephone = (s: Scene): string => rendre(<ResultatCoup {...duResultat(s)} />);
 const resultatOrdinateur = (s: Scene): string =>
   rendre(<><BandeResultat {...duResultat(s)} /><DetailResultat calcul={s.calcul} allie={s.allie} /></>);
@@ -117,7 +118,6 @@ const vue = (s: Scene): ReactElement => (
     monstreParId={PAR_ID}
     attaquant={s.attaquant}
     defenseur={s.defenseur}
-    chargementAttaquant={false}
     ctx={null}
     sourcesImport={[]}
   />
@@ -243,6 +243,31 @@ export function testRenduCalculateurEtatDefenseur() {
   ok(ligne(etatDefenseur(bombe), 'data-passif-protection', protectionCamilla.skillCom2usId).endsWith('sans effet sur ce sort'),
     '… sans effet sous un sort qui ne peut pas être critique');
 
+  // La fiche de compétences du défenseur porte ses passifs : en route, le calcul
+  // l'attend ; absente, l'écran dit que rien n'en est compté.
+  const avecFicheDuDefenseur = (fiche: Pick<MonstreDuCalcul, 'detail' | 'chargement'>): Scene => {
+    const defenseur: MonstreDuCalcul = { ...surXingZhe.defenseur, ...fiche };
+    return { ...surXingZhe, defenseur, calcul: calculDeLEtat(surXingZhe.etat, surXingZhe.attaquant, defenseur, monstreDe) };
+  };
+  const enRoute = avecFicheDuDefenseur({ detail: null, chargement: true });
+  egal(enRoute.calcul, { pret: false, manque: 'chargement' }, 'fiche du défenseur en route : le calcul attend, il ne calcule pas sans ses passifs');
+  egal(texteVisible(rendre(<ResumeResultat calcul={enRoute.calcul} />)), 'Chargement des compétences…', '… et le résultat dit qu’il charge');
+  const reductionsEnRoute = texteVisible(etatDefenseur(enRoute));
+  ok(reductionsEnRoute.includes('Chargement des compétences…') && !reductionsEnRoute.includes(fr.calculateur.defenseur.reductions.aucune),
+    '… la fiche du défenseur aussi, sans dire qu’il ne porte aucun passif');
+  const sansFiche = avecFicheDuDefenseur({ detail: null, chargement: false });
+  ok(sansFiche.calcul.pret && sansFiche.calcul.ficheDefenseurAbsente && sansFiche.calcul.reductions.passifs.length === 0,
+    'fiche du défenseur absente : le calcul se fait sans ses passifs, et le sait');
+  ok(surXingZhe.calcul.pret && !surXingZhe.calcul.ficheDefenseurAbsente, '… quand elle est là, rien n’est signalé');
+  for (const [format, resultat] of [['téléphone', resultatTelephone], ['ordinateur', resultatOrdinateur]] as const) {
+    egal(ligne(resultat(sansFiche), 'data-fiche-absente'), "Les compétences du défenseur sont indisponibles : aucun de ses passifs n'est compté.",
+      `${format} · le résultat prévient que les passifs du défenseur ne sont pas comptés`);
+    egal(ligne(resultat(surXingZhe), 'data-fiche-absente'), ABSENTE, `${format} · aucun avertissement quand la fiche est là`);
+  }
+  egal(ligne(etatDefenseur(sansFiche), 'data-fiche-absente'), "Les compétences de ce monstre sont indisponibles : aucun de ses passifs n'est compté.",
+    '… et sa fiche le dit à la place de « aucun passif »');
+  ok(!texteVisible(etatDefenseur(sansFiche)).includes(fr.calculateur.defenseur.reductions.aucune), '… jamais « ce monstre ne porte aucun passif », que rien ne fonde');
+
   const surDarion = scene(LUSHEN, FLYING_CARDS, DARION_2A);
   ok(surDarion.calcul.pret && surDarion.calcul.reductions.horsCalcul.length === 1, 'précondition : le passif de Darion est hors calcul pour lui-même');
   if (!surDarion.calcul.pret) return;
@@ -329,7 +354,7 @@ export function testRenduCalculateurResultat() {
   egal(valeurs(resultatTelephone(s), 'aria-label').filter((v) => v === 'Résultat'), ['Résultat'], 'au téléphone : une région « Résultat »');
 
   titre('Calculateur · rendu — le résumé du téléphone : deux lignes, une par coup');
-  const resume = texteVisible(rendre(<ResumeResultat calcul={s.calcul} chargement={false} />));
+  const resume = texteVisible(rendre(<ResumeResultat calcul={s.calcul} />));
   egal(resume, `Coup normal ${lisible(entier(a.normal.degats, fr))} ${fr.calculateur.resultat.verdicts[a.normal.verdict]} Coup critique ${lisible(entier(a.critique.degats, fr))} ${fr.calculateur.resultat.verdicts[a.critique.verdict]}`,
     'dégâts et verdict de chaque coup');
 
@@ -341,9 +366,9 @@ export function testRenduCalculateurResultat() {
     ok(texte.includes('Coups du sort — Réduction du passif — Absorbé par le bouclier — PV perdus — PV restants —'), `${format} · les lignes gardent leur place, sans valeur`);
     egal(valeurs(html, 'data-verdict'), [], `${format} · aucun verdict`);
   }
-  egal(texteVisible(rendre(<ResumeResultat calcul={{ pret: false, manque: 'defenseur' }} chargement={false} />)), 'Choisis un défenseur pour lancer le calcul.', 'résumé sans défenseur');
-  egal(texteVisible(rendre(<ResumeResultat calcul={{ pret: false, manque: 'sort' }} chargement />)), 'Chargement des compétences…', 'résumé pendant le chargement des compétences');
-  egal(texteVisible(rendre(<ResumeResultat calcul={{ pret: false, manque: 'sort' }} chargement={false} />)), "Aucun sort de cet attaquant n'inflige de dégâts que le calcul sait lire.",
+  egal(texteVisible(rendre(<ResumeResultat calcul={{ pret: false, manque: 'defenseur' }} />)), 'Choisis un défenseur pour lancer le calcul.', 'résumé sans défenseur');
+  egal(texteVisible(rendre(<ResumeResultat calcul={{ pret: false, manque: 'chargement' }} />)), 'Chargement des compétences…', 'résumé pendant le chargement des compétences');
+  egal(texteVisible(rendre(<ResumeResultat calcul={{ pret: false, manque: 'sort' }} />)), "Aucun sort de cet attaquant n'inflige de dégâts que le calcul sait lire.",
     'résumé d’un attaquant sans sort de dégâts');
 
   titre('Calculateur · rendu — ce que le sort devient coup par coup');
@@ -399,7 +424,7 @@ export function testRenduCalculateurResultat() {
     ok(texteVisible(html).includes('Ce sort ne peut pas être critique.'), `${format} · la bombe de Seara : le critique impossible est dit`);
     egal(valeurs(html, 'data-verdict').length, 1, `${format} · … un seul verdict, celui du coup normal`);
   }
-  ok(texteVisible(rendre(<ResumeResultat calcul={bombe.calcul} chargement={false} />)).includes('Coup critique Ce sort ne peut pas être critique.'), 'résumé : de même');
+  ok(texteVisible(rendre(<ResumeResultat calcul={bombe.calcul} />)).includes('Coup critique Ce sort ne peut pas être critique.'), 'résumé : de même');
 
   const ignore = scene(LAIKA, DRAGONS_MIGHT, XING_ZHE, { defenseur: avecSaisie(ficheDeLEspece(String(espece(XING_ZHE).id)), { bonus: { hp: 9000, def: 500 }, setsShield: 2 }) });
   ok(ignore.calcul.pret && ignore.calcul.ignoreLesReductions, 'précondition : Dragon’s Might ignore les effets qui réduisent les dégâts');
@@ -478,7 +503,7 @@ export function testRenduCalculateurVue() {
   const vide: Scene = { ...s, etat: ETAT_CALCULATEUR_INITIAL, calcul: { pret: false, manque: 'attaquant' } };
   const pageVide = rendre(
     <CalculateurVue etat={ETAT_CALCULATEUR_INITIAL} setEtat={() => {}} monstres={MONSTRES} monstreParId={PAR_ID} attaquant={null} defenseur={null}
-      chargementAttaquant={false} ctx={null} sourcesImport={[]} />
+      ctx={null} sourcesImport={[]} />
   );
   const texteVide = texteVisible(pageVide);
   ok(texteVide.includes('Aucun attaquant choisi') && texteVide.includes('Aucun défenseur choisi'), 'les deux fiches disent qu’aucun monstre n’est choisi');
