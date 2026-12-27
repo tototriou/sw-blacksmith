@@ -430,10 +430,14 @@ export function attaquantAuCombat(attaquant: Combattant, contexte: Omit<RealDama
 /**
  * Part des PV de BASE du porteur que vaut un set Shield.
  *
- * ⚠️ **Hypothèse à confirmer.** Le jeu écrit « Bouclier 3 tours (15% PV) » et
- * la règle donnée est que la valeur se compte sur les PV de base du monstre
- * qui porte le set. Que plusieurs sets et plusieurs porteurs s'additionnent
- * n'est ni relevé ni cité.
+ * Règle DONNÉE PAR L'UTILISATEUR (2026-12-26), sans relevé en jeu : un set
+ * vaut 15 % des PV de base du monstre qui le porte ; le jeu écrit « Bouclier
+ * 3 tours (15% PV) ».
+ *
+ * ⚠️ **Hypothèse**, ni relevée ni citée : les sets d'un même porteur et ceux
+ * de plusieurs porteurs s'additionnent (`bouclierDesSets`). Si le jeu ne
+ * gardait que le plus fort, deux porteurs à 10 000 PV de base poseraient
+ * 1 500, et non 3 000.
  */
 export const SHIELD_PCT_PV_BASE = 15;
 

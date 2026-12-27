@@ -100,11 +100,12 @@ Mi Ying).
 ## Boucliers
 
 **Set Shield** (`bouclierDesSets`) : 15 % des PV de **base** du porteur par
-set, posé sur chaque allié ; les sets d'un même porteur et ceux de plusieurs
-porteurs s'additionnent. ⚠️ C'est une **hypothèse**, ni relevée en jeu ni
-citée : le jeu écrit « Bouclier 3 tours (15% PV) », et la règle donnée par
-l'utilisateur est que la valeur se compte sur les PV de base du monstre qui
-porte le set. Un bouclier venu d'un sort s'ajoute en points.
+set, posé sur chaque allié. C'est une règle donnée par l'utilisateur le
+2026-12-26, sans relevé en jeu ; le jeu écrit « Bouclier 3 tours (15% PV) ».
+⚠️ **Hypothèse**, ni relevée ni citée : les sets d'un même porteur et ceux de
+plusieurs porteurs s'additionnent. Si le jeu ne gardait que le plus fort, deux
+porteurs à 10 000 PV de base poseraient 1 500, et non 3 000. Un bouclier venu
+d'un sort s'ajoute en points.
 
 ## Le sort, coup par coup
 

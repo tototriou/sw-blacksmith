@@ -9,9 +9,10 @@
 //  - un import qui ne calculerait pas comme la saisie des mêmes nombres ;
 //  - un bouclier compté deux fois, ou oublié dans le verdict.
 //
-// ⚠️ La valeur d'un set Shield (15 % des PV de base du porteur, tout
-// additionné) est une HYPOTHÈSE en attente de confirmation, pas un relevé : le
-// test qui la porte le dit dans son libellé.
+// ⚠️ La valeur d'un set Shield (15 % des PV de base du porteur) est une règle
+// donnée par l'utilisateur, et l'addition de plusieurs sets une HYPOTHÈSE :
+// ni l'une ni l'autre n'est un relevé, et le test qui les porte le dit dans
+// ses libellés.
 
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -505,11 +506,11 @@ export function testCalculateurCoupsCorpus() {
 }
 
 export function testCalculateurBoucliers() {
-  titre('Calculateur — set Shield : HYPOTHÈSE, 15 % des PV de base du porteur par set, tout additionné');
+  titre('Calculateur — set Shield : RÈGLE DONNÉE PAR L’UTILISATEUR, sans relevé, 15 % des PV de base du porteur par set');
   egal(SHIELD_PCT_PV_BASE, 15, 'la part des PV de base est celle du libellé du jeu, « Bouclier 3 tours (15% PV) »');
   egal(bouclierDesSets([{ pvBase: 10000, sets: 1 }]), 1500, 'un set sur 10 000 PV de base : 1 500');
-  egal(bouclierDesSets([{ pvBase: 10000, sets: 3 }]), 4500, 'trois sets sur le même porteur : 4 500');
-  egal(bouclierDesSets([{ pvBase: 10000, sets: 1 }, { pvBase: 12000, sets: 2 }]), 1500 + 3600, 'deux porteurs : leurs boucliers s’additionnent');
+  egal(bouclierDesSets([{ pvBase: 10000, sets: 3 }]), 4500, 'HYPOTHÈSE, les sets s’additionnent : trois sets sur le même porteur, 4 500');
+  egal(bouclierDesSets([{ pvBase: 10000, sets: 1 }, { pvBase: 12000, sets: 2 }]), 1500 + 3600, 'HYPOTHÈSE, les porteurs s’additionnent : deux porteurs, 5 100 ; le plus fort seul donnerait 3 600');
   egal(bouclierDesSets([{ pvBase: 10000, sets: 0 }]), 0, 'aucun set : aucun bouclier');
   egal(bouclierDesSets([]), 0, 'aucun porteur : aucun bouclier');
 
