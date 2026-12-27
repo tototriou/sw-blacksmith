@@ -1,0 +1,454 @@
+// L'état de l'écran du Calculateur de dégâts : la fiche des deux monstres, le
+// réglage de chacun et l'état du défenseur ; sa relecture depuis le stockage,
+// et son passage au calcul (calculateurDegats.ts).
+//
+// ⚠️ **Une fiche, deux façons de la remplir.** Un build importé et une saisie
+// à la main écrivent la MÊME fiche (`SaisieCombattant`) : l'import la remplit
+// (`ficheDuBuild`), puis chaque valeur reste modifiable. Le calcul ne lit que
+// la fiche, il ne sait pas d'où elle vient.
+import {
+  ARTIFACT_DAMAGE_NEUTRE,
+  DEFAULT_DAMAGE_SETUP,
+  artifactDamageProfile,
+  champsDuCombat,
+  monsterDamageSkills,
+  resolveDamageSkill,
+  type DamageSetup,
+  type SetAura,
+  type SkillDamageProfile,
+} from './damage';
+import {
+  calculerAffrontement,
+  combattantDeLaSaisie,
+  combattantDuBuild,
+  saisieDuCombattant,
+  type Affrontement,
+  type Combattant,
+  type LigneArtefactSaisie,
+  type SaisieCombattant,
+} from './calculateurDegats';
+import { contexteDegatsSansArtefacts, modificateursDuMonstre } from './contexteDegats';
+import { damageSetupApresChangementMonstre } from './damageSetupTransition';
+import { ARTIFACT_SUB_MAX } from './artifacts';
+import { RELIC_UNIQUE, type StatKey } from './effects';
+import type { DetailMonstre } from './monsterSkills';
+import { damageSetupLu } from './optimizerRecipe';
+import { CODES_LIGNES_DEFENSIVES, coupIgnoreLesReductions, reductionsDuMonstre, type ReductionsDuMonstre } from './reductionsSubies';
+import { STATS_AVEC_BASE, monsterBaseStats } from './stats';
+import type { SummonerSkills } from './competencesInvocateur';
+import type { BaseStats, GearSet, Monster, RelicUnique } from '../types';
+
+export type RoleCalculateur = 'attaquant' | 'defenseur';
+
+/** La fiche d'un des deux monstres. */
+export interface FicheCalculateur {
+  /** L'espèce (`Monster.id`) ; `null` : aucun monstre choisi. */
+  monstreId: string | null;
+  /**
+   * Les stats de base du build importé : celles de l'exemplaire du compte, qui
+   * diffèrent de celles du bestiaire tant qu'il n'est pas au niveau maximum.
+   * `null` : celles du bestiaire (`monsterBaseStats`).
+   */
+  base: BaseStats | null;
+  saisie: SaisieCombattant;
+  /**
+   * La source qui a rempli la saisie (`SourceEquipement.cle`, ou
+   * `SOURCE_IMPORT` pour la fenêtre d'import) ; `null` : saisie à la main, ou
+   * modifiée depuis l'import.
+   */
+  source: string | null;
+}
+
+/** La source d'une fiche remplie par la fenêtre d'import. */
+export const SOURCE_IMPORT = 'import';
+
+/** Un allié du défenseur qui porte des sets Shield. */
+export interface AllieShield {
+  monstreId: string;
+  sets: number;
+}
+
+export interface EtatCalculateur {
+  attaquant: FicheCalculateur;
+  defenseur: FicheCalculateur;
+  /** Le réglage « Dégâts réels » de l'attaquant : son sort, les effets du combat, ce que son équipe lui apporte. */
+  reglageAttaquant: DamageSetup;
+  /** Ce que l'équipe du défenseur lui apporte (lead, buffs, auras) et l'état de ses propres passifs. */
+  reglageDefenseur: DamageSetup;
+  /** Les PV restants du défenseur, en % de ses PV max. */
+  pvRestantsPct: number;
+  alliesShield: AllieShield[];
+  /** Un bouclier venu d'ailleurs (un sort), en points. */
+  bouclierEnPlus: number;
+  /** Une réduction de dégâts posée par un allié du défenseur, en %. */
+  reductionSaisiePct: number;
+  /** Le passif de réduction du défenseur est coupé (Oubli). */
+  passifDesactive: boolean;
+}
+
+export const FICHE_VIDE: FicheCalculateur = { monstreId: null, base: null, saisie: { bonus: {} }, source: null };
+
+export const ETAT_CALCULATEUR_INITIAL: EtatCalculateur = {
+  attaquant: FICHE_VIDE,
+  defenseur: FICHE_VIDE,
+  reglageAttaquant: DEFAULT_DAMAGE_SETUP,
+  reglageDefenseur: DEFAULT_DAMAGE_SETUP,
+  pvRestantsPct: 100,
+  alliesShield: [],
+  bouclierEnPlus: 0,
+  reductionSaisiePct: 0,
+  passifDesactive: false,
+};
+
+/* --------------------------------------------------------------------------
+ * Ce que la fiche montre
+ * ----------------------------------------------------------------------- */
+
+/**
+ * Les stats que la fiche de chaque rôle saisit : celles que le calcul lit. Le
+ * défenseur n'a ni Tx crit ni Dgts crit à opposer ; RES et Précision n'entrent
+ * dans aucun calcul de dégâts.
+ */
+export const STATS_DE_LA_FICHE: Readonly<Record<RoleCalculateur, readonly StatKey[]>> = {
+  attaquant: ['hp', 'atk', 'def', 'spd', 'cr', 'cd'],
+  defenseur: ['hp', 'atk', 'def', 'spd'],
+};
+
+/** Les sets d'aura que la fiche saisit : ceux dont la stat entre dans un calcul de dégâts. */
+export const SETS_AURA_DE_LA_FICHE: readonly SetAura[] = ['fight', 'determination', 'enhance'];
+
+/** Six emplacements de rune : trois sets de deux runes au plus. */
+export const SETS_MAX_PAR_MONSTRE = 3;
+
+/** Les alliés du défenseur dont on compte les sets Shield, au plus. */
+export const ALLIES_SHIELD_MAX = 5;
+
+/** Les stats de base que la fiche emploie : celles de l'import, sinon celles du bestiaire. */
+export function baseDeLaFiche(fiche: FicheCalculateur, monstre: Monster): BaseStats {
+  return fiche.base ?? monsterBaseStats(monstre);
+}
+
+/**
+ * La valeur que le champ d'une stat montre : le « + » de l'équipement pour PV,
+ * ATQ, DEF et VIT, le total pour les autres (`STATS_AVEC_BASE`, comme partout
+ * dans l'app).
+ */
+export function valeurSaisie(fiche: FicheCalculateur, base: BaseStats, stat: StatKey): number {
+  const bonus = fiche.saisie.bonus[stat] ?? 0;
+  return STATS_AVEC_BASE.has(stat) ? bonus : base[stat] + bonus;
+}
+
+/** La fiche avec cette saisie ; une valeur changée à la main détache la fiche de sa source. */
+export function avecSaisie(fiche: FicheCalculateur, patch: Partial<SaisieCombattant>): FicheCalculateur {
+  return { ...fiche, saisie: { ...fiche.saisie, ...patch }, source: null };
+}
+
+/** La fiche avec cette valeur dans le champ d'une stat (voir `valeurSaisie`). */
+export function avecStat(fiche: FicheCalculateur, base: BaseStats, stat: StatKey, valeur: number): FicheCalculateur {
+  const bonus = STATS_AVEC_BASE.has(stat) ? valeur : valeur - base[stat];
+  return avecSaisie(fiche, { bonus: { ...fiche.saisie.bonus, [stat]: bonus } });
+}
+
+/** Le nombre de sets portés par les runes de la fiche : sets d'aura et Shield. */
+export function setsPortes(saisie: SaisieCombattant): number {
+  const aura = saisie.setsAura ?? {};
+  return (aura.fight ?? 0) + (aura.determination ?? 0) + (aura.enhance ?? 0) + (aura.accuracy ?? 0) + (aura.tolerance ?? 0) + (saisie.setsShield ?? 0);
+}
+
+/** Le plus grand nombre que ce set peut prendre, les autres restant ce qu'ils sont. */
+export function setsMaxPour(saisie: SaisieCombattant, set: SetAura | 'shield'): number {
+  const actuel = set === 'shield' ? (saisie.setsShield ?? 0) : (saisie.setsAura?.[set] ?? 0);
+  return Math.max(0, SETS_MAX_PAR_MONSTRE - (setsPortes(saisie) - actuel));
+}
+
+/** La fiche avec ce nombre de sets, borné par les emplacements restants. */
+export function avecSets(fiche: FicheCalculateur, set: SetAura | 'shield', nombre: number): FicheCalculateur {
+  const borne = Math.min(setsMaxPour(fiche.saisie, set), Math.max(0, Math.round(nombre)));
+  return set === 'shield'
+    ? avecSaisie(fiche, { setsShield: borne })
+    : avecSaisie(fiche, { setsAura: { ...fiche.saisie.setsAura, [set]: borne } });
+}
+
+// Une sous-propriété que le jeu peut encore donner : elle a un plafond.
+const ligneConnue = (code: number): boolean => (ARTIFACT_SUB_MAX[code] ?? 0) > 0;
+
+// Une pièce d'une seule ligne, pour demander au calcul s'il la lit.
+const profilDUneLigne = (code: number) =>
+  artifactDamageProfile([{ id: 0, kind: 'element', level: 0, rarity: 0, main: { code: 100, value: 0 }, subs: [{ code, value: 1 }] }]);
+const PROFIL_NEUTRE = JSON.stringify(profilDUneLigne(0));
+
+/**
+ * Le calcul lit-il cette ligne d'artéfact pour ce rôle ? Demandé au calcul
+ * lui-même, sans seconde table : en attaque, la ligne change le profil de
+ * dégâts des artéfacts (`artifactDamageProfile`) ; en défense, elle est une
+ * ligne de dégâts reçus (`CODES_LIGNES_DEFENSIVES`) ou amplifie un buff de
+ * stat, que les stats de combat du défenseur lisent.
+ */
+export function ligneLueParLeCalcul(code: number, role: RoleCalculateur): boolean {
+  const profil = profilDUneLigne(code);
+  if (role === 'attaquant') return JSON.stringify(profil) !== PROFIL_NEUTRE;
+  return (
+    CODES_LIGNES_DEFENSIVES.includes(code) ||
+    profil.ampliAtkPct !== ARTIFACT_DAMAGE_NEUTRE.ampliAtkPct ||
+    profil.ampliDefPct !== ARTIFACT_DAMAGE_NEUTRE.ampliDefPct ||
+    profil.ampliVitPct !== ARTIFACT_DAMAGE_NEUTRE.ampliVitPct
+  );
+}
+
+/**
+ * Les propriétés uniques de relique que la fiche de ce rôle propose : celles
+ * que le calcul lit de ce côté. La Conquête ne sert qu'à qui frappe, la
+ * Ténacité qu'à qui reçoit, la Régénération à aucun des deux.
+ */
+export function typesDeReliqueProposes(role: RoleCalculateur): number[] {
+  const ecarte = role === 'attaquant' ? 'tenacite' : 'conquete';
+  return Object.keys(RELIC_UNIQUE)
+    .map(Number)
+    .filter((type) => RELIC_UNIQUE[type].groupe !== ecarte && RELIC_UNIQUE[type].groupe !== 'regeneration');
+}
+
+// La tranche posée quand on choisit une propriété à la main. ⚠️ Un point de
+// départ à corriger d'après sa relique, pas une règle du jeu : 2 500 est la
+// tranche d'une relique +0 sur l'ATQ et la DEF (échelle officielle,
+// effects.ts), 45 000 et 250 sont des tranches relevées sur des pièces réelles
+// pour les PV et la VIT. La tranche baisse quand la relique monte.
+const TRANCHE_DE_DEPART: Readonly<Record<string, number>> = { ATQ: 2500, DEF: 2500, PV: 45000, VIT: 250 };
+
+/**
+ * La propriété unique que la fiche pose quand on en choisit le type. Une
+ * relique déjà saisie sur la même stat garde sa tranche et son pourcentage :
+ * passer de Conquête à Bravoure sur la DEF ne change pas la pièce décrite.
+ */
+export function reliqueChoisie(type: number, actuelle?: RelicUnique): RelicUnique {
+  const stat = RELIC_UNIQUE[type]?.stat.court;
+  if (actuelle && RELIC_UNIQUE[actuelle.type]?.stat.court === stat) return { ...actuelle, type };
+  return { type, tranche: (stat && TRANCHE_DE_DEPART[stat]) || 1000, percent: 1 };
+}
+
+/* --------------------------------------------------------------------------
+ * Remplir une fiche
+ * ----------------------------------------------------------------------- */
+
+/** La fiche d'une espèce choisie, sans équipement. */
+export function ficheDeLEspece(monstreId: string): FicheCalculateur {
+  return { ...FICHE_VIDE, monstreId };
+}
+
+/**
+ * La fiche qu'un build remplit : elle calcule comme lui (`saisieDuCombattant`).
+ * Elle ne garde du build que ce que le calcul lit pour ce rôle, comme la saisie
+ * à la main : une ligne d'artéfact ou une propriété de relique sans effet de ce
+ * côté n'occupe pas la fiche.
+ */
+export function ficheDuBuild(monstre: Monster, gear: GearSet, source: string, role: RoleCalculateur): FicheCalculateur {
+  const saisie = saisieDuCombattant(combattantDuBuild(gear, monstre.element));
+  const relique = saisie.relique && typesDeReliqueProposes(role).includes(saisie.relique.type) ? saisie.relique : undefined;
+  return {
+    monstreId: String(monstre.id),
+    base: { ...gear.base },
+    saisie: {
+      ...saisie,
+      lignesArtefacts: (saisie.lignesArtefacts ?? []).filter((ligne) => ligneLueParLeCalcul(ligne.code, role)),
+      relique,
+    },
+    source,
+  };
+}
+
+/** Le monstre de la fiche, prêt pour le calcul. */
+export function combattantDeLaFiche(fiche: FicheCalculateur, monstre: Monster): Combattant {
+  return combattantDeLaSaisie(baseDeLaFiche(fiche, monstre), monstre.element, fiche.saisie);
+}
+
+/**
+ * L'état après un changement de fiche. Quand l'espèce change, le réglage de ce
+ * monstre perd ce qui désignait l'ancien (son sort, ses passifs, ses cumuls)
+ * et garde le contexte du combat, comme dans l'Optimizer
+ * (`damageSetupApresChangementMonstre`).
+ */
+export function avecFiche(etat: EtatCalculateur, role: RoleCalculateur, fiche: FicheCalculateur): EtatCalculateur {
+  const cleReglage = role === 'attaquant' ? 'reglageAttaquant' : 'reglageDefenseur';
+  const memeEspece = etat[role].monstreId === fiche.monstreId;
+  return {
+    ...etat,
+    [role]: fiche,
+    [cleReglage]: memeEspece ? etat[cleReglage] : damageSetupApresChangementMonstre(etat[cleReglage]),
+  };
+}
+
+/** Le contenu du combat (compétences d'invocateur) vaut pour les deux monstres. */
+export function avecContenu(etat: EtatCalculateur, contenu: SummonerSkills): EtatCalculateur {
+  return {
+    ...etat,
+    reglageAttaquant: { ...etat.reglageAttaquant, summonerSkills: contenu },
+    reglageDefenseur: { ...etat.reglageDefenseur, summonerSkills: contenu },
+  };
+}
+
+/* --------------------------------------------------------------------------
+ * Relire l'état conservé
+ * ----------------------------------------------------------------------- */
+
+const estObjet = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const nombre = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const entre = (v: unknown, min: number, max: number, defaut: number): number => (nombre(v) ? Math.min(max, Math.max(min, v)) : defaut);
+
+const STATS: readonly StatKey[] = ['hp', 'atk', 'def', 'spd', 'cr', 'cd', 'res', 'acc'];
+const AURAS: readonly SetAura[] = ['fight', 'determination', 'enhance', 'accuracy', 'tolerance'];
+
+function baseLue(v: unknown): BaseStats | null {
+  if (!estObjet(v) || !STATS.every((s) => nombre(v[s]) && (v[s] as number) >= 0)) return null;
+  return { hp: v.hp, atk: v.atk, def: v.def, spd: v.spd, cr: v.cr, cd: v.cd, res: v.res, acc: v.acc } as BaseStats;
+}
+
+function reliqueLue(v: unknown): RelicUnique | undefined {
+  if (!estObjet(v) || !nombre(v.type) || !RELIC_UNIQUE[v.type] || !nombre(v.tranche) || v.tranche <= 0) return undefined;
+  return { type: v.type, tranche: v.tranche, percent: nombre(v.percent) && v.percent >= 0 ? v.percent : 0 };
+}
+
+function saisieLue(v: unknown): SaisieCombattant {
+  if (!estObjet(v)) return { bonus: {} };
+  const bonus: Partial<Record<StatKey, number>> = {};
+  if (estObjet(v.bonus)) for (const s of STATS) if (nombre(v.bonus[s])) bonus[s] = v.bonus[s] as number;
+  const setsAura: Partial<Record<SetAura, number>> = {};
+  if (estObjet(v.setsAura)) for (const a of AURAS) if (nombre(v.setsAura[a])) setsAura[a] = entre(Math.round(v.setsAura[a] as number), 0, SETS_MAX_PAR_MONSTRE, 0);
+  const lignes: LigneArtefactSaisie[] = [];
+  if (Array.isArray(v.lignesArtefacts)) {
+    for (const l of v.lignesArtefacts) {
+      if (estObjet(l) && nombre(l.code) && ligneConnue(l.code) && nombre(l.value) && l.value >= 0 && !lignes.some((x) => x.code === l.code))
+        lignes.push({ code: l.code, value: l.value });
+    }
+  }
+  return {
+    bonus,
+    setsAura,
+    setsShield: entre(nombre(v.setsShield) ? Math.round(v.setsShield) : 0, 0, SETS_MAX_PAR_MONSTRE, 0),
+    lignesArtefacts: lignes,
+    relique: reliqueLue(v.relique),
+  };
+}
+
+function ficheLue(v: unknown): FicheCalculateur {
+  if (!estObjet(v) || typeof v.monstreId !== 'string' || v.monstreId === '') return FICHE_VIDE;
+  return { monstreId: v.monstreId, base: baseLue(v.base), saisie: saisieLue(v.saisie), source: typeof v.source === 'string' ? v.source : null };
+}
+
+function alliesLus(v: unknown): AllieShield[] {
+  if (!Array.isArray(v)) return [];
+  const allies: AllieShield[] = [];
+  for (const a of v) {
+    if (allies.length >= ALLIES_SHIELD_MAX) break;
+    if (estObjet(a) && typeof a.monstreId === 'string' && a.monstreId !== '' && nombre(a.sets))
+      allies.push({ monstreId: a.monstreId, sets: entre(Math.round(a.sets), 1, SETS_MAX_PAR_MONSTRE, 1) });
+  }
+  return allies;
+}
+
+const reglageLu = (v: unknown): DamageSetup => {
+  const lu = damageSetupLu(v);
+  return lu ? { ...DEFAULT_DAMAGE_SETUP, ...lu } : DEFAULT_DAMAGE_SETUP;
+};
+
+/**
+ * L'état relu du stockage, avec méfiance : chaque partie illisible repart de
+ * son défaut, sans emporter les autres. Les deux réglages passent par la
+ * validation d'une recette de l'Optimizer (`damageSetupLu`).
+ */
+export function lireEtatCalculateur(brut: string | null): EtatCalculateur {
+  let v: unknown;
+  try {
+    v = brut === null ? null : JSON.parse(brut);
+  } catch {
+    return ETAT_CALCULATEUR_INITIAL;
+  }
+  if (!estObjet(v)) return ETAT_CALCULATEUR_INITIAL;
+  return {
+    attaquant: ficheLue(v.attaquant),
+    defenseur: ficheLue(v.defenseur),
+    reglageAttaquant: reglageLu(v.reglageAttaquant),
+    reglageDefenseur: reglageLu(v.reglageDefenseur),
+    pvRestantsPct: entre(v.pvRestantsPct, 0, 100, 100),
+    alliesShield: alliesLus(v.alliesShield),
+    bouclierEnPlus: entre(v.bouclierEnPlus, 0, Number.MAX_SAFE_INTEGER, 0),
+    reductionSaisiePct: entre(v.reductionSaisiePct, 0, 100, 0),
+    passifDesactive: v.passifDesactive === true,
+  };
+}
+
+/* --------------------------------------------------------------------------
+ * De l'état au calcul
+ * ----------------------------------------------------------------------- */
+
+/** Un monstre et sa fiche de compétences (`null` tant qu'elle n'est pas chargée). */
+export interface MonstreDuCalcul {
+  monstre: Monster;
+  detail: DetailMonstre | null;
+}
+
+export type CalculDeLEtat =
+  | {
+      pret: false;
+      /** Ce qui manque pour calculer : un monstre, ou un sort que le calcul sait lire. */
+      manque: RoleCalculateur | 'sort';
+    }
+  | {
+      pret: true;
+      affrontement: Affrontement;
+      /** Le sort retenu (`resolveDamageSkill`). */
+      sort: SkillDamageProfile;
+      /** Ce sort peut-il être critique ? Sinon les deux coups sont le même. */
+      critPossible: boolean;
+      /** Le coup ignore les effets qui réduisent les dégâts reçus. */
+      ignoreLesReductions: boolean;
+      /** Ce que porte la fiche du défenseur : passifs lus, et réductions hors calcul. */
+      reductions: ReductionsDuMonstre;
+    };
+
+/**
+ * Le calcul de l'écran. Tout ce que le coup lit vient des mêmes producteurs
+ * que l'Optimizer : le sort retenu, les passifs de l'attaquant
+ * (`modificateursDuMonstre`), son contexte de dégâts, puis l'affrontement.
+ * `pvBaseDe` rend les PV de base d'un allié porteur de sets Shield (`null` :
+ * espèce inconnue, l'allié ne compte pas).
+ */
+export function calculDeLEtat(
+  etat: EtatCalculateur,
+  attaquant: MonstreDuCalcul | null,
+  defenseur: MonstreDuCalcul | null,
+  pvBaseDe: (monstreId: string) => number | null
+): CalculDeLEtat {
+  if (!attaquant) return { pret: false, manque: 'attaquant' };
+  if (!defenseur) return { pret: false, manque: 'defenseur' };
+  const sort = resolveDamageSkill(monsterDamageSkills(attaquant.detail), etat.reglageAttaquant.skillCom2usId);
+  if (!sort) return { pret: false, manque: 'sort' };
+  const modificateurs = modificateursDuMonstre(attaquant.detail);
+  const contexte = contexteDegatsSansArtefacts(modificateurs, sort, etat.reglageAttaquant, attaquant.monstre.element);
+  const reductions = reductionsDuMonstre(defenseur.detail);
+  const ignoreLesReductions = coupIgnoreLesReductions(attaquant.detail, sort.skillCom2usId);
+  const affrontement = calculerAffrontement(
+    combattantDeLaFiche(etat.attaquant, attaquant.monstre),
+    contexte,
+    combattantDeLaFiche(etat.defenseur, defenseur.monstre),
+    {
+      reglage: etat.reglageDefenseur,
+      combatStats: modificateursDuMonstre(defenseur.detail).combatStats,
+      pvRestantsPct: etat.pvRestantsPct,
+      alliesShield: etat.alliesShield.flatMap((a) => {
+        const pvBase = pvBaseDe(a.monstreId);
+        return pvBase === null ? [] : [{ pvBase, sets: a.sets }];
+      }),
+      bouclierEnPlus: etat.bouclierEnPlus,
+      passifsDeReduction: etat.passifDesactive ? [] : reductions.passifs,
+      reductionSaisiePct: etat.reductionSaisiePct,
+    },
+    { ignoreLesReductions }
+  );
+  return {
+    pret: true,
+    affrontement,
+    sort,
+    critPossible: champsDuCombat(sort).crit && !modificateurs.critInterdit,
+    ignoreLesReductions,
+    reductions,
+  };
+}

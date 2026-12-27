@@ -1,0 +1,94 @@
+# Calculateur de dégâts — les fiches et l'état de l'écran
+
+Voir aussi : [README.md](README.md) (le calcul),
+[feat-reductions-subies.md](feat-reductions-subies.md).
+
+L'écran porte deux fiches, celle de l'attaquant et celle du défenseur, le
+réglage de chacun et l'état du défenseur. Cet état, sa relecture depuis le
+stockage et son passage au calcul vivent dans
+[calculateurFiche.ts](../../../src/lib/calculateurFiche.ts), sans React,
+vérifié par [tests/calculateur-fiche.test.ts](../../../tests/calculateur-fiche.test.ts).
+
+## Une fiche, deux façons de la remplir
+
+`FicheCalculateur` est la fiche d'un monstre : son espèce, ses stats de base,
+sa saisie (`SaisieCombattant`, [README.md](README.md#un-combattant-dun-build-ou-dune-saisie))
+et la source qui l'a remplie.
+
+- **À la main** : `ficheDeLEspece` pose une fiche sans équipement, puis
+  `avecStat`, `avecSets` et `avecSaisie` écrivent chaque valeur.
+- **Par un build** : `ficheDuBuild` remplit la même fiche depuis un équipement
+  (`GearSet`). La fiche calcule comme le build, et chaque valeur reste
+  modifiable ensuite.
+
+Le calcul ne lit que la fiche : il ne sait pas d'où elle vient. Une valeur
+changée à la main détache la fiche de sa source (`source: null`).
+
+**Stats de base.** Un build importé garde celles de son exemplaire
+(`GearSet.base`), qui diffèrent de celles du bestiaire tant que le monstre
+n'est pas au niveau maximum. Une fiche saisie prend celles du bestiaire
+(`monsterBaseStats`). `baseDeLaFiche` rend celles que le calcul emploie.
+
+## Ce que la fiche saisit
+
+| Partie | Règle |
+| --- | --- |
+| Stats (`STATS_DE_LA_FICHE`) | attaquant : PV, ATQ, DEF, VIT, Tx crit, Dgts crit ; défenseur : PV, ATQ, DEF, VIT. PV, ATQ, DEF et VIT se saisissent en « + » de l'équipement, les autres en total (`STATS_AVEC_BASE`, comme partout dans l'app) |
+| Sets des runes | Fight, Determination, Enhance (`SETS_AURA_DE_LA_FICHE`) et Shield : trois sets au plus par monstre (`SETS_MAX_PAR_MONSTRE`), `setsMaxPour` borne chacun par les emplacements restants |
+| Lignes d'artéfact | cumulées par code sur les deux pièces ; seules celles que le calcul lit pour ce rôle (`ligneLueParLeCalcul`) |
+| Propriété unique de la relique | celles que le calcul lit pour ce rôle (`typesDeReliqueProposes`) |
+
+`ligneLueParLeCalcul` ne tient aucune table : elle demande au calcul. En
+attaque, une ligne est lue si elle change le profil de dégâts des artéfacts
+(`artifactDamageProfile`) ; en défense, si elle est une ligne de dégâts reçus
+(`CODES_LIGNES_DEFENSIVES`) ou si elle amplifie un buff de stat. La Conquête
+ne sert qu'à qui frappe, la Ténacité qu'à qui reçoit, la Régénération à aucun
+des deux.
+
+Un build importé suit la même règle : `ficheDuBuild` ne garde que les lignes
+et la propriété de relique lues pour le rôle où il est posé.
+
+## L'état de l'écran
+
+`EtatCalculateur` rassemble :
+
+- les deux fiches ;
+- `reglageAttaquant` : le réglage « Dégâts réels » de l'attaquant (son sort,
+  les effets du combat, ce que son équipe lui apporte) ;
+- `reglageDefenseur` : ce que l'équipe du défenseur lui apporte (lead, buffs,
+  sets d'aura de ses alliés) et l'état de ses propres passifs ;
+- l'état du défenseur : PV restants, alliés porteurs de sets Shield
+  (`ALLIES_SHIELD_MAX`), bouclier en points, réduction posée par un allié,
+  passif coupé.
+
+`avecFiche` change une fiche. Quand l'espèce change, le réglage de ce monstre
+perd ce qui désignait l'ancien (son sort, ses passifs, ses cumuls) et garde le
+contexte du combat, comme dans l'Optimizer (`damageSetupApresChangementMonstre`).
+`avecContenu` écrit le contenu du combat (compétences d'invocateur) dans les
+deux réglages : il vaut pour les deux monstres.
+
+## Relecture
+
+`lireEtatCalculateur` relit l'état conservé avec méfiance : chaque partie
+illisible repart de son défaut sans emporter les autres. Les deux réglages
+passent par la validation d'une recette de l'Optimizer (`damageSetupLu`,
+[optimizerRecipe.ts](../../../src/lib/optimizerRecipe.ts)) ; une ligne
+d'artéfact sans plafond connu, une relique sans tranche et un allié sans
+espèce sont écartés.
+
+## De l'état au calcul
+
+`calculDeLEtat` reçoit l'état, les deux monstres avec leur fiche de
+compétences, et les PV de base d'un allié porteur de Shield. Il rend ce qui
+manque (un monstre, ou un sort que le calcul sait lire), ou :
+
+- l'affrontement (`calculerAffrontement`) en coup normal et en coup critique ;
+- le sort retenu (`resolveDamageSkill`) ;
+- `critPossible` : le sort peut-il être critique ;
+- `ignoreLesReductions` : le coup ignore-t-il les réductions de dégâts ;
+- les réductions que porte la fiche du défenseur, lues ou hors calcul.
+
+Tout ce que le coup lit vient des producteurs de l'Optimizer : passifs de
+l'attaquant (`modificateursDuMonstre`), contexte de dégâts
+(`contexteDegatsSansArtefacts`). Les hausses de stats des passifs du défenseur
+(`combatStats`) viennent de la même fonction, appelée sur sa fiche.

@@ -5,22 +5,25 @@ Voir aussi : [../degats-reels/](../degats-reels/README.md), [../optimizer/](../o
 Un monstre en frappe un autre : combien de dégâts, et le coup tue-t-il ? Le
 calcul vit dans [calculateurDegats.ts](../../../src/lib/calculateurDegats.ts),
 vérifié par [tests/calculateur-degats.test.ts](../../../tests/calculateur-degats.test.ts).
-Il n'a pas encore d'écran.
 
 Dans ce dossier :
 
-- cette page : les combattants, le défenseur au combat, les boucliers, le
-  verdict ;
+- cette page : les combattants, le défenseur au combat, les boucliers, la
+  fourchette de variance, le verdict ;
 - [feat-reductions-subies.md](feat-reductions-subies.md) : ce que le défenseur
   oppose aux dégâts au-delà de ses PV et de sa DEF (lignes d'artéfact de dégâts
   reçus, Ténacité, passifs de réduction), où cela entre dans l'équation, et ce
-  qui reste hors du calcul.
+  qui reste hors du calcul ;
+- [feat-fiches.md](feat-fiches.md) : la fiche de chacun des deux monstres
+  (saisie ou build importé), l'état de l'écran, sa relecture depuis le
+  stockage et son passage au calcul.
 
 ## Le changement touche…
 
 | Le changement touche… | Lire |
 | --- | --- |
-| `src/lib/calculateurDegats.ts` (combattants, défenseur au combat, boucliers, verdict) | cette page |
+| `src/lib/calculateurDegats.ts` (combattants, défenseur au combat, boucliers, variance, verdict) | cette page |
+| `src/lib/calculateurFiche.ts` (fiches, état de l'écran, relecture, passage au calcul) | [feat-fiches.md](feat-fiches.md) |
 | `src/lib/reductionsSubies.ts`, `DamageSetup.enemyReductionPct`, `DamageSetup.enemyCritDmgRecuPct`, `defenseOpposee` | [feat-reductions-subies.md](feat-reductions-subies.md) |
 | les dégâts eux-mêmes, un passif offensif, un effet d'équipe | [../degats-reels/](../degats-reels/README.md) |
 | ce que la fiche d'un monstre apporte au calcul, `src/lib/contexteDegats.ts` | [../degats-reels/README.md](../degats-reels/README.md#le-changement-touche) |
@@ -85,10 +88,36 @@ rassemblé par `defenseOpposee`, part par part, et écrit par
   citée : le jeu écrit « Bouclier 3 tours (15% PV) », et la règle retenue est
   que la valeur se compte sur les PV de base du monstre qui porte le set. Un
   bouclier venu d'un sort s'ajoute en points.
-- **Verdict** (`issueDuCoup`) : le bouclier encaisse d'abord, le reste entame
-  les PV actuels (PV max × PV restants), et le coup tue quand il atteint ces
-  PV. `calculerAffrontement` le rend pour le coup normal et pour le coup
+- **Issue du coup** (`issueDuCoup`) : le bouclier encaisse d'abord, le reste
+  entame les PV actuels (PV max × PV restants), et le coup tue quand il atteint
+  ces PV. `calculerAffrontement` la rend pour le coup normal et pour le coup
   critique.
 
-La variance des dégâts, le coup écrasant et le coup maladroit restent hors du
-modèle, comme pour l'objectif « Dégâts réels ».
+## Variance et verdict
+
+Le calcul des dégâts rend la valeur **centrale** d'un coup. Le jeu tire pour
+chaque coup un facteur de variance : entre 0,972 et 1,028 pour la part qui
+suit une stat, entre 0,9765 et 1,0235 pour la part proportionnelle aux PV max,
+appliqué avant les dégâts fixes ou supplémentaires (cité de
+[swcalc.cz/game-mechanics](https://swcalc.cz/game-mechanics), « Random
+Variance » ; aucun relevé propre à l'app).
+
+`fourchetteDesDegats` encadre le coup à ± 2,8 % du **total**
+(`VARIANCE_DEGATS_PCT`). C'est une enveloppe : elle suppose que tous les coups
+du sort tirent le même extrême et que rien n'échappe à la variance, alors que
+les dégâts ajoutés après elle n'y sont pas soumis et que la part aux PV max
+varie moins. La fourchette du jeu tient donc dans celle-ci.
+
+`coupCalcule` en tire un verdict à trois états :
+
+| Verdict | Quand |
+| --- | --- |
+| `tue` | le tirage le plus bas tue |
+| `incertain` | le plus haut tue, le plus bas non |
+| `survit` | le tirage le plus haut ne tue pas |
+
+« Tue » et « survit » sont sûrs ; « incertain » peut couvrir un coup que le jeu
+a déjà tranché, puisque l'enveloppe est plus large que la variance réelle.
+
+Le coup écrasant et le coup maladroit restent hors du modèle, comme pour
+l'objectif « Dégâts réels ».

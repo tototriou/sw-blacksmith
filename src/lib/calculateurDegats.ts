@@ -326,6 +326,52 @@ export function issueDuCoup(degats: number, pvActuels: number, bouclier: number)
   return { degats: subis, bouclierAbsorbe, pvPerdus, pvRestants, tue: pvRestants <= 0 };
 }
 
+/**
+ * La variance des dégâts, en % : le jeu tire pour chaque coup un facteur entre
+ * `1 − 2,8 %` et `1 + 2,8 %` (cité de swcalc, « Random Variance » ; ± 2,35 %
+ * pour la part proportionnelle aux PV max de la cible). Le calcul des dégâts
+ * rend la valeur CENTRALE.
+ *
+ * ⚠️ La fourchette (`fourchetteDesDegats`) est une ENVELOPPE : ± 2,8 % sur le
+ * total, comme si tous les coups tiraient le même extrême et que rien
+ * n'échappait à la variance. La part ajoutée après elle (dégâts fixes, bombes,
+ * lignes d'artéfact de dégâts supplémentaires) n'y est pas soumise et la part
+ * aux PV max de la cible varie moins : la fourchette du jeu tient DANS
+ * celle-ci. Un verdict « tue » ou « survit » est donc sûr ; « incertain » peut
+ * couvrir un coup que le jeu a déjà tranché.
+ */
+export const VARIANCE_DEGATS_PCT = 2.8;
+
+/** Les dégâts au plus bas et au plus haut de la variance (voir `VARIANCE_DEGATS_PCT`). */
+export function fourchetteDesDegats(degats: number): { min: number; max: number } {
+  const centre = Math.max(0, degats);
+  return { min: centre * (1 - VARIANCE_DEGATS_PCT / 100), max: centre * (1 + VARIANCE_DEGATS_PCT / 100) };
+}
+
+/**
+ * Ce que le coup décide : `tue` quand même le tirage le plus bas tue,
+ * `survit` quand même le plus haut ne tue pas, `incertain` entre les deux.
+ */
+export type Verdict = 'tue' | 'incertain' | 'survit';
+
+/** Un coup calculé : son issue à la valeur centrale, sa fourchette et son verdict. */
+export interface CoupCalcule extends IssueDuCoup {
+  degatsMin: number;
+  degatsMax: number;
+  verdict: Verdict;
+}
+
+/** Le coup à sa valeur centrale, encadré par la variance. */
+export function coupCalcule(degats: number, pvActuels: number, bouclier: number): CoupCalcule {
+  const { min, max } = fourchetteDesDegats(degats);
+  const verdict: Verdict = issueDuCoup(min, pvActuels, bouclier).tue
+    ? 'tue'
+    : issueDuCoup(max, pvActuels, bouclier).tue
+      ? 'incertain'
+      : 'survit';
+  return { ...issueDuCoup(degats, pvActuels, bouclier), degatsMin: min, degatsMax: max, verdict };
+}
+
 export interface Affrontement {
   defenseur: StatsDeCombat;
   /** Ce que le défenseur a opposé aux dégâts, pour le montrer part par part. */
@@ -333,8 +379,8 @@ export interface Affrontement {
   pvMax: number;
   pvActuels: number;
   bouclier: number;
-  normal: IssueDuCoup;
-  critique: IssueDuCoup;
+  normal: CoupCalcule;
+  critique: CoupCalcule;
 }
 
 /**
@@ -369,7 +415,7 @@ export function calculerAffrontement(
     pvMax,
     pvActuels,
     bouclier,
-    normal: issueDuCoup(degats('normal'), pvActuels, bouclier),
-    critique: issueDuCoup(degats('crit'), pvActuels, bouclier),
+    normal: coupCalcule(degats('normal'), pvActuels, bouclier),
+    critique: coupCalcule(degats('crit'), pvActuels, bouclier),
   };
 }
