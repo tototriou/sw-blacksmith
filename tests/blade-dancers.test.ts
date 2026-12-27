@@ -376,8 +376,9 @@ export function testBladeDancersRecette() {
 
   // Le CLI passe `recipe.damageSetup` ENTIER au contexte de calcul
   // (`recipeToSearchParams`, puis `buildRealDamageContext` sur ses artéfacts),
-  // comme l'écran (`setup: damageSetup`) : le rang voyage sans être relu
-  // champ par champ, ni d'un côté ni de l'autre.
+  // comme l'écran : tous deux le donnent au même producteur
+  // (contexteDegats.ts), qui le transmet sans copie. Le rang voyage sans être
+  // relu champ par champ, ni d'un côté ni de l'autre.
   const candidat = { runeIds: [], stats: BUILD, effTotal: 0 };
   const parLeCli = (texte: OptimizerRecipe) => {
     const recette = lire(texte).recipe;
@@ -407,7 +408,7 @@ export function testBladeDancersRecette() {
   // La ligne lit aussi les `avertissements` du parseur.
   ok(ecran.includes('const { recipe, error, avertissements } = parseOptimizerRecipe(text, textes);'), 'écran : la recette passe par le même `parseOptimizerRecipe`');
   ok(ecran.includes('poserCriteresAutomatiques({ damageSetup: recipe.damageSetup ?? DEFAULT_DAMAGE_SETUP,'), 'écran : l’import de recette restaure damageSetup entier, rang compris');
-  ok(/profile: resolvedSkill,\n\s*setup: damageSetup,\n/.test(ecran), 'écran : le contexte de calcul reçoit damageSetup entier, comme le CLI');
+  ok(ecran.includes('contexteDegatsSansArtefacts(modificateurs, resolvedSkill, damageSetup,'), 'écran : le contexte de calcul reçoit damageSetup entier, comme le CLI');
   ok(/buildOptimizerRecipe\(\{[\s\S]*?\n\s*damageSetup,\n/.test(ecran), 'écran : l’export emporte damageSetup entier');
   // Le cache de la file suit le rang : une autre valeur, d'autres scores.
   const signature = (damageSetup: DamageSetup) => signatureArtefacts({ monstreCom2usId: CORDELIA, damageSetup,
