@@ -187,11 +187,17 @@ export function testCalculateurDefenseur() {
     brand: true,
     adversaire: { lead: null, base: { hp: 1, atk: 1, def: 1, spd: 1 }, runes: { hp: 0, atk: 0, def: 0, spd: 0 } } as DamageSetup['adversaire'],
   };
-  const contre = reglageContreLeDefenseur(reglage, defenseur, avecBuff, 60);
+  const oppose = { artefactsPct: 6, tenacitePct: 2, passifPct: 35, passif: null, passifIgnore: false, reductionPct: 43, critRecuPct: 8 };
+  const contre = reglageContreLeDefenseur({ ...reglage, enemyReductionPct: 99, enemyCritDmgRecuPct: 99 }, defenseur, avecBuff, 60, oppose);
   egal(
     [contre.enemyHp, contre.enemyDef, contre.enemyAtk, contre.enemySpd, contre.enemyElement, contre.enemyHpPct],
     [avecBuff.hp, avecBuff.def, avecBuff.atk, avecBuff.spd, 'fire', 60],
     'PV, DEF, ATQ, VIT, élément et PV restants du défenseur',
+  );
+  egal(
+    [contre.enemyReductionPct, contre.enemyCritDmgRecuPct],
+    [43, 8],
+    'ce que le défenseur oppose aux dégâts remplace ce que le réglage portait',
   );
   ok(contre.adversaire === undefined, 'la saisie en parties de l’adversaire est retirée : rien ne réécrit ces totaux');
   ok(contre.brand === true && contre.summonerSkills === reglage.summonerSkills, 'le reste du réglage est gardé');

@@ -110,11 +110,11 @@ découpage en **brackets** est ce qui décide de tout : chaque terme est additif
 
 | Terme | Contenu | Dans ce fichier |
 |---|---|---|
-| **Crit** | `1 + Skillups + CDrune + CDarti + CDbonus − CDtaken` | `critTerm` — les Dgts CRIT d'artéfact (400-403, 410, 411, 222-224) y entrent, confirmé |
+| **Crit** | `1 + Skillups + CDrune + CDarti + CDbonus − CDtaken` | `critTerm` — les Dgts CRIT d'artéfact (400-403, 410, 411, 222-224) y entrent, confirmé ; `CDtaken` est `enemyCritDmgRecuPct`, la ligne d'artéfact « Dgts CRIT reçus » de la cible, cité |
 | **DMG%** | `1 + ArtifactOnElement + ArtifactCoOp + Other` | `dmgPct` |
 | **FacteurDéf** | `1000 / (1142 + 3,572 × DEF)` | `defenseFactor` |
 | **Additionnel** | dégâts fixes de sort, et « + N % d'une stat » | `ajoutBrutParCoup` — ne crite pas, ignore la défense |
-| **Réductions** | `Artefact + Passif − Mirinae/Marque`, puis un bucket multiplicatif | `reductions` |
+| **Réductions** | `Artefact + Passif − Mirinae/Marque`, puis un bucket multiplicatif | `reductions` — `Artefact + Passif` est `enemyReductionPct`, ce que la cible oppose aux dégâts ([réductions du défenseur](../calculateur-degats/feat-reductions-subies.md)) |
 | **Variance** | ±2,8 % | volontairement hors modèle |
 
 ⚠️ **Le piège de cette formule est de confondre « additif » et « dans le même
@@ -149,7 +149,10 @@ Dégâts = ( Mult × Crit × FacteurDéf + Additionnel ) × Réductions × coups
   importe ces mêmes constantes plutôt que d'en garder une copie.
 - **Additionnel** — un sort à **dégâts fixes** passe par cette branche : ni
   critique, ni facteur de défense.
-- **Réductions** — `+25 %` si la **marque** (Branding) est active.
+- **Réductions** — `+25 %` si la **marque** (Branding) est active, moins ce
+  que la cible oppose aux dégâts (`enemyReductionPct`, que seul le
+  [Calculateur de dégâts](../calculateur-degats/feat-reductions-subies.md)
+  écrit), dans la même somme.
 
 **Effets de combat modélisés** (potences de base, tronquées vers le bas
 comme le décrit [../mecaniques/](../mecaniques/) ; aucun bonus d'effet

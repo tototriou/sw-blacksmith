@@ -393,7 +393,7 @@ function validerDamageSetup(value: unknown): ErreurRecette | null {
   for (const champ of [
     'enemyDef', 'enemyHp', 'enemyHpPct', 'ownHpPct', 'livingAlliesPct', 'aliveEnemies',
     'sacrificeReservePct', 'enemyAtk', 'enemyDestroyedHpPct', 'enemySpd', 'leaderSpeedPct',
-    'velaskaPvPerduPct',
+    'velaskaPvPerduPct', 'enemyReductionPct', 'enemyCritDmgRecuPct',
   ]) {
     if (setup[champ] !== undefined) {
       const e = validerNombre(setup[champ], `damageSetup.${champ}`);

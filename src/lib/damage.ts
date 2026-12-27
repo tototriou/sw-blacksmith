@@ -6235,6 +6235,20 @@ export interface DamageSetup {
   // `computeSkillDamageDetail`, qui est celui de l'ATTAQUANT (il décide des
   // compétences d'invocateur). Celui-ci décrit la CIBLE.
   enemyElement?: ElementKey | null;
+  // Ce que la CIBLE oppose aux dégâts au-delà de ses PV et de sa DEF. Écrits
+  // par le Calculateur de dégâts (`reglageContreLeDefenseur`,
+  // calculateurDegats.ts) depuis la fiche du défenseur ; l'écran de
+  // l'Optimizer ne les saisit pas. Absents = 0, calcul inchangé.
+  //
+  // `enemyReductionPct` — % de dégâts reçus en moins, ADDITIF dans le terme
+  // Réductions avec la Marque et Mirinae (`Artefact + Passif − Mirinae/Marque`,
+  // swcalc) : lignes d'artéfact 305-309, propriété Ténacité de la relique,
+  // passif de réduction. Voir `termesDuReglage` pour ce qu'il touche.
+  enemyReductionPct?: number;
+  // `enemyCritDmgRecuPct` — points de Dgts CRIT reçus en moins (ligne
+  // d'artéfact 214), retranchés dans le terme Crit (`− CDtaken`, swcalc) :
+  // sans effet sur un coup non critique.
+  enemyCritDmgRecuPct?: number;
   // Leader skill d'ÉQUIPE (pas le sien, qui n'agit jamais sur lui-même) —
   // choisi dans « Effets actifs », voir `LeaderSkillStat`/
   // `LEADER_SKILL_PRESETS` plus haut. Absent = aucun. ⚠️ Généralise
@@ -7699,6 +7713,8 @@ export interface TermesDuReglage {
   // Dgts CRIT ; points de Taux Crit d'un lead et des stats de combat.
   cdPointsInvocateur: number;
   cdEuldong: number;
+  // Points de Dgts CRIT que la cible retranche (`enemyCritDmgRecuPct`).
+  cdRecuCible: number;
   pctLeaderCd: number;
   pctLeaderCr: number;
   crCombat: number;
@@ -7757,7 +7773,26 @@ export function termesDuReglage(
   // La DEF effective du calcul, sa fraction ignorée nulle.
   const fractionIgnoree = 0;
   const defEff = profile.ignoreDef ? 0 : Math.max(0, setup.enemyDef) * facteurDefBreak * (1 - fractionIgnoree);
-  const reductionsUniverselles = 1 + (setup.brand ? BRAND_BONUS_PCT / 100 : 0);
+  // La réduction de la cible (`enemyReductionPct`) entre dans le même sac
+  // additif que la Marque : `Réductions = 1 − Artefact − Passif + Marque`
+  // (swcalc), jamais un second facteur. Marque 25 % contre un passif de 35 % :
+  // × 0,90, et non × 1,25 × 0,65 = × 0,8125.
+  //
+  // ⚠️ **Cité, pas mesuré** — et c'est le cas partout où ce terme agit. Elle
+  // est posée ici, dans la part que lisent aussi les bombes et le bucket
+  // Additionnel, parce que l'équation de référence multiplie
+  // `(… + Additionnel)` par Réductions. Aucun relevé en jeu ne dit si un
+  // passif de réduction touche une bombe ou des dégâts bruts : Mirinae, du
+  // même terme, a été mesurée sans effet sur les deux. Si la réduction ne les
+  // touchait pas non plus, ces deux parts sortiraient sans elle (une bombe
+  // sur un passif de 35 % : × 1 au lieu de × 0,65).
+  //
+  // Le terme ne descend pas sous zéro : des réductions cumulées au-delà de
+  // 100 % annulent les dégâts, elles ne soignent pas. Le plancher se pose sur
+  // chaque somme entière (avec et sans Mirinae), pas sur une part.
+  const reductionCible = Math.max(0, setup.enemyReductionPct ?? 0) / 100;
+  const sommeUniverselle = 1 + (setup.brand ? BRAND_BONUS_PCT / 100 : 0) - reductionCible;
+  const reductionsUniverselles = Math.max(0, sommeUniverselle);
   const horsPorteeMirinae = profile.bombe || profile.fixed;
   const pctEffetsCible = profile.bonusParEffetCible
     ? bonusPctParEffet(profile.bonusParEffetCible, compteEffetsDirect)
@@ -7777,6 +7812,7 @@ export function termesDuReglage(
   const r = cible ?? termesVides();
   r.cdPointsInvocateur = summonerSkillBonus(setup.summonerSkills, element).cdPoints;
   r.cdEuldong = setup.euldongActif ? EULDONG_CD_POINTS : 0;
+  r.cdRecuCible = Math.max(0, setup.enemyCritDmgRecuPct ?? 0);
   r.pctLeaderCd = leader?.stat === 'Critical DMG' ? leader.pct : 0;
   r.pctLeaderCr = leader?.stat === 'Critical Rate' ? leader.pct : 0;
   r.crCombat = resolvedCombatStatBonuses(monsterWide.combatStats ?? [], setup).crPoints;
@@ -7794,12 +7830,14 @@ export function termesDuReglage(
   r.facteurDefBreak = facteurDefBreak;
   r.mitigationSansIgnore = profile.fixed ? 1 : defenseFactor(defEff);
   r.reductionsUniverselles = reductionsUniverselles;
-  r.reductions =
-    reductionsUniverselles +
-    (horsPorteeMirinae
-      ? 0
-      : (setup.mirinaeActif ? MIRINAE_BONUS_PCT / 100 : 0) +
-        (setup.transmissionActif ? TRANSMISSION_BONUS_PCT / 100 : 0));
+  r.reductions = Math.max(
+    0,
+    sommeUniverselle +
+      (horsPorteeMirinae
+        ? 0
+        : (setup.mirinaeActif ? MIRINAE_BONUS_PCT / 100 : 0) +
+          (setup.transmissionActif ? TRANSMISSION_BONUS_PCT / 100 : 0))
+  );
   r.facteurEffetCible = 1 + (pctEffetsCible + pctEffetsPropres) / 100;
   r.facteurEffetCibleMonstre = monsterWide.bonusParEffetCible
     ? 1 + bonusPctParEffet(monsterWide.bonusParEffetCible, compteEffetsMonstre) / 100
@@ -7829,7 +7867,8 @@ export function termesDuReglage(
 // Des termes à remplir, de forme fixe (mêmes champs, même ordre).
 function termesVides(): TermesDuReglage {
   return {
-    cdPointsInvocateur: 0, cdEuldong: 0, pctLeaderCd: 0, pctLeaderCr: 0, crCombat: 0, pvMax: 0, vitEnnemie: 0,
+    cdPointsInvocateur: 0, cdEuldong: 0, cdRecuCible: 0, pctLeaderCd: 0, pctLeaderCr: 0, crCombat: 0, pvMax: 0,
+    vitEnnemie: 0,
     pvPropresPct: 0, fractionPvPropres: 0, alliesVivants: 0, ennemisVivants: 0, reserveSacrifice: 0,
     compteEffetsDirect: 0, compteEffetsMonstre: 0, stackPropre: 0, critTermBase: 0, facteurDefBreak: 0,
     mitigationSansIgnore: 0, reductionsUniverselles: 0, reductions: 0, facteurEffetCible: 0,
@@ -8556,7 +8595,12 @@ export function computeSkillDamageDetail(
       // ⚠️ Le SORT décide : la ligne par compétence ne compte que pour son
       // slot, celle mono-cible que si `aoe` est faux. Tout est déduit du
       // profil, rien n'est saisi.
-      artifactCritDamagePoints(artefacts, profile)) /
+      artifactCritDamagePoints(artefacts, profile) -
+      // « Dgts CRIT reçus » de la cible (ligne d'artéfact 214) : des points
+      // retranchés de la même somme (`− CDtaken`, swcalc ; cité, pas mesuré).
+      // Deux artéfacts en portent 40 au plus, sous les 50 points de Dgts CRIT
+      // de base de tout monstre : la somme reste positive.
+      t.cdRecuCible) /
     100;
   const compteEffetsDirect = t.compteEffetsDirect;
   const compteEffetsMonstre = t.compteEffetsMonstre;

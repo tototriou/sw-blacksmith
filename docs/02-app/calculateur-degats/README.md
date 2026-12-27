@@ -7,11 +7,21 @@ calcul vit dans [calculateurDegats.ts](../../../src/lib/calculateurDegats.ts),
 vérifié par [tests/calculateur-degats.test.ts](../../../tests/calculateur-degats.test.ts).
 Il n'a pas encore d'écran.
 
+Dans ce dossier :
+
+- cette page : les combattants, le défenseur au combat, les boucliers, le
+  verdict ;
+- [feat-reductions-subies.md](feat-reductions-subies.md) : ce que le défenseur
+  oppose aux dégâts au-delà de ses PV et de sa DEF (lignes d'artéfact de dégâts
+  reçus, Ténacité, passifs de réduction), où cela entre dans l'équation, et ce
+  qui reste hors du calcul.
+
 ## Le changement touche…
 
 | Le changement touche… | Lire |
 | --- | --- |
 | `src/lib/calculateurDegats.ts` (combattants, défenseur au combat, boucliers, verdict) | cette page |
+| `src/lib/reductionsSubies.ts`, `DamageSetup.enemyReductionPct`, `DamageSetup.enemyCritDmgRecuPct`, `defenseOpposee` | [feat-reductions-subies.md](feat-reductions-subies.md) |
 | les dégâts eux-mêmes, un passif offensif, un effet d'équipe | [../degats-reels/](../degats-reels/README.md) |
 | ce que la fiche d'un monstre apporte au calcul, `src/lib/contexteDegats.ts` | [../degats-reels/README.md](../degats-reels/README.md#le-changement-touche) |
 
@@ -61,9 +71,11 @@ les hausses de stats de ses propres passifs. `reglageContreLeDefenseur` écrit
 ces totaux, son élément et ses PV restants dans le réglage de l'attaquant, et
 retire la saisie en parties de l'adversaire pour que rien ne les réécrive.
 
-Ce que le défenseur oppose aux dégâts au-delà de ses stats (passif de
-réduction de dégâts, lignes d'artéfact de dégâts reçus, propriété Ténacité)
-n'entre pas encore dans le calcul.
+Ce que le défenseur oppose aux dégâts au-delà de ses stats (lignes d'artéfact
+de dégâts reçus, propriété Ténacité, passif de réduction de dégâts) est
+rassemblé par `defenseOpposee`, part par part, et écrit par
+`reglageContreLeDefenseur` dans deux champs du réglage de l'attaquant :
+[feat-reductions-subies.md](feat-reductions-subies.md).
 
 ## Boucliers et verdict
 

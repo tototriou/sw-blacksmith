@@ -6,8 +6,10 @@
 // `statsDeCombat`, l'apport de la relique celui d'`apportExclusive`. Ce
 // fichier ne fait que les enchaîner : il range ce qu'un monstre apporte, d'un
 // build importé ou d'une saisie, calcule le défenseur comme un monstre à part
-// entière (et non comme trois totaux tapés), puis compare les dégâts à ses PV
-// et à ses boucliers.
+// entière (et non comme trois totaux tapés), écrit dans le réglage de
+// l'attaquant ce que ce défenseur oppose aux dégâts (lignes d'artéfact,
+// Ténacité, passif de réduction : reductionsSubies.ts), puis compare les
+// dégâts à ses PV et à ses boucliers.
 import {
   ARTIFACT_DAMAGE_NEUTRE,
   artifactDamageProfile,
@@ -20,6 +22,7 @@ import {
 } from './damage';
 import { degatsDuContexte } from './contexteDegats';
 import { activeSets, type StatKey } from './effects';
+import { lignesDefensives, passifDeReductionRetenu, type PassifDeReduction } from './reductionsSubies';
 import { apportExclusive, statsAvecApport } from './relicExclusive';
 import type { RealDamageContext } from './runeBuildOptim';
 import { computeStats, type StatRow } from './stats';
@@ -153,16 +156,108 @@ export function defenseurAuCombat(
   );
 }
 
+/** L'état du défenseur au moment du coup. */
+export interface EtatDuDefenseur {
+  /** Ce que son équipe lui apporte : lead, compétences d'invocateur, auras de ses alliés, buffs. */
+  reglage: DamageSetup;
+  /** Les hausses de stats de ses propres passifs (`modificateursDuMonstre(...).combatStats`). */
+  combatStats?: CombatStatProfile[];
+  /** Ses PV restants, en % de ses PV max. */
+  pvRestantsPct: number;
+  /** Les alliés qui portent des sets Shield ; les siens sont lus sur lui. */
+  alliesShield?: readonly PorteurDeShield[];
+  /** Un bouclier venu d'ailleurs (un sort), en points. */
+  bouclierEnPlus?: number;
+  /** Ses passifs de réduction de dégâts (`reductionsDuMonstre(...).passifs`). */
+  passifsDeReduction?: readonly PassifDeReduction[];
+  /**
+   * Une réduction de dégâts saisie, en % : celle que pose un allié (Darion,
+   * Dias, Kiel…) ou un passif que le calcul ne lit pas. Elle concourt avec le
+   * passif du défenseur : seule la plus forte compte.
+   */
+  reductionSaisiePct?: number;
+}
+
+/** Ce que le calcul sait du coup, au-delà du contexte de dégâts de l'attaquant. */
+export interface CoupDeLAttaquant {
+  /** Le coup ignore les effets qui réduisent les dégâts reçus (`coupIgnoreLesReductions`). */
+  ignoreLesReductions?: boolean;
+}
+
+/** Ce que le défenseur oppose aux dégâts au-delà de ses PV et de sa DEF, part par part. */
+export interface DefenseOpposee {
+  /** Lignes d'artéfact de dégâts reçus de l'élément de l'attaquant (305-309). */
+  artefactsPct: number;
+  /** Propriété Ténacité de la relique. */
+  tenacitePct: number;
+  /** Le passif retenu, ou la réduction saisie si elle est plus forte ; 0 quand le coup les ignore. */
+  passifPct: number;
+  /** Le passif qui donne `passifPct` ; `null` quand c'est la saisie, ou rien. */
+  passif: PassifDeReduction | null;
+  /** Le coup a ignoré un passif ou une réduction saisie qui auraient compté. */
+  passifIgnore: boolean;
+  /** La somme des trois : `DamageSetup.enemyReductionPct`. */
+  reductionPct: number;
+  /** Ligne d'artéfact « Dgts CRIT reçus » (214) : `DamageSetup.enemyCritDmgRecuPct`. */
+  critRecuPct: number;
+}
+
+/**
+ * Ce que le défenseur oppose à CE coup. Les trois parts s'additionnent dans le
+ * terme Réductions (`Artefact + Passif`, swcalc ; Ténacité y est relevée avec
+ * les lignes d'artéfact). Des passifs, seul le plus fort compte, et la
+ * réduction saisie en est un : swcalc range parmi eux ceux que posent les
+ * alliés (Darion, Dias).
+ *
+ * Un passif qui suit les PV du défenseur (seuil, proportion) est jugé sur ses
+ * PV AVANT le sort, pour tous les coups du sort.
+ *
+ * ⚠️ **Hypothèse** : un coup qui « ignore les effets bénéfiques qui réduisent
+ * les dégâts reçus » ignore le passif de réduction (et la réduction saisie,
+ * qui en est un), et laisse les lignes d'artéfact et la relique. Le texte du
+ * jeu ne dit pas ce que ces « effets » recouvrent, et rien n'est relevé. S'il
+ * ignorait aussi l'équipement, `reductionPct` vaudrait 0 sur un tel coup.
+ */
+export function defenseOpposee(
+  defenseur: Combattant,
+  etat: EtatDuDefenseur,
+  elementAttaquant: ElementKey | null,
+  coup: CoupDeLAttaquant = {}
+): DefenseOpposee {
+  const lignes = lignesDefensives(defenseur.artefacts, elementAttaquant);
+  const tenacitePct = apportExclusive(defenseur.relique, defenseur.stats, etat.reglage, defenseur.propres, defenseur.element)
+    .reductionPct;
+  const retenu = passifDeReductionRetenu(etat.passifsDeReduction ?? [], {
+    elementAttaquant,
+    pvRestantsPct: Math.min(100, Math.max(0, etat.pvRestantsPct)),
+  });
+  const saisie = etat.reductionSaisiePct ?? 0;
+  const passifSeul = retenu?.pct ?? 0;
+  const passifIgnore = coup.ignoreLesReductions === true && Math.max(passifSeul, saisie) > 0;
+  const passifPct = coup.ignoreLesReductions ? 0 : Math.max(passifSeul, saisie);
+  return {
+    artefactsPct: lignes.reductionPct,
+    tenacitePct,
+    passifPct,
+    passif: !coup.ignoreLesReductions && retenu !== null && passifSeul >= saisie ? retenu.passif : null,
+    passifIgnore,
+    reductionPct: lignes.reductionPct + tenacitePct + passifPct,
+    critRecuPct: lignes.critRecuPct,
+  };
+}
+
 /**
  * Le réglage de l'attaquant face à CE défenseur : ses totaux d'adversaire sont
- * ceux du défenseur au combat. La saisie en parties de l'adversaire
- * (`adversaire`) est retirée, pour que rien ne réécrive ces totaux.
+ * ceux du défenseur au combat, et ce que le défenseur oppose aux dégâts y est
+ * écrit. La saisie en parties de l'adversaire (`adversaire`) est retirée, pour
+ * que rien ne réécrive ces totaux.
  */
 export function reglageContreLeDefenseur(
   reglage: DamageSetup,
   defenseur: Combattant,
   combat: StatsDeCombat,
-  pvRestantsPct: number
+  pvRestantsPct: number,
+  oppose: DefenseOpposee
 ): DamageSetup {
   return {
     ...reglage,
@@ -173,6 +268,8 @@ export function reglageContreLeDefenseur(
     enemySpd: combat.spd,
     enemyElement: defenseur.element,
     enemyHpPct: pvRestantsPct,
+    enemyReductionPct: oppose.reductionPct,
+    enemyCritDmgRecuPct: oppose.critRecuPct,
   };
 }
 
@@ -229,22 +326,10 @@ export function issueDuCoup(degats: number, pvActuels: number, bouclier: number)
   return { degats: subis, bouclierAbsorbe, pvPerdus, pvRestants, tue: pvRestants <= 0 };
 }
 
-/** L'état du défenseur au moment du coup. */
-export interface EtatDuDefenseur {
-  /** Ce que son équipe lui apporte : lead, compétences d'invocateur, auras de ses alliés, buffs. */
-  reglage: DamageSetup;
-  /** Les hausses de stats de ses propres passifs (`modificateursDuMonstre(...).combatStats`). */
-  combatStats?: CombatStatProfile[];
-  /** Ses PV restants, en % de ses PV max. */
-  pvRestantsPct: number;
-  /** Les alliés qui portent des sets Shield ; les siens sont lus sur lui. */
-  alliesShield?: readonly PorteurDeShield[];
-  /** Un bouclier venu d'ailleurs (un sort), en points. */
-  bouclierEnPlus?: number;
-}
-
 export interface Affrontement {
   defenseur: StatsDeCombat;
+  /** Ce que le défenseur a opposé aux dégâts, pour le montrer part par part. */
+  oppose: DefenseOpposee;
   pvMax: number;
   pvActuels: number;
   bouclier: number;
@@ -256,18 +341,21 @@ export interface Affrontement {
  * Le coup de l'attaquant sur le défenseur, en coup normal et en coup critique.
  *
  * `contexte` est celui de l'attaquant (`contexteDegatsSansArtefacts`) : son
- * sort, ses passifs et son réglage. Ses totaux d'adversaire et son mode de
- * critique sont remplacés ici ; le reste du réglage est lu tel quel.
+ * sort, ses passifs et son réglage. Ses totaux d'adversaire, ce que le
+ * défenseur oppose aux dégâts et son mode de critique sont remplacés ici ; le
+ * reste du réglage est lu tel quel.
  */
 export function calculerAffrontement(
   attaquant: Combattant,
   contexte: Omit<RealDamageContext, 'artefacts'>,
   defenseur: Combattant,
-  etat: EtatDuDefenseur
+  etat: EtatDuDefenseur,
+  coup: CoupDeLAttaquant = {}
 ): Affrontement {
   const combat = defenseurAuCombat(defenseur, etat.reglage, etat.combatStats);
   const pvRestantsPct = Math.min(100, Math.max(0, etat.pvRestantsPct));
-  const reglage = reglageContreLeDefenseur(contexte.setup, defenseur, combat, pvRestantsPct);
+  const oppose = defenseOpposee(defenseur, etat, attaquant.element, coup);
+  const reglage = reglageContreLeDefenseur(contexte.setup, defenseur, combat, pvRestantsPct, oppose);
   const pvMax = combat.hp;
   const pvActuels = (pvMax * pvRestantsPct) / 100;
   const pvBase = defenseur.stats.find((s) => s.key === 'hp')?.base ?? 0;
@@ -277,6 +365,7 @@ export function calculerAffrontement(
     degatsDuCombattant(attaquant, { ...contexte, setup: { ...reglage, critMode } });
   return {
     defenseur: combat,
+    oppose,
     pvMax,
     pvActuels,
     bouclier,
