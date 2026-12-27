@@ -4,17 +4,20 @@ Voir aussi : [README.md](README.md),
 [../degats-reels/feat-formules-et-combat.md](../degats-reels/feat-formules-et-combat.md#léquation-de-référence-swcalc).
 
 Ce que le défenseur oppose aux dégâts au-delà de ses PV et de sa DEF : les
-lignes d'artéfact de dégâts reçus, la propriété Ténacité de sa relique et son
-passif de réduction de dégâts. Trois fichiers se partagent le sujet :
+lignes d'artéfact de dégâts reçus, la propriété Ténacité de sa relique, son
+passif de réduction de dégâts, celui qu'un allié pose sur lui, le buff Renvoi
+de dégâts, et les passifs qui plafonnent, annulent ou divisent un coup. Trois
+fichiers se partagent le sujet :
 
 - [reductionsSubies.ts](../../../src/lib/reductionsSubies.ts) dit **combien et
-  quand** : les lignes d'artéfact, la table des passifs, le coup qui les
-  ignore. Aucune formule ;
-- [damage.ts](../../../src/lib/damage.ts) dit **où** ces pourcentages entrent
-  dans l'équation : deux champs de `DamageSetup`, lus par `termesDuReglage` ;
+  quand** : les lignes d'artéfact, les tables des passifs, le sort qui ignore.
+  Aucune formule ;
+- [damage.ts](../../../src/lib/damage.ts) dit **où** ces valeurs entrent dans
+  l'équation : trois champs de `DamageSetup`, lus par `termesDuReglage` ;
 - [calculateurDegats.ts](../../../src/lib/calculateurDegats.ts) les rassemble
-  pour un coup (`defenseOpposee`) et les écrit dans le réglage de l'attaquant
-  (`reglageContreLeDefenseur`).
+  pour un coup (`defenseOpposee`), les écrit dans le réglage de l'attaquant
+  (`reglageContreLeDefenseur`) et fait encaisser le sort au défenseur, coup
+  après coup (`encaisser`, [README.md](README.md#le-sort-coup-par-coup)).
 
 Vérifié par [tests/reductions-subies.test.ts](../../../tests/reductions-subies.test.ts).
 
@@ -31,64 +34,56 @@ Crit = 1 + Skillups + CDrune + CDarti + CDbonus − CDtaken
 
 | Champ de `DamageSetup` | Ce qu'il porte | Où il entre |
 | --- | --- | --- |
-| `enemyReductionPct` | % de dégâts reçus en moins : lignes d'artéfact 305 à 309, Ténacité, passif de réduction | dans la somme de `Réductions`, avec la Marque et Mirinae |
+| `enemyReductionPct` | % de dégâts reçus en moins : lignes d'artéfact 305 à 309, Ténacité, passif de réduction (celui du défenseur, ou celui de son allié) | dans la somme de `Réductions`, avec la Marque et Mirinae |
 | `enemyCritDmgRecuPct` | points de « Dgts CRIT reçus » en moins : ligne d'artéfact 214 | retranchés du terme Crit (`CDtaken`) ; sans effet sur un coup non critique |
+| `enemyReductionFacteur` | le produit des réductions multiplicatives, entre 0 et 1 : buff Renvoi de dégâts (× 0,7), passif de Camilla sur un coup critique (× 0,5) | un facteur à part, sur le total du coup |
 
 - **Une somme, pas un second facteur.** La Marque (+25 %) contre un passif de
   35 % donne × 0,90, et non × 1,25 × 0,65 = × 0,8125.
 - **Le terme ne descend pas sous zéro** : des réductions cumulées au-delà de
   100 % annulent les dégâts, avec ou sans Mirinae.
-- **Absents ou à zéro, les deux champs ne changent rien** : le calcul rend le
-  même nombre, au dernier bit. L'Optimizer ne les écrit pas et n'a pas de
-  contrôle pour eux ; une recette qui les porte les garde (ils sont validés par
-  `parseOptimizerRecipe` et classés « contexte »), et la ligne de commande les
-  annonce dans son résumé.
+- **Les réductions multiplicatives se multiplient entre elles et avec la
+  somme** : un passif de 35 % sous le buff Renvoi de dégâts donne
+  × 0,65 × 0,7, et non × (1 − 0,35 − 0,30). Le facteur est borné entre 0 et 1 :
+  il ne soigne ni ne majore.
+- **Absents, à zéro ou à 1, les trois champs ne changent rien** : le calcul
+  rend le même nombre, au dernier bit. L'Optimizer ne les écrit pas et n'a pas
+  de contrôle pour eux ; une recette qui les porte les garde (ils sont validés
+  par `parseOptimizerRecipe` et classés « contexte »), et la ligne de commande
+  les annonce dans son résumé.
 - **Un sort à plusieurs coups qui suit les PV restants de la cible** (Weakness
   Shot, Death Penalty…) perd un peu plus que le terme : réduit, chaque coup
   retire moins de PV, donc le suivant trouve la cible plus haute.
 
-⚠️ **Cité de swcalc, pas mesuré en jeu.** Deux points en dépendent :
+Les réductions touchent aussi les **bombes** et les **dégâts bruts** (le bucket
+Additionnel) : l'équation multiplie `(… + Additionnel)` par `Réductions`, et
+c'est la règle donnée par l'utilisateur le 2026-12-27.
 
-- la réduction s'additionne à la Marque. Un relevé qui tranche : le même coup
-  sur Xing Zhe, avec puis sans Marque. Rapport de 1,38 (0,90 / 0,65) si elle
-  s'additionne, de 1,25 si elle se multiplie ;
-- la réduction s'applique aussi aux **bombes** et aux **dégâts bruts** (le
-  bucket Additionnel), parce que l'équation multiplie `(… + Additionnel)` par
-  `Réductions`. Mirinae, du même terme, a pourtant été mesurée sans effet sur
-  les deux. Si un passif de réduction ne les touchait pas non plus, une bombe
-  sur un passif de 35 % sortirait × 1 au lieu de × 0,65.
+⚠️ **Cité de swcalc, pas mesuré en jeu** : la réduction s'additionne à la
+Marque. Un relevé qui tranche : le même coup sur Xing Zhe, avec puis sans
+Marque. Rapport de 1,38 (0,90 / 0,65) si elle s'additionne, de 1,25 si elle se
+multiplie.
 
 ## Ce que le défenseur oppose à un coup
 
-`defenseOpposee` rend chaque part, puis leur somme :
+`defenseOpposee` rend chaque part pour une situation (`SituationDuCoup` :
+l'élément de l'attaquant, les PV du défenseur avant le coup, les stats au
+combat des deux monstres), puis la somme des trois premières :
 
 | Part | Source | Règle |
 | --- | --- | --- |
 | Lignes d'artéfact 305 à 309 | `lignesDefensives` | « Réd. des dgts reçus du Feu / de l'Eau / du Vent / de la Lum. / des Tén. » : seule compte la ligne de l'élément de l'**attaquant** ; sans élément d'attaquant, aucune |
-| Ligne d'artéfact 214 | `lignesDefensives` | « Dgts CRIT reçus » : toujours, en points de Dgts CRIT |
 | Ténacité | `apportExclusive(...).reductionPct` | la propriété unique de la relique, sur les stats du défenseur |
-| Passif | `passifDeReductionRetenu` | celui qui retire le plus parmi les passifs du défenseur ; une réduction saisie (`reductionSaisiePct` : celle que pose un allié, ou un passif que le calcul ne lit pas) concourt avec lui, la plus forte seule compte |
+| Passif | `passifDeReductionRetenu`, `reductionPourSesAllies` | celui qui retire le plus parmi les passifs du défenseur ; la réduction que pose l'allié choisi concourt avec lui, la plus forte seule compte |
+| Ligne d'artéfact 214 | `lignesDefensives` | « Dgts CRIT reçus » : toujours, en points de Dgts CRIT |
+| Buff Renvoi de dégâts | `RENVOI_REDUCTION_PCT` | 30 % de dégâts reçus en moins, en facteur (swcalc, cité) |
+| Coup critique réduit | `PROTECTIONS_PAR_ID_CONNUS` | le facteur d'un passif sur un coup critique reçu (Camilla) ; sans effet quand le sort ne peut pas être critique |
 
-- Les passifs de réduction ne se cumulent pas : seul le plus fort s'applique
-  (swcalc, qui range parmi eux ceux que posent les alliés, comme Darion et
-  Dias).
-- Un passif qui suit les PV du défenseur est jugé sur ses PV **avant** le sort,
-  pour tous les coups du sort.
-
-### Le coup qui ignore les réductions
-
-`coupIgnoreLesReductions` dit si le coup « ignore tous les effets bénéfiques
-qui réduisent les dégâts reçus » : le sort choisi le dit (effet `Ignore Damage
-Reduction` de la donnée, compétences auxiliaires comprises), ou un passif du
-monstre le dit de toutes ses attaques (Lava Armor d'Iron, Sharp Intuition
-d'Übel, Giant Killer d'Irren). La donnée ne porte pas l'effet pour Surprise
-Visit de Julien et de Guillaume, dont le texte le dit : ils sont ajoutés par
-identifiant.
-
-⚠️ **Hypothèse** : un tel coup ignore le passif de réduction et la réduction
-saisie, et laisse les lignes d'artéfact et la Ténacité. Le texte du jeu ne dit
-pas ce que ces « effets » recouvrent, et rien n'est relevé. S'il ignorait aussi
-l'équipement, le défenseur n'opposerait plus rien à ce coup.
+Les passifs de réduction ne se cumulent pas : seul le plus fort s'applique
+(swcalc). Le texte du jeu dit de chaque réduction posée par un allié qu'elle
+« ne se cumule pas avec les autres réductions de dégâts » : elle est un passif
+parmi les autres. `PartDuPassif` dit laquelle a compté (`passif`, ou
+`parLAllie`).
 
 ## Les passifs lus
 
@@ -99,38 +94,112 @@ quantité non nulle, sans note » désigne 14 compétences, dont 5 seulement
 réduisent bien les dégâts sans condition (elle prend Mi Ying ou Elise, et
 manque Grego et Ragdoll).
 
-| Règle | Passifs |
+| Règle (`RegleDeReduction`) | Passifs |
 | --- | --- |
-| Toujours | Ragion 15 %, Gruda 25 %, Grego 50 %, Ragdoll 10 %, Xing Zhe 35 %, Molly 15 %, Momo 30 % |
-| Face à un élément d'attaquant | Shamann (Ténèbres, 50 %, éveil et second éveil), Dias (Lumière, 50 %), Kernodon (Vent, 50 %) |
-| Sous un seuil de PV | Kuhn et Kugo (sous 50 % : 40 %), Allen (sous 30 % : 50 % ; second éveil : à 30 % ou moins), Jin Kazama Eau et Kai Eau (à 23,5 % ou moins : 50 %) |
-| En proportion des PV restants | Byungchul : 30 % à pleins PV, en ligne droite jusqu'à 0 % à 0 PV |
+| `toujours` | Ragion 15 %, Gruda 25 %, Grego 50 %, Ragdoll 10 %, Xing Zhe 35 %, Molly 15 %, Momo 30 % |
+| `elementAttaquant` : face à un élément d'attaquant | Shamann (Ténèbres, 50 %, éveil et second éveil), Dias (Lumière, 50 %), Kernodon (Vent, 50 %), Ermeda (Feu, 50 %) |
+| `pvSousSeuil` : sous un seuil de PV | Kuhn et Kugo (sous 50 % : 40 %), Allen (sous 30 % : 50 % ; second éveil : à 30 % ou moins), Jin Kazama Eau et Kai Eau (à 23,5 % ou moins : 50 %) |
+| `selonPvRestants` : en proportion des PV restants | Byungchul : 30 % à pleins PV, en ligne droite jusqu'à 0 % à 0 PV |
+| `statAttaquantPlusBasse` : face à un attaquant dont une stat est plus basse | Misty (VIT, 20 %), Feng Yan (DEF, 20 %), Mi Ying (ATQ, 40 %) |
 
-⚠️ **Byungchul** : le texte du jeu dit seulement que les dégâts reçus baissent
-« selon ses PV actuels ». L'échelle retenue est une règle donnée par
-l'utilisateur le 2026-12-27, sans relevé en jeu.
+Un passif se nomme comme dans le jeu, sans le suffixe « (Passive) » de la
+donnée.
+
+⚠️ **Règles données par l'utilisateur le 2026-12-27, sans relevé en jeu** :
+
+- **Byungchul** : le texte du jeu dit seulement que les dégâts reçus baissent
+  « selon ses PV actuels ». L'échelle est la sienne.
+- **Misty, Feng Yan, Mi Ying** : le texte ne dit pas quelle stat le jeu
+  compare. Ce sont les stats **au combat** des deux monstres (lead, buffs et
+  passifs compris) : `attaquantAuCombat` et `defenseurAuCombat`.
+- **Ermeda** : le texte ne dit pas qui est protégé. Elle l'est seule.
+
+## Les protections
+
+Un passif de protection agit sur un coup sans être un pourcentage des dégâts.
+`PROTECTIONS_PAR_ID_CONNUS` en lit trois genres (`ProtectionDuPorteur`) :
+
+| Genre | Passifs | Effet |
+| --- | --- | --- |
+| `plafondParCoup` | Groggo (20 %), Laika (24 %) | un coup ne retire pas plus que cette part des PV max du porteur |
+| `coupMortelAnnule` | Garo | le premier coup qui devait tuer le porteur est annulé, les suivants frappent |
+| `critiqueReduit` | Camilla (× 0,5) | un coup critique reçu est multiplié par ce facteur |
+
+Le plafond et l'annulation se jouent coup par coup :
+[README.md](README.md#le-sort-coup-par-coup). ⚠️ Ce que « annulé » veut dire
+pour un sort à plusieurs coups est une règle donnée par l'utilisateur le
+2026-12-27 pour **Garo seul** : les autres survies à un coup mortel (Theomars,
+Gamir, Fern…) restent hors du calcul.
+
+## L'allié qui réduit les dégâts
+
+`REDUCTIONS_POUR_ALLIES_PAR_ID_CONNUS` range les passifs qui réduisent les
+dégâts que reçoivent les **alliés** de leur porteur, sans autre condition que
+l'élément de l'attaquant :
+
+| Passif | Porteurs | Règle |
+| --- | --- | --- |
+| Resist Element | Priz | 25 % face à l'Eau, au Feu et au Vent |
+| Knighthood | Darion | 20 % ; second éveil : 30 % |
+| Control | Dias | 15 % |
+| Himmel the Hero, Skyborne Knight | Himmel, Kiel | 20 % |
+| Ally Cover, Safety Protocol | Fern, Ruhe | 10 % |
+
+`reductionPourSesAllies` rend la réduction d'un monstre par son identifiant de
+monstre : la table `PORTEURS_DE_REDUCTION_POUR_ALLIES_CONNUS` nomme les
+porteurs, pour qu'aucune fiche de compétences ne soit chargée afin de remplir
+une liste. Le test la compare au corpus.
+
+- Ceux qui dépendent d'un état du combat (Nigong, Ludo, Euldong, Gideon…) n'y
+  sont pas : ils restent hors du calcul.
+- **Pour le porteur lui-même**, ces passifs ne comptent pas : sa fiche les
+  signale `allies`. Darion au second éveil reçoit en plus 15 % de dégâts
+  supplémentaires, que le calcul ne lit pas (`hausseSubie`).
+- **Les passifs verrouillés du défenseur ne touchent pas l'allié** : son passif
+  est le sien.
+
+## Le sort qui ignore les effets de réduction
+
+`coupIgnoreLesReductions` dit si le sort « ignore tous les effets bénéfiques
+qui réduisent les dégâts reçus » : le sort choisi le dit (effet `Ignore Damage
+Reduction` de la donnée, compétences auxiliaires comprises), ou un passif du
+monstre le dit de toutes ses attaques (Lava Armor d'Iron, Sharp Intuition
+d'Übel, Giant Killer d'Irren). La donnée ne porte pas l'effet pour Surprise
+Visit de Julien et de Guillaume, dont le texte le dit : ils sont ajoutés par
+identifiant.
+
+Ce qu'un tel sort ignore est une règle donnée par l'utilisateur le
+2026-12-27 : les **boucliers**, l'**Invincibilité** (hors de ce calcul) et le
+**buff de DEF** du défenseur. Les passifs de réduction, les lignes d'artéfact
+et la Ténacité comptent toujours. `calculerAffrontement` l'applique : le sort
+passe les boucliers et lit la DEF du défenseur sans son buff.
+
+⚠️ **Hypothèse** : la réduction du buff Renvoi de dégâts est gardée, parce que
+la règle ne le nomme pas. S'il était ignoré, le sort porterait 1 / 0,7 fois
+plus sous ce buff.
 
 ## Ce qui reste hors du calcul
 
 Une réduction que porte la fiche et que le calcul ne lit pas n'est jamais
-ignorée en silence : `reductionsDuMonstre` la rend avec sa raison, pour que
-l'écran le dise.
+ignorée en silence : `reductionsDuMonstre` la rend avec sa raison
+(`RaisonHorsCalcul`), pour que l'écran le dise.
 
 | Raison | Ce qu'elle recouvre | Exemples |
 | --- | --- | --- |
-| `allies` | elle protège les alliés du porteur, pas le porteur | Darion, Kiel, Himmel ; la part « autres alliés » de Dias |
+| `allies` | elle protège les alliés du porteur, pas le porteur | Darion, Kiel, Himmel, Priz ; la part « autres alliés » de Dias ; Nigong, Ludo, Euldong, Gideon |
+| `hausseSubie` | elle protège ses alliés et augmente les dégâts que reçoit le porteur | Darion au second éveil |
 | `etat` | elle dépend d'un état du combat que les deux fiches ne disent pas | Elise, Dr. Albert, Jessica, Amber ; l'attaquant provoqué d'Allen (second éveil) |
-| `courbe` | sa valeur suit une échelle que le jeu n'écrit pas | Trevor, Stark, Fermion, Crawler, Geralt |
-| `comparaison` | elle compare une stat des deux monstres, sans qu'on sache laquelle le jeu lit | Misty (VIT), Feng Yan (DEF), Mi Ying (ATQ) |
-| `texte` | le texte du jeu ne dit pas qui elle protège | Ermeda |
-| `coupMortel` | le porteur survit à un coup qui devait le tuer : c'est le verdict qui n'en tient pas compte | Theomars, Gamir, Garo, les Beast Riders, Fern |
-| `autre` | elle n'est pas un pourcentage des dégâts | Groggo et Laika (plafond par coup), Camilla (coup critique divisé par deux), Figaro, Frieren |
+| `courbe` | sa valeur suit une échelle que le jeu n'écrit pas | Trevor, Stark, Robust, Fermion, Crawler, Geralt, Lars |
+| `coupMortel` | le porteur survit à un coup qui devait le tuer : c'est le verdict qui n'en tient pas compte | Theomars, Gamir, les Beast Riders, Fern |
+| `autre` | elle n'est pas un pourcentage des dégâts | Figaro, Frieren, Talc, Ryu, Satoru Gojo |
 | `nonClasse` | une compétence que la donnée marque « Decrease Damage » et que personne n'a lue | aucune : le test le refuse |
 
 - **La part marquée par la donnée est complète** : le test balaie tout le
-  corpus et refuse une compétence « Decrease Damage » absente des deux tables.
+  corpus et refuse une compétence « Decrease Damage » absente des tables
+  (passifs lus, protections, hors calcul), qui ne se recouvrent pas.
 - **La part relevée dans le seul texte ne l'est pas** : une réduction que la
-  donnée ne marque pas (Kiel, Groggo, Laika, Amber…) n'entre dans la table que
-  parce que quelqu'un l'a lue.
-- Le bucket **multiplicatif** de `Réductions` (renvoi de dégâts, Camilla) n'est
-  pas modélisé.
+  donnée ne marque pas (Kiel, Groggo, Laika, Amber…) n'entre dans une table
+  que parce que quelqu'un l'a lue.
+- Un passif peut être lu **et** garder une clause hors du calcul
+  (`resteHorsCalcul`) : Dias (sa part pour les alliés), Allen au second éveil
+  (l'attaquant provoqué).

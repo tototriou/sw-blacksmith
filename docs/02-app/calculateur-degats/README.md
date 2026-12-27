@@ -1,19 +1,23 @@
-# Calculateur de dégâts — le calcul
+# Calculateur de dégâts (`#/outils/calculateur-degats`)
 
-Voir aussi : [../degats-reels/](../degats-reels/README.md), [../optimizer/](../optimizer/README.md).
+Voir aussi : [../degats-reels/](../degats-reels/README.md), [../optimizer/](../optimizer/README.md),
+[../outils/](../outils/README.md).
 
-Un monstre en frappe un autre : combien de dégâts, et le coup tue-t-il ? Le
-calcul vit dans [calculateurDegats.ts](../../../src/lib/calculateurDegats.ts),
-vérifié par [tests/calculateur-degats.test.ts](../../../tests/calculateur-degats.test.ts).
+Un monstre en frappe un autre : combien de dégâts, et le sort tue-t-il ?
+L'outil est le troisième d'« Outils » ; il sert sans compte importé. Cette
+page décrit le calcul, qui vit dans
+[calculateurDegats.ts](../../../src/lib/calculateurDegats.ts), vérifié par
+[tests/calculateur-degats.test.ts](../../../tests/calculateur-degats.test.ts).
 
 Dans ce dossier :
 
-- cette page : les combattants, le défenseur au combat, les boucliers, la
-  fourchette de variance, le verdict ;
+- cette page : les combattants, le défenseur au combat, les boucliers, le sort
+  encaissé coup par coup, la fourchette de variance, le verdict ;
 - [feat-reductions-subies.md](feat-reductions-subies.md) : ce que le défenseur
   oppose aux dégâts au-delà de ses PV et de sa DEF (lignes d'artéfact de dégâts
-  reçus, Ténacité, passifs de réduction), où cela entre dans l'équation, et ce
-  qui reste hors du calcul ;
+  reçus, Ténacité, passifs de réduction et de protection, allié qui réduit les
+  dégâts, buff Renvoi de dégâts), où cela entre dans l'équation, et ce qui
+  reste hors du calcul ;
 - [feat-fiches.md](feat-fiches.md) : la fiche de chacun des deux monstres
   (saisie ou build importé), l'état de l'écran, sa relecture depuis le
   stockage et son passage au calcul.
@@ -22,9 +26,9 @@ Dans ce dossier :
 
 | Le changement touche… | Lire |
 | --- | --- |
-| `src/lib/calculateurDegats.ts` (combattants, défenseur au combat, boucliers, variance, verdict) | cette page |
+| `src/lib/calculateurDegats.ts` (combattants, défenseur au combat, boucliers, sort coup par coup, variance, verdict) | cette page |
 | `src/lib/calculateurFiche.ts` (fiches, état de l'écran, relecture, passage au calcul) | [feat-fiches.md](feat-fiches.md) |
-| `src/lib/reductionsSubies.ts`, `DamageSetup.enemyReductionPct`, `DamageSetup.enemyCritDmgRecuPct`, `defenseOpposee` | [feat-reductions-subies.md](feat-reductions-subies.md) |
+| `src/lib/reductionsSubies.ts`, `DamageSetup.enemyReductionPct`, `DamageSetup.enemyCritDmgRecuPct`, `DamageSetup.enemyReductionFacteur`, `defenseOpposee` | [feat-reductions-subies.md](feat-reductions-subies.md) |
 | les dégâts eux-mêmes, un passif offensif, un effet d'équipe | [../degats-reels/](../degats-reels/README.md) |
 | ce que la fiche d'un monstre apporte au calcul, `src/lib/contexteDegats.ts` | [../degats-reels/README.md](../degats-reels/README.md#le-changement-touche) |
 
@@ -33,11 +37,12 @@ Dans ce dossier :
 Le calculateur ne porte aucune formule de dégâts. Il enchaîne les fonctions
 de l'objectif « Dégâts réels » :
 
-- les dégâts sont `computeTotalDamage`, appelé par `degatsDuContexte`
-  ([contexteDegats.ts](../../../src/lib/contexteDegats.ts)) sur le contexte que
-  l'Optimizer construit lui aussi (`modificateursDuMonstre`,
-  `contexteDegatsSansArtefacts`). Le test compare ce nombre à la note
-  `objectiveScore` de l'Optimizer sur chaque sort calculable du corpus ;
+- les dégâts sont `computeTotalDamage`, appelé par `degatsDuContexte` et
+  `coupsDuContexte` ([contexteDegats.ts](../../../src/lib/contexteDegats.ts))
+  sur le contexte que l'Optimizer construit lui aussi
+  (`modificateursDuMonstre`, `contexteDegatsSansArtefacts`). Le test compare
+  ce nombre à la note `objectiveScore` de l'Optimizer sur chaque sort
+  calculable du corpus, et la somme des coups au total ;
 - les stats de combat des deux monstres sont `statsDeCombat` : compétences
   d'invocateur, lead et sets d'aura dans un seul arrondi sur la base, puis les
   buffs ;
@@ -74,24 +79,63 @@ les hausses de stats de ses propres passifs. `reglageContreLeDefenseur` écrit
 ces totaux, son élément et ses PV restants dans le réglage de l'attaquant, et
 retire la saisie en parties de l'adversaire pour que rien ne les réécrive.
 
-Ce que le défenseur oppose aux dégâts au-delà de ses stats (lignes d'artéfact
-de dégâts reçus, propriété Ténacité, passif de réduction de dégâts) est
-rassemblé par `defenseOpposee`, part par part, et écrit par
-`reglageContreLeDefenseur` dans deux champs du réglage de l'attaquant :
-[feat-reductions-subies.md](feat-reductions-subies.md).
+`EtatDuDefenseur` porte ce qui change d'un combat à l'autre : ses PV restants,
+les boucliers posés sur lui, ses passifs de réduction et de protection, la
+réduction que pose un allié, le buff Renvoi de dégâts. Ce qu'il oppose aux
+dégâts au-delà de ses stats est rassemblé par `defenseOpposee`, part par part,
+et écrit par `reglageContreLeDefenseur` dans trois champs du réglage de
+l'attaquant : [feat-reductions-subies.md](feat-reductions-subies.md).
 
-## Boucliers et verdict
+`attaquantAuCombat` rend les stats de combat de l'attaquant, celles que son
+sort lit : un passif du défenseur les compare aux siennes (Misty, Feng Yan,
+Mi Ying).
 
-- **Set Shield** (`bouclierDesSets`) : 15 % des PV de **base** du porteur par
-  set, posé sur chaque allié ; les sets d'un même porteur et ceux de plusieurs
-  porteurs s'additionnent. ⚠️ C'est une **hypothèse**, ni relevée en jeu ni
-  citée : le jeu écrit « Bouclier 3 tours (15% PV) », et la règle retenue est
-  que la valeur se compte sur les PV de base du monstre qui porte le set. Un
-  bouclier venu d'un sort s'ajoute en points.
-- **Issue du coup** (`issueDuCoup`) : le bouclier encaisse d'abord, le reste
-  entame les PV actuels (PV max × PV restants), et le coup tue quand il atteint
-  ces PV. `calculerAffrontement` la rend pour le coup normal et pour le coup
-  critique.
+## Boucliers
+
+**Set Shield** (`bouclierDesSets`) : 15 % des PV de **base** du porteur par
+set, posé sur chaque allié ; les sets d'un même porteur et ceux de plusieurs
+porteurs s'additionnent. ⚠️ C'est une **hypothèse**, ni relevée en jeu ni
+citée : le jeu écrit « Bouclier 3 tours (15% PV) », et la règle donnée par
+l'utilisateur est que la valeur se compte sur les PV de base du monstre qui
+porte le set. Un bouclier venu d'un sort s'ajoute en points.
+
+## Le sort, coup par coup
+
+`calculerAffrontement` rend le sort de l'attaquant sur le défenseur, en coup
+normal et en coup critique. Les dégâts de chaque coup sont ceux du modèle
+(`coupsDuCombattant`, dont la somme est `degatsDuCombattant`) ; `encaisser`
+les fait recevoir au défenseur l'un après l'autre :
+
+| Étape | Règle |
+| --- | --- |
+| Le passif | jugé **avant chaque coup**, sur les PV qui restent : la réduction de Byungchul baisse à mesure que le sort l'entame. Le modèle est relancé une fois par valeur distincte de la part du passif |
+| Le plafond | un plafond par coup (Groggo, Laika) borne les dégâts du coup, avant le bouclier |
+| Le bouclier | il encaisse d'abord (`issueDuCoup`) ; le reste entame les PV |
+| L'annulation | le premier coup qui devait tuer est annulé quand un passif le dit (Garo) : il ne retire ni PV ni bouclier, et les coups suivants frappent |
+
+Le sort va jusqu'à son dernier coup même si le défenseur tombe avant : les
+dégâts rendus sont ceux du sort entier. `IssueDuSort` porte le cumul et chaque
+coup (`CoupRecu` : ses dégâts, la part du passif qui l'a réduit, s'il a été
+plafonné ou annulé).
+
+Un sort qui « ignore les effets bénéfiques qui réduisent les dégâts reçus »
+passe les boucliers et lit la DEF du défenseur sans son buff :
+[feat-reductions-subies.md](feat-reductions-subies.md#le-sort-qui-ignore-les-effets-de-réduction).
+Un sort qui ne peut pas être critique (`sansCritique`) ne reçoit pas le facteur
+d'un passif sur un coup critique.
+
+⚠️ **Règles données par l'utilisateur le 2026-12-27, sans relevé en jeu** : la
+réduction de Byungchul recalculée après chaque coup ; le coup mortel annulé de
+Garo, et le coup suivant qui peut le tuer.
+
+⚠️ **Hypothèses**, que rien ne cite :
+
+- les passifs à seuil de PV (Kuhn, Allen, Jin…) suivent la même règle que
+  Byungchul : un seuil franchi au milieu du sort compte pour les coups
+  suivants ;
+- le plafond prend le coup en entier, sa part de dégâts supplémentaires
+  comprise, et se compte avant le bouclier ;
+- un coup annulé ne consomme pas le bouclier.
 
 ## Variance et verdict
 
@@ -102,21 +146,24 @@ appliqué avant les dégâts fixes ou supplémentaires (cité de
 [swcalc.cz/game-mechanics](https://swcalc.cz/game-mechanics), « Random
 Variance » ; aucun relevé propre à l'app).
 
-`fourchetteDesDegats` encadre le coup à ± 2,8 % du **total**
-(`VARIANCE_DEGATS_PCT`). C'est une enveloppe : elle suppose que tous les coups
-du sort tirent le même extrême et que rien n'échappe à la variance, alors que
-les dégâts ajoutés après elle n'y sont pas soumis et que la part aux PV max
-varie moins. La fourchette du jeu tient donc dans celle-ci.
+`sortCalcule` fait encaisser le sort trois fois : tous ses coups à − 2,8 %
+(`VARIANCE_DEGATS_PCT`), au centre, puis à + 2,8 %. C'est une enveloppe : elle
+suppose que tous les coups tirent le même extrême et que rien n'échappe à la
+variance, alors que les dégâts ajoutés après elle n'y sont pas soumis et que
+la part aux PV max varie moins. La fourchette du jeu tient donc dans
+celle-ci.
 
-`coupCalcule` en tire un verdict à trois états :
+`CoupCalcule` porte l'issue au centre, la fourchette des dégâts (le plus bas et
+le plus haut des trois tirages : un coup annulé peut faire porter moins au
+tirage le plus haut) et un verdict à trois états :
 
 | Verdict | Quand |
 | --- | --- |
-| `tue` | le tirage le plus bas tue |
-| `incertain` | le plus haut tue, le plus bas non |
-| `survit` | le tirage le plus haut ne tue pas |
+| `tue` | le sort tue aux trois tirages |
+| `incertain` | il tue à certains tirages seulement |
+| `survit` | il ne tue à aucun |
 
-« Tue » et « survit » sont sûrs ; « incertain » peut couvrir un coup que le jeu
+« Tue » et « survit » sont sûrs ; « incertain » peut couvrir un sort que le jeu
 a déjà tranché, puisque l'enveloppe est plus large que la variance réelle.
 
 Le coup écrasant et le coup maladroit restent hors du modèle, comme pour

@@ -386,12 +386,13 @@ import testFiltresBestiaire from './filtres-bestiaire.test';
 import testDonneesAuxiliaires, { testDonneesFastPaceGeneration } from './donnees-auxiliaires.test';
 import testDegatsAutreForme from './degats-autre-forme.test';
 import testContexteDegats from './contexte-degats.test';
-import { testCalculateurCombattants, testCalculateurDefenseur, testCalculateurParite, testCalculateurBoucliers,
-  testCalculateurAffrontement } from './calculateur-degats.test';
+import { testCalculateurCombattants, testCalculateurDefenseur, testCalculateurEncaissement, testCalculateurParite, testCalculateurCoupsCorpus,
+  testCalculateurBoucliers, testCalculateurAffrontement } from './calculateur-degats.test';
 import { testCalculateurVariance, testCalculateurFicheSaisie, testCalculateurFicheImport, testCalculateurFicheLignes,
   testCalculateurEtatRelu, testCalculateurEtatTransitions, testCalculateurCalculDeLEtat } from './calculateur-fiche.test';
 import { testReductionsModeleTerme, testReductionsModeleCorpus, testReductionsModeleRecette, testReductionsTable,
-  testReductionsCorpus, testReductionsLignesArtefact, testReductionsAffrontement, testReductionsIgnorees } from './reductions-subies.test';
+  testReductionsProtections, testReductionsPourAllies, testReductionsCorpus, testReductionsLignesArtefact, testReductionsAffrontement,
+  testReductionsIgnorees } from './reductions-subies.test';
 import testDegatsAttaquesAuxiliaires from './degats-attaques-auxiliaires.test';
 import testStockage from './stockage.test';
 import testMigrationStockage from './migration-stockage.test';
@@ -1027,7 +1028,9 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testContexteDegats', testContexteDegats],
   ['testCalculateurCombattants', testCalculateurCombattants],
   ['testCalculateurDefenseur', testCalculateurDefenseur],
+  ['testCalculateurEncaissement', testCalculateurEncaissement],
   ['testCalculateurParite', testCalculateurParite],
+  ['testCalculateurCoupsCorpus', testCalculateurCoupsCorpus],
   ['testCalculateurBoucliers', testCalculateurBoucliers],
   ['testCalculateurAffrontement', testCalculateurAffrontement],
   ['testCalculateurVariance', testCalculateurVariance],
@@ -1041,6 +1044,8 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testReductionsModeleCorpus', testReductionsModeleCorpus],
   ['testReductionsModeleRecette', testReductionsModeleRecette],
   ['testReductionsTable', testReductionsTable],
+  ['testReductionsProtections', testReductionsProtections],
+  ['testReductionsPourAllies', testReductionsPourAllies],
   ['testReductionsCorpus', testReductionsCorpus],
   ['testReductionsLignesArtefact', testReductionsLignesArtefact],
   ['testReductionsAffrontement', testReductionsAffrontement],

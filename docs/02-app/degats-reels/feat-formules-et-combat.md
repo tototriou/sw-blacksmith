@@ -114,7 +114,7 @@ découpage en **brackets** est ce qui décide de tout : chaque terme est additif
 | **DMG%** | `1 + ArtifactOnElement + ArtifactCoOp + Other` | `dmgPct` |
 | **FacteurDéf** | `1000 / (1142 + 3,572 × DEF)` | `defenseFactor` |
 | **Additionnel** | dégâts fixes de sort, et « + N % d'une stat » | `ajoutBrutParCoup` — ne crite pas, ignore la défense |
-| **Réductions** | `Artefact + Passif − Mirinae/Marque`, puis un bucket multiplicatif | `reductions` — `Artefact + Passif` est `enemyReductionPct`, ce que la cible oppose aux dégâts ([réductions du défenseur](../calculateur-degats/feat-reductions-subies.md)) |
+| **Réductions** | `Artefact + Passif − Mirinae/Marque`, puis un bucket multiplicatif | `reductions` — `Artefact + Passif` est `enemyReductionPct`, ce que la cible oppose aux dégâts ; le bucket multiplicatif est `enemyReductionFacteur`, un facteur sur le total du coup ([réductions du défenseur](../calculateur-degats/feat-reductions-subies.md)) |
 | **Variance** | ±2,8 % | volontairement hors modèle |
 
 ⚠️ **Le piège de cette formule est de confondre « additif » et « dans le même
@@ -150,9 +150,10 @@ Dégâts = ( Mult × Crit × FacteurDéf + Additionnel ) × Réductions × coups
 - **Additionnel** — un sort à **dégâts fixes** passe par cette branche : ni
   critique, ni facteur de défense.
 - **Réductions** — `+25 %` si la **marque** (Branding) est active, moins ce
-  que la cible oppose aux dégâts (`enemyReductionPct`, que seul le
-  [Calculateur de dégâts](../calculateur-degats/feat-reductions-subies.md)
-  écrit), dans la même somme.
+  que la cible oppose aux dégâts (`enemyReductionPct`), dans la même somme ;
+  puis le produit de ses réductions multiplicatives (`enemyReductionFacteur`).
+  Seul le [Calculateur de dégâts](../calculateur-degats/feat-reductions-subies.md)
+  écrit ces deux champs.
 
 **Effets de combat modélisés** (potences de base, tronquées vers le bas
 comme le décrit [../mecaniques/](../mecaniques/) ; aucun bonus d'effet
@@ -176,6 +177,14 @@ produit réassocié (`tests/memo-combat.test.ts`, contre le calcul sans memo
 et contre une empreinte figée des notes de l'ancien calcul, d'avant la
 préparation). Détail :
 [moteur/artefacts.md § Partage entre les builds d'une file](../../03-developpeur/optimizer/moteur/artefacts.md#partage-entre-les-builds-dune-file).
+
+**Les dégâts de chaque coup.** `computeTotalDamage` reçoit, après le memo, un
+relevé facultatif (`CoupReleve[]`) : chaque coup porté y est versé, dans
+l'ordre du calcul (les coups du sort, puis ceux des passifs qui comptent). Le
+total ne change pas, au bit près, et la somme du relevé est ce total.
+`coupsDuContexte` (contexteDegats.ts) le rend pour un jeu de stats : le
+[Calculateur de dégâts](../calculateur-degats/README.md#le-sort-coup-par-coup)
+y suit le défenseur d'un coup à l'autre. Une recherche ne le demande jamais.
 
 
 ## Ignore DEF à partir d'un coup choisi — les Blade Dancers

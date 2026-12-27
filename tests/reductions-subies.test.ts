@@ -12,10 +12,12 @@
 //  - un passif marqué « Decrease Damage » dans la donnée que personne n'aurait
 //    lu, donc ni compté ni signalé.
 //
-// ⚠️ Deux choses sont FIGÉES ICI SANS RELEVÉ EN JEU, et leurs libellés le
-// disent : la place de la réduction dans l'équation (citée de swcalc par la
-// page Mécaniques, y compris sur les bombes et les dégâts bruts), et ce
-// qu'ignore un coup qui « ignore les effets qui réduisent les dégâts reçus ».
+// ⚠️ Plusieurs choses sont FIGÉES ICI SANS RELEVÉ EN JEU, et leurs libellés le
+// disent : la place de la réduction dans l'équation et les réductions
+// multiplicatives (citées de swcalc), et des règles DONNÉES PAR L'UTILISATEUR
+// (l'échelle de Byungchul, les stats au combat que comparent Misty, Feng Yan
+// et Mi Ying, Ermeda pour elle seule, le coup mortel annulé de Garo, ce que
+// passe un sort qui « ignore les effets qui réduisent les dégâts reçus »).
 
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -31,7 +33,13 @@ import {
   type SkillDamageProfile,
 } from '../src/lib/damage';
 import { contexteDegatsReels, contexteDegatsSansArtefacts, degatsDuContexte, modificateursDuMonstre } from '../src/lib/contexteDegats';
-import { calculerAffrontement, combattantDeLaSaisie, defenseOpposee, type EtatDuDefenseur } from '../src/lib/calculateurDegats';
+import {
+  RENVOI_REDUCTION_PCT,
+  calculerAffrontement,
+  combattantDeLaSaisie,
+  defenseOpposee,
+  type EtatDuDefenseur,
+} from '../src/lib/calculateurDegats';
 import {
   CODES_LIGNES_DEFENSIVES,
   REDUCTIONS_CLASSEES,
@@ -39,8 +47,14 @@ import {
   lignesDefensives,
   passifDeReductionRetenu,
   reductionDeLaRegle,
+  reductionPourSesAllies,
   reductionsDuMonstre,
+  regleSuitLesPv,
+  type ProtectionDuPorteur,
   type RaisonHorsCalcul,
+  type RegleDeReduction,
+  type SituationDuCoup,
+  type StatComparee,
 } from '../src/lib/reductionsSubies';
 import { DAMAGE_SETUP_CLASSIFICATION, damageSetupApresChangementMonstre } from '../src/lib/damageSetupTransition';
 import { buildOptimizerRecipe, parseOptimizerRecipe } from '../src/lib/optimizerRecipe';
@@ -79,8 +93,13 @@ function porteurDe(skillCom2usId: number): { detail: DetailMonstre; competence: 
 const proche = (a: number, b: number) => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b));
 
 const LUSHEN = 13413;
+// Flying Cards (S1) : une carte. Amputation Magic (S3) : trois cartes, qui ignorent la DEF.
 const FLYING_CARDS = 4703;
+const AMPUTATION_MAGIC = 4713;
 const XING_ZHE = 16813;
+// Deux alliés dont le passif réduit les dégâts que reçoivent leurs alliés.
+const DARION_2A = 15234;
+const PRIZ = 10814;
 const BASE_LUSHEN: BaseStats = { hp: 9225, atk: 900, def: 461, spd: 103, cr: 15, cd: 50, res: 15, acc: 0 };
 const BASE_XING_ZHE: BaseStats = { hp: 11700, atk: 703, def: 659, spd: 117, cr: 15, cd: 50, res: 15, acc: 0 };
 
@@ -137,6 +156,25 @@ export function testReductionsModeleTerme() {
   egal(degats({ enemyReductionPct: -20, enemyCritDmgRecuPct: -20 }), nu, 'une valeur négative ne majore rien');
   ok(!('enemyReductionPct' in DEFAULT_DAMAGE_SETUP) && !('enemyCritDmgRecuPct' in DEFAULT_DAMAGE_SETUP), 'le réglage par défaut ne les porte pas');
 
+  titre('Réductions subies · modèle — CITÉ de swcalc, non mesuré : une réduction multiplicative est un facteur à part du terme');
+  ok(proche(degats({ enemyReductionFacteur: 0.7 }), nu * 0.7), 'buff Renvoi de dégâts seul : × 0,70');
+  ok(
+    proche(degats({ enemyReductionFacteur: 0.7, enemyReductionPct: 35 }), nu * 0.65 * 0.7),
+    'avec 35 % de passif : × 0,65 × 0,70 = × 0,455 (deux facteurs)…',
+  );
+  ok(!proche(degats({ enemyReductionFacteur: 0.7, enemyReductionPct: 35 }), nu * 0.35), '… et non × (1 − 0,35 − 0,30) = × 0,35 (une somme)');
+  ok(
+    proche(degats({ enemyReductionFacteur: 0.7, enemyReductionPct: 35, brand: true, mirinaeActif: true }), nu * 1.2 * 0.7),
+    'avec la Marque et Mirinae : × (1 + 0,25 + 0,30 − 0,35) × 0,70',
+  );
+  ok(proche(degats({ enemyReductionFacteur: 0.7 * 0.5 }), nu * 0.35), 'deux réductions multiplicatives : leur produit, × 0,35');
+  egal(degats({ enemyReductionFacteur: 0 }), 0, 'facteur 0 : aucun dégât');
+  egal(degats({ enemyReductionFacteur: -0.5 }), 0, 'un facteur négatif vaut 0 : jamais un soin');
+  egal(degats({ enemyReductionFacteur: 1 }), nu, 'facteur 1 : le même nombre, au dernier bit');
+  egal(degats({ enemyReductionFacteur: undefined }), nu, 'absent : de même');
+  egal(degats({ enemyReductionFacteur: 1.4 }), nu, 'un facteur au-delà de 1 ne majore rien');
+  ok(!('enemyReductionFacteur' in DEFAULT_DAMAGE_SETUP), 'le réglage par défaut ne le porte pas');
+
   titre('Réductions subies · modèle — CITÉ de swcalc, non mesuré : les Dgts CRIT reçus se retranchent des Dgts CRIT de l’attaquant');
   const moinsVingt = STATS.map((s) => (s.key === 'cd' ? { ...s, bonus: s.bonus - 20, total: s.total - 20 } : s));
   ok(
@@ -152,9 +190,13 @@ export function testReductionsModeleCorpus() {
   // Une ligne d'artéfact de dégâts bruts donne à chaque sort une part
   // « Additionnel » : le rapport ne tient que si elle reçoit aussi la réduction.
   const artefacts = { ...ARTIFACT_DAMAGE_NEUTRE, brutPctAtk: 0.3 };
-  const reglages: [Partial<DamageSetup>, number, string][] = [
-    [{}, 0.65, 'sans Marque : × 0,65'],
-    [{ brand: true, defBreak: true, atkBuff: true, critMode: 'normal' }, 0.9 / 1.25, 'avec la Marque : × 0,90 / 1,25'],
+  // Le réglage, ce que la cible oppose, et le rapport attendu avec et sans.
+  const reglages: [Partial<DamageSetup>, Partial<DamageSetup>, number][] = [
+    [{}, { enemyReductionPct: 35 }, 0.65],
+    [{ brand: true, defBreak: true, atkBuff: true, critMode: 'normal' }, { enemyReductionPct: 35 }, 0.9 / 1.25],
+    // Une réduction multiplicative (buff Renvoi de dégâts) : son facteur, quoi que porte le réglage.
+    [{}, { enemyReductionFacteur: 0.7 }, 0.7],
+    [{ brand: true, defBreak: true, atkBuff: true, critMode: 'normal' }, { enemyReductionFacteur: 0.7 }, 0.7],
   ];
   const ecarts: string[] = [];
   const ecartsSelonPv: string[] = [];
@@ -170,11 +212,11 @@ export function testReductionsModeleCorpus() {
       // perd des PV perd un peu PLUS que le terme : réduit, chaque coup lui en
       // retire moins, donc le suivant la trouve plus haute.
       const suitLesPv = sort.variables.includes('Target Current HP %') || !!sort.ignoreDefSelonPvCiblePerdus;
-      for (const [reglage, rapport] of reglages) {
+      for (const [reglage, oppose, rapport] of reglages) {
         const base = { ...DEFAULT_DAMAGE_SETUP, ...reglage };
         const sans = degatsDuContexte(contexteDegatsReels(monstre, sort, base, 'wind', artefacts), STATS, AUCUNE_AURA_PROPRE);
         const avec = degatsDuContexte(
-          contexteDegatsReels(monstre, sort, { ...base, enemyReductionPct: 35 }, 'wind', artefacts),
+          contexteDegatsReels(monstre, sort, { ...base, ...oppose }, 'wind', artefacts),
           STATS,
           AUCUNE_AURA_PROPRE,
         );
@@ -182,7 +224,7 @@ export function testReductionsModeleCorpus() {
         compares++;
         if (sort.bombe) bombes++;
         if (sort.fixed) fixes++;
-        const ligne = `${com2usId} ${sort.nom} : × ${(avec / sans).toFixed(4)} au lieu de × ${rapport.toFixed(4)}`;
+        const ligne = `${com2usId} ${sort.nom} (${Object.keys(oppose).join()}) : × ${(avec / sans).toFixed(4)} au lieu de × ${rapport.toFixed(4)}`;
         if (!suitLesPv) {
           if (!proche(avec / sans, rapport)) ecarts.push(ligne);
           continue;
@@ -199,24 +241,30 @@ export function testReductionsModeleCorpus() {
       if (annule !== 0) nonAnnules.push(`${com2usId} ${sort.nom} : ${annule}`);
     }
   }
-  ok(compares > 4000, `${compares} calculs comparés`);
+  ok(compares > 8000, `${compares} calculs comparés`);
   ok(bombes > 0 && fixes > bombes, `dont ${bombes} de bombe et ${fixes} à dégâts fixes`);
-  egal(ecarts.slice(0, 8), [], 'aucun sort n’échappe à la réduction, avec ou sans Marque');
+  egal(ecarts.slice(0, 8), [], 'aucun sort n’échappe à la réduction additive ni au facteur multiplicatif, avec ou sans Marque');
   ok(selonPv > 0, `${selonPv} calculs de sorts qui suivent les PV restants de la cible, coup après coup`);
   egal(ecartsSelonPv.slice(0, 8), [], 'ceux-là la reçoivent à chaque coup, jamais moins que le terme et au plus un dixième de plus (la cible reste plus haute en PV)');
   egal(nonAnnules.slice(0, 8), [], 'à 160 % de réduction, aucun sort ne frappe ni ne soigne, bombes et dégâts bruts compris');
 }
 
 export function testReductionsModeleRecette() {
-  titre('Réductions subies · recette — deux nombres validés, classés « contexte », lus par l’écran et la ligne de commande');
+  titre('Réductions subies · recette — trois nombres validés, classés « contexte », lus par l’écran et la ligne de commande');
   egal(
-    [DAMAGE_SETUP_CLASSIFICATION.enemyReductionPct, DAMAGE_SETUP_CLASSIFICATION.enemyCritDmgRecuPct],
-    ['contexte', 'contexte'],
+    [DAMAGE_SETUP_CLASSIFICATION.enemyReductionPct, DAMAGE_SETUP_CLASSIFICATION.enemyCritDmgRecuPct, DAMAGE_SETUP_CLASSIFICATION.enemyReductionFacteur],
+    ['contexte', 'contexte', 'contexte'],
     'ils décrivent l’adversaire : classés « contexte »',
   );
-  const setup: DamageSetup = { ...DEFAULT_DAMAGE_SETUP, skillCom2usId: FLYING_CARDS, enemyReductionPct: 35, enemyCritDmgRecuPct: 8 };
+  const setup: DamageSetup = {
+    ...DEFAULT_DAMAGE_SETUP, skillCom2usId: FLYING_CARDS, enemyReductionPct: 35, enemyCritDmgRecuPct: 8, enemyReductionFacteur: 0.7,
+  };
   const garde = damageSetupApresChangementMonstre(setup);
-  egal([garde.enemyReductionPct, garde.enemyCritDmgRecuPct], [35, 8], 'ils survivent à un changement de monstre, comme les PV et la DEF de l’adversaire');
+  egal(
+    [garde.enemyReductionPct, garde.enemyCritDmgRecuPct, garde.enemyReductionFacteur],
+    [35, 8, 0.7],
+    'ils survivent à un changement de monstre, comme les PV et la DEF de l’adversaire',
+  );
 
   const recette = buildOptimizerRecipe({
     monsterCom2usId: LUSHEN, monsterName: 'Lushen',
@@ -227,16 +275,20 @@ export function testReductionsModeleRecette() {
   });
   const lire = (valeur: unknown) => parseOptimizerRecipe(JSON.stringify(valeur), fr);
   const relue = lire(recette).recipe;
-  egal(relue?.damageSetup, setup, 'aller-retour : la recette relue porte les deux champs');
+  egal(relue?.damageSetup, setup, 'aller-retour : la recette relue porte les trois champs');
   const sansChamps = JSON.parse(JSON.stringify(recette));
   delete sansChamps.damageSetup.enemyReductionPct;
   delete sansChamps.damageSetup.enemyCritDmgRecuPct;
+  delete sansChamps.damageSetup.enemyReductionFacteur;
   const relueSans = lire(sansChamps).recipe;
   ok(
-    relueSans !== null && !('enemyReductionPct' in relueSans.damageSetup) && !('enemyCritDmgRecuPct' in relueSans.damageSetup),
+    relueSans !== null &&
+      !('enemyReductionPct' in relueSans.damageSetup) &&
+      !('enemyCritDmgRecuPct' in relueSans.damageSetup) &&
+      !('enemyReductionFacteur' in relueSans.damageSetup),
     'une recette d’avant ces champs est acceptée, sans clé ajoutée',
   );
-  for (const champ of ['enemyReductionPct', 'enemyCritDmgRecuPct'] as const) {
+  for (const champ of ['enemyReductionPct', 'enemyCritDmgRecuPct', 'enemyReductionFacteur'] as const) {
     for (const [valeur, motif] of [['35', 'texte'], [null, 'null'], [true, 'booléen'], [{}, 'objet']] as [unknown, string][]) {
       const resultat = lire({ ...recette, damageSetup: { ...setup, [champ]: valeur } });
       ok(resultat.recipe === null && !!resultat.error?.includes(`damageSetup.${champ} `), `${champ} refusé avec son chemin : ${motif}`);
@@ -244,8 +296,8 @@ export function testReductionsModeleRecette() {
   }
   const contexte = relue && buildRealDamageContext(relue, LUSHEN, []);
   egal(
-    [contexte?.setup.enemyReductionPct, contexte?.setup.enemyCritDmgRecuPct],
-    [35, 8],
+    [contexte?.setup.enemyReductionPct, contexte?.setup.enemyCritDmgRecuPct, contexte?.setup.enemyReductionFacteur],
+    [35, 8, 0.7],
     'le contexte de la ligne de commande les porte, comme celui de l’écran (même producteur)',
   );
 }
@@ -258,7 +310,9 @@ type Attendu =
   | { id: number; qui: string; texte: RegExp; pct: number; quand: 'element'; face: ElementKey; pasFace: ElementKey }
   | { id: number; qui: string; texte: RegExp; pct: number; quand: 'pv'; actifA: number; inactifA: number }
   // `pct` à pleins PV, en proportion des PV restants.
-  | { id: number; qui: string; texte: RegExp; pct: number; quand: 'proportion' };
+  | { id: number; qui: string; texte: RegExp; pct: number; quand: 'proportion' }
+  // Seulement face à un attaquant dont cette stat, au combat, est plus basse que celle du porteur.
+  | { id: number; qui: string; texte: RegExp; pct: number; quand: 'stat'; stat: StatComparee };
 
 const ATTENDUS: Attendu[] = [
   { id: 2413, qui: 'Patrol (Ragion)', texte: /Decreases the inflicted damage by 15%/, pct: 15, quand: 'toujours' },
@@ -282,7 +336,22 @@ const ATTENDUS: Attendu[] = [
   // droite jusqu'à 0, est une règle donnée par l'utilisateur le 2026-12-27,
   // sans relevé.
   { id: 18613, qui: 'Full of Spirit (Byungchul)', texte: /the damage taken decreases according to your current HP/, pct: 30, quand: 'proportion' },
+  // ⚠️ Le texte ne dit pas qui est protégé : « pour elle seule » est une règle
+  // donnée par l'utilisateur le 2026-12-27, sans relevé.
+  { id: 2313, qui: 'Blessing (Ermeda)', texte: /Reduces damage dealt by Fire attributes by 50%/, pct: 50, quand: 'element', face: 'fire', pasFace: 'water' },
+  // ⚠️ Le texte ne dit pas quelles stats le jeu compare : celles des deux
+  // monstres AU COMBAT est une règle donnée par l'utilisateur le 2026-12-27,
+  // sans relevé.
+  { id: 11514, qui: 'Long Waiting (Misty)', texte: /the damage you receive from the enemy who has slower Attack Speed than you is decreased by 20%/, pct: 20, quand: 'stat', stat: 'spd' },
+  { id: 12013, qui: 'Winds and Clouds (Feng Yan)', texte: /The damage received from the enemy with lower Defense than yours decreases by 20%/, pct: 20, quand: 'stat', stat: 'def' },
+  { id: 12015, qui: 'Almighty Strength (Mi Ying)', texte: /Decreases the incoming damage by 40% .* if the enemy's Attack Power is lower than yours/, pct: 40, quand: 'stat', stat: 'atk' },
 ];
+
+// Les stats au combat des deux monstres, égales partout sauf sur la stat comparée.
+function statsComparees(stat: StatComparee, attaquant: number, defenseur: number): NonNullable<SituationDuCoup['statsAuCombat']> {
+  const egales = { atk: 1000, def: 1000, spd: 100 };
+  return { attaquant: { ...egales, [stat]: attaquant }, defenseur: { ...egales, [stat]: defenseur } };
+}
 
 export function testReductionsTable() {
   titre('Réductions subies · table — chaque passif lu, avec les mots du jeu qui le fondent');
@@ -303,6 +372,21 @@ export function testReductionsTable() {
     } else if (a.quand === 'pv') {
       egal(retire('fire', a.actifA), a.pct, `${a.qui} : actif à ${a.actifA} % de PV`);
       egal(retire('fire', a.inactifA), 0, `${a.qui} : inactif à ${a.inactifA} % de PV`);
+    } else if (a.quand === 'stat') {
+      const face = (attaquant: number, defenseur: number) =>
+        reductionDeLaRegle(lu.regle, { elementAttaquant: 'fire', pvRestantsPct: 100, statsAuCombat: statsComparees(a.stat, attaquant, defenseur) });
+      egal(
+        [face(99, 100), face(100, 100), face(101, 100)],
+        [a.pct, 0, 0],
+        `${a.qui} — RÈGLE DONNÉE PAR L’UTILISATEUR, sans relevé : ${a.pct} % face à un attaquant dont la stat ${a.stat} au combat est plus basse, rien à égalité ni au-dessus`,
+      );
+      const autres = (['atk', 'def', 'spd'] as const).filter((s) => s !== a.stat);
+      egal(
+        autres.map((autre) => reductionDeLaRegle(lu.regle, { elementAttaquant: 'fire', pvRestantsPct: 100, statsAuCombat: statsComparees(autre, 1, 5000) })),
+        [0, 0],
+        `${a.qui} : une autre stat plus basse ne compte pas`,
+      );
+      egal(retire('fire', 100), 0, `${a.qui} : rien sans les stats au combat des deux monstres`);
     } else {
       egal(
         [retire('fire', 100), retire('fire', 50), retire('fire', 10), retire('fire', 0)],
@@ -323,17 +407,29 @@ export function testReductionsTable() {
     reductionsDuMonstre(porteurDe(skillCom2usId).detail).horsCalcul.find((h) => h.skillCom2usId === skillCom2usId)?.raison;
   egal(raisonDe(10812), 'courbe', 'Brawler’s Will (Trevor) : « selon ses PV perdus », sans échelle écrite');
   egal(raisonDe(18613), undefined, 'Full of Spirit (Byungchul) : lu, plus rien hors calcul');
-  egal(raisonDe(6664), 'allies', 'Knighthood (Darion) : protège ses alliés, pas lui');
+  egal(raisonDe(6614), 'allies', 'Knighthood (Darion) : protège ses alliés, pas lui');
+  egal(raisonDe(6664), 'hausseSubie', 'Knighthood (Darion, second éveil) : protège ses alliés, et lui reçoit 15 % de plus, non compté');
   egal(raisonDe(25311), 'allies', 'Skyborne Knight (Kiel) : relevé dans le texte, la donnée ne porte pas l’effet');
-  egal(raisonDe(12015), 'comparaison', 'Almighty Strength (Mi Ying) : selon l’ATQ des deux monstres');
+  egal(raisonDe(12015), undefined, 'Almighty Strength (Mi Ying) : lu, plus rien hors calcul');
   egal(raisonDe(23315), 'etat', 'Limit Drive (Elise) : selon les effets nocifs qu’elle porte');
-  egal(raisonDe(2313), 'texte', 'Blessing (Ermeda) : le texte ne dit pas qui est protégé');
+  egal(raisonDe(2313), undefined, 'Blessing (Ermeda) : lu, plus rien hors calcul');
   egal(raisonDe(10012), 'coupMortel', 'Elemental King (Theomars) : Endurer sur un coup mortel');
-  egal(raisonDe(2414), 'autre', 'Protection of Light (Groggo) : un plafond, pas un pourcentage');
-  egal(raisonDe(7415), 'allies', 'Control (Dias) : sa part pour les alliés reste hors calcul, sa part face à la Lumière est lue');
+  egal(raisonDe(2414), undefined, 'Protection of Light (Groggo) : un plafond, lu comme une protection');
+  egal(raisonDe(9811), 'autre', 'Trained Skin (Talc) : la moitié sous un seuil de dégâts, pas un pourcentage des dégâts');
+  egal(raisonDe(7415), 'allies', 'Control (Dias) : pour lui, sa part pour les alliés reste hors calcul, sa part face à la Lumière est lue');
   egal(raisonDe(6661), 'etat', 'Strong Will (Allen, second éveil) : l’attaquant provoqué reste hors calcul, le seuil de PV est lu');
-  egal(reductionsDuMonstre(fiche(LUSHEN)), { passifs: [], horsCalcul: [] }, 'Lushen : aucune réduction');
-  egal(reductionsDuMonstre(null), { passifs: [], horsCalcul: [] }, 'sans fiche : aucune réduction');
+  egal(reductionsDuMonstre(fiche(LUSHEN)), { passifs: [], protections: [], horsCalcul: [] }, 'Lushen : aucune réduction');
+  egal(reductionsDuMonstre(null), { passifs: [], protections: [], horsCalcul: [] }, 'sans fiche : aucune réduction');
+  egal(
+    [
+      porteurDe(7913).competence.nom,
+      reductionsDuMonstre(fiche(XING_ZHE)).passifs[0]?.nom,
+      reductionsDuMonstre(porteurDe(4812).detail).protections[0]?.nom,
+      reductionsDuMonstre(porteurDe(6664).detail).horsCalcul[0]?.nom,
+    ],
+    ['Stone Monkey (Passive)', 'Stone Monkey', 'Narrow Escape', 'Knighthood'],
+    'un passif se nomme comme dans le jeu, sans le suffixe « (Passive) » de la donnée',
+  );
   const inconnue: DetailMonstre = {
     ...fiche(LUSHEN),
     competences: [{ ...porteurDe(7913).competence, com2usId: 999999 }],
@@ -360,6 +456,136 @@ export function testReductionsTable() {
   egal(retenu([...kuhn, ...byungchul], 40), [2411, 40], 'à 40 % de PV : Barrier (40 %) passe devant Full of Spirit (12 %), quel que soit l’ordre');
   egal(retenu(byungchul, 40), [18613, 12], 'Full of Spirit seul à 40 % de PV : 12 %');
   egal(retenu(byungchul, 0), null, 'Full of Spirit à 0 PV : rien à retenir');
+
+  titre('Réductions subies · table — les règles qui suivent les PV du porteur se jugent avant chaque coup');
+  const suit = (id: number) => regleSuitLesPv(reductionsDuMonstre(porteurDe(id).detail).passifs.find((p) => p.skillCom2usId === id)!.regle);
+  egal([suit(18613), suit(2411), suit(6661)], [true, true, true], 'Full of Spirit, Barrier et Strong Will suivent les PV');
+  egal([suit(7913), suit(7415), suit(12015)], [false, false, false], 'Stone Monkey, Control et Almighty Strength non');
+}
+
+// Les passifs de protection, écrits ici une seconde fois avec les mots du jeu.
+const PROTECTIONS_ATTENDUES: { id: number; qui: string; texte: RegExp; protection: ProtectionDuPorteur; note?: string }[] = [
+  { id: 2414, qui: 'Protection of Light (Groggo)', texte: /The inflicted damage of one attack won't exceed 20% of the MAX HP/, protection: { genre: 'plafondParCoup', pctPvMax: 20 } },
+  { id: 7812, qui: 'Noble Blood (Laika)', texte: /the inflicted damage of one attack won't exceed 24% of the MAX HP/, protection: { genre: 'plafondParCoup', pctPvMax: 24 } },
+  {
+    id: 4812, qui: 'Narrow Escape (Garo)', texte: /Offsets a single fatal damage .* This effect is activated only once between your turns/, protection: { genre: 'coupMortelAnnule' },
+    note: 'RÈGLE DONNÉE PAR L’UTILISATEUR, sans relevé : le coup qui devait le tuer est annulé, un coup suivant peut le tuer',
+  },
+  {
+    id: 6011, qui: 'First Aid (Camilla)', texte: /When hit by a Critical Hit, decreases the damage taken by half/, protection: { genre: 'critiqueReduit', facteur: 0.5 },
+    note: 'CITÉ de swcalc, non mesuré : une réduction multiplicative',
+  },
+];
+
+export function testReductionsProtections() {
+  titre('Réductions subies · protections — plafond par coup, coup mortel annulé, coup critique réduit : chaque passif avec les mots du jeu');
+  for (const a of PROTECTIONS_ATTENDUES) {
+    const { detail, competence } = porteurDe(a.id);
+    ok(a.texte.test(competence.description ?? ''), `${a.qui} : le texte du jeu dit toujours « ${a.texte.source.replace(/\\/g, '')} »`);
+    const lues = reductionsDuMonstre(detail);
+    egal(
+      lues.protections.find((p) => p.skillCom2usId === a.id)?.protection,
+      a.protection,
+      `${a.qui}${a.note ? ` — ${a.note}` : ''} : ${JSON.stringify(a.protection)}`,
+    );
+    ok(
+      !lues.passifs.some((p) => p.skillCom2usId === a.id) && !lues.horsCalcul.some((h) => h.skillCom2usId === a.id),
+      `${a.qui} : ni parmi les réductions en %, ni hors calcul`,
+    );
+  }
+  egal(
+    [...REDUCTIONS_CLASSEES.protections].sort((x, y) => x - y),
+    PROTECTIONS_ATTENDUES.map((a) => a.id).sort((x, y) => x - y),
+    'la table ne porte aucune protection sans son test, et inversement',
+  );
+  // Seul Garo : les autres survies à un coup mortel restent hors calcul tant que leur règle n'est pas donnée.
+  const raisonDe = (skillCom2usId: number) =>
+    reductionsDuMonstre(porteurDe(skillCom2usId).detail).horsCalcul.find((h) => h.skillCom2usId === skillCom2usId)?.raison;
+  egal([raisonDe(10012), raisonDe(1563), raisonDe(25013)], ['coupMortel', 'coupMortel', 'coupMortel'], 'Theomars, Gamir et Fern : leur survie à un coup mortel reste hors calcul');
+}
+
+// Ce qu'un allié pose sur le défenseur, écrit ici une seconde fois avec les mots du jeu.
+type PourAllies = { id: number; qui: string; texte: RegExp; pct: number; nonCumul: RegExp } & (
+  | { quand: 'toujours' }
+  | { quand: 'element'; face: ElementKey[]; pasFace: ElementKey[] }
+);
+const NON_CUMUL_ANCIEN = /This effect doesn't accumulate with other damage reduction effect skills/;
+const NON_CUMUL_RECENT = /This does not accumulate with other damage reduction effects/;
+const POUR_ALLIES_ATTENDUS: PourAllies[] = [
+  {
+    id: 1714, qui: 'Resist Element (Priz)', texte: /Decreases the inflicted damage on the ally from Water, Fire, and Wind attributes by 25%/, pct: 25, nonCumul: NON_CUMUL_ANCIEN,
+    quand: 'element', face: ['water', 'fire', 'wind'], pasFace: ['light', 'dark'],
+  },
+  { id: 6614, qui: 'Knighthood (Darion)', texte: /Decreases the damage that other allies receive by 20%/, pct: 20, nonCumul: NON_CUMUL_ANCIEN, quand: 'toujours' },
+  { id: 6664, qui: 'Knighthood (Darion, second éveil)', texte: /Decreases the damage that other allies receive by 30%, but increases the damage you receive by 15%/, pct: 30, nonCumul: NON_CUMUL_ANCIEN, quand: 'toujours' },
+  { id: 7415, qui: 'Control (Dias)', texte: /reduces the damage that other allies receive by 15%/, pct: 15, nonCumul: NON_CUMUL_ANCIEN, quand: 'toujours' },
+  { id: 24811, qui: 'Himmel the Hero (Himmel)', texte: /Decreases the damage that other allies receive by 20%/, pct: 20, nonCumul: NON_CUMUL_RECENT, quand: 'toujours' },
+  { id: 25311, qui: 'Skyborne Knight (Kiel)', texte: /Decreases the damage that other allies receive by 20%/, pct: 20, nonCumul: NON_CUMUL_RECENT, quand: 'toujours' },
+  { id: 25014, qui: 'Ally Cover (Fern)', texte: /decreases the damage other allies receive by 10%/, pct: 10, nonCumul: NON_CUMUL_RECENT, quand: 'toujours' },
+  { id: 25514, qui: 'Safety Protocol (Ruhe)', texte: /decreases the damage other allies receive by 10%/, pct: 10, nonCumul: NON_CUMUL_RECENT, quand: 'toujours' },
+];
+
+export function testReductionsPourAllies() {
+  titre('Réductions subies · alliés — ce que le passif d’un allié retire aux dégâts du défenseur, avec les mots du jeu');
+  const obtenables = new Set(
+    (JSON.parse(readFileSync(resolve(racine, 'public/data/monsters.json'), 'utf8')).monsters as { com2usId: number; obtainable: boolean }[])
+      .filter((m) => m.obtainable)
+      .map((m) => m.com2usId),
+  );
+  // Les monstres obtenables qui portent chaque compétence, lus dans le corpus.
+  const porteurs = new Map<number, number[]>();
+  for (const { com2usId, detail } of fiches()) {
+    if (!obtenables.has(com2usId)) continue;
+    for (const c of detail.competences) if (c.com2usId != null) porteurs.set(c.com2usId, [...(porteurs.get(c.com2usId) ?? []), com2usId]);
+  }
+  const retire = (regle: RegleDeReduction, elementAttaquant: ElementKey | null) => reductionDeLaRegle(regle, { elementAttaquant, pvRestantsPct: 100 });
+  for (const a of POUR_ALLIES_ATTENDUS) {
+    const { competence } = porteurDe(a.id);
+    ok(a.texte.test(competence.description ?? ''), `${a.qui} : le texte du jeu dit toujours « ${a.texte.source.replace(/\\/g, '')} »`);
+    ok(a.nonCumul.test(competence.description ?? ''), `${a.qui} : le jeu dit qu’elle ne se cumule pas avec les autres réductions`);
+    const monstres = porteurs.get(a.id) ?? [];
+    ok(monstres.length > 0, `${a.qui} : ${monstres.length} monstre(s) obtenable(s) la portent (${monstres.join(', ')})`);
+    for (const monstre of monstres) {
+      const posee = reductionPourSesAllies(monstre);
+      egal([posee?.skillCom2usId, posee?.regle.pct], [a.id, a.pct], `${a.qui}, monstre ${monstre} : −${a.pct} % pour ses alliés`);
+      if (!posee) continue;
+      if (a.quand === 'toujours') {
+        egal([retire(posee.regle, null), retire(posee.regle, 'dark')], [a.pct, a.pct], `${a.qui}, monstre ${monstre} : quel que soit l’attaquant`);
+      } else {
+        egal(a.face.map((e) => retire(posee.regle, e)), a.face.map(() => a.pct), `${a.qui}, monstre ${monstre} : face à un attaquant ${a.face.join(', ')}`);
+        egal(a.pasFace.map((e) => retire(posee.regle, e)), a.pasFace.map(() => 0), `${a.qui}, monstre ${monstre} : rien face à un attaquant ${a.pasFace.join(', ')}`);
+      }
+    }
+  }
+  egal(
+    [...REDUCTIONS_CLASSEES.pourAllies].sort((x, y) => x - y),
+    POUR_ALLIES_ATTENDUS.map((a) => a.id).sort((x, y) => x - y),
+    'la table ne porte aucune réduction pour alliés sans son test, et inversement',
+  );
+  egal(
+    [...REDUCTIONS_CLASSEES.porteursPourAllies].sort((x, y) => x - y),
+    POUR_ALLIES_ATTENDUS.flatMap((a) => porteurs.get(a.id) ?? []).sort((x, y) => x - y),
+    'la liste des monstres porteurs est celle du corpus : tous les obtenables qui portent un de ces passifs, et eux seuls',
+  );
+
+  titre('Réductions subies · alliés — qui ne pose rien');
+  egal(reductionPourSesAllies(null), null, 'aucun monstre : rien');
+  egal(reductionPourSesAllies(LUSHEN), null, 'Lushen : rien');
+  egal(reductionPourSesAllies(XING_ZHE), null, 'Xing Zhe : son passif ne protège que lui');
+  egal(
+    (porteurs.get(2313) ?? []).map((monstre) => reductionPourSesAllies(monstre)),
+    (porteurs.get(2313) ?? []).map(() => null),
+    'Blessing (Ermeda) — RÈGLE DONNÉE PAR L’UTILISATEUR, sans relevé : pour elle seule, elle ne pose rien sur ses alliés',
+  );
+  ok((porteurs.get(2313) ?? []).length > 0, 'précondition : un monstre obtenable porte Blessing');
+  // Les passifs pour alliés qui dépendent d'un état du combat restent hors calcul.
+  for (const [id, qui] of [[9414, 'Heavenly Protection (Nigong)'], [18614, 'Triumph Over Evil (Euldong)'], [21711, 'Aegis Shell (Gideon)']] as const) {
+    egal(
+      (porteurs.get(id) ?? []).map((monstre) => reductionPourSesAllies(monstre)),
+      (porteurs.get(id) ?? []).map(() => null),
+      `${qui} : dépend d’un état du combat, son porteur n’est pas un allié proposé`,
+    );
+  }
 }
 
 export function testReductionsCorpus() {
@@ -374,15 +600,28 @@ export function testReductionsCorpus() {
     }
   }
   const lues = new Set(REDUCTIONS_CLASSEES.lues);
+  const protections = new Set(REDUCTIONS_CLASSEES.protections);
   const horsCalcul = new Set(REDUCTIONS_CLASSEES.horsCalcul);
   egal(marquees.size, 80, 'la donnée marque 80 compétences');
   egal(
-    [...marquees].filter(([id]) => !lues.has(id) && !horsCalcul.has(id)).map(([id, nom]) => `${id} ${nom}`),
+    [...marquees].filter(([id]) => !lues.has(id) && !protections.has(id) && !horsCalcul.has(id)).map(([id, nom]) => `${id} ${nom}`),
     [],
     'aucune n’est restée sans classement',
   );
-  egal([...lues].filter((id) => horsCalcul.has(id)), [], 'aucune n’est dans les deux tables');
-  egal([...lues, ...horsCalcul].filter((id) => !presentes.has(id)), [], 'aucune entrée ne désigne une compétence absente du corpus');
+  egal(
+    [...lues].filter((id) => horsCalcul.has(id) || protections.has(id)).concat([...protections].filter((id) => horsCalcul.has(id))),
+    [],
+    'aucune n’est dans deux des trois tables du porteur (lue, protection, hors calcul)',
+  );
+  egal(
+    [...lues, ...protections, ...horsCalcul, ...REDUCTIONS_CLASSEES.pourAllies].filter((id) => !presentes.has(id)),
+    [],
+    'aucune entrée ne désigne une compétence absente du corpus',
+  );
+  // Pour son porteur, une réduction pour alliés est dite « hors calcul », ou
+  // lue avec ce reste (Dias) : elle n'est jamais passée sous silence.
+  const signalees = new Set([...horsCalcul, ...[...lues].filter((id) => reductionsDuMonstre(porteurDe(id).detail).horsCalcul.some((h) => h.skillCom2usId === id))]);
+  egal(REDUCTIONS_CLASSEES.pourAllies.filter((id) => !signalees.has(id)), [], 'toute réduction pour alliés est signalée sur la fiche de son porteur');
   const nonClasses: string[] = [];
   for (const { com2usId, detail } of fiches()) {
     for (const h of reductionsDuMonstre(detail).horsCalcul) if (h.raison === 'nonClasse') nonClasses.push(`${com2usId} ${h.nom}`);
@@ -465,13 +704,17 @@ export function testReductionsAffrontement() {
   });
   const tenacite = apportExclusive(equipe.relique as RelicDetail, equipe.stats, DEFAULT_DAMAGE_SETUP, equipe.propres, 'wind').reductionPct;
   ok(tenacite > 0, `sa relique Ténacité retire ${tenacite} % (par tranche de 300 DEF)`);
-  const oppose = defenseOpposee(equipe, etat({ passifsDeReduction: passifs }), 'wind');
+  const face = (elementAttaquant: ElementKey, pvRestantsPct = 100): SituationDuCoup => ({ elementAttaquant, pvRestantsPct });
+  const oppose = defenseOpposee(equipe, etat({ passifsDeReduction: passifs }), face('wind'));
   egal(
     oppose,
-    { artefactsPct: 12, tenacitePct: tenacite, passifPct: 35, passif: passifs[0], passifIgnore: false, reductionPct: 12 + tenacite + 35, critRecuPct: 8 },
-    'attaquant Vent : 12 % d’artéfact (la ligne Feu ne compte pas), la Ténacité, 35 % de passif, 8 points de Dgts CRIT reçus',
+    {
+      artefactsPct: 12, tenacitePct: tenacite, passifPct: 35, passif: passifs[0], parLAllie: false, reductionPct: 12 + tenacite + 35, critRecuPct: 8,
+      facteurRenvoi: 1, facteurCritique: 1, passifCritique: null,
+    },
+    'attaquant Vent : 12 % d’artéfact (la ligne Feu ne compte pas), la Ténacité, 35 % de passif, 8 points de Dgts CRIT reçus, aucun facteur',
   );
-  egal(defenseOpposee(equipe, etat({ passifsDeReduction: passifs }), 'fire').artefactsPct, 6, 'attaquant Feu : la ligne Feu compte, la ligne Vent non');
+  egal(defenseOpposee(equipe, etat({ passifsDeReduction: passifs }), face('fire')).artefactsPct, 6, 'attaquant Feu : la ligne Feu compte, la ligne Vent non');
   const attaquantFeu = combattantDeLaSaisie(BASE_LUSHEN, 'fire', { bonus: { atk: 1700, spd: 60, cr: 70, cd: 120 } });
   egal(
     calculerAffrontement(attaquantFeu, contexte, equipe, etat()).oppose.artefactsPct,
@@ -485,41 +728,194 @@ export function testReductionsAffrontement() {
   );
   ok(complet.critique.degats < sansPassif.critique.degats * (1 - (12 + tenacite + 35) / 100), 'coup critique : la ligne 214 lui retire encore des dégâts');
 
-  titre('Réductions subies · calculateur — une réduction saisie concourt avec le passif : la plus forte seule');
-  const plusFaible = defenseOpposee(nu, etat({ passifsDeReduction: passifs, reductionSaisiePct: 20 }), 'wind');
-  egal([plusFaible.passifPct, plusFaible.passif?.skillCom2usId], [35, 7913], '20 % saisis (Darion) sous 35 % de passif : le passif reste');
-  const plusForte = defenseOpposee(nu, etat({ passifsDeReduction: passifs, reductionSaisiePct: 40 }), 'wind');
-  egal([plusForte.passifPct, plusForte.passif], [40, null], '40 % saisis au-dessus : la saisie l’emporte, sans s’ajouter');
-  egal(defenseOpposee(nu, etat({ reductionSaisiePct: 20 }), 'wind').reductionPct, 20, 'sans passif : la saisie seule');
-  egal(defenseOpposee(nu, etat({ reductionSaisiePct: -5 }), 'wind').reductionPct, 0, 'une saisie négative ne compte pas');
+  titre('Réductions subies · calculateur — le passif d’un allié concourt avec celui du défenseur : le plus fort seul');
+  const darion = reductionPourSesAllies(DARION_2A)!.regle;
+  const plusFaible = defenseOpposee(nu, etat({ passifsDeReduction: passifs, reductionDeLAllie: darion }), face('wind'));
+  egal(
+    [plusFaible.passifPct, plusFaible.passif?.skillCom2usId, plusFaible.parLAllie, plusFaible.reductionPct],
+    [35, 7913, false, 35],
+    'Darion (30 %) sous Stone Monkey (35 %) : le passif du défenseur reste, sans cumul',
+  );
+  const kuhn = reductionsDuMonstre(porteurDe(2411).detail).passifs;
+  const plusForte = defenseOpposee(nu, etat({ passifsDeReduction: kuhn, reductionDeLAllie: darion }), face('wind'));
+  egal([plusForte.passifPct, plusForte.passif, plusForte.parLAllie], [30, null, true], 'Barrier inactif à pleins PV : les 30 % de Darion comptent, donnés par l’allié');
+  egal(defenseOpposee(nu, etat({ passifsDeReduction: kuhn, reductionDeLAllie: darion }), face('wind', 40)).parLAllie, false, 'à 40 % de PV : Barrier (40 %) repasse devant');
+  const ragion = reductionsDuMonstre(porteurDe(2413).detail).passifs;
+  const sousLAllie = defenseOpposee(nu, etat({ passifsDeReduction: ragion, reductionDeLAllie: darion }), face('wind'));
+  egal([sousLAllie.passifPct, sousLAllie.passif, sousLAllie.parLAllie], [30, null, true], 'Patrol (15 %) actif sous les 30 % de Darion : l’allié seul est nommé, sans cumul');
+  egal(defenseOpposee(nu, etat({ reductionDeLAllie: darion }), face('wind')).reductionPct, 30, 'sans passif propre : l’allié seul');
+  const priz = reductionPourSesAllies(PRIZ)!.regle;
+  egal(
+    (['wind', 'light'] as const).map((e) => defenseOpposee(nu, etat({ reductionDeLAllie: priz }), face(e)).passifPct),
+    [25, 0],
+    'Priz comme allié : 25 % face à un attaquant Vent, rien face à un attaquant Lumière',
+  );
+  const avecDarion = calculerAffrontement(attaquant, contexte, nu, etat({ reductionDeLAllie: darion }));
+  ok(proche(avecDarion.critique.degats, sansPassif.critique.degats * 0.7), 'les dégâts perdent 30 %');
+  egal(avecDarion.critique.coups.map((c) => c.parLAllie), [true], 'chaque coup dit que sa réduction vient de l’allié');
 
   titre('Réductions subies · calculateur — un passif à condition suit l’élément de l’attaquant et les PV du défenseur');
-  const kuhn = reductionsDuMonstre(porteurDe(2411).detail).passifs;
-  egal(defenseOpposee(nu, etat({ passifsDeReduction: kuhn, pvRestantsPct: 49 }), 'wind').passifPct, 40, 'Barrier à 49 % de PV : 40 %');
-  egal(defenseOpposee(nu, etat({ passifsDeReduction: kuhn, pvRestantsPct: 50 }), 'wind').passifPct, 0, 'Barrier à 50 % de PV : rien');
+  egal(defenseOpposee(nu, etat({ passifsDeReduction: kuhn }), face('wind', 49)).passifPct, 40, 'Barrier à 49 % de PV : 40 %');
+  egal(defenseOpposee(nu, etat({ passifsDeReduction: kuhn }), face('wind', 50)).passifPct, 0, 'Barrier à 50 % de PV : rien');
   const dias = reductionsDuMonstre(porteurDe(7415).detail).passifs;
-  egal(defenseOpposee(nu, etat({ passifsDeReduction: dias }), 'light').passifPct, 50, 'Control face à un attaquant Lumière : 50 %');
-  egal(defenseOpposee(nu, etat({ passifsDeReduction: dias }), 'wind').passifPct, 0, 'Control face à un attaquant Vent : rien');
+  egal(defenseOpposee(nu, etat({ passifsDeReduction: dias }), face('light')).passifPct, 50, 'Control face à un attaquant Lumière : 50 %');
+  egal(defenseOpposee(nu, etat({ passifsDeReduction: dias }), face('wind')).passifPct, 0, 'Control face à un attaquant Vent : rien');
   const byungchul = reductionsDuMonstre(porteurDe(18613).detail).passifs;
   egal(
-    [100, 50, 0].map((pvRestantsPct) => defenseOpposee(nu, etat({ passifsDeReduction: byungchul, pvRestantsPct }), 'wind').passifPct),
+    [100, 50, 0].map((pvRestantsPct) => defenseOpposee(nu, etat({ passifsDeReduction: byungchul }), face('wind', pvRestantsPct)).passifPct),
     [30, 15, 0],
     'RÈGLE DONNÉE PAR L’UTILISATEUR, sans relevé — Full of Spirit : 30 % à pleins PV, 15 % à la moitié, rien à 0',
   );
   const aMiPv = calculerAffrontement(attaquant, contexte, nu, etat({ passifsDeReduction: byungchul, pvRestantsPct: 50 }));
   const aMiPvSans = calculerAffrontement(attaquant, contexte, nu, etat({ pvRestantsPct: 50 }));
+  egal(aMiPv.oppose.passifPct, 15, 'l’affrontement juge le passif sur les PV restants du défenseur avant le sort');
   ok(proche(aMiPv.critique.degats, aMiPvSans.critique.degats * 0.85), 'à la moitié de ses PV, le coup perd 15 %');
 
-  titre('Réductions subies · calculateur — HYPOTHÈSE : un coup qui ignore les réductions ignore le passif, pas l’équipement');
-  const ignore = defenseOpposee(equipe, etat({ passifsDeReduction: passifs, reductionSaisiePct: 20 }), 'wind', { ignoreLesReductions: true });
+  titre('Réductions subies · calculateur — RÈGLE DONNÉE PAR L’UTILISATEUR, sans relevé : la réduction de Byungchul se recalcule après chaque coup');
+  // Amputation Magic : trois cartes égales, qui ignorent la DEF.
+  const troisCartes = contexteDegatsSansArtefacts(modificateursDuMonstre(fiche(LUSHEN)), sortDe(LUSHEN, AMPUTATION_MAGIC), reglageAttaquant, 'wind');
+  const sansByungchul = calculerAffrontement(attaquant, troisCartes, nu, etat());
+  const carte = sansByungchul.normal.coups[0].degats;
+  egal(sansByungchul.normal.coups.map((c) => proche(c.degats, carte)), [true, true, true], 'précondition : trois coups égaux sans passif');
+  ok(carte * 3 < sansByungchul.pvMax, 'précondition : le sort ne tue pas, la réduction se lit jusqu’au dernier coup');
+  const coupParCoup = calculerAffrontement(attaquant, troisCartes, nu, etat({ passifsDeReduction: byungchul })).normal;
+  let pv = sansByungchul.pvMax;
+  const attendus = [0, 1, 2].map(() => {
+    const pct = (30 * pv) / sansByungchul.pvMax;
+    pv -= carte * (1 - pct / 100);
+    return pct;
+  });
+  egal(coupParCoup.coups.map((c, i) => proche(c.passifPct, attendus[i])), [true, true, true],
+    `la part du passif suit les PV restants avant chaque coup (${attendus.map((p) => p.toFixed(2)).join(' %, ')} %)`);
+  ok(attendus[0] === 30 && attendus[1] < 30 && attendus[2] < attendus[1], 'elle baisse d’un coup à l’autre');
+  egal(coupParCoup.coups.map((c, i) => proche(c.degats, carte * (1 - attendus[i] / 100))), [true, true, true], 'chaque coup perd sa propre part');
+  ok(coupParCoup.degats > carte * 3 * 0.7, 'le sort porte plus que si les 30 % du départ valaient pour les trois coups');
+  egal(coupParCoup.coups.every((c) => c.passif?.skillCom2usId === 18613 && !c.parLAllie), true, 'chaque coup nomme Full of Spirit');
+  const xingZheTroisCartes = calculerAffrontement(attaquant, troisCartes, nu, etat({ passifsDeReduction: passifs })).normal;
+  egal(xingZheTroisCartes.coups.map((c) => c.passifPct), [35, 35, 35], 'un passif sans condition de PV (Stone Monkey) garde la même part aux trois coups');
+
+  titre('Réductions subies · calculateur — RÈGLE DONNÉE PAR L’UTILISATEUR, sans relevé : Misty, Feng Yan et Mi Ying comparent les stats AU COMBAT');
+  const miYing = reductionsDuMonstre(porteurDe(12015).detail).passifs;
+  const misty = reductionsDuMonstre(porteurDe(11514).detail).passifs;
+  const fengYan = reductionsDuMonstre(porteurDe(12013).detail).passifs;
+  // Le défenseur : 703 d'ATQ de base, 2 000 de plus. L'attaquant : 900 de base.
+  const defenseurFort = combattantDeLaSaisie(BASE_XING_ZHE, 'wind', { bonus: { hp: 9000, def: 500, atk: 2000, spd: 80 } });
+  const attaquantFaible = combattantDeLaSaisie(BASE_LUSHEN, 'wind', { bonus: { atk: 1500, spd: 60, cr: 70, cd: 120 } });
+  const sansBuff = contexteDegatsSansArtefacts(modificateursDuMonstre(fiche(LUSHEN)), sortDe(LUSHEN, FLYING_CARDS), DEFAULT_DAMAGE_SETUP, 'wind');
+  const contre = (passifsDuDefenseur: typeof passifs, ctx: typeof contexte, reglageDefenseur: DamageSetup = DEFAULT_DAMAGE_SETUP) =>
+    calculerAffrontement(attaquantFaible, ctx, defenseurFort, etat({ passifsDeReduction: passifsDuDefenseur, reglage: reglageDefenseur }));
+  const sansBuffMiYing = contre(miYing, sansBuff);
+  ok(sansBuffMiYing.attaquant.atk < sansBuffMiYing.defenseur.atk, 'précondition : sans buff, l’ATQ de l’attaquant au combat est plus basse que celle du défenseur');
+  egal(sansBuffMiYing.oppose.passifPct, 40, 'Almighty Strength : 40 % face à une ATQ plus basse');
+  const avecBuffMiYing = contre(miYing, contexte);
+  ok(avecBuffMiYing.attaquant.atk > avecBuffMiYing.defenseur.atk, 'précondition : avec son buff d’ATQ, l’attaquant passe devant');
+  egal(avecBuffMiYing.oppose.passifPct, 0, 'Almighty Strength : rien quand le buff d’ATQ de l’attaquant le fait passer devant — ce sont les stats au combat qui comptent');
+  egal(contre(misty, sansBuff).oppose.passifPct, 20, 'Long Waiting : 20 % face à un attaquant plus lent (163 de VIT contre 197)');
+  egal(contre(misty, { ...sansBuff, setup: { ...DEFAULT_DAMAGE_SETUP, spdBuff: true } }).oppose.passifPct, 0, 'Long Waiting : rien quand son buff de VIT fait passer l’attaquant devant');
+  const defDuDefenseur = contre(fengYan, sansBuff);
+  ok(defDuDefenseur.attaquant.def < defDuDefenseur.defenseur.def, 'précondition : la DEF de l’attaquant est plus basse');
+  egal(defDuDefenseur.oppose.passifPct, 20, 'Winds and Clouds : 20 % face à une DEF plus basse');
   egal(
-    [ignore.passifPct, ignore.passif, ignore.passifIgnore, ignore.artefactsPct, ignore.tenacitePct, ignore.reductionPct, ignore.critRecuPct],
-    [0, null, true, 12, tenacite, 12 + tenacite, 8],
-    'le passif et la réduction saisie tombent, les lignes d’artéfact et la Ténacité restent',
+    calculerAffrontement(defenseurFort, sansBuff, attaquantFaible, etat({ passifsDeReduction: fengYan })).oppose.passifPct,
+    0,
+    'Winds and Clouds : rien quand l’attaquant a la DEF la plus haute',
   );
-  egal(defenseOpposee(nu, etat(), 'wind', { ignoreLesReductions: true }).passifIgnore, false, 'rien à ignorer : pas signalé');
-  const coupQuiIgnore = calculerAffrontement(attaquant, contexte, nu, etat({ passifsDeReduction: passifs }), { ignoreLesReductions: true });
-  egal(coupQuiIgnore.critique.degats, sansPassif.critique.degats, 'les dégâts sont ceux d’un défenseur sans passif');
+
+  titre('Réductions subies · calculateur — plafond par coup de Groggo et de Laika');
+  const laika = reductionsDuMonstre(porteurDe(7812).detail).protections;
+  const groggo = reductionsDuMonstre(porteurDe(2414).detail).protections;
+  // Un attaquant assez fort pour que chaque carte dépasse le plafond.
+  const lourd = combattantDeLaSaisie(BASE_LUSHEN, 'wind', { bonus: { atk: 4000, spd: 60, cr: 70, cd: 200 } });
+  const sansPlafond = calculerAffrontement(lourd, troisCartes, nu, etat()).critique;
+  const plafond24 = (sansByungchul.pvMax * 24) / 100;
+  ok(sansPlafond.coups.every((c) => c.degats > plafond24), `précondition : chaque carte porte plus de 24 % des PV max (${Math.round(sansPlafond.coups[0].degats)} > ${Math.round(plafond24)})`);
+  const contreLaika = calculerAffrontement(lourd, troisCartes, nu, etat({ protections: laika })).critique;
+  egal(contreLaika.coups.map((c) => [c.degats, c.plafonne]), [[plafond24, true], [plafond24, true], [plafond24, true]], 'Noble Blood : chaque coup s’arrête à 24 % des PV max');
+  egal([contreLaika.tue, sansPlafond.tue], [false, true], 'trois coups plafonnés font 72 % des PV max : le défenseur survit au sort qui le tuait');
+  const contreGroggo = calculerAffrontement(lourd, troisCartes, nu, etat({ protections: groggo })).critique;
+  const plafond20 = (sansByungchul.pvMax * 20) / 100;
+  egal(contreGroggo.coups.map((c) => c.degats), [plafond20, plafond20, plafond20], 'Protection of Light : 20 % des PV max par coup');
+  egal(
+    calculerAffrontement(lourd, troisCartes, nu, etat({ protections: [...laika, ...groggo] })).critique.coups[0].degats,
+    plafond20,
+    'deux plafonds : le plus bas',
+  );
+  egal(calculerAffrontement(attaquant, contexte, nu, etat({ protections: laika })).normal.coups[0].plafonne, false, 'un coup sous le plafond n’est pas touché');
+  egal(
+    calculerAffrontement(lourd, troisCartes, nu, etat({ protections: laika, pvRestantsPct: 50 })).critique.coups[0].degats,
+    plafond24,
+    'à la moitié de ses PV, le plafond reste 24 % de ses PV MAX',
+  );
+
+  titre('Réductions subies · calculateur — RÈGLE DONNÉE PAR L’UTILISATEUR, sans relevé : Garo, le coup qui devait le tuer est annulé');
+  const garo = reductionsDuMonstre(porteurDe(4812).detail).protections;
+  const unCoup = contexteDegatsSansArtefacts(modificateursDuMonstre(fiche(LUSHEN)), sortDe(LUSHEN, FLYING_CARDS), reglageAttaquant, 'wind');
+  const mourant = etat({ pvRestantsPct: 3 });
+  ok(calculerAffrontement(lourd, unCoup, nu, mourant).critique.verdict === 'tue', 'précondition : à 3 % de PV, Flying Cards tue');
+  const sauve = calculerAffrontement(lourd, unCoup, nu, { ...mourant, protections: garo }).critique;
+  egal([sauve.verdict, sauve.degats, sauve.coups.map((c) => c.annule)], ['survit', 0, [true]], 'un sort d’un seul coup : le coup est annulé, Garo survit');
+  const acheve = calculerAffrontement(lourd, troisCartes, nu, { ...mourant, protections: garo }).critique;
+  egal([acheve.verdict, acheve.coups.map((c) => c.annule)], ['tue', [true, false, false]], 'un sort de trois coups : le premier est annulé, le second le tue');
+
+  titre('Réductions subies · calculateur — CITÉ de swcalc, non mesuré : Camilla et le buff Renvoi de dégâts multiplient, à part de la somme');
+  const camilla = reductionsDuMonstre(porteurDe(6011).detail).protections;
+  const contreCamilla = calculerAffrontement(attaquant, contexte, nu, etat({ protections: camilla }));
+  egal([contreCamilla.oppose.facteurCritique, contreCamilla.oppose.passifCritique?.skillCom2usId], [0.5, 6011], 'First Aid : un facteur de 0,5 sur le coup critique reçu');
+  ok(proche(contreCamilla.critique.degats, sansPassif.critique.degats * 0.5), 'le coup critique est divisé par deux');
+  egal(contreCamilla.normal.degats, sansPassif.normal.degats, 'le coup normal n’est pas touché');
+  const sansCrit = calculerAffrontement(attaquant, contexte, nu, etat({ protections: camilla }), { sansCritique: true });
+  egal(sansCrit.critique.degats, calculerAffrontement(attaquant, contexte, nu, etat(), { sansCritique: true }).critique.degats,
+    'un sort qui ne peut pas être critique : First Aid ne joue pas');
+  egal(RENVOI_REDUCTION_PCT, 30, 'le buff Renvoi de dégâts : 30 %');
+  const renvoi = calculerAffrontement(attaquant, contexte, nu, etat({ renvoiDeDegats: true }));
+  egal(renvoi.oppose.facteurRenvoi, 0.7, 'Renvoi de dégâts : un facteur de 0,7');
+  ok(proche(renvoi.normal.degats, sansPassif.normal.degats * 0.7) && proche(renvoi.critique.degats, sansPassif.critique.degats * 0.7), 'le coup normal et le coup critique perdent 30 %');
+  const renvoiEtPassif = calculerAffrontement(attaquant, contexte, nu, etat({ renvoiDeDegats: true, passifsDeReduction: passifs }));
+  ok(
+    proche(renvoiEtPassif.normal.degats, sansPassif.normal.degats * 0.65 * 0.7),
+    'avec Stone Monkey : × 0,65 × 0,70 = × 0,455 (× 0,35 s’ils s’additionnaient)',
+  );
+  const tout = calculerAffrontement(attaquant, contexte, nu, etat({ renvoiDeDegats: true, protections: camilla }));
+  ok(proche(tout.critique.degats, sansPassif.critique.degats * 0.35), 'Renvoi de dégâts et First Aid sur un coup critique : × 0,35');
+
+  titre('Réductions subies · calculateur — RÈGLE DONNÉE PAR L’UTILISATEUR, sans relevé : un sort qui « ignore » passe les boucliers et le buff de DEF, pas les réductions');
+  const protege = combattantDeLaSaisie(BASE_XING_ZHE, 'wind', {
+    bonus: { hp: 9000, def: 500 },
+    setsShield: 1,
+    lignesArtefacts: [{ code: 307, value: 12 }],
+    relique: { type: TENACITE_SELON_DEF, tranche: 300, percent: 1 },
+  });
+  const etatProtege = etat({ passifsDeReduction: passifs, bouclierEnPlus: 2000, reglage: { ...DEFAULT_DAMAGE_SETUP, defBuff: true } });
+  const sansDefBuff = { ...etatProtege, reglage: DEFAULT_DAMAGE_SETUP };
+  const normal = calculerAffrontement(attaquant, contexte, protege, etatProtege);
+  const quiIgnore = calculerAffrontement(attaquant, contexte, protege, etatProtege, { ignoreLesReductions: true });
+  ok(normal.bouclier > 2000 && normal.critique.bouclierAbsorbe > 0, 'précondition : un sort ordinaire entame le bouclier (set Shield et bouclier de sort)');
+  egal([quiIgnore.bouclier, quiIgnore.critique.bouclierAbsorbe, quiIgnore.normal.bouclierAbsorbe], [normal.bouclier, 0, 0], 'le bouclier reste posé, mais le sort le passe');
+  ok(proche(quiIgnore.critique.pvPerdus, quiIgnore.critique.degats), '… ses dégâts vont tous aux PV');
+  egal(
+    quiIgnore.critique.degats,
+    calculerAffrontement(attaquant, contexte, protege, sansDefBuff, { ignoreLesReductions: true }).critique.degats,
+    'le buff de DEF du défenseur ne compte pas : les dégâts sont ceux d’un défenseur sans ce buff',
+  );
+  ok(quiIgnore.critique.degats > normal.critique.degats, '… donc plus hauts que ceux d’un sort ordinaire');
+  egal(quiIgnore.defenseur.def, normal.defenseur.def, 'la DEF affichée du défenseur reste celle qu’il a au combat, buff compris');
+  const tenaciteProtege = apportExclusive(protege.relique as RelicDetail, protege.stats, DEFAULT_DAMAGE_SETUP, protege.propres, 'wind').reductionPct;
+  egal(
+    [quiIgnore.oppose.passifPct, quiIgnore.oppose.artefactsPct, quiIgnore.oppose.tenacitePct > 0, quiIgnore.oppose.reductionPct],
+    [35, 12, true, normal.oppose.reductionPct],
+    'le passif (35 %), la ligne d’artéfact (12 %) et la Ténacité comptent toujours',
+  );
+  ok(tenaciteProtege > 0, `précondition : sa relique retire ${tenaciteProtege} % sans buff de DEF`);
+  const sansRien = calculerAffrontement(attaquant, contexte, combattantDeLaSaisie(BASE_XING_ZHE, 'wind', { bonus: { hp: 9000, def: 500 } }), etat(), { ignoreLesReductions: true });
+  ok(
+    proche(quiIgnore.critique.degats, sansRien.critique.degats * (1 - quiIgnore.oppose.reductionPct / 100)),
+    'les dégâts sont ceux d’un défenseur nu, moins la somme de ses réductions',
+  );
+  const renvoiIgnore = calculerAffrontement(attaquant, contexte, protege, { ...etatProtege, renvoiDeDegats: true }, { ignoreLesReductions: true });
+  ok(
+    proche(renvoiIgnore.critique.degats, quiIgnore.critique.degats * 0.7),
+    'HYPOTHÈSE, sans relevé : la réduction du buff Renvoi de dégâts est gardée face à un sort qui ignore',
+  );
 }
 
 export function testReductionsIgnorees() {

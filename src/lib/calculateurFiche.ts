@@ -31,9 +31,17 @@ import { contexteDegatsSansArtefacts, modificateursDuMonstre } from './contexteD
 import { damageSetupApresChangementMonstre } from './damageSetupTransition';
 import { ARTIFACT_SUB_MAX } from './artifacts';
 import { RELIC_UNIQUE, type StatKey } from './effects';
+import { formesJouables } from './monsterForms';
 import type { DetailMonstre } from './monsterSkills';
 import { damageSetupLu } from './optimizerRecipe';
-import { CODES_LIGNES_DEFENSIVES, coupIgnoreLesReductions, reductionsDuMonstre, type ReductionsDuMonstre } from './reductionsSubies';
+import {
+  CODES_LIGNES_DEFENSIVES,
+  coupIgnoreLesReductions,
+  reductionPourSesAllies,
+  reductionsDuMonstre,
+  type ReductionPourAllies,
+  type ReductionsDuMonstre,
+} from './reductionsSubies';
 import { STATS_AVEC_BASE, monsterBaseStats } from './stats';
 import type { SummonerSkills } from './competencesInvocateur';
 import type { BaseStats, GearSet, Monster, RelicUnique } from '../types';
@@ -80,9 +88,18 @@ export interface EtatCalculateur {
   alliesShield: AllieShield[];
   /** Un bouclier venu d'ailleurs (un sort), en points. */
   bouclierEnPlus: number;
-  /** Une réduction de dégâts posée par un allié du défenseur, en %. */
-  reductionSaisiePct: number;
-  /** Le passif de réduction du défenseur est coupé (Oubli). */
+  /**
+   * L'allié du défenseur dont le passif réduit les dégâts que reçoivent ses
+   * alliés (`Monster.id` ; `reductionPourSesAllies`). `null` : aucun.
+   */
+  allieReducteur: string | null;
+  /** Le défenseur porte le buff Renvoi de dégâts. */
+  renvoiDeDegats: boolean;
+  /**
+   * Les passifs du défenseur sont verrouillés (Oubli, « Passive skills will be
+   * locked ») : ni ses réductions et protections ni ses stats acquises en
+   * combat ne comptent. Le passif de l'allié, lui, compte toujours.
+   */
   passifDesactive: boolean;
 }
 
@@ -96,7 +113,8 @@ export const ETAT_CALCULATEUR_INITIAL: EtatCalculateur = {
   pvRestantsPct: 100,
   alliesShield: [],
   bouclierEnPlus: 0,
-  reductionSaisiePct: 0,
+  allieReducteur: null,
+  renvoiDeDegats: false,
   passifDesactive: false,
 };
 
@@ -285,6 +303,23 @@ export function avecContenu(etat: EtatCalculateur, contenu: SummonerSkills): Eta
   };
 }
 
+/** L'état avec un allié de plus qui porte un set Shield ; inchangé une fois `ALLIES_SHIELD_MAX` atteint. */
+export function avecAllieShield(etat: EtatCalculateur, monstreId: string): EtatCalculateur {
+  if (etat.alliesShield.length >= ALLIES_SHIELD_MAX) return etat;
+  return { ...etat, alliesShield: [...etat.alliesShield, { monstreId, sets: 1 }] };
+}
+
+/** L'état sans l'allié de ce rang. */
+export function sansAllieShield(etat: EtatCalculateur, rang: number): EtatCalculateur {
+  return { ...etat, alliesShield: etat.alliesShield.filter((_, i) => i !== rang) };
+}
+
+/** L'état avec ce nombre de sets Shield sur l'allié de ce rang : de 1 à `SETS_MAX_PAR_MONSTRE`, seul le retrait l'ôte. */
+export function avecSetsDeLAllie(etat: EtatCalculateur, rang: number, sets: number): EtatCalculateur {
+  const borne = Math.min(SETS_MAX_PAR_MONSTRE, Math.max(1, Math.round(sets)));
+  return { ...etat, alliesShield: etat.alliesShield.map((a, i) => (i === rang ? { ...a, sets: borne } : a)) };
+}
+
 /* --------------------------------------------------------------------------
  * Relire l'état conservé
  * ----------------------------------------------------------------------- */
@@ -370,7 +405,8 @@ export function lireEtatCalculateur(brut: string | null): EtatCalculateur {
     pvRestantsPct: entre(v.pvRestantsPct, 0, 100, 100),
     alliesShield: alliesLus(v.alliesShield),
     bouclierEnPlus: entre(v.bouclierEnPlus, 0, Number.MAX_SAFE_INTEGER, 0),
-    reductionSaisiePct: entre(v.reductionSaisiePct, 0, 100, 0),
+    allieReducteur: typeof v.allieReducteur === 'string' && v.allieReducteur !== '' ? v.allieReducteur : null,
+    renvoiDeDegats: v.renvoiDeDegats === true,
     passifDesactive: v.passifDesactive === true,
   };
 }
@@ -398,24 +434,27 @@ export type CalculDeLEtat =
       sort: SkillDamageProfile;
       /** Ce sort peut-il être critique ? Sinon les deux coups sont le même. */
       critPossible: boolean;
-      /** Le coup ignore les effets qui réduisent les dégâts reçus. */
+      /** Le sort ignore les effets bénéfiques qui réduisent les dégâts reçus : les boucliers et le buff de DEF. */
       ignoreLesReductions: boolean;
-      /** Ce que porte la fiche du défenseur : passifs lus, et réductions hors calcul. */
+      /** Ce que porte la fiche du défenseur : passifs lus, protections, et réductions hors calcul. */
       reductions: ReductionsDuMonstre;
+      /** La réduction que l'allié choisi pose sur le défenseur ; `null` : aucun allié, ou il n'en pose pas. */
+      reductionDeLAllie: ReductionPourAllies | null;
     };
 
 /**
  * Le calcul de l'écran. Tout ce que le coup lit vient des mêmes producteurs
  * que l'Optimizer : le sort retenu, les passifs de l'attaquant
  * (`modificateursDuMonstre`), son contexte de dégâts, puis l'affrontement.
- * `pvBaseDe` rend les PV de base d'un allié porteur de sets Shield (`null` :
- * espèce inconnue, l'allié ne compte pas).
+ * `monstreDe` rend un monstre du bestiaire par son `Monster.id` (`null` :
+ * espèce inconnue) : un allié porteur de sets Shield y prend ses PV de base,
+ * l'allié qui réduit les dégâts son passif ; un allié inconnu ne compte pas.
  */
 export function calculDeLEtat(
   etat: EtatCalculateur,
   attaquant: MonstreDuCalcul | null,
   defenseur: MonstreDuCalcul | null,
-  pvBaseDe: (monstreId: string) => number | null
+  monstreDe: (monstreId: string) => Monster | null
 ): CalculDeLEtat {
   if (!attaquant) return { pret: false, manque: 'attaquant' };
   if (!defenseur) return { pret: false, manque: 'defenseur' };
@@ -425,30 +464,50 @@ export function calculDeLEtat(
   const contexte = contexteDegatsSansArtefacts(modificateurs, sort, etat.reglageAttaquant, attaquant.monstre.element);
   const reductions = reductionsDuMonstre(defenseur.detail);
   const ignoreLesReductions = coupIgnoreLesReductions(attaquant.detail, sort.skillCom2usId);
+  const critPossible = champsDuCombat(sort).crit && !modificateurs.critInterdit;
+  const reductionDeLAllie = reductionDeLAllieChoisi(etat, monstreDe);
   const affrontement = calculerAffrontement(
     combattantDeLaFiche(etat.attaquant, attaquant.monstre),
     contexte,
     combattantDeLaFiche(etat.defenseur, defenseur.monstre),
     {
       reglage: etat.reglageDefenseur,
-      combatStats: modificateursDuMonstre(defenseur.detail).combatStats,
+      combatStats: etat.passifDesactive ? [] : modificateursDuMonstre(defenseur.detail).combatStats,
       pvRestantsPct: etat.pvRestantsPct,
       alliesShield: etat.alliesShield.flatMap((a) => {
-        const pvBase = pvBaseDe(a.monstreId);
-        return pvBase === null ? [] : [{ pvBase, sets: a.sets }];
+        const porteur = monstreDe(a.monstreId);
+        return porteur ? [{ pvBase: monsterBaseStats(porteur).hp, sets: a.sets }] : [];
       }),
       bouclierEnPlus: etat.bouclierEnPlus,
       passifsDeReduction: etat.passifDesactive ? [] : reductions.passifs,
-      reductionSaisiePct: etat.reductionSaisiePct,
+      protections: etat.passifDesactive ? [] : reductions.protections,
+      reductionDeLAllie: reductionDeLAllie?.regle,
+      renvoiDeDegats: etat.renvoiDeDegats,
     },
-    { ignoreLesReductions }
+    { ignoreLesReductions, sansCritique: !critPossible }
   );
-  return {
-    pret: true,
-    affrontement,
-    sort,
-    critPossible: champsDuCombat(sort).crit && !modificateurs.critInterdit,
-    ignoreLesReductions,
-    reductions,
-  };
+  return { pret: true, affrontement, sort, critPossible, ignoreLesReductions, reductions, reductionDeLAllie };
+}
+
+/** La réduction que l'allié choisi pose sur le défenseur ; `null` sans allié, ou s'il n'en pose pas. */
+export function reductionDeLAllieChoisi(
+  etat: EtatCalculateur,
+  monstreDe: (monstreId: string) => Monster | null
+): ReductionPourAllies | null {
+  const allie = etat.allieReducteur === null ? null : monstreDe(etat.allieReducteur);
+  return reductionPourSesAllies(allie?.com2usId ?? null);
+}
+
+/**
+ * Les monstres que l'écran propose comme « allié qui réduit les dégâts » :
+ * parmi les formes jouables (celles de toute recherche de monstre), ceux dont
+ * le passif protège leurs alliés.
+ */
+export function alliesReducteurs(monstres: Monster[]): Monster[] {
+  return formesJouables(monstres).filter((m) => reductionPourSesAllies(m.com2usId) !== null);
+}
+
+/** L'état avec cet allié qui réduit les dégâts ; `null` : aucun. */
+export function avecAllieReducteur(etat: EtatCalculateur, monstreId: string | null): EtatCalculateur {
+  return { ...etat, allieReducteur: monstreId };
 }

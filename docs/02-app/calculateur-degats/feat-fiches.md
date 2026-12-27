@@ -58,8 +58,25 @@ et la propriété de relique lues pour le rôle où il est posé.
 - `reglageDefenseur` : ce que l'équipe du défenseur lui apporte (lead, buffs,
   sets d'aura de ses alliés) et l'état de ses propres passifs ;
 - l'état du défenseur : PV restants, alliés porteurs de sets Shield
-  (`ALLIES_SHIELD_MAX`), bouclier en points, réduction posée par un allié,
-  passif coupé.
+  (`ALLIES_SHIELD_MAX`), bouclier en points, allié qui réduit les dégâts
+  (`allieReducteur`), buff Renvoi de dégâts (`renvoiDeDegats`), passifs
+  verrouillés (`passifDesactive`).
+
+Les passifs verrouillés sont ceux de l'effet Oubli, dont le texte du jeu dit
+« Passive skills will be locked » : ni les passifs de réduction et de
+protection du défenseur ni ses stats acquises en combat ne comptent. Le passif
+de l'allié compte toujours.
+
+L'allié qui réduit les dégâts est un monstre du bestiaire, gardé par son
+`Monster.id`. `alliesReducteurs` rend ceux que l'écran propose : parmi les
+formes jouables (`formesJouables`, celles de toute recherche de monstre), les
+monstres dont le passif protège leurs alliés (`reductionPourSesAllies`). Un
+monstre au second éveil y remplace sa forme éveillée, comme partout dans
+l'app. `avecAllieReducteur` pose ou retire l'allié.
+
+`avecAllieShield`, `sansAllieShield` et `avecSetsDeLAllie` tiennent la liste des
+alliés porteurs de sets Shield : un allié entre avec un set, en garde de 1 à 3,
+et la liste s'arrête à `ALLIES_SHIELD_MAX`.
 
 `avecFiche` change une fiche. Quand l'espèce change, le réglage de ce monstre
 perd ce qui désignait l'ancien (son sort, ses passifs, ses cumuls) et garde le
@@ -79,14 +96,19 @@ espèce sont écartés.
 ## De l'état au calcul
 
 `calculDeLEtat` reçoit l'état, les deux monstres avec leur fiche de
-compétences, et les PV de base d'un allié porteur de Shield. Il rend ce qui
-manque (un monstre, ou un sort que le calcul sait lire), ou :
+compétences, et une fonction qui rend un monstre du bestiaire par son
+`Monster.id` : un allié porteur de sets Shield y prend ses PV de base, l'allié
+qui réduit les dégâts son passif ; un allié inconnu ne compte pas. Il rend ce
+qui manque (un monstre, ou un sort que le calcul sait lire), ou :
 
 - l'affrontement (`calculerAffrontement`) en coup normal et en coup critique ;
 - le sort retenu (`resolveDamageSkill`) ;
 - `critPossible` : le sort peut-il être critique ;
-- `ignoreLesReductions` : le coup ignore-t-il les réductions de dégâts ;
-- les réductions que porte la fiche du défenseur, lues ou hors calcul.
+- `ignoreLesReductions` : le sort ignore-t-il les effets bénéfiques qui
+  réduisent les dégâts (les boucliers et le buff de DEF) ;
+- les réductions que porte la fiche du défenseur : passifs lus, protections,
+  réductions hors calcul ;
+- `reductionDeLAllie` : la réduction que l'allié choisi pose sur le défenseur.
 
 Tout ce que le coup lit vient des producteurs de l'Optimizer : passifs de
 l'attaquant (`modificateursDuMonstre`), contexte de dégâts

@@ -38,6 +38,7 @@ import {
   type BonusSacrificeProfile,
   type CombatStatProfile,
   type ConditionMonstreProfile,
+  type CoupReleve,
   type DamageSetup,
   type MonsterWideDamageModifiers,
   type PassifOffensifProfile,
@@ -190,6 +191,42 @@ export function degatsDuContexte(
     contexte.bonusSiAtqSeuil,
     dmgPctRelique
   );
+}
+
+/**
+ * Les dégâts de chaque coup de ce jeu de stats dans ce contexte, dans l'ordre
+ * où `computeTotalDamage` les porte (les coups du sort, puis ceux des passifs
+ * qui comptent). Leur somme est `degatsDuContexte` : c'est le même calcul,
+ * relevé coup par coup, pour qui doit suivre la cible d'un coup à l'autre.
+ */
+export function coupsDuContexte(
+  contexte: RealDamageContext,
+  stats: StatRow[],
+  propres: AurasPropres,
+  dmgPctRelique = 0
+): number[] {
+  const releve: CoupReleve[] = [];
+  computeTotalDamage(
+    contexte.profile,
+    contexte.passifs,
+    stats,
+    contexte.setup,
+    propres,
+    contexte.element,
+    contexte.artefacts,
+    contexte.critSiPlusRapide,
+    contexte.bonusDegatsSelonVit,
+    contexte.bonusDegatsStack,
+    contexte.monsterWide,
+    contexte.bonusDegatsConditionnel,
+    contexte.bonusDegatsSelonCr,
+    contexte.bonusDegatsSelonDef,
+    contexte.bonusSiAtqSeuil,
+    dmgPctRelique,
+    undefined,
+    releve
+  );
+  return releve.map((coup) => coup.sort + coup.brut);
 }
 
 /** Le contexte complet, artéfacts compris. */

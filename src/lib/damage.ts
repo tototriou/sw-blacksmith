@@ -6249,6 +6249,13 @@ export interface DamageSetup {
   // d'artéfact 214), retranchés dans le terme Crit (`− CDtaken`, swcalc) :
   // sans effet sur un coup non critique.
   enemyCritDmgRecuPct?: number;
+  // `enemyReductionFacteur` — le produit des réductions MULTIPLICATIVES de la
+  // cible, entre 0 et 1 : chacune est un facteur à part du terme Réductions
+  // (`Réductions = Σ Additif × Multiplicatif₁ × Multiplicatif₂ …`, swcalc :
+  // « Apply each DamageDecrease effect one by one »). Le buff Renvoi de dégâts
+  // (× 0,7) et le passif de Camilla sur un coup critique (× 0,5) en sont.
+  // Absent = 1.
+  enemyReductionFacteur?: number;
   // Leader skill d'ÉQUIPE (pas le sien, qui n'agit jamais sur lui-même) —
   // choisi dans « Effets actifs », voir `LeaderSkillStat`/
   // `LEADER_SKILL_PRESETS` plus haut. Absent = aucun. ⚠️ Généralise
@@ -7792,7 +7799,13 @@ export function termesDuReglage(
   // chaque somme entière (avec et sans Mirinae), pas sur une part.
   const reductionCible = Math.max(0, setup.enemyReductionPct ?? 0) / 100;
   const sommeUniverselle = 1 + (setup.brand ? BRAND_BONUS_PCT / 100 : 0) - reductionCible;
-  const reductionsUniverselles = Math.max(0, sommeUniverselle);
+  // Les réductions multiplicatives de la cible (`enemyReductionFacteur`)
+  // multiplient le terme entier, donc ses deux formes : la somme additive
+  // d'abord, plancher compris, puis chaque facteur (swcalc, cité). Comme la
+  // réduction additive, elles touchent aussi les bombes et le bucket
+  // Additionnel, sans relevé en jeu qui le confirme pour ces deux parts.
+  const facteurCible = Math.min(1, Math.max(0, setup.enemyReductionFacteur ?? 1));
+  const reductionsUniverselles = Math.max(0, sommeUniverselle) * facteurCible;
   const horsPorteeMirinae = profile.bombe || profile.fixed;
   const pctEffetsCible = profile.bonusParEffetCible
     ? bonusPctParEffet(profile.bonusParEffetCible, compteEffetsDirect)
@@ -7837,7 +7850,7 @@ export function termesDuReglage(
         ? 0
         : (setup.mirinaeActif ? MIRINAE_BONUS_PCT / 100 : 0) +
           (setup.transmissionActif ? TRANSMISSION_BONUS_PCT / 100 : 0))
-  );
+  ) * facteurCible;
   r.facteurEffetCible = 1 + (pctEffetsCible + pctEffetsPropres) / 100;
   r.facteurEffetCibleMonstre = monsterWide.bonusParEffetCible
     ? 1 + bonusPctParEffet(monsterWide.bonusParEffetCible, compteEffetsMonstre) / 100
@@ -8366,7 +8379,10 @@ export function computeSkillDamageDetail(
   // calculées une fois par tableau de stats, et sa préparation du réglage ;
   // ou la seule préparation (`PreparationReglage`, notes des candidats).
   // Absent = tout recalculé.
-  memo?: MemoCombat | PreparationReglage
+  memo?: MemoCombat | PreparationReglage,
+  // Le relevé des coups (`CoupReleve`) : chaque coup porté y est versé, dans
+  // l'ordre. Absent = rien n'est relevé, le calcul est celui d'avant.
+  releve?: CoupReleve[]
 ): {
   total: number;
   // Part du total qui vient du bucket ADDITIONNEL (dégâts bruts par coup :
@@ -8442,7 +8458,7 @@ export function computeSkillDamageDetail(
           : { ...artefacts, cdPointsPremiereAttaque: 0 };
       // Sous scénario de poses : l'état avant ce coup (`decoupeDuSort`).
       const setupPart = setupGroupe ?? setup;
-      const detail = computeSkillDamageDetail(profil, stats, setupPart, propres, element, pvSequence, artefactsGroupe, monsterWide, reliqueDmgPct, memo);
+      const detail = computeSkillDamageDetail(profil, stats, setupPart, propres, element, pvSequence, artefactsGroupe, monsterWide, reliqueDmgPct, memo, releve);
       totalSequence += detail.total;
       additionnelSequence += detail.additionnel;
       fixeProtegeSequence += detail.fixeProtege;
@@ -8469,7 +8485,7 @@ export function computeSkillDamageDetail(
         troncon.premier === 1 || artefacts.cdPointsPremiereAttaque === 0
           ? artefacts
           : { ...artefacts, cdPointsPremiereAttaque: 0 };
-      const detail = computeSkillDamageDetail(troncon.profil, stats, troncon.setup, propres, element, pvScenario, artefactsTroncon, monsterWide, reliqueDmgPct, memo);
+      const detail = computeSkillDamageDetail(troncon.profil, stats, troncon.setup, propres, element, pvScenario, artefactsTroncon, monsterWide, reliqueDmgPct, memo, releve);
       totalScenario += detail.total;
       additionnelScenario += detail.additionnel;
       fixeProtegeScenario += detail.fixeProtege;
@@ -8966,6 +8982,7 @@ export function computeSkillDamageDetail(
     // ⚠️ Le terme brut est DANS le `×coups`, plus ajouté à côté : les deux
     // parts frappent le même nombre de fois, seule leur mitigation diffère.
     const totalDegats = (Math.max(0, mult) * horsCoup + degatsBrutParCoup) * coups;
+    if (releve) releverCoupsEgaux(releve, coups, Math.max(0, mult) * horsCoup, degatsBrutParCoup, !!profile.fixed);
     const pvApres = creuse(totalDegats, (pctDepart / 100) * pvMax);
     return {
       total: totalDegats,
@@ -9008,6 +9025,7 @@ export function computeSkillDamageDetail(
     // formule du sort. Le coup n'est sauté que s'il ne porte réellement rien.
     const degatsCoup = Math.max(0, mult) * horsCoupIci + degatsBrutParCoup;
     if (degatsCoup <= 0) continue;
+    if (releve) releve.push({ sort: Math.max(0, mult) * horsCoupIci, brut: degatsBrutParCoup, fixe: !!profile.fixed });
     totalDegats += degatsCoup;
     totalAdditionnel += degatsBrutParCoup;
     if (profile.fixed) totalFixeProtege += Math.max(0, mult) * horsCoupIci;
@@ -9026,6 +9044,28 @@ export function computeSkillDamageDetail(
     fixeProtege: totalFixeProtege,
     pvRestantsPct: pvMax > 0 ? (pvCourant / pvMax) * 100 : pctDepart,
   };
+}
+
+/**
+ * Un coup du relevé que `computeTotalDamage` remplit à la demande : `sort`, la
+ * part de la formule (critique, mitigée) ; `brut`, celle du bucket
+ * Additionnel ; `fixe`, la part de sort échappe aux bonus monstre-wide
+ * appliqués après le sort (formule fixe). Les dégâts du coup sont
+ * `sort + brut`, et leur somme sur le relevé est le total rendu.
+ */
+export interface CoupReleve {
+  sort: number;
+  brut: number;
+  fixe: boolean;
+}
+
+// `coups` coups égaux versés au relevé. Un nombre de coups non entier laisse
+// un dernier coup partiel : la somme du relevé reste le total.
+function releverCoupsEgaux(releve: CoupReleve[], coups: number, sort: number, brut: number, fixe: boolean): void {
+  const entiers = Math.floor(coups);
+  for (let i = 0; i < entiers; i++) releve.push({ sort, brut, fixe });
+  const reste = coups - entiers;
+  if (reste > 0) releve.push({ sort: sort * reste, brut: brut * reste, fixe });
 }
 
 /** Dégâts seuls — voir `computeSkillDamageDetail` pour les PV restants. */
@@ -9242,7 +9282,18 @@ export function computeTotalDamage(
   // des notes de candidats qui ne partagent aucun tableau de stats (le
   // classement, `optionsDeClassement`). Absent = tout recalculé ; même
   // résultat, au bit près.
-  memo?: MemoCombat | PreparationReglage
+  memo?: MemoCombat | PreparationReglage,
+  // Le relevé des coups, pour qui doit suivre la cible coup après coup (le
+  // Calculateur de dégâts, par `coupsDuContexte`) : les coups du sort, puis
+  // ceux de chaque passif qui compte, chacun déjà porté à sa valeur finale. La
+  // somme de leurs dégâts est le total rendu. Absent = rien n'est relevé.
+  //
+  // ⚠️ Deux écarts à l'ordre du jeu, sans effet sur le total : les coups d'un
+  // passif qui ACCOMPAGNE chaque coup du sort (Feng Yan) sont rangés après
+  // ceux du sort ; et le bonus selon l'écart de VIT, quand un ralentissement
+  // posé entre les coups le fait varier d'une part à l'autre, est réparti sur
+  // tous les coups au même taux.
+  releve?: CoupReleve[]
 ): number {
   memo?.connaitre(setup, profile);
   const reglage = memo instanceof PreparationReglage ? memo : memo?.reglage;
@@ -9275,7 +9326,7 @@ export function computeTotalDamage(
   // ceux-ci frappent après lui, sur une cible déjà entamée. C'est ce qui
   // permet à un bonus « si les PV sont tombés sous X % » (Final Strike) de
   // se déduire tout seul, sans rien demander à l'utilisateur.
-  const sort = computeSkillDamageDetail(profile, stats, setupSort, propres, element, undefined, artefactsSort, monsterWide, reliqueDmgPct, memo);
+  const sort = computeSkillDamageDetail(profile, stats, setupSort, propres, element, undefined, artefactsSort, monsterWide, reliqueDmgPct, memo, releve);
   let total = sort.total;
   // ⚠️ **Part ADDITIONNELLE mise de côté** — elle traverse la chaîne de
   // multiplicateurs ci-dessous sans en subir un seul, et n'est rendue qu'à la
@@ -9327,6 +9378,8 @@ export function computeTotalDamage(
     // Les réglages avec son mode critique : construits une fois par la
     // préparation retenue, sinon à chaque appel, comme avant.
     const setupsCritiques = pp.setups?.[forceCrit ? 1 : 0] ?? null;
+    // Où commencent, dans le relevé, les coups de ce passif.
+    const debutReleve = releve ? releve.length : 0;
     let detail: ReturnType<typeof computeSkillDamageDetail>;
     if (pp.avant) {
       // Feng Yan : chaque instance de Winds and Clouds accompagne le coup
@@ -9346,7 +9399,8 @@ export function computeTotalDamage(
           artefactsDuPassif,
           monsterWide,
           reliqueDmgPct,
-          memo
+          memo,
+          releve
         );
         totalPassif += detailCoup.total;
         additionnelPassif += detailCoup.additionnel;
@@ -9360,7 +9414,7 @@ export function computeTotalDamage(
       };
     } else {
       const setupPassif = setupsCritiques ? setupsCritiques[0]! : avecModeCritique(pp.base!, p, forceCrit);
-      detail = computeSkillDamageDetail(pp.profil, stats, setupPassif, propres, element, pvCiblePct, artefactsDuPassif, monsterWide, reliqueDmgPct, memo);
+      detail = computeSkillDamageDetail(pp.profil, stats, setupPassif, propres, element, pvCiblePct, artefactsDuPassif, monsterWide, reliqueDmgPct, memo, releve);
     }
     pvCiblePct = detail.pvRestantsPct;
     let contribution = detail.total;
@@ -9382,12 +9436,24 @@ export function computeTotalDamage(
       }
     }
     if (p.profile.fixed) totalFixeProtege += contribution;
+    if (releve) {
+      // Les majorations propres à ce passif portent ses coups à leur part de
+      // sort finale ; sa formule fixe les protège de la chaîne qui suit.
+      const partDeSort = detail.total - additionnelPassif;
+      const majoration = partDeSort > 0 ? contribution / partDeSort : 1;
+      for (let i = debutReleve; i < releve.length; i++) {
+        const coup = releve[i]!;
+        coup.sort *= majoration;
+        coup.fixe = !!p.profile.fixed;
+      }
+    }
     total += contribution + additionnelPassif;
     totalAdditionnel += additionnelPassif;
   }
   // ⚠️ À partir d'ici, la chaîne de modificateurs ne doit voir QUE la part de
   // sort. On la met de côté et on la rend à la toute fin.
   total -= totalAdditionnel + totalFixeProtege;
+  const majorableAvantLaChaine = total;
   // ⚠️ Multiplicatif sur le TOTAL (sort actif + tous les passifs), APRÈS
   // coup — « the damage dealt increases », un modificateur sur l'ensemble de
   // ce que le monstre inflige, pas une contribution à part (contrairement à
@@ -9448,6 +9514,12 @@ export function computeTotalDamage(
   // faux, ou si `velaskaPvPerduPct` est absent/nul.
   if (setup.velaskaActif) {
     total *= prepare.facteurVelaska;
+  }
+  if (releve && majorableAvantLaChaine > 0) {
+    // La chaîne a porté la part majorable de `majorableAvantLaChaine` à
+    // `total` : chaque coup non fixe la suit au même taux.
+    const chaine = total / majorableAvantLaChaine;
+    for (const coup of releve) if (!coup.fixe) coup.sort *= chaine;
   }
   // La part brute rejoint le total, sans avoir subi un seul de ces facteurs.
   return total + totalAdditionnel + totalFixeProtege;

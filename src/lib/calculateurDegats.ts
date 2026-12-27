@@ -8,8 +8,10 @@
 // build importé ou d'une saisie, calcule le défenseur comme un monstre à part
 // entière (et non comme trois totaux tapés), écrit dans le réglage de
 // l'attaquant ce que ce défenseur oppose aux dégâts (lignes d'artéfact,
-// Ténacité, passif de réduction : reductionsSubies.ts), puis compare les
-// dégâts à ses PV et à ses boucliers.
+// Ténacité, passif de réduction, réductions multiplicatives :
+// reductionsSubies.ts), puis fait encaisser au défenseur chaque coup du sort,
+// l'un après l'autre (`encaisser`) : ses boucliers, ses PV, et ce que ses
+// passifs font d'un coup.
 import {
   ARTIFACT_DAMAGE_NEUTRE,
   artifactDamageProfile,
@@ -20,9 +22,17 @@ import {
   type DamageSetup,
   type StatsDeCombat,
 } from './damage';
-import { degatsDuContexte } from './contexteDegats';
+import { coupsDuContexte, degatsDuContexte } from './contexteDegats';
 import { activeSets, type StatKey } from './effects';
-import { lignesDefensives, passifDeReductionRetenu, type PassifDeReduction } from './reductionsSubies';
+import {
+  lignesDefensives,
+  passifDeReductionRetenu,
+  reductionDeLaRegle,
+  type PassifDeProtection,
+  type PassifDeReduction,
+  type RegleDeReduction,
+  type SituationDuCoup,
+} from './reductionsSubies';
 import { apportExclusive, statsAvecApport } from './relicExclusive';
 import type { RealDamageContext } from './runeBuildOptim';
 import { computeStats, type StatRow } from './stats';
@@ -171,96 +181,137 @@ export interface EtatDuDefenseur {
   /** Ses passifs de réduction de dégâts (`reductionsDuMonstre(...).passifs`). */
   passifsDeReduction?: readonly PassifDeReduction[];
   /**
-   * Une réduction de dégâts saisie, en % : celle que pose un allié (Darion,
-   * Dias, Kiel…) ou un passif que le calcul ne lit pas. Elle concourt avec le
-   * passif du défenseur : seule la plus forte compte.
+   * Ses passifs de protection (`reductionsDuMonstre(...).protections`) : un
+   * plafond par coup, un coup mortel annulé, un coup critique réduit.
    */
-  reductionSaisiePct?: number;
+  protections?: readonly PassifDeProtection[];
+  /**
+   * La réduction qu'un allié pose sur lui par son passif
+   * (`reductionPourSesAllies` : Darion, Dias, Kiel…). Elle concourt avec son
+   * propre passif : seule la plus forte compte.
+   */
+  reductionDeLAllie?: RegleDeReduction;
+  /** Il porte le buff Renvoi de dégâts (`RENVOI_REDUCTION_PCT`). */
+  renvoiDeDegats?: boolean;
 }
 
 /** Ce que le calcul sait du coup, au-delà du contexte de dégâts de l'attaquant. */
 export interface CoupDeLAttaquant {
-  /** Le coup ignore les effets qui réduisent les dégâts reçus (`coupIgnoreLesReductions`). */
+  /**
+   * Le sort « ignore les effets bénéfiques qui réduisent les dégâts reçus »
+   * (`coupIgnoreLesReductions`) : voir `calculerAffrontement` pour ce qu'il
+   * ignore.
+   */
   ignoreLesReductions?: boolean;
+  /** Le sort ne peut pas être critique : ce qui ne joue que sur un coup critique ne compte pas. */
+  sansCritique?: boolean;
+}
+
+/**
+ * Ce que le buff Renvoi de dégâts retire aux dégâts que reçoit son porteur, en
+ * % : une réduction MULTIPLICATIVE, à part de la somme. Cité de swcalc, non
+ * mesuré : « Reflect Damage buff: acts as a separate DamageDecrease effect and
+ * reduces incoming damage by 30% ».
+ */
+export const RENVOI_REDUCTION_PCT = 30;
+
+/** La part du passif sur un coup : ce qu'elle retire, et qui la donne. */
+export interface PartDuPassif {
+  /** Le passif retenu, ou la réduction de l'allié si elle est plus forte, en %. */
+  passifPct: number;
+  /** Le passif du défenseur qui donne `passifPct` ; `null` quand c'est l'allié, ou rien. */
+  passif: PassifDeReduction | null;
+  /** `passifPct` vient de l'allié. */
+  parLAllie: boolean;
 }
 
 /** Ce que le défenseur oppose aux dégâts au-delà de ses PV et de sa DEF, part par part. */
-export interface DefenseOpposee {
+export interface DefenseOpposee extends PartDuPassif {
   /** Lignes d'artéfact de dégâts reçus de l'élément de l'attaquant (305-309). */
   artefactsPct: number;
   /** Propriété Ténacité de la relique. */
   tenacitePct: number;
-  /** Le passif retenu, ou la réduction saisie si elle est plus forte ; 0 quand le coup les ignore. */
-  passifPct: number;
-  /** Le passif qui donne `passifPct` ; `null` quand c'est la saisie, ou rien. */
-  passif: PassifDeReduction | null;
-  /** Le coup a ignoré un passif ou une réduction saisie qui auraient compté. */
-  passifIgnore: boolean;
   /** La somme des trois : `DamageSetup.enemyReductionPct`. */
   reductionPct: number;
   /** Ligne d'artéfact « Dgts CRIT reçus » (214) : `DamageSetup.enemyCritDmgRecuPct`. */
   critRecuPct: number;
+  /** Le facteur du buff Renvoi de dégâts, sur tout coup ; 1 sans lui. */
+  facteurRenvoi: number;
+  /** Le facteur d'un passif sur un coup CRITIQUE reçu (Camilla) ; 1 sans lui. */
+  facteurCritique: number;
+  /** Le passif qui donne `facteurCritique`. */
+  passifCritique: PassifDeProtection | null;
+}
+
+// La part du passif : celui du défenseur qui retire le plus, ou la réduction
+// de l'allié si elle est plus forte.
+function partDuPassif(etat: EtatDuDefenseur, situation: SituationDuCoup): PartDuPassif {
+  const retenu = passifDeReductionRetenu(etat.passifsDeReduction ?? [], situation);
+  const propre = retenu?.pct ?? 0;
+  const allie = etat.reductionDeLAllie ? reductionDeLaRegle(etat.reductionDeLAllie, situation) : 0;
+  const parLAllie = allie > propre;
+  return { passifPct: Math.max(propre, allie), passif: parLAllie ? null : (retenu?.passif ?? null), parLAllie };
 }
 
 /**
- * Ce que le défenseur oppose à CE coup. Les trois parts s'additionnent dans le
- * terme Réductions (`Artefact + Passif`, swcalc ; Ténacité y est relevée avec
- * les lignes d'artéfact). Des passifs, seul le plus fort compte, et la
- * réduction saisie en est un : swcalc range parmi eux ceux que posent les
- * alliés (Darion, Dias).
+ * Ce que le défenseur oppose à un coup, dans cette situation (l'élément de
+ * l'attaquant, ses PV avant le coup, les stats au combat des deux monstres).
  *
- * Un passif qui suit les PV du défenseur (seuil, proportion) est jugé sur ses
- * PV AVANT le sort, pour tous les coups du sort.
+ * Les trois premières parts s'additionnent dans le terme Réductions
+ * (`Artefact + Passif`, swcalc ; Ténacité y est relevée avec les lignes
+ * d'artéfact). Des passifs, seul le plus fort compte, et la réduction qu'un
+ * allié pose en est un : le texte du jeu dit de chacune qu'elle ne se cumule
+ * pas avec les autres, et swcalc range Darion et Dias parmi eux.
  *
- * ⚠️ **Hypothèse** : un coup qui « ignore les effets bénéfiques qui réduisent
- * les dégâts reçus » ignore le passif de réduction (et la réduction saisie,
- * qui en est un), et laisse les lignes d'artéfact et la relique. Le texte du
- * jeu ne dit pas ce que ces « effets » recouvrent, et rien n'est relevé. S'il
- * ignorait aussi l'équipement, `reductionPct` vaudrait 0 sur un tel coup.
+ * Les deux facteurs sont des réductions MULTIPLICATIVES, à part de cette
+ * somme (swcalc, cité : buff Renvoi de dégâts, Camilla).
  */
-export function defenseOpposee(
-  defenseur: Combattant,
-  etat: EtatDuDefenseur,
-  elementAttaquant: ElementKey | null,
-  coup: CoupDeLAttaquant = {}
-): DefenseOpposee {
-  const lignes = lignesDefensives(defenseur.artefacts, elementAttaquant);
+export function defenseOpposee(defenseur: Combattant, etat: EtatDuDefenseur, situation: SituationDuCoup): DefenseOpposee {
+  const lignes = lignesDefensives(defenseur.artefacts, situation.elementAttaquant);
   const tenacitePct = apportExclusive(defenseur.relique, defenseur.stats, etat.reglage, defenseur.propres, defenseur.element)
     .reductionPct;
-  const retenu = passifDeReductionRetenu(etat.passifsDeReduction ?? [], {
-    elementAttaquant,
-    pvRestantsPct: Math.min(100, Math.max(0, etat.pvRestantsPct)),
-  });
-  const saisie = etat.reductionSaisiePct ?? 0;
-  const passifSeul = retenu?.pct ?? 0;
-  const passifIgnore = coup.ignoreLesReductions === true && Math.max(passifSeul, saisie) > 0;
-  const passifPct = coup.ignoreLesReductions ? 0 : Math.max(passifSeul, saisie);
+  const passif = partDuPassif(etat, situation);
+  let passifCritique: PassifDeProtection | null = null;
+  let facteurCritique = 1;
+  for (const p of etat.protections ?? []) {
+    if (p.protection.genre === 'critiqueReduit' && p.protection.facteur < facteurCritique) {
+      facteurCritique = p.protection.facteur;
+      passifCritique = p;
+    }
+  }
   return {
     artefactsPct: lignes.reductionPct,
     tenacitePct,
-    passifPct,
-    passif: !coup.ignoreLesReductions && retenu !== null && passifSeul >= saisie ? retenu.passif : null,
-    passifIgnore,
-    reductionPct: lignes.reductionPct + tenacitePct + passifPct,
+    ...passif,
+    reductionPct: lignes.reductionPct + tenacitePct + passif.passifPct,
     critRecuPct: lignes.critRecuPct,
+    facteurRenvoi: etat.renvoiDeDegats ? 1 - RENVOI_REDUCTION_PCT / 100 : 1,
+    facteurCritique,
+    passifCritique,
   };
 }
 
 /**
- * Le réglage de l'attaquant face à CE défenseur : ses totaux d'adversaire sont
- * ceux du défenseur au combat, et ce que le défenseur oppose aux dégâts y est
- * écrit. La saisie en parties de l'adversaire (`adversaire`) est retirée, pour
- * que rien ne réécrive ces totaux.
+ * Le réglage de l'attaquant face à CE défenseur, pour un coup normal ou un
+ * coup critique : ses totaux d'adversaire sont ceux du défenseur au combat, et
+ * ce que le défenseur oppose aux dégâts y est écrit. La saisie en parties de
+ * l'adversaire (`adversaire`) est retirée, pour que rien ne réécrive ces
+ * totaux. `sansCritique` : le sort ne peut pas être critique, le facteur d'un
+ * passif sur un coup critique reçu ne compte donc pas.
  */
 export function reglageContreLeDefenseur(
   reglage: DamageSetup,
   defenseur: Combattant,
   combat: StatsDeCombat,
   pvRestantsPct: number,
-  oppose: DefenseOpposee
+  oppose: DefenseOpposee,
+  critique = false,
+  sansCritique = false
 ): DamageSetup {
+  const facteur = oppose.facteurRenvoi * (critique && !sansCritique ? oppose.facteurCritique : 1);
   return {
     ...reglage,
+    critMode: critique ? 'crit' : 'normal',
     adversaire: undefined,
     enemyHp: combat.hp,
     enemyDef: combat.def,
@@ -270,18 +321,41 @@ export function reglageContreLeDefenseur(
     enemyHpPct: pvRestantsPct,
     enemyReductionPct: oppose.reductionPct,
     enemyCritDmgRecuPct: oppose.critRecuPct,
+    // Absent quand rien ne multiplie : le réglage reste celui d'un adversaire tapé à la main.
+    enemyReductionFacteur: facteur === 1 ? undefined : facteur,
+  };
+}
+
+// Les stats et le contexte complet de l'attaquant : ce que le modèle reçoit.
+function entreesDuModele(attaquant: Combattant, contexte: Omit<RealDamageContext, 'artefacts'>) {
+  const apport = apportExclusive(attaquant.relique, attaquant.stats, contexte.setup, attaquant.propres, attaquant.element);
+  return {
+    contexte: { ...contexte, artefacts: attaquant.artefacts.length ? artifactDamageProfile(attaquant.artefacts) : ARTIFACT_DAMAGE_NEUTRE },
+    stats: statsAvecApport(attaquant.stats, apport),
+    dmgPct: apport.dmgPct,
   };
 }
 
 /** Les dégâts de l'attaquant dans un contexte donné, relique comprise : la note « Dégâts réels » de ce build. */
 export function degatsDuCombattant(attaquant: Combattant, contexte: Omit<RealDamageContext, 'artefacts'>): number {
-  const apport = apportExclusive(attaquant.relique, attaquant.stats, contexte.setup, attaquant.propres, attaquant.element);
-  return degatsDuContexte(
-    { ...contexte, artefacts: attaquant.artefacts.length ? artifactDamageProfile(attaquant.artefacts) : ARTIFACT_DAMAGE_NEUTRE },
-    statsAvecApport(attaquant.stats, apport),
-    attaquant.propres,
-    apport.dmgPct
-  );
+  const e = entreesDuModele(attaquant, contexte);
+  return degatsDuContexte(e.contexte, e.stats, attaquant.propres, e.dmgPct);
+}
+
+/** Les mêmes dégâts, coup par coup (`coupsDuContexte`) : leur somme est `degatsDuCombattant`. */
+export function coupsDuCombattant(attaquant: Combattant, contexte: Omit<RealDamageContext, 'artefacts'>): number[] {
+  const e = entreesDuModele(attaquant, contexte);
+  return coupsDuContexte(e.contexte, e.stats, attaquant.propres, e.dmgPct);
+}
+
+/**
+ * Les stats de combat de l'attaquant : celles que son sort lit (`statsDeCombat`,
+ * avec ce que son réglage et ses passifs lui apportent). Un passif du défenseur
+ * les compare aux siennes (Misty, Feng Yan, Mi Ying).
+ */
+export function attaquantAuCombat(attaquant: Combattant, contexte: Omit<RealDamageContext, 'artefacts'>): StatsDeCombat {
+  const e = entreesDuModele(attaquant, contexte);
+  return statsDeCombat(e.stats, contexte.setup, attaquant.propres, attaquant.element, e.contexte.artefacts, contexte.monsterWide ?? {});
 }
 
 /**
@@ -326,70 +400,167 @@ export function issueDuCoup(degats: number, pvActuels: number, bouclier: number)
   return { degats: subis, bouclierAbsorbe, pvPerdus, pvRestants, tue: pvRestants <= 0 };
 }
 
+/** Un coup du sort, tel que le défenseur le reçoit, avec la part du passif qui l'a réduit. */
+export interface CoupRecu extends PartDuPassif {
+  /** Ses dégâts, réductions et plafond compris ; 0 pour le coup annulé. */
+  degats: number;
+  bouclierAbsorbe: number;
+  pvPerdus: number;
+  /** Le coup a buté sur le plafond par coup du défenseur. */
+  plafonne: boolean;
+  /** Le coup devait tuer, et le passif du défenseur l'a annulé. */
+  annule: boolean;
+}
+
+/** Ce qu'un sort laisse du défenseur : le cumul de ses coups, et chacun d'eux. */
+export interface IssueDuSort extends IssueDuCoup {
+  coups: CoupRecu[];
+}
+
+/** Ce qu'il faut pour faire encaisser un sort au défenseur, coup après coup. */
+export interface Encaissement {
+  pvMax: number;
+  pvActuels: number;
+  /** Les boucliers que le sort doit traverser (0 pour un sort qui les ignore). */
+  bouclier: number;
+  /** Les dégâts de chaque coup du sort quand le passif retire `passifPct` %. */
+  coups: (passifPct: number) => readonly number[];
+  /** La part du passif sur un coup, selon les PV du défenseur AVANT ce coup, en % de ses PV max. */
+  passif: (pvRestantsPct: number) => PartDuPassif;
+  /** Les dégâts qu'un coup ne dépasse pas ; `null` : aucun plafond. */
+  plafondParCoup: number | null;
+  /** Le premier coup qui devait tuer le défenseur est annulé. */
+  coupMortelAnnule: boolean;
+}
+
+/**
+ * Le défenseur encaisse le sort, un coup après l'autre.
+ *
+ * - **Le passif se juge avant chaque coup**, sur les PV qui restent : la
+ *   réduction de Byungchul baisse à mesure que le sort l'entame (règle donnée
+ *   par l'utilisateur, 2026-12-27). ⚠️ Étendu par hypothèse aux passifs à
+ *   seuil de PV (Kuhn, Allen, Jin…) : un seuil franchi au milieu du sort
+ *   compte pour les coups suivants.
+ * - **Le plafond borne les dégâts de chaque coup**, avant le bouclier.
+ *   ⚠️ Hypothèse : le coup y est pris en entier, sa part de dégâts
+ *   supplémentaires comprise.
+ * - **Le bouclier encaisse d'abord** (`issueDuCoup`).
+ * - **Le premier coup qui devait tuer est annulé** quand un passif le dit : il
+ *   ne retire ni PV ni bouclier, et les coups suivants frappent (règle donnée
+ *   par l'utilisateur pour Garo, 2026-12-27).
+ *
+ * Le sort va jusqu'à son dernier coup même si le défenseur tombe avant : les
+ * dégâts rendus sont ceux du sort entier.
+ *
+ * `facteurVariance` porte tous les coups au même tirage (`VARIANCE_DEGATS_PCT`).
+ */
+export function encaisser(e: Encaissement, facteurVariance = 1): IssueDuSort {
+  let pv = Math.max(0, e.pvActuels);
+  let bouclier = Math.max(0, e.bouclier);
+  let annulation = e.coupMortelAnnule;
+  const pvPct = () => (e.pvMax > 0 ? (pv / e.pvMax) * 100 : 0);
+  const coups: CoupRecu[] = [];
+  const nombre = e.coups(e.passif(pvPct()).passifPct).length;
+  for (let i = 0; i < nombre; i++) {
+    const passif = e.passif(pvPct());
+    const porte = (e.coups(passif.passifPct)[i] ?? 0) * facteurVariance;
+    const plafonne = e.plafondParCoup !== null && porte > e.plafondParCoup;
+    const issue = issueDuCoup(plafonne ? e.plafondParCoup! : porte, pv, bouclier);
+    if (annulation && pv > 0 && issue.tue) {
+      annulation = false;
+      coups.push({ ...passif, degats: 0, bouclierAbsorbe: 0, pvPerdus: 0, plafonne, annule: true });
+      continue;
+    }
+    bouclier -= issue.bouclierAbsorbe;
+    pv = issue.pvRestants;
+    coups.push({ ...passif, degats: issue.degats, bouclierAbsorbe: issue.bouclierAbsorbe, pvPerdus: issue.pvPerdus, plafonne, annule: false });
+  }
+  const somme = (lire: (coup: CoupRecu) => number) => coups.reduce((s, coup) => s + lire(coup), 0);
+  return {
+    coups,
+    degats: somme((c) => c.degats),
+    bouclierAbsorbe: somme((c) => c.bouclierAbsorbe),
+    pvPerdus: somme((c) => c.pvPerdus),
+    pvRestants: pv,
+    tue: pv <= 0,
+  };
+}
+
 /**
  * La variance des dégâts, en % : le jeu tire pour chaque coup un facteur entre
  * `1 − 2,8 %` et `1 + 2,8 %` (cité de swcalc, « Random Variance » ; ± 2,35 %
  * pour la part proportionnelle aux PV max de la cible). Le calcul des dégâts
  * rend la valeur CENTRALE.
  *
- * ⚠️ La fourchette (`fourchetteDesDegats`) est une ENVELOPPE : ± 2,8 % sur le
- * total, comme si tous les coups tiraient le même extrême et que rien
+ * ⚠️ `sortCalcule` en tire une ENVELOPPE : le sort est encaissé trois fois,
+ * tous ses coups au plus bas, au centre, puis au plus haut, comme si rien
  * n'échappait à la variance. La part ajoutée après elle (dégâts fixes, bombes,
  * lignes d'artéfact de dégâts supplémentaires) n'y est pas soumise et la part
  * aux PV max de la cible varie moins : la fourchette du jeu tient DANS
  * celle-ci. Un verdict « tue » ou « survit » est donc sûr ; « incertain » peut
- * couvrir un coup que le jeu a déjà tranché.
+ * couvrir un sort que le jeu a déjà tranché.
  */
 export const VARIANCE_DEGATS_PCT = 2.8;
 
-/** Les dégâts au plus bas et au plus haut de la variance (voir `VARIANCE_DEGATS_PCT`). */
-export function fourchetteDesDegats(degats: number): { min: number; max: number } {
-  const centre = Math.max(0, degats);
-  return { min: centre * (1 - VARIANCE_DEGATS_PCT / 100), max: centre * (1 + VARIANCE_DEGATS_PCT / 100) };
-}
-
 /**
- * Ce que le coup décide : `tue` quand même le tirage le plus bas tue,
- * `survit` quand même le plus haut ne tue pas, `incertain` entre les deux.
+ * Ce que le sort décide : `tue` quand il tue aux trois tirages, `survit`
+ * quand il ne tue à aucun, `incertain` sinon.
  */
 export type Verdict = 'tue' | 'incertain' | 'survit';
 
-/** Un coup calculé : son issue à la valeur centrale, sa fourchette et son verdict. */
-export interface CoupCalcule extends IssueDuCoup {
+/** Un sort calculé : son issue à la valeur centrale, sa fourchette et son verdict. */
+export interface CoupCalcule extends IssueDuSort {
   degatsMin: number;
   degatsMax: number;
   verdict: Verdict;
 }
 
-/** Le coup à sa valeur centrale, encadré par la variance. */
-export function coupCalcule(degats: number, pvActuels: number, bouclier: number): CoupCalcule {
-  const { min, max } = fourchetteDesDegats(degats);
-  const verdict: Verdict = issueDuCoup(min, pvActuels, bouclier).tue
-    ? 'tue'
-    : issueDuCoup(max, pvActuels, bouclier).tue
-      ? 'incertain'
-      : 'survit';
-  return { ...issueDuCoup(degats, pvActuels, bouclier), degatsMin: min, degatsMax: max, verdict };
+/** Le sort encaissé à sa valeur centrale, encadré par la variance (`VARIANCE_DEGATS_PCT`). */
+export function sortCalcule(encaissement: Encaissement): CoupCalcule {
+  const ecart = VARIANCE_DEGATS_PCT / 100;
+  const centre = encaisser(encaissement);
+  const tirages = [encaisser(encaissement, 1 - ecart), centre, encaisser(encaissement, 1 + ecart)];
+  const tues = tirages.filter((t) => t.tue).length;
+  return {
+    ...centre,
+    // Un coup annulé peut faire porter moins de dégâts au tirage le plus haut :
+    // la fourchette est celle des trois tirages, pas « bas, haut ».
+    degatsMin: Math.min(...tirages.map((t) => t.degats)),
+    degatsMax: Math.max(...tirages.map((t) => t.degats)),
+    verdict: tues === tirages.length ? 'tue' : tues === 0 ? 'survit' : 'incertain',
+  };
 }
 
 export interface Affrontement {
   defenseur: StatsDeCombat;
-  /** Ce que le défenseur a opposé aux dégâts, pour le montrer part par part. */
+  /** Les stats de combat de l'attaquant, qu'un passif du défenseur peut comparer aux siennes. */
+  attaquant: StatsDeCombat;
+  /** Ce que le défenseur oppose au PREMIER coup, pour le montrer part par part. */
   oppose: DefenseOpposee;
   pvMax: number;
   pvActuels: number;
+  /** Les boucliers posés sur lui, que le sort les traverse ou les ignore. */
   bouclier: number;
   normal: CoupCalcule;
   critique: CoupCalcule;
 }
 
 /**
- * Le coup de l'attaquant sur le défenseur, en coup normal et en coup critique.
+ * Le sort de l'attaquant sur le défenseur, en coup normal et en coup critique.
  *
  * `contexte` est celui de l'attaquant (`contexteDegatsSansArtefacts`) : son
  * sort, ses passifs et son réglage. Ses totaux d'adversaire, ce que le
  * défenseur oppose aux dégâts et son mode de critique sont remplacés ici ; le
- * reste du réglage est lu tel quel.
+ * reste du réglage est lu tel quel. Les dégâts de chaque coup sont ceux du
+ * modèle (`coupsDuCombattant`), recalculés quand la part du passif change
+ * d'un coup à l'autre.
+ *
+ * Un sort qui « ignore les effets bénéfiques qui réduisent les dégâts reçus »
+ * (`coup.ignoreLesReductions`) passe les boucliers et ne lit pas le buff de
+ * DEF du défenseur ; les passifs de réduction, les lignes d'artéfact et la
+ * Ténacité comptent toujours (règle donnée par l'utilisateur, 2026-12-27, qui
+ * y range aussi l'Invincibilité, hors de ce calcul). ⚠️ Le buff Renvoi de
+ * dégâts n'est pas dans cette liste : sa réduction est gardée, sans relevé.
  */
 export function calculerAffrontement(
   attaquant: Combattant,
@@ -399,23 +570,60 @@ export function calculerAffrontement(
   coup: CoupDeLAttaquant = {}
 ): Affrontement {
   const combat = defenseurAuCombat(defenseur, etat.reglage, etat.combatStats);
+  // La DEF que le sort traverse : sans le buff de DEF pour un sort qui l'ignore.
+  const combatLu =
+    coup.ignoreLesReductions && etat.reglage.defBuff
+      ? { ...combat, def: defenseurAuCombat(defenseur, { ...etat.reglage, defBuff: false }, etat.combatStats).def }
+      : combat;
+  const auCombat = attaquantAuCombat(attaquant, contexte);
   const pvRestantsPct = Math.min(100, Math.max(0, etat.pvRestantsPct));
-  const oppose = defenseOpposee(defenseur, etat, attaquant.element, coup);
-  const reglage = reglageContreLeDefenseur(contexte.setup, defenseur, combat, pvRestantsPct, oppose);
+  const situation = (pvPct: number): SituationDuCoup => ({
+    elementAttaquant: attaquant.element,
+    pvRestantsPct: pvPct,
+    statsAuCombat: { attaquant: auCombat, defenseur: combat },
+  });
+  const oppose = defenseOpposee(defenseur, etat, situation(pvRestantsPct));
   const pvMax = combat.hp;
   const pvActuels = (pvMax * pvRestantsPct) / 100;
   const pvBase = defenseur.stats.find((s) => s.key === 'hp')?.base ?? 0;
   const bouclier =
     bouclierDesSets([{ pvBase, sets: defenseur.setsShield }, ...(etat.alliesShield ?? [])]) + Math.max(0, etat.bouclierEnPlus ?? 0);
-  const degats = (critMode: DamageSetup['critMode']) =>
-    degatsDuCombattant(attaquant, { ...contexte, setup: { ...reglage, critMode } });
+  const protections = etat.protections ?? [];
+  let plafondPct: number | null = null;
+  for (const p of protections) {
+    if (p.protection.genre === 'plafondParCoup' && (plafondPct === null || p.protection.pctPvMax < plafondPct)) plafondPct = p.protection.pctPvMax;
+  }
+  const sort = (critique: boolean): CoupCalcule => {
+    // Une passe du modèle par valeur de la part du passif : elle ne change
+    // d'un coup à l'autre que pour un passif qui suit les PV.
+    const parPassif = new Map<number, number[]>();
+    return sortCalcule({
+      pvMax,
+      pvActuels,
+      bouclier: coup.ignoreLesReductions ? 0 : bouclier,
+      coups: (passifPct) => {
+        let coups = parPassif.get(passifPct);
+        if (!coups) {
+          const opposeIci = { ...oppose, passifPct, reductionPct: oppose.artefactsPct + oppose.tenacitePct + passifPct };
+          const reglage = reglageContreLeDefenseur(contexte.setup, defenseur, combatLu, pvRestantsPct, opposeIci, critique, coup.sansCritique);
+          coups = coupsDuCombattant(attaquant, { ...contexte, setup: reglage });
+          parPassif.set(passifPct, coups);
+        }
+        return coups;
+      },
+      passif: (pvPct) => partDuPassif(etat, situation(pvPct)),
+      plafondParCoup: plafondPct === null ? null : (pvMax * plafondPct) / 100,
+      coupMortelAnnule: protections.some((p) => p.protection.genre === 'coupMortelAnnule'),
+    });
+  };
   return {
     defenseur: combat,
+    attaquant: auCombat,
     oppose,
     pvMax,
     pvActuels,
     bouclier,
-    normal: coupCalcule(degats('normal'), pvActuels, bouclier),
-    critique: coupCalcule(degats('crit'), pvActuels, bouclier),
+    normal: sort(false),
+    critique: sort(true),
   };
 }

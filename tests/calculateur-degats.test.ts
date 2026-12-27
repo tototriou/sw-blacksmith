@@ -29,7 +29,7 @@ import {
   type DamageSetup,
   type SkillDamageProfile,
 } from '../src/lib/damage';
-import { contexteDegatsReels, contexteDegatsSansArtefacts, degatsDuContexte, modificateursDuMonstre } from '../src/lib/contexteDegats';
+import { contexteDegatsReels, contexteDegatsSansArtefacts, coupsDuContexte, degatsDuContexte, modificateursDuMonstre } from '../src/lib/contexteDegats';
 import {
   SHIELD_PCT_PV_BASE,
   bouclierDesSets,
@@ -38,9 +38,13 @@ import {
   combattantDuBuild,
   defenseurAuCombat,
   degatsDuCombattant,
+  encaisser,
   issueDuCoup,
   reglageContreLeDefenseur,
   saisieDuCombattant,
+  type DefenseOpposee,
+  type Encaissement,
+  type PartDuPassif,
 } from '../src/lib/calculateurDegats';
 import { objectiveScore, type BuildCandidate } from '../src/lib/runeBuildOptim';
 import { apportExclusive } from '../src/lib/relicExclusive';
@@ -58,6 +62,9 @@ function fiche(com2usId: number): DetailMonstre {
 
 // Lushen (vent) frappe, Xing Zhe (vent) encaisse : leurs bases 6★ niveau 40.
 const LUSHEN = 13413;
+// Flying Cards (S1) : une carte. Amputation Magic (S3) : trois cartes, qui ignorent la DEF.
+const FLYING_CARDS = 4703;
+const AMPUTATION_MAGIC = 4713;
 const BASE_LUSHEN: BaseStats = { hp: 9225, atk: 900, def: 461, spd: 103, cr: 15, cd: 50, res: 15, acc: 0 };
 const BASE_XING_ZHE: BaseStats = { hp: 11700, atk: 703, def: 659, spd: 117, cr: 15, cd: 50, res: 15, acc: 0 };
 
@@ -187,8 +194,14 @@ export function testCalculateurDefenseur() {
     brand: true,
     adversaire: { lead: null, base: { hp: 1, atk: 1, def: 1, spd: 1 }, runes: { hp: 0, atk: 0, def: 0, spd: 0 } } as DamageSetup['adversaire'],
   };
-  const oppose = { artefactsPct: 6, tenacitePct: 2, passifPct: 35, passif: null, passifIgnore: false, reductionPct: 43, critRecuPct: 8 };
-  const contre = reglageContreLeDefenseur({ ...reglage, enemyReductionPct: 99, enemyCritDmgRecuPct: 99 }, defenseur, avecBuff, 60, oppose);
+  const oppose: DefenseOpposee = {
+    artefactsPct: 6, tenacitePct: 2, passifPct: 35, passif: null, parLAllie: false, reductionPct: 43, critRecuPct: 8,
+    facteurRenvoi: 1, facteurCritique: 1, passifCritique: null,
+  };
+  const contre = reglageContreLeDefenseur(
+    { ...reglage, critMode: 'crit', enemyReductionPct: 99, enemyCritDmgRecuPct: 99, enemyReductionFacteur: 0.1 },
+    defenseur, avecBuff, 60, oppose,
+  );
   egal(
     [contre.enemyHp, contre.enemyDef, contre.enemyAtk, contre.enemySpd, contre.enemyElement, contre.enemyHpPct],
     [avecBuff.hp, avecBuff.def, avecBuff.atk, avecBuff.spd, 'fire', 60],
@@ -202,6 +215,104 @@ export function testCalculateurDefenseur() {
   ok(contre.adversaire === undefined, 'la saisie en parties de l’adversaire est retirée : rien ne réécrit ces totaux');
   ok(contre.brand === true && contre.summonerSkills === reglage.summonerSkills, 'le reste du réglage est gardé');
   ok(reglage.enemyHp === DEFAULT_DAMAGE_SETUP.enemyHp && reglage.adversaire !== undefined, 'le réglage reçu n’est pas modifié');
+  egal(
+    [contre.critMode, reglageContreLeDefenseur(reglage, defenseur, avecBuff, 60, oppose, true).critMode],
+    ['normal', 'crit'],
+    'le mode de critique est celui du coup demandé, pas celui que le réglage portait',
+  );
+  ok(!('enemyReductionFacteur' in contre) || contre.enemyReductionFacteur === undefined, 'sans facteur : le champ multiplicatif est retiré, pas laissé à ce que le réglage portait');
+
+  titre('Calculateur — les réductions multiplicatives du défenseur : Renvoi de dégâts sur tout coup, passif sur coup critique reçu');
+  const multiplie = { ...oppose, facteurRenvoi: 0.7, facteurCritique: 0.5 };
+  const facteur = (critique: boolean, sansCritique = false) =>
+    reglageContreLeDefenseur(reglage, defenseur, avecBuff, 60, multiplie, critique, sansCritique).enemyReductionFacteur;
+  egal(facteur(false), 0.7, 'coup normal : le Renvoi de dégâts seul, × 0,7');
+  egal(facteur(true), 0.35, 'coup critique : les deux se multiplient, × 0,35');
+  egal(facteur(true, true), 0.7, 'un sort qui ne peut pas être critique : le facteur du coup critique ne compte pas');
+  egal(
+    reglageContreLeDefenseur(reglage, defenseur, avecBuff, 60, { ...oppose, facteurCritique: 0.5 }, false).enemyReductionFacteur,
+    undefined,
+    'coup normal, sans Renvoi de dégâts : aucun facteur',
+  );
+}
+
+const SANS_PASSIF: PartDuPassif = { passifPct: 0, passif: null, parLAllie: false };
+
+// Un sort aux coups fixés, sur 10 000 PV max, sans passif ni protection.
+function encaissement(coups: number[], extra: Partial<Encaissement> = {}): Encaissement {
+  return { pvMax: 10000, pvActuels: 10000, bouclier: 0, coups: () => coups, passif: () => SANS_PASSIF, plafondParCoup: null, coupMortelAnnule: false, ...extra };
+}
+
+export function testCalculateurEncaissement() {
+  titre('Calculateur — le défenseur encaisse le sort coup après coup : bouclier d’abord, jusqu’au dernier coup');
+  const trois = encaisser(encaissement([2000, 2000, 2000], { bouclier: 2500 }));
+  egal(
+    trois.coups.map((c) => [c.degats, c.bouclierAbsorbe, c.pvPerdus]),
+    [[2000, 2000, 0], [2000, 500, 1500], [2000, 0, 2000]],
+    'trois coups de 2 000 sur un bouclier de 2 500 : le bouclier prend le premier et le début du second',
+  );
+  egal(
+    { degats: trois.degats, bouclierAbsorbe: trois.bouclierAbsorbe, pvPerdus: trois.pvPerdus, pvRestants: trois.pvRestants, tue: trois.tue },
+    { degats: 6000, bouclierAbsorbe: 2500, pvPerdus: 3500, pvRestants: 6500, tue: false },
+    'le sort est la somme de ses coups',
+  );
+  const unSeul = encaisser(encaissement([6500], { pvActuels: 5000, bouclier: 1500 }));
+  egal(
+    { degats: unSeul.degats, bouclierAbsorbe: unSeul.bouclierAbsorbe, pvPerdus: unSeul.pvPerdus, pvRestants: unSeul.pvRestants, tue: unSeul.tue },
+    issueDuCoup(6500, 5000, 1500),
+    'un sort d’un seul coup : l’issue de ce coup',
+  );
+  const auDela = encaisser(encaissement([6000, 6000, 6000]));
+  egal([auDela.degats, auDela.pvPerdus, auDela.tue], [18000, 10000, true], 'le défenseur tombe au second coup : les dégâts restent ceux du sort entier');
+  egal(auDela.coups[2].pvPerdus, 0, '… le troisième coup ne retire plus de PV');
+  egal(encaisser(encaissement([-50, 100])).degats, 100, 'un coup négatif ne soigne pas');
+  egal(encaisser(encaissement([1000, 1000]), 1.028).degats, 2056, 'le facteur de variance porte tous les coups au même tirage');
+
+  titre('Calculateur — RÈGLE DONNÉE PAR L’UTILISATEUR, sans relevé : la réduction qui suit les PV se recalcule avant chaque coup');
+  const suitLesPv: Partial<Encaissement> = {
+    coups: (passifPct) => [3000, 3000].map((d) => d * (1 - passifPct / 100)),
+    passif: (pvRestantsPct) => ({ ...SANS_PASSIF, passifPct: (30 * pvRestantsPct) / 100 }),
+  };
+  const byungchul = encaisser(encaissement([], suitLesPv));
+  egal(byungchul.coups.map((c) => c.passifPct), [30, 23.7], '30 % à pleins PV, puis 23,7 % une fois tombé à 79 % de ses PV');
+  ok(Math.abs(byungchul.coups[0].degats - 2100) < 1e-9 && Math.abs(byungchul.coups[1].degats - 3000 * 0.763) < 1e-9, 'le premier coup perd 30 %, le second 23,7 %');
+  const entame = encaisser(encaissement([], { ...suitLesPv, pvActuels: 5000 }));
+  egal(entame.coups[0].passifPct, 15, 'à la moitié de ses PV avant le sort : 15 % au premier coup');
+
+  titre('Calculateur — HYPOTHÈSE, sans relevé : un seuil de PV franchi au milieu du sort compte pour les coups suivants');
+  const seuil = encaisser(encaissement([], {
+    coups: (passifPct) => [3000, 3000, 3000].map((d) => d * (1 - passifPct / 100)),
+    passif: (pvRestantsPct) => ({ ...SANS_PASSIF, passifPct: pvRestantsPct < 50 ? 40 : 0 }),
+  }));
+  egal(seuil.coups.map((c) => [c.passifPct, c.degats]), [[0, 3000], [0, 3000], [40, 1800]], 'à 100 % puis 70 % de PV : rien ; à 40 % : 40 % retirés au troisième coup');
+
+  titre('Calculateur — le plafond par coup borne chaque coup (HYPOTHÈSE : le coup entier, avant le bouclier)');
+  const plafonne = encaisser(encaissement([5000, 1000, 2500], { plafondParCoup: 2000 }));
+  egal(plafonne.coups.map((c) => [c.degats, c.plafonne]), [[2000, true], [1000, false], [2000, true]], 'deux coups butent sur 2 000, le troisième passe sous le plafond');
+  egal(plafonne.degats, 5000, 'le sort porte la somme des coups plafonnés');
+  const plafondEtBouclier = encaisser(encaissement([5000], { plafondParCoup: 2000, bouclier: 500 }));
+  egal([plafondEtBouclier.bouclierAbsorbe, plafondEtBouclier.pvPerdus], [500, 1500], 'le coup est plafonné à 2 000, puis le bouclier en prend 500');
+  egal(encaisser(encaissement([2000], { plafondParCoup: 2000 })).coups[0].plafonne, false, 'un coup égal au plafond ne bute pas');
+
+  titre('Calculateur — RÈGLE DONNÉE PAR L’UTILISATEUR, sans relevé : le premier coup qui devait tuer est annulé, un coup suivant peut tuer');
+  const annule = encaisser(encaissement([4000, 7000, 3000], { coupMortelAnnule: true }));
+  egal(annule.coups.map((c) => [c.degats, c.annule]), [[4000, false], [0, true], [3000, false]], 'le second coup devait tuer : il ne porte rien, le troisième frappe');
+  egal([annule.degats, annule.pvRestants, annule.tue], [7000, 3000, false], 'le défenseur survit avec 3 000 PV');
+  const tueQuandMeme = encaisser(encaissement([4000, 7000, 7000], { coupMortelAnnule: true }));
+  egal(tueQuandMeme.coups.map((c) => c.annule), [false, true, false], 'une seule annulation par sort');
+  egal(tueQuandMeme.tue, true, 'un coup de plus qui peut le tuer le tue');
+  const unCoupMortel = encaisser(encaissement([12000], { coupMortelAnnule: true }));
+  egal([unCoupMortel.degats, unCoupMortel.tue, unCoupMortel.coups[0].annule], [0, false, true], 'un sort d’un seul coup mortel : annulé, le défenseur survit');
+  egal(encaisser(encaissement([12000])).tue, true, 'sans ce passif : le même coup tue');
+  const bouclierIntact = encaisser(encaissement([12000, 500], { coupMortelAnnule: true, bouclier: 1000 }));
+  egal(
+    [bouclierIntact.coups[0].bouclierAbsorbe, bouclierIntact.coups[1].bouclierAbsorbe, bouclierIntact.pvPerdus],
+    [0, 500, 0],
+    'HYPOTHÈSE : le coup annulé ne consomme pas le bouclier, qui prend le coup suivant',
+  );
+  egal(encaisser(encaissement([3000], { coupMortelAnnule: true, pvActuels: 0 })).coups[0].annule, false, 'un défenseur déjà à 0 PV : rien à annuler');
+  const plafondPuisAnnulation = encaisser(encaissement([20000, 20000], { coupMortelAnnule: true, plafondParCoup: 6000 }));
+  egal(plafondPuisAnnulation.coups.map((c) => [c.degats, c.annule]), [[6000, false], [0, true]], 'le plafond passe avant : c’est le coup plafonné qui tue ou non');
 }
 
 export function testCalculateurParite() {
@@ -237,6 +348,81 @@ export function testCalculateurParite() {
   }
   ok(notes > 4000 && positives > notes / 2, `${notes} notes comparées, dont ${positives} non nulles`);
   egal(ecarts.slice(0, 5), [], 'aucun écart avec `objectiveScore`');
+}
+
+export function testCalculateurCoupsCorpus() {
+  titre('Calculateur — le relevé des coups : leur somme est le total du modèle, sur tout le corpus, et relever ne change pas le total');
+  const stats = computeStats({
+    base: { hp: 11000, atk: 800, def: 600, spd: 105, cr: 15, cd: 50, res: 15, acc: 0 },
+    runes: [rune(1, 2, [4, 63]), rune(2, 4, [10, 80]), rune(3, 6, [4, 63]), rune(4, 1, [3, 160], [[8, 30], [9, 20]])],
+    artifacts: [],
+  });
+  // Une ligne de dégâts bruts et des lignes de Dgts CRIT donnent à chaque coup
+  // une part « Additionnel » et un premier coup différent des suivants.
+  const artefacts = { ...ARTIFACT_DAMAGE_NEUTRE, brutPctAtk: 0.3, brutPctPv: 0.2, cdPointsMonoCible: 4, cdPointsPremiereAttaque: 6, degatsBombePct: 5 };
+  const propres = { ...AUCUNE_AURA_PROPRE, fight: 1 };
+  const proche = (a: number, b: number) => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b));
+  const ecarts: string[] = [];
+  const changes: string[] = [];
+  const invalides: string[] = [];
+  let contextes = 0;
+  let plusieursCoups = 0;
+  let avecPassifs = 0;
+  let scenarios = 0;
+  for (const fichier of readdirSync(dossier).filter((f) => f.endsWith('.json'))) {
+    const detail = JSON.parse(readFileSync(resolve(dossier, fichier), 'utf8')) as DetailMonstre;
+    const monstre = modificateursDuMonstre(detail);
+    for (const sort of monsterDamageSkills(detail).filter(estPrisEnCharge)) {
+      const riche: DamageSetup = {
+        ...DEFAULT_DAMAGE_SETUP,
+        skillCom2usId: sort.skillCom2usId,
+        atkBuff: true, defBuff: true, spdBuff: true, defBreak: true, brand: true, enemySpd: 40, enemyHpPct: 60, enemyReductionPct: 20,
+        passifsOffensifs: Object.fromEntries(monstre.passifs.map((p) => [p.skillCom2usId, true])),
+        ...(sort.effetsEntreCoups?.length
+          ? { scenariosEffetsEntreCoups: { [sort.skillCom2usId]: { actif: true, apresCoup: Object.fromEntries(sort.effetsEntreCoups.map((e) => [e.id, 1])) } } }
+          : {}),
+      };
+      const reglages: DamageSetup[] = [
+        { ...DEFAULT_DAMAGE_SETUP, skillCom2usId: sort.skillCom2usId },
+        { ...DEFAULT_DAMAGE_SETUP, skillCom2usId: sort.skillCom2usId, critMode: 'normal', enemyElement: 'fire', enemySpd: 150, enemyDef: 2400 },
+        riche,
+        { ...riche, critMode: 'normal' },
+      ];
+      for (const [rang, reglage] of reglages.entries()) {
+        const contexte = contexteDegatsReels(monstre, sort, reglage, 'wind', artefacts);
+        const total = degatsDuContexte(contexte, stats, propres, 6);
+        const coups = coupsDuContexte(contexte, stats, propres, 6);
+        contextes++;
+        if (coups.length > 1) plusieursCoups++;
+        if (rang >= 2 && monstre.passifs.length > 0) avecPassifs++;
+        if (rang >= 2 && sort.effetsEntreCoups?.length) scenarios++;
+        const somme = coups.reduce((s, c) => s + c, 0);
+        const ou = `${fichier} ${sort.nom} (réglage ${rang})`;
+        if (!proche(somme, total)) ecarts.push(`${ou} : somme ${somme} ≠ total ${total}`);
+        if (coups.some((c) => !Number.isFinite(c) || c < 0) || (total > 0 && coups.length === 0)) invalides.push(`${ou} : ${coups.join(', ')}`);
+        // Le total relu après le relevé : le relever n'a rien modifié de partagé.
+        if (degatsDuContexte(contexte, stats, propres, 6) !== total) changes.push(ou);
+      }
+    }
+  }
+  ok(contextes > 9000 && plusieursCoups > 2000, `${contextes} calculs relevés, dont ${plusieursCoups} à plusieurs coups`);
+  ok(avecPassifs > 100 && scenarios > 20, `dont ${avecPassifs} avec des passifs offensifs actifs et ${scenarios} sous un scénario d’effets posés entre les coups`);
+  egal(ecarts.slice(0, 8), [], 'la somme des coups est le total, à l’arrondi flottant près');
+  egal(invalides.slice(0, 8), [], 'chaque coup est un nombre positif, et un sort qui frappe a au moins un coup');
+  egal(changes.slice(0, 8), [], 'le total relu après le relevé est le même, au dernier bit');
+
+  titre('Calculateur — le relevé des coups : Lushen, une carte pour Flying Cards, trois cartes égales pour Amputation Magic');
+  const lushen = modificateursDuMonstre(fiche(LUSHEN));
+  const coupsDe = (skillCom2usId: number) =>
+    coupsDuContexte(
+      contexteDegatsReels(lushen, sortDe(LUSHEN, skillCom2usId), { ...DEFAULT_DAMAGE_SETUP, skillCom2usId }, 'wind', ARTIFACT_DAMAGE_NEUTRE),
+      stats,
+      AUCUNE_AURA_PROPRE,
+    );
+  egal(coupsDe(FLYING_CARDS).length, 1, 'Flying Cards : un coup');
+  const cartes = coupsDe(AMPUTATION_MAGIC);
+  egal(cartes.length, 3, 'Amputation Magic : trois coups');
+  ok(cartes[0]! > 0 && cartes[0] === cartes[1] && cartes[1] === cartes[2], `égaux (${Math.round(cartes[0]!)} chacun)`);
 }
 
 export function testCalculateurBoucliers() {

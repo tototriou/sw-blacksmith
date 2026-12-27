@@ -1,9 +1,12 @@
 // Ce qu'un défenseur oppose aux dégâts au-delà de ses PV et de sa DEF : les
-// lignes d'artéfact de dégâts reçus et son passif de réduction.
+// lignes d'artéfact de dégâts reçus, son passif de réduction, celui qu'un
+// allié pose sur lui, et les passifs qui plafonnent, annulent ou divisent un
+// coup.
 //
 // Ce fichier dit COMBIEN, et quand. Le terme de l'équation où ces
-// pourcentages entrent est celui de damage.ts (`DamageSetup.enemyReductionPct`
-// et `enemyCritDmgRecuPct`, lus par `termesDuReglage`) : aucune formule ici.
+// pourcentages entrent est celui de damage.ts (`DamageSetup.enemyReductionPct`,
+// `enemyCritDmgRecuPct` et `enemyReductionFacteur`, lus par
+// `termesDuReglage`) : aucune formule ici.
 import type { ArtifactDetail, ElementKey } from '../types';
 import type { Competence, DetailMonstre } from './monsterSkills';
 
@@ -58,7 +61,9 @@ export function lignesDefensives(artefacts: readonly ArtifactDetail[], elementAt
  *   (`seuilCompris` : le texte du jeu dit « à X % ou moins », et non « sous
  *   X % ») ;
  * - `selonPvRestants` : toujours, en proportion des PV qui restent au
- *   porteur : `pct` à pleins PV, rien à 0 PV, en ligne droite entre les deux.
+ *   porteur : `pct` à pleins PV, rien à 0 PV, en ligne droite entre les deux ;
+ * - `statAttaquantPlusBasse` : seulement quand cette stat de l'attaquant est
+ *   plus basse que celle du porteur, toutes deux prises au combat.
  *
  * `resteHorsCalcul` : une autre clause du même passif, qui réduit aussi des
  * dégâts et que le calcul ne lit pas.
@@ -68,38 +73,43 @@ export type RegleDeReduction = (
   | { quand: 'elementAttaquant'; elements: readonly ElementKey[] }
   | { quand: 'pvSousSeuil'; seuilPct: number; seuilCompris: boolean }
   | { quand: 'selonPvRestants' }
+  | { quand: 'statAttaquantPlusBasse'; stat: StatComparee }
 ) & { pct: number; resteHorsCalcul?: RaisonHorsCalcul };
+
+/** Une stat qu'un passif compare entre l'attaquant et son porteur. */
+export type StatComparee = 'atk' | 'def' | 'spd';
 
 /**
  * Pourquoi une réduction de dégâts n'entre pas dans le calcul.
  *
- * - `allies` : elle protège les alliés du porteur, pas le porteur ;
+ * - `allies` : elle protège les alliés du porteur, pas le porteur (elle compte
+ *   quand le porteur est l'allié choisi : `reductionPourSesAllies`) ;
+ * - `hausseSubie` : en plus de protéger ses alliés, elle augmente les dégâts
+ *   que reçoit le porteur, sans qu'on sache où ce pourcentage entre dans
+ *   l'équation ;
  * - `etat` : elle dépend d'un état du combat que les deux fiches ne disent pas
  *   (effets posés, tour en cours, compteur, rechargement) ;
  * - `courbe` : sa valeur suit une échelle que le jeu n'écrit pas ;
- * - `comparaison` : elle compare une stat des deux monstres, sans qu'on sache
- *   laquelle le jeu lit (avec ou sans renforcement) ;
- * - `texte` : le texte du jeu ne dit pas qui elle protège ;
- * - `coupMortel` : le porteur survit à un coup qui devait le tuer (dégâts
- *   annulés, Endurer, Invincible) : c'est le VERDICT qui n'en tient pas
- *   compte, pas les dégâts ;
+ * - `coupMortel` : le porteur survit à un coup qui devait le tuer (Endurer,
+ *   Invincible, dégâts annulés et la suite) : c'est le VERDICT qui n'en tient
+ *   pas compte, pas les dégâts ;
  * - `autre` : elle n'est pas un pourcentage des dégâts (dégâts annulés par
- *   chance ou par tour, coup divisé par deux, plafond, points retirés) ;
+ *   chance ou par tour, points retirés) ;
  * - `nonClasse` : une compétence que la donnée marque « Decrease Damage » et
  *   que personne n'a encore lue. tests/reductions-subies.test.ts refuse qu'il
  *   en reste une dans le corpus.
  */
 export type RaisonHorsCalcul =
   | 'allies'
+  | 'hausseSubie'
   | 'etat'
   | 'courbe'
-  | 'comparaison'
-  | 'texte'
   | 'coupMortel'
   | 'autre'
   | 'nonClasse';
 
 const toujours = (pct: number): RegleDeReduction => ({ quand: 'toujours', pct });
+const plusBasse = (stat: StatComparee, pct: number): RegleDeReduction => ({ quand: 'statAttaquantPlusBasse', stat, pct });
 const face = (elements: readonly ElementKey[], pct: number, resteHorsCalcul?: RaisonHorsCalcul): RegleDeReduction => ({
   quand: 'elementAttaquant',
   elements,
@@ -158,6 +168,24 @@ const REDUCTIONS_SUBIES_PAR_ID_CONNUS: Record<number, RegleDeReduction> = {
   // Bloody Skin (Kernodon) : « Decreases the inflicted damage from opponents of
   // Wind Attribute by 50% ».
   8711: face(['wind'], 50),
+  // Blessing (Ermeda) : « Reduces damage dealt by Fire attributes by 50% ».
+  // ⚠️ Le texte ne dit pas qui est protégé : « pour elle seule » est une règle
+  // DONNÉE PAR L'UTILISATEUR (2026-12-27), sans relevé en jeu.
+  2313: face(['fire'], 50),
+
+  // ⚠️ Les trois suivants comparent une stat de l'attaquant à celle du
+  // porteur. Le texte ne dit pas laquelle le jeu lit : les stats AU COMBAT des
+  // deux monstres (lead, buffs et passifs compris) sont une règle DONNÉE PAR
+  // L'UTILISATEUR (2026-12-27), sans relevé en jeu.
+  // Long Waiting (Misty) : « the damage you receive from the enemy who has
+  // slower Attack Speed than you is decreased by 20% ».
+  11514: plusBasse('spd', 20),
+  // Winds and Clouds (Feng Yan) : « The damage received from the enemy with
+  // lower Defense than yours decreases by 20% ».
+  12013: plusBasse('def', 20),
+  // Almighty Strength (Mi Ying) : « Decreases the incoming damage by 40% […]
+  // if the enemy's Attack Power is lower than yours ».
+  12015: plusBasse('atk', 40),
 
   // Barrier (Kuhn, Kugo) : « Reduces incoming damage by 40% when your HP falls
   // below 50% ». La note de la donnée dit « When HP lower than 40% » : le
@@ -185,19 +213,102 @@ const REDUCTIONS_SUBIES_PAR_ID_CONNUS: Record<number, RegleDeReduction> = {
   18613: { quand: 'selonPvRestants', pct: 30 },
 };
 
+/**
+ * Ce qu'un passif fait d'un coup reçu sans être un pourcentage des dégâts :
+ *
+ * - `plafondParCoup` : un coup ne retire pas plus que `pctPvMax` % des PV max
+ *   du porteur ;
+ * - `coupMortelAnnule` : le premier coup qui devait tuer le porteur est annulé,
+ *   les suivants frappent ;
+ * - `critiqueReduit` : un coup critique reçu est multiplié par `facteur`.
+ */
+export type ProtectionDuPorteur =
+  | { genre: 'plafondParCoup'; pctPvMax: number }
+  | { genre: 'coupMortelAnnule' }
+  | { genre: 'critiqueReduit'; facteur: number };
+
+// Les passifs de protection que le calcul lit, par identifiant de compétence.
+// Comme les réductions : chaque valeur vient du texte du jeu, cité.
+const PROTECTIONS_PAR_ID_CONNUS: Record<number, ProtectionDuPorteur> = {
+  // Protection of Light (Groggo) : « The inflicted damage of one attack won't
+  // exceed 20% of the MAX HP ». La donnée ne porte aucun effet.
+  2414: { genre: 'plafondParCoup', pctPvMax: 20 },
+  // Noble Blood (Laika) : « the inflicted damage of one attack won't exceed 24%
+  // of the MAX HP ». La donnée ne porte aucun effet.
+  7812: { genre: 'plafondParCoup', pctPvMax: 24 },
+  // Narrow Escape (Garo) : « Offsets a single fatal damage […]. This effect is
+  // activated only once between your turns ». ⚠️ Ce que « annulé » veut dire
+  // pour un sort à plusieurs coups (le coup qui devait le tuer ne porte rien,
+  // un coup suivant peut le tuer) est une règle DONNÉE PAR L'UTILISATEUR
+  // (2026-12-27), pour Garo seul : les autres survies à un coup mortel restent
+  // hors calcul (`coupMortel`).
+  4812: { genre: 'coupMortelAnnule' },
+  // First Aid (Camilla) : « When hit by a Critical Hit, decreases the damage
+  // taken by half ». swcalc la range parmi les réductions multiplicatives.
+  6011: { genre: 'critiqueReduit', facteur: 0.5 },
+};
+
+// Les passifs qui réduisent les dégâts que reçoivent les ALLIÉS de leur
+// porteur, sans autre condition que l'élément de l'attaquant : la réduction
+// que pose l'allié choisi sur le défenseur. Le texte du jeu dit de chacun
+// qu'elle « ne se cumule pas avec les autres réductions de dégâts » : elle
+// concourt avec le passif du défenseur, la plus forte seule compte.
+//
+// Ceux qui dépendent d'un état du combat (Nigong, Ludo, Euldong, Gideon…) n'y
+// sont pas : ils restent hors calcul.
+const REDUCTIONS_POUR_ALLIES_PAR_ID_CONNUS: Record<number, RegleDeReduction> = {
+  // Resist Element (Priz) : « Decreases the inflicted damage on the ally from
+  // Water, Fire, and Wind attributes by 25% ». La donnée porte `quantite: 20`.
+  1714: face(['water', 'fire', 'wind'], 25),
+  // Knighthood (Darion) : « Decreases the damage that other allies receive by
+  // 20% ». La donnée porte `quantite: 15`.
+  6614: toujours(20),
+  // Knighthood (Darion, second éveil) : « Decreases the damage that other
+  // allies receive by 30%, but increases the damage you receive by 15% ».
+  6664: toujours(30),
+  // Control (Dias) : « reduces the damage that other allies receive by 15% ».
+  7415: toujours(15),
+  // Himmel the Hero (Himmel), Skyborne Knight (Kiel) : « Decreases the damage
+  // that other allies receive by 20% ».
+  24811: toujours(20),
+  25311: toujours(20),
+  // Ally Cover (Fern), Safety Protocol (Ruhe) : « decreases the damage other
+  // allies receive by 10% ».
+  25014: toujours(10),
+  25514: toujours(10),
+};
+
+// Les monstres obtenables qui portent un de ces passifs, par identifiant de
+// MONSTRE : la liste que l'écran propose pour « l'allié qui réduit les
+// dégâts ». Un monstre du bestiaire ne porte pas ses compétences (elles sont
+// dans une fiche par monstre) : cette table évite de charger des fiches pour
+// remplir une liste, et tests/reductions-subies.test.ts la compare au corpus.
+const PORTEURS_DE_REDUCTION_POUR_ALLIES_CONNUS: Record<number, number> = {
+  10804: 1714, // Elemental (Lumière)
+  10814: 1714, // Priz
+  15204: 6614, // Vagabond (Lumière)
+  15214: 6614, // Darion
+  15234: 6664, // Darion, second éveil
+  16205: 7415, // Death Knight (Ténèbres)
+  16215: 7415, // Dias
+  35611: 24811, // Himmel
+  35814: 25014, // Fern
+  36211: 25311, // Kiel
+  36414: 25514, // Ruhe
+};
+
 // Les compétences qui réduisent, annulent ou plafonnent des dégâts reçus et que
 // le calcul ne lit pas, avec la raison.
 //
 // Celles que la donnée marque « Decrease Damage » y sont TOUTES, lues une par
 // une (le test du corpus le vérifie). Celles que seul le texte du jeu signale
-// (aucun effet dans la donnée : Kiel, Groggo, Laika, les protections contre un
-// coup mortel…) y sont à mesure qu'on les relève : cette part-là n'est pas
-// garantie complète.
+// (aucun effet dans la donnée : Kiel, les protections contre un coup mortel…)
+// y sont à mesure qu'on les relève : cette part-là n'est pas garantie complète.
 const REDUCTIONS_HORS_CALCUL_PAR_ID_CONNUS: Record<number, Exclude<RaisonHorsCalcul, 'nonClasse'>> = {
   // ── Protègent les alliés du porteur ──────────────────────────────────────
   1714: 'allies', // Resist Element (Priz) : « on the ally », Eau, Feu et Vent
   6614: 'allies', // Knighthood (Darion) : « other allies »
-  6664: 'allies', // Knighthood (Darion, second éveil) : et +15 % reçus par lui
+  6664: 'hausseSubie', // Knighthood (Darion, second éveil) : « other allies », et +15 % reçus par lui
   9414: 'allies', // Heavenly Protection (Nigong) : tous les alliés, sort en rechargement
   12112: 'allies', // Roll Again (Ludo) : tous les alliés, selon le dé
   13512: 'allies', // Statue of Protection (Kunite) : alliés, coups multiples
@@ -250,18 +361,9 @@ const REDUCTIONS_HORS_CALCUL_PAR_ID_CONNUS: Record<number, Exclude<RaisonHorsCal
   25111: 'courbe', // I'm Still Standing (Stark) : jusqu'à 50 %, selon les PV perdus
   25611: 'courbe', // Unyielding Axe (Robust) : idem
 
-  // ── Comparent une stat des deux monstres ─────────────────────────────────
-  11514: 'comparaison', // Long Waiting (Misty) : attaquant plus lent, 20 %
-  12013: 'comparaison', // Winds and Clouds (Feng Yan) : attaquant à la DEF plus basse, 20 %
-  12015: 'comparaison', // Almighty Strength (Mi Ying) : attaquant à l'ATQ plus basse, 40 %
-
-  // ── Le texte ne dit pas qui est protégé ──────────────────────────────────
-  2313: 'texte', // Blessing (Ermeda) : « Reduces damage dealt by Fire attributes by 50% »
-
   // ── Le porteur survit à un coup mortel (aucun effet « Decrease Damage ») ─
   1563: 'coupMortel', // Enrage (Gamir) : Endurer
   1578: 'coupMortel', // Enrage (Gamir, non jouable)
-  4812: 'coupMortel', // Narrow Escape (Garo) : annule un coup mortel entre deux tours
   10012: 'coupMortel', // Elemental King (Theomars) : Endurer
   13015: 'coupMortel', // Weight of Death (Trasar) : annule les dégâts mortels, arme hors de la main
   13616: 'coupMortel', // Rider (Barbara) : descend de sa monture
@@ -282,10 +384,7 @@ const REDUCTIONS_HORS_CALCUL_PAR_ID_CONNUS: Record<number, Exclude<RaisonHorsCal
   25513: 'coupMortel', // Safety Barrier (Ruhe) : idem
 
   // ── Ne sont pas un pourcentage des dégâts ────────────────────────────────
-  2414: 'autre', // Protection of Light (Groggo) : un coup ne dépasse pas 20 % des PV max — sans effet dans la donnée
   4714: 'autre', // Camouflage (Figaro) : annule les dégâts, 25 % de chances — sans effet dans la donnée
-  6011: 'autre', // First Aid (Camilla) : coup critique divisé par deux
-  7812: 'autre', // Noble Blood (Laika) : un coup ne dépasse pas 24 % des PV max — sans effet dans la donnée
   9811: 'autre', // Trained Skin (Talc) : moitié si le coup vaut moins de 20 % des PV max
   12213: 'autre', // Salvation Song (Triana) : annule un coup mortel sur un allié
   13911: 'autre', // Mind's Eye (Ryu) : annule les dégâts pendant le tour ennemi
@@ -315,9 +414,17 @@ export interface ReductionHorsCalcul {
   raison: RaisonHorsCalcul;
 }
 
+export interface PassifDeProtection {
+  skillCom2usId: number;
+  nom: string;
+  protection: ProtectionDuPorteur;
+}
+
 export interface ReductionsDuMonstre {
   /** Les passifs dont le calcul lit la réduction. */
   passifs: PassifDeReduction[];
+  /** Les passifs qui plafonnent, annulent ou divisent un coup reçu, et que le calcul lit. */
+  protections: PassifDeProtection[];
   /** Les réductions que porte la fiche et que le calcul ne lit pas, pour le dire. */
   horsCalcul: ReductionHorsCalcul[];
 }
@@ -329,29 +436,63 @@ export interface ReductionsDuMonstre {
  */
 export function reductionsDuMonstre(detail: DetailMonstre | null): ReductionsDuMonstre {
   const passifs: PassifDeReduction[] = [];
+  const protections: PassifDeProtection[] = [];
   const horsCalcul: ReductionHorsCalcul[] = [];
   for (const c of detail?.competences ?? []) {
     if (c.com2usId == null) continue;
+    // Le nom du jeu, sans le suffixe « (Passive) » : la règle de « Stats acquises en combat ».
+    const nom = c.nom.replace(/\s*\(Passive\)\s*$/i, '');
     const regle = REDUCTIONS_SUBIES_PAR_ID_CONNUS[c.com2usId];
     if (regle) {
-      passifs.push({ skillCom2usId: c.com2usId, nom: c.nom, regle });
-      if (regle.resteHorsCalcul) horsCalcul.push({ skillCom2usId: c.com2usId, nom: c.nom, raison: regle.resteHorsCalcul });
+      passifs.push({ skillCom2usId: c.com2usId, nom, regle });
+      if (regle.resteHorsCalcul) horsCalcul.push({ skillCom2usId: c.com2usId, nom, raison: regle.resteHorsCalcul });
+      continue;
+    }
+    const protection = PROTECTIONS_PAR_ID_CONNUS[c.com2usId];
+    if (protection) {
+      protections.push({ skillCom2usId: c.com2usId, nom, protection });
       continue;
     }
     const raison = REDUCTIONS_HORS_CALCUL_PAR_ID_CONNUS[c.com2usId];
-    if (raison) horsCalcul.push({ skillCom2usId: c.com2usId, nom: c.nom, raison });
+    if (raison) horsCalcul.push({ skillCom2usId: c.com2usId, nom, raison });
     else if (c.effets.some((e) => e.nom === EFFET_REDUCTION)) {
-      horsCalcul.push({ skillCom2usId: c.com2usId, nom: c.nom, raison: 'nonClasse' });
+      horsCalcul.push({ skillCom2usId: c.com2usId, nom, raison: 'nonClasse' });
     }
   }
-  return { passifs, horsCalcul };
+  return { passifs, protections, horsCalcul };
 }
+
+/** La réduction qu'un monstre pose sur ses alliés par son passif. */
+export interface ReductionPourAllies {
+  skillCom2usId: number;
+  regle: RegleDeReduction;
+}
+
+/**
+ * La réduction de dégâts que ce monstre (par son identifiant de monstre) pose
+ * sur ses ALLIÉS ; `null` s'il n'en pose pas que le calcul lise. C'est ce qui
+ * fait de lui un « allié qui réduit les dégâts » du défenseur.
+ */
+export function reductionPourSesAllies(monstreCom2usId: number | null): ReductionPourAllies | null {
+  if (monstreCom2usId === null) return null;
+  const skillCom2usId = PORTEURS_DE_REDUCTION_POUR_ALLIES_CONNUS[monstreCom2usId];
+  const regle = skillCom2usId === undefined ? undefined : REDUCTIONS_POUR_ALLIES_PAR_ID_CONNUS[skillCom2usId];
+  return skillCom2usId !== undefined && regle ? { skillCom2usId, regle } : null;
+}
+
+/** Les stats au combat qu'un passif compare. */
+export type StatsComparees = Readonly<Record<StatComparee, number>>;
 
 /** Ce que le calcul sait du coup pour juger la condition d'un passif. */
 export interface SituationDuCoup {
   elementAttaquant: ElementKey | null;
   /** PV du défenseur avant le coup, en % de ses PV max. */
   pvRestantsPct: number;
+  /**
+   * Les stats au combat des deux monstres, pour un passif qui les compare.
+   * Absentes : un tel passif ne retire rien.
+   */
+  statsAuCombat?: { attaquant: StatsComparees; defenseur: StatsComparees };
 }
 
 /** Ce que la règle retire aux dégâts de ce coup, en % : 0 quand sa condition n'est pas remplie. */
@@ -367,7 +508,16 @@ export function reductionDeLaRegle(regle: RegleDeReduction, situation: Situation
         : 0;
     case 'selonPvRestants':
       return (regle.pct * Math.min(100, Math.max(0, situation.pvRestantsPct))) / 100;
+    case 'statAttaquantPlusBasse': {
+      const stats = situation.statsAuCombat;
+      return stats && stats.attaquant[regle.stat] < stats.defenseur[regle.stat] ? regle.pct : 0;
+    }
   }
+}
+
+/** La règle suit-elle les PV du porteur ? Elle se juge alors avant chaque coup du sort. */
+export function regleSuitLesPv(regle: RegleDeReduction): boolean {
+  return regle.quand === 'pvSousSeuil' || regle.quand === 'selonPvRestants';
 }
 
 /** Un passif de réduction et ce qu'il retire à ce coup. */
@@ -404,7 +554,8 @@ const IGNORE_REDUCTION_PAR_ID_CONNUS: ReadonlySet<number> = new Set([5708, 5710]
  * attaques (Lava Armor d'Iron, Sharp Intuition d'Übel, Giant Killer d'Irren).
  *
  * Ce que ce coup ignore au juste est décidé par l'appelant
- * (`defenseOpposee`, calculateurDegats.ts).
+ * (`calculerAffrontement`, calculateurDegats.ts) : les boucliers et le buff
+ * de DEF du défenseur, pas ses réductions.
  */
 export function coupIgnoreLesReductions(detail: DetailMonstre | null, skillCom2usId: number | null): boolean {
   const ignore = (c: Competence) =>
@@ -416,8 +567,22 @@ export function coupIgnoreLesReductions(detail: DetailMonstre | null, skillCom2u
   return toutes.some((c) => (c.passif || (skillCom2usId !== null && c.com2usId === skillCom2usId)) && ignore(c));
 }
 
-/** Les identifiants classés, pour la vérification du corpus (tests/reductions-subies.test.ts). */
-export const REDUCTIONS_CLASSEES: { lues: readonly number[]; horsCalcul: readonly number[] } = {
+/**
+ * Les identifiants classés, pour la vérification du corpus
+ * (tests/reductions-subies.test.ts). `lues`, `protections` et `horsCalcul` se
+ * partagent les compétences d'un PORTEUR ; `pourAllies` (des compétences) et
+ * `porteursPourAllies` (des monstres) décrivent ce qu'un ALLIÉ pose.
+ */
+export const REDUCTIONS_CLASSEES: {
+  lues: readonly number[];
+  protections: readonly number[];
+  horsCalcul: readonly number[];
+  pourAllies: readonly number[];
+  porteursPourAllies: readonly number[];
+} = {
   lues: Object.keys(REDUCTIONS_SUBIES_PAR_ID_CONNUS).map(Number),
+  protections: Object.keys(PROTECTIONS_PAR_ID_CONNUS).map(Number),
   horsCalcul: Object.keys(REDUCTIONS_HORS_CALCUL_PAR_ID_CONNUS).map(Number),
+  pourAllies: Object.keys(REDUCTIONS_POUR_ALLIES_PAR_ID_CONNUS).map(Number),
+  porteursPourAllies: Object.keys(PORTEURS_DE_REDUCTION_POUR_ALLIES_CONNUS).map(Number),
 };

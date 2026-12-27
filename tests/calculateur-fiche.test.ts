@@ -31,11 +31,11 @@ import {
   calculerAffrontement,
   combattantDeLaSaisie,
   combattantDuBuild,
-  coupCalcule,
   defenseOpposee,
   defenseurAuCombat,
-  fourchetteDesDegats,
   issueDuCoup,
+  sortCalcule,
+  type Encaissement,
 } from '../src/lib/calculateurDegats';
 import {
   ALLIES_SHIELD_MAX,
@@ -44,6 +44,8 @@ import {
   SETS_AURA_DE_LA_FICHE,
   SOURCE_IMPORT,
   STATS_DE_LA_FICHE,
+  alliesReducteurs,
+  avecAllieReducteur,
   avecContenu,
   avecFiche,
   avecSaisie,
@@ -56,6 +58,7 @@ import {
   ficheDuBuild,
   ligneLueParLeCalcul,
   lireEtatCalculateur,
+  reductionDeLAllieChoisi,
   reliqueChoisie,
   setsMaxPour,
   typesDeReliqueProposes,
@@ -81,6 +84,16 @@ const XING_ZHE = 16813;
 const FLYING_CARDS = 4703;
 // Le Shamann des ténèbres au second éveil : il porte Dark Guardian (2565).
 const SHAMANN_TENEBRES = 11535;
+// Deux alliés dont le passif réduit les dégâts que reçoivent leurs alliés.
+const DARION_2A = 15234;
+const DIAS = 16215;
+// Camilla porte First Aid (6011) ; la bombe de Seara, Fate of Destruction, ne peut pas être critique.
+const CAMILLA = 13811;
+const SEARA = 15713;
+const FATE_OF_DESTRUCTION = 7108;
+// Dragon's Might (S1 de Laika) ignore les effets bénéfiques qui réduisent les dégâts reçus.
+const LAIKA = 16612;
+const DRAGONS_MIGHT = 7817;
 
 function espece(com2usId: number): Monster {
   const m = monstersJson().find((x) => x.com2usId === com2usId);
@@ -92,12 +105,24 @@ function artefact(id: number, subs: [number, number][]): ArtifactDetail {
   return { id, kind: 'element', element: 'wind', level: 15, rarity: 5, main: { code: 100, value: 0 }, subs: subs.map(([code, value]) => ({ code, value })) };
 }
 
+// Un sort aux coups fixés, sans passif ni protection, sur un défenseur à 10 000 PV max.
+function sortFixe(coups: number[], pvActuels: number, bouclier: number, extra: Partial<Encaissement> = {}): Encaissement {
+  return {
+    pvMax: 10000, pvActuels, bouclier,
+    coups: () => coups,
+    passif: () => ({ passifPct: 0, passif: null, parLAllie: false }),
+    plafondParCoup: null, coupMortelAnnule: false,
+    ...extra,
+  };
+}
+
 export function testCalculateurVariance() {
-  titre('Calculateur — fourchette de variance et verdict (± 2,8 % cités de swcalc, en ENVELOPPE sur le total : hypothèse de bornes, sans relevé)');
+  titre('Calculateur — fourchette de variance et verdict (± 2,8 % cités de swcalc, en ENVELOPPE sur tous les coups : hypothèse de bornes, sans relevé)');
   egal(VARIANCE_DEGATS_PCT, 2.8, 'la variance citée : ± 2,8 %');
-  const f = fourchetteDesDegats(10000);
-  ok(Math.abs(f.min - 9720) < 1e-6 && Math.abs(f.max - 10280) < 1e-6, '10 000 de dégâts : de 9 720 à 10 280');
-  egal(fourchetteDesDegats(-5), { min: 0, max: 0 }, 'des dégâts négatifs : fourchette nulle');
+  const coupCalcule = (degats: number, pvActuels: number, bouclier: number) => sortCalcule(sortFixe([degats], pvActuels, bouclier));
+  const f = coupCalcule(10000, 0, 0);
+  ok(Math.abs(f.degatsMin - 9720) < 1e-6 && Math.abs(f.degatsMax - 10280) < 1e-6, '10 000 de dégâts : de 9 720 à 10 280');
+  egal([coupCalcule(-5, 10000, 0).degatsMin, coupCalcule(-5, 10000, 0).degatsMax], [0, 0], 'des dégâts négatifs : fourchette nulle');
 
   // PV 10 000, sans bouclier : le tirage bas tue à partir de 10 000 / 0,972.
   const seuilSur = 10000 / (1 - VARIANCE_DEGATS_PCT / 100);
@@ -116,8 +141,22 @@ export function testCalculateurVariance() {
 
   const c = coupCalcule(6500, 5000, 1500);
   egal({ degats: c.degats, bouclierAbsorbe: c.bouclierAbsorbe, pvPerdus: c.pvPerdus, pvRestants: c.pvRestants, tue: c.tue }, issueDuCoup(6500, 5000, 1500),
-    'le coup calculé garde l’issue centrale, inchangée');
+    'le sort calculé garde l’issue centrale, inchangée');
   ok(c.degatsMin < c.degats && c.degats < c.degatsMax, 'la fourchette encadre la valeur centrale');
+
+  titre('Calculateur — le verdict d’un sort à plusieurs coups : les trois tirages sont encaissés coup par coup');
+  const deuxCoups = sortCalcule(sortFixe([5000, 5000], 10000, 0));
+  egal([deuxCoups.tue, deuxCoups.verdict], [true, 'incertain'], 'deux coups de 5 000 sur 10 000 PV : le centre tue, pas le tirage bas');
+  ok(Math.abs(deuxCoups.degatsMin - 9720) < 1e-6 && Math.abs(deuxCoups.degatsMax - 10280) < 1e-6, '… la fourchette porte sur la somme des coups');
+  egal(sortCalcule(sortFixe([5200, 5200], 10000, 0)).verdict, 'tue', 'deux coups de 5 200 : même au plus bas, le second tue');
+  egal(sortCalcule(sortFixe([4800, 4800], 10000, 0)).verdict, 'survit', 'deux coups de 4 800 : même au plus haut, il survit');
+
+  // Un coup mortel annulé : le tirage le plus haut peut porter MOINS de dégâts que le centre.
+  const annule = sortCalcule(sortFixe([9900], 10000, 0, { coupMortelAnnule: true }));
+  egal([annule.verdict, annule.degats], ['survit', 9900], 'un coup de 9 900 sur un défenseur qui annule un coup mortel : il survit aux trois tirages');
+  egal([annule.degatsMin, annule.degatsMax], [0, 9900], '… au tirage haut le coup tuait, donc il est annulé : la fourchette va de 0 à 9 900');
+  egal(sortCalcule(sortFixe([5200, 5200, 5200], 10000, 0, { coupMortelAnnule: true })).verdict, 'tue',
+    'trois coups de 5 200 : le second est annulé, le troisième tue aux trois tirages');
 }
 
 export function testCalculateurFicheSaisie() {
@@ -243,7 +282,8 @@ export function testCalculateurFicheLignes() {
     const defenseur = combattantDeLaSaisie(base, 'wind', { bonus: { hp: 9000, def: 500 }, lignesArtefacts: subs.map(([code, value]) => ({ code, value })) });
     return JSON.stringify([
       defenseurAuCombat(defenseur, buffs),
-      ...(['fire', 'water', 'wind', 'light', 'dark'] as const).map((el) => defenseOpposee(defenseur, { reglage: buffs, pvRestantsPct: 100 }, el)),
+      ...(['fire', 'water', 'wind', 'light', 'dark'] as const).map((el) =>
+        defenseOpposee(defenseur, { reglage: buffs, pvRestantsPct: 100 }, { elementAttaquant: el, pvRestantsPct: 100 })),
     ]);
   };
   const neutre = mesure([]);
@@ -294,7 +334,8 @@ export function testCalculateurEtatRelu() {
     pvRestantsPct: 80,
     alliesShield: [{ monstreId: '789', sets: 2 }],
     bouclierEnPlus: 3000,
-    reductionSaisiePct: 15,
+    allieReducteur: '987',
+    renvoiDeDegats: true,
     passifDesactive: true,
   };
   egal(lireEtatCalculateur(JSON.stringify(etat)), JSON.parse(JSON.stringify(etat)), 'aller-retour : l’état écrit se relit à l’identique');
@@ -307,7 +348,8 @@ export function testCalculateurEtatRelu() {
     pvRestantsPct: 250,
     alliesShield: [{ monstreId: '1', sets: 9 }, { monstreId: '', sets: 1 }, 'x', ...Array.from({ length: 8 }, (_, i) => ({ monstreId: `a${i}`, sets: 1 }))],
     bouclierEnPlus: -40,
-    reductionSaisiePct: 'beaucoup',
+    allieReducteur: 12,
+    renvoiDeDegats: 'oui',
     passifDesactive: 'oui',
   };
   const relu = lireEtatCalculateur(JSON.stringify(abime));
@@ -319,7 +361,15 @@ export function testCalculateurEtatRelu() {
   egal(relu.alliesShield.length, ALLIES_SHIELD_MAX, `au plus ${ALLIES_SHIELD_MAX} alliés porteurs de Shield`);
   egal(relu.alliesShield[0], { monstreId: '1', sets: 3 }, 'neuf sets : ramenés à trois');
   ok(relu.alliesShield.every((a) => a.monstreId !== ''), 'un allié sans espèce est écarté');
-  egal([relu.bouclierEnPlus, relu.reductionSaisiePct, relu.passifDesactive], [0, 0, false], 'bouclier négatif, réduction illisible, interrupteur illisible : défauts');
+  egal(
+    [relu.bouclierEnPlus, relu.allieReducteur, relu.renvoiDeDegats, relu.passifDesactive],
+    [0, null, false, false],
+    'bouclier négatif, allié illisible, interrupteurs illisibles : défauts',
+  );
+  egal(lireEtatCalculateur(JSON.stringify({ ...etat, allieReducteur: '' })).allieReducteur, null, 'un allié sans espèce : aucun allié');
+  // Un état gardé avant le choix de l'allié portait une réduction en % : elle n'est plus lue.
+  const ancien = lireEtatCalculateur(JSON.stringify({ ...etat, allieReducteur: undefined, renvoiDeDegats: undefined, reductionSaisiePct: 20 }));
+  egal([ancien.allieReducteur, ancien.renvoiDeDegats, 'reductionSaisiePct' in ancien], [null, false, false], 'un état d’avant ces champs : ni allié ni buff, et l’ancien pourcentage saisi est écarté');
 
   const saisie = lireEtatCalculateur(JSON.stringify({
     ...etat,
@@ -371,6 +421,11 @@ export function testCalculateurEtatTransitions() {
 
   const guilde = avecContenu(depart, 'guilde');
   egal([guilde.reglageAttaquant.summonerSkills, guilde.reglageDefenseur.summonerSkills], ['guilde', 'guilde'], 'le contenu vaut pour les deux monstres');
+
+  const avecAllie = avecAllieReducteur(depart, '7');
+  egal(avecAllie.allieReducteur, '7', 'choisir un allié qui réduit les dégâts');
+  egal(avecAllieReducteur(avecAllie, null).allieReducteur, null, '… puis « Aucun »');
+  egal(avecFiche(avecAllie, 'defenseur', ficheDeLEspece('4')).allieReducteur, '7', 'changer de défenseur garde l’allié : il vaut pour toute son équipe');
 }
 
 export function testCalculateurCalculDeLEtat() {
@@ -412,15 +467,47 @@ export function testCalculateurCalculDeLEtat() {
     '… et les dégâts sans le passif, × 0,65, sont ceux avec lui');
   egal(coupe.pret && coupe.reductions.passifs.length, 1, '… la fiche continue de le nommer');
 
-  // Une réduction posée par un allié concourt avec le passif : la plus forte.
-  const allie = calculDeLEtat({ ...etat, reductionSaisiePct: 50 }, attaquant, defenseur, () => null);
-  egal(allie.pret && allie.affrontement.oppose.passifPct, 50, 'une réduction saisie de 50 % l’emporte sur le passif de 35 %');
+  // L'allié qui réduit les dégâts : son passif concourt avec celui du défenseur, le plus fort seul.
+  const darion = espece(DARION_2A);
+  const dias = espece(DIAS);
+  const bestiaire = (id: string) => [darion, dias, lushen, xingZhe].find((m) => String(m.id) === id) ?? null;
+  const avecDarion = calculDeLEtat(avecAllieReducteur(etat, String(darion.id)), attaquant, defenseur, bestiaire);
+  egal(avecDarion.pret && [avecDarion.reductionDeLAllie?.skillCom2usId, avecDarion.reductionDeLAllie?.regle.pct], [6664, 30],
+    'Darion (second éveil) choisi comme allié : Knighthood, 30 %');
+  egal(avecDarion.pret && [avecDarion.affrontement.oppose.passifPct, avecDarion.affrontement.oppose.parLAllie], [35, false],
+    '30 % de l’allié sous 35 % de passif : le passif de Xing Zhe reste, sans cumul');
+  const darionSeul = calculDeLEtat({ ...avecAllieReducteur(etat, String(darion.id)), passifDesactive: true }, attaquant, defenseur, bestiaire);
+  egal(darionSeul.pret && [darionSeul.affrontement.oppose.passifPct, darionSeul.affrontement.oppose.parLAllie], [30, true],
+    'passifs du défenseur verrouillés : le passif de l’allié compte toujours, 30 %');
+  ok(darionSeul.pret && coupe.pret && Math.abs(darionSeul.affrontement.critique.degats - coupe.affrontement.critique.degats * 0.7) < 1e-6,
+    '… et les dégâts perdent 30 %');
+  const avecDias = calculDeLEtat({ ...avecAllieReducteur(etat, String(dias.id)), passifDesactive: true }, attaquant, defenseur, bestiaire);
+  egal(avecDias.pret && avecDias.affrontement.oppose.passifPct, 15, 'Dias comme allié : 15 % (sa réduction face à la Lumière ne vaut que pour lui)');
+  const sansPassifPourAllies = calculDeLEtat(avecAllieReducteur(etat, String(lushen.id)), attaquant, defenseur, bestiaire);
+  egal(sansPassifPourAllies.pret && sansPassifPourAllies.reductionDeLAllie, null, 'un allié dont le passif ne protège pas ses alliés : aucune réduction');
+  egal(reductionDeLAllieChoisi(avecAllieReducteur(etat, 'inconnu'), bestiaire), null, 'un allié inconnu du bestiaire : aucune réduction');
+  egal(reductionDeLAllieChoisi(etat, bestiaire), null, 'aucun allié choisi : aucune réduction');
+  egal(
+    alliesReducteurs(monstersJson() as Monster[]).map((m) => m.com2usId).sort((a, b) => (a ?? 0) - (b ?? 0)),
+    [10814, DARION_2A, DIAS, 35611, 35814, 36211, 36414],
+    'les alliés proposés : Priz, Darion (le second éveil seul), Dias, Himmel, Fern, Kiel et Ruhe',
+  );
+
+  // Le buff Renvoi de dégâts : une réduction à part, qui multiplie.
+  const renvoi = calculDeLEtat({ ...etat, renvoiDeDegats: true }, attaquant, defenseur, bestiaire);
+  egal(renvoi.pret && renvoi.affrontement.oppose.facteurRenvoi, 0.7, 'buff Renvoi de dégâts posé : un facteur de 0,7');
+  ok(renvoi.pret && Math.abs(renvoi.affrontement.critique.degats - calcul.affrontement.critique.degats * 0.7) < 1e-6,
+    'CITÉ de swcalc, non mesuré : les dégâts perdent encore 30 %, en plus des 35 % du passif');
+  egal(calcul.affrontement.oppose.facteurRenvoi, 1, 'sans le buff : aucun facteur');
 
   // Les sets Shield des alliés, par leurs PV de base ; une espèce inconnue ne compte pas.
-  const pvBase = (id: string) => (id === 'allie' ? 10000 : null);
-  const boucliers = calculDeLEtat({ ...etat, alliesShield: [{ monstreId: 'allie', sets: 2 }, { monstreId: 'inconnu', sets: 3 }], bouclierEnPlus: 500 }, attaquant, defenseur, pvBase);
-  egal(boucliers.pret && boucliers.affrontement.bouclier, (monsterBaseStats(xingZhe).hp * 15) / 100 + (10000 * 15 * 2) / 100 + 500,
-    'bouclier : le sien, deux sets d’un allié à 10 000 PV de base, 500 d’un sort ; l’allié inconnu ne compte pas');
+  const pvDarion = monsterBaseStats(darion).hp;
+  const boucliers = calculDeLEtat(
+    { ...etat, alliesShield: [{ monstreId: String(darion.id), sets: 2 }, { monstreId: 'inconnu', sets: 3 }], bouclierEnPlus: 500 },
+    attaquant, defenseur, bestiaire,
+  );
+  egal(boucliers.pret && boucliers.affrontement.bouclier, (monsterBaseStats(xingZhe).hp * 15) / 100 + (pvDarion * 15 * 2) / 100 + 500,
+    'bouclier : le sien, deux sets d’un allié (15 % de ses PV de base chacun), 500 d’un sort ; l’allié inconnu ne compte pas');
 
   // Les hausses de stats des passifs du DÉFENSEUR comptent : Dark Guardian
   // (2565, DEF + 50 %, toujours actif) sur le Shamann des ténèbres.
@@ -435,6 +522,52 @@ export function testCalculateurCalculDeLEtat() {
     'la DEF du défenseur compte ses propres passifs de stats');
   ok(defenseurAuCombat(combattantGardien, DEFAULT_DAMAGE_SETUP, profils).def > defenseurAuCombat(combattantGardien, DEFAULT_DAMAGE_SETUP).def,
     '… et elle est plus haute que sans eux');
+  // Oubli verrouille TOUS les passifs (« Passive skills will be locked ») : ses stats de passif tombent aussi.
+  const gardienVerrouille = calculDeLEtat({ ...etatGardien, passifDesactive: true }, attaquant, { monstre: gardien, detail: ficheGardien }, () => null);
+  egal(gardienVerrouille.pret && gardienVerrouille.affrontement.defenseur.def, defenseurAuCombat(combattantGardien, DEFAULT_DAMAGE_SETUP).def,
+    'passifs verrouillés : la DEF du défenseur ne compte plus ses passifs de stats');
+
+  // Les protections du défenseur : First Aid de Camilla divise le coup critique reçu, sauf passifs verrouillés.
+  const camilla = espece(CAMILLA);
+  const cibleCamilla = { monstre: camilla, detail: fiche(CAMILLA) };
+  const etatCamilla = { ...etat, defenseur: avecSaisie(ficheDeLEspece(String(camilla.id)), { bonus: { hp: 9000, def: 500 } }) };
+  const contreCamilla = calculDeLEtat(etatCamilla, attaquant, cibleCamilla, () => null);
+  const camillaVerrouillee = calculDeLEtat({ ...etatCamilla, passifDesactive: true }, attaquant, cibleCamilla, () => null);
+  egal(
+    contreCamilla.pret && [contreCamilla.reductions.protections.map((p) => p.skillCom2usId), contreCamilla.affrontement.oppose.facteurCritique],
+    [[6011], 0.5],
+    'la protection de Camilla est lue sur sa fiche, et comptée : coup critique × 0,5',
+  );
+  egal(camillaVerrouillee.pret && camillaVerrouillee.affrontement.oppose.facteurCritique, 1, 'passifs verrouillés : sa protection ne compte plus');
+  ok(
+    contreCamilla.pret && camillaVerrouillee.pret &&
+      Math.abs(contreCamilla.affrontement.critique.degats - camillaVerrouillee.affrontement.critique.degats * 0.5) < 1e-6,
+    '… et le coup critique retrouve le double',
+  );
+  // Un sort qui ne peut pas être critique (la bombe de Seara) : First Aid ne joue sur aucun des deux coups.
+  const seara = espece(SEARA);
+  const bombe = calculDeLEtat(
+    { ...etatCamilla, attaquant: avecSaisie(ficheDeLEspece(String(seara.id)), { bonus: { atk: 1700 } }), reglageAttaquant: { ...DEFAULT_DAMAGE_SETUP, skillCom2usId: FATE_OF_DESTRUCTION } },
+    { monstre: seara, detail: fiche(SEARA) }, cibleCamilla, () => null,
+  );
+  egal(
+    bombe.pret && [bombe.sort.skillCom2usId, bombe.critPossible, bombe.affrontement.normal.degats > 0, bombe.affrontement.critique.degats === bombe.affrontement.normal.degats],
+    [FATE_OF_DESTRUCTION, false, true, true],
+    'Fate of Destruction ne peut pas être critique : le « coup critique » calculé est le coup normal, First Aid n’y touche pas',
+  );
+
+  // Un sort qui ignore les effets bénéfiques qui réduisent les dégâts : Dragon's Might de Laika passe le bouclier.
+  const laika = espece(LAIKA);
+  const quiIgnore = calculDeLEtat(
+    { ...etat, attaquant: avecSaisie(ficheDeLEspece(String(laika.id)), { bonus: { atk: 1700, cd: 120 } }), reglageAttaquant: { ...DEFAULT_DAMAGE_SETUP, skillCom2usId: DRAGONS_MIGHT } },
+    { monstre: laika, detail: fiche(LAIKA) }, defenseur, () => null,
+  );
+  egal(
+    quiIgnore.pret && [quiIgnore.ignoreLesReductions, quiIgnore.affrontement.bouclier > 0, quiIgnore.affrontement.critique.bouclierAbsorbe, quiIgnore.affrontement.oppose.passifPct],
+    [true, true, 0, 35],
+    'RÈGLE DONNÉE PAR L’UTILISATEUR, sans relevé : le set Shield de Xing Zhe est posé mais n’absorbe rien, son passif compte toujours',
+  );
+  ok(calcul.affrontement.critique.bouclierAbsorbe > 0, '… alors que Flying Cards, lui, entame ce bouclier');
 
   // PV restants : les PV actuels suivent, le verdict aussi.
   const entame = calculDeLEtat({ ...etat, pvRestantsPct: 1, defenseur: avecSaisie(etat.defenseur, { setsShield: 0 }) }, attaquant, defenseur, () => null);
