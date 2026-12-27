@@ -111,9 +111,9 @@ function artefact(id: number, subs: [number, number][]): ArtifactDetail {
 function sortFixe(coups: number[], pvActuels: number, bouclier: number, extra: Partial<Encaissement> = {}): Encaissement {
   return {
     pvMax: 10000, pvActuels, bouclier,
-    coups: () => coups,
+    coups: () => coups.map((degats) => ({ degats, critique: false, skillCom2usId: null })),
     passif: () => ({ passifPct: 0, passif: null, parLAllie: false }),
-    plafondParCoup: null, coupMortelAnnule: false,
+    facteurCritique: 1, plafondParCoup: null, coupMortelAnnule: false,
     ...extra,
   };
 }

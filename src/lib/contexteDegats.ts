@@ -29,6 +29,7 @@ import {
   monsterCritRateSelonVit,
   monsterCritSiPlusRapide,
   monsterOffensivePassives,
+  ReleveDesCoups,
   type ArtifactDamageProfile,
   type AurasPropres,
   type BonusDegatsConditionnelProfile,
@@ -38,7 +39,6 @@ import {
   type BonusSacrificeProfile,
   type CombatStatProfile,
   type ConditionMonstreProfile,
-  type CoupReleve,
   type DamageSetup,
   type MonsterWideDamageModifiers,
   type PassifOffensifProfile,
@@ -193,19 +193,36 @@ export function degatsDuContexte(
   );
 }
 
+/** Un coup tel que la cible le reçoit. */
+export interface CoupPorte {
+  /** Ses dégâts, la part d'un passif qui l'accompagne comprise (Feng Yan). */
+  degats: number;
+  /** Il est critique : ce qui ne joue que sur un coup critique reçu le concerne (Camilla). */
+  critique: boolean;
+  /** La compétence qui le porte : le sort, ou le passif offensif qui frappe à sa suite. */
+  skillCom2usId: number | null;
+}
+
 /**
- * Les dégâts de chaque coup de ce jeu de stats dans ce contexte, dans l'ordre
- * où `computeTotalDamage` les porte (les coups du sort, puis ceux des passifs
- * qui comptent). Leur somme est `degatsDuContexte` : c'est le même calcul,
- * relevé coup par coup, pour qui doit suivre la cible d'un coup à l'autre.
+ * Les coups de ce jeu de stats dans ce contexte, dans l'ordre où la cible les
+ * reçoit : ceux du sort, puis ceux des passifs qui comptent. C'est le calcul
+ * de `degatsDuContexte`, relevé coup par coup, pour qui doit suivre la cible
+ * d'un coup à l'autre.
+ *
+ * Sans `pvCible`, la somme de leurs dégâts est `degatsDuContexte`. Avec eux
+ * (les PV de la cible avant chaque coup, par rang, en % de ses PV max ; le
+ * dernier vaut pour les coups suivants), chaque coup est calculé sur ces PV-là
+ * au lieu de ceux que le calcul aurait creusés lui-même : un coup n'est juste
+ * que si les PV d'avant lui sont fournis (`ReleveDesCoups`).
  */
 export function coupsDuContexte(
   contexte: RealDamageContext,
   stats: StatRow[],
   propres: AurasPropres,
-  dmgPctRelique = 0
-): number[] {
-  const releve: CoupReleve[] = [];
+  dmgPctRelique = 0,
+  pvCible?: readonly number[]
+): CoupPorte[] {
+  const releve = new ReleveDesCoups(pvCible);
   computeTotalDamage(
     contexte.profile,
     contexte.passifs,
@@ -226,7 +243,15 @@ export function coupsDuContexte(
     undefined,
     releve
   );
-  return releve.map((coup) => coup.sort + coup.brut);
+  // Une entrée par coup reçu : la première part d'un rang est le coup lui-même
+  // (elle dit s'il est critique et qui le porte), les suivantes s'y ajoutent.
+  const coups: CoupPorte[] = [];
+  for (const part of releve.coups) {
+    const coup = coups[part.rang];
+    if (coup) coup.degats += part.sort + part.brut;
+    else coups[part.rang] = { degats: part.sort + part.brut, critique: part.critique, skillCom2usId: part.skillCom2usId };
+  }
+  return coups;
 }
 
 /** Le contexte complet, artéfacts compris. */

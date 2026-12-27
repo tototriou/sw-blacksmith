@@ -185,12 +185,26 @@ préparation). Détail :
 [moteur/artefacts.md § Partage entre les builds d'une file](../../03-developpeur/optimizer/moteur/artefacts.md#partage-entre-les-builds-dune-file).
 
 **Les dégâts de chaque coup.** `computeTotalDamage` reçoit, après le memo, un
-relevé facultatif (`CoupReleve[]`) : chaque coup porté y est versé, dans
-l'ordre du calcul (les coups du sort, puis ceux des passifs qui comptent). Le
-total ne change pas, au bit près, et la somme du relevé est ce total.
-`coupsDuContexte` (contexteDegats.ts) le rend pour un jeu de stats : le
+relevé facultatif (`ReleveDesCoups`) : chaque coup porté y est versé, dans
+l'ordre du calcul (les coups du sort, puis ceux des passifs qui comptent),
+avec son **rang** (le coup que la cible reçoit), s'il est **critique** et la
+**compétence** qui le porte. La part d'un passif qui frappe à chaque coup du
+sort (`coupsDuSortActif`, Winds and Clouds) porte le rang du coup qu'elle
+accompagne. Le total ne change pas, au bit près, et la somme du relevé est ce
+total. `coupsDuContexte` (contexteDegats.ts) le rend pour un jeu de stats, une
+entrée par coup reçu (`CoupPorte`) : le
 [Calculateur de dégâts](../calculateur-degats/README.md#le-sort-coup-par-coup)
 y suit le défenseur d'un coup à l'autre. Une recherche ne le demande jamais.
+
+Le relevé peut aussi **fournir** les PV de la cible avant chaque coup
+(`pvCible`, par rang, en % de ses PV max). Le calcul ne creuse alors plus
+lui-même la cible : le départ du sort et de chacune de ses parts, les PV de
+chaque coup du chemin séquentiel et le seuil d'un passif qui suit le sort
+lisent ces PV-là. C'est ce que demande le Calculateur de dégâts, dont le
+défenseur a un bouclier, un plafond par coup ou un coup annulé que ce modèle
+ne connaît pas. ⚠️ Aucun sort du corpus ne saute un coup selon les PV de la
+cible : un rang désigne le même coup quels que soient les PV fournis
+(`testCalculateurCoupsCorpus`).
 
 
 ## Ignore DEF à partir d'un coup choisi — les Blade Dancers

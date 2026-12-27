@@ -29,7 +29,14 @@ import {
   type DamageSetup,
   type SkillDamageProfile,
 } from '../src/lib/damage';
-import { contexteDegatsReels, contexteDegatsSansArtefacts, coupsDuContexte, degatsDuContexte, modificateursDuMonstre } from '../src/lib/contexteDegats';
+import {
+  contexteDegatsReels,
+  contexteDegatsSansArtefacts,
+  coupsDuContexte,
+  degatsDuContexte,
+  modificateursDuMonstre,
+  type CoupPorte,
+} from '../src/lib/contexteDegats';
 import {
   SHIELD_PCT_PV_BASE,
   bouclierDesSets,
@@ -229,25 +236,30 @@ export function testCalculateurDefenseur() {
     'un passif qui augmente les dégâts reçus : écrit dans le réglage, à part de la réduction',
   );
 
-  titre('Calculateur — les réductions multiplicatives du défenseur : Renvoi de dégâts sur tout coup, passif sur coup critique reçu');
+  titre('Calculateur — les réductions multiplicatives du défenseur : le réglage ne porte que le Renvoi de dégâts, le facteur du coup critique se pose à l’encaissement');
   const multiplie = { ...oppose, facteurRenvoi: 0.7, facteurCritique: 0.5 };
-  const facteur = (critique: boolean, sansCritique = false) =>
-    reglageContreLeDefenseur(reglage, defenseur, avecBuff, 60, multiplie, critique, sansCritique).enemyReductionFacteur;
-  egal(facteur(false), 0.7, 'coup normal : le Renvoi de dégâts seul, × 0,7');
-  egal(facteur(true), 0.35, 'coup critique : les deux se multiplient, × 0,35');
-  egal(facteur(true, true), 0.7, 'un sort qui ne peut pas être critique : le facteur du coup critique ne compte pas');
+  const facteur = (critique: boolean) => reglageContreLeDefenseur(reglage, defenseur, avecBuff, 60, multiplie, critique).enemyReductionFacteur;
+  egal(facteur(false), 0.7, 'mode normal : le Renvoi de dégâts, × 0,7');
+  egal(facteur(true), 0.7, 'mode critique : le Renvoi de dégâts seul aussi (le mode ne dit pas quels coups sont critiques)');
   egal(
-    reglageContreLeDefenseur(reglage, defenseur, avecBuff, 60, { ...oppose, facteurCritique: 0.5 }, false).enemyReductionFacteur,
+    reglageContreLeDefenseur(reglage, defenseur, avecBuff, 60, { ...oppose, facteurCritique: 0.5 }, true).enemyReductionFacteur,
     undefined,
-    'coup normal, sans Renvoi de dégâts : aucun facteur',
+    'sans Renvoi de dégâts : aucun facteur, même en mode critique',
   );
 }
 
 const SANS_PASSIF: PartDuPassif = { passifPct: 0, passif: null, parLAllie: false };
 
+// Des coups aux dégâts fixés, tous critiques ou aucun.
+const portes = (degats: number[], critique = false): CoupPorte[] => degats.map((d) => ({ degats: d, critique, skillCom2usId: null }));
+
 // Un sort aux coups fixés, sur 10 000 PV max, sans passif ni protection.
 function encaissement(coups: number[], extra: Partial<Encaissement> = {}): Encaissement {
-  return { pvMax: 10000, pvActuels: 10000, bouclier: 0, coups: () => coups, passif: () => SANS_PASSIF, plafondParCoup: null, coupMortelAnnule: false, ...extra };
+  return {
+    pvMax: 10000, pvActuels: 10000, bouclier: 0,
+    coups: () => portes(coups), passif: () => SANS_PASSIF, facteurCritique: 1, plafondParCoup: null, coupMortelAnnule: false,
+    ...extra,
+  };
 }
 
 export function testCalculateurEncaissement() {
@@ -277,7 +289,7 @@ export function testCalculateurEncaissement() {
 
   titre('Calculateur — RÈGLE DONNÉE PAR L’UTILISATEUR, sans relevé : la réduction qui suit les PV se recalcule avant chaque coup');
   const suitLesPv: Partial<Encaissement> = {
-    coups: (passifPct) => [3000, 3000].map((d) => d * (1 - passifPct / 100)),
+    coups: (passifPct) => portes([3000, 3000].map((d) => d * (1 - passifPct / 100))),
     passif: (pvRestantsPct) => ({ ...SANS_PASSIF, passifPct: (30 * pvRestantsPct) / 100 }),
   };
   const byungchul = encaisser(encaissement([], suitLesPv));
@@ -288,7 +300,7 @@ export function testCalculateurEncaissement() {
 
   titre('Calculateur — RÈGLE DONNÉE PAR L’UTILISATEUR pour Kuhn, Kugo et Jin Kazama Eau (HYPOTHÈSE pour Allen) : un seuil de PV franchi au milieu du sort compte pour les coups suivants');
   const seuil = encaisser(encaissement([], {
-    coups: (passifPct) => [3000, 3000, 3000].map((d) => d * (1 - passifPct / 100)),
+    coups: (passifPct) => portes([3000, 3000, 3000].map((d) => d * (1 - passifPct / 100))),
     passif: (pvRestantsPct) => ({ ...SANS_PASSIF, passifPct: pvRestantsPct < 50 ? 40 : 0 }),
   }));
   egal(seuil.coups.map((c) => [c.passifPct, c.degats]), [[0, 3000], [0, 3000], [40, 1800]], 'à 100 % puis 70 % de PV : rien ; à 40 % : 40 % retirés au troisième coup');
@@ -320,6 +332,45 @@ export function testCalculateurEncaissement() {
   egal(encaisser(encaissement([3000], { coupMortelAnnule: true, pvActuels: 0 })).coups[0].annule, false, 'un défenseur déjà à 0 PV : rien à annuler');
   const plafondPuisAnnulation = encaisser(encaissement([20000, 20000], { coupMortelAnnule: true, plafondParCoup: 6000 }));
   egal(plafondPuisAnnulation.coups.map((c) => [c.degats, c.annule]), [[6000, false], [0, true]], 'le plafond passe avant : c’est le coup plafonné qui tue ou non');
+
+  titre('Calculateur — chaque coup est calculé sur les PV que le défenseur a VRAIMENT avant lui, bouclier, plafond et coup annulé compris');
+  // Un sort de trois coups dont chacun porte `parPoint` dégâts par % de PV qu'il reste à la cible.
+  const suites: number[][] = [];
+  const litLesPv = (parPoint: number): Partial<Encaissement> => ({
+    coups: (_passifPct, pvAvant) => {
+      suites.push([...pvAvant]);
+      return portes([0, 1, 2].map((i) => parPoint * pvAvant[Math.min(i, pvAvant.length - 1)]!));
+    },
+  });
+  const sousBouclier = encaisser(encaissement([], { ...litLesPv(20), bouclier: 3000 }));
+  egal(suites, [[100], [100, 100], [100, 100, 90], [100, 100, 90, 72]], 'le sort est relu avant chaque coup, avec les PV connus jusqu’à lui');
+  egal(
+    sousBouclier.coups.map((c) => [c.degats, c.bouclierAbsorbe, c.pvPerdus]),
+    [[2000, 2000, 0], [2000, 1000, 1000], [1800, 0, 1800]],
+    'sous un bouclier de 3 000 : le second coup frappe encore une cible à pleins PV (creusée par le sort seul, elle recevrait 2 000, 1 600, 1 280)',
+  );
+  egal(
+    encaisser(encaissement([], { ...litLesPv(20), plafondParCoup: 1500 })).coups.map((c) => c.degats),
+    [1500, 1500, 1400],
+    'sous un plafond de 1 500 : le troisième coup lit les 70 % de PV que le plafond a laissés, pas les 64 % d’un sort non plafonné',
+  );
+  egal(
+    encaisser(encaissement([], { ...litLesPv(120), coupMortelAnnule: true })).coups.map((c) => [c.degats, c.annule]),
+    [[0, true], [12000, false], [0, false]],
+    'après un coup annulé : le coup suivant frappe une cible restée à pleins PV, et le dernier une cible à 0 PV',
+  );
+
+  titre('Calculateur — RÈGLE DONNÉE PAR L’UTILISATEUR, sans relevé (la moitié porte sur tout le coup critique) : le facteur du coup critique se pose sur les coups critiques, et sur eux seuls');
+  const mixte: CoupPorte[] = [{ degats: 3000, critique: true, skillCom2usId: null }, { degats: 3000, critique: false, skillCom2usId: null }];
+  const contreCamilla = encaisser(encaissement([], { coups: () => mixte, facteurCritique: 0.5 }));
+  egal(contreCamilla.coups.map((c) => [c.degats, c.critique]), [[1500, true], [3000, false]], 'le coup critique est divisé par deux, le coup normal reste entier');
+  egal(encaisser(encaissement([], { coups: () => mixte })).degats, 6000, 'sans ce passif : les deux coups entiers');
+  egal(
+    encaisser(encaissement([], { coups: () => portes([5000], true), facteurCritique: 0.5, plafondParCoup: 2000 })).coups.map((c) => [c.degats, c.plafonne]),
+    [[2000, true]],
+    'le facteur passe avant le plafond : 2 500 butent encore sur 2 000',
+  );
+  egal(encaisser(encaissement([], { coups: () => portes([1000], true), facteurCritique: 0.5 }), 1.028).degats, 514, 'la variance porte sur le coup déjà divisé');
 }
 
 export function testCalculateurParite() {
@@ -372,10 +423,14 @@ export function testCalculateurCoupsCorpus() {
   const ecarts: string[] = [];
   const changes: string[] = [];
   const invalides: string[] = [];
+  const rangsMouvants: string[] = [];
   let contextes = 0;
   let plusieursCoups = 0;
   let avecPassifs = 0;
   let scenarios = 0;
+  let sensiblesAuxPv = 0;
+  // Des suites de PV de la cible avant chaque coup : intacte, presque morte, entamée coup après coup, tombée au premier coup.
+  const suitesDePv = [[100], [1], [100, 60, 20], [100, 0]];
   for (const fichier of readdirSync(dossier).filter((f) => f.endsWith('.json'))) {
     const detail = JSON.parse(readFileSync(resolve(dossier, fichier), 'utf8')) as DetailMonstre;
     const monstre = modificateursDuMonstre(detail);
@@ -403,11 +458,22 @@ export function testCalculateurCoupsCorpus() {
         if (coups.length > 1) plusieursCoups++;
         if (rang >= 2 && monstre.passifs.length > 0) avecPassifs++;
         if (rang >= 2 && sort.effetsEntreCoups?.length) scenarios++;
-        const somme = coups.reduce((s, c) => s + c, 0);
+        const somme = coups.reduce((s, c) => s + c.degats, 0);
         const ou = `${fichier} ${sort.nom} (réglage ${rang})`;
         if (!proche(somme, total)) ecarts.push(`${ou} : somme ${somme} ≠ total ${total}`);
-        if (coups.some((c) => !Number.isFinite(c) || c < 0) || (total > 0 && coups.length === 0)) invalides.push(`${ou} : ${coups.join(', ')}`);
-        // Le total relu après le relevé : le relever n'a rien modifié de partagé.
+        if (coups.some((c) => !Number.isFinite(c.degats) || c.degats < 0) || (total > 0 && coups.length === 0)) {
+          invalides.push(`${ou} : ${coups.map((c) => c.degats).join(', ')}`);
+        }
+        // Avec les PV de la cible fournis coup par coup : le sort garde ses coups, à leur rang.
+        let sensible = false;
+        for (const pvCible of suitesDePv) {
+          const relus = coupsDuContexte(contexte, stats, propres, 6, pvCible);
+          if (relus.length !== coups.length) rangsMouvants.push(`${ou}, PV ${pvCible.join('/')} : ${relus.length} coups au lieu de ${coups.length}`);
+          if (relus.some((c) => !Number.isFinite(c.degats) || c.degats < 0)) invalides.push(`${ou}, PV ${pvCible.join('/')}`);
+          if (relus.some((c, i) => !proche(c.degats, coups[i]?.degats ?? 0))) sensible = true;
+        }
+        if (sensible) sensiblesAuxPv++;
+        // Le total relu après les relevés : relever n'a rien modifié de partagé.
         if (degatsDuContexte(contexte, stats, propres, 6) !== total) changes.push(ou);
       }
     }
@@ -417,6 +483,8 @@ export function testCalculateurCoupsCorpus() {
   egal(ecarts.slice(0, 8), [], 'la somme des coups est le total, à l’arrondi flottant près');
   egal(invalides.slice(0, 8), [], 'chaque coup est un nombre positif, et un sort qui frappe a au moins un coup');
   egal(changes.slice(0, 8), [], 'le total relu après le relevé est le même, au dernier bit');
+  egal(rangsMouvants.slice(0, 8), [], 'quels que soient les PV fournis pour la cible, le sort a le même nombre de coups : un rang désigne toujours le même coup');
+  ok(sensiblesAuxPv > 100, `${sensiblesAuxPv} calculs changent avec les PV fournis : ils sont bien lus`);
 
   titre('Calculateur — le relevé des coups : Lushen, une carte pour Flying Cards, trois cartes égales pour Amputation Magic');
   const lushen = modificateursDuMonstre(fiche(LUSHEN));
@@ -429,7 +497,11 @@ export function testCalculateurCoupsCorpus() {
   egal(coupsDe(FLYING_CARDS).length, 1, 'Flying Cards : un coup');
   const cartes = coupsDe(AMPUTATION_MAGIC);
   egal(cartes.length, 3, 'Amputation Magic : trois coups');
-  ok(cartes[0]! > 0 && cartes[0] === cartes[1] && cartes[1] === cartes[2], `égaux (${Math.round(cartes[0]!)} chacun)`);
+  ok(
+    cartes[0]!.degats > 0 && cartes[0]!.degats === cartes[1]!.degats && cartes[1]!.degats === cartes[2]!.degats,
+    `égaux (${Math.round(cartes[0]!.degats)} chacun)`,
+  );
+  egal(cartes.map((c) => [c.critique, c.skillCom2usId]), [[true, AMPUTATION_MAGIC], [true, AMPUTATION_MAGIC], [true, AMPUTATION_MAGIC]], 'chacun dit qu’il est critique (mode par défaut) et quel sort le porte');
 }
 
 export function testCalculateurBoucliers() {

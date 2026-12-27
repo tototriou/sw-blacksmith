@@ -38,7 +38,9 @@ import {
   calculerAffrontement,
   combattantDeLaSaisie,
   defenseOpposee,
+  type Combattant,
   type EtatDuDefenseur,
+  type SaisieCombattant,
 } from '../src/lib/calculateurDegats';
 import {
   CODES_LIGNES_DEFENSIVES,
@@ -972,10 +974,7 @@ export function testReductionsAffrontement() {
     proche(calculerAffrontement(avecSupplement, contexte, nu, etat({ protections: camilla })).critique.degats, supplementSeul.critique.degats * 0.5),
     '… sa part de dégâts supplémentaires comprise',
   );
-  egal(contreCamilla.normal.degats, sansPassif.normal.degats, 'le coup normal n’est pas touché');
-  const sansCrit = calculerAffrontement(attaquant, contexte, nu, etat({ protections: camilla }), { sansCritique: true });
-  egal(sansCrit.critique.degats, calculerAffrontement(attaquant, contexte, nu, etat(), { sansCritique: true }).critique.degats,
-    'un sort qui ne peut pas être critique : First Aid ne joue pas');
+  egal(contreCamilla.normal.degats, sansPassif.normal.degats, 'le coup normal n’est pas touché (un sort toujours ou jamais critique : `testReductionsCoupParCoup`)');
   egal(RENVOI_REDUCTION_PCT, 30, 'le buff Renvoi de dégâts : 30 %');
   const renvoi = calculerAffrontement(attaquant, contexte, nu, etat({ renvoiDeDegats: true }));
   egal(renvoi.oppose.facteurRenvoi, 0.7, 'Renvoi de dégâts : un facteur de 0,7');
@@ -1028,6 +1027,148 @@ export function testReductionsAffrontement() {
     [renvoiIgnore.oppose.facteurRenvoi, renvoiIgnore.critique.degats, renvoiIgnore.normal.degats],
     [1, quiIgnore.critique.degats, quiIgnore.normal.degats],
     'RÈGLE DONNÉE PAR L’UTILISATEUR, sans relevé : un sort qui ignore passe aussi le buff Renvoi de dégâts',
+  );
+}
+
+// Des sorts réels dont le calcul coup par coup dépend de ce que le défenseur a
+// fait des coups précédents, ou de ce qu'est chaque coup.
+// Death Penalty (Hiva) : sa formule lit les PV de la cible.
+const HIVA = 16013;
+const DEATH_PENALTY = 6213;
+// Byungchul : son passif Full of Spirit rend toutes ses attaques critiques.
+const BYUNGCHUL = 28913;
+const VIOLENT_SWING = 18603;
+// Seara : la bombe de Fate of Destruction ne peut pas être critique.
+const SEARA = 15713;
+const FATE_OF_DESTRUCTION = 7108;
+// Feng Yan : Winds and Clouds ajoute des dégâts à chaque coup de Sequential Attack.
+const FENG_YAN = 21213;
+const SEQUENTIAL_ATTACK = 12003;
+// Benedict : Final Strike frappe après le sort, 20 % plus fort sur une cible à 30 % de PV ou moins.
+const BENEDICT = 25714;
+const WEAKNESS_SHOT = 15509;
+const FINAL_STRIKE = 15514;
+
+export function testReductionsCoupParCoup() {
+  const etat = (extra: Partial<EtatDuDefenseur> = {}): EtatDuDefenseur => ({ reglage: DEFAULT_DAMAGE_SETUP, pvRestantsPct: 100, ...extra });
+  // Un attaquant qui lance ce sort avec les passifs de son monstre (`sansPassif` : sans eux).
+  const frappeur = (com2usId: number, skillCom2usId: number, bonus: SaisieCombattant['bonus'], sansPassif = false) => {
+    const monstre = modificateursDuMonstre(fiche(com2usId));
+    return {
+      combattant: combattantDeLaSaisie(BASE_LUSHEN, 'wind', { bonus }),
+      contexte: contexteDegatsSansArtefacts(
+        sansPassif ? { ...monstre, passifs: [] } : monstre,
+        sortDe(com2usId, skillCom2usId),
+        { ...DEFAULT_DAMAGE_SETUP, skillCom2usId },
+        'wind',
+      ),
+    };
+  };
+  const BONUS = { atk: 1700, hp: 15000, def: 500, spd: 60, cr: 70, cd: 120 };
+  const cible = (pv: number) => combattantDeLaSaisie(BASE_XING_ZHE, 'wind', { bonus: { hp: pv - BASE_XING_ZHE.hp, def: 500 } });
+  const duel = (f: ReturnType<typeof frappeur>, defenseur: Combattant, e: EtatDuDefenseur = etat()) =>
+    calculerAffrontement(f.combattant, f.contexte, defenseur, e);
+  const garo = reductionsDuMonstre(porteurDe(4812).detail).protections;
+  const laika = reductionsDuMonstre(porteurDe(7812).detail).protections;
+  const camilla = reductionsDuMonstre(porteurDe(6011).detail).protections;
+
+  titre('Réductions subies · coup par coup — un sort qui lit les PV de la cible lit ceux que le défenseur a vraiment (Death Penalty, Hiva)');
+  const hiva = frappeur(HIVA, DEATH_PENALTY, BONUS);
+  const libre = duel(hiva, cible(30000)).critique;
+  ok(
+    libre.coups.length === 3 && libre.coups[0].degats < libre.coups[1].degats && libre.coups[1].degats < libre.coups[2].degats,
+    'précondition : sans bouclier, chaque coup frappe plus fort une cible plus basse',
+  );
+  const couvert = duel(hiva, cible(30000), etat({ bouclierEnPlus: 1_000_000 })).critique;
+  ok(
+    couvert.coups.length === 3 && couvert.coups.every((c) => c.pvPerdus === 0 && proche(c.degats, libre.coups[0].degats)),
+    'sous un bouclier qui prend tout : trois coups égaux au premier, la cible est restée intacte',
+  );
+  const premierCouvert = duel(hiva, cible(30000), etat({ bouclierEnPlus: libre.coups[0].degats })).critique;
+  ok(
+    proche(premierCouvert.coups[1].degats, libre.coups[0].degats) && proche(premierCouvert.coups[2].degats, libre.coups[1].degats),
+    'un bouclier qui prend juste le premier coup : le second frappe une cible intacte, le troisième une cible entamée d’un coup',
+  );
+  const sansGaro = duel(hiva, cible(30000), etat({ pvRestantsPct: 30 })).critique;
+  const surGaro = duel(hiva, cible(30000), etat({ pvRestantsPct: 30, protections: garo })).critique;
+  egal(surGaro.coups.map((c) => c.annule), [false, true, false], 'précondition : sur Garo à 30 % de PV, le second coup devait tuer et est annulé');
+  ok(
+    proche(surGaro.coups[2].degats, sansGaro.coups[1].degats) && surGaro.coups[2].degats < sansGaro.coups[2].degats,
+    'le coup qui suit le coup annulé frappe la cible aux PV qu’elle avait avant lui, pas à ceux qu’un coup porté aurait laissés',
+  );
+
+  titre('Réductions subies · coup par coup — First Aid (Camilla) suit le coup, pas la colonne : un sort toujours critique, un sort jamais critique');
+  const byungchul = frappeur(BYUNGCHUL, VIOLENT_SWING, BONUS);
+  const sansCamilla = duel(byungchul, cible(30000));
+  const surCamilla = duel(byungchul, cible(30000), etat({ protections: camilla }));
+  egal(
+    [sansCamilla.normal.coups.map((c) => c.critique), sansCamilla.normal.degats === sansCamilla.critique.degats],
+    [[true], true],
+    'Violent Swing (Byungchul) : critique même en coup normal, par son passif Full of Spirit',
+  );
+  ok(
+    proche(surCamilla.normal.degats, sansCamilla.normal.degats * 0.5) && surCamilla.normal.degats === surCamilla.critique.degats,
+    '… First Aid le divise donc par deux dans les deux colonnes',
+  );
+  const bombe = frappeur(SEARA, FATE_OF_DESTRUCTION, BONUS);
+  const bombeSurCamilla = duel(bombe, cible(30000), etat({ protections: camilla })).critique;
+  ok(
+    bombeSurCamilla.degats > 0 && bombeSurCamilla.coups.every((c) => !c.critique),
+    'la bombe de Fate of Destruction (Seara) : aucun coup n’est critique, même en colonne critique',
+  );
+  egal(bombeSurCamilla.degats, duel(bombe, cible(30000)).critique.degats, '… First Aid ne joue pas');
+
+  titre('Réductions subies · coup par coup — CHOIX PAR DÉFAUT ACCEPTÉ PAR L’UTILISATEUR, sans relevé : les dégâts supplémentaires de Winds and Clouds (Feng Yan) font partie de chaque coup');
+  const BONUS_FENG_YAN = { atk: 600, hp: 15000, def: 2600, spd: 60, cr: 85, cd: 180 };
+  const fengYan = frappeur(FENG_YAN, SEQUENTIAL_ATTACK, BONUS_FENG_YAN);
+  const joints = duel(fengYan, cible(40000));
+  const sortSeul = duel(frappeur(FENG_YAN, SEQUENTIAL_ATTACK, BONUS_FENG_YAN, true), cible(40000)).critique;
+  egal([joints.critique.coups.length, sortSeul.coups.length], [3, 3], 'Sequential Attack : trois coups reçus, avec ou sans le passif');
+  const coupEntier = joints.critique.coups[0].degats;
+  const partDuSort = sortSeul.coups[0].degats;
+  ok(
+    joints.critique.coups.every((c) => proche(c.degats, coupEntier) && c.skillCom2usId === SEQUENTIAL_ATTACK) && coupEntier > partDuSort * 1.2,
+    `chaque coup porte sa part du passif (${Math.round(coupEntier)} dont ${Math.round(coupEntier - partDuSort)} de Winds and Clouds)`,
+  );
+  // Un plafond de 24 % des PV max (Laika), placé sous le coup entier et au-dessus de chacune de ses deux parts.
+  ok(coupEntier * 0.9 > Math.max(partDuSort, coupEntier - partDuSort), 'précondition : 90 % du coup entier dépassent chacune de ses deux parts');
+  // Ce que le réglage par défaut du défenseur ajoute à ses PV (compétences d'invocateur) : à retirer de la saisie.
+  const pvDuReglage = joints.pvMax - 40000;
+  const plafonnes = duel(fengYan, cible(Math.round((coupEntier * 0.9) / 0.24) - pvDuReglage), etat({ protections: laika }));
+  ok(
+    plafonnes.critique.coups.length === 3 && plafonnes.critique.coups.every((c) => c.plafonne && proche(c.degats, plafonnes.pvMax * 0.24)),
+    'le plafond par coup borne le coup entier (comptées comme deux coups, ses deux parts passeraient chacune sous le plafond)',
+  );
+  // Garo à des PV que deux coups entiers n'épuisent pas et que le troisième prend.
+  const garoMourant = etat({ protections: garo, pvRestantsPct: ((2.5 * coupEntier) / joints.pvMax) * 100 });
+  const troisiemeAnnule = duel(fengYan, cible(40000), garoMourant).critique;
+  egal(
+    [troisiemeAnnule.coups.map((c) => c.annule), troisiemeAnnule.verdict],
+    [[false, false, true], 'survit'],
+    'Garo : le troisième coup devait tuer, il est annulé EN ENTIER et Garo survit (sa part du passif comptée à part l’aurait achevé)',
+  );
+  const surCamillaJoint = duel(fengYan, cible(40000), etat({ protections: camilla }));
+  ok(
+    proche(surCamillaJoint.critique.degats, joints.critique.degats * 0.5) && surCamillaJoint.normal.degats === joints.normal.degats,
+    'RÈGLE DONNÉE PAR L’UTILISATEUR, sans relevé (la moitié porte sur tout le coup critique) : First Aid divise le coup critique entier, sa part de Winds and Clouds, jamais critique, comprise',
+  );
+
+  titre('Réductions subies · coup par coup — un passif qui frappe après le sort garde son coup, et juge son seuil sur les PV que le défenseur a vraiment (Final Strike, Benedict)');
+  const benedict = frappeur(BENEDICT, WEAKNESS_SHOT, BONUS);
+  const entame = duel(benedict, cible(60000), etat({ pvRestantsPct: 40 })).critique;
+  egal(
+    entame.coups.map((c) => c.skillCom2usId),
+    [WEAKNESS_SHOT, WEAKNESS_SHOT, WEAKNESS_SHOT, WEAKNESS_SHOT, FINAL_STRIKE],
+    'quatre coups de Weakness Shot, puis celui de Final Strike : chacun dit quelle compétence le porte',
+  );
+  ok(
+    entame.coups.slice(0, 4).reduce((s, c) => s + c.pvPerdus, 0) > 0.1 * duel(benedict, cible(60000)).pvMax,
+    'précondition : parti de 40 % de PV, le défenseur est passé sous 30 % quand Final Strike frappe',
+  );
+  const abrite = duel(benedict, cible(60000), etat({ pvRestantsPct: 40, bouclierEnPlus: 1_000_000 })).critique;
+  ok(
+    proche(entame.coups[4].degats, abrite.coups[4].degats * 1.2),
+    'sous un bouclier qui prend tout, la cible reste à 40 % de PV : Final Strike n’a pas ses 20 % de dégâts en plus',
   );
 }
 

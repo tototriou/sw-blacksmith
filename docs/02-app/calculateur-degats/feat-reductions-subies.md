@@ -36,7 +36,7 @@ Crit = 1 + Skillups + CDrune + CDarti + CDbonus − CDtaken
 | --- | --- | --- |
 | `enemyReductionPct` | % de dégâts reçus en moins : lignes d'artéfact 305 à 309, Ténacité, passif de réduction (celui du défenseur, ou celui de son allié) | dans la somme de `Réductions`, avec la Marque et Mirinae |
 | `enemyCritDmgRecuPct` | points de « Dgts CRIT reçus » en moins : ligne d'artéfact 214 | retranchés du terme Crit (`CDtaken`) ; sans effet sur un coup non critique |
-| `enemyReductionFacteur` | le produit des réductions multiplicatives, entre 0 et 1 : buff Renvoi de dégâts (× 0,7), passif de Camilla sur un coup critique (× 0,5) | un facteur à part, sur le total du coup |
+| `enemyReductionFacteur` | le produit des réductions multiplicatives, entre 0 et 1 : buff Renvoi de dégâts (× 0,7). Le facteur de Camilla sur un coup critique (× 0,5) n'y est pas : il dépend du coup, et se pose à l'encaissement | un facteur à part, sur le total du coup |
 | `enemyDmgRecuEnPlusPct` | % de dégâts reçus **en plus** par un passif du défenseur : Darion au second éveil (15 %) | dans la somme de `Réductions`, du côté de la Marque (règle donnée par l'utilisateur) |
 
 - **Une somme, pas un second facteur.** La Marque (+25 %) contre un passif de
@@ -88,7 +88,7 @@ combat des deux monstres), puis la somme des trois premières :
 | Passif | `passifDeReductionRetenu`, `reductionPourSesAllies` | celui qui retire le plus parmi les passifs du défenseur ; la réduction que pose l'allié choisi concourt avec lui, la plus forte seule compte |
 | Ligne d'artéfact 214 | `lignesDefensives` | « Dgts CRIT reçus » : toujours, en points de Dgts CRIT |
 | Buff Renvoi de dégâts | `RENVOI_REDUCTION_PCT` | 30 % de dégâts reçus en moins, en facteur (swcalc, cité) ; rien face à un sort qui ignore les effets de réduction |
-| Coup critique réduit | `PROTECTIONS_PAR_ID_CONNUS` | le facteur d'un passif sur un coup critique reçu (Camilla) ; sans effet quand le sort ne peut pas être critique |
+| Coup critique réduit | `PROTECTIONS_PAR_ID_CONNUS` | le facteur d'un passif sur un coup critique reçu (Camilla), posé par `encaisser` sur chaque coup que le modèle dit critique : un sort toujours critique le reçoit aussi en coup normal, un coup aux dégâts fixes jamais |
 | Hausse des dégâts reçus | `HAUSSES_SUBIES_PAR_ID_CONNUS` | ce qu'un passif du défenseur ajoute aux dégâts qu'il reçoit (Darion au second éveil, 15 %) : `haussePct`, à part de la somme des réductions |
 
 Les passifs de réduction ne se cumulent pas : seul le plus fort s'applique

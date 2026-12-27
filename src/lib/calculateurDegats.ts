@@ -22,7 +22,7 @@ import {
   type DamageSetup,
   type StatsDeCombat,
 } from './damage';
-import { coupsDuContexte, degatsDuContexte } from './contexteDegats';
+import { coupsDuContexte, degatsDuContexte, type CoupPorte } from './contexteDegats';
 import { activeSets, type StatKey } from './effects';
 import {
   lignesDefensives,
@@ -209,8 +209,6 @@ export interface CoupDeLAttaquant {
    * ignore.
    */
   ignoreLesReductions?: boolean;
-  /** Le sort ne peut pas être critique : ce qui ne joue que sur un coup critique ne compte pas. */
-  sansCritique?: boolean;
 }
 
 /**
@@ -324,8 +322,12 @@ export function defenseOpposee(
  * coup critique : ses totaux d'adversaire sont ceux du défenseur au combat, et
  * ce que le défenseur oppose aux dégâts y est écrit. La saisie en parties de
  * l'adversaire (`adversaire`) est retirée, pour que rien ne réécrive ces
- * totaux. `sansCritique` : le sort ne peut pas être critique, le facteur d'un
- * passif sur un coup critique reçu ne compte donc pas.
+ * totaux.
+ *
+ * ⚠️ Le facteur d'un passif sur un coup critique reçu (`facteurCritique`,
+ * Camilla) n'y est PAS écrit : il dépend du coup, pas du mode. Un sort
+ * toujours critique l'est aussi en mode normal, et un coup aux dégâts fixes ne
+ * l'est jamais : `encaisser` l'applique aux coups que le modèle dit critiques.
  */
 export function reglageContreLeDefenseur(
   reglage: DamageSetup,
@@ -333,10 +335,9 @@ export function reglageContreLeDefenseur(
   combat: StatsDeCombat,
   pvRestantsPct: number,
   oppose: DefenseOpposee,
-  critique = false,
-  sansCritique = false
+  critique = false
 ): DamageSetup {
-  const facteur = oppose.facteurRenvoi * (critique && !sansCritique ? oppose.facteurCritique : 1);
+  const facteur = oppose.facteurRenvoi;
   return {
     ...reglage,
     critMode: critique ? 'crit' : 'normal',
@@ -372,10 +373,18 @@ export function degatsDuCombattant(attaquant: Combattant, contexte: Omit<RealDam
   return degatsDuContexte(e.contexte, e.stats, attaquant.propres, e.dmgPct);
 }
 
-/** Les mêmes dégâts, coup par coup (`coupsDuContexte`) : leur somme est `degatsDuCombattant`. */
-export function coupsDuCombattant(attaquant: Combattant, contexte: Omit<RealDamageContext, 'artefacts'>): number[] {
+/**
+ * Les mêmes dégâts, coup par coup (`coupsDuContexte`). Sans `pvCible`, leur
+ * somme est `degatsDuCombattant` ; avec eux, chaque coup est calculé sur les
+ * PV que la cible avait vraiment avant lui.
+ */
+export function coupsDuCombattant(
+  attaquant: Combattant,
+  contexte: Omit<RealDamageContext, 'artefacts'>,
+  pvCible?: readonly number[]
+): CoupPorte[] {
   const e = entreesDuModele(attaquant, contexte);
-  return coupsDuContexte(e.contexte, e.stats, attaquant.propres, e.dmgPct);
+  return coupsDuContexte(e.contexte, e.stats, attaquant.propres, e.dmgPct, pvCible);
 }
 
 /**
@@ -436,6 +445,10 @@ export interface CoupRecu extends PartDuPassif {
   degats: number;
   bouclierAbsorbe: number;
   pvPerdus: number;
+  /** Le coup est critique : le facteur d'un passif sur un coup critique reçu y est compté. */
+  critique: boolean;
+  /** La compétence de l'attaquant qui le porte : son sort, ou le passif offensif qui frappe à sa suite. */
+  skillCom2usId: number | null;
   /** Le coup a buté sur le plafond par coup du défenseur. */
   plafonne: boolean;
   /** Le coup devait tuer, et le passif du défenseur l'a annulé. */
@@ -453,10 +466,17 @@ export interface Encaissement {
   pvActuels: number;
   /** Les boucliers que le sort doit traverser (0 pour un sort qui les ignore). */
   bouclier: number;
-  /** Les dégâts de chaque coup du sort quand le passif retire `passifPct` %. */
-  coups: (passifPct: number) => readonly number[];
+  /**
+   * Les coups du sort quand le passif retire `passifPct` % et que le défenseur
+   * avait `pvAvant[i]` % de ses PV max avant le coup de rang `i` (le dernier
+   * vaut pour les coups suivants). Le coup de rang `i` n'est juste que si
+   * `pvAvant` va jusqu'à lui : `encaisser` redemande les coups après chacun.
+   */
+  coups: (passifPct: number, pvAvant: readonly number[]) => readonly CoupPorte[];
   /** La part du passif sur un coup, selon les PV du défenseur AVANT ce coup, en % de ses PV max. */
   passif: (pvRestantsPct: number) => PartDuPassif;
+  /** Le facteur d'un passif sur un coup CRITIQUE reçu (Camilla) ; 1 sans lui. */
+  facteurCritique: number;
   /** Les dégâts qu'un coup ne dépasse pas ; `null` : aucun plafond. */
   plafondParCoup: number | null;
   /** Le premier coup qui devait tuer le défenseur est annulé. */
@@ -482,6 +502,18 @@ export interface Encaissement {
  *   ne retire ni PV ni bouclier, et les coups suivants frappent (Garo seul :
  *   les autres survies à un coup mortel ne sont pas cette mécanique).
  *
+ * Deux choses tiennent au calcul lui-même, pas à une règle donnée :
+ *
+ * - **Chaque coup est calculé sur les PV que le défenseur a VRAIMENT avant
+ *   lui** (`pvAvant`), bouclier, plafond et coup annulé compris, et non sur
+ *   ceux que le modèle de dégâts aurait creusés seul : un sort dont la formule
+ *   ou un bonus lit les PV de la cible frappe un défenseur que son bouclier a
+ *   laissé intact comme s'il était intact.
+ * - **Le facteur d'un passif sur un coup critique reçu** (Camilla) se pose sur
+ *   les coups que le modèle dit critiques, en entier (règle donnée : la moitié
+ *   porte sur tout le coup), quel que soit le mode demandé : un sort toujours
+ *   critique l'est aussi en coup « normal ».
+ *
  * Le sort va jusqu'à son dernier coup même si le défenseur tombe avant : les
  * dégâts rendus sont ceux du sort entier.
  *
@@ -491,22 +523,27 @@ export function encaisser(e: Encaissement, facteurVariance = 1): IssueDuSort {
   let pv = Math.max(0, e.pvActuels);
   let bouclier = Math.max(0, e.bouclier);
   let annulation = e.coupMortelAnnule;
-  const pvPct = () => (e.pvMax > 0 ? (pv / e.pvMax) * 100 : 0);
   const coups: CoupRecu[] = [];
-  const nombre = e.coups(e.passif(pvPct()).passifPct).length;
-  for (let i = 0; i < nombre; i++) {
-    const passif = e.passif(pvPct());
-    const porte = (e.coups(passif.passifPct)[i] ?? 0) * facteurVariance;
+  // Les PV du défenseur avant chaque coup, tels que les coups précédents les ont laissés.
+  const pvAvant: number[] = [];
+  for (let i = 0; ; i++) {
+    pvAvant.push(e.pvMax > 0 ? (pv / e.pvMax) * 100 : 0);
+    const passif = e.passif(pvAvant[i]!);
+    // Le sort relu avec les PV connus jusqu'à ce coup : seul ce coup en est pris.
+    const portes = e.coups(passif.passifPct, pvAvant);
+    if (i >= portes.length) break;
+    const { degats, critique, skillCom2usId } = portes[i]!;
+    const porte = degats * (critique ? e.facteurCritique : 1) * facteurVariance;
     const plafonne = e.plafondParCoup !== null && porte > e.plafondParCoup;
     const issue = issueDuCoup(plafonne ? e.plafondParCoup! : porte, pv, bouclier);
     if (annulation && pv > 0 && issue.tue) {
       annulation = false;
-      coups.push({ ...passif, degats: 0, bouclierAbsorbe: 0, pvPerdus: 0, plafonne, annule: true });
+      coups.push({ ...passif, degats: 0, bouclierAbsorbe: 0, pvPerdus: 0, critique, skillCom2usId, plafonne, annule: true });
       continue;
     }
     bouclier -= issue.bouclierAbsorbe;
     pv = issue.pvRestants;
-    coups.push({ ...passif, degats: issue.degats, bouclierAbsorbe: issue.bouclierAbsorbe, pvPerdus: issue.pvPerdus, plafonne, annule: false });
+    coups.push({ ...passif, degats: issue.degats, bouclierAbsorbe: issue.bouclierAbsorbe, pvPerdus: issue.pvPerdus, critique, skillCom2usId, plafonne, annule: false });
   }
   const somme = (lire: (coup: CoupRecu) => number) => coups.reduce((s, coup) => s + lire(coup), 0);
   return {
@@ -585,8 +622,8 @@ export interface Affrontement {
  * sort, ses passifs et son réglage. Ses totaux d'adversaire, ce que le
  * défenseur oppose aux dégâts et son mode de critique sont remplacés ici ; le
  * reste du réglage est lu tel quel. Les dégâts de chaque coup sont ceux du
- * modèle (`coupsDuCombattant`), recalculés quand la part du passif change
- * d'un coup à l'autre.
+ * modèle (`coupsDuCombattant`), relus avant chaque coup avec la part du passif
+ * et les PV que le défenseur a alors (`encaisser`).
  *
  * Un sort qui « ignore les effets bénéfiques qui réduisent les dégâts reçus »
  * (`coup.ignoreLesReductions`) passe les boucliers, ne lit pas le buff de DEF
@@ -627,24 +664,28 @@ export function calculerAffrontement(
     if (p.protection.genre === 'plafondParCoup' && (plafondPct === null || p.protection.pctPvMax < plafondPct)) plafondPct = p.protection.pctPvMax;
   }
   const sort = (critique: boolean): CoupCalcule => {
-    // Une passe du modèle par valeur de la part du passif : elle ne change
-    // d'un coup à l'autre que pour un passif qui suit les PV.
-    const parPassif = new Map<number, number[]>();
+    // Une passe du modèle par part du passif et par suite de PV : les trois
+    // tirages de la variance partagent celles qu'ils ont en commun.
+    const passes = new Map<string, readonly CoupPorte[]>();
     return sortCalcule({
       pvMax,
       pvActuels,
       bouclier: coup.ignoreLesReductions ? 0 : bouclier,
-      coups: (passifPct) => {
-        let coups = parPassif.get(passifPct);
+      coups: (passifPct, pvAvant) => {
+        const cle = `${passifPct}|${pvAvant.join('|')}`;
+        let coups = passes.get(cle);
         if (!coups) {
           const opposeIci = { ...oppose, passifPct, reductionPct: oppose.artefactsPct + oppose.tenacitePct + passifPct };
-          const reglage = reglageContreLeDefenseur(contexte.setup, defenseur, combatLu, pvRestantsPct, opposeIci, critique, coup.sansCritique);
-          coups = coupsDuCombattant(attaquant, { ...contexte, setup: reglage });
-          parPassif.set(passifPct, coups);
+          // `enemyHpPct` reste les PV au début du sort : ce que le réglage en
+          // lit se juge là ; les PV de chaque coup viennent de `pvAvant`.
+          const reglage = reglageContreLeDefenseur(contexte.setup, defenseur, combatLu, pvRestantsPct, opposeIci, critique);
+          coups = coupsDuCombattant(attaquant, { ...contexte, setup: reglage }, pvAvant);
+          passes.set(cle, coups);
         }
         return coups;
       },
       passif: (pvPct) => partDuPassif(etat, situation(pvPct)),
+      facteurCritique: oppose.facteurCritique,
       plafondParCoup: plafondPct === null ? null : (pvMax * plafondPct) / 100,
       coupMortelAnnule: protections.some((p) => p.protection.genre === 'coupMortelAnnule'),
     });

@@ -45,7 +45,10 @@ de l'objectif « Dégâts réels » :
   sur le contexte que l'Optimizer construit lui aussi
   (`modificateursDuMonstre`, `contexteDegatsSansArtefacts`). Le test compare
   ce nombre à la note `objectiveScore` de l'Optimizer sur chaque sort
-  calculable du corpus, et la somme des coups au total ;
+  calculable du corpus, et la somme des coups au total. Le calculateur ne
+  remplace qu'une chose du modèle, par le relevé : les PV que la cible a avant
+  chaque coup, qui sont ceux de son défenseur
+  ([Le sort, coup par coup](#le-sort-coup-par-coup)) ;
 - les stats de combat des deux monstres sont `statsDeCombat` : compétences
   d'invocateur, lead et sets d'aura dans un seul arrondi sur la base, puis les
   buffs ;
@@ -107,27 +110,34 @@ porte le set. Un bouclier venu d'un sort s'ajoute en points.
 
 `calculerAffrontement` rend le sort de l'attaquant sur le défenseur, en coup
 normal et en coup critique. Les dégâts de chaque coup sont ceux du modèle
-(`coupsDuCombattant`, dont la somme est `degatsDuCombattant`) ; `encaisser`
-les fait recevoir au défenseur l'un après l'autre :
+(`coupsDuCombattant`) ; `encaisser` les fait recevoir au défenseur l'un après
+l'autre :
 
 | Étape | Règle |
 | --- | --- |
-| Le passif | jugé **avant chaque coup**, sur les PV qui restent : la réduction de Byungchul baisse à mesure que le sort l'entame. Le modèle est relancé une fois par valeur distincte de la part du passif |
+| Les PV que lit le sort | ceux que le défenseur a **vraiment avant le coup**. Le modèle de dégâts creuse seul sa cible d'un coup à l'autre, sans rien savoir du bouclier, du plafond ni d'un coup annulé : `encaisser` lui redemande donc le sort avant chaque coup, avec les PV connus jusque-là (`pvAvant`, lus par `ReleveDesCoups`), et n'en prend que ce coup. Death Penalty sous un bouclier qui prend tout frappe trois fois une cible intacte ; le seuil de Final Strike se juge sur les PV qui restent vraiment |
+| Le passif | jugé **avant chaque coup**, sur ces mêmes PV : la réduction de Byungchul baisse à mesure que le sort l'entame |
+| Le coup critique | le facteur d'un passif sur un coup critique reçu (Camilla) se pose sur les coups que le modèle dit critiques (`CoupPorte.critique`), pas sur une colonne : un sort toujours critique (Byungchul, par son passif) le reçoit aussi en coup « normal », une bombe ne le reçoit jamais |
 | Le plafond | un plafond par coup (Groggo, Laika) borne les dégâts du coup, avant le bouclier |
 | Le bouclier | il encaisse d'abord (`issueDuCoup`) ; le reste entame les PV |
 | L'annulation | le premier coup qui devait tuer est annulé quand un passif le dit (Garo) : il ne retire ni PV ni bouclier, et les coups suivants frappent |
 
+Un **coup** est ce que le défenseur reçoit en une fois (`CoupPorte`) : la part
+du sort, et celle d'un passif de l'attaquant qui accompagne chaque coup du
+sort (Winds and Clouds de Feng Yan et du Panda Warrior, `coupsDuSortActif`).
+Le plafond, le coup annulé et le facteur du coup critique prennent ce coup en
+entier. Un passif qui frappe **après** le sort (Final Strike) est un coup de
+plus, qui dit quelle compétence le porte (`skillCom2usId`).
+
 Le sort va jusqu'à son dernier coup même si le défenseur tombe avant : les
 dégâts rendus sont ceux du sort entier. `IssueDuSort` porte le cumul et chaque
-coup (`CoupRecu` : ses dégâts, la part du passif qui l'a réduit, s'il a été
-plafonné ou annulé).
+coup (`CoupRecu` : ses dégâts, la part du passif qui l'a réduit, s'il est
+critique, la compétence qui le porte, s'il a été plafonné ou annulé).
 
 Un sort qui « ignore les effets bénéfiques qui réduisent les dégâts reçus »
 passe les boucliers et le buff Renvoi de dégâts, et lit la DEF du défenseur
 sans son buff :
 [feat-reductions-subies.md](feat-reductions-subies.md#le-sort-qui-ignore-les-effets-de-réduction).
-Un sort qui ne peut pas être critique (`sansCritique`) ne reçoit pas le facteur
-d'un passif sur un coup critique.
 
 ⚠️ **Règles données par l'utilisateur le 2026-12-27, sans relevé en jeu** :
 
@@ -144,6 +154,12 @@ d'un passif sur un coup critique.
   supplémentaires comprise, et se compte avant le bouclier ;
 - la moitié que Camilla retire à un coup critique porte sur tout le coup, sa
   part de dégâts supplémentaires comprise.
+
+⚠️ **Choix par défaut accepté par l'utilisateur le 2026-12-27, sans relevé en
+jeu** : les dégâts supplémentaires de Winds and Clouds (Feng Yan) font partie
+de chaque coup de son sort. Comptés comme des coups à part, ils passeraient
+chacun sous un plafond que le coup entier dépasse, et la part qui suit un coup
+annulé achèverait Garo.
 
 ⚠️ **Hypothèse**, que rien ne cite : le passif à seuil de PV d'Allen, que la
 règle donnée ne nomme pas, la suit aussi. S'il se jugeait une fois, sur les PV

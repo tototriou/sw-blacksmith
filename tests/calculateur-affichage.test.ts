@@ -45,7 +45,7 @@ const FIRST_AID: PassifDeProtection = { skillCom2usId: 6011, nom: 'First Aid', p
 
 // Un coup reçu, sans passif ni protection par défaut.
 function coup(extra: Partial<CoupRecu> = {}): CoupRecu {
-  return { passifPct: 0, passif: null, parLAllie: false, degats: 1000, bouclierAbsorbe: 0, pvPerdus: 1000, plafonne: false, annule: false, ...extra };
+  return { passifPct: 0, passif: null, parLAllie: false, degats: 1000, bouclierAbsorbe: 0, pvPerdus: 1000, critique: false, skillCom2usId: null, plafonne: false, annule: false, ...extra };
 }
 function sort(coups: CoupRecu[]): IssueDuSort {
   return { coups, degats: 0, bouclierAbsorbe: 0, pvPerdus: 0, pvRestants: 1, tue: false };

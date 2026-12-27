@@ -8426,9 +8426,11 @@ export function computeSkillDamageDetail(
   // ou la seule préparation (`PreparationReglage`, notes des candidats).
   // Absent = tout recalculé.
   memo?: MemoCombat | PreparationReglage,
-  // Le relevé des coups (`CoupReleve`) : chaque coup porté y est versé, dans
-  // l'ordre. Absent = rien n'est relevé, le calcul est celui d'avant.
-  releve?: CoupReleve[]
+  // Le relevé des coups (`ReleveDesCoups`) : chaque coup porté y est versé,
+  // dans l'ordre. Absent = rien n'est relevé, le calcul est celui d'avant.
+  // ⚠️ Avec ses `pvCible`, les PV de la cible avant chaque coup viennent de
+  // lui (départ du sort et de chaque part comprises), plus de ce calcul.
+  releve?: ReleveDesCoups
 ): {
   total: number;
   // Part du total qui vient du bucket ADDITIONNEL (dégâts bruts par coup :
@@ -8559,7 +8561,11 @@ export function computeSkillDamageDetail(
   // bas) ; ici ne comptent que leurs points de Dgts CRIT (`t.cdPointsInvocateur`).
 
   const pvMax = t.pvMax;
-  const pctDepart = Math.min(100, Math.max(0, pvCiblePctDepart ?? setup.enemyHpPct));
+  // Les PV de la cible sont ceux du relevé quand il les fournit (`pvCible`) :
+  // le calcul ne les creuse alors plus lui-même.
+  const pvDuReleve = releve !== undefined && releve.pvCible !== undefined;
+  const pctDepartCalcule = Math.min(100, Math.max(0, pvCiblePctDepart ?? setup.enemyHpPct));
+  const pctDepart = pvDuReleve ? releve.pvAvantLeCoup(pctDepartCalcule) : pctDepartCalcule;
 
   const combat = statsDeCombat(stats, setup, propres, element, artefacts, monsterWide, memoStats);
   const maVit = combat.spd;
@@ -9028,13 +9034,13 @@ export function computeSkillDamageDetail(
     // ⚠️ Le terme brut est DANS le `×coups`, plus ajouté à côté : les deux
     // parts frappent le même nombre de fois, seule leur mitigation diffère.
     const totalDegats = (Math.max(0, mult) * horsCoup + degatsBrutParCoup) * coups;
-    if (releve) releverCoupsEgaux(releve, coups, Math.max(0, mult) * horsCoup, degatsBrutParCoup, !!profile.fixed);
+    if (releve) releve.verserCoupsEgaux(coups, Math.max(0, mult) * horsCoup, degatsBrutParCoup, !!profile.fixed, partCrit === 1, profile.skillCom2usId);
     const pvApres = creuse(totalDegats, (pctDepart / 100) * pvMax);
     return {
       total: totalDegats,
       additionnel: degatsBrutParCoup * coups,
       fixeProtege: profile.fixed ? Math.max(0, mult) * horsCoup * coups : 0,
-      pvRestantsPct: pvMax > 0 ? (pvApres / pvMax) * 100 : pctDepart,
+      pvRestantsPct: pvDuReleve ? releve.pvAvantLeCoup(pctDepart) : pvMax > 0 ? (pvApres / pvMax) * 100 : pctDepart,
     };
   }
 
@@ -9052,6 +9058,9 @@ export function computeSkillDamageDetail(
   // `coups` évaluations d'arbre pour rien.
   const multFixe = formuleLitPvCible ? 0 : evaluer(profile.noeud, valeurs);
   for (let i = 0; i < coups; i++) {
+    // Les PV avant CE coup : ceux du relevé quand il les fournit, sinon ceux
+    // que les coups précédents ont creusés.
+    if (pvDuReleve) pvCourant = (releve.pvAvantLeCoup(pctDepart) / 100) * pvMax;
     const pvFrac = pvMax > 0 ? pvCourant / pvMax : pctDepart / 100;
     if (formuleLitPvCible) valeurs['Target Current HP %'] = pvFrac;
     const mult = (formuleLitPvCible ? evaluer(profile.noeud, valeurs) : multFixe) + ajoutParCoup;
@@ -9070,8 +9079,13 @@ export function computeSkillDamageDetail(
     // multiplicateur nul n'annule PAS le terme brut, qui ne dépend pas de la
     // formule du sort. Le coup n'est sauté que s'il ne porte réellement rien.
     const degatsCoup = Math.max(0, mult) * horsCoupIci + degatsBrutParCoup;
+    // ⚠️ Un coup sauté ne prend pas de rang au relevé. Aucun sort du corpus
+    // n'en saute un selon les PV de la cible (`testCalculateurCoupsCorpus` le
+    // vérifie) : un rang désigne donc le même coup quels que soient les
+    // `pvCible` fournis. Le jour où ce test échoue, le coup nul doit être
+    // versé pour garder son rang.
     if (degatsCoup <= 0) continue;
-    if (releve) releve.push({ sort: Math.max(0, mult) * horsCoupIci, brut: degatsBrutParCoup, fixe: !!profile.fixed });
+    if (releve) releve.verser(Math.max(0, mult) * horsCoupIci, degatsBrutParCoup, !!profile.fixed, partCrit === 1, profile.skillCom2usId);
     totalDegats += degatsCoup;
     totalAdditionnel += degatsBrutParCoup;
     if (profile.fixed) totalFixeProtege += Math.max(0, mult) * horsCoupIci;
@@ -9088,30 +9102,85 @@ export function computeSkillDamageDetail(
     total: totalDegats,
     additionnel: totalAdditionnel,
     fixeProtege: totalFixeProtege,
-    pvRestantsPct: pvMax > 0 ? (pvCourant / pvMax) * 100 : pctDepart,
+    pvRestantsPct: pvDuReleve ? releve.pvAvantLeCoup(pctDepart) : pvMax > 0 ? (pvCourant / pvMax) * 100 : pctDepart,
   };
 }
 
 /**
- * Un coup du relevé que `computeTotalDamage` remplit à la demande : `sort`, la
- * part de la formule (critique, mitigée) ; `brut`, celle du bucket
+ * Une part de coup du relevé que `computeTotalDamage` remplit à la demande :
+ * `sort`, la part de la formule (critique, mitigée) ; `brut`, celle du bucket
  * Additionnel ; `fixe`, la part de sort échappe aux bonus monstre-wide
- * appliqués après le sort (formule fixe). Les dégâts du coup sont
- * `sort + brut`, et leur somme sur le relevé est le total rendu.
+ * appliqués après le sort (formule fixe). Ses dégâts sont `sort + brut`, et
+ * leur somme sur le relevé est le total rendu.
  */
 export interface CoupReleve {
   sort: number;
   brut: number;
   fixe: boolean;
+  /** Elle est critique : sa part de formule porte les Dgts CRIT. */
+  critique: boolean;
+  /** La compétence qui la porte : le sort, ou le passif offensif qui frappe. */
+  skillCom2usId: number | null;
+  /**
+   * Le rang du coup que la cible REÇOIT, à partir de 0. Les coups se suivent ;
+   * la part d'un passif qui accompagne un coup du sort (Feng Yan) porte le
+   * rang de ce coup : elle en fait partie.
+   */
+  rang: number;
 }
 
-// `coups` coups égaux versés au relevé. Un nombre de coups non entier laisse
-// un dernier coup partiel : la somme du relevé reste le total.
-function releverCoupsEgaux(releve: CoupReleve[], coups: number, sort: number, brut: number, fixe: boolean): void {
-  const entiers = Math.floor(coups);
-  for (let i = 0; i < entiers; i++) releve.push({ sort, brut, fixe });
-  const reste = coups - entiers;
-  if (reste > 0) releve.push({ sort: sort * reste, brut: brut * reste, fixe });
+/**
+ * Le relevé des coups d'un calcul (`computeTotalDamage`), pour qui doit suivre
+ * la cible coup après coup (le Calculateur de dégâts, par `coupsDuContexte`).
+ *
+ * `pvCible` : les PV de la cible AVANT chaque coup reçu, par rang, en % de ses
+ * PV max ; au-delà du dernier connu, le dernier vaut. Fournis, le calcul ne
+ * creuse plus lui-même la cible d'un coup à l'autre : il lit ces PV-là, ceux
+ * d'un défenseur dont le bouclier, le plafond par coup ou un coup annulé ont
+ * changé la suite. Sans eux, il creuse comme sans relevé.
+ */
+export class ReleveDesCoups {
+  readonly coups: CoupReleve[] = [];
+  readonly pvCible: readonly number[] | undefined;
+  private prochainRang = 0;
+  private rangAccompagne: number | null = null;
+
+  constructor(pvCible?: readonly number[]) {
+    this.pvCible = pvCible;
+  }
+
+  /**
+   * Les parts versées ensuite accompagnent les coups déjà reçus, une par coup
+   * à partir de ce rang ; `null` : elles redeviennent des coups à la suite.
+   */
+  accompagner(rang: number | null): void {
+    this.rangAccompagne = rang;
+  }
+
+  /** Les PV de la cible avant le prochain coup versé, en % ; `defaut` sans `pvCible`. */
+  pvAvantLeCoup(defaut: number): number {
+    const pv = this.pvCible;
+    if (!pv || pv.length === 0) return defaut;
+    const rang = this.rangAccompagne ?? this.prochainRang;
+    return Math.min(100, Math.max(0, pv[Math.min(rang, pv.length - 1)]!));
+  }
+
+  verser(sort: number, brut: number, fixe: boolean, critique: boolean, skillCom2usId: number | null): void {
+    const rang = this.rangAccompagne ?? this.prochainRang;
+    if (this.rangAccompagne !== null) this.rangAccompagne++;
+    // Une part qui accompagne un coup que le sort n'a pas versé en devient un.
+    if (rang >= this.prochainRang) this.prochainRang = rang + 1;
+    this.coups.push({ sort, brut, fixe, critique, skillCom2usId, rang });
+  }
+
+  // `coups` coups égaux. Un nombre de coups non entier laisse un dernier coup
+  // partiel : la somme du relevé reste le total.
+  verserCoupsEgaux(coups: number, sort: number, brut: number, fixe: boolean, critique: boolean, skillCom2usId: number | null): void {
+    const entiers = Math.floor(coups);
+    for (let i = 0; i < entiers; i++) this.verser(sort, brut, fixe, critique, skillCom2usId);
+    const reste = coups - entiers;
+    if (reste > 0) this.verser(sort * reste, brut * reste, fixe, critique, skillCom2usId);
+  }
 }
 
 /** Dégâts seuls — voir `computeSkillDamageDetail` pour les PV restants. */
@@ -9332,14 +9401,20 @@ export function computeTotalDamage(
   // Le relevé des coups, pour qui doit suivre la cible coup après coup (le
   // Calculateur de dégâts, par `coupsDuContexte`) : les coups du sort, puis
   // ceux de chaque passif qui compte, chacun déjà porté à sa valeur finale. La
-  // somme de leurs dégâts est le total rendu. Absent = rien n'est relevé.
+  // somme de leurs dégâts est le total rendu (sans `pvCible` : avec eux, la
+  // cible n'a plus les PV que ce calcul lui aurait laissés). Absent = rien
+  // n'est relevé.
   //
-  // ⚠️ Deux écarts à l'ordre du jeu, sans effet sur le total : les coups d'un
-  // passif qui ACCOMPAGNE chaque coup du sort (Feng Yan) sont rangés après
-  // ceux du sort ; et le bonus selon l'écart de VIT, quand un ralentissement
-  // posé entre les coups le fait varier d'une part à l'autre, est réparti sur
-  // tous les coups au même taux.
-  releve?: CoupReleve[]
+  // Les parts d'un passif qui ACCOMPAGNE chaque coup du sort (Feng Yan,
+  // `coupsDuSortActif`) sont versées après celles du sort, sous le RANG du
+  // coup qu'elles accompagnent : elles en font partie (choix par défaut
+  // accepté par l'utilisateur, 2026-12-27, sans relevé en jeu ; comptées comme
+  // des coups à part, un plafond par coup ou un coup mortel annulé les
+  // jugerait seules). ⚠️ Un écart à l'ordre du jeu, sans effet sur le
+  // total : le bonus selon l'écart de VIT, quand un ralentissement posé entre
+  // les coups le fait varier d'une part à l'autre, est réparti sur tous les
+  // coups au même taux.
+  releve?: ReleveDesCoups
 ): number {
   memo?.connaitre(setup, profile);
   const reglage = memo instanceof PreparationReglage ? memo : memo?.reglage;
@@ -9425,7 +9500,12 @@ export function computeTotalDamage(
     // préparation retenue, sinon à chaque appel, comme avant.
     const setupsCritiques = pp.setups?.[forceCrit ? 1 : 0] ?? null;
     // Où commencent, dans le relevé, les coups de ce passif.
-    const debutReleve = releve ? releve.length : 0;
+    const debutReleve = releve ? releve.coups.length : 0;
+    // Au relevé, un passif qui frappe à chaque coup du sort (`coupsDuSortActif`,
+    // Feng Yan) y joint ses parts : chacune porte le rang du coup qu'elle
+    // accompagne, au lieu de faire un coup de plus après le sort.
+    const jointe = releve !== undefined && p.coupsDuSortActif;
+    if (jointe) releve.accompagner(0);
     let detail: ReturnType<typeof computeSkillDamageDetail>;
     if (pp.avant) {
       // Feng Yan : chaque instance de Winds and Clouds accompagne le coup
@@ -9435,6 +9515,7 @@ export function computeTotalDamage(
       let additionnelPassif = 0;
       let pvPassif = pvCiblePct;
       for (let i = 0; i < pp.avant.length; i++) {
+        if (jointe) releve.accompagner(i);
         const detailCoup = computeSkillDamageDetail(
           pp.profil,
           stats,
@@ -9463,6 +9544,11 @@ export function computeTotalDamage(
       detail = computeSkillDamageDetail(pp.profil, stats, setupPassif, propres, element, pvCiblePct, artefactsDuPassif, monsterWide, reliqueDmgPct, memo, releve);
     }
     pvCiblePct = detail.pvRestantsPct;
+    if (jointe) {
+      releve.accompagner(null);
+      // Ce qui suit frappe après le dernier coup du sort : ses PV sont ceux-là.
+      if (releve.pvCible) pvCiblePct = releve.pvAvantLeCoup(pvCiblePct);
+    }
     let contribution = detail.total;
     // ⚠️ Les majorations propres à CE passif sont elles aussi de type DMG% :
     // on les applique à sa seule part de SORT, jamais à sa part brute. D'où le
@@ -9487,8 +9573,8 @@ export function computeTotalDamage(
       // sort finale ; sa formule fixe les protège de la chaîne qui suit.
       const partDeSort = detail.total - additionnelPassif;
       const majoration = partDeSort > 0 ? contribution / partDeSort : 1;
-      for (let i = debutReleve; i < releve.length; i++) {
-        const coup = releve[i]!;
+      for (let i = debutReleve; i < releve.coups.length; i++) {
+        const coup = releve.coups[i]!;
         coup.sort *= majoration;
         coup.fixe = !!p.profile.fixed;
       }
@@ -9565,7 +9651,7 @@ export function computeTotalDamage(
     // La chaîne a porté la part majorable de `majorableAvantLaChaine` à
     // `total` : chaque coup non fixe la suit au même taux.
     const chaine = total / majorableAvantLaChaine;
-    for (const coup of releve) if (!coup.fixe) coup.sort *= chaine;
+    for (const coup of releve.coups) if (!coup.fixe) coup.sort *= chaine;
   }
   // La part brute rejoint le total, sans avoir subi un seul de ces facteurs.
   return total + totalAdditionnel + totalFixeProtege;

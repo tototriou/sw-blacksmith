@@ -500,7 +500,7 @@ export function calculDeLEtat(
       reductionDeLAllie: reductionDeLAllie?.regle,
       renvoiDeDegats: etat.renvoiDeDegats,
     },
-    { ignoreLesReductions, sansCritique: !critPossible }
+    { ignoreLesReductions }
   );
   return {
     pret: true,
