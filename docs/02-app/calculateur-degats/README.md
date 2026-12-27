@@ -20,15 +20,18 @@ Dans ce dossier :
   reste hors du calcul ;
 - [feat-fiches.md](feat-fiches.md) : la fiche de chacun des deux monstres
   (saisie ou build importé), l'état de l'écran, sa relecture depuis le
-  stockage et son passage au calcul.
+  stockage et son passage au calcul ;
+- [feat-ecran.md](feat-ecran.md) : l'écran aux deux formats, ce qu'il montre du
+  calcul et comment il le dit.
 
 ## Le changement touche…
 
 | Le changement touche… | Lire |
 | --- | --- |
 | `src/lib/calculateurDegats.ts` (combattants, défenseur au combat, boucliers, sort coup par coup, variance, verdict) | cette page |
-| `src/lib/calculateurFiche.ts` (fiches, état de l'écran, relecture, passage au calcul) | [feat-fiches.md](feat-fiches.md) |
+| `src/lib/calculateurFiche.ts` (fiches, état de l'écran, relecture, passage au calcul), `src/hooks/useCalculateurDegats.ts` | [feat-fiches.md](feat-fiches.md) |
 | `src/lib/reductionsSubies.ts`, `DamageSetup.enemyReductionPct`, `DamageSetup.enemyCritDmgRecuPct`, `DamageSetup.enemyReductionFacteur`, `defenseOpposee` | [feat-reductions-subies.md](feat-reductions-subies.md) |
+| `src/components/outils/calculateur/`, `src/lib/calculateurAffichage.ts` | [feat-ecran.md](feat-ecran.md) |
 | les dégâts eux-mêmes, un passif offensif, un effet d'équipe | [../degats-reels/](../degats-reels/README.md) |
 | ce que la fiche d'un monstre apporte au calcul, `src/lib/contexteDegats.ts` | [../degats-reels/README.md](../degats-reels/README.md#le-changement-touche) |
 

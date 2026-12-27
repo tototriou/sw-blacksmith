@@ -159,6 +159,7 @@ import { testRenduRuneSimulee } from './rendu/rune-simulee.test';
 import { testProsesSortAuClic, testEffetsActifsInfobulle } from './proses-sort.test';
 import { testProseStatsCombat, testProseStatsCombatCarte, testProseStatsCombatPassifMasque } from './prose-stats-combat.test';
 import { testRenduStatsCombatDansLaCarte, testRenduStatsCombatSaisie, testRenduStatsCombatSaisieAnglais } from './rendu/stats-combat-saisie.test';
+import { testRenduCalculateurEtatDefenseur, testRenduCalculateurResultat, testRenduCalculateurVue } from './rendu/calculateur-degats.test';
 import { testRenduCarteDegatsAdversaireFourni, testRenduLignesArtefactsSaisie } from './rendu/carte-degats-hote.test';
 import { testBuffsDePassifTable, testBuffsDePassifRappel, testBuffsDePassifEcran } from './buffs-de-passif.test';
 import { testCalculPartielTable, testCalculPartielAffichage, testCalculPartielEcran } from './calcul-partiel.test';
@@ -390,6 +391,8 @@ import { testCalculateurCombattants, testCalculateurDefenseur, testCalculateurEn
   testCalculateurBoucliers, testCalculateurAffrontement } from './calculateur-degats.test';
 import { testCalculateurVariance, testCalculateurFicheSaisie, testCalculateurFicheImport, testCalculateurFicheLignes,
   testCalculateurEtatRelu, testCalculateurEtatTransitions, testCalculateurCalculDeLEtat } from './calculateur-fiche.test';
+import { testCalculateurAffichageNombres, testCalculateurAffichageRegles, testCalculateurAffichageEtats, testCalculateurAffichageParts,
+  testCalculateurAffichageCoups } from './calculateur-affichage.test';
 import { testReductionsModeleTerme, testReductionsModeleCorpus, testReductionsModeleRecette, testReductionsTable,
   testReductionsProtections, testReductionsPourAllies, testReductionsCorpus, testReductionsLignesArtefact, testReductionsAffrontement,
   testReductionsIgnorees } from './reductions-subies.test';
@@ -1040,6 +1043,11 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testCalculateurEtatRelu', testCalculateurEtatRelu],
   ['testCalculateurEtatTransitions', testCalculateurEtatTransitions],
   ['testCalculateurCalculDeLEtat', testCalculateurCalculDeLEtat],
+  ['testCalculateurAffichageNombres', testCalculateurAffichageNombres],
+  ['testCalculateurAffichageRegles', testCalculateurAffichageRegles],
+  ['testCalculateurAffichageEtats', testCalculateurAffichageEtats],
+  ['testCalculateurAffichageParts', testCalculateurAffichageParts],
+  ['testCalculateurAffichageCoups', testCalculateurAffichageCoups],
   ['testReductionsModeleTerme', testReductionsModeleTerme],
   ['testReductionsModeleCorpus', testReductionsModeleCorpus],
   ['testReductionsModeleRecette', testReductionsModeleRecette],
@@ -1435,6 +1443,9 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testProseStatsCombatPassifMasque', testProseStatsCombatPassifMasque],
   ['testRenduStatsCombatSaisie', testRenduStatsCombatSaisie],
   ['testRenduStatsCombatSaisieAnglais', testRenduStatsCombatSaisieAnglais],
+  ['testRenduCalculateurEtatDefenseur', testRenduCalculateurEtatDefenseur],
+  ['testRenduCalculateurResultat', testRenduCalculateurResultat],
+  ['testRenduCalculateurVue', testRenduCalculateurVue],
   ['testRenduStatsCombatDansLaCarte', testRenduStatsCombatDansLaCarte],
   ['testRenduCarteDegatsAdversaireFourni', testRenduCarteDegatsAdversaireFourni],
   ['testRenduLignesArtefactsSaisie', testRenduLignesArtefactsSaisie],

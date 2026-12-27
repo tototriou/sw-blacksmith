@@ -1,0 +1,144 @@
+# Calculateur de dégâts — l'écran
+
+Voir aussi : [README.md](README.md) (le calcul), [feat-fiches.md](feat-fiches.md)
+(l'état), [feat-reductions-subies.md](feat-reductions-subies.md),
+[../outils/](../outils/README.md).
+
+L'écran d'« Outils › Calculateur de dégâts » : un attaquant, un défenseur, et
+ce que le sort de l'un fait à l'autre.
+
+⚠️ **L'écran ne calcule rien.** Ses composants rendent ce que
+`calculDeLEtat` ([feat-fiches.md](feat-fiches.md#de-létat-au-calcul)) leur
+donne ; les parts, les états et les phrases qu'ils écrivent viennent de
+[calculateurAffichage.ts](../../../src/lib/calculateurAffichage.ts), pur et
+testé.
+
+| Fichier | Rôle |
+| --- | --- |
+| [CalculateurSection.tsx](../../../src/components/outils/calculateur/CalculateurSection.tsx) | la page : elle porte l'état, charge les fiches de compétences et rassemble ce que l'app connaît des équipements ; `CalculateurVue` rend l'écran |
+| [FicheMonstre.tsx](../../../src/components/outils/calculateur/FicheMonstre.tsx) | la fiche d'un des deux monstres |
+| [EtatDefenseur.tsx](../../../src/components/outils/calculateur/EtatDefenseur.tsx) | l'état du défenseur au moment du sort |
+| [ResultatCoup.tsx](../../../src/components/outils/calculateur/ResultatCoup.tsx) | le résultat, sous ses formes de téléphone et d'ordinateur |
+| [calculateurAffichage.ts](../../../src/lib/calculateurAffichage.ts) | ce que l'écran écrit du calcul |
+
+## Où il se trouve
+
+Troisième outil d'« Outils », après l'Optimizer et le Speed tuning : barre
+latérale, panneau « Outils » du téléphone, recherche, et une pastille sur
+l'accueil. Il s'ouvre **sans compte importé** : on y choisit deux monstres du
+bestiaire et on saisit leurs stats ; un compte y ajoute ses builds
+([../outils/README.md](../outils/README.md)).
+
+## Deux formats
+
+| | Téléphone (sous `lg`) | Ordinateur |
+| --- | --- | --- |
+| Fiches | une à la fois, par trois onglets : Attaquant, Défenseur, Résultat | côte à côte |
+| Résultat | un résumé de deux lignes (`ResumeResultat`) reste sous les onglets pendant qu'on règle une fiche ; l'onglet « Résultat » montre tout (`ResultatCoup`) | l'essentiel reste en tête de page (`BandeResultat`) ; son détail, juste dessous, défile avec les fiches (`DetailResultat`) |
+
+Sous `2xl`, chaque fiche de l'ordinateur a la largeur d'un téléphone : ses
+tableaux et la carte du sort prennent leur forme étroite (`SOUS_2XL`,
+[useMediaQuery.ts](../../../src/hooks/useMediaQuery.ts)).
+
+Le résumé, la bande et le détail gardent leur hauteur quel que soit le calcul :
+chaque ligne a sa place, tenue par un tiret tant que rien n'est calculé. Un
+réglage qui change le résultat ne déplace pas ce qu'on vient de toucher.
+
+Le contenu du combat (normal ou guilde), en tête de page, vaut pour les deux
+monstres : il fixe leurs compétences d'invocateur.
+
+## La fiche d'un monstre
+
+De haut en bas, pour l'attaquant comme pour le défenseur :
+
+1. **Le monstre** : sa recherche (`MonsterPicker`), puis « Importer un build »
+   et « Équipement connu ». Les deux boutons et la provenance de la fiche
+   (saisie à la main, build importé, sans équipement) gardent leur place d'un
+   monstre à l'autre.
+2. **Stats** : base, « + » de l'équipement et total pour PV, ATQ, DEF et VIT ;
+   Tx crit et Dgts crit de l'attaquant en total.
+3. **Sets portés** : les sets d'aura, et les sets Shield du défenseur.
+4. **Lignes d'artéfact** (`ArtifactLinesEditor`, usage « saisie ») et
+   **relique** : seules celles que le calcul lit pour ce rôle.
+5. **Ce que son équipe lui apporte** : la carte « État de mon monstre » de
+   l'Optimizer (`EtatMonstre`, sous son propre titre).
+6. **Le coup** (attaquant) : la carte « Dégâts réels » de l'Optimizer
+   (`DamageSetupCard`), sans son bloc « Adversaire » (`adversaireFourni` : la
+   fiche du défenseur le remplace) ni son mode de critique
+   (`sansModeCritique` : les deux coups sont calculés).
+   **L'état du défenseur** (défenseur) : voir plus bas.
+
+**Remplir une fiche par un build.** Choisir un monstre pose sa fiche sans
+équipement ; si l'app lui connaît un équipement (Box, decks du jeu, Mes
+équipes), le choix s'ouvre aussitôt, par le composant de Mes équipes
+(`ChoixEquipement`). « Équipement connu » le rouvre. « Importer un build »
+ouvre la fenêtre d'import commune
+([feat-fenetre-import.md](../transverse/feat-fenetre-import.md)) sur Mes
+équipes et les decks du jeu, limitée à un monstre. Sans compte, les deux
+boutons restent visibles, désactivés, avec la raison en infobulle.
+
+## L'état du défenseur
+
+- **PV restants** et **passifs verrouillés** : l'interrupteur porte le nom de
+  l'effet du jeu (Oubli).
+- **Boucliers** : les alliés qui portent des sets Shield (un monstre, un nombre
+  de sets, l'apport en points), et un autre bouclier en points.
+- **Réductions de dégâts** : chaque passif de la fiche du défenseur, avec sa
+  règle dite en une phrase et ce qu'il devient **sur ce sort** ; puis l'allié
+  qui réduit les dégâts, choisi dans une liste, et le buff Renvoi de dégâts,
+  nommé par le lexique du jeu.
+- **Stats acquises en combat** : le bloc de la carte « Dégâts réels »
+  (`StatsCombatSaisie`).
+
+Ce qu'un passif devient sur le sort se lit sur les coups reçus, coup normal et
+coup critique confondus :
+
+| État | Quand | Dit |
+| --- | --- | --- |
+| `compte` | au moins un coup l'a reçu | « compte pour ce sort : −35 % », ou la fourchette d'un coup à l'autre |
+| `sansEffet` | sa condition n'est remplie pour aucun coup, ou une réduction plus forte passe devant lui | « sans effet sur ce sort » |
+| `coupe` | les passifs du défenseur sont verrouillés | « verrouillé » |
+
+Une protection compte quand un coup a buté sur son plafond, quand un coup a
+été annulé, ou, pour un coup critique réduit, quand le sort peut être
+critique. Une réduction hors du calcul est signalée « non compté », avec sa
+raison. La ligne de l'allié garde sa place sous le sélecteur : le choisir ne
+pousse rien.
+
+## Le résultat
+
+- **Qui frappe qui**, avec quel sort ; ou ce qui manque pour calculer (un
+  monstre, un sort que le calcul sait lire, les compétences en cours de
+  chargement).
+- **Pour chaque coup**, normal et critique : le verdict (`tue`, `incertain`,
+  `survit`, dit par un mot, une icône et une teinte), les dégâts, leur part des
+  PV max, la fourchette de la variance. Un sort qui ne peut pas être critique
+  le dit à la place du coup critique.
+- **Le détail de chaque coup** : les coups du sort (« 3, dont 1 annulé »), la
+  réduction du passif du premier coup au dernier, la part absorbée par le
+  bouclier, les PV perdus, les PV restants.
+- **Le défenseur au combat** : ses PV, sa DEF, le bouclier posé sur lui.
+- **Ce qu'il oppose** au premier coup, part par part (`partsOpposees`) : la
+  réduction d'un allié porte le nom de l'allié.
+- **Les remarques** : coup normal et coup critique de mêmes dégâts ; un sort
+  qui ignore les effets de réduction, avec ce qu'il passe et ce qui compte
+  encore ; une survie à un coup mortel que le calcul ne lit pas, signalée dès
+  qu'un coup peut tuer (`survieAuCoupMortel`).
+
+## Textes
+
+Tout vient du dictionnaire (`calculateur`, dans `fr.ts` et `en.ts`). Les noms
+du jeu viennent du lexique : sets (`nomSet`), effets Oubli et Renvoi de dégâts
+(`nomEffet`), stats, éléments, ligne d'artéfact « Dgts CRIT reçus ». Les noms
+des passifs sont ceux de la donnée, sans le suffixe « (Passive) ».
+
+## Vérification
+
+- [tests/calculateur-affichage.test.ts](../../../tests/calculateur-affichage.test.ts) :
+  les parts, les états et les phrases, dans les deux langues.
+- [tests/rendu/calculateur-degats.test.tsx](../../../tests/rendu/calculateur-degats.test.tsx) :
+  l'état du défenseur, le résultat et la page, rendus depuis de vrais calculs
+  sur le corpus, aux deux formats et dans les deux langues.
+- Le banc d'affichage (`node tests/banc/run.mjs --ecrans calculateur-degats`) :
+  la page vide, le choix d'équipement, un affrontement, la fenêtre d'import,
+  le résultat.

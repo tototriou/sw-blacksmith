@@ -274,6 +274,24 @@ const OBJECTIF_DEGATS_REELS: Cible = {
 
 const repere = (nom: string): Cible => ({ role: 'repere', nom });
 const bouton = (nom: string): Cible => ({ role: 'button', nom });
+// Le Calculateur de dégâts : un attaquant et un défenseur hors de la Box du
+// compte du banc (aucune fenêtre d'équipement ne s'ouvre), puis un allié du
+// défenseur qui porte un set Shield.
+const CALCULATEUR_ONGLET = (nom: string): Cible => ({ role: 'tab', nom, dans: '[role="tablist"][aria-label="Fiche affichée"]' });
+const CALCULATEUR_ATTAQUANT: Etape[] = [
+  { saisir: { role: 'combobox', nom: "Choisir l'attaquant…" }, texte: 'Lushen' },
+  { cliquer: { role: 'option', nom: 'Lushen wind Lushen SPD 103' } },
+];
+const CALCULATEUR_DEFENSEUR: Etape[] = [
+  { saisir: { role: 'combobox', nom: 'Choisir le défenseur…' }, texte: 'Xing Zhe' },
+  { cliquer: { role: 'option', nom: 'Xing Zhe wind Xing Zhe SPD 117' } },
+  { saisir: { role: 'combobox', nom: 'Ajouter un allié…' }, texte: 'Chasun' },
+  { cliquer: { role: 'option', nom: 'Chasun wind Chasun SPD 101' } },
+];
+const CALCULATEUR_ALLIE_ET_RENVOI: Etape[] = [
+  { choisir: { role: 'combobox', nom: 'Allié du défenseur dont le passif réduit les dégâts reçus' }, option: 'Darion' },
+  { cliquer: { role: 'switch', nom: 'Réfléchir DEG (−30 %)' } },
+];
 const onglet = (nom: string): Cible => ({ role: 'tab', nom, dans: '[role="tablist"][aria-label="Réglages de recherche"]' });
 const choisirReglage = (nom: string, colonne: string): Etape => ({
   cliquer: onglet(nom), sinonPresent: repere(`[data-colonne="${colonne}"]`),
@@ -858,6 +876,76 @@ export const ECRANS: Ecran[] = [
           { cliquer: { role: 'option', nom: 'Chasun wind Chasun SPD 101' } },
         ],
         atteint: [bouton('Analyser'), bouton('Retirer Chasun')],
+      },
+    ],
+  },
+  {
+    id: 'calculateur-degats',
+    libelle: 'Calculateur de dégâts',
+    hash: '#/outils/calculateur-degats',
+    motifs: [
+      ...MOTIFS_OUTILS,
+      'src/lib/calculateur*',
+      'src/lib/reductionsSubies',
+      'src/lib/contexteDegats',
+      'src/hooks/useCalculateurDegats',
+      'src/components/FenetreImport',
+      'src/components/account/equipes/AjoutMonstreModale',
+    ],
+    etats: [
+      DEFAUT,
+      {
+        // Vanessa est dans la Box du compte du banc : la fenêtre du choix
+        // d'équipement s'ouvre dès qu'elle est choisie.
+        id: 'equipement', libelle: 'un attaquant de la Box : le choix de son équipement',
+        preparation: [
+          { saisir: { role: 'combobox', nom: "Choisir l'attaquant…" }, texte: 'Vanessa' },
+          { cliquer: { role: 'option', nom: 'Vanessa fire Vanessa SPD 101' } },
+        ],
+        atteint: [{ role: 'dialog', nom: 'Équipement de Vanessa' }],
+      },
+      {
+        // Lushen et Xing Zhe ne sont pas dans la Box : les fiches se saisissent.
+        // Xing Zhe porte un passif de réduction ; Chasun lui pose un set Shield.
+        id: 'affrontement', libelle: 'Lushen sur Xing Zhe : les deux fiches, un allié porteur de Shield, le résultat',
+        preparation: {
+          telephone: [...CALCULATEUR_ATTAQUANT, { cliquer: CALCULATEUR_ONGLET('Défenseur') }, ...CALCULATEUR_DEFENSEUR],
+          ordinateur: [...CALCULATEUR_ATTAQUANT, ...CALCULATEUR_DEFENSEUR],
+        },
+        atteint: {
+          telephone: [repere('[data-resume-resultat] [data-coup="critique"]'), bouton('Retirer Chasun')],
+          ordinateur: [repere('[data-detail-resultat] [data-defenseur-au-combat]'), bouton('Retirer Chasun')],
+        },
+      },
+      {
+        // Darion (30 %) passe derrière le passif de Xing Zhe (35 %) : sa règle
+        // se lit sous le sélecteur, à la place qui lui est réservée.
+        id: 'allie', libelle: 'Lushen sur Xing Zhe : un allié qui réduit les dégâts, le buff de renvoi de dégâts',
+        preparation: {
+          telephone: [
+            ...CALCULATEUR_ATTAQUANT, { cliquer: CALCULATEUR_ONGLET('Défenseur') }, ...CALCULATEUR_DEFENSEUR,
+            ...CALCULATEUR_ALLIE_ET_RENVOI,
+          ],
+          ordinateur: [...CALCULATEUR_ATTAQUANT, ...CALCULATEUR_DEFENSEUR, ...CALCULATEUR_ALLIE_ET_RENVOI],
+        },
+        atteint: [repere('[data-regle-de-l-allie] span >> nth=0'), { role: 'switch', nom: 'Réfléchir DEG (−30 %)' }],
+      },
+      {
+        id: 'import', libelle: '« Importer un build » : la fenêtre d’import, limitée à un monstre',
+        preparation: [{ cliquer: repere('[data-fiche="attaquant"] button:has-text("Importer un build")') }],
+        atteint: [{ role: 'dialog', nom: "Importer le build de l'attaquant" }],
+      },
+      {
+        id: 'resultat', libelle: 'Lushen sur Xing Zhe : l’onglet « Résultat » du téléphone',
+        tailles: ['telephone'],
+        preparation: {
+          telephone: [
+            ...CALCULATEUR_ATTAQUANT, { cliquer: CALCULATEUR_ONGLET('Défenseur') }, ...CALCULATEUR_DEFENSEUR,
+            { cliquer: CALCULATEUR_ONGLET('Résultat') },
+          ],
+          ordinateur: { nonExerce: 'à l’ordinateur, le résultat est en tête de page (état « affrontement »)' },
+        },
+        atteint: [repere('[data-resultat] [data-defenseur-au-combat]')],
       },
     ],
   },

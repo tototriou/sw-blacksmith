@@ -70,6 +70,7 @@ export const ADRESSES: Record<string, string> = {
   '#/compte/equipes': 'compte/equipes/liste',
   '#/outils/optimizer': 'outils/optimizer',
   '#/outils/speed-tuning': 'outils/speed-tuning',
+  '#/outils/calculateur-degats': 'outils/calculateur-degats',
   '#/arene/defense': 'arene/defense',
   '#/arene/offense': 'arene/offense',
   '#/arene/interserveur': 'arene/interserveur',

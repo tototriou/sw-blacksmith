@@ -328,6 +328,17 @@ d'un compte importé — mais sait **importer une équipe de siège** dans « To
 buffs de vitesse (`src/lib/speedTuneKit.ts`, d'après `public/data/skills`). Analyse poussée (ordre
 imposé + sort de chacun) dans le même moteur. Tout est testé dans `tests/speed-tune.test.ts`.
 
+**Calculateur de dégâts** — `src/components/outils/calculateur/CalculateurSection.tsx` (racine : elle
+porte l'état, charge les fiches de compétences, rassemble les équipements connus ; `CalculateurVue`
+rend l'écran) ne fait que **rendre**, avec `FicheMonstre.tsx` (la fiche d'un des deux monstres),
+`EtatDefenseur.tsx` (PV restants, boucliers, réductions, allié, buff Renvoi de dégâts) et
+`ResultatCoup.tsx` (le résultat, au téléphone et à l'ordinateur). L'état est dans
+`src/lib/calculateurFiche.ts` et `src/hooks/useCalculateurDegats.ts`, le calcul dans
+`src/lib/calculateurDegats.ts`, ce que l'écran en écrit dans `src/lib/calculateurAffichage.ts`. Il
+reprend la carte « Dégâts réels » et la carte « État de mon monstre » de l'Optimizer, la fenêtre
+d'import commune et le choix d'équipement de Mes équipes. Ne dépend pas d'un compte importé
+([calculateur-degats/feat-ecran.md](../02-app/calculateur-degats/feat-ecran.md)).
+
 ## `src/ui/` — la librairie partagée
 
 **Rien ne se redessine ailleurs.** Ces composants combinent des **axes** (`ton` × `fond` × `trait` ×
@@ -392,6 +403,7 @@ exemptés.
 | `useClavierOuvert` | clavier virtuel déployé ? via `visualViewport` |
 | `useComboboxNav` | ↑/↓/Entrée/Échap des barres de recherche à suggestions |
 | `useSpeedTune` | ⚠️ **tout** l'état, les actions et les dérivées du speed tuning — la page ne fait que rendre |
+| `useCalculateurDegats`, `useDetailMonstre` | l'état gardé du Calculateur de dégâts (relu par `lireEtatCalculateur`) ; la fiche de compétences d'un monstre, jamais celle d'un autre pendant le chargement |
 | `useDonneesKit` | charge kits, sorts et passifs d'une poignée de monstres (outil **et** siège, un seul chemin) |
 | `useAdversaireReference` | réglage global : toujours poser l'adversaire de référence en face |
 | `useBuildsRapides` | réglage global : les combinaisons et le nombre de builds du bloc « Builds les plus rapides » (Résumé des runes) |
@@ -415,7 +427,7 @@ Fonctions **pures**, testables sans rendu. C'est ici que va toute logique, jamai
 | Graphes | `zoomGraphe.ts` (la fenêtre visible d'un axe : zoom autour d'un point, déplacement, bornes ; graduations rondes), lu par `src/hooks/useZoomGraphe.ts` |
 | Artéfacts | `artifacts.ts` |
 | Dégâts réels | `damage.ts`, `contexteDegats.ts` (ce que la fiche d'un monstre apporte au calcul et le contexte de note qui en sort : un seul producteur pour l'écran et la ligne de commande), `saisieAdversaire.ts` (l'adversaire saisi en parties, qui écrit ses totaux) ([degats-reels/](../02-app/degats-reels/README.md)) |
-| Calculateur de dégâts | `calculateurDegats.ts` (un monstre en frappe un autre : combattant tiré d'un build ou d'une saisie, défenseur au combat, boucliers, fourchette de variance, verdict), `calculateurFiche.ts` (les fiches des deux monstres, l'état de l'écran, sa relecture, son passage au calcul), `reductionsSubies.ts` (ce que le défenseur oppose aux dégâts : lignes d'artéfact de dégâts reçus, passifs de réduction lus par identifiant, coup qui les ignore), sur les fonctions des dégâts réels ([calculateur-degats/](../02-app/calculateur-degats/README.md)) |
+| Calculateur de dégâts | `calculateurDegats.ts` (un monstre en frappe un autre : combattant tiré d'un build ou d'une saisie, défenseur au combat, boucliers, sort encaissé coup par coup, fourchette de variance, verdict), `calculateurFiche.ts` (les fiches des deux monstres, l'état de l'écran, sa relecture, son passage au calcul), `reductionsSubies.ts` (ce que le défenseur oppose aux dégâts : lignes d'artéfact de dégâts reçus, passifs de réduction et de protection lus par identifiant, allié qui réduit les dégâts, sort qui ignore les effets de réduction), `calculateurAffichage.ts` (ce que l'écran écrit du calcul : parts, états, phrases), sur les fonctions des dégâts réels ([calculateur-degats/](../02-app/calculateur-degats/README.md)) |
 | Import de compte | `importAccount.ts` (parse SWEX, decks enregistrés compris), `journalSwex.ts` (journal complet de SWEX : la box de l'arène dimensionnelle), `compteDirect.ts` (« Mon compte » en direct : le fichier live du plugin SWEX converti objet par objet par les fonctions de l'import), `applyAccount.ts` (→ états), `suiviExport.ts` (un nouvel export du compte suivi sur une page pleine), `accountStore.ts` (IndexedDB), `accountViews.ts` |
 | Mes équipes | `equipesEnregistrees.ts` (modèle, comparaison au compte, opérations), `equipesStore.ts` (IndexedDB `swblacksmith-equipes`), `equipesFichier.ts` (format `swblacksmith/equipes`), `sourcesEquipesEnregistrees.ts` (sources d'équipement et d'import), `importEquipesEnregistrees.ts` (export vers l'Optimizer et mise à jour au retour), `fenetreImport.ts` (filtres, sélection et produits de la fenêtre d'import commune) |
 | Monstres | `monsterForms.ts`, `monsterSkills.ts`, `monsterSort.ts`, `monsterSections.ts` (les sections de la box : nat5 Lumière/Ténèbres de parchemin, nat5, nat4 Lumière/Ténèbres, nat4, le reste), `indexCompetences.ts` (l'index des compétences que filtre le bestiaire, chargé à la demande), `filtresBestiaire.ts` (les paramètres avancés du bestiaire), `collabPairs.ts` |

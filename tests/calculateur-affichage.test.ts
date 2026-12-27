@@ -1,0 +1,195 @@
+// Ce que l'écran du Calculateur de dégâts écrit du calcul
+// (calculateurAffichage.ts) : des parts, des états et des phrases.
+//
+// Ce qui serait GRAVE ET INVISIBLE :
+//  - un passif dit « compte pour ce sort » alors qu'aucun coup ne l'a reçu, ou
+//    « sans effet » alors qu'il a réduit un coup ;
+//  - la réduction d'un allié attribuée au passif du défenseur, ou l'inverse ;
+//  - une part que le calcul a comptée et que l'écran ne cite pas (buff Renvoi
+//    de dégâts, facteur sur coup critique) ;
+//  - un coup annulé ou plafonné que le résultat tairait.
+
+import {
+  EFFET_RENVOI,
+  entier,
+  etatDeLAllie,
+  etatDeLaProtection,
+  etatDuPassif,
+  partDesPvMax,
+  partsOpposees,
+  phraseDeLEtat,
+  phraseDeLEtatDeProtection,
+  phraseDeLaProtection,
+  phraseDeLaRegle,
+  phraseDesCoups,
+  phraseDuPassifDuSort,
+  pourcent,
+  resumeDesCoups,
+  survieAuCoupMortel,
+} from '../src/lib/calculateurAffichage';
+import type { CoupCalcule, CoupRecu, DefenseOpposee, IssueDuSort } from '../src/lib/calculateurDegats';
+import type { PassifDeProtection, PassifDeReduction, ReductionsDuMonstre } from '../src/lib/reductionsSubies';
+import { nomEffet } from '../src/i18n/jeu';
+import { fr } from '../src/i18n/fr';
+import { en } from '../src/i18n/en';
+import { egal, ok, titre } from './outils';
+
+const STONE_MONKEY: PassifDeReduction = { skillCom2usId: 7913, nom: 'Stone Monkey', regle: { quand: 'toujours', pct: 35 } };
+const FULL_OF_SPIRIT: PassifDeReduction = { skillCom2usId: 18613, nom: 'Full of Spirit', regle: { quand: 'selonPvRestants', pct: 30 } };
+const BARRIER: PassifDeReduction = { skillCom2usId: 2411, nom: 'Barrier', regle: { quand: 'pvSousSeuil', seuilPct: 50, seuilCompris: false, pct: 40 } };
+const NOBLE_BLOOD: PassifDeProtection = { skillCom2usId: 7812, nom: 'Noble Blood', protection: { genre: 'plafondParCoup', pctPvMax: 24 } };
+const NARROW_ESCAPE: PassifDeProtection = { skillCom2usId: 4812, nom: 'Narrow Escape', protection: { genre: 'coupMortelAnnule' } };
+const FIRST_AID: PassifDeProtection = { skillCom2usId: 6011, nom: 'First Aid', protection: { genre: 'critiqueReduit', facteur: 0.5 } };
+
+// Un coup reçu, sans passif ni protection par défaut.
+function coup(extra: Partial<CoupRecu> = {}): CoupRecu {
+  return { passifPct: 0, passif: null, parLAllie: false, degats: 1000, bouclierAbsorbe: 0, pvPerdus: 1000, plafonne: false, annule: false, ...extra };
+}
+function sort(coups: CoupRecu[]): IssueDuSort {
+  return { coups, degats: 0, bouclierAbsorbe: 0, pvPerdus: 0, pvRestants: 1, tue: false };
+}
+const OPPOSE: DefenseOpposee = {
+  artefactsPct: 0, tenacitePct: 0, passifPct: 0, passif: null, parLAllie: false, reductionPct: 0, critRecuPct: 0,
+  facteurRenvoi: 1, facteurCritique: 1, passifCritique: null,
+};
+
+export function testCalculateurAffichageNombres() {
+  titre('Calculateur · affichage — nombres et parts');
+  // En français, le séparateur de milliers est une espace insécable : on compare les chiffres.
+  egal([entier(12345.6, fr).replace(/\s/g, ' '), entier(12345.6, en)], ['12 346', '12,346'], 'un entier est arrondi et groupé selon la langue');
+  egal([pourcent(23.74, fr), pourcent(23.74, en), pourcent(35, fr)], ['23,7', '23.7', '35'], 'un pourcentage : une décimale au plus');
+  egal([partDesPvMax(5000, 20000), partDesPvMax(5000, 0)], [25, 0], 'la part des PV max ; 0 sans PV max');
+}
+
+export function testCalculateurAffichageRegles() {
+  titre('Calculateur · affichage — la règle d’un passif, dite en une phrase, dans les deux langues');
+  for (const t of [fr, en]) {
+    const langue = t.codeLangue;
+    egal(phraseDeLaRegle({ quand: 'toujours', pct: 35 }, t).includes('35'), true, `${langue} · sans condition : le pourcentage`);
+    const element = phraseDeLaRegle({ quand: 'elementAttaquant', elements: ['water', 'fire'], pct: 25 }, t);
+    ok(element.includes('25') && element.includes(t.jeu.elements.water) && element.includes(t.jeu.elements.fire), `${langue} · par élément : le pourcentage et les éléments du jeu (${element})`);
+    const sous = phraseDeLaRegle({ quand: 'pvSousSeuil', seuilPct: 50, seuilCompris: false, pct: 40 }, t);
+    const compris = phraseDeLaRegle({ quand: 'pvSousSeuil', seuilPct: 50, seuilCompris: true, pct: 40 }, t);
+    ok([sous, compris].every((p) => p.includes('40') && p.includes('50')) && sous !== compris, `${langue} · seuil de PV : « sous » et « à … ou moins » se disent différemment`);
+    egal(sous, t.calculateur.defenseur.reductions.regles.pvSousSeuil(40, 50), `${langue} · seuil non compris : la phrase « sous »`);
+    ok(phraseDeLaRegle({ quand: 'selonPvRestants', pct: 30 }, t).includes('30'), `${langue} · selon les PV restants : le pourcentage à pleins PV`);
+    for (const stat of ['atk', 'def', 'spd'] as const) {
+      const phrase = phraseDeLaRegle({ quand: 'statAttaquantPlusBasse', stat, pct: 20 }, t);
+      ok(phrase.includes('20') && phrase.includes(t.jeu.stats[stat]), `${langue} · stat plus basse : le pourcentage et la stat du jeu (${phrase})`);
+    }
+    ok(phraseDeLaProtection(NOBLE_BLOOD.protection, t).includes('24'), `${langue} · plafond par coup : le pourcentage des PV max`);
+    ok(phraseDeLaProtection(FIRST_AID.protection, t).includes(pourcent(0.5, t)), `${langue} · coup critique réduit : le facteur`);
+    ok(phraseDeLaProtection(NARROW_ESCAPE.protection, t).length > 10, `${langue} · coup mortel annulé : une phrase`);
+  }
+  egal(
+    phraseDeLaRegle({ quand: 'statAttaquantPlusBasse', stat: 'spd', pct: 20 }, fr),
+    "−20 % de dégâts reçus d'un attaquant dont la stat VIT au combat est plus basse que la sienne",
+    'fr · stat plus basse : la phrase entière',
+  );
+  egal(
+    [phraseDeLaRegle({ quand: 'pvSousSeuil', seuilPct: 50, seuilCompris: false, pct: 40 }, fr), phraseDeLaRegle({ quand: 'pvSousSeuil', seuilPct: 30, seuilCompris: true, pct: 50 }, fr)],
+    ['−40 % de dégâts reçus quand ses PV sont sous 50 %', '−50 % de dégâts reçus quand ses PV sont à 30 % ou moins'],
+    'fr · seuil de PV : « sous 50 % » et « à 30 % ou moins »',
+  );
+}
+
+export function testCalculateurAffichageEtats() {
+  titre('Calculateur · affichage — ce que devient un passif sur le sort, lu sur les coups reçus');
+  const constant = [sort([coup({ passifPct: 35, passif: STONE_MONKEY }), coup({ passifPct: 35, passif: STONE_MONKEY })])];
+  egal(etatDuPassif(STONE_MONKEY, constant, false), { etat: 'compte', pctMin: 35, pctMax: 35 }, 'chaque coup le reçoit : il compte, 35 %');
+  egal(phraseDeLEtat(etatDuPassif(STONE_MONKEY, constant, false), fr), 'compte pour ce sort : −35 %', '… dit avec son pourcentage');
+  egal(etatDuPassif(BARRIER, constant, false), { etat: 'sansEffet', pctMin: 0, pctMax: 0 }, 'un autre passif, qu’aucun coup ne reçoit : sans effet');
+  egal(phraseDeLEtat(etatDuPassif(BARRIER, constant, false), fr), 'sans effet sur ce sort', '… dit ainsi');
+  egal(etatDuPassif(STONE_MONKEY, constant, true), { etat: 'coupe', pctMin: 0, pctMax: 0 }, 'passifs verrouillés : coupé, même si des coups le portaient');
+  egal(phraseDeLEtat(etatDuPassif(STONE_MONKEY, constant, true), fr), 'verrouillé', '… dit « verrouillé »');
+  egal(etatDuPassif(STONE_MONKEY, [], false).etat, 'sansEffet', 'aucun sort calculé : sans effet');
+
+  const variable = [sort([coup({ passifPct: 30, passif: FULL_OF_SPIRIT }), coup({ passifPct: 23.74, passif: FULL_OF_SPIRIT }), coup({ passifPct: 18.2, passif: FULL_OF_SPIRIT })])];
+  egal(etatDuPassif(FULL_OF_SPIRIT, variable, false), { etat: 'compte', pctMin: 18.2, pctMax: 30 }, 'une réduction qui baisse d’un coup à l’autre : du plus bas au plus haut');
+  egal(phraseDeLEtat(etatDuPassif(FULL_OF_SPIRIT, variable, false), fr), 'compte pour ce sort : entre −18,2 % et −30 % selon le coup', '… dite en fourchette');
+  egal(phraseDeLEtat(etatDuPassif(FULL_OF_SPIRIT, variable, false), en), 'counts for this skill: between −18.2% and −30% depending on the hit', '… et en anglais');
+
+  // Un seuil franchi au milieu du sort : le passif ne compte que pour la fin.
+  const seuil = [sort([coup(), coup(), coup({ passifPct: 40, passif: BARRIER })])];
+  egal(etatDuPassif(BARRIER, seuil, false), { etat: 'compte', pctMin: 40, pctMax: 40 }, 'reçu par un seul coup du sort : il compte');
+  // Le coup normal et le coup critique sont lus tous les deux.
+  const deuxSorts = [sort([coup()]), sort([coup({ passifPct: 40, passif: BARRIER })])];
+  egal(etatDuPassif(BARRIER, deuxSorts, false).etat, 'compte', 'reçu par le seul coup critique : il compte');
+
+  titre('Calculateur · affichage — la réduction de l’allié se lit à part');
+  const parLAllie = [sort([coup({ passifPct: 30, parLAllie: true })])];
+  egal(etatDeLAllie(parLAllie), { etat: 'compte', pctMin: 30, pctMax: 30 }, 'un coup réduit par l’allié : elle compte');
+  egal(etatDuPassif(STONE_MONKEY, parLAllie, false).etat, 'sansEffet', '… et le passif du défenseur, passé derrière, est sans effet');
+  egal(etatDeLAllie(constant).etat, 'sansEffet', 'des coups réduits par le passif du défenseur : l’allié est sans effet');
+
+  titre('Calculateur · affichage — ce que devient une protection sur le sort');
+  const etatDe = (p: PassifDeProtection, sorts: IssueDuSort[], passifDesactive = false, critPossible = true) =>
+    etatDeLaProtection(p, sorts, { passifDesactive, critPossible });
+  const plafonne = [sort([coup(), coup({ plafonne: true })])];
+  egal([etatDe(NOBLE_BLOOD, plafonne), etatDe(NOBLE_BLOOD, constant)], ['compte', 'sansEffet'], 'plafond : compte quand un coup y bute, sinon sans effet');
+  const annule = [sort([coup({ annule: true, degats: 0, pvPerdus: 0 }), coup()])];
+  egal([etatDe(NARROW_ESCAPE, annule), etatDe(NARROW_ESCAPE, constant)], ['compte', 'sansEffet'], 'coup mortel annulé : compte quand un coup l’a été');
+  egal([etatDe(FIRST_AID, constant), etatDe(FIRST_AID, constant, false, false)], ['compte', 'sansEffet'], 'coup critique réduit : compte si le sort peut être critique');
+  egal([etatDe(NOBLE_BLOOD, plafonne, true), etatDe(NARROW_ESCAPE, annule, true), etatDe(FIRST_AID, constant, true)], ['coupe', 'coupe', 'coupe'], 'passifs verrouillés : coupées');
+  egal(
+    [phraseDeLEtatDeProtection('compte', NOBLE_BLOOD, fr), phraseDeLEtatDeProtection('compte', NARROW_ESCAPE, fr), phraseDeLEtatDeProtection('compte', FIRST_AID, fr)],
+    ['plafonne un coup de ce sort', 'annule un coup de ce sort', 'compte sur le coup critique'],
+    'chaque protection qui compte dit ce qu’elle a fait',
+  );
+  egal([phraseDeLEtatDeProtection('sansEffet', NOBLE_BLOOD, fr), phraseDeLEtatDeProtection('coupe', NOBLE_BLOOD, fr)], ['sans effet sur ce sort', 'verrouillé'], 'sinon : les mêmes mots que pour une réduction');
+}
+
+export function testCalculateurAffichageParts() {
+  titre('Calculateur · affichage — ce que le défenseur oppose, part par part');
+  egal(partsOpposees(OPPOSE, fr), [], 'rien d’opposé : aucune part');
+  const tout: DefenseOpposee = {
+    ...OPPOSE, artefactsPct: 12, tenacitePct: 3, passifPct: 35, passif: STONE_MONKEY, reductionPct: 50, critRecuPct: 8,
+    facteurRenvoi: 0.7, facteurCritique: 0.5, passifCritique: FIRST_AID,
+  };
+  const parts = partsOpposees(tout, fr);
+  egal(parts.map((p) => p.cle), ['artefacts', 'tenacite', 'passif', 'critRecu', 'renvoi', 'critique'], 'toutes les parts, dans l’ordre de l’équation');
+  const texte = (cle: string) => parts.find((p) => p.cle === cle)?.texte ?? '';
+  egal(texte('passif'), 'Stone Monkey −35 %', 'le passif est nommé');
+  egal(texte('artefacts'), 'artéfacts −12 %', 'les lignes d’artéfact');
+  ok(texte('renvoi').startsWith(nomEffet(fr.jeu, EFFET_RENVOI)) && texte('renvoi').includes('30'), `le buff Renvoi de dégâts, nommé comme dans le jeu, −30 % (${texte('renvoi')})`);
+  ok(texte('critique').includes('First Aid') && texte('critique').includes('0,5'), `le facteur sur coup critique, avec le passif qui le donne (${texte('critique')})`);
+  egal(texte('critRecu'), 'Dgts CRIT reçus −8 %', 'la ligne d’artéfact « Dgts CRIT reçus », nommée comme dans le jeu');
+  egal(nomEffet(fr.jeu, EFFET_RENVOI) !== EFFET_RENVOI, true, 'le lexique français nomme le buff (« Réfléchir DEG »)');
+
+  const allie: DefenseOpposee = { ...OPPOSE, passifPct: 30, parLAllie: true, reductionPct: 30 };
+  egal(partsOpposees(allie, fr, 'Darion').map((p) => p.texte), ['Darion −30 %'], 'une réduction donnée par l’allié porte son nom');
+  egal(partsOpposees(allie, fr).map((p) => p.texte), ["passif d'un allié −30 %"], '… ou « passif d’un allié » quand son nom manque');
+  egal(partsOpposees({ ...allie, parLAllie: false, passif: STONE_MONKEY }, fr, 'Darion').map((p) => p.texte), ['Stone Monkey −30 %'],
+    'le nom de l’allié ne remplace pas celui du passif du défenseur');
+  egal(partsOpposees({ ...OPPOSE, facteurRenvoi: 0.7 }, en).map((p) => p.cle), ['renvoi'], 'le buff seul : une seule part');
+}
+
+export function testCalculateurAffichageCoups() {
+  titre('Calculateur · affichage — les coups du sort et la part du passif d’un coup à l’autre');
+  const simple = resumeDesCoups(sort([coup({ passifPct: 35 }), coup({ passifPct: 35 }), coup({ passifPct: 35 })]));
+  egal(simple, { nombre: 3, annules: 0, plafonnes: 0, passifPremierPct: 35, passifDernierPct: 35 }, 'trois coups, la même part du passif');
+  egal([phraseDesCoups(simple, fr), phraseDuPassifDuSort(simple, fr)], ['3', '35 %'], '« 3 » et « 35 % »');
+  const baisse = resumeDesCoups(sort([coup({ passifPct: 30 }), coup({ passifPct: 23.74 })]));
+  egal([phraseDuPassifDuSort(baisse, fr), phraseDuPassifDuSort(baisse, en)], ['de 30 % à 23,7 %', 'from 30% to 23.7%'], 'une part qui change : du premier coup au dernier');
+  egal(phraseDuPassifDuSort(resumeDesCoups(sort([coup(), coup()])), fr), 'aucune', 'sans passif : « aucune »');
+  const seuil = resumeDesCoups(sort([coup(), coup({ passifPct: 40 })]));
+  egal(phraseDuPassifDuSort(seuil, fr), 'de 0 % à 40 %', 'un seuil franchi au milieu du sort : de 0 % à 40 %');
+
+  const annule = resumeDesCoups(sort([coup({ annule: true, plafonne: true, degats: 0 }), coup({ plafonne: true }), coup()]));
+  egal([annule.annules, annule.plafonnes], [1, 1], 'un coup annulé ne compte pas parmi les plafonnés');
+  egal(phraseDesCoups(annule, fr), '3, dont 1 annulé et 1 plafonné', 'les coups annulés et plafonnés sont dits');
+  egal(phraseDesCoups(annule, en), '3, 1 cancelled and 1 capped', '… en anglais aussi');
+  const deuxPlafonnes = resumeDesCoups(sort([coup({ plafonne: true }), coup({ plafonne: true })]));
+  egal(phraseDesCoups(deuxPlafonnes, fr), '2, dont 2 plafonnés', 'le pluriel s’accorde');
+  egal(resumeDesCoups(sort([])), { nombre: 0, annules: 0, plafonnes: 0, passifPremierPct: 0, passifDernierPct: 0 }, 'aucun coup : tout à zéro');
+
+  titre('Calculateur · affichage — une survie à un coup mortel hors calcul n’est signalée que si un coup peut tuer');
+  const reductions: ReductionsDuMonstre = {
+    passifs: [], protections: [],
+    horsCalcul: [{ skillCom2usId: 10012, nom: 'Elemental King', raison: 'coupMortel' }, { skillCom2usId: 1, nom: 'Autre', raison: 'etat' }],
+  };
+  const calcule = (verdict: CoupCalcule['verdict']): CoupCalcule => ({ ...sort([coup()]), degatsMin: 0, degatsMax: 0, verdict });
+  egal(survieAuCoupMortel(reductions, [calcule('survit'), calcule('survit')]), [], 'aucun coup ne tue : rien à signaler');
+  egal(survieAuCoupMortel(reductions, [calcule('survit'), calcule('tue')]).map((r) => r.skillCom2usId), [10012], 'un coup tue : la compétence est signalée, elle seule');
+  egal(survieAuCoupMortel(reductions, [calcule('incertain')]).length, 1, 'un coup incertain suffit');
+}

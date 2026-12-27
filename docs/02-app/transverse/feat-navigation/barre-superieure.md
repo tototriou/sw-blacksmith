@@ -86,6 +86,6 @@ endroits où les deux se séparent (voir
   Répéter « Mon compte » ou « Siège » ferait **doublon avec la navigation** —
   l'onglet de la barre du bas au doigt, l'en-tête de section de la barre latérale
   à la souris. Nommer la sous-section apprend **où l'on est** au lieu de répéter
-  le niveau au-dessus. (Outils — Optimizer / Speed tuning — suit la même règle.)
+  le niveau au-dessus. (Outils — Optimizer / Speed tuning / Calculateur de dégâts — suit la même règle.)
 - ⚠️ Pas de `PageHeader` dans les pages : la barre porte le titre, et le
   répéter ferait deux fois le même à 60 px d'écart.

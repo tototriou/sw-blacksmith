@@ -11,6 +11,11 @@
    **sets d'aura des autres monstres** de l'équipe. Ce qui rend le monstre
    plus fort, quel que soit l'adversaire.
 
+   Le [Calculateur de dégâts](../../calculateur-degats/feat-ecran.md) montre
+   cette même carte (`EtatMonstre`) pour chacun de ses deux monstres, sous
+   son propre titre (`titre`) : absent, le titre est celui de l'Optimizer et
+   son aide.
+
    **Au téléphone**, la carte suit « Artéfacts et relique » et porte tout
    ce contenu, sets d'aura compris. **Au bureau**, elle est réduite aux
    buffs et au lead, dernière section de « Critères » (302 px de contenu

@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { DamageSetup, LEADER_SKILL_STATS, LEADER_SKILL_VALEURS, LeaderSkillStat, type SetAura } from '../../lib/damage';
 import { leadIconUrl, nomStatLead } from '../siege/LeadPill';
@@ -71,7 +71,12 @@ export default function EtatMonstre({
   rappelsBuffs,
   equipe = false,
   motifLead,
+  titre,
 }: {
+  // Le titre de la carte ; absent, celui de l'Optimizer et son aide
+  // (`TitreEtatMonstre`). Un autre écran y dit de quel monstre il s'agit : le
+  // Calculateur de dégâts montre cette carte pour l'attaquant et le défenseur.
+  titre?: ReactNode;
   setup: DamageSetup;
   maj: (patch: Partial<DamageSetup>) => void;
   equipe?: boolean;
@@ -93,7 +98,7 @@ export default function EtatMonstre({
   const motif = motifLeadAffiche(motifLead);
   return (
     <div className="flex flex-col gap-2">
-      <TitreEtatMonstre />
+      {titre ?? <TitreEtatMonstre />}
 
       {/* ⚠️ **Les deux groupes sur UNE rangée** : buffs et
           leader skill décrivent la même chose — l'état du

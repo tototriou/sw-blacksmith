@@ -11,6 +11,7 @@ import {
   IconeObjectifs,
   IconeRunes,
   IconeBestiaire,
+  IconeCalculateurDegats,
   IconeCompte,
   IconeDefense,
   IconeMecaniques,
@@ -284,7 +285,7 @@ export type AccountView =
   | 'artefacts'
   | 'monstres'
   | 'reglage';
-export type ToolSub = 'optimizer' | 'speed-tuning';
+export type ToolSub = 'optimizer' | 'speed-tuning' | 'calculateur-degats';
 // Les onglets de l'Arène et de l'arène dimensionnelle : un côté d'équipes, ou
 // les runes de l'arène dimensionnelle.
 export type OngletArene = CoteArene | 'dimension-runes';
@@ -360,7 +361,7 @@ export function parseHash(hash: string = window.location.hash): {
   }
   if (h === 'outils' || h.startsWith('outils/')) {
     const [, sub] = h.split('/');
-    const toolSub: ToolSub = sub === 'speed-tuning' ? 'speed-tuning' : 'optimizer';
+    const toolSub: ToolSub = sub === 'speed-tuning' || sub === 'calculateur-degats' ? sub : 'optimizer';
     return { route: 'outils', ...base, toolSub };
   }
   if (h === 'mecaniques') return { route: 'mecaniques', ...base };
@@ -471,11 +472,12 @@ const ACCOUNT_SUBS: { sub: AccountSub; texte: CleNavigation; icon: IconeAtelier;
   { sub: 'equipes', texte: 'mesEquipes', icon: IconeEquipes, couleur: COULEUR_COMPTE_SUB.equipes },
 ];
 
-// Sous-sections d'« Outils » (dropdown de nav) — un seul outil pour l'instant,
-// structuré pour en accueillir d'autres sans retoucher la nav.
+// Sous-sections d'« Outils » (dropdown de nav) : la barre latérale, le panneau
+// du téléphone et la recherche lisent cette liste, dans cet ordre.
 const OUTILS_SUBS: { sub: ToolSub; texte: CleNavigation; icon: IconeAtelier; hash: string; couleur: string }[] = [
   { sub: 'optimizer', texte: 'optimizer', icon: IconeOptimizer, hash: '#/outils/optimizer', couleur: COULEUR_SECTION.outils },
   { sub: 'speed-tuning', texte: 'speedTuning', icon: IconeSpeedTuning, hash: '#/outils/speed-tuning', couleur: COULEUR_SECTION.outils },
+  { sub: 'calculateur-degats', texte: 'calculateurDegats', icon: IconeCalculateurDegats, hash: '#/outils/calculateur-degats', couleur: COULEUR_SECTION.outils },
 ];
 
 // Sous-sections de « Siège ». ⚠️ Remontées ICI depuis SiegePage : elles

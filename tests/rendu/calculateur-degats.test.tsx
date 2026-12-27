@@ -1,0 +1,453 @@
+// Tests de rendu — l'écran du Calculateur de dégâts (Outils) : l'état du
+// défenseur (EtatDefenseur.tsx), le résultat (ResultatCoup.tsx) et la page
+// (CalculateurVue, CalculateurSection.tsx), aux deux formats et dans les deux
+// langues.
+//
+// Chaque rendu part d'un vrai calcul (`calculDeLEtat`) sur les monstres et les
+// fiches de compétences du dépôt : ce que le calcul dit doit se LIRE à l'écran.
+//
+// Ce qui serait GRAVE ET INVISIBLE :
+//  - un allié choisi que le sélecteur montrerait « Aucun », alors que le calcul
+//    compte sa réduction ;
+//  - un passif dit « compte pour ce sort » quand il est verrouillé ou dépassé
+//    par celui d'un allié ;
+//  - un coup annulé ou plafonné, un critique impossible, un sort qui passe les
+//    boucliers, que le résultat tairait ;
+//  - un format ou une langue qui perdrait un bloc de l'écran.
+
+import type { ReactElement } from 'react';
+import EtatDefenseur from '../../src/components/outils/calculateur/EtatDefenseur';
+import ResultatCoup, { BandeResultat, DetailResultat, ResumeResultat } from '../../src/components/outils/calculateur/ResultatCoup';
+import { CalculateurVue } from '../../src/components/outils/calculateur/CalculateurSection';
+import { DEFAULT_DAMAGE_SETUP } from '../../src/lib/damage';
+import { modificateursDuMonstre } from '../../src/lib/contexteDegats';
+import { entier, resumeDesCoups } from '../../src/lib/calculateurAffichage';
+import {
+  ETAT_CALCULATEUR_INITIAL,
+  avecSaisie,
+  calculDeLEtat,
+  ficheDeLEspece,
+  type CalculDeLEtat,
+  type EtatCalculateur,
+  type MonstreDuCalcul,
+} from '../../src/lib/calculateurFiche';
+import type { Monster } from '../../src/types';
+import { fr } from '../../src/i18n/fr';
+import { en } from '../../src/i18n/en';
+import { setChoixLangue } from '../../src/hooks/useLangue';
+import { loadMonstersList } from '../../scripts/lib/monstersData';
+import { loadMonsterSkills } from '../../scripts/lib/skillsData';
+import { egal, ok, titre } from '../outils';
+import { auTelephone, bouton, onglets, rendre, texteVisible, valeurs } from './outils-rendu';
+
+const LUSHEN = 13413;
+const FLYING_CARDS = 4703; // un coup
+const AMPUTATION_MAGIC = 4713; // trois coups, qui ignorent la DEF
+const XING_ZHE = 16813; // −35 % de dégâts reçus, toujours
+const BYUNGCHUL = 28913; // une réduction qui suit ses PV
+const GARO = 13512; // le premier coup mortel est annulé
+const LAIKA = 16612; // un coup plafonné à 24 % de ses PV max
+const DRAGONS_MIGHT = 7817; // ignore les effets bénéfiques qui réduisent les dégâts
+const CAMILLA = 13811; // coup critique reçu × 0,5
+const DARION_2A = 15234; // −30 % pour ses alliés, pas pour lui
+const SEARA = 15713;
+const FATE_OF_DESTRUCTION = 7108; // une bombe : jamais critique
+const THEOMARS = 19211; // Endurer : une survie à un coup mortel que le calcul ne lit pas
+
+const MONSTRES = loadMonstersList();
+const PAR_ID: ReadonlyMap<string, Monster> = new Map(MONSTRES.map((m) => [String(m.id), m]));
+const monstreDe = (monstreId: string) => PAR_ID.get(monstreId) ?? null;
+
+function espece(com2usId: number): Monster {
+  const m = MONSTRES.find((x) => x.com2usId === com2usId);
+  if (!m) throw new Error(`${com2usId} absent de monsters.json`);
+  return m;
+}
+const duCalcul = (com2usId: number): MonstreDuCalcul => ({ monstre: espece(com2usId), detail: loadMonsterSkills(com2usId) });
+
+interface Scene {
+  etat: EtatCalculateur;
+  attaquant: MonstreDuCalcul;
+  defenseur: MonstreDuCalcul;
+  calcul: CalculDeLEtat;
+  allie: Monster | null;
+}
+
+// Un attaquant, son sort, un défenseur : l'état de l'écran et son calcul.
+function scene(attaquantId: number, sort: number, defenseurId: number, extra: Partial<EtatCalculateur> = {}, atk = 1700): Scene {
+  const attaquant = duCalcul(attaquantId);
+  const defenseur = duCalcul(defenseurId);
+  const etat: EtatCalculateur = {
+    ...ETAT_CALCULATEUR_INITIAL,
+    attaquant: avecSaisie(ficheDeLEspece(String(attaquant.monstre.id)), { bonus: { atk, spd: 60, cr: 70, cd: 120 } }),
+    defenseur: avecSaisie(ficheDeLEspece(String(defenseur.monstre.id)), { bonus: { hp: 9000, def: 500 } }),
+    reglageAttaquant: { ...DEFAULT_DAMAGE_SETUP, skillCom2usId: sort },
+    ...extra,
+  };
+  const calcul = calculDeLEtat(etat, attaquant, defenseur, monstreDe);
+  const allie = calcul.pret && calcul.reductionDeLAllie && etat.allieReducteur ? monstreDe(etat.allieReducteur) : null;
+  return { etat, attaquant, defenseur, calcul, allie };
+}
+
+const etatDefenseur = (s: Scene): string =>
+  rendre(
+    <EtatDefenseur
+      etat={s.etat}
+      setEtat={() => {}}
+      detail={s.defenseur.detail}
+      combatStats={modificateursDuMonstre(s.defenseur.detail).combatStats}
+      monstres={MONSTRES}
+      monstreParId={PAR_ID}
+      calcul={s.calcul}
+    />
+  );
+const duResultat = (s: Scene) => ({ calcul: s.calcul, chargement: false, attaquant: s.attaquant.monstre, defenseur: s.defenseur.monstre, allie: s.allie });
+const resultatTelephone = (s: Scene): string => rendre(<ResultatCoup {...duResultat(s)} />);
+const resultatOrdinateur = (s: Scene): string =>
+  rendre(<><BandeResultat {...duResultat(s)} /><DetailResultat calcul={s.calcul} allie={s.allie} /></>);
+const vue = (s: Scene): ReactElement => (
+  <CalculateurVue
+    etat={s.etat}
+    setEtat={() => {}}
+    monstres={MONSTRES}
+    monstreParId={PAR_ID}
+    attaquant={s.attaquant}
+    defenseur={s.defenseur}
+    chargementAttaquant={false}
+    ctx={null}
+    sourcesImport={[]}
+  />
+);
+
+// Un nombre tel que `texteVisible` le rend : ses espaces insécables deviennent des espaces.
+const lisible = (s: string) => s.replace(/\s+/g, ' ');
+// La ligne repérée par son attribut (`data-passif-reduction="7913"`), en texte ;
+// une ligne absente ne se confond pas avec une ligne vide.
+const ABSENTE = '(ligne absente)';
+const ligne = (html: string, attribut: string, valeur?: number): string => {
+  const cible = valeur === undefined ? `\\s${attribut}="[^"]*"` : `\\s${attribut}="${valeur}"`;
+  const m = html.match(new RegExp(`<(li|p|div)\\b[^>]*${cible}[^>]*>([\\s\\S]*?)</\\1>`));
+  return m ? texteVisible(m[2]) : ABSENTE;
+};
+const interrupteurs = (html: string) =>
+  [...html.matchAll(/<button\b([^>]*role="switch"[^>]*)>([\s\S]*?)<\/button>/g)].map(([, attrs, contenu]) => ({
+    nom: texteVisible(contenu),
+    actif: /aria-checked="true"/.test(attrs),
+  }));
+// Les options d'un sélecteur nommé, et celle qu'il montre.
+function selecteur(html: string, nom: string): { options: string[]; choisie: string | null } {
+  const m = html.match(new RegExp(`<select\\b[^>]*aria-label="${nom}"[^>]*>([\\s\\S]*?)</select>`));
+  const options = [...(m?.[1] ?? '').matchAll(/<option\b([^>]*)>([\s\S]*?)<\/option>/g)].map(([, attrs, contenu]) => ({
+    texte: texteVisible(contenu),
+    choisie: /\sselected(=""|\s|$)/.test(attrs),
+  }));
+  return { options: options.map((o) => o.texte), choisie: options.find((o) => o.choisie)?.texte ?? null };
+}
+
+const ALLIE_ARIA = fr.calculateur.defenseur.reductions.allieAria;
+
+export function testRenduCalculateurEtatDefenseur() {
+  titre('Calculateur · rendu — l’état du défenseur : son passif de réduction et ce qu’il devient sur le sort');
+  const surXingZhe = scene(LUSHEN, FLYING_CARDS, XING_ZHE);
+  ok(surXingZhe.calcul.pret, 'précondition : le calcul est prêt');
+  if (!surXingZhe.calcul.pret) return;
+  const passif = surXingZhe.calcul.reductions.passifs[0];
+  const html = etatDefenseur(surXingZhe);
+  const texte = texteVisible(html);
+  egal(ligne(html, 'data-passif-reduction', passif.skillCom2usId), `${passif.nom} −35 % de dégâts reçus compte pour ce sort : −35 %`,
+    'Xing Zhe : le passif est nommé, sa règle est dite, et il compte pour ce sort');
+  ok(texte.includes('État du défenseur') && texte.includes('PV restants') && texte.includes('Boucliers') && texte.includes('Réductions de dégâts'),
+    'les blocs de l’état : PV restants, boucliers, réductions');
+  egal(interrupteurs(html), [{ nom: 'Passifs verrouillés (Oubli)', actif: false }, { nom: 'Réfléchir DEG (−30 %)', actif: false }],
+    'deux interrupteurs, nommés par les effets du jeu : Oubli et Réfléchir DEG, éteints');
+
+  const verrouille = etatDefenseur(scene(LUSHEN, FLYING_CARDS, XING_ZHE, { passifDesactive: true, renvoiDeDegats: true }));
+  egal(ligne(verrouille, 'data-passif-reduction', passif.skillCom2usId), `${passif.nom} −35 % de dégâts reçus verrouillé`,
+    'passifs verrouillés : le passif reste nommé, et il est dit verrouillé');
+  egal(interrupteurs(verrouille).map((i) => i.actif), [true, true], '… et les deux interrupteurs se lisent allumés');
+  egal(interrupteurs(etatDefenseur(scene(LUSHEN, FLYING_CARDS, XING_ZHE, { passifDesactive: true }))).map((i) => i.actif), [true, false], 'Oubli seul : son interrupteur seul');
+  egal(interrupteurs(etatDefenseur(scene(LUSHEN, FLYING_CARDS, XING_ZHE, { renvoiDeDegats: true }))).map((i) => i.actif), [false, true], 'Réfléchir DEG seul : son interrupteur seul');
+
+  const sansCalcul = etatDefenseur({ ...surXingZhe, calcul: { pret: false, manque: 'attaquant' } });
+  egal(ligne(sansCalcul, 'data-passif-reduction', passif.skillCom2usId), `${passif.nom} −35 % de dégâts reçus`,
+    'sans attaquant : la règle du passif, sans rien dire d’un sort qui n’existe pas');
+
+  const sansPassif = texteVisible(etatDefenseur(scene(LUSHEN, FLYING_CARDS, LUSHEN)));
+  ok(sansPassif.includes('Ce monstre ne porte aucun passif de réduction de dégâts.'), 'un défenseur sans passif de réduction : c’est dit');
+
+  titre('Calculateur · rendu — l’allié qui réduit les dégâts : choisi dans une liste, sa règle et son effet sous le sélecteur');
+  const sansAllie = selecteur(html, ALLIE_ARIA);
+  egal(sansAllie.options[0], 'Aucun', 'la liste commence par « Aucun »');
+  egal(sansAllie.choisie, 'Aucun', '… qui est montré tant qu’aucun allié n’est choisi');
+  ok(sansAllie.options.includes('Darion') && sansAllie.options.includes('Dias') && sansAllie.options.length === 8, `… puis les alliés qui réduisent (${sansAllie.options.join(', ')})`);
+  egal(sansAllie.options.slice(1), [...sansAllie.options.slice(1)].sort((a, b) => a.localeCompare(b, 'fr')), '… par ordre alphabétique');
+  egal(ligne(html, 'data-regle-de-l-allie'), '', 'sans allié : la ligne de sa règle est vide');
+
+  const darion = espece(DARION_2A);
+  const avecDarion = scene(LUSHEN, FLYING_CARDS, LUSHEN, { allieReducteur: String(darion.id) });
+  const htmlDarion = etatDefenseur(avecDarion);
+  egal(selecteur(htmlDarion, ALLIE_ARIA).choisie, 'Darion', 'Darion choisi : le sélecteur le montre');
+  egal(ligne(htmlDarion, 'data-regle-de-l-allie'), '−30 % de dégâts reçus compte pour ce sort : −30 %', '… sa règle est dite, et elle compte');
+
+  const darionDerriere = scene(LUSHEN, FLYING_CARDS, XING_ZHE, { allieReducteur: String(darion.id) });
+  const htmlDerriere = etatDefenseur(darionDerriere);
+  egal(ligne(htmlDerriere, 'data-regle-de-l-allie'), '−30 % de dégâts reçus sans effet sur ce sort', 'derrière le passif de Xing Zhe (35 %) : l’allié est sans effet');
+  ok(ligne(htmlDerriere, 'data-passif-reduction', passif.skillCom2usId).endsWith('compte pour ce sort : −35 %'), '… et le passif de Xing Zhe compte');
+
+  // Verrouiller les passifs du défenseur ne coupe pas celui de l'allié.
+  const allieSeul = etatDefenseur(scene(LUSHEN, FLYING_CARDS, XING_ZHE, { allieReducteur: String(darion.id), passifDesactive: true }));
+  egal(ligne(allieSeul, 'data-regle-de-l-allie'), '−30 % de dégâts reçus compte pour ce sort : −30 %', 'passifs du défenseur verrouillés : l’allié compte');
+  ok(ligne(allieSeul, 'data-passif-reduction', passif.skillCom2usId).endsWith('verrouillé'), '… le passif de Xing Zhe est verrouillé');
+
+  egal(selecteur(etatDefenseur(scene(LUSHEN, FLYING_CARDS, LUSHEN, { allieReducteur: 'inconnu' })), ALLIE_ARIA).choisie, 'Aucun',
+    'un allié gardé que le bestiaire ne connaît plus se lit « Aucun »');
+
+  titre('Calculateur · rendu — une réduction qui suit les PV, des protections, des passifs hors calcul');
+  const surByungchul = scene(LUSHEN, AMPUTATION_MAGIC, BYUNGCHUL);
+  ok(surByungchul.calcul.pret, 'précondition : le calcul sur Byungchul est prêt');
+  if (!surByungchul.calcul.pret) return;
+  const fullOfSpirit = surByungchul.calcul.reductions.passifs[0];
+  const phraseByungchul = ligne(etatDefenseur(surByungchul), 'data-passif-reduction', fullOfSpirit.skillCom2usId);
+  ok(/compte pour ce sort : entre −[\d,]+ % et −30 % selon le coup$/.test(phraseByungchul), `Byungchul sous trois coups : la réduction se dit en fourchette (${phraseByungchul})`);
+
+  const surGaro = scene(LUSHEN, AMPUTATION_MAGIC, GARO, { pvRestantsPct: 5 });
+  ok(surGaro.calcul.pret && resumeDesCoups(surGaro.calcul.affrontement.critique).annules === 1, 'précondition : un coup annulé sur Garo à 5 % de PV');
+  if (!surGaro.calcul.pret) return;
+  const protectionGaro = surGaro.calcul.reductions.protections[0];
+  egal(ligne(etatDefenseur(surGaro), 'data-passif-protection', protectionGaro.skillCom2usId),
+    `${protectionGaro.nom} le premier coup qui devait le tuer est annulé annule un coup de ce sort`, 'Garo : sa protection est dite, et elle annule un coup');
+  egal(ligne(etatDefenseur(scene(LUSHEN, FLYING_CARDS, GARO, {}, 100)), 'data-passif-protection', protectionGaro.skillCom2usId),
+    `${protectionGaro.nom} le premier coup qui devait le tuer est annulé sans effet sur ce sort`, '… sans effet quand aucun coup ne devait le tuer');
+  egal(ligne(etatDefenseur(scene(LUSHEN, AMPUTATION_MAGIC, GARO, { pvRestantsPct: 5, passifDesactive: true })), 'data-passif-protection', protectionGaro.skillCom2usId),
+    `${protectionGaro.nom} le premier coup qui devait le tuer est annulé verrouillé`, '… verrouillée avec ses passifs');
+
+  const surLaika = scene(LUSHEN, AMPUTATION_MAGIC, LAIKA, {}, 3000);
+  ok(surLaika.calcul.pret && resumeDesCoups(surLaika.calcul.affrontement.critique).plafonnes > 0, 'précondition : un coup plafonné sur Laika');
+  if (!surLaika.calcul.pret) return;
+  const protectionLaika = surLaika.calcul.reductions.protections[0];
+  egal(ligne(etatDefenseur(surLaika), 'data-passif-protection', protectionLaika.skillCom2usId),
+    `${protectionLaika.nom} un coup ne lui retire pas plus de 24 % de ses PV max plafonne un coup de ce sort`, 'Laika : son plafond est dit, et il plafonne un coup');
+
+  const surCamilla = scene(LUSHEN, FLYING_CARDS, CAMILLA);
+  ok(surCamilla.calcul.pret, 'précondition : le calcul sur Camilla est prêt');
+  if (!surCamilla.calcul.pret) return;
+  const protectionCamilla = surCamilla.calcul.reductions.protections[0];
+  egal(ligne(etatDefenseur(surCamilla), 'data-passif-protection', protectionCamilla.skillCom2usId),
+    `${protectionCamilla.nom} les dégâts d'un coup critique reçu sont multipliés par 0,5 compte sur le coup critique`, 'Camilla : le critique reçu est réduit');
+  const bombe = scene(SEARA, FATE_OF_DESTRUCTION, CAMILLA);
+  ok(bombe.calcul.pret && !bombe.calcul.critPossible, 'précondition : la bombe de Seara ne peut pas être critique');
+  ok(ligne(etatDefenseur(bombe), 'data-passif-protection', protectionCamilla.skillCom2usId).endsWith('sans effet sur ce sort'),
+    '… sans effet sous un sort qui ne peut pas être critique');
+
+  const surDarion = scene(LUSHEN, FLYING_CARDS, DARION_2A);
+  ok(surDarion.calcul.pret && surDarion.calcul.reductions.horsCalcul.length === 1, 'précondition : le passif de Darion est hors calcul pour lui-même');
+  if (!surDarion.calcul.pret) return;
+  const horsCalcul = surDarion.calcul.reductions.horsCalcul[0];
+  egal(ligne(etatDefenseur(surDarion), 'data-reduction-hors-calcul', horsCalcul.skillCom2usId),
+    `${horsCalcul.nom} non compté : protège ses alliés, et augmente les dégâts que lui-même reçoit`, 'Darion en défenseur : son passif est signalé non compté, avec la raison');
+
+  titre('Calculateur · rendu — l’état du défenseur en anglais');
+  setChoixLangue('en');
+  try {
+    const anglais = etatDefenseur(scene(LUSHEN, FLYING_CARDS, XING_ZHE, { allieReducteur: String(darion.id) }));
+    egal(ligne(anglais, 'data-passif-reduction', passif.skillCom2usId), `${passif.nom} −35% damage taken counts for this skill: −35%`, 'le passif, sa règle et son état');
+    egal(interrupteurs(anglais).map((i) => i.nom), ['Passives locked (Oblivion)', 'Reflect DMG (−30%)'], 'les interrupteurs portent les noms anglais du jeu');
+    egal(selecteur(anglais, en.calculateur.defenseur.reductions.allieAria).options[0], 'None', '« None » en tête de la liste des alliés');
+    egal(ligne(anglais, 'data-regle-de-l-allie'), '−30% damage taken no effect on this skill', 'la règle et l’état de l’allié');
+  } finally {
+    setChoixLangue('auto');
+  }
+}
+
+export function testRenduCalculateurResultat() {
+  titre('Calculateur · rendu — le résultat : qui frappe qui, les dégâts de chaque coup et leur verdict');
+  const s = scene(LUSHEN, FLYING_CARDS, XING_ZHE, { renvoiDeDegats: true });
+  ok(s.calcul.pret, 'précondition : le calcul est prêt');
+  if (!s.calcul.pret) return;
+  const a = s.calcul.affrontement;
+  const passif = s.calcul.reductions.passifs[0];
+  for (const [format, html] of [['téléphone', resultatTelephone(s)], ['ordinateur', resultatOrdinateur(s)]] as const) {
+    const texte = texteVisible(html);
+    ok(texte.includes('Lushen, Flying Cards, sur Xing Zhe'), `${format} · qui frappe qui, avec quel sort`);
+    ok(texte.includes(`Coup normal ${fr.calculateur.resultat.verdicts[a.normal.verdict]} ${lisible(entier(a.normal.degats, fr))}`),
+      `${format} · le coup normal : son verdict et ses dégâts`);
+    ok(texte.includes(`Coup critique ${fr.calculateur.resultat.verdicts[a.critique.verdict]} ${lisible(entier(a.critique.degats, fr))}`),
+      `${format} · le coup critique : son verdict et ses dégâts`);
+    egal(valeurs(html, 'data-verdict'), [a.normal.verdict, a.critique.verdict], `${format} · un verdict par coup, celui du calcul`);
+    ok(texte.includes(`de ${lisible(entier(a.critique.degatsMin, fr))} à ${lisible(entier(a.critique.degatsMax, fr))}`), `${format} · la fourchette de la variance`);
+    ok(texte.includes('% des PV max'), `${format} · la part des PV max`);
+    ok(texte.includes('Coups du sort 1') && texte.includes('Réduction du passif 35 %'), `${format} · les coups du sort et la réduction du passif`);
+    ok(texte.includes(`PV restants ${lisible(entier(a.critique.pvRestants, fr))}`) && texte.includes('Absorbé par le bouclier') && texte.includes('PV perdus'),
+      `${format} · le bouclier, les PV perdus et les PV restants`);
+    ok(texte.includes(`Défenseur au combat PV ${lisible(entier(a.pvActuels, fr))} / ${lisible(entier(a.pvMax, fr))} DEF ${lisible(entier(a.defenseur.def, fr))}`),
+      `${format} · le défenseur tel que le coup le trouve`);
+    ok(texte.includes(`Il oppose : ${passif.nom} −35 % · Réfléchir DEG −30 %`), `${format} · ce qu’il oppose : son passif et le buff Réfléchir DEG`);
+  }
+  egal(valeurs(resultatOrdinateur(s), 'aria-label').filter((v) => v === 'Résultat' || v === 'Détail du résultat'), ['Résultat', 'Détail du résultat'],
+    'à l’ordinateur : la bande et le détail sont deux régions nommées');
+  egal(valeurs(resultatTelephone(s), 'aria-label').filter((v) => v === 'Résultat'), ['Résultat'], 'au téléphone : une région « Résultat »');
+
+  titre('Calculateur · rendu — le résumé du téléphone : deux lignes, une par coup');
+  const resume = texteVisible(rendre(<ResumeResultat calcul={s.calcul} chargement={false} />));
+  egal(resume, `Coup normal ${lisible(entier(a.normal.degats, fr))} ${fr.calculateur.resultat.verdicts[a.normal.verdict]} Coup critique ${lisible(entier(a.critique.degats, fr))} ${fr.calculateur.resultat.verdicts[a.critique.verdict]}`,
+    'dégâts et verdict de chaque coup');
+
+  titre('Calculateur · rendu — ce qui manque pour calculer est dit à la place du résultat');
+  const rien: Scene = { ...s, calcul: { pret: false, manque: 'attaquant' } };
+  for (const [format, html] of [['téléphone', resultatTelephone(rien)], ['ordinateur', resultatOrdinateur(rien)]] as const) {
+    const texte = texteVisible(html);
+    ok(texte.includes('Choisis un attaquant pour lancer le calcul.'), `${format} · sans attaquant : c’est dit`);
+    ok(texte.includes('Coups du sort — Réduction du passif — Absorbé par le bouclier — PV perdus — PV restants —'), `${format} · les lignes gardent leur place, sans valeur`);
+    egal(valeurs(html, 'data-verdict'), [], `${format} · aucun verdict`);
+  }
+  egal(texteVisible(rendre(<ResumeResultat calcul={{ pret: false, manque: 'defenseur' }} chargement={false} />)), 'Choisis un défenseur pour lancer le calcul.', 'résumé sans défenseur');
+  egal(texteVisible(rendre(<ResumeResultat calcul={{ pret: false, manque: 'sort' }} chargement />)), 'Chargement des compétences…', 'résumé pendant le chargement des compétences');
+  egal(texteVisible(rendre(<ResumeResultat calcul={{ pret: false, manque: 'sort' }} chargement={false} />)), "Aucun sort de cet attaquant n'inflige de dégâts que le calcul sait lire.",
+    'résumé d’un attaquant sans sort de dégâts');
+
+  titre('Calculateur · rendu — ce que le sort devient coup par coup');
+  const surByungchul = scene(LUSHEN, AMPUTATION_MAGIC, BYUNGCHUL);
+  ok(/Coups du sort 3 Réduction du passif de 30 % à [\d,]+ %/.test(texteVisible(resultatOrdinateur(surByungchul))), 'Byungchul : la réduction du passif du premier coup au dernier');
+  // Amputation Magic ignore la DEF, pas les effets qui réduisent les dégâts : aucune remarque.
+  ok(!texteVisible(resultatOrdinateur(surByungchul)).includes('Ce sort ignore'), 'un sort qui ignore la DEF seule : pas de remarque « ignore les effets »');
+
+  const surGaro = scene(LUSHEN, AMPUTATION_MAGIC, GARO, { pvRestantsPct: 5 });
+  ok(surGaro.calcul.pret, 'précondition : le calcul sur Garo est prêt');
+  if (!surGaro.calcul.pret) return;
+  const garo = surGaro.calcul.affrontement;
+  ok(garo.pvActuels < garo.pvMax, 'précondition : Garo est entamé');
+  for (const [format, html] of [['téléphone', resultatTelephone(surGaro)], ['ordinateur', resultatOrdinateur(surGaro)]] as const) {
+    ok(texteVisible(html).includes('Coups du sort 3, dont 1 annulé'), `${format} · Garo : le coup annulé est dit`);
+    egal(valeurs(html, 'data-verdict'), ['tue', 'tue'], `${format} · … et le coup suivant le tue : « Tue »`);
+    ok(texteVisible(html).includes(`Défenseur au combat PV ${lisible(entier(garo.pvActuels, fr))} / ${lisible(entier(garo.pvMax, fr))}`), `${format} · ses PV restants, puis ses PV max`);
+  }
+  const surLaika = scene(LUSHEN, AMPUTATION_MAGIC, LAIKA, {}, 3000);
+  ok(surLaika.calcul.pret, 'précondition : le calcul sur Laika est prêt');
+  if (!surLaika.calcul.pret) return;
+  const plafonnes = resumeDesCoups(surLaika.calcul.affrontement.critique).plafonnes;
+  ok(texteVisible(resultatOrdinateur(surLaika)).includes(`Coups du sort 3, dont ${plafonnes} plafonné${plafonnes > 1 ? 's' : ''}`), 'Laika : les coups plafonnés sont dits');
+
+  // Tous les coups plafonnés, critiques ou non : les deux coups se valent, et c'est dit.
+  const toutPlafonne = scene(LUSHEN, AMPUTATION_MAGIC, LAIKA, {}, 9000);
+  ok(toutPlafonne.calcul.pret && Math.round(toutPlafonne.calcul.affrontement.normal.degats) === Math.round(toutPlafonne.calcul.affrontement.critique.degats),
+    'précondition : sous le plafond de Laika, coup normal et coup critique infligent les mêmes dégâts');
+  ok(texteVisible(resultatOrdinateur(toutPlafonne)).includes('Coup normal et coup critique infligent ici les mêmes dégâts.'), '… la remarque le dit');
+  ok(!texteVisible(resultatOrdinateur(s)).includes('infligent ici les mêmes dégâts'), '… et se tait quand ils diffèrent');
+
+  // Theomars : son Endurer est hors calcul. L'écran le signale quand un coup peut le tuer, et seulement alors.
+  const theomarsMenace = scene(LUSHEN, AMPUTATION_MAGIC, THEOMARS, { pvRestantsPct: 5 });
+  ok(theomarsMenace.calcul.pret && theomarsMenace.calcul.affrontement.critique.verdict === 'tue', 'précondition : Theomars à 5 % de PV meurt sous le sort');
+  if (!theomarsMenace.calcul.pret) return;
+  const endurer = theomarsMenace.calcul.reductions.horsCalcul.find((r) => r.raison === 'coupMortel');
+  ok(endurer !== undefined, 'précondition : son passif est hors calcul, pour survie à un coup mortel');
+  const avertissement = `${endurer?.nom} peut faire survivre le défenseur à un coup mortel : le verdict n'en tient pas compte.`;
+  ok(texteVisible(resultatOrdinateur(theomarsMenace)).includes(avertissement), 'Theomars menacé : l’avertissement paraît');
+  ok(texteVisible(resultatTelephone(theomarsMenace)).includes(avertissement), '… au téléphone aussi');
+  const theomarsSauf = scene(LUSHEN, FLYING_CARDS, THEOMARS, {}, 100);
+  ok(theomarsSauf.calcul.pret && theomarsSauf.calcul.affrontement.critique.verdict === 'survit', 'précondition : Theomars à pleins PV survit à un coup faible');
+  ok(!texteVisible(resultatOrdinateur(theomarsSauf)).includes('peut faire survivre'), '… et l’avertissement se tait');
+
+  const surCamilla = scene(LUSHEN, FLYING_CARDS, CAMILLA);
+  ok(surCamilla.calcul.pret, 'précondition : le calcul sur Camilla est prêt');
+  if (!surCamilla.calcul.pret) return;
+  const firstAid = surCamilla.calcul.reductions.protections[0];
+  ok(texteVisible(resultatOrdinateur(surCamilla)).includes(`Il oppose : ${firstAid.nom} : coup critique × 0,5`), 'Camilla : le facteur sur le coup critique est cité');
+
+  const bombe = scene(SEARA, FATE_OF_DESTRUCTION, XING_ZHE);
+  for (const [format, html] of [['téléphone', resultatTelephone(bombe)], ['ordinateur', resultatOrdinateur(bombe)]] as const) {
+    ok(texteVisible(html).includes('Ce sort ne peut pas être critique.'), `${format} · la bombe de Seara : le critique impossible est dit`);
+    egal(valeurs(html, 'data-verdict').length, 1, `${format} · … un seul verdict, celui du coup normal`);
+  }
+  ok(texteVisible(rendre(<ResumeResultat calcul={bombe.calcul} chargement={false} />)).includes('Coup critique Ce sort ne peut pas être critique.'), 'résumé : de même');
+
+  const ignore = scene(LAIKA, DRAGONS_MIGHT, XING_ZHE, { defenseur: avecSaisie(ficheDeLEspece(String(espece(XING_ZHE).id)), { bonus: { hp: 9000, def: 500 }, setsShield: 2 }) });
+  ok(ignore.calcul.pret && ignore.calcul.ignoreLesReductions, 'précondition : Dragon’s Might ignore les effets qui réduisent les dégâts');
+  if (!ignore.calcul.pret) return;
+  const texteIgnore = texteVisible(resultatOrdinateur(ignore));
+  ok(texteIgnore.includes('il passe les boucliers et ne compte pas le buff de DEF du défenseur. Ses passifs, ses artéfacts et sa relique comptent.'),
+    'un sort qui ignore : la remarque dit ce qu’il passe et ce qui compte encore');
+  ok(texteIgnore.includes('Absorbé par le bouclier 0') && texteIgnore.includes('Réduction du passif 35 %'), '… le bouclier n’absorbe rien, le passif compte');
+
+  titre('Calculateur · rendu — l’allié dans le résultat');
+  const darion = espece(DARION_2A);
+  const avecAllie = scene(LUSHEN, FLYING_CARDS, LUSHEN, { allieReducteur: String(darion.id) });
+  ok(texteVisible(resultatOrdinateur(avecAllie)).includes('Il oppose : Darion −30 %'), 'la réduction de l’allié porte son nom');
+  ok(texteVisible(resultatTelephone(avecAllie)).includes('Il oppose : Darion −30 %'), '… au téléphone aussi');
+  ok(texteVisible(resultatOrdinateur(scene(LUSHEN, FLYING_CARDS, LUSHEN))).includes('Il oppose : rien'), 'sans rien : « rien »');
+
+  titre('Calculateur · rendu — le résultat en anglais');
+  setChoixLangue('en');
+  try {
+    const texte = texteVisible(resultatOrdinateur(surGaro));
+    ok(texte.includes('Lushen, Amputation Magic, on Garo'), 'qui frappe qui');
+    ok(texte.includes('Hits of the skill 3, 1 cancelled') && texte.includes('Passive reduction'), 'les coups du sort');
+    ok(texte.includes('Critical hit Kills'), 'le verdict');
+    ok(texteVisible(resultatOrdinateur(ignore)).includes('This skill ignores beneficial effects that reduce damage: it goes through shields'), 'la remarque du sort qui ignore');
+    egal(valeurs(resultatOrdinateur(surGaro), 'aria-label').filter((v) => v.startsWith('Result')), ['Result', 'Result detail'], 'les régions nommées');
+  } finally {
+    setChoixLangue('auto');
+  }
+}
+
+export function testRenduCalculateurVue() {
+  titre('Calculateur · rendu — la page à l’ordinateur : le résultat en tête, les deux fiches côte à côte');
+  const s = scene(LUSHEN, FLYING_CARDS, XING_ZHE);
+  const ordinateur = rendre(vue(s));
+  const texte = texteVisible(ordinateur);
+  ok(texte.startsWith('Calculateur de dégâts Un monstre frappe, un autre reçoit'), 'le titre et la phrase de la page');
+  ok(texte.includes('Contenu Contenu normal Contenu de guilde'), 'le contenu du combat, pour les deux monstres');
+  egal(valeurs(ordinateur, 'aria-label').filter((v) => ['Attaquant', 'Défenseur', 'Résultat', 'Détail du résultat'].includes(v)),
+    ['Résultat', 'Détail du résultat', 'Attaquant', 'Défenseur'], 'le résultat, son détail, puis les deux fiches');
+  egal(onglets(ordinateur).filter((o) => ['Attaquant', 'Défenseur', 'Résultat'].includes(o.texte)), [], 'aucun onglet de fiche à l’ordinateur');
+  ok(texte.includes('Lushen, Flying Cards, sur Xing Zhe'), 'le résultat dit qui frappe qui');
+  ok(texte.includes('Le coup') && texte.includes('État du défenseur'), 'le coup dans la fiche de l’attaquant, l’état dans celle du défenseur');
+  ok(texte.includes('Ses stats, son élément et ses PV restants viennent de la fiche du défenseur.'), 'le coup ne redemande pas l’adversaire : c’est la fiche du défenseur');
+  ok(!texte.includes('Non critique'), '… ni le mode de critique : les deux coups sont calculés');
+  const darion = espece(DARION_2A);
+  ok(texteVisible(rendre(vue(scene(LUSHEN, FLYING_CARDS, LUSHEN, { allieReducteur: String(darion.id) })))).includes('Il oppose : Darion −30 %'),
+    'un allié qui réduit les dégâts est nommé dans le résultat de la page');
+  ok(texte.includes("Ce que l'équipe de l'attaquant lui apporte") && texte.includes("Ce que l'équipe du défenseur lui apporte"), 'ce que chaque équipe apporte');
+  ok(texte.includes('Stats') && texte.includes('Sets portés') && texte.includes('Relique'), 'les stats, les sets et la relique de chaque fiche');
+  egal([bouton(ordinateur, 'Importer un build')?.desactive, bouton(ordinateur, 'Équipement connu')?.desactive], [true, true],
+    'hors de l’app, sans équipement connu : les deux boutons restent à leur place, désactivés');
+  ok(valeurs(ordinateur, 'title').includes("L'app ne connaît aucun équipement de ce monstre : importe un compte, ou saisis ses stats."), '… avec la raison en infobulle');
+
+  titre('Calculateur · rendu — la page au téléphone : une fiche à la fois, le résumé du résultat sous les onglets');
+  const telephone = auTelephone(() => rendre(vue(s)));
+  const texteTel = texteVisible(telephone);
+  egal(onglets(telephone).filter((o) => ['Attaquant', 'Défenseur', 'Résultat'].includes(o.texte)).map((o) => [o.texte, o.ouvert]),
+    [['Attaquant', true], ['Défenseur', false], ['Résultat', false]], 'trois onglets, la fiche de l’attaquant ouverte');
+  egal(valeurs(telephone, 'aria-label').filter((v) => ['Attaquant', 'Défenseur', 'Résultat', 'Détail du résultat'].includes(v)), ['Attaquant'],
+    'la fiche de l’attaquant seule');
+  ok(texteTel.includes('Coup normal') && texteTel.includes('Coup critique') && !texteTel.includes('Défenseur au combat'), 'le résumé du résultat, sans son détail');
+  ok(texteTel.includes('Le coup') && !texteTel.includes('État du défenseur'), 'le coup de l’attaquant, pas l’état du défenseur');
+  ok(texteTel.startsWith('Calculateur de dégâts'), 'le titre de la page');
+
+  titre('Calculateur · rendu — la page sans monstre');
+  const vide: Scene = { ...s, etat: ETAT_CALCULATEUR_INITIAL, calcul: { pret: false, manque: 'attaquant' } };
+  const pageVide = rendre(
+    <CalculateurVue etat={ETAT_CALCULATEUR_INITIAL} setEtat={() => {}} monstres={MONSTRES} monstreParId={PAR_ID} attaquant={null} defenseur={null}
+      chargementAttaquant={false} ctx={null} sourcesImport={[]} />
+  );
+  const texteVide = texteVisible(pageVide);
+  ok(texteVide.includes('Aucun attaquant choisi') && texteVide.includes('Aucun défenseur choisi'), 'les deux fiches disent qu’aucun monstre n’est choisi');
+  ok(texteVide.includes('Choisis un attaquant pour lancer le calcul.'), 'le résultat dit ce qui manque');
+  ok(texteVide.includes('Choisis un monstre : ses stats de base se remplissent'), 'chaque fiche dit par où commencer');
+  egal(valeurs(pageVide, 'aria-label').filter((v) => v === "Choisir l'attaquant…" || v === 'Choisir le défenseur…').length, 2, 'une recherche de monstre par fiche');
+  ok(!vide.calcul.pret, 'précondition : rien à calculer');
+
+  titre('Calculateur · rendu — la page en anglais, aux deux formats');
+  setChoixLangue('en');
+  try {
+    const anglais = rendre(vue(s));
+    const texteEn = texteVisible(anglais);
+    ok(texteEn.startsWith('Damage Calculator One monster hits, another takes it'), 'le titre et la phrase');
+    egal(valeurs(anglais, 'aria-label').filter((v) => ['Attacker', 'Defender', 'Result', 'Result detail'].includes(v)), ['Result', 'Result detail', 'Attacker', 'Defender'],
+      'le résultat, son détail, puis les deux fiches');
+    ok(texteEn.includes('Lushen, Flying Cards, on Xing Zhe'), 'qui frappe qui');
+    const telEn = auTelephone(() => rendre(vue(s)));
+    egal(onglets(telEn).filter((o) => ['Attacker', 'Defender', 'Result'].includes(o.texte)).map((o) => o.texte), ['Attacker', 'Defender', 'Result'], 'les trois onglets du téléphone');
+  } finally {
+    setChoixLangue('auto');
+  }
+}

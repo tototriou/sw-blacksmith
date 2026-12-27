@@ -1,7 +1,8 @@
 # Calculateur de dégâts — les fiches et l'état de l'écran
 
 Voir aussi : [README.md](README.md) (le calcul),
-[feat-reductions-subies.md](feat-reductions-subies.md).
+[feat-reductions-subies.md](feat-reductions-subies.md),
+[feat-ecran.md](feat-ecran.md) (ce que l'écran en montre).
 
 L'écran porte deux fiches, celle de l'attaquant et celle du défenseur, le
 réglage de chacun et l'état du défenseur. Cet état, sa relecture depuis le
@@ -92,6 +93,13 @@ passent par la validation d'une recette de l'Optimizer (`damageSetupLu`,
 [optimizerRecipe.ts](../../../src/lib/optimizerRecipe.ts)) ; une ligne
 d'artéfact sans plafond connu, une relique sans tranche et un allié sans
 espèce sont écartés.
+
+L'état est gardé sous la clé `swblacksmith-calculateur-degats-v1`
+([useCalculateurDegats.ts](../../../src/hooks/useCalculateurDegats.ts)), par
+`saveLocal` : il n'est conservé que si l'utilisateur a accepté la
+conservation ([persistance.md](../transverse/feat-import-compte/persistance.md)).
+Le même fichier porte `useDetailMonstre`, qui charge la fiche de compétences
+d'un monstre.
 
 ## De l'état au calcul
 
