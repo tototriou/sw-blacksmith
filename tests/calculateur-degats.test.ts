@@ -286,7 +286,7 @@ export function testCalculateurEncaissement() {
   const entame = encaisser(encaissement([], { ...suitLesPv, pvActuels: 5000 }));
   egal(entame.coups[0].passifPct, 15, 'à la moitié de ses PV avant le sort : 15 % au premier coup');
 
-  titre('Calculateur — RÈGLE DONNÉE PAR L’UTILISATEUR pour Kuhn et Kugo (HYPOTHÈSE pour Allen, Jin Kazama Eau et Kai Eau) : un seuil de PV franchi au milieu du sort compte pour les coups suivants');
+  titre('Calculateur — RÈGLE DONNÉE PAR L’UTILISATEUR pour Kuhn, Kugo et Jin Kazama Eau (HYPOTHÈSE pour Allen) : un seuil de PV franchi au milieu du sort compte pour les coups suivants');
   const seuil = encaisser(encaissement([], {
     coups: (passifPct) => [3000, 3000, 3000].map((d) => d * (1 - passifPct / 100)),
     passif: (pvRestantsPct) => ({ ...SANS_PASSIF, passifPct: pvRestantsPct < 50 ? 40 : 0 }),

@@ -125,10 +125,10 @@ donnée.
   compare. Ce sont les stats **au combat** des deux monstres (lead, buffs et
   passifs compris) : `attaquantAuCombat` et `defenseurAuCombat`.
 - **Ermeda** : le texte ne dit pas qui est protégé. Elle l'est seule.
-- **Kuhn et Kugo** : leur seuil de PV est jugé avant chaque coup du sort,
-  comme l'échelle de Byungchul. Pour les autres passifs à seuil (Allen, Jin
-  Kazama Eau, Kai Eau), c'est une hypothèse :
-  [README.md](README.md#le-sort-coup-par-coup).
+- **Kuhn, Kugo et Jin Kazama Eau** : leur seuil de PV est jugé avant chaque
+  coup du sort, comme l'échelle de Byungchul. Kai Eau, version Summoners War
+  de Jin Kazama, suit la même règle. Pour Allen, que la règle ne nomme pas,
+  c'est une hypothèse : [README.md](README.md#le-sort-coup-par-coup).
 
 ## Les protections
 

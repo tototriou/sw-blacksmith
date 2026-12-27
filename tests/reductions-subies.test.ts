@@ -856,6 +856,43 @@ export function testReductionsAffrontement() {
   const xingZheTroisCartes = calculerAffrontement(attaquant, troisCartes, nu, etat({ passifsDeReduction: passifs })).normal;
   egal(xingZheTroisCartes.coups.map((c) => c.passifPct), [35, 35, 35], 'un passif sans condition de PV (Stone Monkey) garde la même part aux trois coups');
 
+  titre('Réductions subies · calculateur — un seuil de PV franchi au milieu du sort compte pour les coups suivants (RÈGLE DONNÉE PAR L’UTILISATEUR, sans relevé, pour Kuhn, Kugo et Jin Kazama Eau ; HYPOTHÈSE pour Allen)');
+  // Un défenseur assez solide pour que trois cartes ne le tuent pas, même parti de 23,5 % de ses PV.
+  const solide = combattantDeLaSaisie(BASE_XING_ZHE, 'wind', { bonus: { hp: 90000, def: 500 } });
+  const surSolide = calculerAffrontement(attaquant, troisCartes, solide, etat());
+  const carteSolide = surSolide.normal.coups[0].degats;
+  const partDeLaCarte = (carteSolide / surSolide.pvMax) * 100;
+  const A_SEUIL = [
+    { id: 2411, seuil: 50, pct: 40, qui: 'RÈGLE DONNÉE PAR L’UTILISATEUR — Barrier (Kuhn)' },
+    { id: 2412, seuil: 50, pct: 40, qui: 'RÈGLE DONNÉE PAR L’UTILISATEUR — Barrier (Kugo)' },
+    { id: 22411, seuil: 23.5, pct: 50, qui: 'RÈGLE DONNÉE PAR L’UTILISATEUR — Indomitable Will (Jin Kazama Eau)' },
+    { id: 22911, seuil: 23.5, pct: 50, qui: 'RÈGLE DONNÉE POUR JIN KAZAMA, dont il est la version Summoners War — Martial Artist’s Will (Kai Eau)' },
+    { id: 6611, seuil: 30, pct: 50, qui: 'HYPOTHÈSE, la règle donnée ne le nomme pas — Strong Will (Allen)' },
+    { id: 6661, seuil: 30, pct: 50, qui: 'HYPOTHÈSE, la règle donnée ne le nomme pas — Strong Will (Allen, second éveil)' },
+  ];
+  for (const { id, seuil, pct, qui } of A_SEUIL) {
+    // Parti juste au-dessus du seuil : la première carte le fait passer dessous.
+    const depart = seuil + partDeLaCarte / 2;
+    const aSeuil = reductionsDuMonstre(porteurDe(id).detail).passifs;
+    const coups = calculerAffrontement(attaquant, troisCartes, solide, etat({ passifsDeReduction: aSeuil, pvRestantsPct: depart })).normal.coups;
+    ok(partDeLaCarte * (1 + 2 * (1 - pct / 100)) < depart, `précondition (${id}) : le sort ne tue pas, le passif se lit jusqu’au dernier coup`);
+    egal(coups.map((c) => c.passifPct), [0, pct, pct], `${qui} : rien au premier coup, ${pct} % aux deux suivants`);
+    egal(
+      coups.map((c, i) => proche(c.degats, carteSolide * (i === 0 ? 1 : 1 - pct / 100))),
+      [true, true, true],
+      '… jugé une seule fois, sur les PV d’avant le sort, il laisserait les trois cartes entières',
+    );
+  }
+  const versionSw = new Map(
+    (JSON.parse(readFileSync(resolve(racine, 'public/data/monsters.json'), 'utf8')).monsters as { com2usId: number; jumeauCollab?: number }[])
+      .map((m) => [m.com2usId, m.jumeauCollab]),
+  );
+  egal(
+    [versionSw.get(33111), versionSw.get(33611), fiche(33111).competences.some((c) => c.com2usId === 22411), fiche(33611).competences.some((c) => c.com2usId === 22911)],
+    [33611, 33111, true, true],
+    'Jin Kazama Eau et Kai Eau sont le même monstre (jumeauCollab), chacun avec son passif : la règle donnée pour l’un vaut pour l’autre',
+  );
+
   titre('Réductions subies · calculateur — RÈGLE DONNÉE PAR L’UTILISATEUR, sans relevé : Misty, Feng Yan et Mi Ying comparent les stats AU COMBAT');
   const miYing = reductionsDuMonstre(porteurDe(12015).detail).passifs;
   const misty = reductionsDuMonstre(porteurDe(11514).detail).passifs;

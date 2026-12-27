@@ -132,8 +132,10 @@ d'un passif sur un coup critique.
 ⚠️ **Règles données par l'utilisateur le 2026-12-27, sans relevé en jeu** :
 
 - la réduction de Byungchul est recalculée après chaque coup ;
-- le passif à seuil de PV de Kuhn et de Kugo est jugé de même avant chaque
-  coup : un seuil franchi au milieu du sort compte pour les coups suivants ;
+- le passif à seuil de PV de Kuhn, de Kugo et de Jin Kazama Eau est jugé de
+  même avant chaque coup : un seuil franchi au milieu du sort compte pour les
+  coups suivants. La règle donnée pour Jin Kazama vaut pour Kai Eau, sa
+  version Summoners War (`jumeauCollab`) ;
 - le coup mortel de Garo est annulé, et un coup suivant qui peut le tuer est
   dit tel ; le coup annulé ne consomme pas le bouclier ;
 - les autres survies à un coup mortel (Theomars, Gamir, Fern…) ne suivent pas
@@ -143,11 +145,10 @@ d'un passif sur un coup critique.
 - la moitié que Camilla retire à un coup critique porte sur tout le coup, sa
   part de dégâts supplémentaires comprise.
 
-⚠️ **Hypothèse**, que rien ne cite : les autres passifs à seuil de PV (Allen,
-Jin Kazama Eau, Kai Eau) suivent la règle de Kuhn et de Kugo. S'ils se
-jugeaient une fois, sur les PV d'avant le sort, un sort à plusieurs coups qui
-fait franchir le seuil porterait plus : les coups d'après le seuil ne
-perdraient pas leurs 50 %.
+⚠️ **Hypothèse**, que rien ne cite : le passif à seuil de PV d'Allen, que la
+règle donnée ne nomme pas, la suit aussi. S'il se jugeait une fois, sur les PV
+d'avant le sort, un sort à plusieurs coups qui fait franchir le seuil
+porterait plus : les coups d'après le seuil ne perdraient pas leurs 50 %.
 
 ## Variance et verdict
 

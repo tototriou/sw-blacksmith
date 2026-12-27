@@ -186,12 +186,13 @@ const REDUCTIONS_SUBIES_PAR_ID_CONNUS: Record<number, RegleDeReduction> = {
   // Barrier (Kuhn, Kugo) : « Reduces incoming damage by 40% when your HP falls
   // below 50% ». La note de la donnée dit « When HP lower than 40% » : le
   // texte du jeu l'emporte. Le seuil se juge avant chaque coup du sort : règle
-  // DONNÉE PAR L'UTILISATEUR (2026-12-27) pour ces deux-là, étendue par
-  // hypothèse aux autres passifs à seuil ci-dessous (`encaisser`).
+  // DONNÉE PAR L'UTILISATEUR (2026-12-27) pour ces deux-là et pour Jin Kazama
+  // Eau, plus bas (`encaisser`).
   2411: sous(50, false, 40),
   2412: sous(50, false, 40),
   // Strong Will (Allen) : « When your HP is lower than 30%, the damage you
-  // receive is reduced by 50% ».
+  // receive is reduced by 50% ». ⚠️ Que son seuil se juge lui aussi avant
+  // chaque coup est une HYPOTHÈSE : la règle donnée ne le nomme pas.
   6611: sous(30, false, 50),
   // Strong Will (Allen, second éveil) : « When your HP is at 30% or lower or
   // you are attacked by a provoked target, the damage you receive is reduced
@@ -199,7 +200,9 @@ const REDUCTIONS_SUBIES_PAR_ID_CONNUS: Record<number, RegleDeReduction> = {
   6661: sous(30, true, 50, 'etat'),
   // Indomitable Will (Jin Kazama Eau), Martial Artist's Will (Kai Eau) :
   // « Decreases the damage taken by 50% […] when your HP is at 23.5% or
-  // below ».
+  // below ». Recalculé à chaque coup : règle DONNÉE PAR L'UTILISATEUR
+  // (2026-12-27) pour Jin Kazama ; elle vaut pour Kai, sa version Summoners
+  // War (`jumeauCollab`, même groupe de compétences).
   22411: sous(23.5, true, 50),
   22911: sous(23.5, true, 50),
 

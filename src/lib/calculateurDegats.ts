@@ -471,9 +471,9 @@ export interface Encaissement {
  *
  * - **Le passif se juge avant chaque coup**, sur les PV qui restent : la
  *   réduction de Byungchul baisse à mesure que le sort l'entame, et le seuil
- *   de PV de Kuhn et de Kugo franchi au milieu du sort compte pour les coups
- *   suivants. ⚠️ Étendu par HYPOTHÈSE aux autres passifs à seuil de PV
- *   (Allen, Jin Kazama Eau, Kai Eau).
+ *   de PV de Kuhn, de Kugo et de Jin Kazama Eau (donc de Kai Eau, sa version
+ *   Summoners War) franchi au milieu du sort compte pour les coups suivants.
+ *   ⚠️ Étendu par HYPOTHÈSE au seuil d'Allen, que la règle ne nomme pas.
  * - **Le plafond borne les dégâts de chaque coup**, avant le bouclier : le
  *   coup y est pris en entier, sa part de dégâts supplémentaires comprise
  *   (Groggo, Laika).
