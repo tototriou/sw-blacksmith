@@ -38,7 +38,7 @@ Partie de [Navigation](README.md).
 | Siège | Decks de défense, Decks d'offense, Recommandations, Statistiques |
 | Arène | l'Arène (Défense, Offense, Défense interserveur) et l'Arène dimensionnelle (Défense, Offense, Runes) |
 | Compte | Monstres, Runes, Artéfacts, Objectifs, Mes équipes |
-| Outils | Optimizer, Speed tuning, Calculateur de dégâts |
+| Outils | Optimizer, Speed tuning, Calculateur de dégâts, Optimizer de donjon |
 
 - ⚠️ **Pas d'onglet « Accueil ».** Le logo de la barre du haut y mène déjà
   ([barre-superieure.md](barre-superieure.md)) : sa place revient à l'Arène.
@@ -160,7 +160,7 @@ Le reste :
   va nulle part, il n'a rien à faire dans l'historique. Même distinction que la
   barre latérale.
 - ⚠️ **« Outils » OUVRE ses sous-sections** (Optimizer, Speed tuning,
-  Calculateur de dégâts, et elles seules), comme Siège et Compte. Une section à une seule sous-section serait
+  Calculateur de dégâts, Optimizer de donjon, et elles seules), comme Siège et Compte. Une section à une seule sous-section serait
   un lien direct — un panneau pour un seul choix n'ajouterait qu'un geste.
 - ⚠️ **« RTA » aussi** (Ma prépa · Ami) : la consultation de la prépa d'un
   ami est une destination, elle se choisit comme les autres.

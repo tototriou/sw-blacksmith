@@ -71,6 +71,7 @@ export const ADRESSES: Record<string, string> = {
   '#/outils/optimizer': 'outils/optimizer',
   '#/outils/speed-tuning': 'outils/speed-tuning',
   '#/outils/calculateur-degats': 'outils/calculateur-degats',
+  '#/outils/optimizer-donjon': 'outils/optimizer-donjon',
   '#/arene/defense': 'arene/defense',
   '#/arene/offense': 'arene/offense',
   '#/arene/interserveur': 'arene/interserveur',

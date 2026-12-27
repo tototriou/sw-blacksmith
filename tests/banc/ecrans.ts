@@ -274,6 +274,17 @@ const OBJECTIF_DEGATS_REELS: Cible = {
 
 const repere = (nom: string): Cible => ({ role: 'repere', nom });
 const bouton = (nom: string): Cible => ({ role: 'button', nom });
+// L'Optimizer de donjon : l'équipe de donjon du compte du banc (unités 106 à
+// 110), dans son ordre de jeu, et la vague 1 à finir au premier tour de Julie.
+const DONJON_PLACE = (place: number, option: string): Etape => ({ choisir: { role: 'combobox', nom: `Place ${place}` }, option });
+const DONJON_EQUIPE: Etape[] = [
+  DONJON_PLACE(1, 'Frodo · VIT 249'),
+  DONJON_PLACE(2, 'Julie · VIT 147'),
+  DONJON_PLACE(3, 'Prilea · VIT 236'),
+  DONJON_PLACE(4, 'Luna · VIT 146'),
+  DONJON_PLACE(5, 'Deborah · VIT 201'),
+  { choisir: { role: 'combobox', nom: 'Vague finie au plus tard', dans: '[data-donjon-vague="0"]' }, option: 'Julie, tour 1' },
+];
 // Le Calculateur de dégâts : un attaquant et un défenseur hors de la Box du
 // compte du banc (aucune fenêtre d'équipement ne s'ouvre), puis un allié du
 // défenseur qui porte un set Shield.
@@ -979,6 +990,43 @@ export const ECRANS: Ecran[] = [
           ordinateur: { nonExerce: 'à l’ordinateur, le résultat est en tête de page (état « affrontement »)' },
         },
         atteint: [repere('[data-resultat] [data-defenseur-au-combat]')],
+      },
+    ],
+  },
+  {
+    id: 'optimizer-donjon',
+    libelle: 'Optimizer de donjon',
+    hash: '#/outils/optimizer-donjon',
+    motifs: [...MOTIFS_OUTILS, 'src/lib/donjon/', 'src/hooks/useOptimizerDonjon', 'src/workers/optimizerDonjon.worker', 'src/components/MonsterGear'],
+    etats: [
+      DEFAUT,
+      {
+        id: 'equipe', libelle: 'l’équipe de donjon du compte du banc, une échéance sur la vague 1 : les tours imposés',
+        preparation: [...DONJON_EQUIPE, { cliquer: repere('[data-donjon-vague="0"] [data-donjon-tours-imposes]') }],
+        atteint: [repere('[data-donjon-tour="0:107:1"]'), repere('[data-donjon-tour="0:110:1"]')],
+      },
+      {
+        id: 'conditions', libelle: 'les conditions d’un monstre dépliées : sets imposés, minimums et maximums',
+        preparation: [...DONJON_EQUIPE, { cliquer: repere('[data-donjon-place="1"] [data-donjon-conditions]') }],
+        atteint: [repere('[data-donjon-place="1"] [data-donjon-conditions-ouvertes]'), repere('[data-donjon-place="1"] [data-donjon-borne="spd"]')],
+      },
+      {
+        id: 'simulation', libelle: '« Simuler l’équipement porté » : le verdict, les cinq builds, le déroulé du combat',
+        preparation: [...DONJON_EQUIPE, { cliquer: bouton("Simuler l'équipement porté") }, { attendre: repere('[data-donjon-resultat]'), delaiMs: 20_000 }],
+        atteint: [repere('[data-donjon-verdict]'), repere('[data-donjon-build="110"]'), repere('[data-donjon-deroule]')],
+      },
+      {
+        id: 'aleatoire', libelle: 'mode aléatoire : la probabilité de tenir chaque objectif',
+        preparation: [
+          ...DONJON_EQUIPE, { cliquer: { role: 'button', nom: 'Aléatoire' } },
+          { cliquer: bouton("Simuler l'équipement porté") }, { attendre: repere('[data-donjon-resultat]'), delaiMs: 30_000 },
+        ],
+        atteint: [repere('[data-donjon-verdict]'), repere('[data-donjon-verdict-vague="3"]')],
+      },
+      {
+        id: 'recherche', libelle: '« Chercher les builds » : les builds trouvés et le bilan de chaque recherche',
+        preparation: [...DONJON_EQUIPE, { cliquer: bouton('Chercher les builds') }, { attendre: repere('[data-donjon-resultat]'), delaiMs: 120_000 }],
+        atteint: [repere('[data-donjon-verdict]'), repere('[data-donjon-build="106"]'), repere('[data-donjon-build="110"]')],
       },
     ],
   },

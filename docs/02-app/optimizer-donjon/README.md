@@ -32,7 +32,9 @@ Dans ce dossier :
   de kill et la note d'un combat ;
 - [feat-recherche.md](feat-recherche.md) : le jeu de vitesses, la recherche des
   builds de l'équipe (première passe, relances, partages et échanges de
-  runes), les conditions du joueur, la relique, ce qui est vérifié et mesuré.
+  runes), les conditions du joueur, la relique, ce qui est vérifié et mesuré ;
+- [feat-ecran.md](feat-ecran.md) : l'écran aux deux formats, son état gardé,
+  le Worker.
 
 ## Le changement touche…
 
@@ -42,6 +44,7 @@ Dans ce dossier :
 | `src/lib/donjon/kit.ts` (sorts et passifs lus dans la fiche, tables curées), `src/lib/donjon/combat.ts` (tours, recharges, IA, effets, hasard), `DamageSetup.cibleBoss` | [feat-combat.md](feat-combat.md) |
 | `src/lib/donjon/scenario.ts` (objectifs, verdict, probabilité, marge, note) | [feat-scenario.md](feat-scenario.md) |
 | `src/lib/donjon/vitesses.ts`, `src/lib/donjon/recherche.ts` (coup noté, hypothèses, relances, partages, échanges, conditions, relique) | [feat-recherche.md](feat-recherche.md) |
+| `src/components/outils/donjon/`, `src/lib/donjon/etat.ts`, `src/hooks/useOptimizerDonjon.ts`, `src/workers/optimizerDonjon.worker.ts` | [feat-ecran.md](feat-ecran.md) |
 | les dégâts d'un coup, un passif offensif, un effet d'équipe | [../degats-reels/](../degats-reels/README.md) |
 | ce qu'un ennemi oppose aux dégâts (passif de réduction, plafond par coup) | [../calculateur-degats/feat-reductions-subies.md](../calculateur-degats/feat-reductions-subies.md) |
 | le moteur de recherche de runes lui-même | [../../03-developpeur/optimizer/](../../03-developpeur/optimizer/README.md) |

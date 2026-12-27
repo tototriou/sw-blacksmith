@@ -57,6 +57,9 @@ export const CLES_SESSION = [
   // Les deux fiches du Calculateur de dégâts et l'état du défenseur : du JSON,
   // relu par `lireEtatCalculateur` (calculateurFiche.ts).
   'swblacksmith-calculateur-degats-v1',
+  // L'équipe, les objectifs et les conditions de l'Optimizer de donjon : du
+  // JSON, relu par `lireEtatDonjon` (donjon/etat.ts).
+  'swblacksmith-optimizer-donjon-v1',
   // Les réglages.
   'swblacksmith-theme-v1',
   'swblacksmith-theme-clair-v1',

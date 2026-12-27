@@ -12,6 +12,7 @@ import {
   IconeRunes,
   IconeBestiaire,
   IconeCalculateurDegats,
+  IconeOptimizerDonjon,
   IconeCompte,
   IconeDefense,
   IconeMecaniques,
@@ -285,7 +286,7 @@ export type AccountView =
   | 'artefacts'
   | 'monstres'
   | 'reglage';
-export type ToolSub = 'optimizer' | 'speed-tuning' | 'calculateur-degats';
+export type ToolSub = 'optimizer' | 'speed-tuning' | 'calculateur-degats' | 'optimizer-donjon';
 // Les onglets de l'Arène et de l'arène dimensionnelle : un côté d'équipes, ou
 // les runes de l'arène dimensionnelle.
 export type OngletArene = CoteArene | 'dimension-runes';
@@ -361,7 +362,7 @@ export function parseHash(hash: string = window.location.hash): {
   }
   if (h === 'outils' || h.startsWith('outils/')) {
     const [, sub] = h.split('/');
-    const toolSub: ToolSub = sub === 'speed-tuning' || sub === 'calculateur-degats' ? sub : 'optimizer';
+    const toolSub: ToolSub = sub === 'speed-tuning' || sub === 'calculateur-degats' || sub === 'optimizer-donjon' ? sub : 'optimizer';
     return { route: 'outils', ...base, toolSub };
   }
   if (h === 'mecaniques') return { route: 'mecaniques', ...base };
@@ -478,6 +479,7 @@ const OUTILS_SUBS: { sub: ToolSub; texte: CleNavigation; icon: IconeAtelier; has
   { sub: 'optimizer', texte: 'optimizer', icon: IconeOptimizer, hash: '#/outils/optimizer', couleur: COULEUR_SECTION.outils },
   { sub: 'speed-tuning', texte: 'speedTuning', icon: IconeSpeedTuning, hash: '#/outils/speed-tuning', couleur: COULEUR_SECTION.outils },
   { sub: 'calculateur-degats', texte: 'calculateurDegats', icon: IconeCalculateurDegats, hash: '#/outils/calculateur-degats', couleur: COULEUR_SECTION.outils },
+  { sub: 'optimizer-donjon', texte: 'optimizerDonjon', icon: IconeOptimizerDonjon, hash: '#/outils/optimizer-donjon', couleur: COULEUR_SECTION.outils },
 ];
 
 // Sous-sections de « Siège ». ⚠️ Remontées ICI depuis SiegePage : elles

@@ -161,6 +161,8 @@ import { testProseStatsCombat, testProseStatsCombatCarte, testProseStatsCombatPa
 import { testRenduStatsCombatDansLaCarte, testRenduStatsCombatSaisie, testRenduStatsCombatSaisieAnglais } from './rendu/stats-combat-saisie.test';
 import { testRenduCalculateurEtatDefenseur, testRenduCalculateurResultat, testRenduCalculateurVue } from './rendu/calculateur-degats.test';
 import { testRenduCalculateurStabilite, testRenduTelephoneCalculateurStabilite } from './rendu/calculateur-stabilite.test';
+import { testRenduOptimizerDonjonPage, testRenduOptimizerDonjonResultat } from './rendu/optimizer-donjon.test';
+import { testRenduOptimizerDonjonStabilite, testRenduTelephoneOptimizerDonjonStabilite } from './rendu/optimizer-donjon-stabilite.test';
 import { testRenduCarteDegatsAdversaireFourni, testRenduLignesArtefactsSaisie } from './rendu/carte-degats-hote.test';
 import { testBuffsDePassifTable, testBuffsDePassifRappel, testBuffsDePassifEcran } from './buffs-de-passif.test';
 import { testCalculPartielTable, testCalculPartielAffichage, testCalculPartielEcran } from './calcul-partiel.test';
@@ -1070,6 +1072,10 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testDonjonRechercheReliques', testDonjonRechercheReliques],
   ['testDonjonRechercheConditions', testDonjonRechercheConditions],
   ['testDonjonRechercheConjointe', testDonjonRechercheConjointe],
+  ['testRenduOptimizerDonjonPage', testRenduOptimizerDonjonPage],
+  ['testRenduOptimizerDonjonResultat', testRenduOptimizerDonjonResultat],
+  ['testRenduOptimizerDonjonStabilite', testRenduOptimizerDonjonStabilite],
+  ['testRenduTelephoneOptimizerDonjonStabilite', testRenduTelephoneOptimizerDonjonStabilite],
   ['testReductionsModeleTerme', testReductionsModeleTerme],
   ['testReductionsModeleCorpus', testReductionsModeleCorpus],
   ['testReductionsModeleRecette', testReductionsModeleRecette],

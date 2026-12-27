@@ -99,7 +99,7 @@ Offense), parchemin (Recommandations), coffre (Mon compte), pierre runique
 (Nouveautés), curseurs (Paramètres), coupe (Arène), compagnons (Ami), œuf
 fêlé (Monstres), médaillon (Artéfacts), cible (Objectifs), clé à molette (Outils), enclume
 (Optimizer), dossier à l'étoile (Mes équipes), chronomètre (Speed tuning), bouclier frappé d'un
-éclair (Calculateur de dégâts). Grille 24, trait 2, `currentColor`,
+éclair (Calculateur de dégâts), porte de donjon (Optimizer de donjon). Grille 24, trait 2, `currentColor`,
 au contrat de lucide (`size`, `color`). Les ACTIONS gardent lucide (importer,
 rechercher…).
 Hors de la nav, **une icône qui nomme une section prend la sienne** : cartes

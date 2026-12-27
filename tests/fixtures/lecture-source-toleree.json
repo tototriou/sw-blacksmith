@@ -119,6 +119,34 @@
       "justification": "Motif de sélection de l’écran Calculateur de dégâts, qui reprend le choix d’équipement de Mes équipes ; aucune lecture de source."
     },
     {
+      "fichier": "tests/banc/ecrans.ts",
+      "cible": "src/lib/donjon/",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Motif de sélection de l’écran Optimizer de donjon quand ses données, son combat, sa recherche ou son état gardé changent ; aucune lecture de source."
+    },
+    {
+      "fichier": "tests/banc/ecrans.ts",
+      "cible": "src/hooks/useOptimizerDonjon",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Motif de sélection de l’écran Optimizer de donjon quand le lancement de sa recherche change ; aucune lecture de source."
+    },
+    {
+      "fichier": "tests/banc/ecrans.ts",
+      "cible": "src/workers/optimizerDonjon.worker",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Motif de sélection de l’écran Optimizer de donjon quand le Worker de sa recherche change ; aucune lecture de source."
+    },
+    {
+      "fichier": "tests/banc/ecrans.ts",
+      "cible": "src/components/MonsterGear",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Motif de sélection de l’écran Optimizer de donjon, qui montre les builds trouvés par ce composant ; aucune lecture de source."
+    },
+    {
       "fichier": "tests/buffs-de-passif.test.ts",
       "cible": "src/components/outils/calculateur/CalculateurSection.tsx",
       "occurrences": 1,

@@ -8,7 +8,8 @@
 //  - une probabilité de réussite qui changerait d'une lecture à l'autre ;
 //  - une recherche qui poserait la même rune sur deux monstres, ou rendrait
 //    moins bien que l'équipement porté ;
-//  - un état gardé mal formé qui ferait tomber la page.
+//  - un état gardé mal formé qui ferait tomber la page, ou qu'une sauvegarde
+//    de session laisserait derrière elle.
 
 import { cleDuTour, hasardTire, jouerVague, preparerCombat, rechargesAuDepart, rechargesDeNouvelleVague, simulerCombat, type EntreeCombat, type IssueVague, type TourAllie } from '../src/lib/donjon/combat';
 import { ETAT_DONJON_PAR_DEFAUT, entreeDeLEtat, lireEtatDonjon, membresDe, objectifsDe, signatureDeLEtat, viseesDe, type EtatDonjon } from '../src/lib/donjon/etat';
@@ -28,6 +29,8 @@ import {
   type JugementVague, type ObjectifVague, type Scenario,
 } from '../src/lib/donjon/scenario';
 import { planDeVitesses, seuilsDeVitesse, toursEnnemisInterdits } from '../src/lib/donjon/vitesses';
+import { CLE_OPTIMIZER_DONJON } from '../src/hooks/useOptimizerDonjon';
+import { composerSession, ecrireSession, lireSession, type CLES_SESSION } from '../src/lib/session';
 import { speedForTick } from '../src/lib/speedTune';
 import { loadBoxItemsForExclusion } from '../scripts/lib/loadMonster';
 import { COMPTE_BANC, FRODO, MANNEQUIN, PRILEA, allieDe, alliesPortes, combatSur, donjonDeTest, ennemiComme, equipeDuBanc, scenarioDe } from './donjon-fixture';
@@ -386,6 +389,19 @@ export function testDonjonEtat() {
   egal(lireEtatDonjon(JSON.stringify({ ...garde, contraintes: { '107': { sets: ['inconnu', 'rage', 'fatal', 'will', 'shield'], min: { cr: 100, vie: 3 }, max: { atk: 0 } }, '108': { vitMin: 230 } } })).contraintes,
     { '107': { sets: ['rage', 'will'], min: { cr: 100 } } },
     'des conditions relues : un set inconnu ou qui ne tient plus sur six runes est écarté, une borne nulle ou d’une stat inconnue aussi, un monstre sans condition disparaît');
+
+  // Une sauvegarde de session emporte l'état de l'outil, comme le reste du travail.
+  const session = lireSession(ecrireSession(composerSession({
+    maintenant: new Date('2026-12-27T10:00:00Z'),
+    versionApp: '2.9.0',
+    stockage: { [CLE_OPTIMIZER_DONJON]: JSON.stringify(garde) },
+    compte: null,
+    memoire: {},
+    optimizer: null,
+  })));
+  ok(session.ok, 'la session qui porte l’état de l’Optimizer de donjon se relit');
+  const voyage = session.ok ? session.session.stockage[CLE_OPTIMIZER_DONJON as (typeof CLES_SESSION)[number]] : undefined;
+  egal(lireEtatDonjon(voyage ?? null), garde, 'l’état voyage dans une session et s’y relit à l’identique');
 
   titre('Donjon · état — de l’écran à la recherche');
   const d = donjonDeTest('geant-abysses-hard');

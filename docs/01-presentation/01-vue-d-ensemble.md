@@ -27,6 +27,7 @@ mesure d'audience.
 | **Mon compte** | la box 6★, les **runes** (efficience ou score SW, optimisation gemme et meule, courbes, comparaison entre amis) et les artéfacts | [compte/](../02-app/compte/README.md) |
 | **Optimizer** | chercher, parmi ses runes réelles, la meilleure combinaison pour un monstre, selon un objectif choisi (dont les **dégâts réels** d'un sort) | [optimizer/](../02-app/optimizer/README.md) |
 | **Speed tuning** | vérifier qu'une équipe joue avant l'adversaire, tick par tick, et trouver les vitesses qui manquent | [speed-tuning/](../02-app/speed-tuning/README.md) |
+| **Optimizer de donjon** | donner une équipe de cinq et un objectif par vague d'un donjon, et chercher les builds des cinq monstres à la fois qui le tiennent, avec la probabilité de réussir la rotation | [optimizer-donjon/](../02-app/optimizer-donjon/README.md) |
 | **Bestiaire** | chercher et filtrer tous les monstres | [bestiaire/](../02-app/bestiaire/README.md) |
 | **Mécaniques** | l'aide-mémoire des règles de jeu | [mecaniques/](../02-app/mecaniques/README.md) |
 | **Nouveautés** | le journal des versions : ce qui change à chaque release | [nouveautes/](../02-app/nouveautes/README.md) |

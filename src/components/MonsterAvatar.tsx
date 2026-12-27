@@ -130,8 +130,9 @@ export default function MonsterAvatar({
         initialesRendues
       );
   } else {
-    contenu = monster?.image ? (
-      <img src={monster.image} alt={nom} className="w-full h-full object-cover" />
+    // Un portrait que sa source ne sert pas (cristal ou tour d'un donjon) : les initiales.
+    contenu = monster?.image && !imageCassee ? (
+      <img src={monster.image} alt={nom} className="w-full h-full object-cover" onError={() => setImageCassee(true)} />
     ) : (
       initialesRendues
     );

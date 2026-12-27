@@ -103,6 +103,7 @@ export function testRenduAccueil() {
     '#/compte/artefacts',
     '#/compte/equipes',
     '#/outils/calculateur-degats',
+    '#/outils/optimizer-donjon',
     '#/bestiary',
     '#/bot-discord',
     '#/mecaniques',
