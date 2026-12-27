@@ -1,4 +1,4 @@
-import { Dispatch, ReactNode, SetStateAction } from 'react';
+import { Dispatch, SetStateAction } from 'react';
 import {
   ATTAQUE_CONJOINTE_ICON,
   PENDANT_TOUR_ALLIE_ICON,
@@ -80,6 +80,7 @@ import NumberField from '../../ui/NumberField';
 import Option from '../../ui/Option';
 import Segmented from '../../ui/Segmented';
 import SaisieAdversaire from './SaisieAdversaire';
+import StatsCombatSaisie, { PassifInterrupteur } from './StatsCombatSaisie';
 import Selecteur from '../../ui/Selecteur';
 import { ELEMENTS, type ElementKey, type Monster } from '../../types';
 import HelpPopover from '../HelpPopover';
@@ -135,6 +136,13 @@ interface Props {
   // `true` tant que la fiche du monstre n'est pas arrivée.
   chargement: boolean;
   etroit: boolean;
+  // L'adversaire est décrit par l'hôte (le Calculateur de dégâts porte la
+  // fiche du défenseur) : ses stats, son élément et ses PV restants ne se
+  // saisissent pas ici. Les réglages du SORT qui parlent de la cible (effets
+  // présents sur elle, conditions) restent dans la carte.
+  adversaireFourni?: boolean;
+  // L'hôte montre le coup normal ET le coup critique : aucun mode à choisir.
+  sansModeCritique?: boolean;
   // Ce monstre force-t-il le critique quand il est plus rapide que
   // l'adversaire (`monsterCritSiPlusRapide`, damage.ts) ? Indépendant du
   // sort choisi — décide, avec `utilise('Relative SPD')`, si le champ
@@ -436,6 +444,8 @@ export default function DamageSetupCard({
   seuilsPassifEivor,
   elementAttaquant,
   critInterdit,
+  adversaireFourni = false,
+  sansModeCritique = false,
 }: Props) {
   const textes = useTraduction();
   const jeu = textes.jeu;
@@ -1385,105 +1395,15 @@ export default function DamageSetupCard({
         </div>
       )}
 
-      {combatStats.length > 0 && (
-        <div>
-          <div className="mb-2 flex items-center gap-1.5">
-            <p className="label">{d.statsCombat.titre}</p>
-          </div>
-          <div className="space-y-2">
-            {combatStats.map((profile, index) => {
-              const key = `${profile.skillCom2usId}-${profile.source}-${index}`;
-              const icone = profile.icone ? (
-                <img src={profile.icone} alt="" className="h-4 w-4 rounded" loading="lazy" />
-              ) : undefined;
-              const nom = profile.nom.replace(/\s*\(Passive\)\s*$/i, '');
-              // ⚠️ **La prose du jeu, une fois par passif** :
-              // sous ce qui NOMME le passif, avant son réglage — jamais répétée
-              // pour le second compteur d'Elsharion ou de Crane, jamais quand un
-              // bloc des passifs offensifs la rend déjà (`renduStatsCombat`).
-              const { ouvre, prose } = renduCombat[index];
-              // Un compteur ou un interrupteur d'état ne nomme pas son passif :
-              // l'icône et le nom se posent au-dessus du réglage qui l'ouvre
-              // (patron des passifs offensifs).
-              const nomDuPassif = ouvre ? <Jeton icone={icone} libelle={nom} /> : null;
-              let nomme: ReactNode = null;
-              let reglage: ReactNode = null;
-              if (profile.source === 'debuffsInverses') {
-                nomme = <Jeton icone={icone} libelle={nom} detail={ph(profile.label)} />;
-                reglage = (
-                  <div className="mt-1.5 flex flex-wrap gap-2">
-                    <Interrupteur actif={setup.atkDebuff ?? false} onChange={(v) => maj({ atkDebuff: v })} libelle={d.statsCombat.malusAtq} />
-                    <Interrupteur actif={setup.defDebuff ?? false} onChange={(v) => maj({ defDebuff: v })} libelle={d.statsCombat.malusDef} />
-                    <Interrupteur actif={setup.spdDebuff ?? false} onChange={(v) => maj({ spdDebuff: v })} libelle={d.statsCombat.malusVit} />
-                  </div>
-                );
-              } else if (profile.source === 'toujours') {
-                nomme = <Jeton icone={icone} libelle={nom} detail={d.statsCombat.toujoursActif(ph(profile.label))} />;
-              } else if (profile.source === 'toggle') {
-                if (profile.togglePartageCondition && clesToggleDejaAffichees.has(profile.skillCom2usId)) {
-                  nomme = <Jeton icone={icone} libelle={nom} detail={d.statsCombat.pilote(ph(profile.label))} />;
-                } else {
-                  nomme = nomDuPassif;
-                  reglage = (
-                    <div className={nomDuPassif ? 'mt-1' : undefined}>
-                      <PassifInterrupteur
-                        actif={setup.statsCombatActives?.[profile.skillCom2usId] ?? false}
-                        onChange={(v) => maj({ statsCombatActives: { ...(setup.statsCombatActives ?? {}), [profile.skillCom2usId]: v } })}
-                        icone={nomDuPassif ? undefined : icone}
-                        libelle={ph(profile.label)}
-                        title={`${ph(profile.label)}${d.etat(!!setup.statsCombatActives?.[profile.skillCom2usId])}`}
-                      />
-                    </div>
-                  );
-                }
-              } else {
-                const record = profile.source === 'buffsPropres'
-                  ? setup.buffsPropresCount
-                  : profile.source === 'buffsAllies'
-                    ? setup.buffsAlliesCount
-                    : profile.source === 'debuffsPropres'
-                      ? setup.effetsPropresCount
-                      : setup.stackPersonnalise;
-                const patcher = (value: number) => {
-                  if (profile.source === 'buffsPropres') {
-                    majBuffsPropres(profile.skillCom2usId, value);
-                  } else if (profile.source === 'buffsAllies') {
-                    maj({ buffsAlliesCount: { ...(setup.buffsAlliesCount ?? {}), [profile.skillCom2usId]: value } });
-                  } else if (profile.source === 'debuffsPropres') {
-                    maj({ effetsPropresCount: { ...(setup.effetsPropresCount ?? {}), [profile.skillCom2usId]: value } });
-                  } else {
-                    maj({ stackPersonnalise: { ...(setup.stackPersonnalise ?? {}), [profile.skillCom2usId]: value } });
-                  }
-                };
-                nomme = nomDuPassif;
-                reglage = (
-                  <label className={`${nomDuPassif ? 'mt-1 ' : ''}flex flex-wrap items-center gap-2`}>
-                    <span className="text-xs text-ink-dim">{ph(profile.label)}</span>
-                    <NumberField
-                      value={profile.source === 'buffsPropres'
-                        ? Math.min(profile.max ?? 10, resolvedBuffsPropresCount(profile.skillCom2usId, setup))
-                        : record?.[profile.skillCom2usId] ?? 0}
-                      onChange={(v) => patcher(v ?? 0)}
-                      min={0}
-                      max={profile.source === 'buffsPropres' ? Math.min(10, profile.max ?? 10) : profile.max}
-                      step={1}
-                      boxWidth="w-24"
-                      ariaLabel={ph(profile.label)}
-                    />
-                  </label>
-                );
-              }
-              return (
-                <div key={key}>
-                  {nomme}
-                  {prose && <p className="mt-1 text-xs leading-snug text-ink-dim">{prose}</p>}
-                  {reglage}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
+      {/* « Stats acquises en combat » : le même rendu que pour le défenseur
+          du Calculateur de dégâts (StatsCombatSaisie.tsx). */}
+      <StatsCombatSaisie
+        combatStats={combatStats}
+        rendu={renduCombat}
+        clesToggleDejaAffichees={clesToggleDejaAffichees}
+        setup={setup}
+        maj={maj}
+      />
 
       {seuilsPassifEivor && (() => {
         const requis = setup.summonerSkills === 'guilde'
@@ -1507,26 +1427,33 @@ export default function DamageSetupCard({
       <div>
         <div className="mb-2 flex items-center gap-1.5">
           <p className="label">{d.adversaire.titre}</p>
-          <HelpPopover title={d.adversaire.titre}>{d.adversaire.aide}</HelpPopover>
+          {!adversaireFourni && <HelpPopover title={d.adversaire.titre}>{d.adversaire.aide}</HelpPopover>}
         </div>
         {/* Les stats de l'adversaire en parties — lead, base, runes, total
             (SaisieAdversaire.tsx). Mêmes stats qu'avant selon le sort : PV
             toujours, DEF si le sort lit la défense, ATQ et VIT quand une
-            condition ou la formule les lit. */}
-        <SaisieAdversaire
-          setup={setup}
-          maj={maj}
-          etroit={etroit}
-          monstres={monstres}
-          stats={[
-            'hp',
-            ...(montreDefEnnemie ? (['def'] as const) : []),
-            ...(demandeAtkCible ? (['atk'] as const) : []),
-            ...(utilise('Relative SPD') || utilise('Target SPD') || critSiPlusRapide || bonusDegatsSelonVit || demandeVitCible
-              ? (['spd'] as const)
-              : []),
-          ]}
-        />
+            condition ou la formule les lit.
+            Adversaire fourni par l'hôte : une phrase dit d'où viennent ses
+            stats, et tient la place du bloc quand le sort n'a aucun réglage
+            de cible. */}
+        {adversaireFourni ? (
+          <p className="text-xs leading-snug text-ink-dim">{d.adversaire.fourni}</p>
+        ) : (
+          <SaisieAdversaire
+            setup={setup}
+            maj={maj}
+            etroit={etroit}
+            monstres={monstres}
+            stats={[
+              'hp',
+              ...(montreDefEnnemie ? (['def'] as const) : []),
+              ...(demandeAtkCible ? (['atk'] as const) : []),
+              ...(utilise('Relative SPD') || utilise('Target SPD') || critSiPlusRapide || bonusDegatsSelonVit || demandeVitCible
+                ? (['spd'] as const)
+                : []),
+            ]}
+          />
+        )}
         {/* Le reste de l'adversaire, sous le tableau. `flex-wrap` : les
             champs passent l'un sous l'autre au doigt plutôt que de comprimer
             les boutons − / + sous la taille de cible. Empilés, leurs libellés
@@ -1538,7 +1465,7 @@ export default function DamageSetupCard({
               puisque les coups du sort creusent la cible avant qu'il frappe,
               et quand l'ignore DEF du sort dépend des PV perdus (Unlimited
               Power à 3 ennemis ou moins). */}
-          {(utilise('Target Current HP %') || passifsSuivants.some((p) => p.bonusPvCible) || demandePvCible ||
+          {!adversaireFourni && (utilise('Target Current HP %') || passifsSuivants.some((p) => p.bonusPvCible) || demandePvCible ||
             !!resolved.ignoreDefSelonPvCiblePerdus) && (
             <label className="flex items-center gap-2">
               <span className={libelleAdversaire}>{d.adversaire.pvRestants}</span>
@@ -1579,7 +1506,7 @@ export default function DamageSetupCard({
               et immuable. */}
           {/* Au format étroit, six crans ne tiennent pas à côté du libellé :
               libellé au-dessus, crans en pleine largeur, qui se resserrent. */}
-          <label className={etroit ? 'flex w-full flex-col gap-1' : 'flex items-center gap-2'}>
+          {!adversaireFourni && <label className={etroit ? 'flex w-full flex-col gap-1' : 'flex items-center gap-2'}>
             <span className="text-xs text-ink-dim">{d.adversaire.element}</span>
             {/* ⚠️ « Ignorer » est une OPTION, pas l'absence de choix : le
                 cadre montre toujours quel cran est posé. Optimiser « contre
@@ -1595,7 +1522,7 @@ export default function DamageSetupCard({
                 ...ELEMENTS.filter((e) => e.key !== 'unknown').map((e) => ({ key: e.key, label: nomElement(jeu, e.key) })),
               ]}
             />
-          </label>
+          </label>}
           {/* Julie (« Thousand Shots »)/Melissa (« Massacre Dance ») :
               +pct % par effet PRÉSENT sur la cible — l'app ne simule aucun
               effet réel de l'adversaire, saisi par l'utilisateur, 0 par
@@ -2114,7 +2041,7 @@ export default function DamageSetupCard({
           défaut — donc le calcul des dégâts d'artéfact la supposait déjà, sans
           que rien ne le dise à qui n'ouvrait jamais cette carte. */}
 
-      {montreCrit && (
+      {montreCrit && !sansModeCritique && (
         <div>
           <div className="mb-2 flex items-center gap-1.5">
             <p className="label">{d.critique.titre}</p>
@@ -2171,36 +2098,6 @@ export default function DamageSetupCard({
 // Résultat : à l'ouverture du panneau, TOUT est grisé — on voit d'un coup
 // d'œil qu'aucun effet n'est encore choisi, sans avoir à cliquer pour
 // comprendre la légende.
-// Le bouton d'un passif `bonus`/`conditionnel` (Dominic, Ezio, Evan…) ou
-// d'un modificateur conditionnel sans formule propre (Jin Kazama, Cyborg,
-// Astar, Jean…) — un INTERRUPTEUR (`Interrupteur`, même composant que
-// « Stats de base exclues », Critères de recherche), pas une `Pastille`.
-//
-// ⚠️ **Signalé par l'utilisateur : cliquer sur la DESCRIPTION du passif ne
-// faisait rien** — la `Pastille` précédente (une pilule cliquable) portait
-// l'icône ET le libellé comme SEULE cible de clic, sans lien visuel évident
-// avec le paragraphe de condition juste en dessous. `Interrupteur` porte sa
-// propre glissière (état visible sans avoir à cliquer pour le découvrir,
-// `role="switch"`/`aria-checked`) — plus proche, dans l'esprit du composant
-// lui-même (voir Interrupteur.tsx), d'un réglage SEUL avec une phrase à
-// côté que d'une rangée de pastilles de filtre.
-function PassifInterrupteur({
-  icone,
-  libelle,
-  actif,
-  onChange,
-  title,
-}: {
-  icone: ReactNode;
-  libelle: string;
-  actif: boolean;
-  onChange: (actif: boolean) => void;
-  title?: string;
-}) {
-  return (
-    <div className="flex items-center gap-1.5">
-      {icone}
-      <Interrupteur actif={actif} onChange={onChange} libelle={libelle} title={title} aria-label={libelle} />
-    </div>
-  );
-}
+// L'interrupteur d'un passif (`PassifInterrupteur`) vit avec les « Stats
+// acquises en combat » (StatsCombatSaisie.tsx), qui le partagent avec le
+// Calculateur de dégâts.

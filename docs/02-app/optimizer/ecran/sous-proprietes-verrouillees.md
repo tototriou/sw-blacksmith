@@ -88,3 +88,17 @@
      réalisable, ce qui serait pire que de se taire. Chaque maximum étant pris
      ligne par ligne, deux lignes atteignables séparément peuvent ne l'être
      par aucune paire à la fois — l'écran le dit.
+
+   **La même liste pour ce que les artéfacts portent.** Le
+   [Calculateur de dégâts](../../calculateur-degats/feat-fiches.md) emploie ce
+   composant ([ArtifactLinesEditor.tsx](../../../../src/components/outils/ArtifactLinesEditor.tsx))
+   avec `usage="saisie"` : la valeur d'une ligne est alors celle que les
+   artéfacts portent, cumulée sur les deux pièces, et non un minimum exigé.
+   Les sous-propriétés, les plafonds et le compteur `attribut x/4 · type x/4`
+   sont les mêmes. Changent le titre (« Sous-propriétés des artéfacts »), le
+   nom du champ, le plancher et la précision du champ (`champDeLigne`,
+   [artifacts.ts](../../../../src/lib/artifacts.ts) : la valeur
+   descend sous 1, au dixième pour « Dgts supp. en prop. des PV »),
+   et l'avertissement des formes groupées, qui ne vaut que pour un verrou : le
+   calcul des dégâts les compte toutes. `proposable` restreint les
+   sous-propriétés proposées à l'ajout ; une ligne déjà posée reste affichée.

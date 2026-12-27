@@ -4146,6 +4146,9 @@ export const fr = {
     // Les sous-propriétés verrouillées d'artéfact.
     verrous: {
       titre: 'Sous-propriétés verrouillées',
+      // La même liste quand elle porte ce que les artéfacts ont (Calculateur de dégâts).
+      titreSaisie: 'Sous-propriétés des artéfacts',
+      valeurDe: (nom: string) => `Valeur de ${nom}`,
       lesDeux: 'les deux',
       attribut: 'attribut',
       type: 'type',
@@ -5276,6 +5279,7 @@ export const fr = {
       titre: 'Adversaire',
       aide:
         "Saisis le lead de l'équipe adverse, les stats de base de la cible (ou importe un monstre) et ses bonus de runes. Le total ajoute le lead et les compétences d'invocateur, appliqués à la base ; c'est lui que le calcul utilise.",
+      fourni: 'Ses stats, son élément et ses PV restants viennent de la fiche du défenseur.',
       lead: 'Lead',
       leadType: 'Type du leader skill adverse',
       leadValeur: 'Valeur du leader skill adverse',

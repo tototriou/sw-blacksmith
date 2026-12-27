@@ -19,7 +19,7 @@ import { artifactSubName, artifactSubsFor } from '../../lib/effects';
 import { useTraduction } from '../../hooks/useLangue';
 import type { LexiqueJeu } from '../../i18n/jeu';
 import { LigneVerrouillee, budgetEmplacements, plafondLigne } from '../../lib/artifactOptim';
-import { ARTIFACT_SUB_MAX } from '../../lib/artifacts';
+import { ARTIFACT_SUB_MAX, champDeLigne, type UsageDesLignes } from '../../lib/artifacts';
 import { codesEquivalentsAuVerrou } from '../../lib/damage';
 
 // Un artéfact porte 4 sous-propriétés, la paire 8.
@@ -67,9 +67,22 @@ export default function ArtifactLinesEditor({
   diagnostic,
   figees = [],
   possedes = [],
+  usage = 'verrou',
+  proposable,
 }: {
   lignes: LigneVerrouillee[];
   onChange: (l: LigneVerrouillee[]) => void;
+  /**
+   * Ce que la valeur d'une ligne veut dire. `verrou` (défaut) : un MINIMUM
+   * exigé de la recherche. `saisie` : la valeur que les artéfacts PORTENT,
+   * cumulée sur les deux pièces (Calculateur de dégâts). Mêmes lignes, mêmes
+   * plafonds, même partage des 8 sous-propriétés ; seuls changent le titre,
+   * le nom du champ, et l'avertissement des formes voisines : il ne vaut que
+   * pour un verrou, le calcul des dégâts les compte toutes.
+   */
+  usage?: UsageDesLignes;
+  /** Les lignes proposées à l'ajout ; absent, toutes. Une ligne déjà posée reste affichée. */
+  proposable?: (code: number) => boolean;
   /**
    * Les sortes dont l'emplacement est FIGÉ — « Comme équipé »,
    * donc une seule pièce possible, déjà choisie.
@@ -112,7 +125,10 @@ export default function ArtifactLinesEditor({
   const parCode = new Map(catalogueComplet.map((l) => [l.code, l]));
   // Proposable seulement si AU MOINS une des sortes qui peuvent la porter
   // cherche encore.
-  const catalogue = catalogueComplet.filter((l) => !possedes.includes(l.code) && l.sortes.some((k) => !figees.includes(k)));
+  const catalogue = catalogueComplet.filter(
+    (l) => !possedes.includes(l.code) && l.sortes.some((k) => !figees.includes(k)) && (!proposable || proposable(l.code))
+  );
+  const saisie = usage === 'saisie';
   // Nom lisible d'un code, pour nommer les formes voisines dans
   // l'avertissement — le catalogue ne couvre que les lignes CHOISISSABLES ici,
   // d'où le repli sur le numéro.
@@ -125,7 +141,7 @@ export default function ArtifactLinesEditor({
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-baseline justify-between gap-2">
-        <span className={`label ${toutFige ? 'text-ink-dimmer' : ''}`}>{v.titre}</span>
+        <span className={`label ${toutFige ? 'text-ink-dimmer' : ''}`}>{saisie ? v.titreSaisie : v.titre}</span>
         <span className="font-mono text-nano text-ink-dim tabular-nums">
           {lignes.length} / {MAX_LIGNES}
         </span>
@@ -150,7 +166,8 @@ export default function ArtifactLinesEditor({
         // étrangères au VERROU. Deux familles : les Dgts CRIT par compétence
         // (3/4 recouvre Comp.3 et Comp.4) et les amplifications de buff
         // (ATQ/DEF recouvre ATQ et DEF).
-        const voisins = codesEquivalentsAuVerrou(ligne.code);
+        const voisins = saisie ? [] : codesEquivalentsAuVerrou(ligne.code);
+        const champ = champDeLigne(ligne.code, usage);
         // ⚠️ Cette ligne est-elle devenue SANS EFFET ? C'est le cas dès que
         // TOUTES les sortes capables de la porter sont figées — les deux
         // emplacements sur « Comme équipé », ou bien une ligne
@@ -177,8 +194,11 @@ export default function ArtifactLinesEditor({
               }
               // ⚠️ Plancher à 1 pour la même raison que la valeur initiale :
               // un verrou à 0 s'afficherait comme une exigence sans en être
-              // une. On retire la ligne, on ne la met pas à zéro.
-              min={1}
+              // une. On retire la ligne, on ne la met pas à zéro. Une valeur
+              // SAISIE descend sous 1, au dixième quand la ligne le demande
+              // (`champDeLigne`).
+              min={champ.min}
+              decimales={champ.decimales}
               // ⚠️ **Borné au plafond de la PAIRE**, pas d'un avertissement :
               // une exigence au-delà ne peut être satisfaite par aucun
               // inventaire, aussi riche soit-il. Le plafond double pour une
@@ -187,7 +207,7 @@ export default function ArtifactLinesEditor({
               sansBoutons
               width="w-12"
               suffix="%"
-              ariaLabel={v.minimumPour(def?.nom ?? String(ligne.code))}
+              ariaLabel={(saisie ? v.valeurDe : v.minimumPour)(def?.nom ?? String(ligne.code))}
             />
             <BoutonIcone
               onClick={() => onChange(lignes.filter((l) => l.code !== ligne.code))}

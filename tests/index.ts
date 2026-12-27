@@ -158,6 +158,8 @@ import { testRunesMaxees } from './runes-maxees.test';
 import { testRenduRuneSimulee } from './rendu/rune-simulee.test';
 import { testProsesSortAuClic, testEffetsActifsInfobulle } from './proses-sort.test';
 import { testProseStatsCombat, testProseStatsCombatCarte, testProseStatsCombatPassifMasque } from './prose-stats-combat.test';
+import { testRenduStatsCombatDansLaCarte, testRenduStatsCombatSaisie, testRenduStatsCombatSaisieAnglais } from './rendu/stats-combat-saisie.test';
+import { testRenduCarteDegatsAdversaireFourni, testRenduLignesArtefactsSaisie } from './rendu/carte-degats-hote.test';
 import { testBuffsDePassifTable, testBuffsDePassifRappel, testBuffsDePassifEcran } from './buffs-de-passif.test';
 import { testCalculPartielTable, testCalculPartielAffichage, testCalculPartielEcran } from './calcul-partiel.test';
 import { testCouverturePhrasesDegats } from './phrases-degats.test';
@@ -1426,6 +1428,11 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testProseStatsCombat', testProseStatsCombat],
   ['testProseStatsCombatCarte', testProseStatsCombatCarte],
   ['testProseStatsCombatPassifMasque', testProseStatsCombatPassifMasque],
+  ['testRenduStatsCombatSaisie', testRenduStatsCombatSaisie],
+  ['testRenduStatsCombatSaisieAnglais', testRenduStatsCombatSaisieAnglais],
+  ['testRenduStatsCombatDansLaCarte', testRenduStatsCombatDansLaCarte],
+  ['testRenduCarteDegatsAdversaireFourni', testRenduCarteDegatsAdversaireFourni],
+  ['testRenduLignesArtefactsSaisie', testRenduLignesArtefactsSaisie],
   ['testBuffsDePassifTable', testBuffsDePassifTable],
   ['testBuffsDePassifRappel', testBuffsDePassifRappel],
   ['testBuffsDePassifEcran', testBuffsDePassifEcran],

@@ -336,6 +336,23 @@ Les buffs ATQ/DEF/VIT restent toujours accessibles dans « État de mon
 monstre », quel que soit le sort : ils changent aussi les statistiques
 lues par les dégâts supplémentaires des artéfacts.
 
+**La carte accueillie par un autre écran.** `DamageSetupCard` sert aussi au
+[Calculateur de dégâts](../../calculateur-degats/README.md), qui la règle par
+deux propriétés indépendantes, absentes dans l'Optimizer :
+
+- `adversaireFourni` : l'adversaire est décrit par l'hôte (la fiche du
+  défenseur). Le lead, le tableau de stats, « PV restants », « Élément visé »
+  et l'aide de la saisie laissent la place à une phrase qui dit d'où viennent
+  ses stats. Les réglages du sort qui parlent de la cible (effets présents sur
+  elle, conditions) restent dans la carte ;
+- `sansModeCritique` : l'hôte montre le coup normal et le coup critique, le
+  choix « Critique / Non critique » n'est pas rendu.
+
+Le bloc « Stats acquises en combat » est un composant à part
+([StatsCombatSaisie.tsx](../../../../src/components/outils/StatsCombatSaisie.tsx)),
+que la carte rend avec ses profils et leur prose (`renduStatsCombat`) : le
+calculateur l'emploie aussi pour les passifs de stats du défenseur.
+
 ⚠️ Contrairement aux trois autres objectifs, ses stats pertinentes
 **dépendent du sort** (`{ATK}`, `{ATK}×({SPD}+70)/30`, `0.2×{MAX HP}`…)
 et ne tiennent donc pas dans une table statique : l'écran les calcule

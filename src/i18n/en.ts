@@ -3903,6 +3903,8 @@ export const en: Dictionnaire = {
     },
     verrous: {
       titre: 'Locked substats',
+      titreSaisie: 'Artifact substats',
+      valeurDe: (nom: string) => `Value of ${nom}`,
       lesDeux: 'both',
       attribut: 'attribute',
       type: 'type',
@@ -4970,6 +4972,7 @@ export const en: Dictionnaire = {
       titre: 'Opponent',
       aide:
         'Enter the enemy team’s leader skill, the target’s base stats (or import a monster) and its rune bonuses. The total adds the leader skill and the summoner skills, applied to the base; the calculation uses it.',
+      fourni: 'Its stats, element and remaining HP come from the defender’s sheet.',
       lead: 'Lead',
       leadType: 'Enemy leader skill type',
       leadValeur: 'Enemy leader skill value',
