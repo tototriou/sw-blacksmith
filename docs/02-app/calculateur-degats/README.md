@@ -120,7 +120,7 @@ l'autre :
 | Le coup critique | le facteur d'un passif sur un coup critique reçu (Camilla) se pose sur les coups que le modèle dit critiques (`CoupPorte.critique`), pas sur une colonne : un sort toujours critique (Byungchul, par son passif) le reçoit aussi en coup « normal », une bombe ne le reçoit jamais |
 | Le plafond | un plafond par coup (Groggo, Laika) borne les dégâts du coup, avant le bouclier |
 | Le bouclier | il encaisse d'abord (`issueDuCoup`) ; le reste entame les PV |
-| L'annulation | le premier coup qui devait tuer est annulé quand un passif le dit (Garo) : il ne retire ni PV ni bouclier, et les coups suivants frappent |
+| L'annulation | le premier coup qui devait tuer est annulé quand un passif le dit (Garo) : il ne retire ni PV ni bouclier, et les coups suivants frappent. Un coup qui ignore les effets résistant à la mort (`CoupRecu.passeLaSurvie`) n'est pas annulé : il tue |
 
 Un **coup** est ce que le défenseur reçoit en une fois (`CoupPorte`) : la part
 du sort, et celle d'un passif de l'attaquant qui accompagne chaque coup du
@@ -132,7 +132,8 @@ plus, qui dit quelle compétence le porte (`skillCom2usId`).
 Le sort va jusqu'à son dernier coup même si le défenseur tombe avant : les
 dégâts rendus sont ceux du sort entier. `IssueDuSort` porte le cumul et chaque
 coup (`CoupRecu` : ses dégâts, la part du passif qui l'a réduit, s'il est
-critique, la compétence qui le porte, s'il a été plafonné ou annulé).
+critique, la compétence qui le porte, s'il ignore les effets de survie, s'il a
+été plafonné ou annulé).
 
 Un sort qui « ignore les effets bénéfiques qui réduisent les dégâts reçus »
 passe les boucliers et le buff Renvoi de dégâts, et lit la DEF du défenseur
@@ -160,6 +161,13 @@ jeu** : les dégâts supplémentaires de Winds and Clouds (Feng Yan) font partie
 de chaque coup de son sort. Comptés comme des coups à part, ils passeraient
 chacun sous un plafond que le coup entier dépasse, et la part qui suit un coup
 annulé achèverait Garo.
+
+⚠️ **De même source, sans relevé en jeu** : un coup qui « ignore les effets
+qui résistent à la mort » (Summary Conviction de Surtr, Soul Crusher de Raki,
+le coup de Final Strike de Benedict, toutes les attaques de Yuji Itadori Eau…)
+tue Garo sans que son coup mortel soit annulé. Arrêté comme un autre coup, il
+laisserait Garo en vie. La liste de ces coups :
+[feat-reductions-subies.md](feat-reductions-subies.md#le-coup-qui-ignore-les-effets-de-survie).
 
 ⚠️ **Hypothèse**, que rien ne cite : le passif à seuil de PV d'Allen, que la
 règle donnée ne nomme pas, la suit aussi. S'il se jugeait une fois, sur les PV

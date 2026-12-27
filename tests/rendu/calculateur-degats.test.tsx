@@ -57,6 +57,7 @@ const TREVOR = 20012; // Brawler's Will : une réduction dont le jeu n'écrit pa
 const BRAWLERS_WILL = 10812;
 const VIOLENT_SWING = 18603; // S1 de Byungchul : le bonus de dégâts de son passif n'est pas compté
 const SURTR = 18812; // Berserk : un état qui baisse sa DEF, partagé avec une condition de dégâts
+const SUMMARY_CONVICTION = 9612; // S3 de Surtr : ignore les effets qui résistent à la mort
 
 const MONSTRES = loadMonstersList();
 const PAR_ID: ReadonlyMap<string, Monster> = new Map(MONSTRES.map((m) => [String(m.id), m]));
@@ -224,6 +225,8 @@ export function testRenduCalculateurEtatDefenseur() {
     `${protectionGaro.nom} le premier coup qui devait le tuer est annulé sans effet sur ce sort`, '… sans effet quand aucun coup ne devait le tuer');
   egal(ligne(etatDefenseur(scene(LUSHEN, AMPUTATION_MAGIC, GARO, { pvRestantsPct: 5, passifDesactive: true })), 'data-passif-protection', protectionGaro.skillCom2usId),
     `${protectionGaro.nom} le premier coup qui devait le tuer est annulé verrouillé`, '… verrouillée avec ses passifs');
+  egal(ligne(etatDefenseur(scene(SURTR, SUMMARY_CONVICTION, GARO, { pvRestantsPct: 5 })), 'data-passif-protection', protectionGaro.skillCom2usId),
+    `${protectionGaro.nom} le premier coup qui devait le tuer est annulé ignoré par ce sort`, '… ignorée par un sort qui ignore les effets de survie (Summary Conviction, Surtr)');
 
   const surLaika = scene(LUSHEN, AMPUTATION_MAGIC, LAIKA, {}, 3000);
   ok(surLaika.calcul.pret && resumeDesCoups(surLaika.calcul.affrontement.critique).plafonnes > 0, 'précondition : un coup plafonné sur Laika');
@@ -412,6 +415,26 @@ export function testRenduCalculateurResultat() {
   const theomarsSauf = scene(LUSHEN, FLYING_CARDS, THEOMARS, {}, 100);
   ok(theomarsSauf.calcul.pret && theomarsSauf.calcul.affrontement.critique.verdict === 'survit', 'précondition : Theomars à pleins PV survit à un coup faible');
   ok(!texteVisible(resultatOrdinateur(theomarsSauf)).includes('peut faire survivre'), '… et l’avertissement se tait');
+
+  // Summary Conviction (Surtr) ignore les effets de survie : l'écran dit ce que le sort ignore, et n'avertit plus.
+  const surtrSurGaro = scene(SURTR, SUMMARY_CONVICTION, GARO, { pvRestantsPct: 5 });
+  ok(
+    surtrSurGaro.calcul.pret && surtrSurGaro.calcul.affrontement.critique.verdict === 'tue' && resumeDesCoups(surtrSurGaro.calcul.affrontement.critique).annules === 0,
+    'précondition : Garo à 5 % de PV meurt sous Summary Conviction, sans coup annulé',
+  );
+  const narrowEscape = surGaro.calcul.reductions.protections[0];
+  for (const [format, html] of [['téléphone', resultatTelephone(surtrSurGaro)], ['ordinateur', resultatOrdinateur(surtrSurGaro)]] as const) {
+    ok(
+      texteVisible(html).includes(`Ce sort ignore ce qui fait survivre à un coup mortel : ${narrowEscape.nom} ne l'arrête pas.`),
+      `${format} · Summary Conviction sur Garo : la remarque nomme le passif que le sort ignore`,
+    );
+  }
+  ok(!texteVisible(resultatOrdinateur(surGaro)).includes('ignore ce qui fait survivre'), '… et se tait sous un sort qui ne l’ignore pas (Amputation Magic)');
+  const surtrSurTheomars = texteVisible(resultatOrdinateur(scene(SURTR, SUMMARY_CONVICTION, THEOMARS, { pvRestantsPct: 5 })));
+  ok(
+    surtrSurTheomars.includes(`Ce sort ignore ce qui fait survivre à un coup mortel : ${endurer?.nom} ne l'arrête pas.`) && !surtrSurTheomars.includes('peut faire survivre'),
+    'Summary Conviction sur Theomars : son Endurer est nommé comme ignoré, et l’avertissement « le verdict n’en tient pas compte » ne paraît plus',
+  );
 
   const surCamilla = scene(LUSHEN, FLYING_CARDS, CAMILLA);
   ok(surCamilla.calcul.pret, 'précondition : le calcul sur Camilla est prêt');

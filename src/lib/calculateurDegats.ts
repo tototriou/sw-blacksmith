@@ -209,6 +209,11 @@ export interface CoupDeLAttaquant {
    * ignore.
    */
   ignoreLesReductions?: boolean;
+  /**
+   * Le coup que porte cette compétence « ignore les effets qui résistent à la
+   * mort » (`coupsQuiPassentLaSurvie`) : le coup mortel annulé ne l'arrête pas.
+   */
+  passeLaSurvie?: (skillCom2usId: number | null) => boolean;
 }
 
 /**
@@ -449,6 +454,8 @@ export interface CoupRecu extends PartDuPassif {
   critique: boolean;
   /** La compétence de l'attaquant qui le porte : son sort, ou le passif offensif qui frappe à sa suite. */
   skillCom2usId: number | null;
+  /** Le coup ignore les effets qui résistent à la mort : il n'est pas annulé quand il tue. */
+  passeLaSurvie: boolean;
   /** Le coup a buté sur le plafond par coup du défenseur. */
   plafonne: boolean;
   /** Le coup devait tuer, et le passif du défenseur l'a annulé. */
@@ -481,6 +488,8 @@ export interface Encaissement {
   plafondParCoup: number | null;
   /** Le premier coup qui devait tuer le défenseur est annulé. */
   coupMortelAnnule: boolean;
+  /** Le coup que porte cette compétence ignore les effets de survie : il n'est pas annulé. Absent : aucun. */
+  passeLaSurvie?: (skillCom2usId: number | null) => boolean;
 }
 
 /**
@@ -500,7 +509,10 @@ export interface Encaissement {
  * - **Le bouclier encaisse d'abord** (`issueDuCoup`).
  * - **Le premier coup qui devait tuer est annulé** quand un passif le dit : il
  *   ne retire ni PV ni bouclier, et les coups suivants frappent (Garo seul :
- *   les autres survies à un coup mortel ne sont pas cette mécanique).
+ *   les autres survies à un coup mortel ne sont pas cette mécanique). Un coup
+ *   qui « ignore les effets qui résistent à la mort » (`passeLaSurvie`) n'est
+ *   pas annulé : il tue, et l'annulation reste à prendre (choix par défaut
+ *   accepté par l'utilisateur, 2026-12-27, sans relevé en jeu).
  *
  * Deux choses tiennent au calcul lui-même, pas à une règle donnée :
  *
@@ -536,14 +548,16 @@ export function encaisser(e: Encaissement, facteurVariance = 1): IssueDuSort {
     const porte = degats * (critique ? e.facteurCritique : 1) * facteurVariance;
     const plafonne = e.plafondParCoup !== null && porte > e.plafondParCoup;
     const issue = issueDuCoup(plafonne ? e.plafondParCoup! : porte, pv, bouclier);
-    if (annulation && pv > 0 && issue.tue) {
+    const passeLaSurvie = e.passeLaSurvie?.(skillCom2usId) ?? false;
+    const recu = { ...passif, critique, skillCom2usId, passeLaSurvie, plafonne };
+    if (annulation && pv > 0 && issue.tue && !passeLaSurvie) {
       annulation = false;
-      coups.push({ ...passif, degats: 0, bouclierAbsorbe: 0, pvPerdus: 0, critique, skillCom2usId, plafonne, annule: true });
+      coups.push({ ...recu, degats: 0, bouclierAbsorbe: 0, pvPerdus: 0, annule: true });
       continue;
     }
     bouclier -= issue.bouclierAbsorbe;
     pv = issue.pvRestants;
-    coups.push({ ...passif, degats: issue.degats, bouclierAbsorbe: issue.bouclierAbsorbe, pvPerdus: issue.pvPerdus, critique, skillCom2usId, plafonne, annule: false });
+    coups.push({ ...recu, degats: issue.degats, bouclierAbsorbe: issue.bouclierAbsorbe, pvPerdus: issue.pvPerdus, annule: false });
   }
   const somme = (lire: (coup: CoupRecu) => number) => coups.reduce((s, coup) => s + lire(coup), 0);
   return {
@@ -688,6 +702,7 @@ export function calculerAffrontement(
       facteurCritique: oppose.facteurCritique,
       plafondParCoup: plafondPct === null ? null : (pvMax * plafondPct) / 100,
       coupMortelAnnule: protections.some((p) => p.protection.genre === 'coupMortelAnnule'),
+      passeLaSurvie: coup.passeLaSurvie,
     });
   };
   return {

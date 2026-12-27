@@ -5126,6 +5126,8 @@ export const fr = {
           // Du premier coup au dernier : la réduction change à mesure que les PV baissent.
           compteEntre: (max: string, min: string) => `compte pour ce sort : entre −${min} % et −${max} % selon le coup`,
           sansEffet: 'sans effet sur ce sort',
+          // Le sort ignore ce que fait ce passif (un coup mortel annulé, face à un sort qui ignore la survie).
+          ignore: 'ignoré par ce sort',
           coupe: 'verrouillé',
           horsCalcul: 'non compté',
           hausse: (pct: string) => `compte pour ce sort : +${pct} %`,
@@ -5199,6 +5201,9 @@ export const fr = {
       memesDegats: 'Coup normal et coup critique infligent ici les mêmes dégâts.',
       ficheDefenseurAbsente: "Les compétences du défenseur sont indisponibles : aucun de ses passifs n'est compté.",
       coupMortel: (nom: string) => `${nom} peut faire survivre le défenseur à un coup mortel : le verdict n'en tient pas compte.`,
+      // Le sort, ou un de ses coups, ignore les effets qui résistent à la mort ; `noms` : les passifs du défenseur concernés.
+      survieIgnoree: (noms: string, tousLesCoups: boolean) =>
+        `${tousLesCoups ? 'Ce sort' : 'Un coup de ce sort'} ignore ce qui fait survivre à un coup mortel : ${noms} ne l'arrête pas.`,
       detail: 'Détail du résultat',
       defenseurAuCombat: 'Défenseur au combat',
       bouclierPose: 'Bouclier',

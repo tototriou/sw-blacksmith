@@ -4825,6 +4825,7 @@ export const en: Dictionnaire = {
           compte: (pct: string) => `counts for this skill: −${pct}%`,
           compteEntre: (max: string, min: string) => `counts for this skill: between −${min}% and −${max}% depending on the hit`,
           sansEffet: 'no effect on this skill',
+          ignore: 'ignored by this skill',
           coupe: 'locked',
           horsCalcul: 'not counted',
           hausse: (pct: string) => `counts for this skill: +${pct}%`,
@@ -4892,6 +4893,8 @@ export const en: Dictionnaire = {
       memesDegats: 'Normal and critical hits deal the same damage here.',
       ficheDefenseurAbsente: "The defender's skills are unavailable: none of its passives is counted.",
       coupMortel: (nom: string) => `${nom} can let the defender survive a lethal hit: the verdict does not account for it.`,
+      survieIgnoree: (noms: string, tousLesCoups: boolean) =>
+        `${tousLesCoups ? 'This skill' : 'One hit of this skill'} ignores what lets a monster survive a lethal hit: ${noms} does not stop it.`,
       detail: 'Result detail',
       defenseurAuCombat: 'Defender in combat',
       bouclierPose: 'Shield',

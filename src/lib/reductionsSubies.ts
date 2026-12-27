@@ -597,6 +597,66 @@ export function coupIgnoreLesReductions(detail: DetailMonstre | null, skillCom2u
   return toutes.some((c) => (c.passif || (skillCom2usId !== null && c.com2usId === skillCom2usId)) && ignore(c));
 }
 
+/** Ce qu'une compétence fait passer des effets de survie : son propre coup, ou tous les coups de son porteur à son tour. */
+export type PorteeSurLaSurvie = 'sonCoup' | 'tousLesCoups';
+
+/**
+ * Les compétences dont le texte du jeu dit qu'elles ignorent les effets qui
+ * résistent à la mort (« ignores all effects that resist death », « death
+ * resistance effects »). La donnée ne porte aucun effet pour cela : la table
+ * est relevée dans le texte, par identifiant, sur tout le corpus, compétences
+ * auxiliaires comprises (tests/reductions-subies.test.ts le rebalaye : une
+ * compétence qui le dit sans être ici fait échouer la vérification).
+ *
+ * - `sonCoup` : le coup que porte la compétence. Pour un passif offensif
+ *   (Final Strike), c'est son attaque supplémentaire seule, pas le sort qui
+ *   la déclenche.
+ * - `tousLesCoups` : un passif qui le dit de toute attaque de son porteur à
+ *   son tour (Soul Strike de Yuji Itadori Eau, Soul Attack de Rick Eau).
+ *
+ * ⚠️ Ce que ces coups ignorent ICI est le coup mortel annulé de Garo : choix
+ * par défaut accepté par l'utilisateur (2026-12-27), sans relevé en jeu. Les
+ * autres survies à un coup mortel sont hors du calcul ; l'écran cesse
+ * seulement d'en avertir quand le coup qui tue les ignore.
+ */
+const PASSE_LA_SURVIE_PAR_ID_CONNUS: Record<number, PorteeSurLaSurvie> = {
+  2915: 'sonCoup', // Decimate (Grogen)
+  6254: 'sonCoup', // Grim Scythe (Prom)
+  6269: 'sonCoup', // Grim Scythe (Prom, sa fiche non jouable)
+  9012: 'sonCoup', // Soul Crusher (Raki)
+  9612: 'sonCoup', // Summary Conviction (Surtr)
+  10815: 'sonCoup', // Piercing Dagger (Karl)
+  15514: 'sonCoup', // Final Strike (Benedict, passif : son attaque supplémentaire)
+  18827: 'sonCoup', // Continuous Shot (anges jumeaux, forme archer : une compétence auxiliaire)
+  20111: 'tousLesCoups', // Soul Strike (Yuji Itadori Eau, passif)
+  20711: 'tousLesCoups', // Soul Attack (Rick Eau, passif)
+  // Thunderclap and Flash Godlike Speed (Zenitsu Agatsuma, les cinq éléments).
+  21616: 'sonCoup', 21617: 'sonCoup', 21618: 'sonCoup', 21619: 'sonCoup', 21620: 'sonCoup',
+  // Divine Slash Ultimate (Qilin Slasher, les cinq éléments).
+  22216: 'sonCoup', 22217: 'sonCoup', 22218: 'sonCoup', 22219: 'sonCoup', 22220: 'sonCoup',
+  25814: 'sonCoup', // Cosmic Breath (Luminaris)
+  // Les boss : Ancient Strike des Ancient Guardian, Mimic Jump!, Power of Hell - Obliterate.
+  104001: 'sonCoup', 104101: 'sonCoup', 104201: 'sonCoup', 104301: 'sonCoup', 104401: 'sonCoup',
+  112001: 'sonCoup',
+  170001: 'sonCoup', 170003: 'sonCoup',
+};
+
+/** La table, pour la vérification du corpus (tests/reductions-subies.test.ts). */
+export const PASSE_LA_SURVIE_CLASSES: Readonly<Record<number, PorteeSurLaSurvie>> = PASSE_LA_SURVIE_PAR_ID_CONNUS;
+
+/**
+ * Pour cet attaquant, le test « ce coup passe-t-il les effets de survie à un
+ * coup mortel ? », sur la compétence qui porte le coup (`CoupPorte`) : oui
+ * pour tous ses coups si un de ses passifs le dit de toutes ses attaques,
+ * sinon pour les coups des compétences qui le disent d'elles-mêmes.
+ */
+export function coupsQuiPassentLaSurvie(detail: DetailMonstre | null): (skillCom2usId: number | null) => boolean {
+  const tous = (detail?.competences ?? []).some(
+    (c) => c.passif && c.com2usId !== null && PASSE_LA_SURVIE_PAR_ID_CONNUS[c.com2usId] === 'tousLesCoups'
+  );
+  return (skillCom2usId) => tous || (skillCom2usId !== null && PASSE_LA_SURVIE_PAR_ID_CONNUS[skillCom2usId] === 'sonCoup');
+}
+
 /**
  * Les identifiants classés, pour la vérification du corpus
  * (tests/reductions-subies.test.ts). `lues`, `protections` et `horsCalcul` se

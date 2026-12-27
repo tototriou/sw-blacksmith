@@ -12,6 +12,7 @@
 
 import {
   EFFET_RENVOI,
+  coupsPassantLaSurvie,
   entier,
   etatDeLAllie,
   etatDeLaHausse,
@@ -28,6 +29,7 @@ import {
   pourcent,
   resumeDesCoups,
   survieAuCoupMortel,
+  survieIgnoree,
 } from '../src/lib/calculateurAffichage';
 import type { CoupCalcule, CoupRecu, DefenseOpposee, IssueDuSort } from '../src/lib/calculateurDegats';
 import type { PassifDeProtection, PassifDeReduction, ReductionsDuMonstre } from '../src/lib/reductionsSubies';
@@ -45,7 +47,7 @@ const FIRST_AID: PassifDeProtection = { skillCom2usId: 6011, nom: 'First Aid', p
 
 // Un coup reçu, sans passif ni protection par défaut.
 function coup(extra: Partial<CoupRecu> = {}): CoupRecu {
-  return { passifPct: 0, passif: null, parLAllie: false, degats: 1000, bouclierAbsorbe: 0, pvPerdus: 1000, critique: false, skillCom2usId: null, plafonne: false, annule: false, ...extra };
+  return { passifPct: 0, passif: null, parLAllie: false, degats: 1000, bouclierAbsorbe: 0, pvPerdus: 1000, critique: false, skillCom2usId: null, passeLaSurvie: false, plafonne: false, annule: false, ...extra };
 }
 function sort(coups: CoupRecu[]): IssueDuSort {
   return { coups, degats: 0, bouclierAbsorbe: 0, pvPerdus: 0, pvRestants: 1, tue: false };
@@ -131,6 +133,13 @@ export function testCalculateurAffichageEtats() {
   egal([etatDe(NOBLE_BLOOD, plafonne), etatDe(NOBLE_BLOOD, constant)], ['compte', 'sansEffet'], 'plafond : compte quand un coup y bute, sinon sans effet');
   const annule = [sort([coup({ annule: true, degats: 0, pvPerdus: 0 }), coup()])];
   egal([etatDe(NARROW_ESCAPE, annule), etatDe(NARROW_ESCAPE, constant)], ['compte', 'sansEffet'], 'coup mortel annulé : compte quand un coup l’a été');
+  const ignorant = [sort([coup({ passeLaSurvie: true }), coup({ passeLaSurvie: true })])];
+  egal(
+    [etatDe(NARROW_ESCAPE, ignorant), etatDe(NARROW_ESCAPE, [sort([coup(), coup({ passeLaSurvie: true })])]), etatDe(NOBLE_BLOOD, ignorant)],
+    ['ignore', 'sansEffet', 'sansEffet'],
+    'coup mortel annulé : ignoré quand tous les coups passent les effets de survie ; un plafond ne l’est pas',
+  );
+  egal(phraseDeLEtatDeProtection('ignore', NARROW_ESCAPE, fr), 'ignoré par ce sort', '… et la ligne le dit');
   egal([etatDe(FIRST_AID, constant), etatDe(FIRST_AID, constant, false, false)], ['compte', 'sansEffet'], 'coup critique réduit : compte si le sort peut être critique');
   egal([etatDe(NOBLE_BLOOD, plafonne, true), etatDe(NARROW_ESCAPE, annule, true), etatDe(FIRST_AID, constant, true)], ['coupe', 'coupe', 'coupe'], 'passifs verrouillés : coupées');
   egal(
@@ -207,4 +216,45 @@ export function testCalculateurAffichageCoups() {
   egal(survieAuCoupMortel(reductions, [calcule('survit'), calcule('survit')]), [], 'aucun coup ne tue : rien à signaler');
   egal(survieAuCoupMortel(reductions, [calcule('survit'), calcule('tue')]).map((r) => r.skillCom2usId), [10012], 'un coup tue : la compétence est signalée, elle seule');
   egal(survieAuCoupMortel(reductions, [calcule('incertain')]).length, 1, 'un coup incertain suffit');
+
+  titre('Calculateur · affichage — un coup qui ignore les effets de survie : plus d’avertissement, et l’écran dit ce qu’il ignore');
+  // Trois coups de 1 000 : les deux premiers entament, le dernier tue.
+  const tue = (passent: boolean[], verdict: CoupCalcule['verdict'] = 'tue'): CoupCalcule => ({
+    ...sort(passent.map((passeLaSurvie) => coup({ passeLaSurvie }))), tue: verdict === 'tue', pvRestants: verdict === 'tue' ? 0 : 1, degatsMin: 0, degatsMax: 0, verdict,
+  });
+  egal(survieAuCoupMortel(reductions, [tue([true, true, true])]), [], 'le sort tue et tous ses coups ignorent la survie : rien à signaler');
+  egal(survieAuCoupMortel(reductions, [tue([false, false, true])]), [], 'le coup qui tue l’ignore (Final Strike après le sort) : rien à signaler');
+  egal(survieAuCoupMortel(reductions, [tue([true, true, false])]).length, 1, 'le coup qui tue ne l’ignore pas : la compétence reste signalée');
+  egal(
+    survieAuCoupMortel(reductions, [{ ...tue([false, true, false]), coups: [coup(), coup({ passeLaSurvie: true }), coup({ pvPerdus: 0 })] }]),
+    [],
+    'le coup qui tue est le dernier à retirer des PV, pas le dernier du sort',
+  );
+  egal(survieAuCoupMortel(reductions, [tue([false, false, true], 'incertain')]).length, 1, 'verdict incertain, un coup ne l’ignore pas : signalée');
+  egal(survieAuCoupMortel(reductions, [tue([true, true, true], 'incertain')]), [], 'verdict incertain, tous les coups l’ignorent : rien à signaler');
+  egal(survieAuCoupMortel(reductions, [tue([true]), tue([false])]).length, 1, 'un des deux sorts montrés tue sans l’ignorer : signalée');
+
+  const avecGaro: ReductionsDuMonstre = { ...reductions, protections: [NARROW_ESCAPE, NOBLE_BLOOD] };
+  egal(coupsPassantLaSurvie([sort([coup(), coup()])]), 'aucun', 'aucun coup ne l’ignore');
+  egal(survieIgnoree(avecGaro, [sort([coup(), coup()])]), null, '… rien à dire');
+  egal(
+    survieIgnoree(avecGaro, [sort([coup({ passeLaSurvie: true }), coup({ passeLaSurvie: true })])]),
+    { noms: ['Narrow Escape', 'Elemental King'], tousLesCoups: true },
+    'tous les coups l’ignorent : le coup mortel annulé et la survie hors calcul sont nommés, pas le plafond ni les autres raisons',
+  );
+  egal(
+    survieIgnoree(avecGaro, [sort([coup(), coup({ passeLaSurvie: true })])])?.tousLesCoups,
+    false,
+    'un coup seulement l’ignore : dit tel',
+  );
+  egal(survieIgnoree({ passifs: [], protections: [NOBLE_BLOOD], hausses: [], horsCalcul: [] }, [sort([coup({ passeLaSurvie: true })])]), null, 'un défenseur sans effet de survie : rien à dire');
+  egal(
+    [fr.calculateur.resultat.survieIgnoree('Narrow Escape', true), fr.calculateur.resultat.survieIgnoree('Narrow Escape', false)],
+    [
+      'Ce sort ignore ce qui fait survivre à un coup mortel : Narrow Escape ne l\'arrête pas.',
+      'Un coup de ce sort ignore ce qui fait survivre à un coup mortel : Narrow Escape ne l\'arrête pas.',
+    ],
+    'la remarque, pour le sort entier ou pour un de ses coups',
+  );
+  ok(en.calculateur.resultat.survieIgnoree('Narrow Escape', true).startsWith('This skill ignores'), '… et en anglais');
 }

@@ -96,6 +96,13 @@ const FATE_OF_DESTRUCTION = 7108;
 // Dragon's Might (S1 de Laika) ignore les effets bénéfiques qui réduisent les dégâts reçus.
 const LAIKA = 16612;
 const DRAGONS_MIGHT = 7817;
+// Garo annule le premier coup mortel (Narrow Escape, 4812). Summary Conviction (Surtr) ignore les effets qui
+// résistent à la mort ; le passif Soul Strike de Yuji Itadori Eau le dit de toutes ses attaques.
+const GARO = 13512;
+const SURTR = 18812;
+const SUMMARY_CONVICTION = 9612;
+const YUJI_ITADORI_EAU = 30411;
+const TRIPLE_ASSAULT = 20101;
 
 function espece(com2usId: number): Monster {
   const m = monstersJson().find((x) => x.com2usId === com2usId);
@@ -583,6 +590,31 @@ export function testCalculateurCalculDeLEtat() {
     'RÈGLE DONNÉE PAR L’UTILISATEUR, sans relevé : le set Shield de Xing Zhe est posé mais n’absorbe rien, son passif compte toujours',
   );
   ok(calcul.affrontement.critique.bouclierAbsorbe > 0, '… alors que Flying Cards, lui, entame ce bouclier');
+
+  // Les coups qui ignorent les effets de survie se lisent sur la FICHE de l'attaquant : un sort le dit de lui-même,
+  // ou un passif le dit de toutes les attaques de son porteur.
+  const garo = espece(GARO);
+  const etatGaro = { ...etat, pvRestantsPct: 1, defenseur: avecSaisie(ficheDeLEspece(String(garo.id)), { bonus: { hp: 9000, def: 500 } }) };
+  const surGaro = (com2usId: number, skillCom2usId: number) => {
+    const monstre = espece(com2usId);
+    const lu = calculDeLEtat(
+      { ...etatGaro, attaquant: avecSaisie(ficheDeLEspece(String(monstre.id)), { bonus: { atk: 1700, cd: 120 } }), reglageAttaquant: { ...DEFAULT_DAMAGE_SETUP, skillCom2usId } },
+      { monstre, detail: fiche(com2usId) }, { monstre: garo, detail: fiche(GARO) }, () => null,
+    );
+    const coups = lu.pret ? lu.affrontement.critique.coups : [];
+    return lu.pret && [coups.map((c) => c.annule), coups.every((c) => c.passeLaSurvie), lu.affrontement.critique.verdict];
+  };
+  egal(surGaro(LUSHEN, FLYING_CARDS), [[true], false, 'survit'], 'Flying Cards sur Garo à 1 % de PV : le coup mortel est annulé');
+  egal(
+    surGaro(SURTR, SUMMARY_CONVICTION),
+    [[false], true, 'tue'],
+    'CHOIX PAR DÉFAUT ACCEPTÉ PAR L’UTILISATEUR, sans relevé : Summary Conviction (Surtr), qui ignore les effets résistant à la mort, n’est pas annulé',
+  );
+  egal(
+    surGaro(YUJI_ITADORI_EAU, TRIPLE_ASSAULT),
+    [[false, false, false], true, 'tue'],
+    '… Triple Assault (Yuji Itadori Eau) non plus : son passif Soul Strike, lu sur sa fiche, le dit de toutes ses attaques',
+  );
 
   // PV restants : les PV actuels suivent, le verdict aussi.
   const entame = calculDeLEtat({ ...etat, pvRestantsPct: 1, defenseur: avecSaisie(etat.defenseur, { setsShield: 0 }) }, attaquant, defenseur, () => null);

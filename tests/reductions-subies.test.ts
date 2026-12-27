@@ -44,14 +44,17 @@ import {
 } from '../src/lib/calculateurDegats';
 import {
   CODES_LIGNES_DEFENSIVES,
+  PASSE_LA_SURVIE_CLASSES,
   REDUCTIONS_CLASSEES,
   coupIgnoreLesReductions,
+  coupsQuiPassentLaSurvie,
   lignesDefensives,
   passifDeReductionRetenu,
   reductionDeLaRegle,
   reductionPourSesAllies,
   reductionsDuMonstre,
   regleSuitLesPv,
+  type PorteeSurLaSurvie,
   type ProtectionDuPorteur,
   type RaisonHorsCalcul,
   type RegleDeReduction,
@@ -1049,25 +1052,31 @@ const BENEDICT = 25714;
 const WEAKNESS_SHOT = 15509;
 const FINAL_STRIKE = 15514;
 
-export function testReductionsCoupParCoup() {
-  const etat = (extra: Partial<EtatDuDefenseur> = {}): EtatDuDefenseur => ({ reglage: DEFAULT_DAMAGE_SETUP, pvRestantsPct: 100, ...extra });
-  // Un attaquant qui lance ce sort avec les passifs de son monstre (`sansPassif` : sans eux).
-  const frappeur = (com2usId: number, skillCom2usId: number, bonus: SaisieCombattant['bonus'], sansPassif = false) => {
-    const monstre = modificateursDuMonstre(fiche(com2usId));
-    return {
-      combattant: combattantDeLaSaisie(BASE_LUSHEN, 'wind', { bonus }),
-      contexte: contexteDegatsSansArtefacts(
-        sansPassif ? { ...monstre, passifs: [] } : monstre,
-        sortDe(com2usId, skillCom2usId),
-        { ...DEFAULT_DAMAGE_SETUP, skillCom2usId },
-        'wind',
-      ),
-    };
+// Un duel sur de vraies fiches : l'état du défenseur, un attaquant qui lance ce
+// sort avec les passifs de son monstre (`sansPassif` : sans eux), une cible à
+// ces PV, et le calcul. Le coup dit ce que la fiche de l'attaquant dit de la
+// survie, comme l'écran (`calculDeLEtat`).
+const etat = (extra: Partial<EtatDuDefenseur> = {}): EtatDuDefenseur => ({ reglage: DEFAULT_DAMAGE_SETUP, pvRestantsPct: 100, ...extra });
+const frappeur = (com2usId: number, skillCom2usId: number, bonus: SaisieCombattant['bonus'], sansPassif = false) => {
+  const detail = fiche(com2usId);
+  const monstre = modificateursDuMonstre(detail);
+  return {
+    detail,
+    combattant: combattantDeLaSaisie(BASE_LUSHEN, 'wind', { bonus }),
+    contexte: contexteDegatsSansArtefacts(
+      sansPassif ? { ...monstre, passifs: [] } : monstre,
+      sortDe(com2usId, skillCom2usId),
+      { ...DEFAULT_DAMAGE_SETUP, skillCom2usId },
+      'wind',
+    ),
   };
-  const BONUS = { atk: 1700, hp: 15000, def: 500, spd: 60, cr: 70, cd: 120 };
-  const cible = (pv: number) => combattantDeLaSaisie(BASE_XING_ZHE, 'wind', { bonus: { hp: pv - BASE_XING_ZHE.hp, def: 500 } });
-  const duel = (f: ReturnType<typeof frappeur>, defenseur: Combattant, e: EtatDuDefenseur = etat()) =>
-    calculerAffrontement(f.combattant, f.contexte, defenseur, e);
+};
+const BONUS = { atk: 1700, hp: 15000, def: 500, spd: 60, cr: 70, cd: 120 };
+const cible = (pv: number) => combattantDeLaSaisie(BASE_XING_ZHE, 'wind', { bonus: { hp: pv - BASE_XING_ZHE.hp, def: 500 } });
+const duel = (f: ReturnType<typeof frappeur>, defenseur: Combattant, e: EtatDuDefenseur = etat()) =>
+  calculerAffrontement(f.combattant, f.contexte, defenseur, e, { passeLaSurvie: coupsQuiPassentLaSurvie(f.detail) });
+
+export function testReductionsCoupParCoup() {
   const garo = reductionsDuMonstre(porteurDe(4812).detail).protections;
   const laika = reductionsDuMonstre(porteurDe(7812).detail).protections;
   const camilla = reductionsDuMonstre(porteurDe(6011).detail).protections;
@@ -1169,6 +1178,155 @@ export function testReductionsCoupParCoup() {
   ok(
     proche(entame.coups[4].degats, abrite.coups[4].degats * 1.2),
     'sous un bouclier qui prend tout, la cible reste à 40 % de PV : Final Strike n’a pas ses 20 % de dégâts en plus',
+  );
+}
+
+// Les compétences qui ignorent les effets de survie, écrites ici une seconde fois avec les mots du jeu.
+const TOUR_DE_L_ATTAQUANT = /Ignores all effects that resist death when you attack the enemy on your turn/;
+const AVANTAGE_ET_SURVIE = /an attack that always has an attribute advantage and ignores effects that resist death/;
+const CETTE_ATTAQUE = /This attack ignores all effects that resist death/;
+const SURVIE_IGNOREE_ATTENDUE: { ids: number[]; qui: string; texte: RegExp; portee: PorteeSurLaSurvie }[] = [
+  { ids: [2915], qui: 'Decimate (Grogen)', texte: /inflict damage which ignores all effects that resist death/, portee: 'sonCoup' },
+  { ids: [6254, 6269], qui: 'Grim Scythe (Prom, sa fiche jouable et l’autre)', texte: /inflicting damage which ignores all effects that resist death/, portee: 'sonCoup' },
+  { ids: [9012], qui: 'Soul Crusher (Raki)', texte: /Attacks the enemy 4 times .* to inflict damage that ignores all effects that resist death/, portee: 'sonCoup' },
+  { ids: [9612], qui: 'Summary Conviction (Surtr)', texte: /This attack will ignore all effects that resist death/, portee: 'sonCoup' },
+  { ids: [10815], qui: 'Piercing Dagger (Karl)', texte: CETTE_ATTAQUE, portee: 'sonCoup' },
+  {
+    ids: [15514], qui: 'Final Strike (Benedict, passif : son attaque supplémentaire seule)',
+    texte: /Attacks additionally to deal damage that ignores the enemy's Defense and death resistance effects/, portee: 'sonCoup',
+  },
+  {
+    ids: [18827], qui: 'Continuous Shot (anges jumeaux, forme archer)',
+    texte: /ignores all beneficial effects that reduce damage taken and effects that resist death/, portee: 'sonCoup',
+  },
+  { ids: [20111], qui: 'Soul Strike (Yuji Itadori Eau, passif : toutes ses attaques à son tour)', texte: TOUR_DE_L_ATTAQUANT, portee: 'tousLesCoups' },
+  { ids: [20711], qui: 'Soul Attack (Rick Eau, passif : toutes ses attaques à son tour)', texte: TOUR_DE_L_ATTAQUANT, portee: 'tousLesCoups' },
+  { ids: [21616, 21617, 21618, 21619, 21620], qui: 'Thunderclap and Flash Godlike Speed (Zenitsu Agatsuma)', texte: AVANTAGE_ET_SURVIE, portee: 'sonCoup' },
+  { ids: [22216, 22217, 22218, 22219, 22220], qui: 'Divine Slash Ultimate (Qilin Slasher)', texte: AVANTAGE_ET_SURVIE, portee: 'sonCoup' },
+  { ids: [25814], qui: 'Cosmic Breath (Luminaris)', texte: /deal damage that ignores all effects that resist death/, portee: 'sonCoup' },
+  { ids: [104001, 104101, 104201, 104301, 112001, 170001, 170003], qui: 'un sort de boss (Ancient Strike, Mimic Jump!, Power of Hell - Obliterate)', texte: CETTE_ATTAQUE, portee: 'sonCoup' },
+  {
+    ids: [104401], qui: 'Ancient Strike (Ancient Guardian Lumière)',
+    texte: /ignores all beneficial effects that reduce damage taken and resist death/, portee: 'sonCoup',
+  },
+];
+const SURTR = 18812;
+const PENALTY = 9602;
+const SUMMARY_CONVICTION = 9612;
+const RAKI = 17912;
+const SOUL_CRUSHER = 9012;
+const YUJI_ITADORI_EAU = 30411;
+const TRIPLE_ASSAULT = 20101;
+const RICK_EAU = 31011;
+const THREEFOLD_ATTACK = 20701;
+
+export function testReductionsSurvieIgnoree() {
+  titre('Réductions subies · survie ignorée — chaque compétence qui ignore les effets résistant à la mort, avec les mots du jeu');
+  // Toutes les compétences du corpus, auxiliaires comprises, par identifiant.
+  const parId = new Map<number, Competence>();
+  for (const { detail } of fiches()) {
+    for (const c of detail.competences.flatMap((p) => [p, ...(p.auxiliaires ?? []).map((a) => a.competence)])) {
+      if (c.com2usId !== null) parId.set(c.com2usId, c);
+    }
+  }
+  for (const a of SURVIE_IGNOREE_ATTENDUE) {
+    for (const id of a.ids) {
+      ok(a.texte.test(parId.get(id)?.description ?? ''), `${a.qui}, ${id} : le texte du jeu dit toujours « ${a.texte.source.replace(/\\/g, '')} »`);
+      egal(PASSE_LA_SURVIE_CLASSES[id], a.portee, `${a.qui}, ${id} : ${a.portee === 'sonCoup' ? 'le coup de cette compétence' : 'tous les coups de son porteur'}`);
+    }
+  }
+  egal(
+    Object.keys(PASSE_LA_SURVIE_CLASSES).map(Number).sort((x, y) => x - y),
+    SURVIE_IGNOREE_ATTENDUE.flatMap((a) => a.ids).sort((x, y) => x - y),
+    'la table ne porte aucune compétence sans son test, et inversement',
+  );
+
+  titre('Réductions subies · survie ignorée — la table suit le texte du jeu, sur tout le corpus, compétences auxiliaires comprises');
+  const leDit = (c: Competence) => /resist death|death resistance/i.test(c.description ?? '');
+  const quiLeDisent = [...parId].filter(([, c]) => leDit(c)).map(([id]) => id).sort((x, y) => x - y);
+  ok(parId.size > 3000 && quiLeDisent.length > 25,`${parId.size} compétences relues, dont ${quiLeDisent.length} qui parlent de résister à la mort`);
+  egal(
+    quiLeDisent.filter((id) => PASSE_LA_SURVIE_CLASSES[id] === undefined).map((id) => `${id} ${parId.get(id)?.nom}`),
+    [],
+    'aucune compétence dont le texte le dit ne manque à la table',
+  );
+
+  titre('Réductions subies · survie ignorée — sur quels coups d’un attaquant');
+  const passe = (com2usId: number) => coupsQuiPassentLaSurvie(fiche(com2usId));
+  egal(
+    [passe(SURTR)(SUMMARY_CONVICTION), passe(SURTR)(PENALTY), passe(SURTR)(null)],
+    [true, false, false],
+    'Surtr : Summary Conviction seul, pas Penalty ni un coup sans compétence',
+  );
+  egal(
+    [passe(BENEDICT)(FINAL_STRIKE), passe(BENEDICT)(WEAKNESS_SHOT)],
+    [true, false],
+    'Benedict : le coup de Final Strike, pas ceux de Weakness Shot qui le déclenche',
+  );
+  egal(
+    [passe(YUJI_ITADORI_EAU)(TRIPLE_ASSAULT), passe(YUJI_ITADORI_EAU)(20106), passe(YUJI_ITADORI_EAU)(null)],
+    [true, true, true],
+    'Yuji Itadori Eau : tous ses coups, par son passif Soul Strike',
+  );
+  egal(passe(RICK_EAU)(THREEFOLD_ATTACK), true, 'Rick Eau, le même monstre dans l’autre version : de même, par Soul Attack');
+  egal([passe(LUSHEN)(AMPUTATION_MAGIC), coupsQuiPassentLaSurvie(null)(AMPUTATION_MAGIC)], [false, false], 'Lushen, ou aucune fiche : non');
+
+  titre('Réductions subies · survie ignorée — CHOIX PAR DÉFAUT ACCEPTÉ PAR L’UTILISATEUR, sans relevé : un coup qui ignore les effets de survie tue Garo, son coup mortel n’est pas annulé');
+  const garo = reductionsDuMonstre(porteurDe(4812).detail).protections;
+  const mourant = etat({ protections: garo, pvRestantsPct: 1 });
+  const penalty = duel(frappeur(SURTR, PENALTY, BONUS), cible(30000), mourant).critique;
+  egal(
+    [penalty.coups.map((c) => [c.annule, c.passeLaSurvie]), penalty.verdict],
+    [[[true, false]], 'survit'],
+    'Penalty (Surtr) sur Garo à 1 % de PV : le coup devait tuer, il est annulé',
+  );
+  const conviction = duel(frappeur(SURTR, SUMMARY_CONVICTION, BONUS), cible(30000), mourant).critique;
+  egal(
+    [conviction.coups.map((c) => [c.annule, c.passeLaSurvie]), conviction.verdict, conviction.pvRestants],
+    [[[false, true]], 'tue', 0],
+    'Summary Conviction (Surtr), même Garo : le coup n’est pas annulé, Garo meurt',
+  );
+  const crusher = duel(frappeur(RAKI, SOUL_CRUSHER, BONUS), cible(30000), mourant).critique;
+  egal(
+    [crusher.coups.length, crusher.coups.some((c) => c.annule), crusher.coups.every((c) => c.passeLaSurvie), crusher.verdict],
+    [4, false, true, 'tue'],
+    'Soul Crusher (Raki) : quatre coups, aucun annulé',
+  );
+  for (const [qui, f] of [
+    ['Triple Assault (Yuji Itadori Eau)', frappeur(YUJI_ITADORI_EAU, TRIPLE_ASSAULT, BONUS)],
+    ['Threefold Attack (Rick Eau)', frappeur(RICK_EAU, THREEFOLD_ATTACK, BONUS)],
+  ] as const) {
+    const recu = duel(f, cible(30000), mourant).critique;
+    egal(
+      [recu.coups.length, recu.coups.some((c) => c.annule), recu.coups.every((c) => c.passeLaSurvie), recu.verdict],
+      [3, false, true, 'tue'],
+      `${qui} : un sort qui ne le dit pas lui-même, sous le passif qui le dit de toutes les attaques : aucun coup annulé`,
+    );
+  }
+
+  titre('Réductions subies · survie ignorée — Final Strike (Benedict) passe, les coups de Weakness Shot non');
+  const benedict = frappeur(BENEDICT, WEAKNESS_SHOT, BONUS);
+  const premierAnnule = duel(benedict, cible(60000), mourant).critique;
+  egal(
+    premierAnnule.coups.slice(0, 2).map((c) => [c.skillCom2usId, c.passeLaSurvie, c.annule]),
+    [[WEAKNESS_SHOT, false, true], [WEAKNESS_SHOT, false, false]],
+    'Garo à 1 % de PV : le premier coup de Weakness Shot est annulé, le second le tue',
+  );
+  // Garo à des PV que les quatre coups de Weakness Shot n'épuisent pas et que Final Strike prend.
+  const libre = duel(benedict, cible(60000), etat({ pvRestantsPct: 40 })).critique;
+  const avantFinalStrike = libre.coups.slice(0, 4).reduce((s, c) => s + c.pvPerdus, 0);
+  const pvDeGaro = ((avantFinalStrike + libre.coups[4].degats / 2) / duel(benedict, cible(60000)).pvMax) * 100;
+  const acheve = duel(benedict, cible(60000), etat({ protections: garo, pvRestantsPct: pvDeGaro })).critique;
+  egal(
+    [acheve.coups.map((c) => c.annule), acheve.coups[4].skillCom2usId, acheve.coups[4].passeLaSurvie, acheve.verdict],
+    [[false, false, false, false, false], FINAL_STRIKE, true, 'tue'],
+    'Garo que seul Final Strike peut tuer : son coup n’est pas annulé, Garo meurt',
+  );
+  const sansLaRegle = calculerAffrontement(benedict.combattant, benedict.contexte, cible(60000), etat({ protections: garo, pvRestantsPct: pvDeGaro })).critique;
+  egal(
+    [sansLaRegle.coups.map((c) => c.annule), sansLaRegle.verdict],
+    [[false, false, false, false, true], 'survit'],
+    'ce que l’autre hypothèse donnerait (Final Strike arrêté comme un autre coup) : annulé, Garo survit',
   );
 }
 

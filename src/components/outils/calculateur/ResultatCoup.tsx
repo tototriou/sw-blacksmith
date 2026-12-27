@@ -12,6 +12,7 @@ import {
   pourcent,
   resumeDesCoups,
   survieAuCoupMortel,
+  survieIgnoree,
 } from '../../../lib/calculateurAffichage';
 import { useTraduction } from '../../../hooks/useLangue';
 import { nomEffet } from '../../../i18n/jeu';
@@ -209,7 +210,9 @@ function OpposeEtRemarques({ calcul, allie }: Pick<Props, 'calcul' | 'allie'>) {
   if (!calcul.pret) return <div className="min-h-12" data-remarques />;
   const a = calcul.affrontement;
   const parts = partsOpposees(a.oppose, textes, allie?.name ?? null);
-  const survie = survieAuCoupMortel(calcul.reductions, [a.normal, ...(calcul.critPossible ? [a.critique] : [])]);
+  const sorts = [a.normal, ...(calcul.critPossible ? [a.critique] : [])];
+  const survie = survieAuCoupMortel(calcul.reductions, sorts);
+  const ignoree = survieIgnoree(calcul.reductions, sorts);
   const memesDegats = calcul.critPossible && Math.round(a.normal.degats) === Math.round(a.critique.degats);
   return (
     <div className="flex min-h-12 flex-col text-xs leading-4 text-ink-dim" data-remarques>
@@ -219,6 +222,7 @@ function OpposeEtRemarques({ calcul, allie }: Pick<Props, 'calcul' | 'allie'>) {
       {calcul.ficheDefenseurAbsente && <p className="text-warn" data-fiche-absente>{r.ficheDefenseurAbsente}</p>}
       {memesDegats && <p>{r.memesDegats}</p>}
       {calcul.ignoreLesReductions && <p>{r.ignore(nomEffet(textes.jeu, EFFET_RENVOI))}</p>}
+      {ignoree && <p data-survie-ignoree>{r.survieIgnoree(ignoree.noms.join(', '), ignoree.tousLesCoups)}</p>}
       {survie.map((s) => (
         <p key={s.skillCom2usId} className="text-warn">{r.coupMortel(s.nom)}</p>
       ))}

@@ -70,9 +70,10 @@ export function phraseDeLaProtection(protection: ProtectionDuPorteur, t: Diction
  * Ce que devient, sur ce sort, un passif du défenseur ou la réduction de son
  * allié : `coupe`, l'écran a verrouillé ses passifs ; `compte`, au moins un
  * coup l'a reçu ; `sansEffet`, sa condition n'est remplie pour aucun coup, ou
- * une réduction plus forte passe devant lui.
+ * une réduction plus forte passe devant lui ; `ignore`, le sort passe ce qu'il
+ * fait (un coup mortel annulé, face à un sort qui ignore les effets de survie).
  */
-export type EtatSurLeSort = 'compte' | 'sansEffet' | 'coupe';
+export type EtatSurLeSort = 'compte' | 'sansEffet' | 'ignore' | 'coupe';
 
 export interface EtatDUneReduction {
   etat: EtatSurLeSort;
@@ -103,8 +104,9 @@ export function etatDeLAllie(sorts: readonly IssueDuSort[]): EtatDUneReduction {
 
 /**
  * Ce que devient un passif de protection sur ces sorts : un plafond compte
- * quand un coup y a buté, une annulation quand un coup a été annulé, un
- * critique réduit quand le sort peut être critique.
+ * quand un coup y a buté, une annulation quand un coup a été annulé (elle est
+ * ignorée quand tous les coups passent les effets de survie), un critique
+ * réduit quand le sort peut être critique.
  */
 export function etatDeLaProtection(
   passif: PassifDeProtection,
@@ -117,7 +119,7 @@ export function etatDeLaProtection(
     case 'plafondParCoup':
       return unCoup((c) => c.plafonne) ? 'compte' : 'sansEffet';
     case 'coupMortelAnnule':
-      return unCoup((c) => c.annule) ? 'compte' : 'sansEffet';
+      return unCoup((c) => c.annule) ? 'compte' : coupsPassantLaSurvie(sorts) === 'tous' ? 'ignore' : 'sansEffet';
     case 'critiqueReduit':
       return coup.critPossible ? 'compte' : 'sansEffet';
   }
@@ -211,9 +213,53 @@ export function phraseDuPassifDuSort(resume: ResumeDesCoups, t: Dictionnaire): s
  * Les compétences du défenseur qui peuvent le faire survivre à un coup mortel
  * et que le calcul ne lit pas, quand un des deux coups peut le tuer : le
  * verdict n'en tient pas compte, et l'écran le dit. Vide quand aucun coup ne
- * tue.
+ * tue, ou que le coup qui tue ignore les effets de survie : il n'y a alors
+ * rien dont le verdict ne tienne pas compte.
  */
 export function survieAuCoupMortel(reductions: ReductionsDuMonstre, coups: readonly CoupCalcule[]): ReductionHorsCalcul[] {
-  if (coups.every((c) => c.verdict === 'survit')) return [];
+  if (coups.every((c) => c.verdict === 'survit' || tueEnPassantLaSurvie(c))) return [];
   return reductions.horsCalcul.filter((r) => r.raison === 'coupMortel');
+}
+
+// Le sort tue-t-il par un coup qui ignore les effets de survie ? Au tirage
+// central, le coup qui tue est le dernier à retirer des PV ; quand seule la
+// variance tue (verdict incertain), il faut que tous les coups les ignorent.
+function tueEnPassantLaSurvie(sort: CoupCalcule): boolean {
+  if (!sort.tue) return sort.coups.length > 0 && sort.coups.every((c) => c.passeLaSurvie);
+  for (let i = sort.coups.length - 1; i >= 0; i--) {
+    if (sort.coups[i]!.pvPerdus > 0) return sort.coups[i]!.passeLaSurvie;
+  }
+  return false;
+}
+
+/**
+ * Ce que disent de la survie les coups des sorts montrés : `tous` ignorent
+ * les effets qui résistent à la mort, `certains` seulement, ou `aucun`.
+ */
+export function coupsPassantLaSurvie(sorts: readonly IssueDuSort[]): 'tous' | 'certains' | 'aucun' {
+  const coups = sorts.flatMap((s) => s.coups);
+  const passent = coups.filter((c) => c.passeLaSurvie).length;
+  return passent === 0 ? 'aucun' : passent === coups.length ? 'tous' : 'certains';
+}
+
+/** Les passifs de survie du défenseur qu'un coup au moins de ces sorts ignore, et si tous les coups les ignorent. */
+export interface SurvieIgnoree {
+  noms: string[];
+  tousLesCoups: boolean;
+}
+
+/**
+ * Ce que le sort ignore de la survie du défenseur, pour le dire : le passif
+ * qui annule un coup mortel (Garo) et ceux, hors du calcul, qui font survivre
+ * à un coup mortel. `null` quand aucun coup ne les ignore, ou que le défenseur
+ * n'en porte pas.
+ */
+export function survieIgnoree(reductions: ReductionsDuMonstre, sorts: readonly IssueDuSort[]): SurvieIgnoree | null {
+  const portee = coupsPassantLaSurvie(sorts);
+  if (portee === 'aucun') return null;
+  const noms = [
+    ...reductions.protections.filter((p) => p.protection.genre === 'coupMortelAnnule').map((p) => p.nom),
+    ...reductions.horsCalcul.filter((r) => r.raison === 'coupMortel').map((r) => r.nom),
+  ];
+  return noms.length === 0 ? null : { noms, tousLesCoups: portee === 'tous' };
 }

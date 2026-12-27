@@ -37,6 +37,7 @@ import { damageSetupLu } from './optimizerRecipe';
 import {
   CODES_LIGNES_DEFENSIVES,
   coupIgnoreLesReductions,
+  coupsQuiPassentLaSurvie,
   reductionPourSesAllies,
   reductionsDuMonstre,
   type ReductionPourAllies,
@@ -500,7 +501,7 @@ export function calculDeLEtat(
       reductionDeLAllie: reductionDeLAllie?.regle,
       renvoiDeDegats: etat.renvoiDeDegats,
     },
-    { ignoreLesReductions }
+    { ignoreLesReductions, passeLaSurvie: coupsQuiPassentLaSurvie(attaquant.detail) }
   );
   return {
     pret: true,

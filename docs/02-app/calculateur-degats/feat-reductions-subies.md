@@ -138,7 +138,7 @@ Un passif de protection agit sur un coup sans être un pourcentage des dégâts.
 | Genre | Passifs | Effet |
 | --- | --- | --- |
 | `plafondParCoup` | Groggo (20 %), Laika (24 %) | un coup ne retire pas plus que cette part des PV max du porteur |
-| `coupMortelAnnule` | Garo | le premier coup qui devait tuer le porteur est annulé, les suivants frappent |
+| `coupMortelAnnule` | Garo | le premier coup qui devait tuer le porteur est annulé, les suivants frappent ; un coup qui [ignore les effets de survie](#le-coup-qui-ignore-les-effets-de-survie) n'est pas annulé |
 | `critiqueReduit` | Camilla (× 0,5) | un coup critique reçu est multiplié par ce facteur |
 
 Le plafond et l'annulation se jouent coup par coup :
@@ -215,6 +215,34 @@ comptent toujours. `calculerAffrontement` l'applique : le sort passe les
 boucliers, lit la DEF du défenseur sans son buff, et `defenseOpposee` lui rend
 un facteur de Renvoi de dégâts de 1. Sous ce buff, un tel sort porte donc
 1 / 0,7 fois plus qu'un sort ordinaire.
+
+## Le coup qui ignore les effets de survie
+
+Le texte de certaines compétences dit que leur attaque « ignore tous les
+effets qui résistent à la mort ». La donnée ne porte aucun effet pour cela :
+`PASSE_LA_SURVIE_PAR_ID_CONNUS` les relève **dans le texte, par identifiant**,
+sur tout le corpus, compétences auxiliaires comprises.
+
+| Portée | Ce que la compétence fait passer | Compétences |
+| --- | --- | --- |
+| `sonCoup` | le coup qu'elle porte | Decimate (Grogen), Grim Scythe (Prom), Soul Crusher (Raki), Summary Conviction (Surtr), Piercing Dagger (Karl), Continuous Shot (les anges jumeaux en archer), Thunderclap and Flash Godlike Speed (Zenitsu Agatsuma), Divine Slash Ultimate (Qilin Slasher), Cosmic Breath (Luminaris), des sorts de boss ; le passif Final Strike (Benedict), pour **son attaque supplémentaire seule**, pas pour le sort qui la déclenche |
+| `tousLesCoups` | toutes les attaques de son porteur à son tour | les passifs Soul Strike (Yuji Itadori Eau) et Soul Attack (Rick Eau) |
+
+`coupsQuiPassentLaSurvie` rend, pour la fiche de l'attaquant, le test à poser
+sur chaque coup : la compétence qui le porte (`CoupPorte.skillCom2usId`) dit
+si lui passe. Un sort à plusieurs compétences se juge donc coup par coup :
+sous Weakness Shot de Benedict, les quatre coups du sort peuvent être annulés,
+celui de Final Strike non.
+
+⚠️ **Choix par défaut accepté par l'utilisateur le 2026-12-27, sans relevé en
+jeu** : ce qu'un tel coup ignore, dans ce calcul, est le coup mortel annulé de
+Garo (`encaisser`). Les autres survies à un coup mortel restent hors du
+calcul ; l'écran cesse seulement d'en avertir quand le coup qui tue les
+ignore (`survieAuCoupMortel`).
+
+La table se garde par un balayage : toute compétence dont le texte parle de
+« resist death » ou de « death resistance » doit y être, sinon la
+vérification échoue (`testReductionsSurvieIgnoree`).
 
 ## Ce qui reste hors du calcul
 
