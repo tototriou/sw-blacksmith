@@ -77,6 +77,11 @@ jobs:
       - name: Relier les monstres de collaboration
         run: node scripts/link-collabs.mjs
 
+      # Les vagues de l'Optimizer de donjon. Sans date dans le fichier : relancé
+      # sans changement de SWARFARM, il reste identique et n'ouvre pas de PR.
+      - name: Récupérer les vagues des donjons
+        run: node scripts/fetch-donjons.mjs
+
       # ⚠️ **Une seule branche, réutilisée** (`chore/donnees-swarfarm`, la
       # convention du dépôt : `<type>/<sujet>`, jamais un numéro ni une date). Une
       # branche neuve par exécution accumulerait des PR quasi identiques que
@@ -108,7 +113,7 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git switch -c "$BRANCHE"
           git add public/data/
-          git commit -m "chore(donnees): actualisation SWARFARM (monstres et compétences)"
+          git commit -m "chore(donnees): actualisation SWARFARM (monstres, compétences et donjons)"
           # `--force` : la branche est repartie de `main` à chaque exécution, son
           # historique précédent n'a plus de sens.
           git push --force -u origin "$BRANCHE"

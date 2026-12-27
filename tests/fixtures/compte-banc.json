@@ -1,5 +1,5 @@
 {
-  "_lisezmoi": "Export SWEX du BANC D'AFFICHAGE (tests/banc/), écrit à la main : la miniature (compte-miniature.json, dont il reprend tout), plus les cas d'affichage que la miniature ne produit pas, relevés sur un export réel. Aucune donnée réelle. Unité 104 (Vanessa, lead de vitesse Arena) : favorite RTA, donc catégorie « Lead SPD » et son anneau sur la carte, avec trois sets de deux pièces (Lame, Concentration, Énergie) et une vitesse à trois chiffres dans l'ordre des tours. Unité 105 (White Tiger Blade Master, jumeau collab) : un nom de plus de deux lignes dans la box. Rune 9003 en inventaire : PV +2448, innée Précision, efficience au-delà de 100 % — en tête de la liste des runes.",
+  "_lisezmoi": "Export SWEX du BANC D'AFFICHAGE (tests/banc/), écrit à la main : la miniature (compte-miniature.json, dont il reprend tout), plus les cas d'affichage que la miniature ne produit pas, relevés sur un export réel. Aucune donnée réelle. Unité 104 (Vanessa, lead de vitesse Arena) : favorite RTA, donc catégorie « Lead SPD » et son anneau sur la carte, avec trois sets de deux pièces (Lame, Concentration, Énergie) et une vitesse à trois chiffres dans l'ordre des tours. Unité 105 (White Tiger Blade Master, jumeau collab) : un nom de plus de deux lignes dans la box. Rune 9003 en inventaire : PV +2448, innée Précision, efficience au-delà de 100 % — en tête de la liste des runes. Unités 106 à 110 (Frodo, Julie, Prilea, Luna, Deborah) : une équipe de donjon runée, deux artéfacts chacune, pour l'Optimizer de donjon (simulation et recherche sur de vraies fiches de sorts).",
   "tvalue": 1786261890,
   "tvaluelocal": 1786236690,
   "wizard_info": {
@@ -247,6 +247,511 @@
       "accuracy": 0,
       "runes": [],
       "artifacts": [],
+      "relics": []
+    },
+    {
+      "unit_id": 106,
+      "unit_master_id": 34311,
+      "class": 6,
+      "unit_level": 40,
+      "con": 758,
+      "atk": 637,
+      "def": 747,
+      "spd": 105,
+      "critical_rate": 15,
+      "critical_damage": 50,
+      "resist": 15,
+      "accuracy": 25,
+      "runes": [
+        {
+          "rune_id": 10601,
+          "slot_no": 1,
+          "set_id": 3,
+          "class": 6,
+          "extra": 5,
+          "upgrade_curr": 15,
+          "pri_eff": [3, 160],
+          "sec_eff": [[8, 18, 0, 0], [9, 6, 0, 0], [2, 7, 0, 0], [12, 6, 0, 0]]
+        },
+        {
+          "rune_id": 10602,
+          "slot_no": 2,
+          "set_id": 3,
+          "class": 6,
+          "extra": 5,
+          "upgrade_curr": 15,
+          "pri_eff": [8, 42],
+          "sec_eff": [[4, 12, 0, 0], [9, 5, 0, 0], [10, 7, 0, 0], [2, 6, 0, 0]]
+        },
+        {
+          "rune_id": 10603,
+          "slot_no": 3,
+          "set_id": 3,
+          "class": 6,
+          "extra": 5,
+          "upgrade_curr": 15,
+          "pri_eff": [5, 160],
+          "sec_eff": [[8, 20, 0, 0], [4, 8, 0, 0], [10, 5, 0, 0], [11, 6, 0, 0]]
+        },
+        {
+          "rune_id": 10604,
+          "slot_no": 4,
+          "set_id": 3,
+          "class": 6,
+          "extra": 5,
+          "upgrade_curr": 15,
+          "pri_eff": [10, 80],
+          "sec_eff": [[8, 12, 0, 0], [4, 14, 0, 0], [9, 6, 0, 0], [2, 5, 0, 0]]
+        },
+        {
+          "rune_id": 10605,
+          "slot_no": 5,
+          "set_id": 4,
+          "class": 6,
+          "extra": 5,
+          "upgrade_curr": 15,
+          "pri_eff": [1, 2448],
+          "sec_eff": [[8, 10, 0, 0], [9, 11, 0, 0], [4, 7, 0, 0], [10, 6, 0, 0]]
+        },
+        {
+          "rune_id": 10606,
+          "slot_no": 6,
+          "set_id": 4,
+          "class": 6,
+          "extra": 5,
+          "upgrade_curr": 15,
+          "pri_eff": [4, 63],
+          "sec_eff": [[8, 15, 0, 0], [9, 6, 0, 0], [10, 12, 0, 0], [6, 5, 0, 0]]
+        }
+      ],
+      "artifacts": [
+        {
+          "rid": 10651,
+          "type": 1,
+          "attribute": 1,
+          "unit_style": 0,
+          "natural_rank": 5,
+          "rank": 5,
+          "level": 15,
+          "pri_effect": [101, 100],
+          "sec_effects": [[222, 6, 0, 0, 0], [301, 5, 0, 0, 0], [402, 6, 0, 0, 0]]
+        },
+        {
+          "rid": 10652,
+          "type": 2,
+          "attribute": 0,
+          "unit_style": 4,
+          "natural_rank": 5,
+          "rank": 5,
+          "level": 15,
+          "pri_effect": [101, 100],
+          "sec_effects": [[223, 10, 0, 0, 0], [224, 4, 0, 0, 0], [401, 5, 0, 0, 0]]
+        }
+      ],
+      "relics": []
+    },
+    {
+      "unit_id": 107,
+      "unit_master_id": 13911,
+      "class": 6,
+      "unit_level": 40,
+      "con": 703,
+      "atk": 834,
+      "def": 439,
+      "spd": 103,
+      "critical_rate": 15,
+      "critical_damage": 50,
+      "resist": 15,
+      "accuracy": 0,
+      "runes": [
+        {
+          "rune_id": 10701,
+          "slot_no": 1,
+          "set_id": 8,
+          "class": 6,
+          "extra": 5,
+          "upgrade_curr": 15,
+          "pri_eff": [3, 160],
+          "sec_eff": [[9, 12, 0, 0], [10, 14, 0, 0], [4, 13, 0, 0], [8, 6, 0, 0]]
+        },
+        {
+          "rune_id": 10702,
+          "slot_no": 2,
+          "set_id": 8,
+          "class": 6,
+          "extra": 5,
+          "upgrade_curr": 15,
+          "pri_eff": [4, 63],
+          "sec_eff": [[9, 11, 0, 0], [10, 13, 0, 0], [8, 12, 0, 0], [2, 6, 0, 0]]
+        },
+        {
+          "rune_id": 10703,
+          "slot_no": 3,
+          "set_id": 8,
+          "class": 6,
+          "extra": 5,
+          "upgrade_curr": 15,
+          "pri_eff": [5, 160],
+          "sec_eff": [[4, 16, 0, 0], [9, 10, 0, 0], [10, 11, 0, 0], [8, 5, 0, 0]]
+        },
+        {
+          "rune_id": 10704,
+          "slot_no": 4,
+          "set_id": 8,
+          "class": 6,
+          "extra": 5,
+          "upgrade_curr": 15,
+          "pri_eff": [10, 80],
+          "sec_eff": [[4, 21, 0, 0], [9, 6, 0, 0], [8, 10, 0, 0], [2, 7, 0, 0]]
+        },
+        {
+          "rune_id": 10705,
+          "slot_no": 5,
+          "set_id": 4,
+          "class": 6,
+          "extra": 5,
+          "upgrade_curr": 15,
+          "pri_eff": [1, 2448],
+          "sec_eff": [[4, 15, 0, 0], [9, 12, 0, 0], [10, 7, 0, 0], [8, 6, 0, 0]]
+        },
+        {
+          "rune_id": 10706,
+          "slot_no": 6,
+          "set_id": 4,
+          "class": 6,
+          "extra": 5,
+          "upgrade_curr": 15,
+          "pri_eff": [4, 63],
+          "sec_eff": [[9, 11, 0, 0], [10, 19, 0, 0], [8, 5, 0, 0], [6, 6, 0, 0]]
+        }
+      ],
+      "artifacts": [
+        {
+          "rid": 10751,
+          "type": 1,
+          "attribute": 1,
+          "unit_style": 0,
+          "natural_rank": 5,
+          "rank": 5,
+          "level": 15,
+          "pri_effect": [101, 100],
+          "sec_effects": [[222, 6, 0, 0, 0], [301, 5, 0, 0, 0], [402, 6, 0, 0, 0]]
+        },
+        {
+          "rid": 10752,
+          "type": 2,
+          "attribute": 0,
+          "unit_style": 1,
+          "natural_rank": 5,
+          "rank": 5,
+          "level": 15,
+          "pri_effect": [101, 100],
+          "sec_effects": [[223, 10, 0, 0, 0], [224, 4, 0, 0, 0], [401, 5, 0, 0, 0]]
+        }
+      ],
+      "relics": []
+    },
+    {
+      "unit_id": 108,
+      "unit_master_id": 10513,
+      "class": 6,
+      "unit_level": 40,
+      "con": 549,
+      "atk": 736,
+      "def": 527,
+      "spd": 105,
+      "critical_rate": 15,
+      "critical_damage": 50,
+      "resist": 15,
+      "accuracy": 0,
+      "runes": [
+        {
+          "rune_id": 10801,
+          "slot_no": 1,
+          "set_id": 3,
+          "class": 6,
+          "extra": 5,
+          "upgrade_curr": 15,
+          "pri_eff": [3, 160],
+          "sec_eff": [[8, 16, 0, 0], [12, 12, 0, 0], [9, 6, 0, 0], [4, 7, 0, 0]]
+        },
+        {
+          "rune_id": 10802,
+          "slot_no": 2,
+          "set_id": 3,
+          "class": 6,
+          "extra": 5,
+          "upgrade_curr": 15,
+          "pri_eff": [8, 42],
+          "sec_eff": [[12, 14, 0, 0], [4, 10, 0, 0], [9, 5, 0, 0], [2, 6, 0, 0]]
+        },
+        {
+          "rune_id": 10803,
+          "slot_no": 3,
+          "set_id": 3,
+          "class": 6,
+          "extra": 5,
+          "upgrade_curr": 15,
+          "pri_eff": [5, 160],
+          "sec_eff": [[8, 14, 0, 0], [12, 11, 0, 0], [4, 8, 0, 0], [10, 6, 0, 0]]
+        },
+        {
+          "rune_id": 10804,
+          "slot_no": 4,
+          "set_id": 3,
+          "class": 6,
+          "extra": 5,
+          "upgrade_curr": 15,
+          "pri_eff": [10, 80],
+          "sec_eff": [[8, 11, 0, 0], [4, 13, 0, 0], [12, 8, 0, 0], [9, 6, 0, 0]]
+        },
+        {
+          "rune_id": 10805,
+          "slot_no": 5,
+          "set_id": 6,
+          "class": 6,
+          "extra": 5,
+          "upgrade_curr": 15,
+          "pri_eff": [1, 2448],
+          "sec_eff": [[8, 9, 0, 0], [12, 13, 0, 0], [4, 7, 0, 0], [10, 5, 0, 0]]
+        },
+        {
+          "rune_id": 10806,
+          "slot_no": 6,
+          "set_id": 6,
+          "class": 6,
+          "extra": 5,
+          "upgrade_curr": 15,
+          "pri_eff": [4, 63],
+          "sec_eff": [[8, 12, 0, 0], [12, 7, 0, 0], [9, 10, 0, 0], [2, 6, 0, 0]]
+        }
+      ],
+      "artifacts": [
+        {
+          "rid": 10851,
+          "type": 1,
+          "attribute": 3,
+          "unit_style": 0,
+          "natural_rank": 5,
+          "rank": 5,
+          "level": 15,
+          "pri_effect": [101, 100],
+          "sec_effects": [[222, 6, 0, 0, 0], [301, 5, 0, 0, 0], [402, 6, 0, 0, 0]]
+        },
+        {
+          "rid": 10852,
+          "type": 2,
+          "attribute": 0,
+          "unit_style": 1,
+          "natural_rank": 5,
+          "rank": 5,
+          "level": 15,
+          "pri_effect": [101, 100],
+          "sec_effects": [[223, 10, 0, 0, 0], [224, 4, 0, 0, 0], [401, 5, 0, 0, 0]]
+        }
+      ],
+      "relics": []
+    },
+    {
+      "unit_id": 109,
+      "unit_master_id": 13915,
+      "class": 6,
+      "unit_level": 40,
+      "con": 549,
+      "atk": 878,
+      "def": 549,
+      "spd": 103,
+      "critical_rate": 15,
+      "critical_damage": 50,
+      "resist": 15,
+      "accuracy": 0,
+      "runes": [
+        {
+          "rune_id": 10901,
+          "slot_no": 1,
+          "set_id": 5,
+          "class": 6,
+          "extra": 5,
+          "upgrade_curr": 15,
+          "pri_eff": [3, 160],
+          "sec_eff": [[9, 11, 0, 0], [10, 13, 0, 0], [4, 14, 0, 0], [8, 5, 0, 0]]
+        },
+        {
+          "rune_id": 10902,
+          "slot_no": 2,
+          "set_id": 5,
+          "class": 6,
+          "extra": 5,
+          "upgrade_curr": 15,
+          "pri_eff": [4, 63],
+          "sec_eff": [[9, 12, 0, 0], [10, 12, 0, 0], [8, 11, 0, 0], [2, 6, 0, 0]]
+        },
+        {
+          "rune_id": 10903,
+          "slot_no": 3,
+          "set_id": 5,
+          "class": 6,
+          "extra": 5,
+          "upgrade_curr": 15,
+          "pri_eff": [5, 160],
+          "sec_eff": [[4, 15, 0, 0], [9, 11, 0, 0], [10, 10, 0, 0], [8, 6, 0, 0]]
+        },
+        {
+          "rune_id": 10904,
+          "slot_no": 4,
+          "set_id": 5,
+          "class": 6,
+          "extra": 5,
+          "upgrade_curr": 15,
+          "pri_eff": [10, 80],
+          "sec_eff": [[4, 19, 0, 0], [9, 6, 0, 0], [8, 9, 0, 0], [2, 7, 0, 0]]
+        },
+        {
+          "rune_id": 10905,
+          "slot_no": 5,
+          "set_id": 4,
+          "class": 6,
+          "extra": 5,
+          "upgrade_curr": 15,
+          "pri_eff": [1, 2448],
+          "sec_eff": [[4, 14, 0, 0], [9, 12, 0, 0], [10, 6, 0, 0], [8, 6, 0, 0]]
+        },
+        {
+          "rune_id": 10906,
+          "slot_no": 6,
+          "set_id": 4,
+          "class": 6,
+          "extra": 5,
+          "upgrade_curr": 15,
+          "pri_eff": [4, 63],
+          "sec_eff": [[9, 12, 0, 0], [10, 18, 0, 0], [8, 6, 0, 0], [6, 5, 0, 0]]
+        }
+      ],
+      "artifacts": [
+        {
+          "rid": 10951,
+          "type": 1,
+          "attribute": 5,
+          "unit_style": 0,
+          "natural_rank": 5,
+          "rank": 5,
+          "level": 15,
+          "pri_effect": [101, 100],
+          "sec_effects": [[222, 6, 0, 0, 0], [301, 5, 0, 0, 0], [402, 6, 0, 0, 0]]
+        },
+        {
+          "rid": 10952,
+          "type": 2,
+          "attribute": 0,
+          "unit_style": 1,
+          "natural_rank": 5,
+          "rank": 5,
+          "level": 15,
+          "pri_effect": [101, 100],
+          "sec_effects": [[223, 10, 0, 0, 0], [224, 4, 0, 0, 0], [401, 5, 0, 0, 0]]
+        }
+      ],
+      "relics": []
+    },
+    {
+      "unit_id": 110,
+      "unit_master_id": 25815,
+      "class": 6,
+      "unit_level": 40,
+      "con": 670,
+      "atk": 703,
+      "def": 604,
+      "spd": 103,
+      "critical_rate": 15,
+      "critical_damage": 50,
+      "resist": 15,
+      "accuracy": 0,
+      "runes": [
+        {
+          "rune_id": 11001,
+          "slot_no": 1,
+          "set_id": 13,
+          "class": 6,
+          "extra": 5,
+          "upgrade_curr": 15,
+          "pri_eff": [3, 160],
+          "sec_eff": [[8, 14, 0, 0], [4, 12, 0, 0], [10, 9, 0, 0], [2, 6, 0, 0]]
+        },
+        {
+          "rune_id": 11002,
+          "slot_no": 2,
+          "set_id": 13,
+          "class": 6,
+          "extra": 5,
+          "upgrade_curr": 15,
+          "pri_eff": [8, 42],
+          "sec_eff": [[4, 11, 0, 0], [9, 10, 0, 0], [10, 8, 0, 0], [2, 7, 0, 0]]
+        },
+        {
+          "rune_id": 11003,
+          "slot_no": 3,
+          "set_id": 13,
+          "class": 6,
+          "extra": 5,
+          "upgrade_curr": 15,
+          "pri_eff": [5, 160],
+          "sec_eff": [[8, 12, 0, 0], [4, 9, 0, 0], [9, 6, 0, 0], [11, 7, 0, 0]]
+        },
+        {
+          "rune_id": 11004,
+          "slot_no": 4,
+          "set_id": 13,
+          "class": 6,
+          "extra": 5,
+          "upgrade_curr": 15,
+          "pri_eff": [9, 58],
+          "sec_eff": [[8, 10, 0, 0], [4, 15, 0, 0], [10, 11, 0, 0], [2, 5, 0, 0]]
+        },
+        {
+          "rune_id": 11005,
+          "slot_no": 5,
+          "set_id": 19,
+          "class": 6,
+          "extra": 5,
+          "upgrade_curr": 15,
+          "pri_eff": [1, 2448],
+          "sec_eff": [[8, 9, 0, 0], [4, 8, 0, 0], [10, 12, 0, 0], [6, 6, 0, 0]]
+        },
+        {
+          "rune_id": 11006,
+          "slot_no": 6,
+          "set_id": 19,
+          "class": 6,
+          "extra": 5,
+          "upgrade_curr": 15,
+          "pri_eff": [4, 63],
+          "sec_eff": [[8, 11, 0, 0], [9, 6, 0, 0], [10, 13, 0, 0], [2, 6, 0, 0]]
+        }
+      ],
+      "artifacts": [
+        {
+          "rid": 11051,
+          "type": 1,
+          "attribute": 5,
+          "unit_style": 0,
+          "natural_rank": 5,
+          "rank": 5,
+          "level": 15,
+          "pri_effect": [101, 100],
+          "sec_effects": [[222, 6, 0, 0, 0], [301, 5, 0, 0, 0], [402, 6, 0, 0, 0]]
+        },
+        {
+          "rid": 11052,
+          "type": 2,
+          "attribute": 0,
+          "unit_style": 4,
+          "natural_rank": 5,
+          "rank": 5,
+          "level": 15,
+          "pri_effect": [101, 100],
+          "sec_effects": [[223, 10, 0, 0, 0], [224, 4, 0, 0, 0], [401, 5, 0, 0, 0]]
+        }
+      ],
       "relics": []
     }
   ],

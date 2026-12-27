@@ -394,6 +394,10 @@ import { testCalculateurVariance, testCalculateurFicheSaisie, testCalculateurFic
   testCalculateurEtatRelu, testCalculateurEtatTransitions, testCalculateurCalculDeLEtat } from './calculateur-fiche.test';
 import { testCalculateurAffichageNombres, testCalculateurAffichageRegles, testCalculateurAffichageEtats, testCalculateurAffichageParts,
   testCalculateurAffichageCoups } from './calculateur-affichage.test';
+import { testDonjonDonnees, testDonjonKit, testDonjonCombatRecharges, testDonjonCombatIaParfaite, testDonjonCombatPassifs,
+  testDonjonCombatAleatoire } from './donjon-combat.test';
+import { testDonjonScenario, testDonjonProbabilites, testDonjonVitesses, testDonjonRecherche, testDonjonRechercheDifferentiel, testDonjonEtat } from './donjon-recherche.test';
+import { testDonjonRechercheObjectifs, testDonjonRechercheReliques, testDonjonRechercheConditions, testDonjonRechercheConjointe } from './donjon-equipe.test';
 import { testReductionsModeleTerme, testReductionsModeleCorpus, testReductionsModeleRecette, testReductionsTable,
   testReductionsProtections, testReductionsPourAllies, testReductionsCorpus, testReductionsLignesArtefact, testReductionsAffrontement,
   testReductionsCoupParCoup, testReductionsIgnorees, testReductionsSurvieIgnoree, testReductionsPassifsNonActives,
@@ -1050,6 +1054,22 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testCalculateurAffichageEtats', testCalculateurAffichageEtats],
   ['testCalculateurAffichageParts', testCalculateurAffichageParts],
   ['testCalculateurAffichageCoups', testCalculateurAffichageCoups],
+  ['testDonjonDonnees', testDonjonDonnees],
+  ['testDonjonKit', testDonjonKit],
+  ['testDonjonCombatRecharges', testDonjonCombatRecharges],
+  ['testDonjonCombatIaParfaite', testDonjonCombatIaParfaite],
+  ['testDonjonCombatPassifs', testDonjonCombatPassifs],
+  ['testDonjonCombatAleatoire', testDonjonCombatAleatoire],
+  ['testDonjonScenario', testDonjonScenario],
+  ['testDonjonProbabilites', testDonjonProbabilites],
+  ['testDonjonVitesses', testDonjonVitesses],
+  ['testDonjonRecherche', testDonjonRecherche],
+  ['testDonjonRechercheDifferentiel', testDonjonRechercheDifferentiel],
+  ['testDonjonEtat', testDonjonEtat],
+  ['testDonjonRechercheObjectifs', testDonjonRechercheObjectifs],
+  ['testDonjonRechercheReliques', testDonjonRechercheReliques],
+  ['testDonjonRechercheConditions', testDonjonRechercheConditions],
+  ['testDonjonRechercheConjointe', testDonjonRechercheConjointe],
   ['testReductionsModeleTerme', testReductionsModeleTerme],
   ['testReductionsModeleCorpus', testReductionsModeleCorpus],
   ['testReductionsModeleRecette', testReductionsModeleRecette],

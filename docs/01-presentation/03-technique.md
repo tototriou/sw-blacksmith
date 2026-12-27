@@ -104,7 +104,7 @@ natif ; ce qu'elle partage avec le bureau : `src/lib/discordConnexion.ts`), `src
 ```bash
 nvm use                # lit .nvmrc
 npm install            # installe aussi les hooks Git (script prepare → scripts/installer-hooks.mjs --automatique)
-npm run fetch-data     # régénère les données monstres et compétences depuis SWARFARM (mode démo si l'API est KO)
+npm run fetch-data     # régénère les données monstres, compétences et donjons depuis SWARFARM (mode démo si l'API est KO)
 npm run dev            # serveur de dev, http://localhost:5173
 npm run build          # build de prod (⚠️ seul endroit où l'on voit le CSS réellement émis ; Vite y émet le plugin SWEX), puis le service api/
 npm run plugin-swex    # le plugin SWEX seul (dist/plugin-swex/SWBlacksmithLive.js)
@@ -181,6 +181,11 @@ Source de vérité du rendu : [03-developpeur/interface/](../03-developpeur/inte
 - `scripts/fetch-monsters.mjs`, `scripts/fetch-skills.mjs`, `scripts/link-collabs.mjs` —
   régénèrent les données depuis SWARFARM ; `.github/workflows/update-data.yml` les rafraîchit
   chaque mois.
+- `scripts/fetch-donjons.mjs` — les vagues des donjons suivis par l'Optimizer de donjon
+  (`public/data/donjons.json`), lues dans l'API des niveaux de SWARFARM ; lancé par
+  `npm run fetch-data` et par le workflow des données. Ce qu'il garde de l'API :
+  `scripts/lib/vaguesDonjons.mjs` ; lecture côté app : `src/lib/donjon/donjons.ts`
+  ([optimizer-donjon/feat-donnees.md](../02-app/optimizer-donjon/feat-donnees.md)).
 - `scripts/index-competences.mjs` — l'index des compétences du bestiaire
   (`public/data/competences-index.json`), construit sans réseau à partir des fiches de
   `public/data/skills`, avec la formule et la portée que retient `src/lib/damage.ts` ; lancé par

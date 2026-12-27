@@ -46,7 +46,8 @@ monstre, aucun `RealDamageContext` supplémentaire.
   `DEBORAH_AMPLIFY_BOSS = 1.15`, lu quand le réglage dit que la cible est un
   boss (`DamageSetup.cibleBoss`) : la baisse de DEF vaut alors
   `0,7 × 1,15 = 0,805` au lieu de 0,91. Seul
-  l'Optimizer de donjon pose ce champ ;
+  l'Optimizer de donjon pose ce champ
+  ([optimizer-donjon/feat-combat.md](../optimizer-donjon/feat-combat.md#deborah-et-le-boss)) ;
   dans l'Optimizer et le Calculateur de dégâts la cible n'est pas un boss, et
   le cas à 30 % reste le seul calculé. Le champ n'entre pas dans une recette.
 - **Miriam** (passif, « Blacksmith's Technique ») : confirmé par
