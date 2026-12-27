@@ -618,6 +618,15 @@ export function testRenduCalculateurVue() {
   ok(!texte.includes('Calcul partiel'), '… Lushen, dont le total est complet, ne le porte pas');
   ok(texte.includes("Ce que l'équipe de l'attaquant lui apporte") && texte.includes("Ce que l'équipe du défenseur lui apporte"), 'ce que chaque équipe apporte');
   ok(texte.includes('Stats') && texte.includes('Sets portés') && texte.includes('Relique'), 'les stats, les sets et la relique de chaque fiche');
+  egal(valeurs(ordinateur, 'data-set-fiche'), ['fight', 'determination', 'enhance', 'fight', 'determination', 'enhance', 'shield'],
+    'les sets de chaque fiche : les sets d’aura, et Shield pour le défenseur seul');
+  egal((texte.match(/0 \/ 3/g) ?? []).length, 2, 'le compteur de sets de chaque fiche : 0 / 3');
+  const avecSets = scene(LUSHEN, FLYING_CARDS, XING_ZHE, {
+    defenseur: avecSaisie(ficheDeLEspece(String(espece(XING_ZHE).id)), { bonus: { hp: 9000, def: 500 }, setsAura: { fight: 1 }, setsShield: 2 }),
+  });
+  const texteSets = texteVisible(rendre(vue(avecSets)));
+  egal([(texteSets.match(/0 \/ 3/g) ?? []).length, (texteSets.match(/3 \/ 3/g) ?? []).length], [1, 1],
+    'un set Fight et deux sets Shield en défense : son compteur dit 3 / 3, celui de l’attaquant 0 / 3');
   egal([bouton(ordinateur, 'Importer un build')?.desactive, bouton(ordinateur, 'Équipement connu')?.desactive], [true, true],
     'hors de l’app, sans équipement connu : les deux boutons restent à leur place, désactivés');
   ok(valeurs(ordinateur, 'title').includes("L'app ne connaît aucun équipement de ce monstre : importe un compte, ou saisis ses stats."), '… avec la raison en infobulle');

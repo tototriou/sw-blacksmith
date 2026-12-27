@@ -35,7 +35,7 @@ n'est pas au niveau maximum. Une fiche saisie prend celles du bestiaire
 | Partie | Règle |
 | --- | --- |
 | Stats (`STATS_DE_LA_FICHE`) | attaquant : PV, ATQ, DEF, VIT, Tx crit, Dgts crit ; défenseur : PV, ATQ, DEF, VIT. PV, ATQ, DEF et VIT se saisissent en « + » de l'équipement, les autres en total (`STATS_AVEC_BASE`, comme partout dans l'app) |
-| Sets des runes | Fight, Determination, Enhance (`SETS_AURA_DE_LA_FICHE`) et Shield : trois sets au plus par monstre (`SETS_MAX_PAR_MONSTRE`), `setsMaxPour` borne chacun par les emplacements restants |
+| Sets des runes (`setsDeLaFiche`) | Fight, Determination, Enhance (`SETS_AURA_DE_LA_FICHE`), et Shield pour le défenseur seul : trois sets au plus par monstre (`SETS_MAX_PAR_MONSTRE`), `setsMaxPour` borne chacun par les emplacements restants |
 | Lignes d'artéfact | cumulées par code sur les deux pièces ; seules celles que le calcul lit pour ce rôle (`ligneLueParLeCalcul`) |
 | Propriété unique de la relique | celles que le calcul lit pour ce rôle (`typesDeReliqueProposes`) |
 
@@ -46,8 +46,14 @@ attaque, une ligne est lue si elle change le profil de dégâts des artéfacts
 ne sert qu'à qui frappe, la Ténacité qu'à qui reçoit, la Régénération à aucun
 des deux.
 
-Un build importé suit la même règle : `ficheDuBuild` ne garde que les lignes
-et la propriété de relique lues pour le rôle où il est posé.
+Un build importé suit la même règle : `ficheDuBuild` ne garde que les lignes,
+la propriété de relique et les sets que la fiche montre pour le rôle où il est
+posé. Un set Accuracy ou Tolerance, ou le set Shield d'un attaquant, n'entre
+pas dans la fiche : son compteur de sets dit ce qu'elle montre, et laisse les
+emplacements restants à la saisie. La relecture du stockage fait de même. Une
+ligne d'artéfact importée porte la valeur que le jeu affiche
+(`valeurArtefactPropre`) : le cumul de deux pièces à 0,3 et 0,6 se lit 0,9, et
+non 0,8999999999999999.
 
 ## L'état de l'écran
 

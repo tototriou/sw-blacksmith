@@ -30,7 +30,7 @@ import {
 import { contexteDegatsSansArtefacts, modificateursDuMonstre } from './contexteDegats';
 import { damageSetupApresChangementMonstre } from './damageSetupTransition';
 import { ARTIFACT_SUB_MAX } from './artifacts';
-import { RELIC_UNIQUE, type StatKey } from './effects';
+import { RELIC_UNIQUE, valeurArtefactPropre, type StatKey } from './effects';
 import { formesJouables } from './monsterForms';
 import type { DetailMonstre } from './monsterSkills';
 import { damageSetupLu } from './optimizerRecipe';
@@ -138,6 +138,23 @@ export const STATS_DE_LA_FICHE: Readonly<Record<RoleCalculateur, readonly StatKe
 
 /** Les sets d'aura que la fiche saisit : ceux dont la stat entre dans un calcul de dégâts. */
 export const SETS_AURA_DE_LA_FICHE: readonly SetAura[] = ['fight', 'determination', 'enhance'];
+
+/**
+ * Les sets que la fiche de ce rôle montre et garde : les sets d'aura, et
+ * Shield pour le défenseur seul, dont le bouclier compte. La fiche ne garde
+ * aucun autre set (import d'un build, relecture) : un set qu'elle ne montre
+ * pas occuperait son compteur sans pouvoir être retiré.
+ */
+export function setsDeLaFiche(role: RoleCalculateur): readonly (SetAura | 'shield')[] {
+  return role === 'defenseur' ? [...SETS_AURA_DE_LA_FICHE, 'shield'] : SETS_AURA_DE_LA_FICHE;
+}
+
+// Les sets de cette saisie que la fiche de ce rôle montre (`setsDeLaFiche`).
+function setsMontres(saisie: SaisieCombattant, role: RoleCalculateur): Pick<SaisieCombattant, 'setsAura' | 'setsShield'> {
+  const setsAura: Partial<Record<SetAura, number>> = {};
+  for (const set of SETS_AURA_DE_LA_FICHE) if (saisie.setsAura?.[set]) setsAura[set] = saisie.setsAura[set];
+  return { setsAura, setsShield: role === 'defenseur' ? (saisie.setsShield ?? 0) : 0 };
+}
 
 /** Six emplacements de rune : trois sets de deux runes au plus. */
 export const SETS_MAX_PAR_MONSTRE = 3;
@@ -259,8 +276,8 @@ export function ficheDeLEspece(monstreId: string): FicheCalculateur {
 /**
  * La fiche qu'un build remplit : elle calcule comme lui (`saisieDuCombattant`).
  * Elle ne garde du build que ce que le calcul lit pour ce rôle, comme la saisie
- * à la main : une ligne d'artéfact ou une propriété de relique sans effet de ce
- * côté n'occupe pas la fiche.
+ * à la main : une ligne d'artéfact, une propriété de relique ou un set sans
+ * effet de ce côté n'occupe pas la fiche (`setsDeLaFiche`).
  */
 export function ficheDuBuild(monstre: Monster, gear: GearSet, source: string, role: RoleCalculateur): FicheCalculateur {
   const saisie = saisieDuCombattant(combattantDuBuild(gear, monstre.element));
@@ -270,7 +287,13 @@ export function ficheDuBuild(monstre: Monster, gear: GearSet, source: string, ro
     base: { ...gear.base },
     saisie: {
       ...saisie,
-      lignesArtefacts: (saisie.lignesArtefacts ?? []).filter((ligne) => ligneLueParLeCalcul(ligne.code, role)),
+      ...setsMontres(saisie, role),
+      // Le cumul se fait en virgule flottante : deux pièces à 0,3 et 0,6
+      // donnent 0,8999999999999999. La fiche porte la valeur que le jeu
+      // affiche (`valeurArtefactPropre`), à un bit du cumul du build.
+      lignesArtefacts: (saisie.lignesArtefacts ?? [])
+        .filter((ligne) => ligneLueParLeCalcul(ligne.code, role))
+        .map((ligne) => ({ code: ligne.code, value: valeurArtefactPropre(ligne.value) })),
       relique,
     },
     source,
@@ -367,9 +390,15 @@ function saisieLue(v: unknown): SaisieCombattant {
   };
 }
 
-function ficheLue(v: unknown): FicheCalculateur {
+function ficheLue(v: unknown, role: RoleCalculateur): FicheCalculateur {
   if (!estObjet(v) || typeof v.monstreId !== 'string' || v.monstreId === '') return FICHE_VIDE;
-  return { monstreId: v.monstreId, base: baseLue(v.base), saisie: saisieLue(v.saisie), source: typeof v.source === 'string' ? v.source : null };
+  const saisie = saisieLue(v.saisie);
+  return {
+    monstreId: v.monstreId,
+    base: baseLue(v.base),
+    saisie: { ...saisie, ...setsMontres(saisie, role) },
+    source: typeof v.source === 'string' ? v.source : null,
+  };
 }
 
 function alliesLus(v: unknown): AllieShield[] {
@@ -402,8 +431,8 @@ export function lireEtatCalculateur(brut: string | null): EtatCalculateur {
   }
   if (!estObjet(v)) return ETAT_CALCULATEUR_INITIAL;
   return {
-    attaquant: ficheLue(v.attaquant),
-    defenseur: ficheLue(v.defenseur),
+    attaquant: ficheLue(v.attaquant, 'attaquant'),
+    defenseur: ficheLue(v.defenseur, 'defenseur'),
     reglageAttaquant: reglageLu(v.reglageAttaquant),
     reglageDefenseur: reglageLu(v.reglageDefenseur),
     pvRestantsPct: entre(v.pvRestantsPct, 0, 100, 100),

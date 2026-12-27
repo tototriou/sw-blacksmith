@@ -5,7 +5,6 @@ import type { DamageSetup } from '../../../lib/damage';
 import type { RappelBuffDePassif } from '../../../lib/buffsDePassif';
 import { SHIELD_PCT_PV_BASE } from '../../../lib/calculateurDegats';
 import {
-  SETS_AURA_DE_LA_FICHE,
   SETS_MAX_PAR_MONSTRE,
   STATS_DE_LA_FICHE,
   avecSaisie,
@@ -14,6 +13,7 @@ import {
   baseDeLaFiche,
   ligneLueParLeCalcul,
   reliqueChoisie,
+  setsDeLaFiche,
   setsMaxPour,
   setsPortes,
   typesDeReliqueProposes,
@@ -225,7 +225,7 @@ function SetsPortes({ role, fiche, onFiche }: {
   const textes = useTraduction();
   const jeu = textes.jeu;
   const s = textes.calculateur.fiche.sets;
-  const sets = role === 'defenseur' ? ([...SETS_AURA_DE_LA_FICHE, 'shield'] as const) : SETS_AURA_DE_LA_FICHE;
+  const sets = setsDeLaFiche(role);
   return (
     <div className="flex flex-col gap-2" data-sets-fiche>
       <div className="flex items-center gap-1.5">

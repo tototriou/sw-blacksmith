@@ -60,7 +60,9 @@ import {
   lireEtatCalculateur,
   reductionDeLAllieChoisi,
   reliqueChoisie,
+  setsDeLaFiche,
   setsMaxPour,
+  setsPortes,
   typesDeReliqueProposes,
   valeurSaisie,
   type EtatCalculateur,
@@ -246,7 +248,8 @@ export function testCalculateurFicheImport() {
   egal([importee.monstreId, importee.source], [String(lushen.id), SOURCE_IMPORT], 'la fiche porte l’espèce et sa source');
   egal(importee.base, baseExemplaire, 'elle garde la base de l’exemplaire, pas celle du bestiaire');
   egal(baseDeLaFiche(importee, lushen), baseExemplaire, '… et c’est elle que le calcul emploie');
-  egal(importee.saisie.setsShield, 1, 'le set Shield des runes est compté');
+  egal([importee.saisie.setsShield, setsPortes(importee.saisie)], [0, 0],
+    'en attaque, le set Shield des runes ne suit pas : la fiche ne le montre pas, il n’occupe pas son compteur');
   egal(importee.saisie.lignesArtefacts, [{ code: 304, value: 9 }, { code: 222, value: 20 }],
     'les lignes d’artéfact que l’attaque lit, cumulées sur les deux pièces (14 + 6) ; la ligne de soin (404) ne suit pas');
   egal(importee.saisie.relique, relique.unique, 'la propriété unique de la relique suit (Conquête, lue en attaque)');
@@ -255,7 +258,31 @@ export function testCalculateurFicheImport() {
   const enDefense = ficheDuBuild(lushen, gear, SOURCE_IMPORT, 'defenseur');
   egal([enDefense.saisie.lignesArtefacts, enDefense.saisie.relique], [[], undefined],
     'en défense, la fiche ne garde ni les lignes d’attaque ni la Conquête');
-  egal([enDefense.saisie.setsShield, enDefense.saisie.bonus.hp], [1, importee.saisie.bonus.hp], '… ses stats et son set Shield restent');
+  egal([enDefense.saisie.setsShield, enDefense.saisie.bonus.hp], [1, importee.saisie.bonus.hp], '… ses stats restent, et son set Shield est compté');
+  // Un set d'aura que la fiche ne montre pas (Accuracy, Tolerance) ne suit pas : le compteur dit ce que la fiche montre.
+  const troisSets: GearSet = {
+    ...gear,
+    runes: [
+      rune(1, 1, [3, 160], [[4, 20]], 'fight'),
+      rune(2, 2, [4, 63], [[10, 20]], 'fight'),
+      rune(3, 3, [5, 160], [[4, 14]], 'accuracy'),
+      rune(4, 4, [10, 80], [[4, 16]], 'accuracy'),
+      rune(5, 5, [1, 2448], [[4, 12]], 'tolerance'),
+      rune(6, 6, [4, 63], [[9, 11]], 'tolerance'),
+    ],
+  };
+  for (const role of ['attaquant', 'defenseur'] as const) {
+    const f = ficheDuBuild(lushen, troisSets, SOURCE_IMPORT, role);
+    egal([f.saisie.setsAura, setsPortes(f.saisie), setsMaxPour(f.saisie, 'enhance')], [{ fight: 1 }, 1, 2],
+      `${role} · Fight, Accuracy et Tolerance importés : la fiche garde Fight, compte 1 set et en laisse 2 à saisir`);
+  }
+  // Le jeu accumule les rolls en virgule flottante : la fiche porte la valeur qu'il affiche.
+  const dixiemes: GearSet = { ...gear, artifacts: [artefact(11, [[218, 0.3]]), { ...artefact(12, [[218, 0.6]]), kind: 'archetype' }] };
+  egal(0.3 + 0.6, 0.8999999999999999, 'précondition : 0,3 + 0,6 ne font pas 0,9 en virgule flottante');
+  egal(ficheDuBuild(lushen, dixiemes, SOURCE_IMPORT, 'attaquant').saisie.lignesArtefacts, [{ code: 218, value: 0.9 }],
+    'deux lignes à 0,3 et 0,6 : la fiche importée porte 0,9, pas 0,8999999999999999');
+  egal(setsDeLaFiche('attaquant').includes('shield'), false, 'la fiche de l’attaquant ne montre pas Shield');
+  egal(setsDeLaFiche('defenseur').includes('shield'), true, '… celle du défenseur si');
   const receveur: GearSet = { ...gear, artifacts: [artefact(13, [[214, 8], [304, 5], [308, 12]])], relic: { ...relique, unique: { type: 5, tranche: 500, percent: 1 } } };
   egal(ficheDuBuild(lushen, receveur, SOURCE_IMPORT, 'defenseur').saisie.lignesArtefacts, [{ code: 214, value: 8 }, { code: 308, value: 12 }],
     'en défense, les lignes de dégâts reçus suivent (critiques reçus, dégâts reçus de la Lumière)');
@@ -364,6 +391,23 @@ export function testCalculateurEtatRelu() {
   };
   egal(lireEtatCalculateur(JSON.stringify(etat)), JSON.parse(JSON.stringify(etat)), 'aller-retour : l’état écrit se relit à l’identique');
 
+  // Un état gardé avec des sets que la fiche ne montre pas : ils ne se relisent pas, le compteur reste celui de l'écran.
+  const setsCaches = lireEtatCalculateur(JSON.stringify({
+    ...etat,
+    attaquant: { ...etat.attaquant, saisie: { ...etat.attaquant.saisie, setsAura: { fight: 1, accuracy: 1 }, setsShield: 1 } },
+    defenseur: { ...etat.defenseur, saisie: { ...etat.defenseur.saisie, setsAura: { tolerance: 1 }, setsShield: 2 } },
+  }));
+  egal(
+    [setsCaches.attaquant.saisie.setsAura, setsCaches.attaquant.saisie.setsShield, setsPortes(setsCaches.attaquant.saisie)],
+    [{ fight: 1 }, 0, 1],
+    'en attaque : ni Accuracy ni Shield ne se relisent, la fiche compte 1 set',
+  );
+  egal(
+    [setsCaches.defenseur.saisie.setsAura, setsCaches.defenseur.saisie.setsShield, setsPortes(setsCaches.defenseur.saisie)],
+    [{}, 2, 2],
+    'en défense : Tolerance ne se relit pas, Shield si, la fiche compte 2 sets',
+  );
+
   // Chaque partie illisible repart de son défaut, sans emporter les autres.
   const abime = {
     ...etat,
@@ -395,24 +439,23 @@ export function testCalculateurEtatRelu() {
   const ancien = lireEtatCalculateur(JSON.stringify({ ...etat, allieReducteur: undefined, renvoiDeDegats: undefined, reductionSaisiePct: 20 }));
   egal([ancien.allieReducteur, ancien.renvoiDeDegats, 'reductionSaisiePct' in ancien], [null, false, false], 'un état d’avant ces champs : ni allié ni buff, et l’ancien pourcentage saisi est écarté');
 
-  const saisie = lireEtatCalculateur(JSON.stringify({
-    ...etat,
-    attaquant: {
-      monstreId: '123',
-      base: { hp: 1, atk: 2 },
-      saisie: {
-        bonus: { atk: 'mille', cd: 120, vitesse: 3 },
-        setsAura: { fight: 8, inconnu: 2 },
-        setsShield: 2.6,
-        lignesArtefacts: [{ code: 222, value: 20 }, { code: 222, value: 5 }, { code: 999, value: 5 }, { code: 224, value: -1 }, 'x'],
-        relique: { type: 99, tranche: 500, percent: 1 },
-      },
+  const ficheAbimee = {
+    monstreId: '123',
+    base: { hp: 1, atk: 2 },
+    saisie: {
+      bonus: { atk: 'mille', cd: 120, vitesse: 3 },
+      setsAura: { fight: 8, inconnu: 2 },
+      setsShield: 2.6,
+      lignesArtefacts: [{ code: 222, value: 20 }, { code: 222, value: 5 }, { code: 999, value: 5 }, { code: 224, value: -1 }, 'x'],
+      relique: { type: 99, tranche: 500, percent: 1 },
     },
-  })).attaquant;
+  };
+  const fichesRelues = lireEtatCalculateur(JSON.stringify({ ...etat, attaquant: ficheAbimee, defenseur: ficheAbimee }));
+  const saisie = fichesRelues.attaquant;
   egal(saisie.base, null, 'une base incomplète : celle du bestiaire');
   egal(saisie.saisie.bonus, { cd: 120 }, 'un bonus illisible ou d’une stat inconnue est écarté');
   egal(saisie.saisie.setsAura, { fight: 3 }, 'huit sets : ramenés à trois ; un set inconnu est écarté');
-  egal(saisie.saisie.setsShield, 3, 'un nombre de sets à virgule est arrondi');
+  egal(fichesRelues.defenseur.saisie.setsShield, 3, 'un nombre de sets à virgule est arrondi (Shield, en défense)');
   egal(saisie.saisie.lignesArtefacts, [{ code: 222, value: 20 }], 'ligne en double, code inconnu, valeur négative : écartés');
   egal(saisie.saisie.relique, undefined, 'une propriété unique de type inconnu : aucune relique');
 
