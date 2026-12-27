@@ -29,6 +29,7 @@ import {
   AUCUNE_AURA_PROPRE, ATK_BUFF_PCT,
   BRAND_BONUS_PCT,
   DEBORAH_AMPLIFY,
+  DEBORAH_AMPLIFY_BOSS,
   DEF_BREAK_FACTOR,
   DEFAULT_DAMAGE_SETUP,
   DamageSetup,
@@ -1694,6 +1695,18 @@ export default function testDegats() {
   ok(
     Math.abs(deborahOn / deborahOff - mitigationAvecDeborah / mitigationSansDeborah) < 1e-9,
     'Deborah amplifie la réduction de DEF de 30 % (70 % → 91 % de DEF en moins), jamais une réduction à elle seule'
+  );
+  // Face à un boss de donjon (`cibleBoss`, que seul l'Optimizer de donjon pose), l'amplification tombe à
+  // 15 % : 80,5 % de DEF en moins (0,7 × 1,15). Lu dans le texte du jeu (« 15% if it's the boss »).
+  const deborahBoss = computeTotalDamage(s1p, [], equipeStats, { ...deborahBase, deborahActif: true, cibleBoss: true }, AUCUNE_AURA_PROPRE, null);
+  const mitigationSurBoss = defenseFactor(DEFAULT_DAMAGE_SETUP.enemyDef * (1 - (1 - DEF_BREAK_FACTOR) * DEBORAH_AMPLIFY_BOSS));
+  ok(
+    Math.abs(deborahBoss / deborahOff - mitigationSurBoss / mitigationSansDeborah) < 1e-9 && deborahBoss < deborahOn,
+    'sur un boss, Deborah n’amplifie la réduction de DEF que de 15 % (70 % → 80,5 % de DEF en moins) : lu dans le texte du jeu, sans relevé'
+  );
+  ok(
+    computeTotalDamage(s1p, [], equipeStats, { ...deborahBase, cibleBoss: true }, AUCUNE_AURA_PROPRE, null) === deborahOff,
+    'sans Deborah, une cible boss ne change rien au calcul'
   );
   const deborahSansDefBreak = computeTotalDamage(
     s1p,

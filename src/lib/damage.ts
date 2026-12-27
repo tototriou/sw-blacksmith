@@ -123,10 +123,12 @@ export const MIRINAE_ICON = 'https://swarfarm.com/static/herders/images/monsters
 // seule — confirmé par l'utilisateur : « Effective DEF break is 91% with
 // deborah passive and a defense break », soit
 // `1 − (1 − DEF_BREAK_FACTOR) × 1,30 = 1 − 0,7×1,30 = 1 − 0,91 = 0,09`.
-// ⚠️ Le texte précise « 15% if it's the boss » — aucune notion de boss dans
-// cet outil (comme partout ailleurs), seul le cas non-boss (30 %) est
-// modélisé.
+// ⚠️ Le texte précise « 15% if it's the boss » : `DEBORAH_AMPLIFY_BOSS`, lu
+// quand le réglage dit que la cible est un boss (`DamageSetup.cibleBoss`).
+// Seul l'Optimizer de donjon le pose : partout ailleurs la cible n'est pas un
+// boss, et le cas à 30 % reste le seul calculé.
 export const DEBORAH_AMPLIFY = 1.3;
+export const DEBORAH_AMPLIFY_BOSS = 1.15;
 export const DEBORAH_ICON = 'https://swarfarm.com/static/herders/images/monsters/unit_icon_0081_1_5.png';
 
 // Miriam — S3 « Blacksmith's Technique (Passive) » : « Increases the
@@ -6332,6 +6334,10 @@ export interface DamageSetup {
   euldongActif?: boolean;
   mirinaeActif?: boolean;
   deborahActif?: boolean;
+  // La cible est un boss de donjon : Deborah n'amplifie alors la baisse de DEF
+  // que de 15 % (`DEBORAH_AMPLIFY_BOSS`). Posé par l'Optimizer de donjon seul
+  // (src/lib/donjon/combat.ts) ; absent partout ailleurs, sans effet.
+  cibleBoss?: boolean;
   miriamActif?: boolean;
   transmissionActif?: boolean;
   velaskaActif?: boolean;
@@ -7069,6 +7075,20 @@ function crBrutAvec(
 ): number {
   const crDepuisVit = monsterWide.critRateSelonVit ? Math.floor(maVit / monsterWide.critRateSelonVit.ptsParVit) : 0;
   return total(stats, 'cr') + (monsterWide.bonusStatFixe?.cr ?? 0) + pctLeaderCr + crDepuisVit + crCombat;
+}
+
+/**
+ * Le Taux Crit au combat, plafonné à 100 % : celui que le jeu tire à chaque
+ * coup. C'est `crBrutEffectif`, lu avec la vitesse de combat du réglage, pour
+ * qui doit tirer le critique au lieu de le supposer (l'Optimizer de donjon).
+ */
+export function tauxCritAuCombat(
+  stats: StatRow[],
+  setup: DamageSetup,
+  element: ElementKey | null,
+  monsterWide: Pick<MonsterWideDamageModifiers, 'critRateSelonVit' | 'bonusStatFixe' | 'combatStats'>
+): number {
+  return Math.min(100, Math.max(0, crBrutEffectif(stats, setup, maVitCombat(stats, setup, element), monsterWide)));
 }
 
 /** Les stats au début du combat (`statsDebutCombat`). */
@@ -7813,7 +7833,7 @@ export function termesDuReglage(
     ? Math.min(profile.bonusStackPropre.triggerMax, Math.max(0, setup.stackPersonnalise?.[profile.skillCom2usId] ?? 0))
     : 0;
   const facteurDefBreak = setup.defBreak
-    ? 1 - (1 - DEF_BREAK_FACTOR) * (setup.deborahActif ? DEBORAH_AMPLIFY : 1)
+    ? 1 - (1 - DEF_BREAK_FACTOR) * (setup.deborahActif ? (setup.cibleBoss ? DEBORAH_AMPLIFY_BOSS : DEBORAH_AMPLIFY) : 1)
     : 1;
   // La DEF effective du calcul, sa fraction ignorée nulle.
   const fractionIgnoree = 0;
