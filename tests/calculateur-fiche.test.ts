@@ -84,8 +84,8 @@ function fiche(com2usId: number): DetailMonstre {
 const LUSHEN = 13413;
 const XING_ZHE = 16813;
 const FLYING_CARDS = 4703;
-// Le Shamann des ténèbres au second éveil : il porte Dark Guardian (2565).
-const SHAMANN_TENEBRES = 11535;
+// Varus (le griffon Ténèbres) au second éveil : il porte Dark Guardian (2565).
+const VARUS_2A = 11535;
 // Deux alliés dont le passif réduit les dégâts que reçoivent leurs alliés.
 const DARION_2A = 15234;
 const DIAS = 16215;
@@ -547,9 +547,9 @@ export function testCalculateurCalculDeLEtat() {
     'bouclier : le sien, deux sets d’un allié (15 % de ses PV de base chacun), 500 d’un sort ; l’allié inconnu ne compte pas');
 
   // Les hausses de stats des passifs du DÉFENSEUR comptent : Dark Guardian
-  // (2565, DEF + 50 %, toujours actif) sur le Shamann des ténèbres.
-  const gardien = espece(SHAMANN_TENEBRES);
-  const ficheGardien = fiche(SHAMANN_TENEBRES);
+  // (2565, DEF + 50 %, toujours actif) sur Varus au second éveil.
+  const gardien = espece(VARUS_2A);
+  const ficheGardien = fiche(VARUS_2A);
   const profils = modificateursDuMonstre(ficheGardien).combatStats;
   ok(profils.some((p) => p.skillCom2usId === 2565 && p.source === 'toujours'), 'précondition : Dark Guardian est un passif de stats toujours actif');
   const etatGardien = { ...etat, defenseur: avecSaisie(ficheDeLEspece(String(gardien.id)), { bonus: { hp: 9000, def: 500 } }) };
