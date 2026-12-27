@@ -294,10 +294,15 @@ const CALCULATEUR_ALLIE_ET_RENVOI: Etape[] = [
 ];
 // Laika et son sort qui ignore les effets de réduction, puis Darion (second
 // éveil) sous le buff de renvoi : son passif augmente les dégâts qu'il reçoit.
+// ⚠️ Justice est le sort retenu à l'arrivée de Laika : `siPresse` ne le touche
+// que s'il ne l'était plus. Au doigt, sur une case étroite (l'iPad en paysage),
+// la zone de 44 px du « ? » d'un sort couvre le centre de sa case, et un clic
+// au centre ouvrirait sa description au lieu de le choisir
+// (docs/05-feuille-de-route/dette.md).
 const CALCULATEUR_SORT_QUI_IGNORE: Etape[] = [
   { saisir: { role: 'combobox', nom: "Choisir l'attaquant…" }, texte: 'Laika' },
   { cliquer: { role: 'option', nom: 'Laika fire Laika SPD 100' } },
-  { cliquer: bouton("S1 Dragon's Might 4.3 × ATQ · 1 coup · Cible unique · +30 % (compétence maxée)") },
+  { cliquer: bouton('S2 Justice ATQ × (13.5 - 5.5 × {Living Ally %}) · 1 coup · Cible unique · +30 % (compétence maxée)'), siPresse: false },
 ];
 const CALCULATEUR_DARION_SOUS_RENVOI: Etape[] = [
   { saisir: { role: 'combobox', nom: 'Choisir le défenseur…' }, texte: 'Darion' },
@@ -952,7 +957,10 @@ export const ECRANS: Ecran[] = [
         },
         atteint: {
           telephone: [repere('[data-hausse-subie] b')],
-          ordinateur: [repere('[data-hausse-subie] b'), repere('[data-detail-resultat] [data-oppose]')],
+          ordinateur: [
+            repere('[data-hausse-subie] b'), repere('[data-detail-resultat] [data-oppose]'),
+            repere('[data-detail-resultat] [data-remarques] p:has-text("Ce sort ignore les effets bénéfiques qui réduisent les dégâts")'),
+          ],
         },
       },
       {
