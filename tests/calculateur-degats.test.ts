@@ -286,14 +286,14 @@ export function testCalculateurEncaissement() {
   const entame = encaisser(encaissement([], { ...suitLesPv, pvActuels: 5000 }));
   egal(entame.coups[0].passifPct, 15, 'à la moitié de ses PV avant le sort : 15 % au premier coup');
 
-  titre('Calculateur — HYPOTHÈSE, sans relevé : un seuil de PV franchi au milieu du sort compte pour les coups suivants');
+  titre('Calculateur — RÈGLE DONNÉE PAR L’UTILISATEUR pour Kuhn et Kugo (HYPOTHÈSE pour Allen, Jin Kazama Eau et Kai Eau) : un seuil de PV franchi au milieu du sort compte pour les coups suivants');
   const seuil = encaisser(encaissement([], {
     coups: (passifPct) => [3000, 3000, 3000].map((d) => d * (1 - passifPct / 100)),
     passif: (pvRestantsPct) => ({ ...SANS_PASSIF, passifPct: pvRestantsPct < 50 ? 40 : 0 }),
   }));
   egal(seuil.coups.map((c) => [c.passifPct, c.degats]), [[0, 3000], [0, 3000], [40, 1800]], 'à 100 % puis 70 % de PV : rien ; à 40 % : 40 % retirés au troisième coup');
 
-  titre('Calculateur — le plafond par coup borne chaque coup (HYPOTHÈSE : le coup entier, avant le bouclier)');
+  titre('Calculateur — RÈGLE DONNÉE PAR L’UTILISATEUR, sans relevé : le plafond par coup borne le coup entier, avant le bouclier');
   const plafonne = encaisser(encaissement([5000, 1000, 2500], { plafondParCoup: 2000 }));
   egal(plafonne.coups.map((c) => [c.degats, c.plafonne]), [[2000, true], [1000, false], [2000, true]], 'deux coups butent sur 2 000, le troisième passe sous le plafond');
   egal(plafonne.degats, 5000, 'le sort porte la somme des coups plafonnés');
@@ -315,7 +315,7 @@ export function testCalculateurEncaissement() {
   egal(
     [bouclierIntact.coups[0].bouclierAbsorbe, bouclierIntact.coups[1].bouclierAbsorbe, bouclierIntact.pvPerdus],
     [0, 500, 0],
-    'HYPOTHÈSE : le coup annulé ne consomme pas le bouclier, qui prend le coup suivant',
+    'RÈGLE DONNÉE PAR L’UTILISATEUR : le coup annulé ne consomme pas le bouclier, qui prend le coup suivant',
   );
   egal(encaisser(encaissement([3000], { coupMortelAnnule: true, pvActuels: 0 })).coups[0].annule, false, 'un défenseur déjà à 0 PV : rien à annuler');
   const plafondPuisAnnulation = encaisser(encaissement([20000, 20000], { coupMortelAnnule: true, plafondParCoup: 6000 }));

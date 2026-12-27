@@ -490,7 +490,7 @@ export function testCalculateurCalculDeLEtat() {
   egal(
     alliesReducteurs(monstersJson() as Monster[]).map((m) => m.com2usId).sort((a, b) => (a ?? 0) - (b ?? 0)),
     [10814, DARION_2A, DIAS, 35611, 35814, 36211, 36414],
-    'les alliés proposés : Priz, Darion (le second éveil seul), Dias, Himmel, Fern, Kiel et Ruhe',
+    'les alliés proposés : Priz, Darion (le second éveil seul : l’éveil simple n’est pas proposé, choix donné par l’utilisateur), Dias, Himmel, Fern, Kiel et Ruhe',
   );
 
   // Le buff Renvoi de dégâts : une réduction à part, qui multiplie.

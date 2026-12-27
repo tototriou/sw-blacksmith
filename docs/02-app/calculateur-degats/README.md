@@ -129,18 +129,25 @@ sans son buff :
 Un sort qui ne peut pas être critique (`sansCritique`) ne reçoit pas le facteur
 d'un passif sur un coup critique.
 
-⚠️ **Règles données par l'utilisateur le 2026-12-27, sans relevé en jeu** : la
-réduction de Byungchul recalculée après chaque coup ; le coup mortel annulé de
-Garo, et le coup suivant qui peut le tuer.
+⚠️ **Règles données par l'utilisateur le 2026-12-27, sans relevé en jeu** :
 
-⚠️ **Hypothèses**, que rien ne cite :
+- la réduction de Byungchul est recalculée après chaque coup ;
+- le passif à seuil de PV de Kuhn et de Kugo est jugé de même avant chaque
+  coup : un seuil franchi au milieu du sort compte pour les coups suivants ;
+- le coup mortel de Garo est annulé, et un coup suivant qui peut le tuer est
+  dit tel ; le coup annulé ne consomme pas le bouclier ;
+- les autres survies à un coup mortel (Theomars, Gamir, Fern…) ne suivent pas
+  la règle de Garo : elles restent hors du calcul ;
+- le plafond de Groggo et de Laika prend le coup en entier, sa part de dégâts
+  supplémentaires comprise, et se compte avant le bouclier ;
+- la moitié que Camilla retire à un coup critique porte sur tout le coup, sa
+  part de dégâts supplémentaires comprise.
 
-- les passifs à seuil de PV (Kuhn, Allen, Jin…) suivent la même règle que
-  Byungchul : un seuil franchi au milieu du sort compte pour les coups
-  suivants ;
-- le plafond prend le coup en entier, sa part de dégâts supplémentaires
-  comprise, et se compte avant le bouclier ;
-- un coup annulé ne consomme pas le bouclier.
+⚠️ **Hypothèse**, que rien ne cite : les autres passifs à seuil de PV (Allen,
+Jin Kazama Eau, Kai Eau) suivent la règle de Kuhn et de Kugo. S'ils se
+jugeaient une fois, sur les PV d'avant le sort, un sort à plusieurs coups qui
+fait franchir le seuil porterait plus : les coups d'après le seuil ne
+perdraient pas leurs 50 %.
 
 ## Variance et verdict
 

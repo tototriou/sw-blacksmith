@@ -466,18 +466,21 @@ export interface Encaissement {
 /**
  * Le défenseur encaisse le sort, un coup après l'autre.
  *
+ * Les quatre règles sont données par l'utilisateur (2026-12-27), sans relevé
+ * en jeu :
+ *
  * - **Le passif se juge avant chaque coup**, sur les PV qui restent : la
- *   réduction de Byungchul baisse à mesure que le sort l'entame (règle donnée
- *   par l'utilisateur, 2026-12-27). ⚠️ Étendu par hypothèse aux passifs à
- *   seuil de PV (Kuhn, Allen, Jin…) : un seuil franchi au milieu du sort
- *   compte pour les coups suivants.
- * - **Le plafond borne les dégâts de chaque coup**, avant le bouclier.
- *   ⚠️ Hypothèse : le coup y est pris en entier, sa part de dégâts
- *   supplémentaires comprise.
+ *   réduction de Byungchul baisse à mesure que le sort l'entame, et le seuil
+ *   de PV de Kuhn et de Kugo franchi au milieu du sort compte pour les coups
+ *   suivants. ⚠️ Étendu par HYPOTHÈSE aux autres passifs à seuil de PV
+ *   (Allen, Jin Kazama Eau, Kai Eau).
+ * - **Le plafond borne les dégâts de chaque coup**, avant le bouclier : le
+ *   coup y est pris en entier, sa part de dégâts supplémentaires comprise
+ *   (Groggo, Laika).
  * - **Le bouclier encaisse d'abord** (`issueDuCoup`).
  * - **Le premier coup qui devait tuer est annulé** quand un passif le dit : il
- *   ne retire ni PV ni bouclier, et les coups suivants frappent (règle donnée
- *   par l'utilisateur pour Garo, 2026-12-27).
+ *   ne retire ni PV ni bouclier, et les coups suivants frappent (Garo seul :
+ *   les autres survies à un coup mortel ne sont pas cette mécanique).
  *
  * Le sort va jusqu'à son dernier coup même si le défenseur tombe avant : les
  * dégâts rendus sont ceux du sort entier.

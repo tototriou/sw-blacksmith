@@ -125,6 +125,10 @@ donnée.
   compare. Ce sont les stats **au combat** des deux monstres (lead, buffs et
   passifs compris) : `attaquantAuCombat` et `defenseurAuCombat`.
 - **Ermeda** : le texte ne dit pas qui est protégé. Elle l'est seule.
+- **Kuhn et Kugo** : leur seuil de PV est jugé avant chaque coup du sort,
+  comme l'échelle de Byungchul. Pour les autres passifs à seuil (Allen, Jin
+  Kazama Eau, Kai Eau), c'est une hypothèse :
+  [README.md](README.md#le-sort-coup-par-coup).
 
 ## Les protections
 
@@ -141,7 +145,9 @@ Le plafond et l'annulation se jouent coup par coup :
 [README.md](README.md#le-sort-coup-par-coup). ⚠️ Ce que « annulé » veut dire
 pour un sort à plusieurs coups est une règle donnée par l'utilisateur le
 2026-12-27 pour **Garo seul** : les autres survies à un coup mortel (Theomars,
-Gamir, Fern…) restent hors du calcul.
+Gamir, Fern…) ne sont pas la même mécanique, et restent hors du calcul (même
+source). De même source : le plafond et la moitié de Camilla portent sur le
+coup entier, sa part de dégâts supplémentaires comprise.
 
 ## L'allié qui réduit les dégâts
 

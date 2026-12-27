@@ -881,7 +881,7 @@ export function testReductionsAffrontement() {
     'Winds and Clouds : rien quand l’attaquant a la DEF la plus haute',
   );
 
-  titre('Réductions subies · calculateur — plafond par coup de Groggo et de Laika');
+  titre('Réductions subies · calculateur — plafond par coup de Groggo et de Laika (RÈGLE DONNÉE PAR L’UTILISATEUR, sans relevé : le coup entier, avant le bouclier)');
   const laika = reductionsDuMonstre(porteurDe(7812).detail).protections;
   const groggo = reductionsDuMonstre(porteurDe(2414).detail).protections;
   // Un attaquant assez fort pour que chaque carte dépasse le plafond.

@@ -185,7 +185,9 @@ const REDUCTIONS_SUBIES_PAR_ID_CONNUS: Record<number, RegleDeReduction> = {
 
   // Barrier (Kuhn, Kugo) : « Reduces incoming damage by 40% when your HP falls
   // below 50% ». La note de la donnée dit « When HP lower than 40% » : le
-  // texte du jeu l'emporte.
+  // texte du jeu l'emporte. Le seuil se juge avant chaque coup du sort : règle
+  // DONNÉE PAR L'UTILISATEUR (2026-12-27) pour ces deux-là, étendue par
+  // hypothèse aux autres passifs à seuil ci-dessous (`encaisser`).
   2411: sous(50, false, 40),
   2412: sous(50, false, 40),
   // Strong Will (Allen) : « When your HP is lower than 30%, the damage you
@@ -236,11 +238,13 @@ const PROTECTIONS_PAR_ID_CONNUS: Record<number, ProtectionDuPorteur> = {
   // activated only once between your turns ». ⚠️ Ce que « annulé » veut dire
   // pour un sort à plusieurs coups (le coup qui devait le tuer ne porte rien,
   // un coup suivant peut le tuer) est une règle DONNÉE PAR L'UTILISATEUR
-  // (2026-12-27), pour Garo seul : les autres survies à un coup mortel restent
-  // hors calcul (`coupMortel`).
+  // (2026-12-27), pour Garo seul : les autres survies à un coup mortel ne sont
+  // pas la même mécanique (même source) et restent hors calcul (`coupMortel`).
   4812: { genre: 'coupMortelAnnule' },
   // First Aid (Camilla) : « When hit by a Critical Hit, decreases the damage
-  // taken by half ». swcalc la range parmi les réductions multiplicatives.
+  // taken by half ». swcalc la range parmi les réductions multiplicatives. La
+  // moitié porte sur tout le coup critique, sa part de dégâts supplémentaires
+  // comprise : règle DONNÉE PAR L'UTILISATEUR (2026-12-27).
   6011: { genre: 'critiqueReduit', facteur: 0.5 },
 };
 
@@ -255,6 +259,8 @@ const PROTECTIONS_PAR_ID_CONNUS: Record<number, ProtectionDuPorteur> = {
 const REDUCTIONS_POUR_ALLIES_PAR_ID_CONNUS: Record<number, RegleDeReduction> = {
   // Resist Element (Priz) : « Decreases the inflicted damage on the ally from
   // Water, Fire, and Wind attributes by 25% ». La donnée porte `quantite: 20`.
+  // « on the ally » : ses alliés seulement, pas elle (règle DONNÉE PAR
+  // L'UTILISATEUR, 2026-12-27).
   1714: face(['water', 'fire', 'wind'], 25),
   // Knighthood (Darion) : « Decreases the damage that other allies receive by
   // 20% ». La donnée porte `quantite: 15`.
