@@ -5127,6 +5127,7 @@ export const fr = {
           sansEffet: 'sans effet sur ce sort',
           coupe: 'verrouillé',
           horsCalcul: 'non compté',
+          hausse: (pct: string) => `compte pour ce sort : +${pct} %`,
           protection: {
             plafondParCoup: 'plafonne un coup de ce sort',
             coupMortelAnnule: 'annule un coup de ce sort',
@@ -5147,9 +5148,10 @@ export const fr = {
           coupMortelAnnule: 'le premier coup qui devait le tuer est annulé',
           critiqueReduit: (facteur: string) => `les dégâts d'un coup critique reçu sont multipliés par ${facteur}`,
         },
+        // Un passif qui augmente les dégâts que reçoit son porteur.
+        hausse: (pct: string) => `+${pct} % de dégâts reçus`,
         raisons: {
           allies: 'protège ses alliés, pas lui',
-          hausseSubie: 'protège ses alliés, et augmente les dégâts que lui-même reçoit',
           etat: "dépend d'un état du combat que les fiches ne disent pas",
           courbe: 'sa valeur suit une échelle que le jeu ne donne pas',
           coupMortel: "fait survivre à un coup mortel : le verdict n'en tient pas compte",
@@ -5206,6 +5208,8 @@ export const fr = {
         allie: "passif d'un allié",
         part: (libelle: string, pct: string) => `${libelle} −${pct} %`,
         critique: (nom: string, facteur: string) => `${nom} : coup critique × ${facteur}`,
+        // Un passif du défenseur qui augmente les dégâts qu'il reçoit.
+        hausse: (nom: string, pct: string) => `${nom} +${pct} %`,
       },
       ignore: 'Ce sort ignore les effets bénéfiques qui réduisent les dégâts : il passe les boucliers et ne compte pas le buff de DEF du défenseur. Ses passifs, ses artéfacts et sa relique comptent.',
     },

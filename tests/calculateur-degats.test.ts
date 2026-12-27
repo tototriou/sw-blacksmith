@@ -196,10 +196,10 @@ export function testCalculateurDefenseur() {
   };
   const oppose: DefenseOpposee = {
     artefactsPct: 6, tenacitePct: 2, passifPct: 35, passif: null, parLAllie: false, reductionPct: 43, critRecuPct: 8,
-    facteurRenvoi: 1, facteurCritique: 1, passifCritique: null,
+    haussePct: 0, hausses: [], facteurRenvoi: 1, facteurCritique: 1, passifCritique: null,
   };
   const contre = reglageContreLeDefenseur(
-    { ...reglage, critMode: 'crit', enemyReductionPct: 99, enemyCritDmgRecuPct: 99, enemyReductionFacteur: 0.1 },
+    { ...reglage, critMode: 'crit', enemyReductionPct: 99, enemyCritDmgRecuPct: 99, enemyReductionFacteur: 0.1, enemyDmgRecuEnPlusPct: 99 },
     defenseur, avecBuff, 60, oppose,
   );
   egal(
@@ -221,6 +221,13 @@ export function testCalculateurDefenseur() {
     'le mode de critique est celui du coup demandé, pas celui que le réglage portait',
   );
   ok(!('enemyReductionFacteur' in contre) || contre.enemyReductionFacteur === undefined, 'sans facteur : le champ multiplicatif est retiré, pas laissé à ce que le réglage portait');
+  egal(contre.enemyDmgRecuEnPlusPct, undefined, 'sans passif qui augmente les dégâts reçus : ce champ aussi est retiré');
+  egal(
+    reglageContreLeDefenseur(reglage, defenseur, avecBuff, 60, { ...oppose, haussePct: 15, hausses: [{ skillCom2usId: 6664, nom: 'Knighthood', pct: 15 }] })
+      .enemyDmgRecuEnPlusPct,
+    15,
+    'un passif qui augmente les dégâts reçus : écrit dans le réglage, à part de la réduction',
+  );
 
   titre('Calculateur — les réductions multiplicatives du défenseur : Renvoi de dégâts sur tout coup, passif sur coup critique reçu');
   const multiplie = { ...oppose, facteurRenvoi: 0.7, facteurCritique: 0.5 };

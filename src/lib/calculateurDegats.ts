@@ -28,6 +28,7 @@ import {
   lignesDefensives,
   passifDeReductionRetenu,
   reductionDeLaRegle,
+  type HausseSubie,
   type PassifDeProtection,
   type PassifDeReduction,
   type RegleDeReduction,
@@ -186,6 +187,11 @@ export interface EtatDuDefenseur {
    */
   protections?: readonly PassifDeProtection[];
   /**
+   * Ses passifs qui augmentent les dégâts qu'il reçoit
+   * (`reductionsDuMonstre(...).hausses` : Darion au second éveil).
+   */
+  haussesSubies?: readonly HausseSubie[];
+  /**
    * La réduction qu'un allié pose sur lui par son passif
    * (`reductionPourSesAllies` : Darion, Dias, Kiel…). Elle concourt avec son
    * propre passif : seule la plus forte compte.
@@ -235,6 +241,13 @@ export interface DefenseOpposee extends PartDuPassif {
   reductionPct: number;
   /** Ligne d'artéfact « Dgts CRIT reçus » (214) : `DamageSetup.enemyCritDmgRecuPct`. */
   critRecuPct: number;
+  /**
+   * Ce que ses propres passifs AJOUTENT aux dégâts qu'il reçoit, en % :
+   * `DamageSetup.enemyDmgRecuEnPlusPct`.
+   */
+  haussePct: number;
+  /** Les passifs qui donnent `haussePct`. */
+  hausses: readonly HausseSubie[];
   /** Le facteur du buff Renvoi de dégâts, sur tout coup ; 1 sans lui. */
   facteurRenvoi: number;
   /** Le facteur d'un passif sur un coup CRITIQUE reçu (Camilla) ; 1 sans lui. */
@@ -265,12 +278,17 @@ function partDuPassif(etat: EtatDuDefenseur, situation: SituationDuCoup): PartDu
  *
  * Les deux facteurs sont des réductions MULTIPLICATIVES, à part de cette
  * somme (swcalc, cité : buff Renvoi de dégâts, Camilla).
+ *
+ * `haussePct` va dans l'autre sens : ce qu'un passif du défenseur ajoute aux
+ * dégâts qu'il reçoit (Darion au second éveil). Ce n'est pas un effet
+ * bénéfique : un sort qui ignore les effets de réduction la subit toujours.
  */
 export function defenseOpposee(defenseur: Combattant, etat: EtatDuDefenseur, situation: SituationDuCoup): DefenseOpposee {
   const lignes = lignesDefensives(defenseur.artefacts, situation.elementAttaquant);
   const tenacitePct = apportExclusive(defenseur.relique, defenseur.stats, etat.reglage, defenseur.propres, defenseur.element)
     .reductionPct;
   const passif = partDuPassif(etat, situation);
+  const hausses = etat.haussesSubies ?? [];
   let passifCritique: PassifDeProtection | null = null;
   let facteurCritique = 1;
   for (const p of etat.protections ?? []) {
@@ -285,6 +303,8 @@ export function defenseOpposee(defenseur: Combattant, etat: EtatDuDefenseur, sit
     ...passif,
     reductionPct: lignes.reductionPct + tenacitePct + passif.passifPct,
     critRecuPct: lignes.critRecuPct,
+    haussePct: hausses.reduce((somme, h) => somme + h.pct, 0),
+    hausses,
     facteurRenvoi: etat.renvoiDeDegats ? 1 - RENVOI_REDUCTION_PCT / 100 : 1,
     facteurCritique,
     passifCritique,
@@ -323,6 +343,8 @@ export function reglageContreLeDefenseur(
     enemyCritDmgRecuPct: oppose.critRecuPct,
     // Absent quand rien ne multiplie : le réglage reste celui d'un adversaire tapé à la main.
     enemyReductionFacteur: facteur === 1 ? undefined : facteur,
+    // De même, absent sans passif qui augmente les dégâts reçus.
+    enemyDmgRecuEnPlusPct: oppose.haussePct > 0 ? oppose.haussePct : undefined,
   };
 }
 

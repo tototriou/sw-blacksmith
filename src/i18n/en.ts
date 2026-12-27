@@ -4826,6 +4826,7 @@ export const en: Dictionnaire = {
           sansEffet: 'no effect on this skill',
           coupe: 'locked',
           horsCalcul: 'not counted',
+          hausse: (pct: string) => `counts for this skill: +${pct}%`,
           protection: {
             plafondParCoup: 'caps a hit of this skill',
             coupMortelAnnule: 'cancels a hit of this skill',
@@ -4846,9 +4847,9 @@ export const en: Dictionnaire = {
           coupMortelAnnule: 'the first hit that should have killed it is cancelled',
           critiqueReduit: (facteur: string) => `the damage of a critical hit it takes is multiplied by ${facteur}`,
         },
+        hausse: (pct: string) => `+${pct}% damage taken`,
         raisons: {
           allies: 'protects its allies, not itself',
-          hausseSubie: 'protects its allies, and increases the damage it takes itself',
           etat: 'depends on a combat state the sheets do not tell',
           courbe: 'its value follows a scale the game does not give',
           coupMortel: 'lets it survive a lethal hit: the verdict does not account for it',
@@ -4900,6 +4901,7 @@ export const en: Dictionnaire = {
         allie: 'an ally’s passive',
         part: (libelle: string, pct: string) => `${libelle} −${pct}%`,
         critique: (nom: string, facteur: string) => `${nom}: critical hit × ${facteur}`,
+        hausse: (nom: string, pct: string) => `${nom} +${pct}%`,
       },
       ignore: 'This skill ignores beneficial effects that reduce damage: it goes through shields and does not count the defender’s DEF buff. Its passives, artifacts and relic count.',
     },

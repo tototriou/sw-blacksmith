@@ -10,6 +10,7 @@ export const DAMAGE_SETUP_CLASSIFICATION = {
   enemyHpNotDestroyed: 'contexte', enemyDestroyedHpPct: 'legacy-contexte',
   enemySpd: 'contexte', adversaire: 'contexte', enemyElement: 'contexte',
   enemyReductionPct: 'contexte', enemyCritDmgRecuPct: 'contexte', enemyReductionFacteur: 'contexte',
+  enemyDmgRecuEnPlusPct: 'contexte',
   leaderSkill: 'contexte', leaderSpeedPct: 'legacy-contexte', setsAuraExternes: 'contexte',
   atkBuff: 'contexte', defBuff: 'contexte', spdBuff: 'contexte',
   defBreak: 'contexte', defBreakParLeSort: 'sort', attaqueConjointe: 'sort', pendantTourAllie: 'sort', brand: 'contexte',

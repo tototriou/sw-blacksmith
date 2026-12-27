@@ -65,8 +65,8 @@ et la propriété de relique lues pour le rôle où il est posé.
 
 Les passifs verrouillés sont ceux de l'effet Oubli, dont le texte du jeu dit
 « Passive skills will be locked » : ni les passifs de réduction et de
-protection du défenseur ni ses stats acquises en combat ne comptent. Le passif
-de l'allié compte toujours.
+protection du défenseur, ni celui qui augmente les dégâts qu'il reçoit, ni ses
+stats acquises en combat ne comptent. Le passif de l'allié compte toujours.
 
 L'allié qui réduit les dégâts est un monstre du bestiaire, gardé par son
 `Monster.id`. `alliesReducteurs` rend ceux que l'écran propose : parmi les
@@ -115,7 +115,7 @@ qui manque (un monstre, ou un sort que le calcul sait lire), ou :
 - `ignoreLesReductions` : le sort ignore-t-il les effets bénéfiques qui
   réduisent les dégâts (les boucliers et le buff de DEF) ;
 - les réductions que porte la fiche du défenseur : passifs lus, protections,
-  réductions hors calcul ;
+  passifs qui augmentent les dégâts reçus, réductions hors calcul ;
 - `reductionDeLAllie` : la réduction que l'allié choisi pose sur le défenseur.
 
 Tout ce que le coup lit vient des producteurs de l'Optimizer : passifs de

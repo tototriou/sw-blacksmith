@@ -30,7 +30,7 @@ Dans ce dossier :
 | --- | --- |
 | `src/lib/calculateurDegats.ts` (combattants, défenseur au combat, boucliers, sort coup par coup, variance, verdict) | cette page |
 | `src/lib/calculateurFiche.ts` (fiches, état de l'écran, relecture, passage au calcul), `src/hooks/useCalculateurDegats.ts` | [feat-fiches.md](feat-fiches.md) |
-| `src/lib/reductionsSubies.ts`, `DamageSetup.enemyReductionPct`, `DamageSetup.enemyCritDmgRecuPct`, `DamageSetup.enemyReductionFacteur`, `defenseOpposee` | [feat-reductions-subies.md](feat-reductions-subies.md) |
+| `src/lib/reductionsSubies.ts`, `DamageSetup.enemyReductionPct`, `DamageSetup.enemyCritDmgRecuPct`, `DamageSetup.enemyReductionFacteur`, `DamageSetup.enemyDmgRecuEnPlusPct`, `defenseOpposee` | [feat-reductions-subies.md](feat-reductions-subies.md) |
 | `src/components/outils/calculateur/`, `src/lib/calculateurAffichage.ts` | [feat-ecran.md](feat-ecran.md) |
 | les dégâts eux-mêmes, un passif offensif, un effet d'équipe | [../degats-reels/](../degats-reels/README.md) |
 | ce que la fiche d'un monstre apporte au calcul, `src/lib/contexteDegats.ts` | [../degats-reels/README.md](../degats-reels/README.md#le-changement-touche) |
@@ -83,11 +83,12 @@ ces totaux, son élément et ses PV restants dans le réglage de l'attaquant, et
 retire la saisie en parties de l'adversaire pour que rien ne les réécrive.
 
 `EtatDuDefenseur` porte ce qui change d'un combat à l'autre : ses PV restants,
-les boucliers posés sur lui, ses passifs de réduction et de protection, la
-réduction que pose un allié, le buff Renvoi de dégâts. Ce qu'il oppose aux
-dégâts au-delà de ses stats est rassemblé par `defenseOpposee`, part par part,
-et écrit par `reglageContreLeDefenseur` dans trois champs du réglage de
-l'attaquant : [feat-reductions-subies.md](feat-reductions-subies.md).
+les boucliers posés sur lui, ses passifs de réduction et de protection, ceux
+qui augmentent les dégâts qu'il reçoit, la réduction que pose un allié, le
+buff Renvoi de dégâts. Ce qu'il oppose aux dégâts au-delà de ses stats est
+rassemblé par `defenseOpposee`, part par part, et écrit par
+`reglageContreLeDefenseur` dans quatre champs du réglage de l'attaquant :
+[feat-reductions-subies.md](feat-reductions-subies.md).
 
 `attaquantAuCombat` rend les stats de combat de l'attaquant, celles que son
 sort lit : un passif du défenseur les compare aux siennes (Misty, Feng Yan,

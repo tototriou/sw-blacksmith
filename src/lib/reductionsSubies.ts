@@ -84,9 +84,6 @@ export type StatComparee = 'atk' | 'def' | 'spd';
  *
  * - `allies` : elle protège les alliés du porteur, pas le porteur (elle compte
  *   quand le porteur est l'allié choisi : `reductionPourSesAllies`) ;
- * - `hausseSubie` : en plus de protéger ses alliés, elle augmente les dégâts
- *   que reçoit le porteur, sans qu'on sache où ce pourcentage entre dans
- *   l'équation ;
  * - `etat` : elle dépend d'un état du combat que les deux fiches ne disent pas
  *   (effets posés, tour en cours, compteur, rechargement) ;
  * - `courbe` : sa valeur suit une échelle que le jeu n'écrit pas ;
@@ -101,7 +98,6 @@ export type StatComparee = 'atk' | 'def' | 'spd';
  */
 export type RaisonHorsCalcul =
   | 'allies'
-  | 'hausseSubie'
   | 'etat'
   | 'courbe'
   | 'coupMortel'
@@ -297,6 +293,18 @@ const PORTEURS_DE_REDUCTION_POUR_ALLIES_CONNUS: Record<number, number> = {
   36414: 25514, // Ruhe
 };
 
+// Les passifs qui AUGMENTENT les dégâts que reçoit leur porteur, en % : ce que
+// le calcul ajoute quand ce monstre est le défenseur.
+//
+// Que ces dégâts en plus soient comptés est une règle donnée par l'utilisateur
+// (2026-12-27, sans relevé en jeu). ⚠️ Où ils entrent dans l'équation est une
+// HYPOTHÈSE, ni citée ni mesurée : `DamageSetup.enemyDmgRecuEnPlusPct`.
+const HAUSSES_SUBIES_PAR_ID_CONNUS: Record<number, number> = {
+  // Knighthood (Darion, second éveil) : « Decreases the damage that other
+  // allies receive by 30%, but increases the damage you receive by 15% ».
+  6664: 15,
+};
+
 // Les compétences qui réduisent, annulent ou plafonnent des dégâts reçus et que
 // le calcul ne lit pas, avec la raison.
 //
@@ -308,7 +316,7 @@ const REDUCTIONS_HORS_CALCUL_PAR_ID_CONNUS: Record<number, Exclude<RaisonHorsCal
   // ── Protègent les alliés du porteur ──────────────────────────────────────
   1714: 'allies', // Resist Element (Priz) : « on the ally », Eau, Feu et Vent
   6614: 'allies', // Knighthood (Darion) : « other allies »
-  6664: 'hausseSubie', // Knighthood (Darion, second éveil) : « other allies », et +15 % reçus par lui
+  6664: 'allies', // Knighthood (Darion, second éveil) : « other allies » ; ses +15 % reçus : HAUSSES_SUBIES_PAR_ID_CONNUS
   9414: 'allies', // Heavenly Protection (Nigong) : tous les alliés, sort en rechargement
   12112: 'allies', // Roll Again (Ludo) : tous les alliés, selon le dé
   13512: 'allies', // Statue of Protection (Kunite) : alliés, coups multiples
@@ -420,11 +428,20 @@ export interface PassifDeProtection {
   protection: ProtectionDuPorteur;
 }
 
+/** Un passif qui augmente les dégâts que reçoit son porteur, de `pct` %. */
+export interface HausseSubie {
+  skillCom2usId: number;
+  nom: string;
+  pct: number;
+}
+
 export interface ReductionsDuMonstre {
   /** Les passifs dont le calcul lit la réduction. */
   passifs: PassifDeReduction[];
   /** Les passifs qui plafonnent, annulent ou divisent un coup reçu, et que le calcul lit. */
   protections: PassifDeProtection[];
+  /** Les passifs qui augmentent les dégâts que reçoit le monstre, et que le calcul lit. */
+  hausses: HausseSubie[];
   /** Les réductions que porte la fiche et que le calcul ne lit pas, pour le dire. */
   horsCalcul: ReductionHorsCalcul[];
 }
@@ -437,11 +454,15 @@ export interface ReductionsDuMonstre {
 export function reductionsDuMonstre(detail: DetailMonstre | null): ReductionsDuMonstre {
   const passifs: PassifDeReduction[] = [];
   const protections: PassifDeProtection[] = [];
+  const hausses: HausseSubie[] = [];
   const horsCalcul: ReductionHorsCalcul[] = [];
   for (const c of detail?.competences ?? []) {
     if (c.com2usId == null) continue;
     // Le nom du jeu, sans le suffixe « (Passive) » : la règle de « Stats acquises en combat ».
     const nom = c.nom.replace(/\s*\(Passive\)\s*$/i, '');
+    // Une hausse est une clause DE PLUS du passif : sa réduction se classe à la suite.
+    const hausse = HAUSSES_SUBIES_PAR_ID_CONNUS[c.com2usId];
+    if (hausse !== undefined) hausses.push({ skillCom2usId: c.com2usId, nom, pct: hausse });
     const regle = REDUCTIONS_SUBIES_PAR_ID_CONNUS[c.com2usId];
     if (regle) {
       passifs.push({ skillCom2usId: c.com2usId, nom, regle });
@@ -459,7 +480,7 @@ export function reductionsDuMonstre(detail: DetailMonstre | null): ReductionsDuM
       horsCalcul.push({ skillCom2usId: c.com2usId, nom, raison: 'nonClasse' });
     }
   }
-  return { passifs, protections, horsCalcul };
+  return { passifs, protections, hausses, horsCalcul };
 }
 
 /** La réduction qu'un monstre pose sur ses alliés par son passif. */
@@ -576,12 +597,14 @@ export function coupIgnoreLesReductions(detail: DetailMonstre | null, skillCom2u
 export const REDUCTIONS_CLASSEES: {
   lues: readonly number[];
   protections: readonly number[];
+  hausses: readonly number[];
   horsCalcul: readonly number[];
   pourAllies: readonly number[];
   porteursPourAllies: readonly number[];
 } = {
   lues: Object.keys(REDUCTIONS_SUBIES_PAR_ID_CONNUS).map(Number),
   protections: Object.keys(PROTECTIONS_PAR_ID_CONNUS).map(Number),
+  hausses: Object.keys(HAUSSES_SUBIES_PAR_ID_CONNUS).map(Number),
   horsCalcul: Object.keys(REDUCTIONS_HORS_CALCUL_PAR_ID_CONNUS).map(Number),
   pourAllies: Object.keys(REDUCTIONS_POUR_ALLIES_PAR_ID_CONNUS).map(Number),
   porteursPourAllies: Object.keys(PORTEURS_DE_REDUCTION_POUR_ALLIES_CONNUS).map(Number),

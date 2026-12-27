@@ -6264,6 +6264,11 @@ export interface DamageSetup {
   // (× 0,7) et le passif de Camilla sur un coup critique (× 0,5) en sont.
   // Absent = 1.
   enemyReductionFacteur?: number;
+  // `enemyDmgRecuEnPlusPct` — % de dégâts reçus EN PLUS par un passif de la
+  // cible (Darion, second éveil : 15 %). ⚠️ HYPOTHÈSE, ni citée ni mesurée :
+  // ADDITIF dans le terme Réductions, du côté de la Marque. Voir
+  // `termesDuReglage`. Absent = 0.
+  enemyDmgRecuEnPlusPct?: number;
   // Leader skill d'ÉQUIPE (pas le sien, qui n'agit jamais sur lui-même) —
   // choisi dans « Effets actifs », voir `LeaderSkillStat`/
   // `LEADER_SKILL_PRESETS` plus haut. Absent = aucun. ⚠️ Généralise
@@ -7806,7 +7811,14 @@ export function termesDuReglage(
   // 100 % annulent les dégâts, elles ne soignent pas. Le plancher se pose sur
   // chaque somme entière (avec et sans Mirinae), pas sur une part.
   const reductionCible = Math.max(0, setup.enemyReductionPct ?? 0) / 100;
-  const sommeUniverselle = 1 + (setup.brand ? BRAND_BONUS_PCT / 100 : 0) - reductionCible;
+  // Ce qu'un passif de la cible AJOUTE aux dégâts qu'elle reçoit
+  // (`enemyDmgRecuEnPlusPct`). ⚠️ **Hypothèse, ni citée ni mesurée** : dans la
+  // somme, comme la Marque, que swcalc y range (« Artifact + Passive −
+  // Mirinae/Branding »). Si le jeu en faisait un facteur à part, 15 % en plus
+  // sur un passif d'allié de 20 % donneraient × 0,92 (0,80 × 1,15) au lieu de
+  // × 0,95.
+  const hausseCible = Math.max(0, setup.enemyDmgRecuEnPlusPct ?? 0) / 100;
+  const sommeUniverselle = 1 + (setup.brand ? BRAND_BONUS_PCT / 100 : 0) + hausseCible - reductionCible;
   // Les réductions multiplicatives de la cible (`enemyReductionFacteur`)
   // multiplient le terme entier, donc ses deux formes : la somme additive
   // d'abord, plancher compris, puis chaque facteur (swcalc, cité). Comme la

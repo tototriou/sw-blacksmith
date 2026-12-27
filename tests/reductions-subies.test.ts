@@ -175,6 +175,27 @@ export function testReductionsModeleTerme() {
   egal(degats({ enemyReductionFacteur: 1.4 }), nu, 'un facteur au-delà de 1 ne majore rien');
   ok(!('enemyReductionFacteur' in DEFAULT_DAMAGE_SETUP), 'le réglage par défaut ne le porte pas');
 
+  titre('Réductions subies · modèle — HYPOTHÈSE, ni citée ni mesurée : ce qu’un passif de la cible ajoute aux dégâts reçus entre dans la somme');
+  ok(proche(degats({ enemyDmgRecuEnPlusPct: 15 }), nu * 1.15), '15 % de dégâts reçus en plus, seuls : × 1,15');
+  ok(
+    proche(degats({ enemyDmgRecuEnPlusPct: 15, enemyReductionPct: 20 }), nu * 0.95),
+    'avec 20 % de passif d’un allié : × (1 + 0,15 − 0,20) = × 0,95 (une somme)…',
+  );
+  ok(!proche(degats({ enemyDmgRecuEnPlusPct: 15, enemyReductionPct: 20 }), nu * 0.8 * 1.15), '… et non × 0,80 × 1,15 = × 0,92 (ce que donnerait un facteur à part)');
+  ok(
+    proche(degats({ enemyDmgRecuEnPlusPct: 15, brand: true, mirinaeActif: true }), nu * 1.7),
+    'avec la Marque et Mirinae : × (1 + 0,25 + 0,30 + 0,15)',
+  );
+  ok(
+    proche(degats({ enemyDmgRecuEnPlusPct: 15, enemyReductionFacteur: 0.7 }), nu * 1.15 * 0.7),
+    'le facteur multiplicatif reste à part : × 1,15 × 0,70',
+  );
+  egal(degats({ enemyDmgRecuEnPlusPct: 15, enemyReductionPct: 160 }), 0, 'sous 160 % de réduction : toujours aucun dégât');
+  egal(degats({ enemyDmgRecuEnPlusPct: 0 }), nu, 'à 0 : le même nombre, au dernier bit');
+  egal(degats({ enemyDmgRecuEnPlusPct: undefined }), nu, 'absent : de même');
+  egal(degats({ enemyDmgRecuEnPlusPct: -15 }), nu, 'une valeur négative ne réduit rien : ce n’est pas une réduction');
+  ok(!('enemyDmgRecuEnPlusPct' in DEFAULT_DAMAGE_SETUP), 'le réglage par défaut ne le porte pas');
+
   titre('Réductions subies · modèle — CITÉ de swcalc, non mesuré : les Dgts CRIT reçus se retranchent des Dgts CRIT de l’attaquant');
   const moinsVingt = STATS.map((s) => (s.key === 'cd' ? { ...s, bonus: s.bonus - 20, total: s.total - 20 } : s));
   ok(
@@ -197,6 +218,9 @@ export function testReductionsModeleCorpus() {
     // Une réduction multiplicative (buff Renvoi de dégâts) : son facteur, quoi que porte le réglage.
     [{}, { enemyReductionFacteur: 0.7 }, 0.7],
     [{ brand: true, defBreak: true, atkBuff: true, critMode: 'normal' }, { enemyReductionFacteur: 0.7 }, 0.7],
+    // Ce qu'un passif de la cible ajoute aux dégâts reçus (Darion, second éveil) : dans la somme.
+    [{}, { enemyDmgRecuEnPlusPct: 15 }, 1.15],
+    [{ brand: true, defBreak: true, atkBuff: true, critMode: 'normal' }, { enemyDmgRecuEnPlusPct: 15 }, 1.4 / 1.25],
   ];
   const ecarts: string[] = [];
   const ecartsSelonPv: string[] = [];
@@ -230,7 +254,10 @@ export function testReductionsModeleCorpus() {
           continue;
         }
         selonPv++;
-        if (avec / sans > rapport + 1e-9 || avec / sans < rapport * 0.9) ecartsSelonPv.push(ligne);
+        // Réduit, le sort perd au plus un dixième de plus que le terme ; sous
+        // une hausse, la cible descend plus vite : il gagne au plus un dixième de plus.
+        const [bas, haut] = rapport < 1 ? [rapport * 0.9, rapport] : [rapport, rapport * 1.1];
+        if (avec / sans > haut + 1e-9 || avec / sans < bas - 1e-9) ecartsSelonPv.push(ligne);
       }
       // Au-delà de 100 %, même sous la Marque et Mirinae : rien, sur chaque part.
       const annule = degatsDuContexte(
@@ -243,26 +270,28 @@ export function testReductionsModeleCorpus() {
   }
   ok(compares > 8000, `${compares} calculs comparés`);
   ok(bombes > 0 && fixes > bombes, `dont ${bombes} de bombe et ${fixes} à dégâts fixes`);
-  egal(ecarts.slice(0, 8), [], 'aucun sort n’échappe à la réduction additive ni au facteur multiplicatif, avec ou sans Marque');
+  egal(ecarts.slice(0, 8), [], 'aucun sort n’échappe à la réduction additive, au facteur multiplicatif ni à la hausse des dégâts reçus, avec ou sans Marque');
   ok(selonPv > 0, `${selonPv} calculs de sorts qui suivent les PV restants de la cible, coup après coup`);
-  egal(ecartsSelonPv.slice(0, 8), [], 'ceux-là la reçoivent à chaque coup, jamais moins que le terme et au plus un dixième de plus (la cible reste plus haute en PV)');
+  egal(ecartsSelonPv.slice(0, 8), [], 'ceux-là les reçoivent à chaque coup, jamais moins que le terme et au plus un dixième de plus (la cible reste plus haute en PV sous une réduction, descend plus vite sous une hausse)');
   egal(nonAnnules.slice(0, 8), [], 'à 160 % de réduction, aucun sort ne frappe ni ne soigne, bombes et dégâts bruts compris');
 }
 
 export function testReductionsModeleRecette() {
-  titre('Réductions subies · recette — trois nombres validés, classés « contexte », lus par l’écran et la ligne de commande');
+  titre('Réductions subies · recette — quatre nombres validés, classés « contexte », lus par l’écran et la ligne de commande');
+  const CHAMPS = ['enemyReductionPct', 'enemyCritDmgRecuPct', 'enemyReductionFacteur', 'enemyDmgRecuEnPlusPct'] as const;
   egal(
-    [DAMAGE_SETUP_CLASSIFICATION.enemyReductionPct, DAMAGE_SETUP_CLASSIFICATION.enemyCritDmgRecuPct, DAMAGE_SETUP_CLASSIFICATION.enemyReductionFacteur],
-    ['contexte', 'contexte', 'contexte'],
+    CHAMPS.map((champ) => DAMAGE_SETUP_CLASSIFICATION[champ]),
+    ['contexte', 'contexte', 'contexte', 'contexte'],
     'ils décrivent l’adversaire : classés « contexte »',
   );
   const setup: DamageSetup = {
     ...DEFAULT_DAMAGE_SETUP, skillCom2usId: FLYING_CARDS, enemyReductionPct: 35, enemyCritDmgRecuPct: 8, enemyReductionFacteur: 0.7,
+    enemyDmgRecuEnPlusPct: 15,
   };
   const garde = damageSetupApresChangementMonstre(setup);
   egal(
-    [garde.enemyReductionPct, garde.enemyCritDmgRecuPct, garde.enemyReductionFacteur],
-    [35, 8, 0.7],
+    CHAMPS.map((champ) => garde[champ]),
+    [35, 8, 0.7, 15],
     'ils survivent à un changement de monstre, comme les PV et la DEF de l’adversaire',
   );
 
@@ -275,20 +304,15 @@ export function testReductionsModeleRecette() {
   });
   const lire = (valeur: unknown) => parseOptimizerRecipe(JSON.stringify(valeur), fr);
   const relue = lire(recette).recipe;
-  egal(relue?.damageSetup, setup, 'aller-retour : la recette relue porte les trois champs');
+  egal(relue?.damageSetup, setup, 'aller-retour : la recette relue porte les quatre champs');
   const sansChamps = JSON.parse(JSON.stringify(recette));
-  delete sansChamps.damageSetup.enemyReductionPct;
-  delete sansChamps.damageSetup.enemyCritDmgRecuPct;
-  delete sansChamps.damageSetup.enemyReductionFacteur;
+  for (const champ of CHAMPS) delete sansChamps.damageSetup[champ];
   const relueSans = lire(sansChamps).recipe;
   ok(
-    relueSans !== null &&
-      !('enemyReductionPct' in relueSans.damageSetup) &&
-      !('enemyCritDmgRecuPct' in relueSans.damageSetup) &&
-      !('enemyReductionFacteur' in relueSans.damageSetup),
+    relueSans !== null && CHAMPS.every((champ) => !(champ in relueSans.damageSetup)),
     'une recette d’avant ces champs est acceptée, sans clé ajoutée',
   );
-  for (const champ of ['enemyReductionPct', 'enemyCritDmgRecuPct', 'enemyReductionFacteur'] as const) {
+  for (const champ of CHAMPS) {
     for (const [valeur, motif] of [['35', 'texte'], [null, 'null'], [true, 'booléen'], [{}, 'objet']] as [unknown, string][]) {
       const resultat = lire({ ...recette, damageSetup: { ...setup, [champ]: valeur } });
       ok(resultat.recipe === null && !!resultat.error?.includes(`damageSetup.${champ} `), `${champ} refusé avec son chemin : ${motif}`);
@@ -296,8 +320,8 @@ export function testReductionsModeleRecette() {
   }
   const contexte = relue && buildRealDamageContext(relue, LUSHEN, []);
   egal(
-    [contexte?.setup.enemyReductionPct, contexte?.setup.enemyCritDmgRecuPct, contexte?.setup.enemyReductionFacteur],
-    [35, 8, 0.7],
+    CHAMPS.map((champ) => contexte?.setup[champ]),
+    [35, 8, 0.7, 15],
     'le contexte de la ligne de commande les porte, comme celui de l’écran (même producteur)',
   );
 }
@@ -408,7 +432,7 @@ export function testReductionsTable() {
   egal(raisonDe(10812), 'courbe', 'Brawler’s Will (Trevor) : « selon ses PV perdus », sans échelle écrite');
   egal(raisonDe(18613), undefined, 'Full of Spirit (Byungchul) : lu, plus rien hors calcul');
   egal(raisonDe(6614), 'allies', 'Knighthood (Darion) : protège ses alliés, pas lui');
-  egal(raisonDe(6664), 'hausseSubie', 'Knighthood (Darion, second éveil) : protège ses alliés, et lui reçoit 15 % de plus, non compté');
+  egal(raisonDe(6664), 'allies', 'Knighthood (Darion, second éveil) : sa réduction protège ses alliés, pas lui');
   egal(raisonDe(25311), 'allies', 'Skyborne Knight (Kiel) : relevé dans le texte, la donnée ne porte pas l’effet');
   egal(raisonDe(12015), undefined, 'Almighty Strength (Mi Ying) : lu, plus rien hors calcul');
   egal(raisonDe(23315), 'etat', 'Limit Drive (Elise) : selon les effets nocifs qu’elle porte');
@@ -418,8 +442,19 @@ export function testReductionsTable() {
   egal(raisonDe(9811), 'autre', 'Trained Skin (Talc) : la moitié sous un seuil de dégâts, pas un pourcentage des dégâts');
   egal(raisonDe(7415), 'allies', 'Control (Dias) : pour lui, sa part pour les alliés reste hors calcul, sa part face à la Lumière est lue');
   egal(raisonDe(6661), 'etat', 'Strong Will (Allen, second éveil) : l’attaquant provoqué reste hors calcul, le seuil de PV est lu');
-  egal(reductionsDuMonstre(fiche(LUSHEN)), { passifs: [], protections: [], horsCalcul: [] }, 'Lushen : aucune réduction');
-  egal(reductionsDuMonstre(null), { passifs: [], protections: [], horsCalcul: [] }, 'sans fiche : aucune réduction');
+  egal(reductionsDuMonstre(fiche(LUSHEN)), { passifs: [], protections: [], hausses: [], horsCalcul: [] }, 'Lushen : aucune réduction');
+  egal(reductionsDuMonstre(null), { passifs: [], protections: [], hausses: [], horsCalcul: [] }, 'sans fiche : aucune réduction');
+
+  titre('Réductions subies · table — RÈGLE DONNÉE PAR L’UTILISATEUR, sans relevé : un passif qui augmente les dégâts reçus par son porteur est compté');
+  egal(
+    reductionsDuMonstre(porteurDe(6664).detail).hausses,
+    [{ skillCom2usId: 6664, nom: 'Knighthood', pct: 15 }],
+    'Knighthood (Darion, second éveil) : « increases the damage you receive by 15% »',
+  );
+  ok(/increases the damage you receive by 15%/i.test(porteurDe(6664).competence.description ?? ''), '… le texte du jeu le dit en ces mots');
+  egal(reductionsDuMonstre(porteurDe(6614).detail).hausses, [], 'Knighthood (Darion, éveil simple) : rien de tel');
+  egal(reductionsDuMonstre(fiche(XING_ZHE)).hausses, [], 'Xing Zhe : rien de tel');
+  egal([...REDUCTIONS_CLASSEES.hausses], [6664], 'la table ne porte aucune entrée sans son test, et inversement');
   egal(
     [
       porteurDe(7913).competence.nom,
@@ -710,7 +745,7 @@ export function testReductionsAffrontement() {
     oppose,
     {
       artefactsPct: 12, tenacitePct: tenacite, passifPct: 35, passif: passifs[0], parLAllie: false, reductionPct: 12 + tenacite + 35, critRecuPct: 8,
-      facteurRenvoi: 1, facteurCritique: 1, passifCritique: null,
+      haussePct: 0, hausses: [], facteurRenvoi: 1, facteurCritique: 1, passifCritique: null,
     },
     'attaquant Vent : 12 % d’artéfact (la ligne Feu ne compte pas), la Ténacité, 35 % de passif, 8 points de Dgts CRIT reçus, aucun facteur',
   );
@@ -753,6 +788,31 @@ export function testReductionsAffrontement() {
   const avecDarion = calculerAffrontement(attaquant, contexte, nu, etat({ reductionDeLAllie: darion }));
   ok(proche(avecDarion.critique.degats, sansPassif.critique.degats * 0.7), 'les dégâts perdent 30 %');
   egal(avecDarion.critique.coups.map((c) => c.parLAllie), [true], 'chaque coup dit que sa réduction vient de l’allié');
+
+  titre('Réductions subies · calculateur — Darion au second éveil en défense reçoit 15 % de dégâts en plus (règle donnée par l’utilisateur ; HYPOTHÈSE : dans la somme)');
+  const hausses = reductionsDuMonstre(porteurDe(6664).detail).hausses;
+  const surDarion = calculerAffrontement(attaquant, contexte, nu, etat({ haussesSubies: hausses }));
+  egal(
+    [surDarion.oppose.haussePct, surDarion.oppose.hausses.map((h) => h.skillCom2usId), surDarion.oppose.reductionPct],
+    [15, [6664], 0],
+    'la hausse est dite à part de ce qu’il oppose, avec le passif qui la donne',
+  );
+  ok(
+    proche(surDarion.normal.degats, sansPassif.normal.degats * 1.15) && proche(surDarion.critique.degats, sansPassif.critique.degats * 1.15),
+    'seule : × 1,15 sur le coup normal et sur le coup critique',
+  );
+  const sousDias = calculerAffrontement(attaquant, contexte, nu, etat({ haussesSubies: hausses, reductionDeLAllie: { quand: 'toujours', pct: 20 } }));
+  ok(
+    proche(sousDias.normal.degats, sansPassif.normal.degats * 0.95),
+    'avec 20 % posés par un allié : × (1 + 0,15 − 0,20) = × 0,95 ; un facteur à part donnerait × 0,92',
+  );
+  const ignoreSansHausse = calculerAffrontement(attaquant, contexte, nu, etat(), { ignoreLesReductions: true });
+  const ignoreAvecHausse = calculerAffrontement(attaquant, contexte, nu, etat({ haussesSubies: hausses }), { ignoreLesReductions: true });
+  ok(
+    proche(ignoreAvecHausse.normal.degats, ignoreSansHausse.normal.degats * 1.15),
+    'un sort qui ignore les effets de réduction la subit toujours : ce n’est pas un effet bénéfique',
+  );
+  egal(calculerAffrontement(attaquant, contexte, nu, etat({ haussesSubies: [] })).normal.degats, sansPassif.normal.degats, 'sans ce passif (ou verrouillé) : le même nombre, au dernier bit');
 
   titre('Réductions subies · calculateur — un passif à condition suit l’élément de l’attaquant et les PV du défenseur');
   egal(defenseOpposee(nu, etat({ passifsDeReduction: kuhn }), face('wind', 49)).passifPct, 40, 'Barrier à 49 % de PV : 40 %');

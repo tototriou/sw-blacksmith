@@ -18,12 +18,14 @@ import {
   EFFET_RENVOI,
   entier,
   etatDeLAllie,
+  etatDeLaHausse,
   etatDeLaProtection,
   etatDuPassif,
   phraseDeLaProtection,
   phraseDeLaRegle,
   phraseDeLEtat,
   phraseDeLEtatDeProtection,
+  pourcent,
   type EtatSurLeSort,
 } from '../../../lib/calculateurAffichage';
 import type { DetailMonstre } from '../../../lib/monsterSkills';
@@ -174,7 +176,7 @@ export default function EtatDefenseur({ etat, setEtat, detail, combatStats, mons
           <p className="label">{d.reductions.titre}</p>
           <HelpPopover title={d.reductions.titre}>{d.reductions.aide}</HelpPopover>
         </div>
-        {reductions.passifs.length === 0 && reductions.protections.length === 0 && reductions.horsCalcul.length === 0 ? (
+        {reductions.passifs.length === 0 && reductions.protections.length === 0 && reductions.hausses.length === 0 && reductions.horsCalcul.length === 0 ? (
           <p className="text-xs text-ink-dim">{d.reductions.aucune}</p>
         ) : (
           <ul className="flex flex-col gap-1.5 text-xs text-ink-dim">
@@ -198,6 +200,19 @@ export default function EtatDefenseur({ etat, setEtat, detail, combatStats, mons
                   <Jeton icone={icone(passif.skillCom2usId)} libelle={passif.nom} />
                   <span>{phraseDeLaProtection(passif.protection, textes)}</span>
                   {calcul.pret && <EtatSurCeSort etat={surLeSort} phrase={phraseDeLEtatDeProtection(surLeSort, passif, textes)} />}
+                </li>
+              );
+            })}
+            {reductions.hausses.map((h) => {
+              const surLeSort = etatDeLaHausse(etat.passifDesactive);
+              const pct = pourcent(h.pct, textes);
+              return (
+                <li key={`hausse-${h.skillCom2usId}`} className="flex flex-wrap items-center gap-x-2 gap-y-1" data-hausse-subie={h.skillCom2usId}>
+                  <Jeton icone={icone(h.skillCom2usId)} libelle={h.nom} />
+                  <span>{d.reductions.hausse(pct)}</span>
+                  {calcul.pret && (
+                    <EtatSurCeSort etat={surLeSort} phrase={surLeSort === 'compte' ? d.reductions.etats.hausse(pct) : d.reductions.etats[surLeSort]} />
+                  )}
                 </li>
               );
             })}

@@ -245,7 +245,19 @@ export function testRenduCalculateurEtatDefenseur() {
   if (!surDarion.calcul.pret) return;
   const horsCalcul = surDarion.calcul.reductions.horsCalcul[0];
   egal(ligne(etatDefenseur(surDarion), 'data-reduction-hors-calcul', horsCalcul.skillCom2usId),
-    `${horsCalcul.nom} non compté : protège ses alliés, et augmente les dégâts que lui-même reçoit`, 'Darion en défenseur : son passif est signalé non compté, avec la raison');
+    `${horsCalcul.nom} non compté : protège ses alliés, pas lui`, 'Darion en défenseur : la réduction de son passif est signalée non comptée, avec la raison');
+  // Les 15 % de dégâts qu'il reçoit en plus, eux, sont comptés : sa fiche et le résultat le disent.
+  egal(ligne(etatDefenseur(surDarion), 'data-hausse-subie', horsCalcul.skillCom2usId),
+    `${horsCalcul.nom} +15 % de dégâts reçus compte pour ce sort : +15 %`, '… et les 15 % de dégâts reçus en plus sont dits comptés');
+  egal(lisible(ligne(resultatOrdinateur(surDarion), 'data-oppose')), `Il oppose : ${horsCalcul.nom} +15 %`, '… le résultat les cite, sous le nom du passif');
+  const darionSeul = surDarion.calcul.affrontement.normal.degats;
+  const darionVerrouille = scene(LUSHEN, FLYING_CARDS, DARION_2A, { passifDesactive: true });
+  ok(darionVerrouille.calcul.pret && Math.abs(darionSeul / darionVerrouille.calcul.affrontement.normal.degats - 1.15) < 1e-9,
+    '… ils pèsent × 1,15 sur les dégâts, et plus rien une fois ses passifs verrouillés');
+  egal(ligne(etatDefenseur(darionVerrouille), 'data-hausse-subie', horsCalcul.skillCom2usId),
+    `${horsCalcul.nom} +15 % de dégâts reçus verrouillé`, '… la ligne le dit alors verrouillé');
+  egal(lisible(ligne(resultatOrdinateur(darionVerrouille), 'data-oppose')), 'Il oppose : rien', '… et le résultat ne le cite plus');
+  egal(ligne(etatDefenseur(scene(LUSHEN, FLYING_CARDS, XING_ZHE)), 'data-hausse-subie'), ABSENTE, 'un défenseur sans ce passif : aucune ligne de hausse');
 
   titre('Calculateur · rendu — l’état du défenseur en anglais');
   setChoixLangue('en');

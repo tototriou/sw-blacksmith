@@ -114,7 +114,7 @@ découpage en **brackets** est ce qui décide de tout : chaque terme est additif
 | **DMG%** | `1 + ArtifactOnElement + ArtifactCoOp + Other` | `dmgPct` |
 | **FacteurDéf** | `1000 / (1142 + 3,572 × DEF)` | `defenseFactor` |
 | **Additionnel** | dégâts fixes de sort, et « + N % d'une stat » | `ajoutBrutParCoup` — ne crite pas, ignore la défense |
-| **Réductions** | `Artefact + Passif − Mirinae/Marque`, puis un bucket multiplicatif | `reductions` — `Artefact + Passif` est `enemyReductionPct`, ce que la cible oppose aux dégâts ; le bucket multiplicatif est `enemyReductionFacteur`, un facteur sur le total du coup ([réductions du défenseur](../calculateur-degats/feat-reductions-subies.md)) |
+| **Réductions** | `Artefact + Passif − Mirinae/Marque`, puis un bucket multiplicatif | `reductions` — `Artefact + Passif` est `enemyReductionPct`, ce que la cible oppose aux dégâts ; `enemyDmgRecuEnPlusPct`, ce qu'un passif de la cible ajoute aux dégâts qu'elle reçoit, entre dans la même somme du côté de la Marque (hypothèse, ni citée ni mesurée) ; le bucket multiplicatif est `enemyReductionFacteur`, un facteur sur le total du coup ([réductions du défenseur](../calculateur-degats/feat-reductions-subies.md)) |
 | **Variance** | ±2,8 % | volontairement hors modèle |
 
 ⚠️ **Le piège de cette formule est de confondre « additif » et « dans le même
@@ -149,11 +149,17 @@ Dégâts = ( Mult × Crit × FacteurDéf + Additionnel ) × Réductions × coups
   importe ces mêmes constantes plutôt que d'en garder une copie.
 - **Additionnel** — un sort à **dégâts fixes** passe par cette branche : ni
   critique, ni facteur de défense.
-- **Réductions** — `+25 %` si la **marque** (Branding) est active, moins ce
-  que la cible oppose aux dégâts (`enemyReductionPct`), dans la même somme ;
-  puis le produit de ses réductions multiplicatives (`enemyReductionFacteur`).
+- **Réductions** — `+25 %` si la **marque** (Branding) est active, plus ce
+  qu'un passif de la cible ajoute aux dégâts qu'elle reçoit
+  (`enemyDmgRecuEnPlusPct` : Darion au second éveil, 15 %), moins ce que la
+  cible oppose aux dégâts (`enemyReductionPct`), dans la même somme ; puis le
+  produit de ses réductions multiplicatives (`enemyReductionFacteur`).
+  ⚠️ La place de `enemyDmgRecuEnPlusPct` dans la somme est une **hypothèse**,
+  ni citée ni mesurée : swcalc n'en parle pas. Si le jeu en faisait un
+  facteur à part, 15 % en plus sur 20 % de réduction donneraient × 0,92 au
+  lieu de × 0,95.
   Seul le [Calculateur de dégâts](../calculateur-degats/feat-reductions-subies.md)
-  écrit ces deux champs.
+  écrit ces trois champs.
 
 **Effets de combat modélisés** (potences de base, tronquées vers le bas
 comme le décrit [../mecaniques/](../mecaniques/) ; aucun bonus d'effet

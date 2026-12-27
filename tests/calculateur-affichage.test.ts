@@ -6,13 +6,15 @@
 //    « sans effet » alors qu'il a réduit un coup ;
 //  - la réduction d'un allié attribuée au passif du défenseur, ou l'inverse ;
 //  - une part que le calcul a comptée et que l'écran ne cite pas (buff Renvoi
-//    de dégâts, facteur sur coup critique) ;
+//    de dégâts, facteur sur coup critique, passif qui augmente les dégâts
+//    reçus) ;
 //  - un coup annulé ou plafonné que le résultat tairait.
 
 import {
   EFFET_RENVOI,
   entier,
   etatDeLAllie,
+  etatDeLaHausse,
   etatDeLaProtection,
   etatDuPassif,
   partDesPvMax,
@@ -50,7 +52,7 @@ function sort(coups: CoupRecu[]): IssueDuSort {
 }
 const OPPOSE: DefenseOpposee = {
   artefactsPct: 0, tenacitePct: 0, passifPct: 0, passif: null, parLAllie: false, reductionPct: 0, critRecuPct: 0,
-  facteurRenvoi: 1, facteurCritique: 1, passifCritique: null,
+  haussePct: 0, hausses: [], facteurRenvoi: 1, facteurCritique: 1, passifCritique: null,
 };
 
 export function testCalculateurAffichageNombres() {
@@ -162,6 +164,19 @@ export function testCalculateurAffichageParts() {
   egal(partsOpposees({ ...allie, parLAllie: false, passif: STONE_MONKEY }, fr, 'Darion').map((p) => p.texte), ['Stone Monkey −30 %'],
     'le nom de l’allié ne remplace pas celui du passif du défenseur');
   egal(partsOpposees({ ...OPPOSE, facteurRenvoi: 0.7 }, en).map((p) => p.cle), ['renvoi'], 'le buff seul : une seule part');
+
+  // Un passif qui augmente les dégâts reçus : sous son nom, en dernier, avec un « + ».
+  const knighthood = { skillCom2usId: 6664, nom: 'Knighthood', pct: 15 };
+  const hausse: DefenseOpposee = { ...allie, haussePct: 15, hausses: [knighthood] };
+  egal(partsOpposees(hausse, fr, 'Dias').map((p) => [p.cle, p.texte]), [['passif', 'Dias −30 %'], ['hausse', 'Knighthood +15 %']],
+    'un passif qui augmente les dégâts reçus : nommé, après les réductions, avec un « + »');
+  egal(partsOpposees({ ...OPPOSE, haussePct: 15, hausses: [knighthood] }, en).map((p) => p.texte), ['Knighthood +15%'], '… en anglais aussi, seul');
+  egal([etatDeLaHausse(false), etatDeLaHausse(true)], ['compte', 'coupe'], 'il compte sur tout sort, sauf passifs verrouillés');
+  egal(
+    [fr.calculateur.defenseur.reductions.hausse('15'), fr.calculateur.defenseur.reductions.etats.hausse('15')],
+    ['+15 % de dégâts reçus', 'compte pour ce sort : +15 %'],
+    'la ligne de la fiche du défenseur : ce qu’il fait, et ce qu’il ajoute sur ce sort',
+  );
 }
 
 export function testCalculateurAffichageCoups() {
@@ -185,7 +200,7 @@ export function testCalculateurAffichageCoups() {
 
   titre('Calculateur · affichage — une survie à un coup mortel hors calcul n’est signalée que si un coup peut tuer');
   const reductions: ReductionsDuMonstre = {
-    passifs: [], protections: [],
+    passifs: [], protections: [], hausses: [],
     horsCalcul: [{ skillCom2usId: 10012, nom: 'Elemental King', raison: 'coupMortel' }, { skillCom2usId: 1, nom: 'Autre', raison: 'etat' }],
   };
   const calcule = (verdict: CoupCalcule['verdict']): CoupCalcule => ({ ...sort([coup()]), degatsMin: 0, degatsMax: 0, verdict });

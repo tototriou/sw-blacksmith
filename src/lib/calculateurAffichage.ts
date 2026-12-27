@@ -132,6 +132,11 @@ export function phraseDeLEtat(etat: EtatDUneReduction, t: Dictionnaire): string 
     : e.compteEntre(pourcent(etat.pctMax, t), pourcent(etat.pctMin, t));
 }
 
+/** Ce que devient, sur ce sort, un passif qui augmente les dégâts reçus : il compte, sauf verrouillé. */
+export function etatDeLaHausse(passifDesactive: boolean): EtatSurLeSort {
+  return passifDesactive ? 'coupe' : 'compte';
+}
+
 /** L'état d'une protection, dit en quelques mots. */
 export function phraseDeLEtatDeProtection(etat: EtatSurLeSort, passif: PassifDeProtection, t: Dictionnaire): string {
   const e = t.calculateur.defenseur.reductions.etats;
@@ -139,7 +144,7 @@ export function phraseDeLEtatDeProtection(etat: EtatSurLeSort, passif: PassifDeP
 }
 
 export interface PartOpposee {
-  cle: 'artefacts' | 'tenacite' | 'passif' | 'critRecu' | 'renvoi' | 'critique';
+  cle: 'artefacts' | 'tenacite' | 'passif' | 'critRecu' | 'renvoi' | 'critique' | 'hausse';
   texte: string;
 }
 
@@ -147,7 +152,8 @@ export interface PartOpposee {
  * Ce que le défenseur oppose au premier coup du sort, part par part, sans les
  * parts nulles. La part du passif porte le nom du passif retenu, ou celui de
  * l'allié qui la pose (`nomDeLAllie`). « Dgts CRIT reçus » et le facteur d'un
- * passif sur un coup critique ne jouent que sur le coup critique.
+ * passif sur un coup critique ne jouent que sur le coup critique. Un passif
+ * qui AUGMENTE les dégâts qu'il reçoit vient en dernier, sous son nom.
  */
 export function partsOpposees(oppose: DefenseOpposee, t: Dictionnaire, nomDeLAllie: string | null = null): PartOpposee[] {
   const o = t.calculateur.resultat.oppose;
@@ -161,6 +167,7 @@ export function partsOpposees(oppose: DefenseOpposee, t: Dictionnaire, nomDeLAll
   part('critRecu', artifactSubName(LIGNE_CRIT_RECU, t.jeu), oppose.critRecuPct);
   part('renvoi', nomEffet(t.jeu, EFFET_RENVOI), (1 - oppose.facteurRenvoi) * 100);
   if (oppose.passifCritique) parts.push({ cle: 'critique', texte: o.critique(oppose.passifCritique.nom, pourcent(oppose.facteurCritique, t)) });
+  for (const h of oppose.hausses) parts.push({ cle: 'hausse', texte: o.hausse(h.nom, pourcent(h.pct, t)) });
   return parts;
 }
 

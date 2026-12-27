@@ -481,6 +481,7 @@ export function calculDeLEtat(
       bouclierEnPlus: etat.bouclierEnPlus,
       passifsDeReduction: etat.passifDesactive ? [] : reductions.passifs,
       protections: etat.passifDesactive ? [] : reductions.protections,
+      haussesSubies: etat.passifDesactive ? [] : reductions.hausses,
       reductionDeLAllie: reductionDeLAllie?.regle,
       renvoiDeDegats: etat.renvoiDeDegats,
     },

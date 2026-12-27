@@ -101,9 +101,12 @@ coup critique confondus :
 
 Une protection compte quand un coup a buté sur son plafond, quand un coup a
 été annulé, ou, pour un coup critique réduit, quand le sort peut être
-critique. Une réduction hors du calcul est signalée « non compté », avec sa
-raison. La ligne de l'allié garde sa place sous le sélecteur : le choisir ne
-pousse rien.
+critique. Un passif qui augmente les dégâts que reçoit le défenseur (Darion
+au second éveil) a sa ligne, « +15 % de dégâts reçus », et compte pour tout
+sort tant que ses passifs ne sont pas verrouillés. Une réduction hors du
+calcul est signalée « non compté », avec sa raison : un passif dont le jeu
+n'écrit pas l'échelle (Trevor, Stark…) le dit ainsi. La ligne de l'allié garde
+sa place sous le sélecteur : le choisir ne pousse rien.
 
 ## Le résultat
 
@@ -119,7 +122,8 @@ pousse rien.
   bouclier, les PV perdus, les PV restants.
 - **Le défenseur au combat** : ses PV, sa DEF, le bouclier posé sur lui.
 - **Ce qu'il oppose** au premier coup, part par part (`partsOpposees`) : la
-  réduction d'un allié porte le nom de l'allié.
+  réduction d'un allié porte le nom de l'allié ; un passif qui augmente les
+  dégâts reçus vient en dernier, sous son nom, avec un « + ».
 - **Les remarques** : coup normal et coup critique de mêmes dégâts ; un sort
   qui ignore les effets de réduction, avec ce qu'il passe et ce qui compte
   encore ; une survie à un coup mortel que le calcul ne lit pas, signalée dès

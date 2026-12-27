@@ -6,14 +6,14 @@ Voir aussi : [README.md](README.md),
 Ce que le défenseur oppose aux dégâts au-delà de ses PV et de sa DEF : les
 lignes d'artéfact de dégâts reçus, la propriété Ténacité de sa relique, son
 passif de réduction de dégâts, celui qu'un allié pose sur lui, le buff Renvoi
-de dégâts, et les passifs qui plafonnent, annulent ou divisent un coup. Trois
-fichiers se partagent le sujet :
+de dégâts, les passifs qui plafonnent, annulent ou divisent un coup, et celui
+qui augmente les dégâts qu'il reçoit. Trois fichiers se partagent le sujet :
 
 - [reductionsSubies.ts](../../../src/lib/reductionsSubies.ts) dit **combien et
   quand** : les lignes d'artéfact, les tables des passifs, le sort qui ignore.
   Aucune formule ;
 - [damage.ts](../../../src/lib/damage.ts) dit **où** ces valeurs entrent dans
-  l'équation : trois champs de `DamageSetup`, lus par `termesDuReglage` ;
+  l'équation : quatre champs de `DamageSetup`, lus par `termesDuReglage` ;
 - [calculateurDegats.ts](../../../src/lib/calculateurDegats.ts) les rassemble
   pour un coup (`defenseOpposee`), les écrit dans le réglage de l'attaquant
   (`reglageContreLeDefenseur`) et fait encaisser le sort au défenseur, coup
@@ -37,6 +37,7 @@ Crit = 1 + Skillups + CDrune + CDarti + CDbonus − CDtaken
 | `enemyReductionPct` | % de dégâts reçus en moins : lignes d'artéfact 305 à 309, Ténacité, passif de réduction (celui du défenseur, ou celui de son allié) | dans la somme de `Réductions`, avec la Marque et Mirinae |
 | `enemyCritDmgRecuPct` | points de « Dgts CRIT reçus » en moins : ligne d'artéfact 214 | retranchés du terme Crit (`CDtaken`) ; sans effet sur un coup non critique |
 | `enemyReductionFacteur` | le produit des réductions multiplicatives, entre 0 et 1 : buff Renvoi de dégâts (× 0,7), passif de Camilla sur un coup critique (× 0,5) | un facteur à part, sur le total du coup |
+| `enemyDmgRecuEnPlusPct` | % de dégâts reçus **en plus** par un passif du défenseur : Darion au second éveil (15 %) | dans la somme de `Réductions`, du côté de la Marque (⚠️ hypothèse) |
 
 - **Une somme, pas un second facteur.** La Marque (+25 %) contre un passif de
   35 % donne × 0,90, et non × 1,25 × 0,65 = × 0,8125.
@@ -46,7 +47,10 @@ Crit = 1 + Skillups + CDrune + CDarti + CDbonus − CDtaken
   somme** : un passif de 35 % sous le buff Renvoi de dégâts donne
   × 0,65 × 0,7, et non × (1 − 0,35 − 0,30). Le facteur est borné entre 0 et 1 :
   il ne soigne ni ne majore.
-- **Absents, à zéro ou à 1, les trois champs ne changent rien** : le calcul
+- **Ce qu'un passif ajoute aux dégâts reçus entre dans la somme** : 15 % en
+  plus contre 20 % posés par un allié donnent × 0,95. Une valeur négative ne
+  réduit rien : une réduction a son propre champ.
+- **Absents, à zéro ou à 1, les quatre champs ne changent rien** : le calcul
   rend le même nombre, au dernier bit. L'Optimizer ne les écrit pas et n'a pas
   de contrôle pour eux ; une recette qui les porte les garde (ils sont validés
   par `parseOptimizerRecipe` et classés « contexte »), et la ligne de commande
@@ -64,6 +68,13 @@ Marque. Un relevé qui tranche : le même coup sur Xing Zhe, avec puis sans
 Marque. Rapport de 1,38 (0,90 / 0,65) si elle s'additionne, de 1,25 si elle se
 multiplie.
 
+⚠️ **Hypothèse, ni citée ni mesurée** : ce qu'un passif ajoute aux dégâts
+reçus (`enemyDmgRecuEnPlusPct`) entre dans la même somme, comme la Marque.
+swcalc n'en dit rien. Un relevé qui tranche : le même coup sur Darion au
+second éveil, sans allié puis avec un allié qui pose 20 % (Kiel, Himmel).
+Rapport de 0,826 (0,95 / 1,15) si les 15 % s'additionnent, de 0,80 s'ils
+forment un facteur à part.
+
 ## Ce que le défenseur oppose à un coup
 
 `defenseOpposee` rend chaque part pour une situation (`SituationDuCoup` :
@@ -78,6 +89,7 @@ combat des deux monstres), puis la somme des trois premières :
 | Ligne d'artéfact 214 | `lignesDefensives` | « Dgts CRIT reçus » : toujours, en points de Dgts CRIT |
 | Buff Renvoi de dégâts | `RENVOI_REDUCTION_PCT` | 30 % de dégâts reçus en moins, en facteur (swcalc, cité) |
 | Coup critique réduit | `PROTECTIONS_PAR_ID_CONNUS` | le facteur d'un passif sur un coup critique reçu (Camilla) ; sans effet quand le sort ne peut pas être critique |
+| Hausse des dégâts reçus | `HAUSSES_SUBIES_PAR_ID_CONNUS` | ce qu'un passif du défenseur ajoute aux dégâts qu'il reçoit (Darion au second éveil, 15 %) : `haussePct`, à part de la somme des réductions |
 
 Les passifs de réduction ne se cumulent pas : seul le plus fort s'applique
 (swcalc). Le texte du jeu dit de chaque réduction posée par un allié qu'elle
@@ -153,10 +165,31 @@ une liste. Le test la compare au corpus.
 - Ceux qui dépendent d'un état du combat (Nigong, Ludo, Euldong, Gideon…) n'y
   sont pas : ils restent hors du calcul.
 - **Pour le porteur lui-même**, ces passifs ne comptent pas : sa fiche les
-  signale `allies`. Darion au second éveil reçoit en plus 15 % de dégâts
-  supplémentaires, que le calcul ne lit pas (`hausseSubie`).
+  signale `allies`. Priz ne se protège pas elle-même (« on the ally » :
+  alliés seulement, règle donnée par l'utilisateur le 2026-12-27).
+- **Darion à l'éveil simple n'est pas proposé** dans la liste des alliés de
+  l'écran (même source) : la liste ne montre que les formes jouables, donc
+  son second éveil.
 - **Les passifs verrouillés du défenseur ne touchent pas l'allié** : son passif
   est le sien.
+
+## Le passif qui augmente les dégâts reçus
+
+Knighthood, au second éveil de Darion, protège ses alliés « but increases the
+damage you receive by 15% ». `HAUSSES_SUBIES_PAR_ID_CONNUS` range ces passifs
+par identifiant de compétence, avec leur pourcentage ; `reductionsDuMonstre`
+les rend dans `hausses`, à côté de la réduction pour alliés que la même
+compétence garde hors du calcul.
+
+- Quand ce monstre est le **défenseur**, `defenseOpposee` rend `haussePct` et
+  `reglageContreLeDefenseur` l'écrit dans `enemyDmgRecuEnPlusPct`. Que ces
+  dégâts en plus soient comptés est une règle donnée par l'utilisateur le
+  2026-12-27 ; leur place dans l'équation est une hypothèse
+  ([Dans l'équation](#dans-léquation)).
+- Ce n'est pas un effet bénéfique : un **sort qui ignore** les effets de
+  réduction la subit toujours.
+- C'est un passif du défenseur : ses **passifs verrouillés** (Oubli)
+  l'éteignent.
 
 ## Le sort qui ignore les effets de réduction
 
@@ -186,8 +219,7 @@ ignorée en silence : `reductionsDuMonstre` la rend avec sa raison
 
 | Raison | Ce qu'elle recouvre | Exemples |
 | --- | --- | --- |
-| `allies` | elle protège les alliés du porteur, pas le porteur | Darion, Kiel, Himmel, Priz ; la part « autres alliés » de Dias ; Nigong, Ludo, Euldong, Gideon |
-| `hausseSubie` | elle protège ses alliés et augmente les dégâts que reçoit le porteur | Darion au second éveil |
+| `allies` | elle protège les alliés du porteur, pas le porteur | Darion (éveil et second éveil), Kiel, Himmel, Priz ; la part « autres alliés » de Dias ; Nigong, Ludo, Euldong, Gideon |
 | `etat` | elle dépend d'un état du combat que les deux fiches ne disent pas | Elise, Dr. Albert, Jessica, Amber ; l'attaquant provoqué d'Allen (second éveil) |
 | `courbe` | sa valeur suit une échelle que le jeu n'écrit pas | Trevor, Stark, Robust, Fermion, Crawler, Geralt, Lars |
 | `coupMortel` | le porteur survit à un coup qui devait le tuer : c'est le verdict qui n'en tient pas compte | Theomars, Gamir, les Beast Riders, Fern |
