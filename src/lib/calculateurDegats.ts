@@ -277,13 +277,21 @@ function partDuPassif(etat: EtatDuDefenseur, situation: SituationDuCoup): PartDu
  * pas avec les autres, et swcalc range Darion et Dias parmi eux.
  *
  * Les deux facteurs sont des réductions MULTIPLICATIVES, à part de cette
- * somme (swcalc, cité : buff Renvoi de dégâts, Camilla).
+ * somme (swcalc, cité : buff Renvoi de dégâts, Camilla). Un sort qui ignore
+ * les effets de réduction (`coup.ignoreLesReductions`) passe le buff Renvoi de
+ * dégâts : son facteur vaut alors 1 (règle donnée par l'utilisateur,
+ * 2026-12-27, sans relevé en jeu).
  *
  * `haussePct` va dans l'autre sens : ce qu'un passif du défenseur ajoute aux
  * dégâts qu'il reçoit (Darion au second éveil). Ce n'est pas un effet
  * bénéfique : un sort qui ignore les effets de réduction la subit toujours.
  */
-export function defenseOpposee(defenseur: Combattant, etat: EtatDuDefenseur, situation: SituationDuCoup): DefenseOpposee {
+export function defenseOpposee(
+  defenseur: Combattant,
+  etat: EtatDuDefenseur,
+  situation: SituationDuCoup,
+  coup: CoupDeLAttaquant = {}
+): DefenseOpposee {
   const lignes = lignesDefensives(defenseur.artefacts, situation.elementAttaquant);
   const tenacitePct = apportExclusive(defenseur.relique, defenseur.stats, etat.reglage, defenseur.propres, defenseur.element)
     .reductionPct;
@@ -305,7 +313,7 @@ export function defenseOpposee(defenseur: Combattant, etat: EtatDuDefenseur, sit
     critRecuPct: lignes.critRecuPct,
     haussePct: hausses.reduce((somme, h) => somme + h.pct, 0),
     hausses,
-    facteurRenvoi: etat.renvoiDeDegats ? 1 - RENVOI_REDUCTION_PCT / 100 : 1,
+    facteurRenvoi: etat.renvoiDeDegats && !coup.ignoreLesReductions ? 1 - RENVOI_REDUCTION_PCT / 100 : 1,
     facteurCritique,
     passifCritique,
   };
@@ -578,11 +586,11 @@ export interface Affrontement {
  * d'un coup à l'autre.
  *
  * Un sort qui « ignore les effets bénéfiques qui réduisent les dégâts reçus »
- * (`coup.ignoreLesReductions`) passe les boucliers et ne lit pas le buff de
- * DEF du défenseur ; les passifs de réduction, les lignes d'artéfact et la
- * Ténacité comptent toujours (règle donnée par l'utilisateur, 2026-12-27, qui
- * y range aussi l'Invincibilité, hors de ce calcul). ⚠️ Le buff Renvoi de
- * dégâts n'est pas dans cette liste : sa réduction est gardée, sans relevé.
+ * (`coup.ignoreLesReductions`) passe les boucliers, ne lit pas le buff de DEF
+ * du défenseur et passe son buff Renvoi de dégâts ; les passifs de réduction,
+ * les lignes d'artéfact et la Ténacité comptent toujours (règles données par
+ * l'utilisateur, 2026-12-27, qui y range aussi l'Invincibilité, hors de ce
+ * calcul).
  */
 export function calculerAffrontement(
   attaquant: Combattant,
@@ -604,7 +612,7 @@ export function calculerAffrontement(
     pvRestantsPct: pvPct,
     statsAuCombat: { attaquant: auCombat, defenseur: combat },
   });
-  const oppose = defenseOpposee(defenseur, etat, situation(pvRestantsPct));
+  const oppose = defenseOpposee(defenseur, etat, situation(pvRestantsPct), coup);
   const pvMax = combat.hp;
   const pvActuels = (pvMax * pvRestantsPct) / 100;
   const pvBase = defenseur.stats.find((s) => s.key === 'hp')?.base ?? 0;

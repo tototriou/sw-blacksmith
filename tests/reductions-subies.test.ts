@@ -972,9 +972,12 @@ export function testReductionsAffrontement() {
     'les dégâts sont ceux d’un défenseur nu, moins la somme de ses réductions',
   );
   const renvoiIgnore = calculerAffrontement(attaquant, contexte, protege, { ...etatProtege, renvoiDeDegats: true }, { ignoreLesReductions: true });
-  ok(
-    proche(renvoiIgnore.critique.degats, quiIgnore.critique.degats * 0.7),
-    'HYPOTHÈSE, sans relevé : la réduction du buff Renvoi de dégâts est gardée face à un sort qui ignore',
+  const renvoiOrdinaire = calculerAffrontement(attaquant, contexte, protege, { ...etatProtege, renvoiDeDegats: true });
+  ok(proche(renvoiOrdinaire.critique.degats, normal.critique.degats * 0.7), 'précondition : sur un sort ordinaire, le buff Renvoi de dégâts retire 30 %');
+  egal(
+    [renvoiIgnore.oppose.facteurRenvoi, renvoiIgnore.critique.degats, renvoiIgnore.normal.degats],
+    [1, quiIgnore.critique.degats, quiIgnore.normal.degats],
+    'RÈGLE DONNÉE PAR L’UTILISATEUR, sans relevé : un sort qui ignore passe aussi le buff Renvoi de dégâts',
   );
 }
 

@@ -113,7 +113,8 @@ qui manque (un monstre, ou un sort que le calcul sait lire), ou :
 - le sort retenu (`resolveDamageSkill`) ;
 - `critPossible` : le sort peut-il être critique ;
 - `ignoreLesReductions` : le sort ignore-t-il les effets bénéfiques qui
-  réduisent les dégâts (les boucliers et le buff de DEF) ;
+  réduisent les dégâts (les boucliers, le buff de DEF et le buff Renvoi de
+  dégâts) ;
 - les réductions que porte la fiche du défenseur : passifs lus, protections,
   passifs qui augmentent les dégâts reçus, réductions hors calcul ;
 - `reductionDeLAllie` : la réduction que l'allié choisi pose sur le défenseur.

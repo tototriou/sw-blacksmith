@@ -3,6 +3,7 @@ import type { Monster } from '../../../types';
 import { VARIANCE_DEGATS_PCT, type CoupCalcule, type Verdict } from '../../../lib/calculateurDegats';
 import type { CalculDeLEtat } from '../../../lib/calculateurFiche';
 import {
+  EFFET_RENVOI,
   entier,
   partDesPvMax,
   partsOpposees,
@@ -13,6 +14,7 @@ import {
   survieAuCoupMortel,
 } from '../../../lib/calculateurAffichage';
 import { useTraduction } from '../../../hooks/useLangue';
+import { nomEffet } from '../../../i18n/jeu';
 
 interface Props {
   calcul: CalculDeLEtat;
@@ -218,7 +220,7 @@ function OpposeEtRemarques({ calcul, allie }: Pick<Props, 'calcul' | 'allie'>) {
         {r.oppose.titre} : {parts.length === 0 ? r.oppose.rien : parts.map((p) => p.texte).join(' · ')}
       </p>
       {memesDegats && <p>{r.memesDegats}</p>}
-      {calcul.ignoreLesReductions && <p>{r.ignore}</p>}
+      {calcul.ignoreLesReductions && <p>{r.ignore(nomEffet(textes.jeu, EFFET_RENVOI))}</p>}
       {survie.map((s) => (
         <p key={s.skillCom2usId} className="text-warn">{r.coupMortel(s.nom)}</p>
       ))}

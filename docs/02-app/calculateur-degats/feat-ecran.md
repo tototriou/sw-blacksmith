@@ -123,11 +123,13 @@ sa place sous le sélecteur : le choisir ne pousse rien.
 - **Le défenseur au combat** : ses PV, sa DEF, le bouclier posé sur lui.
 - **Ce qu'il oppose** au premier coup, part par part (`partsOpposees`) : la
   réduction d'un allié porte le nom de l'allié ; un passif qui augmente les
-  dégâts reçus vient en dernier, sous son nom, avec un « + ».
+  dégâts reçus vient en dernier, sous son nom, avec un « + ». Le buff Renvoi
+  de dégâts n'y paraît pas face à un sort qui l'ignore.
 - **Les remarques** : coup normal et coup critique de mêmes dégâts ; un sort
-  qui ignore les effets de réduction, avec ce qu'il passe et ce qui compte
-  encore ; une survie à un coup mortel que le calcul ne lit pas, signalée dès
-  qu'un coup peut tuer (`survieAuCoupMortel`).
+  qui ignore les effets de réduction, avec ce qu'il passe (les boucliers et
+  le buff Renvoi de dégâts, nommé par le lexique) et ce qui compte encore ;
+  une survie à un coup mortel que le calcul ne lit pas, signalée dès qu'un
+  coup peut tuer (`survieAuCoupMortel`).
 
 Sur la fiche de l'attaquant, la carte « Dégâts réels » garde son étiquette
 « Calcul partiel » : un sort dont le total omet une part connue du jeu le dit
@@ -149,5 +151,7 @@ des passifs sont ceux de la donnée, sans le suffixe « (Passive) ».
   l'état du défenseur, le résultat et la page, rendus depuis de vrais calculs
   sur le corpus, aux deux formats et dans les deux langues.
 - Le banc d'affichage (`node tests/banc/run.mjs --ecrans calculateur-degats`) :
-  la page vide, le choix d'équipement, un affrontement, la fenêtre d'import,
-  le résultat.
+  la page vide, le choix d'équipement, un affrontement, un allié qui réduit
+  les dégâts sous le buff Renvoi de dégâts, un sort qui ignore les effets de
+  réduction sur un défenseur dont le passif augmente les dégâts reçus, la
+  fenêtre d'import, le résultat.

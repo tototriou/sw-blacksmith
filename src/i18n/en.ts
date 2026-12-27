@@ -4903,7 +4903,8 @@ export const en: Dictionnaire = {
         critique: (nom: string, facteur: string) => `${nom}: critical hit × ${facteur}`,
         hausse: (nom: string, pct: string) => `${nom} +${pct}%`,
       },
-      ignore: 'This skill ignores beneficial effects that reduce damage: it goes through shields and does not count the defender’s DEF buff. Its passives, artifacts and relic count.',
+      ignore: (renvoi: string) =>
+        `This skill ignores beneficial effects that reduce damage: it goes through shields, the defender’s DEF buff and its ${renvoi} buff. Its passives, artifacts and relic count.`,
     },
   },
   degats: {

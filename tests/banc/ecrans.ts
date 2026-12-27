@@ -292,6 +292,18 @@ const CALCULATEUR_ALLIE_ET_RENVOI: Etape[] = [
   { choisir: { role: 'combobox', nom: 'Allié du défenseur dont le passif réduit les dégâts reçus' }, option: 'Darion' },
   { cliquer: { role: 'switch', nom: 'Réfléchir DEG (−30 %)' } },
 ];
+// Laika et son sort qui ignore les effets de réduction, puis Darion (second
+// éveil) sous le buff de renvoi : son passif augmente les dégâts qu'il reçoit.
+const CALCULATEUR_SORT_QUI_IGNORE: Etape[] = [
+  { saisir: { role: 'combobox', nom: "Choisir l'attaquant…" }, texte: 'Laika' },
+  { cliquer: { role: 'option', nom: 'Laika fire Laika SPD 100' } },
+  { cliquer: bouton("S1 Dragon's Might 4.3 × ATQ · 1 coup · Cible unique · +30 % (compétence maxée)") },
+];
+const CALCULATEUR_DARION_SOUS_RENVOI: Etape[] = [
+  { saisir: { role: 'combobox', nom: 'Choisir le défenseur…' }, texte: 'Darion' },
+  { cliquer: { role: 'option', nom: 'Darion light Darion SPD 98' } },
+  { cliquer: { role: 'switch', nom: 'Réfléchir DEG (−30 %)' } },
+];
 const onglet = (nom: string): Cible => ({ role: 'tab', nom, dans: '[role="tablist"][aria-label="Réglages de recherche"]' });
 const choisirReglage = (nom: string, colonne: string): Etape => ({
   cliquer: onglet(nom), sinonPresent: repere(`[data-colonne="${colonne}"]`),
@@ -929,6 +941,19 @@ export const ECRANS: Ecran[] = [
           ordinateur: [...CALCULATEUR_ATTAQUANT, ...CALCULATEUR_DEFENSEUR, ...CALCULATEUR_ALLIE_ET_RENVOI],
         },
         atteint: [repere('[data-regle-de-l-allie] span >> nth=0'), { role: 'switch', nom: 'Réfléchir DEG (−30 %)' }],
+      },
+      {
+        // La remarque la plus longue du résultat (le sort ignore les effets de
+        // réduction), et la ligne d'un passif qui augmente les dégâts reçus.
+        id: 'ignore', libelle: 'Laika sur Darion : un sort qui ignore les effets de réduction, un passif qui augmente les dégâts reçus',
+        preparation: {
+          telephone: [...CALCULATEUR_SORT_QUI_IGNORE, { cliquer: CALCULATEUR_ONGLET('Défenseur') }, ...CALCULATEUR_DARION_SOUS_RENVOI],
+          ordinateur: [...CALCULATEUR_SORT_QUI_IGNORE, ...CALCULATEUR_DARION_SOUS_RENVOI],
+        },
+        atteint: {
+          telephone: [repere('[data-hausse-subie] b')],
+          ordinateur: [repere('[data-hausse-subie] b'), repere('[data-detail-resultat] [data-oppose]')],
+        },
       },
       {
         id: 'import', libelle: '« Importer un build » : la fenêtre d’import, limitée à un monstre',

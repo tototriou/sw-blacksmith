@@ -5211,7 +5211,8 @@ export const fr = {
         // Un passif du défenseur qui augmente les dégâts qu'il reçoit.
         hausse: (nom: string, pct: string) => `${nom} +${pct} %`,
       },
-      ignore: 'Ce sort ignore les effets bénéfiques qui réduisent les dégâts : il passe les boucliers et ne compte pas le buff de DEF du défenseur. Ses passifs, ses artéfacts et sa relique comptent.',
+      ignore: (renvoi: string) =>
+        `Ce sort ignore les effets bénéfiques qui réduisent les dégâts : il passe les boucliers, le buff de DEF et le buff ${renvoi} du défenseur. Ses passifs, ses artéfacts et sa relique comptent.`,
     },
   },
   // L'objectif « Dégâts réels » : sa fenêtre (DamageSetupModale, DamageSetupCard)

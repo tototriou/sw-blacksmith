@@ -87,7 +87,7 @@ combat des deux monstres), puis la somme des trois premières :
 | Ténacité | `apportExclusive(...).reductionPct` | la propriété unique de la relique, sur les stats du défenseur |
 | Passif | `passifDeReductionRetenu`, `reductionPourSesAllies` | celui qui retire le plus parmi les passifs du défenseur ; la réduction que pose l'allié choisi concourt avec lui, la plus forte seule compte |
 | Ligne d'artéfact 214 | `lignesDefensives` | « Dgts CRIT reçus » : toujours, en points de Dgts CRIT |
-| Buff Renvoi de dégâts | `RENVOI_REDUCTION_PCT` | 30 % de dégâts reçus en moins, en facteur (swcalc, cité) |
+| Buff Renvoi de dégâts | `RENVOI_REDUCTION_PCT` | 30 % de dégâts reçus en moins, en facteur (swcalc, cité) ; rien face à un sort qui ignore les effets de réduction |
 | Coup critique réduit | `PROTECTIONS_PAR_ID_CONNUS` | le facteur d'un passif sur un coup critique reçu (Camilla) ; sans effet quand le sort ne peut pas être critique |
 | Hausse des dégâts reçus | `HAUSSES_SUBIES_PAR_ID_CONNUS` | ce qu'un passif du défenseur ajoute aux dégâts qu'il reçoit (Darion au second éveil, 15 %) : `haussePct`, à part de la somme des réductions |
 
@@ -202,14 +202,13 @@ Visit de Julien et de Guillaume, dont le texte le dit : ils sont ajoutés par
 identifiant.
 
 Ce qu'un tel sort ignore est une règle donnée par l'utilisateur le
-2026-12-27 : les **boucliers**, l'**Invincibilité** (hors de ce calcul) et le
-**buff de DEF** du défenseur. Les passifs de réduction, les lignes d'artéfact
-et la Ténacité comptent toujours. `calculerAffrontement` l'applique : le sort
-passe les boucliers et lit la DEF du défenseur sans son buff.
-
-⚠️ **Hypothèse** : la réduction du buff Renvoi de dégâts est gardée, parce que
-la règle ne le nomme pas. S'il était ignoré, le sort porterait 1 / 0,7 fois
-plus sous ce buff.
+2026-12-27, sans relevé en jeu : les **boucliers**, l'**Invincibilité** (hors
+de ce calcul), le **buff de DEF** du défenseur et son **buff Renvoi de
+dégâts**. Les passifs de réduction, les lignes d'artéfact et la Ténacité
+comptent toujours. `calculerAffrontement` l'applique : le sort passe les
+boucliers, lit la DEF du défenseur sans son buff, et `defenseOpposee` lui rend
+un facteur de Renvoi de dégâts de 1. Sous ce buff, un tel sort porte donc
+1 / 0,7 fois plus qu'un sort ordinaire.
 
 ## Ce qui reste hors du calcul
 

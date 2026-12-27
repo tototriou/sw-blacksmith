@@ -377,9 +377,14 @@ export function testRenduCalculateurResultat() {
   ok(ignore.calcul.pret && ignore.calcul.ignoreLesReductions, 'précondition : Dragon’s Might ignore les effets qui réduisent les dégâts');
   if (!ignore.calcul.pret) return;
   const texteIgnore = texteVisible(resultatOrdinateur(ignore));
-  ok(texteIgnore.includes('il passe les boucliers et ne compte pas le buff de DEF du défenseur. Ses passifs, ses artéfacts et sa relique comptent.'),
+  ok(texteIgnore.includes('il passe les boucliers, le buff de DEF et le buff Réfléchir DEG du défenseur. Ses passifs, ses artéfacts et sa relique comptent.'),
     'un sort qui ignore : la remarque dit ce qu’il passe et ce qui compte encore');
   ok(texteIgnore.includes('Absorbé par le bouclier 0') && texteIgnore.includes('Réduction du passif 35 %'), '… le bouclier n’absorbe rien, le passif compte');
+  // Le buff de renvoi posé : un sort ordinaire le subit, celui qui ignore le passe.
+  const opposeA = (s: Scene) => lisible(ligne(resultatOrdinateur(s), 'data-oppose'));
+  const xingZheSousBuff = { defenseur: ignore.etat.defenseur, renvoiDeDegats: true };
+  egal(opposeA(scene(LUSHEN, FLYING_CARDS, XING_ZHE, xingZheSousBuff)), 'Il oppose : Stone Monkey −35 % · Réfléchir DEG −30 %', 'sort ordinaire sur un défenseur sous Réfléchir DEG : le buff est compté');
+  egal(opposeA(scene(LAIKA, DRAGONS_MIGHT, XING_ZHE, xingZheSousBuff)), 'Il oppose : Stone Monkey −35 %', 'sort qui ignore : le buff n’est plus dans ce que le défenseur oppose');
 
   titre('Calculateur · rendu — l’allié dans le résultat');
   const darion = espece(DARION_2A);
@@ -395,7 +400,7 @@ export function testRenduCalculateurResultat() {
     ok(texte.includes('Lushen, Amputation Magic, on Garo'), 'qui frappe qui');
     ok(texte.includes('Hits of the skill 3, 1 cancelled') && texte.includes('Passive reduction'), 'les coups du sort');
     ok(texte.includes('Critical hit Kills'), 'le verdict');
-    ok(texteVisible(resultatOrdinateur(ignore)).includes('This skill ignores beneficial effects that reduce damage: it goes through shields'), 'la remarque du sort qui ignore');
+    ok(texteVisible(resultatOrdinateur(ignore)).includes('This skill ignores beneficial effects that reduce damage: it goes through shields, the defender’s DEF buff and its Reflect DMG buff.'), 'la remarque du sort qui ignore');
     egal(valeurs(resultatOrdinateur(surGaro), 'aria-label').filter((v) => v.startsWith('Result')), ['Result', 'Result detail'], 'les régions nommées');
   } finally {
     setChoixLangue('auto');

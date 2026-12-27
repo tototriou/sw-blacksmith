@@ -123,7 +123,8 @@ coup (`CoupRecu` : ses dégâts, la part du passif qui l'a réduit, s'il a été
 plafonné ou annulé).
 
 Un sort qui « ignore les effets bénéfiques qui réduisent les dégâts reçus »
-passe les boucliers et lit la DEF du défenseur sans son buff :
+passe les boucliers et le buff Renvoi de dégâts, et lit la DEF du défenseur
+sans son buff :
 [feat-reductions-subies.md](feat-reductions-subies.md#le-sort-qui-ignore-les-effets-de-réduction).
 Un sort qui ne peut pas être critique (`sansCritique`) ne reçoit pas le facteur
 d'un passif sur un coup critique.
