@@ -125,6 +125,11 @@ pousse rien.
   encore ; une survie à un coup mortel que le calcul ne lit pas, signalée dès
   qu'un coup peut tuer (`survieAuCoupMortel`).
 
+Sur la fiche de l'attaquant, la carte « Dégâts réels » garde son étiquette
+« Calcul partiel » : un sort dont le total omet une part connue du jeu le dit
+ici comme dans l'Optimizer (les deux sorts de Byungchul, dont le bonus de
+dégâts selon ses PV perdus n'est pas compté).
+
 ## Textes
 
 Tout vient du dictionnaire (`calculateur`, dans `fr.ts` et `en.ts`). Les noms

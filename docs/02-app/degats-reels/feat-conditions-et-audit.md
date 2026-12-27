@@ -227,7 +227,10 @@ Byungchul critique toujours avec ses deux sorts actifs (Violent Swing,
 Summon Heavenly Kings Gate) : la garantie vient de son passif Full of
 Spirit (« Your attacks will always land as a Critical Hit whenever you
 attack the enemy »), sans condition, même si la prose des sorts n'en dit
-rien et que la donnée ne porte l'effet que sur le S2.
+rien et que la donnée ne porte l'effet que sur le S2. Le bonus de dégâts
+que le même passif donne quand ses PV baissent n'est pas compté : le jeu
+n'en écrit pas l'échelle, et ses deux sorts portent « Calcul partiel »
+([feat-formules-et-combat.md § Calcul partiel — l'étiquette par identifiant](feat-formules-et-combat.md#calcul-partiel--létiquette-par-identifiant)).
 
 Torrent de Leo et Ragdoll utilise un coefficient constant `5,5 × ATQ`.
 L'état de PV n'est pas interpolé : un interrupteur « PV actuels inférieurs à

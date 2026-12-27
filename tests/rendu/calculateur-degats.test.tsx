@@ -53,6 +53,7 @@ const DARION_2A = 15234; // −30 % pour ses alliés, pas pour lui
 const SEARA = 15713;
 const FATE_OF_DESTRUCTION = 7108; // une bombe : jamais critique
 const THEOMARS = 19211; // Endurer : une survie à un coup mortel que le calcul ne lit pas
+const VIOLENT_SWING = 18603; // S1 de Byungchul : le bonus de dégâts de son passif n'est pas compté
 
 const MONSTRES = loadMonstersList();
 const PAR_ID: ReadonlyMap<string, Monster> = new Map(MONSTRES.map((m) => [String(m.id), m]));
@@ -406,6 +407,11 @@ export function testRenduCalculateurVue() {
   const darion = espece(DARION_2A);
   ok(texteVisible(rendre(vue(scene(LUSHEN, FLYING_CARDS, LUSHEN, { allieReducteur: String(darion.id) })))).includes('Il oppose : Darion −30 %'),
     'un allié qui réduit les dégâts est nommé dans le résultat de la page');
+  // Un sort dont le total omet une part connue du jeu le dit sur la fiche de l'attaquant.
+  const texteByungchul = texteVisible(rendre(vue(scene(BYUNGCHUL, VIOLENT_SWING, XING_ZHE))));
+  egal(texteByungchul.split('Calcul partiel').length - 1, 2,
+    'Byungchul en attaque : ses deux sorts portent « Calcul partiel » (le bonus de dégâts de son passif n’est pas compté)');
+  ok(!texte.includes('Calcul partiel'), '… Lushen, dont le total est complet, ne le porte pas');
   ok(texte.includes("Ce que l'équipe de l'attaquant lui apporte") && texte.includes("Ce que l'équipe du défenseur lui apporte"), 'ce que chaque équipe apporte');
   ok(texte.includes('Stats') && texte.includes('Sets portés') && texte.includes('Relique'), 'les stats, les sets et la relique de chaque fiche');
   egal([bouton(ordinateur, 'Importer un build')?.desactive, bouton(ordinateur, 'Équipement connu')?.desactive], [true, true],

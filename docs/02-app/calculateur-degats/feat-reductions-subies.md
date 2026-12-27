@@ -203,3 +203,9 @@ ignorée en silence : `reductionsDuMonstre` la rend avec sa raison
 - Un passif peut être lu **et** garder une clause hors du calcul
   (`resteHorsCalcul`) : Dias (sa part pour les alliés), Allen au second éveil
   (l'attaquant provoqué).
+- **Les passifs à échelle non écrite** (`courbe`) et **le bonus de dégâts que
+  Byungchul tire de ses PV perdus** ne sont pas comptés, faute d'échelle :
+  l'écran le dit, sur la fiche du défenseur pour les premiers, par l'étiquette
+  « Calcul partiel » de ses deux sorts pour le second (à dire ainsi : décision
+  de l'utilisateur du 2026-12-27,
+  [../degats-reels/feat-formules-et-combat.md](../degats-reels/feat-formules-et-combat.md#calcul-partiel--létiquette-par-identifiant)).

@@ -152,7 +152,9 @@ les coups. La forme d'une piste et des relevés en jeu est celle de
 - **Constat** : Self Repair et Path of the Brave Warrior sont des boutons
   binaires (`BONUS_DEGATS_CONDITIONNEL_CONNUS`, `src/lib/damage.ts`) : trop
   favorables sous le seuil. Le bonus de Summary Justice selon la VIT
-  contre un ennemi plus lent porte « Calcul partiel » (`23515`). Les PV
+  contre un ennemi plus lent porte « Calcul partiel » (`23515`), comme le
+  bonus de dégâts de Full of Spirit quand les PV de Byungchul baissent, sans
+  échelle écrite (`18603`, `18608`). Les PV
   propres n'ont pas de source unique ; Massacre (`1215`, Garok) n'est pas
   curé. Les comparaisons de DEF de la cible (`defCibleSousDefPropre`,
   `defCibleSousAtkPropre` : Jaara, Varus 2A, Copper 2A…) lisent la DEF

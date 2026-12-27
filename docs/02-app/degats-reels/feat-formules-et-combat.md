@@ -342,7 +342,7 @@ l'écran ne l'écrit jamais lui-même.
 
 - **Affichage seul** : aucun calcul ne lit la table, le total n'en dépend
   pas. Aucune mention sur les cartes de résultats.
-- **Quatre sources, 32 identifiants** : les quatre ignore DEF comptés en
+- **Quatre sources, 34 identifiants** : les quatre ignore DEF comptés en
   permanence alors que le jeu les conditionne (Madness Judgement ×2,
   Start of Attacking, Thunder Strike —
   total gardé avec la mention tant que leur condition n'est pas modélisée ;
@@ -361,9 +361,13 @@ l'écran ne l'écrit jamais lui-même.
   à l'ATQ contre une cible d'ATQ plus basse de Hellfire Trespass Slayer et
   Thunderous Killer Strike (Jin Kazama et Kai vent, sans formule : décision
   de l'utilisateur du 2026-11-02, [valeurs-de-jeu-curees.md](valeurs-de-jeu-curees.md)),
-  et les 25 % des PV restants de la cible que l'attaque en plus d'Exploding
-  Hands (Jackie) inflige à une cible sous incapacité — « pas encore
-  compté ». L'attaque en plus de Jackie n'est pas une case de « Compétence
+  les 25 % des PV restants de la cible que l'attaque en plus d'Exploding
+  Hands (Jackie) inflige à une cible sous incapacité, et le bonus de dégâts
+  du passif Full of Spirit sur les deux sorts de Byungchul (Violent Swing,
+  Summon Heavenly Kings Gate : « the damage dealt increases as your HP
+  status worsens », sans échelle écrite ; à dire comme non pris en compte,
+  décision de l'utilisateur du 2026-12-27) — « pas encore compté ».
+  L'attaque en plus de Jackie n'est pas une case de « Compétence
   utilisée » : l'étiquette se pose sur le sort déclencheur, et ne suit pas
   son interrupteur.
   Le bonus de 25 % par effet sur la cible de la phase de zone de Fatal

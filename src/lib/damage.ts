@@ -3905,8 +3905,9 @@ const DEGATS_FIXES_SANS_STAT_PROPRE_PRIS_EN_CHARGE = new Set([12011]);
 // Critical Hit whenever you attack the enemy », sans condition. La prose de
 // ses deux sorts actifs n'en dit rien, et l'effet `Guaranteed Critical Hit`
 // porté par 18608 manque sur 18603 : le champ est infidèle, la prose du
-// passif fait foi. Byungchul n'a
-// aucun passif offensif : ces deux lignes couvrent tout ce qu'il calcule.
+// passif fait foi. Le même passif dit aussi « the damage dealt increases as
+// your HP status worsens », sans échelle : cette part n'est pas comptée, et
+// ses deux sorts le disent (`CALCUL_PARTIEL_PAR_ID`).
 // Limite nommée : un passif bloqué (Oblivion) n'est pas modélisé.
 const CRITIQUES_GARANTIS_INCONDITIONNELS = new Set([
   1611, 2713, 2763, 3113, 4211,
@@ -4076,9 +4077,12 @@ export const SORTS_SANS_ATTAQUE_PAR_ID: ReadonlySet<number> = new Set([
 //      de VIT de Summary Justice (Theonia), le bonus « in proportion to your
 //      Attack Power if your Attack Power is higher than the target's » de
 //      Hellfire Trespass Slayer et Thunderous Killer Strike (Jin Kazama et Kai
-//      vent, sans formule : utilisateur, 2026-11-02), et le surplus « 25% of
+//      vent, sans formule : utilisateur, 2026-11-02), le surplus « 25% of
 //      the target's remaining HP » de l'attaque en plus d'Exploding Hands
-//      (Jackie) : « pas encore compté ».
+//      (Jackie), et le bonus « the damage dealt increases as your HP status
+//      worsens » du passif Full of Spirit sur les deux sorts de Byungchul
+//      (sans échelle écrite ; à mentionner comme non pris en compte :
+//      utilisateur, 2026-12-27) : « pas encore compté ».
 // Écartées, parce que le total est complet par décision : Devil's Bargain
 // (la prose se trompe), Incinerate, Rage of Helheim, Stormy Axe (détonations
 // de DoT hors total), Firecracker et Bombardment (bombes à retardement hors
@@ -4132,6 +4136,10 @@ const CALCUL_PARTIEL_PAR_ID: Readonly<Record<number, string>> = {
   // utilisée » (`ATTAQUES_AUXILIAIRES_PAR_DECLENCHEUR`), et l'étiquette ne
   // suit pas son interrupteur.
   11015: 'Le surplus de l’attaque en plus, 25 % des PV restants de la cible étourdie, n’est pas encore compté.', // Exploding Hands (Jackie, S3)
+  // Full of Spirit (passif 18613) : « the damage dealt increases as your HP
+  // status worsens ». Le jeu n'en écrit pas l'échelle : rien n'est ajouté.
+  18603: 'Le bonus de dégâts du passif Full of Spirit, qui grandit quand tes PV baissent et dont le jeu ne donne pas l’échelle, n’est pas encore compté.', // Violent Swing (Byungchul, S1)
+  18608: 'Le bonus de dégâts du passif Full of Spirit, qui grandit quand tes PV baissent et dont le jeu ne donne pas l’échelle, n’est pas encore compté.', // Summon Heavenly Kings Gate (Byungchul, S2)
 };
 
 // Identifiants de la table (tests et preuve).
