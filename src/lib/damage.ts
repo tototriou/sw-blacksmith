@@ -6265,9 +6265,9 @@ export interface DamageSetup {
   // Absent = 1.
   enemyReductionFacteur?: number;
   // `enemyDmgRecuEnPlusPct` — % de dégâts reçus EN PLUS par un passif de la
-  // cible (Darion, second éveil : 15 %). ⚠️ HYPOTHÈSE, ni citée ni mesurée :
-  // ADDITIF dans le terme Réductions, du côté de la Marque. Voir
-  // `termesDuReglage`. Absent = 0.
+  // cible (Darion, second éveil : 15 %). ADDITIF dans le terme Réductions, du
+  // côté de la Marque : règle donnée par l'utilisateur (2026-12-27), sans
+  // relevé en jeu. Voir `termesDuReglage`. Absent = 0.
   enemyDmgRecuEnPlusPct?: number;
   // Leader skill d'ÉQUIPE (pas le sien, qui n'agit jamais sur lui-même) —
   // choisi dans « Effets actifs », voir `LeaderSkillStat`/
@@ -7812,11 +7812,12 @@ export function termesDuReglage(
   // chaque somme entière (avec et sans Mirinae), pas sur une part.
   const reductionCible = Math.max(0, setup.enemyReductionPct ?? 0) / 100;
   // Ce qu'un passif de la cible AJOUTE aux dégâts qu'elle reçoit
-  // (`enemyDmgRecuEnPlusPct`). ⚠️ **Hypothèse, ni citée ni mesurée** : dans la
-  // somme, comme la Marque, que swcalc y range (« Artifact + Passive −
-  // Mirinae/Branding »). Si le jeu en faisait un facteur à part, 15 % en plus
-  // sur un passif d'allié de 20 % donneraient × 0,92 (0,80 × 1,15) au lieu de
-  // × 0,95.
+  // (`enemyDmgRecuEnPlusPct`) s'ajoute dans la somme, comme la Marque, que
+  // swcalc y range (« Artifact + Passive − Mirinae/Branding ») : règle DONNÉE
+  // PAR L'UTILISATEUR (2026-12-27, « ça s'ajoute »), sans relevé en jeu. Un
+  // facteur à part donnerait, pour 15 % en plus sur un passif d'allié de
+  // 20 %, × 0,92 (0,80 × 1,15) au lieu de × 0,95 : c'est ce qu'un relevé
+  // aurait à départager.
   const hausseCible = Math.max(0, setup.enemyDmgRecuEnPlusPct ?? 0) / 100;
   const sommeUniverselle = 1 + (setup.brand ? BRAND_BONUS_PCT / 100 : 0) + hausseCible - reductionCible;
   // Les réductions multiplicatives de la cible (`enemyReductionFacteur`)

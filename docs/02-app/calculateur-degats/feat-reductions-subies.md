@@ -37,7 +37,7 @@ Crit = 1 + Skillups + CDrune + CDarti + CDbonus − CDtaken
 | `enemyReductionPct` | % de dégâts reçus en moins : lignes d'artéfact 305 à 309, Ténacité, passif de réduction (celui du défenseur, ou celui de son allié) | dans la somme de `Réductions`, avec la Marque et Mirinae |
 | `enemyCritDmgRecuPct` | points de « Dgts CRIT reçus » en moins : ligne d'artéfact 214 | retranchés du terme Crit (`CDtaken`) ; sans effet sur un coup non critique |
 | `enemyReductionFacteur` | le produit des réductions multiplicatives, entre 0 et 1 : buff Renvoi de dégâts (× 0,7), passif de Camilla sur un coup critique (× 0,5) | un facteur à part, sur le total du coup |
-| `enemyDmgRecuEnPlusPct` | % de dégâts reçus **en plus** par un passif du défenseur : Darion au second éveil (15 %) | dans la somme de `Réductions`, du côté de la Marque (⚠️ hypothèse) |
+| `enemyDmgRecuEnPlusPct` | % de dégâts reçus **en plus** par un passif du défenseur : Darion au second éveil (15 %) | dans la somme de `Réductions`, du côté de la Marque (règle donnée par l'utilisateur) |
 
 - **Une somme, pas un second facteur.** La Marque (+25 %) contre un passif de
   35 % donne × 0,90, et non × 1,25 × 0,65 = × 0,8125.
@@ -68,12 +68,12 @@ Marque. Un relevé qui tranche : le même coup sur Xing Zhe, avec puis sans
 Marque. Rapport de 1,38 (0,90 / 0,65) si elle s'additionne, de 1,25 si elle se
 multiplie.
 
-⚠️ **Hypothèse, ni citée ni mesurée** : ce qu'un passif ajoute aux dégâts
-reçus (`enemyDmgRecuEnPlusPct`) entre dans la même somme, comme la Marque.
-swcalc n'en dit rien. Un relevé qui tranche : le même coup sur Darion au
-second éveil, sans allié puis avec un allié qui pose 20 % (Kiel, Himmel).
-Rapport de 0,826 (0,95 / 1,15) si les 15 % s'additionnent, de 0,80 s'ils
-forment un facteur à part.
+⚠️ **Règle donnée par l'utilisateur le 2026-12-27, pas mesurée en jeu** : ce
+qu'un passif ajoute aux dégâts reçus (`enemyDmgRecuEnPlusPct`) entre dans la
+même somme, comme la Marque. swcalc n'en dit rien. Un relevé qui le
+vérifierait : le même coup sur Darion au second éveil, sans allié puis avec un
+allié qui pose 20 % (Kiel, Himmel). Rapport de 0,826 (0,95 / 1,15) si les 15 %
+s'additionnent, de 0,80 s'ils forment un facteur à part.
 
 ## Ce que le défenseur oppose à un coup
 
@@ -189,8 +189,8 @@ compétence garde hors du calcul.
 
 - Quand ce monstre est le **défenseur**, `defenseOpposee` rend `haussePct` et
   `reglageContreLeDefenseur` l'écrit dans `enemyDmgRecuEnPlusPct`. Que ces
-  dégâts en plus soient comptés est une règle donnée par l'utilisateur le
-  2026-12-27 ; leur place dans l'équation est une hypothèse
+  dégâts en plus soient comptés, et qu'ils s'ajoutent dans la somme, sont
+  deux règles données par l'utilisateur le 2026-12-27
   ([Dans l'équation](#dans-léquation)).
 - Ce n'est pas un effet bénéfique : un **sort qui ignore** les effets de
   réduction la subit toujours.

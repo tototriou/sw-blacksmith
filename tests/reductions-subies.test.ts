@@ -177,7 +177,7 @@ export function testReductionsModeleTerme() {
   egal(degats({ enemyReductionFacteur: 1.4 }), nu, 'un facteur au-delà de 1 ne majore rien');
   ok(!('enemyReductionFacteur' in DEFAULT_DAMAGE_SETUP), 'le réglage par défaut ne le porte pas');
 
-  titre('Réductions subies · modèle — HYPOTHÈSE, ni citée ni mesurée : ce qu’un passif de la cible ajoute aux dégâts reçus entre dans la somme');
+  titre('Réductions subies · modèle — RÈGLE DONNÉE PAR L’UTILISATEUR, sans relevé : ce qu’un passif de la cible ajoute aux dégâts reçus entre dans la somme');
   ok(proche(degats({ enemyDmgRecuEnPlusPct: 15 }), nu * 1.15), '15 % de dégâts reçus en plus, seuls : × 1,15');
   ok(
     proche(degats({ enemyDmgRecuEnPlusPct: 15, enemyReductionPct: 20 }), nu * 0.95),
@@ -791,7 +791,7 @@ export function testReductionsAffrontement() {
   ok(proche(avecDarion.critique.degats, sansPassif.critique.degats * 0.7), 'les dégâts perdent 30 %');
   egal(avecDarion.critique.coups.map((c) => c.parLAllie), [true], 'chaque coup dit que sa réduction vient de l’allié');
 
-  titre('Réductions subies · calculateur — Darion au second éveil en défense reçoit 15 % de dégâts en plus (règle donnée par l’utilisateur ; HYPOTHÈSE : dans la somme)');
+  titre('Réductions subies · calculateur — RÈGLE DONNÉE PAR L’UTILISATEUR, sans relevé : Darion au second éveil en défense reçoit 15 % de dégâts en plus, ajoutés dans la somme');
   const hausses = reductionsDuMonstre(porteurDe(6664).detail).hausses;
   const surDarion = calculerAffrontement(attaquant, contexte, nu, etat({ haussesSubies: hausses }));
   egal(

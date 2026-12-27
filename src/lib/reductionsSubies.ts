@@ -302,9 +302,9 @@ const PORTEURS_DE_REDUCTION_POUR_ALLIES_CONNUS: Record<number, number> = {
 // Les passifs qui AUGMENTENT les dégâts que reçoit leur porteur, en % : ce que
 // le calcul ajoute quand ce monstre est le défenseur.
 //
-// Que ces dégâts en plus soient comptés est une règle donnée par l'utilisateur
-// (2026-12-27, sans relevé en jeu). ⚠️ Où ils entrent dans l'équation est une
-// HYPOTHÈSE, ni citée ni mesurée : `DamageSetup.enemyDmgRecuEnPlusPct`.
+// Que ces dégâts en plus soient comptés, et qu'ils s'ajoutent dans la somme
+// des Réductions (`DamageSetup.enemyDmgRecuEnPlusPct`), sont deux règles
+// données par l'utilisateur (2026-12-27), sans relevé en jeu.
 const HAUSSES_SUBIES_PAR_ID_CONNUS: Record<number, number> = {
   // Knighthood (Darion, second éveil) : « Decreases the damage that other
   // allies receive by 30%, but increases the damage you receive by 15% ».
