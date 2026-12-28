@@ -6,6 +6,7 @@ import type { DetailMonstre } from '../monsterSkills';
 import { RUNE_SETS, type ArtifactDetail, type RelicDetail, type RuneDetail } from '../../types';
 import { ennemisDuCombat, type DecisionTour } from './combat';
 import { CLES_DONJON, type CleDonjon, type Donjon } from './donjons';
+import { detailAuxNiveaux, type NiveauxSorts } from './niveauxSorts';
 import { OPTIONS_RECHERCHE_PAR_DEFAUT, type ContraintesMembre, type EntreeRecherche, type MembreEquipe } from './recherche';
 import { objectifParDefaut, TIRAGES_PAR_DEFAUT, type ModeScenario, type ObjectifVague, type ToursEnnemisAdmis } from './scenario';
 
@@ -31,6 +32,8 @@ export interface EtatDonjon {
   visees: Partial<Record<CleDonjon, Record<string, number | null>>>;
   /** Par clé de monstre, ses sets imposés et ses stats mini et maxi. */
   contraintes: Record<string, ContraintesMembre>;
+  /** Par clé de monstre, les sorts que le joueur a baissés sous leur niveau maximal (niveauxSorts.ts). */
+  niveaux: Record<string, NiveauxSorts>;
   /** Chercher aussi la paire d'artéfacts et la relique de chaque monstre. */
   artefacts: boolean;
   /** Essayer des sets Fight sur les soutiens si un objectif échoue. */
@@ -48,6 +51,7 @@ export const ETAT_DONJON_PAR_DEFAUT: EtatDonjon = {
   decisions: {},
   visees: {},
   contraintes: {},
+  niveaux: {},
   artefacts: true,
   auras: true,
   runesLibres: false,
@@ -101,6 +105,14 @@ function lireContraintes(v: unknown): ContraintesMembre | null {
   return Object.keys(lue).length > 0 ? lue : null;
 }
 
+/** Les niveaux d'un monstre relus : des niveaux entiers d'au moins 1, par identifiant de sort. `null` : aucun. */
+function lireNiveaux(v: unknown): NiveauxSorts | null {
+  if (!estObjet(v)) return null;
+  const lus: Record<string, number> = {};
+  for (const [sort, n] of Object.entries(v)) if (/^\d+$/.test(sort) && typeof n === 'number' && Number.isInteger(n) && n >= 1) lus[sort] = n;
+  return Object.keys(lus).length > 0 ? lus : null;
+}
+
 /** L'état relu du stockage : tout champ absent ou mal formé reprend son défaut, jamais une exception. */
 export function lireEtatDonjon(texte: string | null): EtatDonjon {
   let lu: unknown;
@@ -125,6 +137,13 @@ export function lireEtatDonjon(texte: string | null): EtatDonjon {
       if (lue) contraintes[id] = lue;
     }
   }
+  const niveaux: Record<string, NiveauxSorts> = {};
+  if (estObjet(lu.niveaux)) {
+    for (const [id, n] of Object.entries(lu.niveaux)) {
+      const lus = lireNiveaux(n);
+      if (lus) niveaux[id] = lus;
+    }
+  }
   return {
     donjon: CLES_DONJON.includes(lu.donjon as CleDonjon) ? (lu.donjon as CleDonjon) : d.donjon,
     equipe,
@@ -147,6 +166,7 @@ export function lireEtatDonjon(texte: string | null): EtatDonjon {
       return visees;
     }),
     contraintes,
+    niveaux,
     artefacts: typeof lu.artefacts === 'boolean' ? lu.artefacts : d.artefacts,
     auras: typeof lu.auras === 'boolean' ? lu.auras : d.auras,
     runesLibres: typeof lu.runesLibres === 'boolean' ? lu.runesLibres : d.runesLibres,
@@ -170,12 +190,13 @@ export function viseesDe(etat: EtatDonjon, donjon: Donjon): (number | null)[] {
 }
 
 /**
- * Ce qu'un résultat désigne : le donjon, l'équipe, le scénario et les
- * conditions. Un résultat dont la signature n'est plus celle de l'écran est
- * dit périmé ; les options de la recherche n'y entrent pas.
+ * Ce qu'un résultat désigne : le donjon, l'équipe, le scénario, les
+ * conditions et le niveau des sorts. Un résultat dont la signature n'est plus
+ * celle de l'écran est dit périmé ; les options de la recherche n'y entrent
+ * pas.
  */
 export function signatureDeLEtat(etat: EtatDonjon): string {
-  return JSON.stringify([etat.donjon, etat.equipe, etat.mode, etat.objectifs[etat.donjon], etat.decisions[etat.donjon], etat.visees[etat.donjon], etat.contraintes]);
+  return JSON.stringify([etat.donjon, etat.equipe, etat.mode, etat.objectifs[etat.donjon], etat.decisions[etat.donjon], etat.visees[etat.donjon], etat.contraintes, etat.niveaux]);
 }
 
 /** Ce que le compte et les données chargées apportent à l'état pour lancer une recherche. */
@@ -189,13 +210,18 @@ export interface SourcesDonjon {
   details: ReadonlyMap<number, DetailMonstre | null>;
 }
 
-/** Les membres de l'équipe que l'état désigne et que la box connaît équipés, dans l'ordre de jeu. */
+/**
+ * Les membres de l'équipe que l'état désigne et que la box connaît équipés,
+ * dans l'ordre de jeu. Leur fiche de compétences est celle des niveaux du
+ * joueur : le combat et la recherche n'en lisent pas d'autre.
+ */
 export function membresDe(etat: EtatDonjon, box: readonly BoxItem[], details: ReadonlyMap<number, DetailMonstre | null>): MembreEquipe[] {
   const membres: MembreEquipe[] = [];
   for (const cle of etat.equipe) {
     const item = cle ? box.find((b) => b.key === cle) : undefined;
     if (!item?.gear) continue;
-    membres.push({ id: item.key, espece: item.monster, detail: item.monster.com2usId != null ? (details.get(item.monster.com2usId) ?? null) : null, fiche: item.gear });
+    const detail = item.monster.com2usId != null ? (details.get(item.monster.com2usId) ?? null) : null;
+    membres.push({ id: item.key, espece: item.monster, detail: detailAuxNiveaux(detail, etat.niveaux[item.key]), fiche: item.gear });
   }
   return membres;
 }

@@ -28,7 +28,7 @@ async function verifier(telephone: boolean) {
     const preuves = await page.evaluate(([telephone, largeur]) => (globalThis as unknown as {
       bancOptimizer: { scenario: (telephone: boolean, largeur: number | null) => Promise<[boolean, string][]> };
     }).bancOptimizer.scenario(telephone, largeur), [telephone, telephone ? null : LARGEUR_DE_LA_PAGE] as const);
-    ok(preuves.length === 11, `les trois situations sont jouées (${preuves.length} preuves)`);
+    ok(preuves.length === 14, `les trois situations sont jouées (${preuves.length} preuves)`);
     for (const [condition, texte] of preuves) ok(condition, texte);
     if (process.env.CAPTURES) await page.screenshot({ path: `${process.env.CAPTURES}/optimizer-donjon-stabilite-${telephone ? 'telephone' : 'ordinateur'}.png`, fullPage: true, animations: 'disabled' });
   } finally { await browser.close(); }

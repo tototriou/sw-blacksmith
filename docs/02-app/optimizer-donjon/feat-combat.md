@@ -2,9 +2,12 @@
 
 Un donjon joué tour par tour : vague après vague, les barres d'attaque
 montent, un monstre joue, son sort entame les ennemis. Code :
-[combat.ts](../../../src/lib/donjon/combat.ts) et ce qu'il lit de la fiche de
-compétences d'un monstre ([kit.ts](../../../src/lib/donjon/kit.ts)). Vérifié par
-[tests/donjon-combat.test.ts](../../../tests/donjon-combat.test.ts).
+[combat.ts](../../../src/lib/donjon/combat.ts), ce qu'il lit de la fiche de
+compétences d'un monstre ([kit.ts](../../../src/lib/donjon/kit.ts)) et le niveau
+de ses sorts ([niveauxSorts.ts](../../../src/lib/donjon/niveauxSorts.ts)).
+Vérifié par [tests/donjon-combat.test.ts](../../../tests/donjon-combat.test.ts)
+et, pour le niveau des sorts,
+[tests/donjon-niveaux.test.ts](../../../tests/donjon-niveaux.test.ts).
 
 D'où vient chaque règle (donnée par l'utilisateur, supposée, lue dans le texte
 du jeu) : [README.md](README.md#règles-du-jeu--ce-qui-est-donné-ce-qui-est-supposé).
@@ -47,14 +50,13 @@ Chaque part vient de la source qui la porte déjà dans l'app :
 | Part du sort | Source |
 | --- | --- |
 | profil de dégâts, sort de zone | `monsterDamageSkills` ([damage.ts](../../../src/lib/damage.ts)) |
-| recharge (sort amélioré au maximum), barre d'attaque, buff de vitesse, tour rendu | `sortsVitesse` ([speedTuneKit.ts](../../../src/lib/speedTuneKit.ts)) |
+| recharge (au niveau du sort), barre d'attaque, buff de vitesse, tour rendu | `sortsVitesse` ([speedTuneKit.ts](../../../src/lib/speedTuneKit.ts)) |
 | attaque qui n'active pas les passifs des ennemis (`sansPassifsEnnemis`), coup qui ignore les effets de survie (`passeLaSurvie`) | `coupVerrouilleLesPassifs`, `coupsQuiPassentLaSurvie` ([reductionsSubies.ts](../../../src/lib/reductionsSubies.ts)) |
 | baisse de DEF, Marque, ralentissement, étourdissement (gel et sommeil compris), buff d'ATQ de zone | les effets de la fiche, lus ici |
 
-Le taux d'activation d'un effet est celui du sort amélioré au maximum
-(`tauxMaxe`) : la donnée porte celui du niveau 1, et les améliorations
-« Effect Rate +N% » s'y ajoutent. Un taux absent, nul ou de 100 est un effet
-garanti. Un sort dont le modèle ne sait pas calculer les dégâts
+Le taux d'activation d'un effet est celui du sort à son niveau (`tauxMaxe`) :
+la donnée porte celui du niveau 1, et les améliorations « Effect Rate +N% » de
+la fiche s'y ajoutent. Un taux absent, nul ou de 100 est un effet garanti. Un sort dont le modèle ne sait pas calculer les dégâts
 (`degatsNonCalcules`) frappe pour zéro.
 
 Cinq tables sont curées par identifiant de compétence, d'après un balayage du
@@ -71,6 +73,31 @@ identifiant est vérifié contre le corpus par le test :
 
 Ce qu'un sort fait d'autre n'est pas simulé
 ([README.md](README.md#limites)).
+
+## Le niveau des sorts
+
+Règle donnée par l'utilisateur : les sorts sont comptés améliorés au maximum,
+et le joueur peut en baisser un, pour retirer par exemple une réduction de
+recharge. `EtatDonjon.niveaux` garde, par monstre, les seuls sorts baissés
+(`NiveauxSorts` : l'identifiant du sort, son niveau).
+
+Un sort de niveau n a acquis ses n − 1 premières améliorations
+(`Competence.ameliorations`, une par niveau, dans l'ordre du jeu : lu dans la
+donnée, sans relevé en jeu ; le test le contrôle sur tout le corpus).
+`detailAuxNiveaux` rend la fiche du monstre où chaque sort ne garde que
+celles-là, et `membresDe` ([etat.ts](../../../src/lib/donjon/etat.ts)) la donne
+à l'équipe. Le combat et la recherche ne lisent pas d'autre fiche : la
+recharge, les dégâts (« Damage +N% »), le taux d'un effet (« Effect Rate
++N% ») et le gain de barre suivent donc le niveau, sans réglage de plus à
+passer aux fonctions de dégâts ou de vitesse.
+
+⚠️ Un niveau ne retire pas une amélioration au choix : baisser un sort pour
+perdre sa réduction de recharge lui retire aussi ce que le jeu donne après
+elle. Elle est le plus souvent la dernière ; l'écran dit ce qui manque au
+niveau choisi.
+
+Les niveaux ne sont pas lus dans le compte : tout reste au maximum tant que le
+joueur n'y touche pas.
 
 ## Une vague
 

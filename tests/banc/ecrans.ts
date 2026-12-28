@@ -1006,9 +1006,12 @@ export const ECRANS: Ecran[] = [
         atteint: [repere('[data-donjon-tour="0:107:1"]'), repere('[data-donjon-tour="0:110:1"]')],
       },
       {
-        id: 'conditions', libelle: 'les conditions d’un monstre dépliées : sets imposés, minimums et maximums',
-        preparation: [...DONJON_EQUIPE, { cliquer: repere('[data-donjon-place="1"] [data-donjon-conditions]') }],
-        atteint: [repere('[data-donjon-place="1"] [data-donjon-conditions-ouvertes]'), repere('[data-donjon-place="1"] [data-donjon-borne="spd"]')],
+        id: 'conditions', libelle: 'les réglages d’un monstre dépliés : sets imposés, minimums et maximums, un sort baissé d’un niveau',
+        preparation: [
+          ...DONJON_EQUIPE, { cliquer: repere('[data-donjon-place="1"] [data-donjon-conditions]') },
+          { choisir: { role: 'combobox', nom: 'Niveau de Thousand Shots', dans: '[data-donjon-place="1"]' }, option: 'Niv. 3' },
+        ],
+        atteint: [repere('[data-donjon-place="1"] [data-donjon-conditions-ouvertes]'), repere('[data-donjon-place="1"] [data-donjon-borne="spd"]'), repere('[data-donjon-place="1"] [data-donjon-niveau="5511"]')],
       },
       {
         id: 'simulation', libelle: '« Simuler l’équipement porté » : le verdict, les cinq builds, le déroulé du combat',

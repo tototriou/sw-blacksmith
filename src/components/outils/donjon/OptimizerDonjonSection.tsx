@@ -6,9 +6,10 @@ import { cleDuTour, type DecisionTour } from '../../../lib/donjon/combat';
 import { assemblerDonjon, CLES_DONJON, type CleDonjon, type DonneesDonjons, type Donjon } from '../../../lib/donjon/donjons';
 import { BUDGETS_S, entreeDeLEtat, membresDe, objectifsDe, signatureDeLEtat, STATS_DE_CONDITION, TAILLE_EQUIPE, viseesDe, type EtatDonjon } from '../../../lib/donjon/etat';
 import { kitDuCombat } from '../../../lib/donjon/kit';
+import { ameliorationsManquantes, niveauDuSort, niveauMaxDe, niveauxApresChoix, rechargeAuNiveau, sortsARegler, sortsBaisses, type NiveauxSorts } from '../../../lib/donjon/niveauxSorts';
 import type { ContraintesMembre, EtapeRecherche, MembreEquipe } from '../../../lib/donjon/recherche';
 import type { StatKey } from '../../../lib/effects';
-import type { DetailMonstre } from '../../../lib/monsterSkills';
+import type { Competence, DetailMonstre } from '../../../lib/monsterSkills';
 import { computeStats } from '../../../lib/stats';
 import { ISSUES_MAX, TIRAGES_PAR_DEFAUT, type ModeScenario, type ObjectifVague, type ToursEnnemisAdmis } from '../../../lib/donjon/scenario';
 import { useDetailsMonstres, useDonneesDonjons, useEtatDonjon, useRechercheDonjon, type ResultatDonjon as Resultat, type StatutDonjon } from '../../../hooks/useOptimizerDonjon';
@@ -132,7 +133,7 @@ export function OptimizerDonjonVue({ box, allMonsters, hydrating, etat, setEtat,
           <p className="mt-0.5 text-xs text-ink-dim">{t.equipe.aide}</p>
           <ul className="mt-3 flex flex-col gap-2">
             {etat.equipe.map((cle, place) => (
-              <PlaceEquipe key={place} place={place} cle={cle} etat={etat} setEtat={setEtat} choix={equipes} />
+              <PlaceEquipe key={place} place={place} cle={cle} etat={etat} setEtat={setEtat} choix={equipes} details={details} />
             ))}
           </ul>
         </section>
@@ -226,8 +227,8 @@ export function OptimizerDonjonVue({ box, allMonsters, hydrating, etat, setEtat,
 
 type Maj = Dispatch<SetStateAction<EtatDonjon>>;
 
-// Une place de l'équipe : le monstre, sa place dans l'ordre de jeu, ses conditions.
-function PlaceEquipe({ place, cle, etat, setEtat, choix }: { place: number; cle: string | null; etat: EtatDonjon; setEtat: Maj; choix: BoxItem[] }) {
+// Une place de l'équipe : le monstre, sa place dans l'ordre de jeu, ses réglages (conditions, niveau des sorts).
+function PlaceEquipe({ place, cle, etat, setEtat, choix, details }: { place: number; cle: string | null; etat: EtatDonjon; setEtat: Maj; choix: BoxItem[]; details: ReadonlyMap<number, DetailMonstre | null> }) {
   const textes = useTraduction();
   const t = textes.optimizerDonjon.equipe;
   const item = cle ? choix.find((b) => b.key === cle) : undefined;
@@ -251,7 +252,17 @@ function PlaceEquipe({ place, cle, etat, setEtat, choix }: { place: number; cle:
       if (c.max && Object.keys(c.max).length > 0) posees.max = c.max;
       return { ...s, contraintes: Object.keys(posees).length > 0 ? { ...autres, [cle]: posees } : autres };
     });
-  const posees = (contraintes.sets?.length ?? 0) + Object.keys(contraintes.min ?? {}).length + Object.keys(contraintes.max ?? {}).length;
+  // La fiche du jeu, sorts au maximum : c'est d'elle que partent les niveaux, pas de celle que le combat reçoit.
+  const detail = item?.monster.com2usId != null ? (details.get(item.monster.com2usId) ?? null) : null;
+  const niveaux: NiveauxSorts = cle ? (etat.niveaux[cle] ?? {}) : {};
+  const majNiveau = (c: Competence, niveau: number) =>
+    setEtat((s) => {
+      if (!cle) return s;
+      const { [cle]: avant, ...autres } = s.niveaux;
+      const suivants = niveauxApresChoix(avant, c, niveau);
+      return { ...s, niveaux: Object.keys(suivants).length > 0 ? { ...autres, [cle]: suivants } : autres };
+    });
+  const posees = (contraintes.sets?.length ?? 0) + Object.keys(contraintes.min ?? {}).length + Object.keys(contraintes.max ?? {}).length + sortsBaisses(detail, niveaux);
   // Repliées par défaut : le plus souvent, la recherche décide de tout.
   const [ouvert, setOuvert] = useState(false);
   return (
@@ -280,10 +291,11 @@ function PlaceEquipe({ place, cle, etat, setEtat, choix }: { place: number; cle:
       {cle && (
         <div className="mt-2">
           <ZoneCliquable onClick={() => setOuvert((v) => !v)} aria-expanded={ouvert} className="flex items-center gap-1.5 text-micro text-ink-dim hoverable:text-ink" data-donjon-conditions>
-            <span>{t.conditions(posees)}</span>
+            <span>{t.reglages(posees)}</span>
             <ChevronDown size={13} className={`flex-none transition-transform ${ouvert ? 'rotate-180' : ''}`} />
           </ZoneCliquable>
           {ouvert && <ConditionsDuMembre contraintes={contraintes} onChange={majContraintes} />}
+          {ouvert && <NiveauxDuMembre detail={detail} niveaux={niveaux} onChange={majNiveau} />}
         </div>
       )}
     </li>
@@ -320,6 +332,43 @@ export function ConditionsDuMembre({ contraintes, onChange }: { contraintes: Con
           ))}
         </ul>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Le niveau de chaque sort du monstre : au maximum d'office (règle donnée par
+ * l'utilisateur), baissé par le joueur. Une ligne dit ce que le niveau choisi
+ * laisse au sort : sa recharge, et les améliorations qu'il n'a plus.
+ */
+export function NiveauxDuMembre({ detail, niveaux, onChange }: { detail: DetailMonstre | null; niveaux: NiveauxSorts; onChange: (c: Competence, niveau: number) => void }) {
+  const t = useTraduction().optimizerDonjon.equipe;
+  const sorts = sortsARegler(detail);
+  if (sorts.length === 0) return null;
+  return (
+    <div className="mt-2" data-donjon-niveaux>
+      <p className="text-micro font-semibold text-ink-dim">{t.niveaux}</p>
+      <p className="mb-1 text-micro text-ink-dim">{t.niveauxAide}</p>
+      <ul className="flex flex-col gap-1">
+        {sorts.map((c) => {
+          const max = niveauMaxDe(c);
+          const niveau = niveauDuSort(c, niveaux);
+          const nom = c.nom.replace(/\s*\(Passive\)\s*$/i, '');
+          const recharge = rechargeAuNiveau(c, niveau);
+          const manquantes = ameliorationsManquantes(c, niveau);
+          const effet = [recharge !== null ? t.recharge(recharge) : '', manquantes.length > 0 ? t.sans(manquantes.join(', ')) : ''].filter(Boolean).join(' · ');
+          return (
+            // Le texte suit la liste : il s'allonge ou passe à la ligne sans déplacer la liste qu'on vient de changer.
+            <li key={c.com2usId} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-micro text-ink-dim" data-donjon-niveau={c.com2usId}>
+              <span className="w-28 flex-none truncate text-xs text-ink">{nom}</span>
+              <Selecteur taille="dense" pleineLargeur={false} value={String(niveau)} aria-label={t.niveauDe(nom)} onChange={(e) => onChange(c, Number(e.target.value))}>
+                {Array.from({ length: max }, (_, i) => max - i).map((n) => <option key={n} value={n}>{t.niveau(n, max)}</option>)}
+              </Selecteur>
+              {effet && <span className={niveau < max ? 'text-warn' : undefined}>{effet}</span>}
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

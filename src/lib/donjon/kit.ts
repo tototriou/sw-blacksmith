@@ -31,7 +31,7 @@ const EFFET_BUFF_ATQ = 'Increase ATK';
 
 export interface PoseNocive {
   effet: EffetNocif;
-  /** Taux d'activation du sort amélioré au maximum, de 0 à 100 ; la résistance de la cible s'y ajoute. */
+  /** Taux d'activation du sort à son niveau, de 0 à 100 ; la résistance de la cible s'y ajoute. */
   taux: number;
   /** Durée, en tours de la cible. */
   tours: number;
@@ -42,7 +42,7 @@ export interface SortDuCombat {
   com2usId: number;
   nom: string;
   icone: string | null;
-  /** Recharge du sort amélioré au maximum, en tours du lanceur ; 0 : aucune. */
+  /** Recharge du sort à son niveau, en tours du lanceur ; 0 : aucune. */
   recharge: number;
   /** Son profil de dégâts, `null` pour un sort qui n'en inflige pas ou que le modèle ne calcule pas. */
   profil: SkillDamageProfile | null;
@@ -133,11 +133,12 @@ export const KIT_CURE = {
 const AMELIORATION_TAUX = /^(?:Harmful )?Effect Rate \+(\d+)\s*%$/i;
 
 /**
- * Le taux d'activation d'un effet, sort amélioré au maximum. La donnée porte
- * celui du niveau 1 ; les améliorations « Effect Rate +N% » s'y ajoutent en
- * points. Un taux absent, nul ou de 100 est un effet garanti : la donnée
- * écrit 0 là où le texte du jeu ne donne aucun taux (speedTuneKit.ts lit le
- * champ de même).
+ * Le taux d'activation d'un effet, avec les améliorations que porte la fiche :
+ * toutes d'office, les seules acquises quand le joueur a baissé le sort
+ * (niveauxSorts.ts). La donnée porte le taux du niveau 1 ; les améliorations
+ * « Effect Rate +N% » s'y ajoutent en points. Un taux absent, nul ou de 100
+ * est un effet garanti : la donnée écrit 0 là où le texte du jeu ne donne
+ * aucun taux (speedTuneKit.ts lit le champ de même).
  */
 export function tauxMaxe(c: Competence, chance: number | null): number {
   if (chance == null || chance <= 0 || chance >= 100) return 100;

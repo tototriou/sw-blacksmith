@@ -16,7 +16,7 @@ import compte from '../fixtures/compte-banc.json';
 // geste (optimizer-donjon-stabilite.test.ts).
 //
 // Les situations sont celles où un geste change la hauteur d'un bloc :
-//  - l'équipe complète, conditions et tours imposés dépliés ;
+//  - l'équipe complète, conditions, niveaux des sorts et tours imposés dépliés ;
 //  - une équipe à trous, où échanger deux places change la hauteur de chacune ;
 //  - un combat simulé, dont le résultat arrive sous les boutons de lancement.
 
@@ -27,6 +27,8 @@ interface Situation {
   simuler: boolean;
   /** Le plus petit nombre de contrôles qu'un parcours complet touche. */
   attendus: number;
+  /** … dont les listes de niveau des sorts : une par sort améliorable des monstres placés au départ. */
+  niveaux: number;
 }
 
 // Les unités 106 à 110 du compte du banc : Frodo, Julie, Prilea, Luna, Deborah.
@@ -35,9 +37,9 @@ const OBJECTIFS: EtatDonjon['objectifs'] = {
   'geant-abysses-hard': [{ sansTourEnnemi: 'tous', auPlusTard: { allie: '107', tour: 2 } }, { sansTourEnnemi: 'tous' }, { sansTourEnnemi: 'tous' }, { sansTourEnnemi: 'cible' }],
 };
 const SITUATIONS: readonly Situation[] = [
-  { nom: 'équipe complète', etat: { ...ETAT_DONJON_PAR_DEFAUT, equipe: EQUIPE, objectifs: OBJECTIFS }, simuler: false, attendus: 300 },
-  { nom: 'équipe à trous', etat: { ...ETAT_DONJON_PAR_DEFAUT, equipe: ['106', null, '108', null, '110'] }, simuler: false, attendus: 300 },
-  { nom: 'combat simulé', etat: { ...ETAT_DONJON_PAR_DEFAUT, equipe: EQUIPE, objectifs: OBJECTIFS, mode: 'aleatoire' }, simuler: true, attendus: 300 },
+  { nom: 'équipe complète', etat: { ...ETAT_DONJON_PAR_DEFAUT, equipe: EQUIPE, objectifs: OBJECTIFS }, simuler: false, attendus: 300, niveaux: 13 },
+  { nom: 'équipe à trous', etat: { ...ETAT_DONJON_PAR_DEFAUT, equipe: ['106', null, '108', null, '110'] }, simuler: false, attendus: 300, niveaux: 7 },
+  { nom: 'combat simulé', etat: { ...ETAT_DONJON_PAR_DEFAUT, equipe: EQUIPE, objectifs: OBJECTIFS, mode: 'aleatoire' }, simuler: true, attendus: 300, niveaux: 13 },
 ];
 
 const CONTROLES = 'button, select, input';
@@ -64,7 +66,9 @@ const ou = (e: HTMLElement) => {
 };
 const signature = (e: HTMLElement) => `${e.tagName} ${nomDe(e)} · ${ou(e)}`;
 // Changer un monstre de l'équipe change les lignes de toute la page : ces listes se touchent en dernier.
-const deLEquipe = (e: HTMLElement) => e.matches('[data-donjon-place] select');
+// ⚠️ La liste du monstre seulement : celles du niveau de ses sorts, dans la même place, se touchent
+// à leur tour, sur le monstre de la situation.
+const deLEquipe = (e: HTMLElement) => e.matches('[data-donjon-place] select') && !e.closest('[data-donjon-niveau]');
 
 function controles(hote: HTMLElement): HTMLElement[] {
   return [...hote.querySelectorAll<HTMLElement>(CONTROLES)].filter((e) => visible(repere(e)) && !e.matches(HORS_PARCOURS) && !(e as HTMLButtonElement).disabled);
@@ -94,12 +98,13 @@ async function poser() {
  * (un dépliant ouvert, un set choisi). Un contrôle que son propre geste
  * retire de la page n'a pas bougé : il n'est plus là.
  */
-async function toucherTout(hote: HTMLElement, deplaces: string[]): Promise<number> {
-  // Un contrôle est touché une fois : lui (son libellé peut changer, « Conditions (1) »), et celui
+async function toucherTout(hote: HTMLElement, deplaces: string[]): Promise<{ touches: number; niveaux: string[] }> {
+  // Un contrôle est touché une fois : lui (son libellé peut changer, « Réglages (1) »), et celui
   // qui le remplace sous le même nom quand son bloc est remonté (la grille des sets).
   const touchesDeja = new WeakSet<HTMLElement>();
   const vus = new Set<string>();
   let touches = 0;
+  const niveaux: string[] = [];
   for (let garde = 0; garde < 1500; garde++) {
     const restants = controles(hote).filter((e) => !touchesDeja.has(e) && !vus.has(signature(e)));
     const controle = restants.find((e) => !deLEquipe(e)) ?? restants[0];
@@ -111,11 +116,12 @@ async function toucherTout(hote: HTMLElement, deplaces: string[]): Promise<numbe
     toucher(controle);
     await poser();
     touches++;
+    if (controle.matches('[data-donjon-niveau] select')) niveaux.push(nom);
     if (!controle.isConnected || !visible(repere(controle))) continue;
     const apres = place(controle);
     if (apres[0] !== avant[0] || apres[1] !== avant[1]) deplaces.push(`${nom} (${apres[0] - avant[0]} px, ${apres[1] - avant[1]} px)`);
   }
-  return touches;
+  return { touches, niveaux };
 }
 
 // Les vagues et les fiches de compétences sont lues par le réseau : la page
@@ -177,8 +183,9 @@ export async function scenario(telephone: boolean, largeur: number | null): Prom
       preuves.push([String(pendant) === String(avant) && String(apres) === String(avant),
         `${situation.nom} : le bouton de simulation ne bouge ni au lancement ni à l'arrivée du résultat (${avant} → ${pendant} → ${apres})`]);
     }
-    const touches = await toucherTout(hote, deplaces);
+    const { touches, niveaux } = await toucherTout(hote, deplaces);
     preuves.push([touches >= situation.attendus, `${situation.nom} : les contrôles de la page sont touchés (${touches})`]);
+    preuves.push([niveaux.length >= situation.niveaux, `${situation.nom} : … dont le niveau de chaque sort améliorable (${niveaux.length}${niveaux.length >= situation.niveaux ? '' : ` : ${niveaux.join(' ; ')}`})`]);
     preuves.push([deplaces.length === 0, `${situation.nom} : aucun contrôle ne bouge quand on le touche (${deplaces.slice(0, 6).join(' ; ') || 'aucun'})`]);
     racine.unmount();
     await pause();

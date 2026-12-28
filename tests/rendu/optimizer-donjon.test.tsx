@@ -16,11 +16,13 @@
 //  - une condition posée par le joueur (set imposé, stat mini ou maxi) que la
 //    page ne montrerait pas, ou une condition levée par la recherche sans le
 //    dire ;
+//  - un sort baissé par le joueur que la page montrerait au maximum, ou un
+//    niveau qui ne dirait pas ce qu'il retire au sort ;
 //  - une probabilité estimée sur des combats tirés présentée comme calculée ;
 //  - un format ou une langue qui perdrait un bloc de l'écran.
 
 import type { ComponentProps, ReactElement } from 'react';
-import { ConditionsDuMembre, OptimizerDonjonVue } from '../../src/components/outils/donjon/OptimizerDonjonSection';
+import { ConditionsDuMembre, NiveauxDuMembre, OptimizerDonjonVue } from '../../src/components/outils/donjon/OptimizerDonjonSection';
 import ResultatDonjon from '../../src/components/outils/donjon/ResultatDonjon';
 import type { ResultatDonjon as Resultat } from '../../src/hooks/useOptimizerDonjon';
 import { ETAT_DONJON_PAR_DEFAUT, entreeDeLEtat, membresDe, signatureDeLEtat, type EtatDonjon } from '../../src/lib/donjon/etat';
@@ -29,7 +31,7 @@ import { ISSUES_MAX, TIRAGES_PAR_DEFAUT } from '../../src/lib/donjon/scenario';
 import { formatNombre } from '../../src/i18n/format';
 import { setChoixLangue } from '../../src/hooks/useLangue';
 import { loadBoxItemsForExclusion } from '../../scripts/lib/loadMonster';
-import { COMPTE_BANC, MONSTRES, donjonDeTest, donneesDonjons, equipeDuBanc } from '../donjon-fixture';
+import { COMPTE_BANC, FRODO, JULIE, MONSTRES, donjonDeTest, donneesDonjons, equipeDuBanc } from '../donjon-fixture';
 import { egal, ok, titre } from '../outils';
 import { auTelephone, bouton, boutons, rendre, texteVisible, valeurs } from './outils-rendu';
 
@@ -144,12 +146,15 @@ export function testRenduOptimizerDonjonPage() {
   ok(!selecteurs(pleine, 'Place 2')[0].options.includes('Frodo · VIT 249') && selecteurs(pleine, 'Place 2')[0].options.includes('Julie · VIT 147'),
     'un monstre déjà placé n’est plus proposé ailleurs : jamais deux fois dans l’équipe');
   const conditions = blocs(pleine, 'data-donjon-conditions');
-  egal(conditions.map((c) => c.startsWith('Imposer des sets, des stats mini et maxi')), Array(5).fill(true), 'les conditions de chaque monstre, repliées : rien de posé, le repli dit ce qu’on peut y poser');
-  ok(!pleine.includes('data-donjon-conditions-ouvertes'), '… et repliées d’office : ouvrir le repli ne se fait que par un geste');
+  egal(conditions.map((c) => c.startsWith('Sets imposés, stats mini et maxi, niveau des sorts')), Array(5).fill(true), 'les réglages de chaque monstre, repliés : rien de posé, le repli dit ce qu’on peut y régler');
+  ok(!pleine.includes('data-donjon-conditions-ouvertes') && !pleine.includes('data-donjon-niveaux'), '… et repliés d’office, conditions comme niveaux des sorts : ouvrir le repli ne se fait que par un geste');
   const conditionne: EtatDonjon = { ...EQUIPE, contraintes: { '107': { sets: ['rage', 'will'], min: { cr: 100 } }, '109': { max: { spd: 260 } } } };
-  egal(blocs(rendre(vue(conditionne)), 'data-donjon-conditions').map((c) => c.match(/^(Conditions \(\d+\)|Imposer des sets, des stats mini et maxi)/)?.[0]),
-    ['Imposer des sets, des stats mini et maxi', 'Conditions (3)', 'Imposer des sets, des stats mini et maxi', 'Conditions (1)', 'Imposer des sets, des stats mini et maxi'],
-    'le repli compte ce qui est posé sur son monstre : deux sets et un minimum pour Julie, un maximum pour Luna');
+  const replis = (etat: EtatDonjon) => blocs(rendre(vue(etat)), 'data-donjon-conditions').map((c) => c.match(/^(Réglages \(\d+\)|Sets imposés, stats mini et maxi, niveau des sorts)/)?.[0]);
+  const RIEN = 'Sets imposés, stats mini et maxi, niveau des sorts';
+  egal(replis(conditionne), [RIEN, 'Réglages (3)', RIEN, 'Réglages (1)', RIEN], 'le repli compte ce qui est posé sur son monstre : deux sets et un minimum pour Julie, un maximum pour Luna');
+  // Thousand Shots (5511) et Freezing Shot (5506) de Julie, It Stings! (23601) de Frodo.
+  egal(replis({ ...conditionne, niveaux: { '107': { '5511': 3, '5506': 5 }, '106': { '23601': 4 }, '108': { '5511': 1 } } }), ['Réglages (1)', 'Réglages (5)', RIEN, 'Réglages (1)', RIEN],
+    '… et ses sorts baissés : deux pour Julie, un pour Frodo ; un niveau posé sur le sort d’un autre monstre ne compte pas');
   egal(selecteurs(pleine, 'Vague finie au plus tard').map((s) => s.choisie), ['Julie, tour 1', 'Sans échéance', 'Sans échéance', 'Sans échéance'], 'l’échéance de la vague 1 : le premier tour de Julie');
   egal(selecteurs(pleine, 'Vague finie au plus tard')[1].options.slice(0, 5), ['Sans échéance', 'Frodo, tour 1', 'Frodo, tour 2', 'Julie, tour 1', 'Julie, tour 2'],
     'une échéance se donne au premier ou au second tour d’un monstre (le rejeu de Luna)');
@@ -163,6 +168,25 @@ export function testRenduOptimizerDonjonPage() {
     'le repli compte les tours imposés de sa vague');
   egal([bouton(pleine, 'Chercher les builds')?.desactive, bouton(pleine, "Simuler l'équipement porté")?.desactive], [false, false], 'équipe complète : la recherche et la simulation se lancent');
   egal(blocs(pleine, 'data-donjon-etat')[0]?.startsWith('Ce que le calcul'), true, '… la ligne d’état est vide');
+
+  titre('Optimizer de donjon · rendu — le niveau des sorts d’un monstre');
+  const lignes = (html: string) => blocs(html, 'data-donjon-niveau').map((l) => l.replace(/ Niv\. \d+( \(max\))?/g, '').replace(/ Lv\. \d+( \(max\))?/g, ''));
+  const auMax = rendre(<NiveauxDuMembre detail={DETAILS.get(JULIE) ?? null} niveaux={{}} onChange={() => {}} />);
+  ok(texteVisible(auMax).startsWith("Niveau des sorts Au maximum d'office. Baisser un sort lui retire ses dernières améliorations, dans l'ordre du jeu."), 'le bloc dit la règle : au maximum d’office, les dernières améliorations partent les premières');
+  egal(['Double Shot', 'Freezing Shot', 'Thousand Shots'].map((nom) => selecteurs(auMax, `Niveau de ${nom}`)[0]),
+    [{ options: ['Niv. 5 (max)', 'Niv. 4', 'Niv. 3', 'Niv. 2', 'Niv. 1'], choisie: 'Niv. 5 (max)' },
+      { options: ['Niv. 6 (max)', 'Niv. 5', 'Niv. 4', 'Niv. 3', 'Niv. 2', 'Niv. 1'], choisie: 'Niv. 6 (max)' },
+      { options: ['Niv. 4 (max)', 'Niv. 3', 'Niv. 2', 'Niv. 1'], choisie: 'Niv. 4 (max)' }],
+    'un niveau par sort de Julie, au maximum d’office, du plus haut au plus bas');
+  egal(lignes(auMax), ['Double Shot', 'Freezing Shot recharge 3 tours', 'Thousand Shots recharge 4 tours'], 'au maximum, la ligne dit la recharge du sort, et rien pour un sort qui n’en a pas');
+  const baisse = rendre(<NiveauxDuMembre detail={DETAILS.get(JULIE) ?? null} niveaux={{ '5511': 3, '5506': 3 }} onChange={() => {}} />);
+  egal([selecteurs(baisse, 'Niveau de Thousand Shots')[0].choisie, selecteurs(baisse, 'Niveau de Freezing Shot')[0].choisie, selecteurs(baisse, 'Niveau de Double Shot')[0].choisie], ['Niv. 3', 'Niv. 3', 'Niv. 5 (max)'],
+    'un sort baissé montre son niveau, les autres restent au maximum');
+  egal(lignes(baisse), ['Double Shot', 'Freezing Shot recharge 4 tours · sans Effect Rate +10%, Effect Rate +10%, Cooltime Turn -1', 'Thousand Shots recharge 5 tours · sans Cooltime Turn -1'],
+    '… et sa ligne dit ce que le niveau lui retire : la recharge qu’il a alors, et les améliorations qu’il n’a plus');
+  const frodoNiveaux = rendre(<NiveauxDuMembre detail={DETAILS.get(FRODO) ?? null} niveaux={{}} onChange={() => {}} />);
+  egal(blocs(frodoNiveaux, 'data-donjon-niveau').length, 2, 'Frodo : ses deux sorts améliorables, pas son passif');
+  egal(rendre(<NiveauxDuMembre detail={null} niveaux={{}} onChange={() => {}} />), '', 'sans fiche de compétences : pas de bloc');
 
   titre('Optimizer de donjon · rendu — chargements, recherche en cours, erreur');
   ok(texteVisible(rendre(vue(EQUIPE, { donnees: undefined }))).includes('Chargement des donjons…'), 'les vagues en cours de chargement');
@@ -198,7 +222,12 @@ export function testRenduOptimizerDonjonPage() {
     ok(['Wave 1', 'Wave 4', 'Mini-boss', 'Boss', 'Fixed scenario', 'Random'].every((m) => texteEn.includes(m)), 'les vagues et les deux modes');
     egal([bouton(anglais, 'Search builds')?.desactive, bouton(anglais, 'Simulate equipped gear')?.desactive], [false, false], 'les deux actions');
     ok(!/Vague|Équipe|Chercher|Recherche|Tours des ennemis|Imposer|mini et maxi/.test(texteEn), 'aucun texte resté en français');
-    egal(blocs(anglais, 'data-donjon-conditions').map((c) => c.startsWith('Require sets, minimum and maximum stats')), Array(5).fill(true), 'les conditions repliées, en anglais');
+    egal(blocs(anglais, 'data-donjon-conditions').map((c) => c.startsWith('Required sets, minimum and maximum stats, skill levels')), Array(5).fill(true), 'les réglages repliés, en anglais');
+    egal(blocs(rendre(vue({ ...EQUIPE, niveaux: { '107': { '5511': 3 } } })), 'data-donjon-conditions')[1].startsWith('Settings (1)'), true, '… et leur compte');
+    const niveauxEn = rendre(<NiveauxDuMembre detail={DETAILS.get(JULIE) ?? null} niveaux={{ '5511': 3 }} onChange={() => {}} />);
+    ok(texteVisible(niveauxEn).startsWith('Skill levels Maxed by default. Lowering a skill removes its last upgrades, in game order.'), 'le niveau des sorts en anglais : la règle');
+    egal([selecteurs(niveauxEn, 'Level of Thousand Shots')[0], lignes(niveauxEn)[2], lignes(niveauxEn)[1]],
+      [{ options: ['Lv. 4 (max)', 'Lv. 3', 'Lv. 2', 'Lv. 1'], choisie: 'Lv. 3' }, 'Thousand Shots cooldown 5 turns · without Cooltime Turn -1', 'Freezing Shot cooldown 3 turns'], '… les niveaux et ce qu’ils retirent');
     const conditionsEn = champs(rendre(<ConditionsDuMembre contraintes={{ sets: ['will'], min: { spd: 200 } }} onChange={() => {}} />));
     egal(conditionsEn.filter((c) => /^(Minimum|Maximum) /.test(c.nom)).slice(6, 8).concat(conditionsEn.filter((c) => c.valeur !== '')).map((c) => [c.nom, c.valeur]),
       [['Minimum SPD', '200'], ['Maximum SPD', ''], ['Minimum SPD', '200']], 'les bornes en anglais, avec les mots du jeu');

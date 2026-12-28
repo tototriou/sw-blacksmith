@@ -400,6 +400,7 @@ import { testDonjonDonnees, testDonjonKit, testDonjonCombatRecharges, testDonjon
   testDonjonCombatAleatoire } from './donjon-combat.test';
 import { testDonjonScenario, testDonjonProbabilites, testDonjonVitesses, testDonjonRecherche, testDonjonRechercheDifferentiel, testDonjonEtat } from './donjon-recherche.test';
 import { testDonjonRechercheObjectifs, testDonjonRechercheReliques, testDonjonRechercheConditions, testDonjonRechercheConjointe } from './donjon-equipe.test';
+import { testDonjonNiveauxSorts, testDonjonNiveauxEtat } from './donjon-niveaux.test';
 import { testReductionsModeleTerme, testReductionsModeleCorpus, testReductionsModeleRecette, testReductionsTable,
   testReductionsProtections, testReductionsPourAllies, testReductionsCorpus, testReductionsLignesArtefact, testReductionsAffrontement,
   testReductionsCoupParCoup, testReductionsIgnorees, testReductionsSurvieIgnoree, testReductionsPassifsNonActives,
@@ -1072,6 +1073,8 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testDonjonRechercheReliques', testDonjonRechercheReliques],
   ['testDonjonRechercheConditions', testDonjonRechercheConditions],
   ['testDonjonRechercheConjointe', testDonjonRechercheConjointe],
+  ['testDonjonNiveauxSorts', testDonjonNiveauxSorts],
+  ['testDonjonNiveauxEtat', testDonjonNiveauxEtat],
   ['testRenduOptimizerDonjonPage', testRenduOptimizerDonjonPage],
   ['testRenduOptimizerDonjonResultat', testRenduOptimizerDonjonResultat],
   ['testRenduOptimizerDonjonStabilite', testRenduOptimizerDonjonStabilite],

@@ -11,7 +11,8 @@ Vérifié par
 [tests/rendu/optimizer-donjon.test.tsx](../../../tests/rendu/optimizer-donjon.test.tsx),
 au navigateur par
 [tests/rendu/optimizer-donjon-stabilite.test.ts](../../../tests/rendu/optimizer-donjon-stabilite.test.ts)
-et, pour l'état, [tests/donjon-recherche.test.ts](../../../tests/donjon-recherche.test.ts).
+et, pour l'état, [tests/donjon-recherche.test.ts](../../../tests/donjon-recherche.test.ts)
+et [tests/donjon-niveaux.test.ts](../../../tests/donjon-niveaux.test.ts).
 
 ## Place dans l'app
 
@@ -34,10 +35,14 @@ Dans l'ordre, sur une colonne au téléphone ; à l'ordinateur, « Équipe » et
   leader. Un monstre se choisit dans la box équipée ; deux exemplaires se
   distinguent par leur vitesse. L'ordre se change par un bouton par place,
   « Échanger les places 2 et 3 », qui l'échange avec la suivante. Chaque place
-  a ses conditions, repliées par défaut (`ConditionsDuMembre`) : « Sets
-  imposés », puis un minimum et un maximum par stat de la fiche, en totaux
-  comme dans l'Optimizer. Le titre du repli compte les conditions posées
-  (« Conditions (3) »).
+  a ses réglages, repliés par défaut : ses conditions (`ConditionsDuMembre` :
+  « Sets imposés », puis un minimum et un maximum par stat de la fiche, en
+  totaux comme dans l'Optimizer), puis le « Niveau des sorts »
+  (`NiveauxDuMembre`) : une liste par sort que le jeu améliore, au maximum
+  d'office, et à sa suite la recharge du sort à ce niveau et les améliorations
+  qu'il n'a plus ([feat-combat.md](feat-combat.md#le-niveau-des-sorts)). Le
+  titre du repli compte ce qui est posé, conditions et sorts baissés
+  (« Réglages (3) »).
 - **« Donjon »** : le choix du donjon, puis ses vagues, chaque ennemi avec son
   portrait, ses PV, sa vitesse et son rôle (« Mini-boss », « Boss »).
 - **« Scénario »** : le mode (« Scénario figé » ou « Aléatoire ») avec ce qu'il
@@ -65,8 +70,10 @@ le contrôle touché, jamais au-dessus.
   du dessus, dont la hauteur varie (vide, pleine, conditions dépliées), et
   partirait avec sa propre place. La dernière place garde la largeur du
   bouton, pour que les cinq listes s'alignent.
-- **Les conditions et les tours imposés** s'ouvrent sous leur titre. L'état
-  ouvert appartient à la place, pas au monstre.
+- **Les réglages d'un monstre et les tours imposés** s'ouvrent sous leur
+  titre. L'état ouvert appartient à la place, pas au monstre.
+- **Le niveau d'un sort** : ce que le niveau retire s'écrit à la suite de la
+  liste, ou sous elle quand la ligne est pleine ; la liste ne bouge pas.
 - **Les sets imposés** : la rangée des jetons garde, vide, la hauteur d'un
   jeton (`reserverJetons` du sélecteur de sets de l'Optimizer) ; le premier
   set choisi ne fait pas descendre la grille.
@@ -104,16 +111,16 @@ l'équipement porté :
   sur qui, pour combien, avec quels effets. En mode aléatoire, il est présenté
   comme un exemple parmi toutes les issues.
 
-Un résultat dont l'équipe, le donjon, le scénario ou les conditions ne sont
-plus ceux de l'écran est dit périmé (`signatureDeLEtat`) ; les options de la
+Un résultat dont l'équipe, le donjon, le scénario, les conditions ou le
+niveau des sorts ne sont plus ceux de l'écran est dit périmé (`signatureDeLEtat`) ; les options de la
 recherche n'entrent pas dans cette signature.
 
 ## L'état gardé
 
 `EtatDonjon` porte le donjon, les cinq places, le mode, puis par donjon les
 objectifs, les tours imposés et la cible de l'équipe (changer de donjon ne
-perd pas ceux de l'autre), les conditions par monstre et les options de la
-recherche. Il ne garde que ce que le joueur a posé : un champ vidé disparaît.
+perd pas ceux de l'autre), les conditions et les sorts baissés par monstre,
+et les options de la recherche. Il ne garde que ce que le joueur a posé : un champ vidé disparaît.
 
 Il est conservé par `saveLocal` sous la clé `swblacksmith-optimizer-donjon-v1`,
 seulement si l'utilisateur a accepté de garder ses données

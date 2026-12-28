@@ -41,7 +41,7 @@ Dans ce dossier :
 | Le changement touche… | Lire |
 | --- | --- |
 | `public/data/donjons.json`, `scripts/fetch-donjons.mjs`, `scripts/lib/vaguesDonjons.mjs`, `src/lib/donjon/donjons.ts` (donjons suivis, cible de chaque vague, rôle d'un ennemi) | [feat-donnees.md](feat-donnees.md) |
-| `src/lib/donjon/kit.ts` (sorts et passifs lus dans la fiche, tables curées), `src/lib/donjon/combat.ts` (tours, recharges, IA, effets, hasard), `DamageSetup.cibleBoss` | [feat-combat.md](feat-combat.md) |
+| `src/lib/donjon/kit.ts` (sorts et passifs lus dans la fiche, tables curées), `src/lib/donjon/niveauxSorts.ts` (le niveau des sorts d'un monstre), `src/lib/donjon/combat.ts` (tours, recharges, IA, effets, hasard), `DamageSetup.cibleBoss` | [feat-combat.md](feat-combat.md) |
 | `src/lib/donjon/scenario.ts` (objectifs, verdict, probabilité, marge, note) | [feat-scenario.md](feat-scenario.md) |
 | `src/lib/donjon/vitesses.ts`, `src/lib/donjon/recherche.ts` (coup noté, hypothèses, relances, partages, échanges, conditions, relique) | [feat-recherche.md](feat-recherche.md) |
 | `src/components/outils/donjon/`, `src/lib/donjon/etat.ts`, `src/hooks/useOptimizerDonjon.ts`, `src/workers/optimizerDonjon.worker.ts` | [feat-ecran.md](feat-ecran.md) |
@@ -54,7 +54,8 @@ Dans ce dossier :
 Aucune de ces règles ne vient d'un relevé en jeu. Le code, les libellés des
 tests et ces pages disent pour chacune d'où elle vient.
 
-**Données par l'utilisateur** (2026-12-27) :
+**Données par l'utilisateur** (2026-12-27, et 2026-12-28 pour le niveau des
+sorts) :
 
 - à chaque nouvelle vague, toutes les recharges de l'équipe baissent d'un
   tour ;
@@ -71,17 +72,18 @@ tests et ces pages disent pour chacune d'où elle vient.
 - par défaut l'équipe vise le mini-boss ou le boss de la vague, sauf si le
   joueur change ce réglage ;
 - le passif de Frodon pose le buff d'ATQ au début de chacun de ses tours ;
+- les sorts sont comptés améliorés au maximum, et le joueur peut en baisser
+  un, pour retirer par exemple une réduction de recharge
+  ([feat-combat.md](feat-combat.md#le-niveau-des-sorts)) ;
 - une relique ne se cherche que si elle sert les dégâts du monstre
   ([feat-recherche.md](feat-recherche.md#la-relique)).
-
-**Hypothèse**, posée faute de mieux : les sorts sont améliorés au maximum.
 
 **Reprises du Calculateur de dégâts**, avec leurs propres réserves
 ([../calculateur-degats/](../calculateur-degats/README.md)) : ce que la fiche
 d'un ennemi oppose aux dégâts, l'attaque qui n'active pas les passifs des
 ennemis, le coup qui ignore les effets de survie.
 
-**Lues dans le texte du jeu**, sans relevé :
+**Lues dans le texte du jeu ou dans sa donnée**, sans relevé :
 
 - Deborah amplifie de 15 % seulement, au lieu de 30 %, les baisses que reçoit
   un boss. L'outil ne tient pour boss que la cible de la dernière vague
@@ -89,7 +91,9 @@ ennemis, le coup qui ignore les effets de survie.
 - le sort 3 d'Eva n'a pas de recharge à 100 % de PV, où la simulation laisse
   l'équipe ;
 - la baisse de DEF du sort 2 de Deborah dure 2 tours (la donnée en écrit 3,
-  ceux du coup « GREAT »).
+  ceux du coup « GREAT ») ;
+- un sort baissé d'un niveau perd la dernière amélioration de sa fiche : la
+  donnée en porte une par niveau, dans l'ordre du jeu.
 
 ## Limites
 
