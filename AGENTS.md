@@ -29,8 +29,9 @@ toujours :
      [documentation.md](docs/03-developpeur/documentation.md).
 2. **La documentation du code qui va être touché** : la table « Le changement touche… » ci-dessous
    donne le dossier ; son README donne le document, dont on lit la section utile. Avant un chantier
-   Optimizer, en plus : [invariants.md](docs/03-developpeur/optimizer/invariants.md) (en entier — le
-   seul fichier lu ainsi) et le [routage par tâche](docs/02-app/optimizer/routage-par-tache.md).
+   Optimizer, en plus : le [sommaire des invariants](docs/03-developpeur/optimizer/invariants/README.md),
+   puis en entier les seuls fichiers qu'il nomme pour ce chantier, et le
+   [routage par tâche](docs/02-app/optimizer/routage-par-tache.md).
 
 Si la doc contredit le code ou manque, le dire avant de coder. La doc se met à jour dans le **même
 commit** que le code.

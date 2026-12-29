@@ -1,6 +1,6 @@
 # Vérification
 
-Voir aussi : ../invariants.md, ../harnais/mode-d-emploi.md, ../moteur/elagages.md, ../../../02-app/optimizer/ (routage-par-tache.md).
+Voir aussi : ../invariants/README.md, ../harnais/mode-d-emploi.md, ../moteur/elagages.md, ../../../02-app/optimizer/ (routage-par-tache.md).
 
 Tout changement de `src/lib/runeBuildOptim.ts` suit la discipline du skill
 `algo-verify` (`.claude/skills/algo-verify/SKILL.md`) : une référence de

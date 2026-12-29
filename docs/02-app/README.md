@@ -40,8 +40,8 @@ l'application de bureau, `mobile` pour l'application Android. Les fichiers de co
 
 Points d'entrée de l'Optimizer, avant un chantier qui le touche :
 
-- [03-developpeur/optimizer/invariants.md](../03-developpeur/optimizer/invariants.md) — les
-  contraintes critiques, chacune avec sa source ; se lit en entier.
+- [03-developpeur/optimizer/invariants/](../03-developpeur/optimizer/invariants/README.md) — les
+  contraintes critiques, chacune avec sa source ; le sommaire dit quels fichiers lire.
 - [optimizer/routage-par-tache.md](optimizer/routage-par-tache.md) — routage par tâche : quelle
   spec lire selon ce qu'on touche.
 

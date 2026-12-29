@@ -210,9 +210,9 @@ qui n'en touche qu'un a de bonnes chances d'en avoir oublié un autre :
       s'écrit en une ligne « ne pas… parce que… » dans la spec du
       mécanisme.
 - [ ] **`docs/03-developpeur/optimizer/`** — si la règle modifiée y
-      figure, elle se modifie dans sa source ET dans `invariants.md`, dans le
+      figure, elle se modifie dans sa source ET dans `docs/03-developpeur/optimizer/invariants/`, dans le
       même commit
-      ([docs/03-developpeur/optimizer/README.md § Statut du fichier](../../../docs/03-developpeur/optimizer/README.md#statut-du-fichier)).
+      ([docs/03-developpeur/optimizer/README.md § Statut des fichiers](../../../docs/03-developpeur/optimizer/README.md#statut-des-fichiers)).
 
 ## Vérification
 
