@@ -51,9 +51,9 @@ export interface MonstresDeLaListeProps {
   // que le téléphone ne prend pas : aucun titre ni carte autour de la liste ;
   // « Rechercher un monstre… » est sous « Liste active » (`OptimizerListPicker`).
   bureau?: boolean;
-  // « Régler / Modifier le speed tune » sur une équipe : absent hors d'une
-  // liste de siège (feat-speed-tune-depuis-optimizer.md).
-  onSpeedTune?: (equipe: EquipeOptimizer) => void;
+  // « Régler / Modifier le speed tune » sur une équipe, quel que soit le contenu
+  // de la liste (feat-speed-tune-depuis-optimizer.md).
+  onSpeedTune: (equipe: EquipeOptimizer) => void;
   // « Enregistrer dans Mes équipes » sur une équipe (docs/02-app/compte/feat-equipes.md).
   onEnregistrerEquipe?: (equipe: EquipeOptimizer) => void;
   // L'ordre de tour et les ticks (feat-ordre-et-tick.md) : l'état de chaque
@@ -162,13 +162,12 @@ export default function MonstresDeLaListe({ activeList, activeMembers, setEquipe
                 })()}
                 {onEnregistrerEquipe && <span aria-hidden className="invisible col-start-3 overflow-hidden whitespace-nowrap pl-px text-micro">⚠ 5</span>}
               </span>
-              {/* Place réservée hors siège : changer le contenu de la liste ne déplace pas « Modifier ». */}
               {/* ⚠️ `flex` : en ligne, le bouton se posait sur la ligne de base de sa case et
                   pouvait remonter d'un pixel par rapport à « Modifier l'équipe » selon la police. */}
-              <span className={`flex ${onSpeedTune ? '' : 'invisible'}`} aria-hidden={!onSpeedTune}>
-                <Bouton taille="xs" fond="doux" ton="accent" icone={<IconeSpeedTuning size={12} />} libelle={o.speedTune.titre} libelleAuDoigt={false} disabled={!onSpeedTune} tabIndex={onSpeedTune ? undefined : -1}
+              <span className="flex">
+                <Bouton taille="xs" fond="doux" ton="accent" icone={<IconeSpeedTuning size={12} />} libelle={o.speedTune.titre} libelleAuDoigt={false}
                   aria-label={g.equipe.speedTune?.plan ? o.speedTune.modifier : o.speedTune.regler}
-                  title={g.equipe.speedTune?.plan ? o.speedTune.modifier : o.speedTune.regler} onClick={() => onSpeedTune?.(g.equipe!)} />
+                  title={g.equipe.speedTune?.plan ? o.speedTune.modifier : o.speedTune.regler} onClick={() => onSpeedTune(g.equipe!)} />
               </span>
               <Bouton taille="xs" fond="vide" libelle={o.equipe.modifier} onClick={() => setEquipeOuverte({ listId: g.equipe!.listId, equipe: g.equipe })} />
             </div>}

@@ -1,6 +1,7 @@
 import type { ElementKey, LeaderSkill } from '../types';
 import type { ContenuDeck } from './importAccount';
 import type { Dictionnaire } from '../i18n/fr';
+import type { LeadInfo } from './speed';
 import { appliquerCriteres, baseCompleteCriteres, type LeadEffectifOptimizer } from './criteresOptimizer';
 import { LEADER_SKILL_STATS, type DamageSetup, type LeaderSkillStat } from './damage';
 import { exclusionSelectorKey, findValidatedBuild, resolveExclusionEntry, type ExclusionSelector, type ExclusionSourceData, type ValidatedBuild } from './optimizerExclusion';
@@ -134,6 +135,21 @@ export function leadEffectifMembreOptimizer(
   if (!LEADER_SKILL_STATS.includes(lead.stat as LeaderSkillStat)) return aucun('statSansEffet');
   if (!Number.isFinite(lead.amount) || lead.amount < 0) return aucun('montantInvalide');
   return { type: 'equipe', lead: { stat: lead.stat as LeaderSkillStat, pct: lead.amount } };
+}
+
+/**
+ * Le lead de vitesse de l'équipe tel que l'outil de speed tuning le compte, ou
+ * `null` s'il n'agit pas dans ce contenu. Sans contenu, seuls comptent les leads
+ * qui agissent partout (ceux d'« Autre »).
+ * ⚠️ L'outil applique la règle du siège (`siegeLeadFor`) : un lead d'arène ou de
+ * donjon actif ici lui est remis sans zone, sinon il le compterait pour 0.
+ */
+export function leadVitessePourOutil(lead: LeaderSkill | null, contenu: ContenuListeOptimizer | undefined): LeadInfo | null {
+  if (lead?.stat !== 'Attack Speed') return null;
+  const ligne: Record<string, ActiviteLead | undefined> = ACTIVITE_LEADS_OPTIMIZER[contenu ?? 'autre'];
+  if ((ligne[lead.area] ?? 'inactif') === 'inactif') return null;
+  const area = lead.area === 'Arena' || lead.area === 'Dungeon' ? 'General' : lead.area;
+  return { amount: lead.amount, area, element: lead.element };
 }
 
 export const memeLeadOptimizer = (a: DamageSetup, b: DamageSetup): boolean =>

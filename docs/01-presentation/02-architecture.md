@@ -26,7 +26,8 @@ flowchart TD
 - **L'état partagé entre pages est instancié dans `src/App.tsx`** puis passé en prop : c'est ce qui
   permet à un import de compte d'alimenter RTA, siège et compte d'un seul geste.
 - **Une page se charge à la demande** (`src/pages/chargeurs.ts`) : `App` ne l'importe jamais
-  directement ([chargement-des-pages.md](../02-app/transverse/feat-navigation/chargement-des-pages.md)).
+  directement, et ne la redessine que si une de ses props change
+  ([chargement-des-pages.md](../02-app/transverse/feat-navigation/chargement-des-pages.md)).
 - **Le calcul lourd tourne hors du fil principal**, dans les Web Workers de `src/workers/`.
 - **Les textes affichés viennent de `src/i18n/`**, un dictionnaire par langue lu par
   `useTraduction()` : [feat-langues.md](../02-app/transverse/feat-langues.md).
@@ -116,10 +117,11 @@ joueur qui envoie sa capture à Discord. Détail :
 
 Fichier central, gros et volontairement : il tient tout ce qui doit être partagé entre pages.
 
-- **Routage** : `parseHash()` sur `window.location.hash`, sans router externe — table des adresses
+- **Routage** : `parseHash()` (`src/pages/routes.ts`) sur `window.location.hash`, sans router externe — table des adresses
   et garde-fou : [feat-navigation/barre-laterale-et-adresses.md](../02-app/transverse/feat-navigation/barre-laterale-et-adresses.md).
 - **Nav** : barre latérale (`Sidebar`), barre supérieure (`TopBar`), onglets mobiles
-  (`MobileTabs`), recherche de nav (`SidebarSearch`).
+  (`MobileTabs`), recherche de nav (`SidebarSearch`), tous nourris par `construireMenus`
+  (`src/components/menus.tsx`).
 - **Écran partagé** (bureau) : l'adresse décrit le volet actif, l'état des volets
   (`useStickyState`, `src/lib/volets.ts`) tient l'autre ; `pageDe()` rend une page par
   volet, dans un `VoletEcran` (en-tête, verrou, « Options »), les deux posés dans
@@ -133,9 +135,9 @@ Fichier central, gros et volontairement : il tient tout ce qui doit être partag
 - **Sauvegarde de session** (`sauvegarderSession`, `sauvegarderSessionSous`, Ctrl+S) :
   [transverse/feat-sauvegarde-session.md](../02-app/transverse/feat-sauvegarde-session.md).
 
-⚠️ **Cycle d'imports** : `src/pages/AccountPage.tsx` et `src/pages/OutilsPage.tsx` importent des
-types depuis `src/App.tsx`. Un parcours automatique des dépendances depuis ces deux pages remonte
-donc **toute la codebase** : se fier à la table « Par écran », pas à un arbre calculé.
+⚠️ **Rien n'importe `src/App.tsx`** hors `src/main.tsx` et les tests : un type d'adresse vient de
+`src/pages/routes.ts`. Une page qui importerait le shell ferait remonter toute la codebase dans un
+parcours automatique des dépendances.
 
 ⚠️ **`src/ui/index.ts` est un baril** : importer un seul composant depuis `src/ui/` fait apparaître
 tous les autres dans n'importe quelle analyse de dépendances.
@@ -144,7 +146,7 @@ tous les autres dans n'importe quelle analyse de dépendances.
 
 | Écran | Route | Page | Composants propres | Fiche |
 | --- | --- | --- | --- | --- |
-| Accueil | `#/` | `src/pages/HomePage.tsx` | `src/components/accueil/ExemplesAccueil.tsx` (les vrais composants des outils en exemple), `src/lib/demoAccueil.ts` (leurs équipes de démo), `ElementIcon`, `src/data/releases.ts` | [accueil/](../02-app/accueil/README.md) |
+| Accueil | `#/` | `src/pages/HomePage.tsx` | `src/components/accueil/ExemplesAccueil.tsx` (les vrais composants des outils en exemple), `src/lib/demoAccueil.ts` (leurs équipes de démo), `ElementIcon`, `__DERNIERE_PUBLICATION__` (calculée au build) | [accueil/](../02-app/accueil/README.md) |
 | **RTA** | `#/rta`, `#/rta/ami` | `src/pages/RtaPage.tsx` | tout `src/components/rta/` | [rta/](../02-app/rta/README.md) |
 | **Siège** | `#/siege/defense`, `/offense`, `/recommandations`, `/statistiques` | `src/pages/SiegePage.tsx` | tout `src/components/siege/` | [siege/](../02-app/siege/README.md) |
 | **Mon compte** | `#/compte`, `/runes`, `/artefacts`, `/objectifs`, `/equipes` | `src/pages/AccountPage.tsx` ; « Objectifs » et « Mes équipes » : `ObjectifsSection` et `EquipesSection`, rendues par `App.tsx` avant elle | tout `src/components/account/` | [compte/](../02-app/compte/README.md) |
@@ -152,7 +154,7 @@ tous les autres dans n'importe quelle analyse de dépendances.
 | Bestiaire | `#/bestiary` | `src/pages/BestiaryPage.tsx` | `MonsterGrid` (un bloc de tuiles), `MonsterCard` (la tuile), `FilterBar`, `FiltresAvances` (les paramètres avancés), `SearchBar`, `MonsterDetailDialog`, `Pager` | [bestiaire/](../02-app/bestiaire/README.md) |
 | Paramètres | `#/parametres`, `/general`, `/donnees`, `/discord` | `src/pages/SettingsPage.tsx` ; les sections : `src/lib/sectionsParametres.ts` | `SettingsMenu`, `AccountImportControl`, `BlocApplication` (bureau) ; Discord : `src/components/parametres/ParametresDiscord.tsx`, `src/lib/salonsDiscord.ts`, `src/hooks/useReglagesDiscord.ts` | [feat-navigation/compte-et-parametres.md](../02-app/transverse/feat-navigation/compte-et-parametres.md), [parametres-discord.md](../02-app/transverse/feat-navigation/parametres-discord.md) |
 | Mécaniques | `#/mecaniques` | `src/pages/MechanicsPage.tsx` | `src/i18n/articles/mecaniques.*.tsx` (l'article, un par langue), `src/components/mecaniques/blocs.tsx` | [mecaniques/](../02-app/mecaniques/README.md) |
-| Nouveautés | `#/releases` | `src/pages/ReleasesPage.tsx` | `src/data/releases.ts`, `src/data/releases.en.ts` (un journal par langue) | [nouveautes/](../02-app/nouveautes/README.md) |
+| Nouveautés | `#/releases` | `src/pages/ReleasesPage.tsx` | `src/data/journal.ts`, `src/hooks/useJournal.ts`, `src/data/releases.ts`, `src/data/releases.en.ts` (un journal par langue, chargé à la demande) | [nouveautes/](../02-app/nouveautes/README.md) |
 | Bot Discord | `#/bot-discord` | `src/pages/BotDiscordPage.tsx` | `src/lib/botDiscord.ts` (captures, étapes), `public/bot-discord/` (les captures), `inviterLeBot` de `DialoguesDiscord.tsx` | [bot-discord/](../02-app/bot-discord/README.md) |
 | SW Exporter | `#/sw-exporter` | `src/pages/SwExporterPage.tsx` | `src/lib/pluginSwex.ts` (adresse du plugin), `src/components/MiseAJourPlugin.tsx` (notification d'un plugin à remplacer), `plugin-swex/` | [sw-exporter/](../02-app/sw-exporter/README.md) |
 | Télécharger (site seulement) | `#/telecharger` | `src/pages/TelechargerPage.tsx` | `src/lib/bureau.ts` (`TELECHARGEMENTS`), `src/components/IconesSystemes.tsx` | [telecharger/](../02-app/telecharger/README.md) |
@@ -197,7 +199,8 @@ lib `siegePublie`), `SiegeTeam.tsx`,
 d'un deck), `AjoutCounter.tsx` (« + Ajouter un counter » : capture, mes decks et équipes, deck
 vide), `ChoixFusionRecos.tsx` (fusionner ou ajouter à part un import qui complète une
 recommandation), `EtoilesFiabilite.tsx` (la fiabilité d'un deck contre une défense, en étoiles),
-`LeadPill.tsx`. Hooks `useSiegeState`, `useSiegeRecos`. Lib `recoMatch`, `recoSearch`, `recoShare`,
+`LeadPill.tsx`. Hooks `useSiegeState`, `useSiegeRecos`, `useDiscord` (l'état, partagé par les pages :
+lib `etatDiscord`). Lib `recoMatch`, `recoSearch`, `recoShare`,
 `recoFromSiege` (un deck depuis un deck d'offense ou une équipe de Mes équipes), `ajoutOffenseReco`
 (une offense venue d'ailleurs — un combat gagné des statistiques, une équipe de Mes équipes — ajoutée à
 une recommandation en un geste, sans doublon), `recoDefenses` (les
@@ -389,6 +392,7 @@ exemptés.
 | `useRuneMetric`, `useOvercapDisplay`, `useTheme` | réglages globaux (menu ⚙) |
 | `useLangue`, `useTraduction` | réglage global de la langue ; la langue affichée et ses textes (dictionnaires de `src/i18n/`) : [feat-langues.md](../02-app/transverse/feat-langues.md) |
 | `useMediaQuery` | une media query lue depuis React ; ⚠️ dans un volet de l'écran partagé, une requête de largeur répond selon le volet (`LargeurVolet`) |
+| `useSortant` / `useEnPlace` | l'entrée et la sortie d'un élément par transition CSS : ce qui sort reste rendu, figé, le temps de sa transition ([mouvement-et-gestes.md](../03-developpeur/interface/design/mouvement-et-gestes.md#une-entrée-et-une-sortie)) |
 | `useScrollBloque` | ⚠️ **compteur de verrous** — blocage du défilement, verrou `position: fixed` sur `body` (iOS ignore `overflow: hidden` au toucher) ; `remonterEnHaut` ramène la page en haut à chaque changement d'écran, verrou compris |
 | `useZoomGraphe` | zoom et déplacement d'un graphe : la vue (`useVueGraphe`) et les gestes (`useGestesGraphe` : molette, glisser à la souris, pincement si l'appelant le permet), calcul dans `src/lib/zoomGraphe.ts` ; « Revenir à la vue entière » est `src/components/BoutonVueEntiere.tsx`. Branché sur `CurveChart` et les graphes du Siège ([courbes.md](../02-app/compte/feat-runes/courbes.md), [statistiques.md](../02-app/siege/statistiques.md)) |
 | `useClavierOuvert` | clavier virtuel déployé ? via `visualViewport` |
@@ -410,8 +414,8 @@ Fonctions **pures**, testables sans rendu. C'est ici que va toute logique, jamai
 | --- | --- |
 | Vitesse & stats | `speed.ts` (source de vérité), `stats.ts` |
 | Speed tuning | `speedTune.ts` (moteur de ticks), `speedTuneLignes.ts` (modèle de l'écran), `speedTuneAuto.ts` (analyse partagée outil/siège), `speedTuneKit.ts` + `speedTunePassif.ts` (lecture des kits), `speedTuneDeck.ts` (import d'un deck), `sortsSpeedTune.ts` (sorts et cibles gardés avec une équipe), `siegeStatut.ts` (statut d'une équipe de siège) |
-| Runes | `runeOptim.ts`, `runeCourbes.ts` (les trois distributions de l'onglet Courbes), `runesMaxees.ts` (inventaire maxé des lignes « Simuler +15 » et « Simuler max meules/gemmes »), `runeBuildOptim.ts` (moteur, référence), `rechercheRunes.ts` (orchestration : `searchBuilds`, `construireMoitie`, `apparier`), `constructionRapide.ts`, `appariementRapide.ts` et `validationRapide.ts` (noyaux sur tableaux typés), `retentionEmboitee.ts` (union des rétentions des préréglages emboîtés) et `constructionEmboitee.ts` (un Worker de construction par moitié et par préréglage), `profondeurExhaustive.ts` (la profondeur « Exhaustif » : paliers, règle d'arrêt, palier gardé, réservée au bureau ; partagé par l'écran et le CLI), `appariementRapideParallele.ts` (appariement parallèle) et `travailleurAppariement.ts` (ce que fait chacun de ses Workers), `runeSort.ts`, `runeCurveShare.ts` |
-| Résultats Optimizer | `contexteResultat.ts` (photographie pure partagée Node), `plafondBuilds.ts` (plafond de builds gardés : un million, au bureau selon la mémoire de la machine), `selectionMeilleurs.ts` (au-delà du plafond, les meilleurs builds selon l'objectif lancé, au classeur et au CLI), `seuilDeNote.ts` (le seuil d'entrée de cette sélection, renvoyé à l'appariement qui saute ce qui ne peut pas y entrer), `tableDeMajorants.ts` (ce qu'une paire peut valoir au plus en « Dégâts réels », lu dans une table), `tranchesDeNote.ts` (au-delà du plafond, en PV effectifs et en Dégâts réels, les paires les mieux notées parcourues d'abord), `candidatsCompacts.ts` (stockage), `classementCompact.ts` (index et corps propriétaire), `cacheResolutionCompact.ts` (cache typé), `cession.ts` (cession entre deux tranches), `colonnesResultats.ts` (les onze colonnes des résultats, et la lecture d'un objectif ou d'un tri enregistré comme colonne), `filtresResultats.ts` (bornes min/max par colonne : validation, valeur comparée, catégorie de chaque ligne), `valeursAffichees.ts` (ce qu'une carte de résultat écrit d'une valeur, en nombre : la moyenne par rune et ses chiffres, l'entier des PV effectifs et des dégâts), `filtresAffichage.ts` (ce que l'écran écrit des onze colonnes : libellés, unités, résumé des bornes, ligne de comptes), `epinglesOptimizer.ts` (les builds épinglés : dix au plus par membre, ordre et numéros, libération) ; `classement.worker.ts` et `classementDistant.ts` (transport, versions et instantané de la page) ; `useBuildOptimSearch` garde les Workers vivants pendant la navigation et reçoit l'instantané de la vue |
+| Runes | `runeOptim.ts`, `runeCourbes.ts` (les trois distributions de l'onglet Courbes), `runesMaxees.ts` (inventaire maxé des lignes « Simuler +15 » et « Simuler max meules/gemmes »), `runeBuildOptim.ts` (moteur, référence), `rechercheRunes.ts` (orchestration : `searchBuilds`, `construireMoitie`, `apparier`), `constructionRapide.ts`, `appariementRapide.ts` et `validationRapide.ts` (noyaux sur tableaux typés), `retentionEmboitee.ts` (union des rétentions des préréglages emboîtés) et `constructionEmboitee.ts` (un Worker de construction par moitié et par préréglage), `constructionTriee.ts` (chaque préréglage trie d'abord ses demi-builds utiles et ne se construit que si ce tri renonce), `profondeurExhaustive.ts` (la profondeur « Exhaustif » : une étape ou deux, la taille des compartiments selon la mémoire, la règle d'arrêt, réservée au bureau ; partagé par le Worker de recherche et le CLI), `demiBuildsUtiles.ts` (le tri des demi-builds qui peuvent atteindre tous les minimums, commun à toutes les profondeurs), `appariementRapideParallele.ts` (appariement parallèle) et `travailleurAppariement.ts` (ce que fait chacun de ses Workers), `runeSort.ts`, `runeCurveShare.ts` |
+| Résultats Optimizer | `contexteResultat.ts` (photographie pure partagée Node), `plafondBuilds.ts` (plafond de builds gardés : un million, au bureau selon la mémoire de la machine), `selectionMeilleurs.ts` (au-delà du plafond, les meilleurs builds selon l'objectif lancé, au classeur et au CLI), `seuilDeNote.ts` (le seuil d'entrée de cette sélection, renvoyé à l'appariement qui saute ce qui ne peut pas y entrer), `tableDeMajorants.ts` (ce qu'une paire peut valoir au plus en « Dégâts réels », lu dans une table), `tranchesDeNote.ts` (au-delà du plafond, en PV effectifs et en Dégâts réels, les paires les mieux notées parcourues d'abord), `progressionEspace.ts` (l'avancement de ce rangement et du compte des combinaisons, avant la recherche), `candidatsCompacts.ts` (stockage), `classementCompact.ts` (index et corps propriétaire), `cacheResolutionCompact.ts` (cache typé), `cession.ts` (cession entre deux tranches), `colonnesResultats.ts` (les onze colonnes des résultats, et la lecture d'un objectif ou d'un tri enregistré comme colonne), `filtresResultats.ts` (bornes min/max par colonne : validation, valeur comparée, catégorie de chaque ligne), `valeursAffichees.ts` (ce qu'une carte de résultat écrit d'une valeur, en nombre : la moyenne par rune et ses chiffres, l'entier des PV effectifs et des dégâts), `filtresAffichage.ts` (ce que l'écran écrit des onze colonnes : libellés, unités, résumé des bornes, ligne de comptes), `epinglesOptimizer.ts` (les builds épinglés : dix au plus par membre, ordre et numéros, libération) ; `classement.worker.ts` et `classementDistant.ts` (transport, versions et instantané de la page) ; `useBuildOptimSearch` garde les Workers vivants pendant la navigation et reçoit l'instantané de la vue |
 | Reliques | `relicOptim.ts` (choix de la meilleure relique pour un build, pertinence et dominance structurelle) ; `relicQueue.ts` (résolution EXACTE de l'équipement d'un build — paire d'artéfacts ET relique, ensemble — la partie pure de la file du classeur, et l'état de la relique d'un candidat pour l'écran) ; `resolutionRapide.ts` (la résolution de l'app, appelée par `relicQueue.ts` : elle ne note que les paires faisables) ; `resolutionExhaustive.ts` (la même résolution, toutes les paires notées : référence des tests et diagnostic d'un build rejeté, à la demande) |
 | Tri | `tri.ts` (le SENS d'un tri, partagé par toutes les listes) |
 | Graphes | `zoomGraphe.ts` (la fenêtre visible d'un axe : zoom autour d'un point, déplacement, bornes ; graduations rondes), lu par `src/hooks/useZoomGraphe.ts` |

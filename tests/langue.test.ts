@@ -7,7 +7,11 @@
 import { spawnSync } from 'child_process';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
-import { DICTIONNAIRES, LANGUES, NOM_LANGUE, resoudreLangue } from '../src/i18n';
+import { LANGUES, NOM_LANGUE, resoudreLangue } from '../src/i18n';
+import { en } from '../src/i18n/en';
+import { fr } from '../src/i18n/fr';
+
+const DICTIONNAIRES = { fr, en };
 import { formatDate, formatNombre } from '../src/i18n/format';
 import { CLE_LANGUE, setChoixLangue } from '../src/hooks/useLangue';
 import { CLES_SESSION, valeurStockageValide } from '../src/lib/session';
@@ -53,16 +57,16 @@ function chaines(objet: Record<string, unknown>, prefixe = ''): [string, string]
 
 export function testLangueDictionnaires() {
   titre('langue — chaque langue a les mêmes textes que le français');
-  const source = forme(DICTIONNAIRES.fr).sort();
+  const source = forme(fr).sort();
   for (const l of LANGUES) {
     egal(forme(DICTIONNAIRES[l]).sort(), source, `${l} : mêmes clés, mêmes natures, mêmes paramètres`);
     const vides = chaines(DICTIONNAIRES[l]).filter(([, v]) => v.trim() === '');
     egal(vides.map(([k]) => k), [], `${l} : aucun texte vide`);
     ok(NOM_LANGUE[l].length > 0, `${l} a un nom, écrit dans sa langue (« ${NOM_LANGUE[l]} »)`);
   }
-  egal(DICTIONNAIRES.en.barreHaut.sauvegarderDans('a.json'), 'Save to a.json (Ctrl+S)', 'un texte à paramètre se traduit avec sa valeur');
-  egal(DICTIONNAIRES.fr.parametres.resumeBuildsRapides(1, 2), '1 combinaison · 2 builds par combinaison, au Résumé des runes.', 'le pluriel suit le nombre (fr)');
-  egal(DICTIONNAIRES.en.parametres.resumeBuildsRapides(2, 1), '2 combinations · 1 build per combination, in the runes Summary.', 'le pluriel suit le nombre (en)');
+  egal(en.barreHaut.sauvegarderDans('a.json'), 'Save to a.json (Ctrl+S)', 'un texte à paramètre se traduit avec sa valeur');
+  egal(fr.parametres.resumeBuildsRapides(1, 2), '1 combinaison · 2 builds par combinaison, au Résumé des runes.', 'le pluriel suit le nombre (fr)');
+  egal(en.parametres.resumeBuildsRapides(2, 1), '2 combinations · 1 build per combination, in the runes Summary.', 'le pluriel suit le nombre (en)');
 }
 
 export function testLangueFormats() {

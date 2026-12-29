@@ -3,7 +3,7 @@
 // Spec : docs/02-app/optimizer/feat-speed-tune-depuis-optimizer.md.
 import { useCallback, useMemo, useState } from 'react';
 import type { ArtifactDetail, Monster, RuneDetail } from '../types';
-import type { EquipeOptimizer, MemoireMembreOptimizer } from '../lib/optimizerMemberStorage';
+import type { ContenuListeOptimizer, EquipeOptimizer, MemoireMembreOptimizer } from '../lib/optimizerMemberStorage';
 import { cleMemoireMembre } from '../lib/optimizerMemberStorage';
 import { baseCompleteCriteres, type CriteresOptimizer } from '../lib/criteresOptimizer';
 import { exclusionSelectorKey, findValidatedBuild, resolveExclusionEntry, type ExclusionSelector, type ExclusionSourceData, type ValidatedBuild } from '../lib/optimizerExclusion';
@@ -18,6 +18,7 @@ import { useTraduction } from './useLangue';
 
 export function useSpeedTuneDepuisOptimizer(e: {
   teams: readonly EquipeOptimizer[];
+  listContents: ReadonlyMap<string, ContenuListeOptimizer>;
   validated: readonly ValidatedBuild[];
   activeListId: string | null;
   data: ExclusionSourceData;
@@ -40,7 +41,7 @@ export function useSpeedTuneDepuisOptimizer(e: {
   const [ouverte, setOuverte] = useState<{ equipeId: string; ouverture: OuvertureOptimizer } | null>(null);
   const [messages, setMessages] = useState<string[]>([]);
 
-  const { teams, validated, activeListId, data, runeById, artifactById, memories, selectionne, setTeams, writeMemory, poserRepli, comboSets, poserSets } = e;
+  const { teams, listContents, validated, activeListId, data, runeById, artifactById, memories, selectionne, setTeams, writeMemory, poserRepli, comboSets, poserSets } = e;
   const ouvrir = useCallback((equipe: EquipeOptimizer) => {
     // Build validé exploitable, sinon équipement porté complet ; sinon vitesse à saisir.
     const membreDe = (s: ExclusionSelector) => {
@@ -51,7 +52,7 @@ export function useSpeedTuneDepuisOptimizer(e: {
       const entrees = gear ? entreesDuGear(gear) : r.gear.runes.length === 6 ? entreesDuGear(r.gear) : null;
       return { monster: r.monster, entrees };
     };
-    const r = ouvertureDeLEquipe(equipe, membreDe, monstres);
+    const r = ouvertureDeLEquipe(equipe, membreDe, monstres, listContents.get(equipe.listId));
     if ('motif' in r) {
       setMessages([o.ouvertureImpossible(String(r.monsterId))]);
       return;
@@ -60,7 +61,7 @@ export function useSpeedTuneDepuisOptimizer(e: {
     // L'état à part repart toujours de l'équipe, jamais d'une ouverture précédente.
     reinitialiserSticky(ESPACE_SPEED_TUNE_OPTIMIZER);
     setOuverte({ equipeId: equipe.id, ouverture: r });
-  }, [data, validated, activeListId, runeById, artifactById, monstres, o]);
+  }, [data, listContents, validated, activeListId, runeById, artifactById, monstres, o]);
 
   const fermer = useCallback(() => setOuverte(null), []);
 

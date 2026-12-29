@@ -12,15 +12,17 @@ Fichiers : [Sidebar.tsx](src/components/Sidebar.tsx),
 [TopBar.tsx](src/components/TopBar.tsx),
 [MobileTabs.tsx](src/components/MobileTabs.tsx),
 [SidebarSearch.tsx](src/components/SidebarSearch.tsx),
-[SidebarCompte.tsx](src/components/SidebarCompte.tsx), assemblés dans
+[SidebarCompte.tsx](src/components/SidebarCompte.tsx), nourris par
+[menus.tsx](src/components/menus.tsx) (`construireMenus`, une adresse et ses textes) et
+[routes.ts](src/pages/routes.ts) (ce que chaque adresse affiche), assemblés dans
 [App.tsx](src/App.tsx).
 
 ## Le changement touche…
 
 | Le changement touche… | Lire |
 | --- | --- |
-| `parseHash` et les routes de `src/App.tsx`, `src/lib/accountViews.ts` | [barre-laterale-et-adresses.md](barre-laterale-et-adresses.md), [niveaux-et-repli.md](niveaux-et-repli.md) |
-| `src/pages/chargeurs.ts`, `src/components/composantALaDemande.tsx`, une page ajoutée | [chargement-des-pages.md](chargement-des-pages.md) |
+| `src/pages/routes.ts` (`parseHash`), `src/components/menus.tsx`, `src/lib/accountViews.ts` | [barre-laterale-et-adresses.md](barre-laterale-et-adresses.md), [niveaux-et-repli.md](niveaux-et-repli.md) |
+| `src/pages/chargeurs.ts`, `src/components/composantALaDemande.tsx`, `src/hooks/useStable.ts`, une page ajoutée, une prop donnée à une page | [chargement-des-pages.md](chargement-des-pages.md) |
 | ce que fait un clic dans la barre (ouvrir une section, naviguer) | [navigation-seule.md](navigation-seule.md) |
 | `src/components/Sidebar.tsx` : repli, niveaux, survol | [niveaux-et-repli.md](niveaux-et-repli.md) |
 | `src/components/SidebarSearch.tsx`, `src/components/Palette.tsx`, `src/components/palette/recherchePalette.ts` | [recherche-et-palette.md](recherche-et-palette.md) |
@@ -31,7 +33,7 @@ Fichiers : [Sidebar.tsx](src/components/Sidebar.tsx),
 | la largeur maximale du contenu | [largeur-du-contenu.md](largeur-du-contenu.md) |
 | le bouton « Options » et le panneau d'actions au téléphone, `src/ui/MobileSheet.tsx` | [panneau-actions-mobile.md](panneau-actions-mobile.md) |
 | la règle tactile de `src/index.css` | [densite-au-doigt.md](densite-au-doigt.md) |
-| le pied de page de `src/App.tsx` | [pied-de-page.md](pied-de-page.md) |
+| `src/components/PiedDePage.tsx` | [pied-de-page.md](pied-de-page.md) |
 | `src/components/MobileNotice.tsx` | [bandeau-petit-ecran.md](bandeau-petit-ecran.md) |
 | `src/lib/volets.ts`, `src/components/VoletEcran.tsx`, `src/ui/DeuxVolets.tsx`, `scripts/lib/postcssVolets.ts`, `LargeurVolet` de `src/hooks/useMediaQuery.ts` : deux pages côte à côte | [ecran-partage.md](ecran-partage.md) |
 
@@ -40,7 +42,7 @@ Fichiers : [Sidebar.tsx](src/components/Sidebar.tsx),
 | Document | Contenu |
 | --- | --- |
 | [barre-laterale-et-adresses.md](barre-laterale-et-adresses.md) | La barre latérale et son premier niveau regroupé, l'ordre des pages, et ce que lit la barre d'adresse (routage par hash, `parseHash`). |
-| [chargement-des-pages.md](chargement-des-pages.md) | Chaque page est un fichier à part : l'ordre des demandes, l'attente et l'échec, ajouter une page. |
+| [chargement-des-pages.md](chargement-des-pages.md) | Chaque page est un fichier à part : l'ordre des demandes, l'attente et l'échec, ce qui la redessine, ajouter une page. |
 | [navigation-seule.md](navigation-seule.md) | La règle centrale : la page ne change qu'au choix d'une destination, jamais en ouvrant une section. |
 | [niveaux-et-repli.md](niveaux-et-repli.md) | Les trois niveaux de « Mon compte », le repli à deux états, pas d'aperçu au survol. |
 | [recherche-et-palette.md](recherche-et-palette.md) | La recherche de navigation en tête de la barre et la palette Ctrl K. |

@@ -1,4 +1,4 @@
-import { lazy, Suspense, type ComponentProps, type ReactNode } from 'react';
+import { lazy, Suspense, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react';
 import { Wrench } from 'lucide-react';
 import { ArtifactDetail, RelicDetail, RuneDetail, Monster, RtaEntry, SiegeTeam, Reco } from '../types';
 import { BoxItem } from '../lib/applyAccount';
@@ -6,7 +6,7 @@ import { LoadState } from '../hooks/useMonsters';
 import { OptimizerState } from '../hooks/useOptimizerState';
 import { UseOptimizerLists } from '../hooks/useOptimizerLists';
 import type { EquipeOptimizer } from '../lib/optimizerMemberStorage';
-import { ToolSub } from '../App';
+import type { ToolSub } from './routes';
 import OptimizerSection from '../components/outils/OptimizerSection';
 import SpeedTuningSection from '../components/outils/SpeedTuningSection';
 import { estAdresseGabarits } from '../lib/optimizerGabarits';
@@ -64,6 +64,12 @@ interface Props {
   onEnregistrerEquipe?: (equipe: EquipeOptimizer) => void;
 }
 
+const adresseEstGabarits = () => estAdresseGabarits(window.location.hash);
+function ecouterAdresse(changee: () => void) {
+  window.addEventListener('hashchange', changee);
+  return () => window.removeEventListener('hashchange', changee);
+}
+
 // Shell fin, miroir d'AccountPage.tsx : un seul outil aujourd'hui
 // (Optimizer), structuré pour en accueillir d'autres sans retoucher la nav
 // ni ce fichier (ajouter une branche = ajouter un outil).
@@ -73,6 +79,10 @@ export default function OutilsPage({ recommandations, sub, box, runes, artifacts
   // donc AVANT la garde « aucune donnée de compte » (propre à l'Optimizer).
   const textes = useTraduction();
   const o = textes.optimizer;
+  // ⚠️ L'adresse se lit ici, sans `App.tsx` : `parseHash` mène déjà
+  // `#/outils/optimizer/gabarits` à l'Optimizer. Écoutée, pas seulement lue :
+  // d'une adresse à l'autre aucune prop ne change, et la page est en `memo`.
+  const gabarits = useSyncExternalStore(ecouterAdresse, adresseEstGabarits, () => false);
   if (sub === 'speed-tuning') {
     return (
       <SpeedTuningSection
@@ -108,10 +118,7 @@ export default function OutilsPage({ recommandations, sub, box, runes, artifacts
     );
   }
 
-  // ⚠️ L'adresse se lit ici, sans `App.tsx` : `parseHash` mène déjà
-  // `#/outils/optimizer/gabarits` à l'Optimizer, et chaque changement d'adresse
-  // rend de nouveau la page.
-  if (VueGabarits && sub === 'optimizer' && estAdresseGabarits(window.location.hash)) {
+  if (VueGabarits && sub === 'optimizer' && gabarits) {
     return (
       <Suspense fallback={null}>
         <VueGabarits ctx={{ optimizer, lists, box, runes, artifacts, relics, allMonsters,

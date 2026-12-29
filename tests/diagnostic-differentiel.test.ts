@@ -83,12 +83,15 @@ export default async function testDiagnosticDifferentiel() {
 
   const sensible = trouverProfil('complet-sensible');
   // À `slotFilterCap` 40 dans les deux bras (le pool de 25 runes passe entier
-  // comme à 80) : à 80, la rétention de Bas (son `bucketCap` dérivé, 3000)
+  // comme à 80) : à 80, le tri de Bas (son `bucketCap` dérivé, 3000)
   // s'ajouterait aux deux bras (préréglages emboîtés) et rendrait la même
-  // population à 6000 qu'à 500.
-  const div = await executerDifferentiel(sensible, 'bucketCap', 6000, 500, { overrides: { slotFilterCap: 40 } });
+  // population à 6000 qu'à 100. Et à 100 places : au-dessus de 151, le tri
+  // garde tous les demi-builds utiles et la limite ne coupe rien.
+  const div = await executerDifferentiel(sensible, 'bucketCap', 6000, 100, { overrides: { slotFilterCap: 40 } });
 
-  egal(div.verdict, 'DIVERGENCE_LOCALISÉE', 'complet-sensible — bucketCap 6000 → 500 produit une divergence');
+  egal(div.temoin.dernier.demiBuilds!.tri, 'tous', 'précondition : à 6000, tous les demi-builds utiles sont gardés');
+  egal(div.compare.dernier.demiBuilds!.tri, 'meilleurs', 'précondition : à 100, la limite coupe parmi les utiles');
+  egal(div.verdict, 'DIVERGENCE_LOCALISÉE', 'complet-sensible — bucketCap 6000 → 100 produit une divergence');
   egal(
     div.premiereDivergence,
     'population',
@@ -101,11 +104,20 @@ export default async function testDiagnosticDifferentiel() {
     `COMBIEN est dans l’unité de l’élément (des candidats), reçu « ${population.combien} »`
   );
 
-  // ⚠️ Verrouillé : le RANG ne bouge PAS alors que la
-  // POPULATION bouge. Un différentiel qui ne lirait que le rang ne verrait
-  // rien ici — c'est la justification vivante d'un oracle multi-éléments.
-  const classement = div.lectures.find((l) => l.element === 'classement')!;
-  egal(classement.etat, 'IDENTIQUE', 'le RANG de la cible ne bouge pas sous bucketCap');
+  // Des builds mieux classés que la cible disparaissent aussi : son rang
+  // bouge, et la lecture dit que la population avait bougé avant lui.
+  const classementMobile = div.lectures.find((l) => l.element === 'classement')!;
+  egal(classementMobile.etat, 'DIVERGENT', 'le rang de la cible bouge avec la population');
+  ok(classementMobile.autorise.includes('LES POPULATIONS DIFFÈRENT DÉJÀ'), 'un rang qui bouge sur des populations DIFFÉRENTES n’est jamais imputé à l’ordre');
+
+  // ⚠️ Verrouillé : le rang d'une cible du haut du classement ne bouge PAS
+  // alors que la POPULATION bouge. Un différentiel qui ne lirait que le rang
+  // ne verrait rien ici — c'est la justification vivante d'un oracle
+  // multi-éléments.
+  const enTete = await executerDifferentiel({ ...sensible, cible: [9, 39, 62, 81, 125, 150] }, 'bucketCap', 6000, 100, { overrides: { slotFilterCap: 40 } });
+  egal(enTete.premiereDivergence, 'population', 'cible du haut du classement : la population diverge toujours en premier');
+  const classement = enTete.lectures.find((l) => l.element === 'classement')!;
+  egal(classement.etat, 'IDENTIQUE', 'le RANG d’une cible du haut du classement ne bouge pas sous bucketCap');
   ok(
     classement.autorise.includes('populations DIFFÉRENTES'),
     'un rang identique sur des populations DIFFÉRENTES est DIT, jamais rendu comme « à pool égal »'

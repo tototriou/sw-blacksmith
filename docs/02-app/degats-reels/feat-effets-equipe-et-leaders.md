@@ -256,9 +256,9 @@ prochain changement de libellé. Même parade que le champ de Velaska.
   en ATQ**, et aucune formule ne relie les deux.
 - **Un seul palier en Dégâts Crit est CORRECT**, pas un trou : un seul monstre
   du jeu porte un leader skill de dégâts critiques.
-- **Les leads de RES et de Précision existent** et sont **volontairement
-  ignorés** : ils n'ont aucun effet sur les dégâts, seule question à laquelle
-  ce réglage sert. Leur absence n'est pas un oubli.
+- **Les leads de RES et de Précision sont proposés** mais n'ont **aucun effet
+  sur les dégâts** : ils comptent dans « Plafonner l'efficience »
+  ([conditions-et-reglages.md](../optimizer/ecran/conditions-et-reglages.md)).
 
 ⚠️ **Deux familles de mécaniques, jamais confondues** :
 - **PV/ATQ/DEF/VIT** — un pourcentage MULTIPLICATIF de la stat de **BASE**

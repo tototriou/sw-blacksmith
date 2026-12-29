@@ -24,6 +24,7 @@ import {
   contenuListeValide, type ContenuListeOptimizer,
   type DonneesMembresOptimizer, type EquipeOptimizer, type MemoireMembreOptimizer, type StockageOptimizer,
 } from '../lib/optimizerMemberStorage';
+import { useApiStable } from './useStable';
 
 // « Listes de travail » de l'Optimizer (docs/02-app/optimizer/
 // § Créer, valider et réserver dans une liste) :
@@ -531,7 +532,7 @@ export function useOptimizerLists(): UseOptimizerLists {
     });
   }, [setState]);
 
-  return {
+  return useApiStable({
     lireStockageCourant,
     ajouterParImport,
     completerParImport,
@@ -569,5 +570,5 @@ export function useOptimizerLists(): UseOptimizerLists {
     setTeams,
     synchroniserLeadsEquipes,
     replaceAfterRevalidation,
-  };
+  });
 }

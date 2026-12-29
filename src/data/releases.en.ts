@@ -5,16 +5,33 @@
 // `testJournalAligne`). Les mots du jeu sont ses noms anglais (SWARFARM) ; les
 // noms de monstres et de sorts restent tels quels.
 
-import type { Release } from './releases';
+import type { Release } from './journal';
 
 export const RELEASES_EN: Release[] = [
   {
-    version: null,
-    date: '2026-12-21',
-    title: 'The “Exhaustive” depth shows its results along the way',
+    version: '2.8.3',
+    date: '2026-12-24',
+    title: 'Speed tuning opens from every Optimizer list',
     changes: [
-      { kind: 'fix', scope: 'Optimizer', text: 'At the “Exhaustive” depth, the Extreme results show up and stay usable during the wider search, which starts right away without intermediate steps.' },
+      { kind: 'fix', scope: 'Optimizer', text: 'A team’s “Speed tune” button shows in every list: Arena, RTA, Dungeon, Rift Raid and Other, no longer Guild only.' },
+      { kind: 'fix', scope: 'Optimizer', text: 'Speed tuning opened from a team uses its list’s tick, and counts its Arena or Dungeon leader skill.' },
+    ],
+  },
+  {
+    version: '2.8.2',
+    date: '2026-12-23',
+    title: 'The Optimizer sets turn order and tick, and finds more builds',
+    highlights: [
+      'Optimizer: choose each monster’s rank and tick, and the search only offers builds that keep them.',
+      'Optimizer: the search finds more builds, and “Exhaustive” ends in a few seconds when the minimums are tight.',
+      'Siege: the skills and targets picked in “See the speed tune” stay with the team.',
+    ],
+    changes: [
+      { kind: 'fix', scope: 'Optimizer', text: 'The “Exhaustive” depth shows the Extreme builds, then adds those of a wider search to the same ranking, never losing any.' },
+      { kind: 'feat', scope: 'Optimizer', text: 'With tight minimums, the “Exhaustive” depth finds every possible build in a few seconds instead of a minute or more.' },
+      { kind: 'feat', scope: 'Optimizer', text: 'From Low to Extreme, the search finds more builds, and finishes faster when the minimums are tight.' },
       { kind: 'feat', scope: 'Optimizer', text: 'New “Cap efficiency” option: Crit Rate and RES past 100% and Accuracy past 85%, leader skill and auras included, no longer count.' },
+      { kind: 'feat', scope: 'Optimizer', text: '“My monster’s state” also offers RES and Accuracy leader skills.' },
       { kind: 'fix', scope: 'Optimizer', text: 'Tolerance and Accuracy sets now give 10% per set, as in the game, instead of 8%.' },
       { kind: 'feat', scope: 'Siege', text: 'The skills and targets picked in “See the speed tune” stay with the team, even after a re-import, and “Check my speeds” uses them.' },
       { kind: 'fix', scope: 'Siege', text: '“Check my speeds” no longer stays on its loading message when the app opens on your teams.' },
@@ -26,6 +43,7 @@ export const RELEASES_EN: Release[] = [
       { kind: 'fix', scope: 'Optimizer', text: 'After an export from a scrolled page, the Optimizer shows in full, without losing the top of the page.' },
       { kind: 'feat', scope: 'Optimizer', text: 'Speed tuning opened from a team runs the analysis on its own.' },
       { kind: 'fix', scope: 'Optimizer', text: '“Apply to the team” puts the Swift set ticked in speed tuning into the monster’s searched sets.' },
+      { kind: 'fix', scope: 'Siege', text: 'Recommendations: when you view a Discord channel, “Publish” also shows in the Defenses view.' },
     ],
   },
   {

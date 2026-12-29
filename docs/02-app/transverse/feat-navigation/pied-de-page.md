@@ -1,6 +1,6 @@
 # Navigation — pied de page
 
-Partie de [Navigation](README.md). Le pied de page vit dans [App.tsx](../../../../src/App.tsx).
+Partie de [Navigation](README.md). Le pied de page vit dans [PiedDePage.tsx](../../../../src/components/PiedDePage.tsx).
 
 - **À l'ordinateur, une rangée** de 79 px de haut : logo à gauche, mentions au
   centre (données locales ; © Com2uS, source SWARFARM, projet non officiel),

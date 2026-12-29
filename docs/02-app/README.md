@@ -55,5 +55,5 @@ de l'outil) ; Télécharger n'existe que sur le site. Le regroupement de la barr
 
 > ⚠️ **Règle permanente** : toute page ou section **ajoutée, renommée ou
 > supprimée** doit être répercutée sur **l'accueil** ([accueil/](accueil/README.md) —
-> carte + ordre) **et** dans la nav de [App.tsx](../../src/App.tsx), **dans le même
+> carte + ordre) **et** dans la nav de [menus.tsx](../../src/components/menus.tsx), **dans le même
 > commit** que la fonctionnalité, et dans ce README.

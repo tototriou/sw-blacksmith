@@ -1393,8 +1393,8 @@ export function medias(): { pointeurGrossier: boolean; sansSurvol: boolean } {
 /**
  * Attend que la page ne bouge plus : polices chargées, puis une empreinte de
  * la disposition (position de chaque boîte) identique pendant `calmeMs`.
- * Les animations de l'app (framer-motion) tournent en JavaScript, hors de
- * `document.getAnimations()` : seule la disposition dit qu'elles ont fini.
+ * La disposition, et non `document.getAnimations()` : ce qui la change n'est
+ * pas toujours une animation (données chargées, hauteur re-mesurée).
  * Rend `false` si les polices ne sont pas chargées après `policesMs`, ou si
  * la page bouge encore après `maxMs`. Exécutée dans la page.
  */

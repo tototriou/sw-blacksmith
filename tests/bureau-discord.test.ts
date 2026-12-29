@@ -18,7 +18,7 @@ import { TAILLE_MAX } from '../api/_source/service/recoSalon';
 import { TAILLE_MAX_COMPTE_RENDU } from '../api/_source/service/routeur';
 import { ENTETE_SESSION as ENTETE_BUREAU } from '../bureau/discordPur';
 import { recupererParLeBureau, type PontDiscord } from '../src/lib/bureau';
-import { lireTout, publier } from '../src/lib/discordClient';
+import { CONNUES_MAX, lireTout, publier } from '../src/lib/discordClient';
 import { egal, ok, titre } from './outils';
 
 const sansCommentaires = (source: string) =>
@@ -45,6 +45,8 @@ export default async function testBureauDiscord() {
   egal(['session', 'sources', 'tout', 'salons-ecriture', 'sieges', 'salon?id=123', 'siege?salon=7&message=9', 'salon?id=../x', 'siege?salon=7&message=../x', 'index-sieges?salon=7', 'bureau-echange', 'https://ailleurs.example'].map((c) => routeAutorisee(c, 'GET')),
     ['session', 'sources', 'tout', 'salons-ecriture', 'sieges', 'salon?id=123', 'siege?salon=7&message=9', null, null, null, null, null], 'GET : seules les lectures du service — les sièges compris, jamais ses adresses internes');
   egal(['publier', 'compte-rendu', 'publier-siege', 'deconnexion', 'tout'].map((c) => routeAutorisee(c, 'POST')), ['publier', 'compte-rendu', 'publier-siege', 'deconnexion', null], 'POST : publier, un compte rendu ou un siège, se déconnecter seulement');
+  egal(['tout?connus=7', 'tout?connus=7,9', 'tout?connus=', 'tout?connus=7,', 'tout?connus=7&x=1', `tout?connus=${Array(CONNUES_MAX).fill('7').join(',')}`, `tout?connus=${Array(CONNUES_MAX + 1).fill('7').join(',')}`]
+    .map((c) => routeAutorisee(c, 'GET') !== null), [true, true, false, false, false, true, false], '`tout` avec les versions déjà connues : des identifiants, autant que la page en envoie');
   egal(routeAutorisee('diffusion?salon=7', 'GET'), null, 'le salon de diffusion n’est pas une lecture de la page : refusé');
   egal(routeAutorisee('tout', 'DELETE'), null, 'aucune autre méthode');
   egal([corpsAutorise('publier', '{}'), corpsAutorise('compte-rendu', '{}'), corpsAutorise('publier-siege', '{}'), corpsAutorise('publier', undefined), corpsAutorise('tout', undefined), corpsAutorise('tout', 'x')],

@@ -13,8 +13,9 @@
 // résultat est les premiers builds trouvés.
 // Voir docs/03-developpeur/optimizer/moteur/pipeline.md § Au-delà du plafond, les paires les mieux notées d'abord.
 
-import { TAILLE_BLOC, compterPaires, runesAPlat, validationDe } from './appariementRapide';
+import { TAILLE_BLOC, compteAuMoins, runesAPlat, validationDe } from './appariementRapide';
 import { CompartimentType, copierLigne, nouvellesColonnes } from './demiBuildsTypes';
+import { Avancer, partieDe } from './progressionEspace';
 import { MAX_COLLECTED, Objective, PreparedSearch, SearchParams } from './runeBuildOptim';
 
 /**
@@ -61,7 +62,7 @@ export function premiereTranche(plafond: number): number {
  * construction est gardé. Chaque ligne se retrouve dans une tranche et une
  * seule.
  */
-export function trancherParCle(buckets: readonly CompartimentType[], cles: ArrayLike<number>, premiere: number): CompartimentType[] {
+export function trancherParCle(buckets: readonly CompartimentType[], cles: ArrayLike<number>, premiere: number, avancer?: Avancer): CompartimentType[] {
   const tranches: CompartimentType[] = [];
   let g = 0;
   for (const b of buckets) {
@@ -76,6 +77,7 @@ export function trancherParCle(buckets: readonly CompartimentType[], cles: Array
       for (let i = 0; i < taille; i++) copierLigne(combos, i, b.combos, ordre[fait + i]);
       tranches.push({ ...b, combos, potential: cles[debut + ordre[fait]] });
       fait += taille;
+      avancer?.((debut + fait) / cles.length);
     }
     g += n;
   }
@@ -93,10 +95,17 @@ const toutesFinies = (cles: Float64Array) => cles.every((v) => Number.isFinite(v
  * Une borne en produit porte aussi ses facteurs, que le rangement ne lit pas.
  */
 function clesDeNote(
-  prepared: PreparedSearch, objectif: Objective, hors: SearchParams['noteHorsRecherche'], bucketsA: CompartimentType[], bucketsB: CompartimentType[]
+  prepared: PreparedSearch, objectif: Objective, hors: SearchParams['noteHorsRecherche'], bucketsA: CompartimentType[], bucketsB: CompartimentType[],
+  avancer?: Avancer
 ): { a: Float64Array; b: Float64Array } | null {
-  const { validation } = validationDe(prepared, runesAPlat(bucketsA, prepared.filtered), runesAPlat(bucketsB, prepared.filtered));
-  const cles = validation?.clesDeParcours(objectif, hors) ?? null;
+  avancer?.(0);
+  const runesA = runesAPlat(bucketsA, prepared.filtered);
+  avancer?.(0.1);
+  const runesB = runesAPlat(bucketsB, prepared.filtered);
+  avancer?.(0.2);
+  const { validation } = validationDe(prepared, runesA, runesB);
+  avancer?.(0.5);
+  const cles = validation?.clesDeParcours(objectif, hors, partieDe(avancer, 0.5, 1)) ?? null;
   return cles && { a: cles.a, b: cles.b };
 }
 
@@ -115,6 +124,9 @@ export interface ReglagesDuParcours {
   premiere?: number;
 }
 
+/** La part des clés de note dans le rangement, le reste allant aux tranches : un poids de la barre, rien d'autre. */
+const PART_DES_CLES = 0.7;
+
 /**
  * Les compartiments à parcourir : ceux de la construction, ou leurs tranches
  * de note quand la recherche va au-delà du plafond avec une note que la
@@ -128,14 +140,20 @@ export interface ReglagesDuParcours {
  */
 export function compartimentsDuParcours(
   prepared: PreparedSearch, params: Pick<SearchParams, 'auDelaDuPlafond' | 'objective' | 'noteHorsRecherche' | 'maxCollected'>,
-  bucketsA: CompartimentType[], bucketsB: CompartimentType[], reglages: ReglagesDuParcours = {}
+  bucketsA: CompartimentType[], bucketsB: CompartimentType[], reglages: ReglagesDuParcours = {},
+  avancer?: Avancer
 ): { bucketsA: CompartimentType[]; bucketsB: CompartimentType[] } {
   const tels = { bucketsA, bucketsB };
   const objectif = params.objective ?? 'efficience';
   if (!params.auDelaDuPlafond || prepared.traceur || !OBJECTIFS_RANGES.includes(objectif)) return tels;
-  if (compterPaires(prepared, bucketsA, bucketsB) < (reglages.auMoins ?? PAIRES_POUR_TRANCHER)) return tels;
-  const cles = clesDeNote(prepared, objectif, params.noteHorsRecherche, bucketsA, bucketsB);
+  if (!compteAuMoins(prepared, bucketsA, bucketsB, reglages.auMoins ?? PAIRES_POUR_TRANCHER)) return tels;
+  const cles = clesDeNote(prepared, objectif, params.noteHorsRecherche, bucketsA, bucketsB, partieDe(avancer, 0, PART_DES_CLES));
   if (!cles || !toutesFinies(cles.a) || !toutesFinies(cles.b)) return tels;
   const premiere = reglages.premiere ?? premiereTranche(params.maxCollected ?? MAX_COLLECTED);
-  return { bucketsA: trancherParCle(bucketsA, cles.a, premiere), bucketsB: trancherParCle(bucketsB, cles.b, premiere) };
+  // Le poids de chaque moitié est son nombre de demi-builds.
+  const finA = PART_DES_CLES + ((1 - PART_DES_CLES) * cles.a.length) / Math.max(1, cles.a.length + cles.b.length);
+  return {
+    bucketsA: trancherParCle(bucketsA, cles.a, premiere, partieDe(avancer, PART_DES_CLES, finA)),
+    bucketsB: trancherParCle(bucketsB, cles.b, premiere, partieDe(avancer, finA, 1)),
+  };
 }

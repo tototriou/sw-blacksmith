@@ -9,7 +9,7 @@ l'app Android** : son bouton est le moyen de la mettre à jour.
 Fichiers : [TelechargerPage.tsx](src/pages/TelechargerPage.tsx) ·
 [bureau.ts](src/lib/bureau.ts) (`TELECHARGEMENTS`, `DEPOT`) ·
 [IconesSystemes.tsx](src/components/IconesSystemes.tsx) (logos) ·
-[App.tsx](src/App.tsx) (route, `RESOURCES`). Application de bureau :
+[routes.ts](src/pages/routes.ts) (route) · [menus.tsx](src/components/menus.tsx) (`RESOURCES`). Application de bureau :
 [bureau/](../bureau/) ; application Android : [mobile/](../mobile/).
 
 ## Contenu (de haut en bas)
@@ -38,7 +38,7 @@ Fichiers : [TelechargerPage.tsx](src/pages/TelechargerPage.tsx) ·
   ses données —, puis « À l'ordinateur, l'application existe aussi pour Windows
   et Linux. »
 - « Version proposée : vX.Y.Z » (la dernière **publiée** de
-  `src/data/releases.ts`) et « Toutes les versions sur GitHub » (nouvel onglet).
+  `src/data/releases.ts`, calculée au build) et « Toutes les versions sur GitHub » (nouvel onglet).
 
 ## Règles
 

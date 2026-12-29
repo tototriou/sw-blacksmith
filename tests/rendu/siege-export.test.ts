@@ -45,6 +45,6 @@ export function testOptimizerImportSiegeBranchement() {
   ok(board.includes("? importerDefensesSiegeOptimizer({ ...data, siegeDefenseTeams: data.siegeDefenseTeams.filter(e => e.id === teamId) }, t)")
     && board.includes(': importerOffenseSiegeOptimizer(teamId, data, t)'), 'producteurs existants : une défense ou une offense ciblée');
   ok(board.includes('const exporterDefensesOptimizer = () => onImporterEquipe(importerDefensesSiegeOptimizer);'), 'page Défense : toutes les défenses, sans filtre d’affichage');
-  ok(app.includes('}, setRapportExportOptimizer);')
+  ok(app.includes('}, setRapportExportOptimizer));')
     && app.includes('<OptimizerImportRapport rapport={rapportExportOptimizer}'), 'rapport porté par App, conservé après navigation et rendu');
 }

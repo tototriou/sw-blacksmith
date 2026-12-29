@@ -7,6 +7,27 @@
   ],
   "entrees": [
     {
+      "fichier": "tests/precharger-app.test.ts",
+      "cible": "src/pages/chargeurs.ts",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Le plugin du build lit ce fichier comme du texte pour connaître le fichier de chaque page : il est éprouvé sur sa vraie entrée."
+    },
+    {
+      "fichier": "tests/polices.test.ts",
+      "cible": "src/polices.css",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "La feuille des polices est l’entrée du build : ses familles, ses fichiers et ses graisses se vérifient sur elle, aucun module ne les expose."
+    },
+    {
+      "fichier": "tests/rendu/optimizer-navigable-banc.ts",
+      "cible": "src/polices.css",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Le banc rend avec la feuille des polices de l’app, dont il inclut les fichiers, comme il le fait de la feuille de styles."
+    },
+    {
       "fichier": "tests/speedtune-capture.test.ts",
       "cible": "src/lib/capture/banque-portraits.bin",
       "occurrences": 1,
@@ -220,6 +241,27 @@
       "cible": "src/components/TopBar.tsx",
       "occurrences": 1,
       "statut": "stock"
+    },
+    {
+      "fichier": "tests/banc-selection.test.ts",
+      "cible": "src/components/menus.tsx",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Chemin comparé à la table des écrans du banc d'affichage : le fichier n'est pas lu."
+    },
+    {
+      "fichier": "tests/banc-selection.test.ts",
+      "cible": "src/components/PiedDePage.tsx",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Chemin comparé à la table des écrans du banc d'affichage : le fichier n'est pas lu."
+    },
+    {
+      "fichier": "tests/banc-selection.test.ts",
+      "cible": "src/pages/routes.ts",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Chemin comparé à la table des écrans du banc d'affichage : le fichier n'est pas lu."
     },
     {
       "fichier": "tests/banc-selection.test.ts",
@@ -477,6 +519,27 @@
       "cible": "src/components/TopBar",
       "occurrences": 1,
       "statut": "stock"
+    },
+    {
+      "fichier": "tests/banc/ecrans.ts",
+      "cible": "src/components/menus",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Chemin comparé à la table des écrans du banc d'affichage : le fichier n'est pas lu."
+    },
+    {
+      "fichier": "tests/banc/ecrans.ts",
+      "cible": "src/components/PiedDePage",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Chemin comparé à la table des écrans du banc d'affichage : le fichier n'est pas lu."
+    },
+    {
+      "fichier": "tests/banc/ecrans.ts",
+      "cible": "src/pages/routes",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Chemin comparé à la table des écrans du banc d'affichage : le fichier n'est pas lu."
     },
     {
       "fichier": "tests/banc/ecrans.ts",
@@ -1457,6 +1520,76 @@
       "occurrences": 1,
       "statut": "exception",
       "justification": "Garde du branchement du plafond de la machine dans le Worker de recherche, que Node ne lance pas ; la règle elle-même (avecPlafondDeLaMachine) est testée par import, et la mémoire jusqu'à la demande sur le vrai hook (tests/rendu/recherche-coeurs.test.ts)."
+    },
+    {
+      "fichier": "tests/chargement-demande.test.ts",
+      "cible": "src/App.tsx",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Garde du premier chargement : le graphe des imports est celui des vraies entrées de l'app, construit par esbuild sans rien lire comme du texte ; le changement de langue est éprouvé par rendu dans le même test."
+    },
+    {
+      "fichier": "tests/chargement-demande.test.ts",
+      "cible": "src/data/releases.en.ts",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Garde du premier chargement : le graphe des imports est celui des vraies entrées de l'app, construit par esbuild sans rien lire comme du texte ; le changement de langue est éprouvé par rendu dans le même test."
+    },
+    {
+      "fichier": "tests/chargement-demande.test.ts",
+      "cible": "src/data/releases.ts",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Garde du premier chargement : le graphe des imports est celui des vraies entrées de l'app, construit par esbuild sans rien lire comme du texte ; le changement de langue est éprouvé par rendu dans le même test."
+    },
+    {
+      "fichier": "tests/chargement-demande.test.ts",
+      "cible": "src/hooks/useLangue.ts",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Garde du premier chargement : le graphe des imports est celui des vraies entrées de l'app, construit par esbuild sans rien lire comme du texte ; le changement de langue est éprouvé par rendu dans le même test."
+    },
+    {
+      "fichier": "tests/chargement-demande.test.ts",
+      "cible": "src/i18n/en.ts",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Garde du premier chargement : le graphe des imports est celui des vraies entrées de l'app, construit par esbuild sans rien lire comme du texte ; le changement de langue est éprouvé par rendu dans le même test."
+    },
+    {
+      "fichier": "tests/chargement-demande.test.ts",
+      "cible": "src/i18n/fr.ts",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Garde du premier chargement : le graphe des imports est celui des vraies entrées de l'app, construit par esbuild sans rien lire comme du texte ; le changement de langue est éprouvé par rendu dans le même test."
+    },
+    {
+      "fichier": "tests/chargement-demande.test.ts",
+      "cible": "src/i18n/index.ts",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Garde du premier chargement : le graphe des imports est celui des vraies entrées de l'app, construit par esbuild sans rien lire comme du texte ; le changement de langue est éprouvé par rendu dans le même test."
+    },
+    {
+      "fichier": "tests/chargement-demande.test.ts",
+      "cible": "src/main.tsx",
+      "occurrences": 3,
+      "statut": "exception",
+      "justification": "Garde du premier chargement : le graphe des imports est celui des vraies entrées de l'app, construit par esbuild sans rien lire comme du texte ; le changement de langue est éprouvé par rendu dans le même test."
+    },
+    {
+      "fichier": "tests/precharger-app.test.ts",
+      "cible": "src/i18n/fr.ts",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Nom de fichier cherché dans un build fabriqué par le test : rien n'est lu."
+    },
+    {
+      "fichier": "tests/construction-triee.test.ts",
+      "cible": "src/workers/runeBuildOptim.worker.ts",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Garde du branchement du tri avant la rétention dans le Worker de recherche, que Node ne lance pas ; le tri, sa règle et son lanceur sont testés par import, et la même coquille dans le CLI et le harnais par exécution."
     }
   ]
 }

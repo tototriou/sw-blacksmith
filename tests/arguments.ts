@@ -1,11 +1,13 @@
 // Une seule lecture des options pour le lanceur et son registre construit.
+import { lireLot } from './lots.ts';
+
 export class RefusArguments extends Error {}
 
 export function lireArguments(args: string[]) {
   const filtres: string[] = [];
   const valeurs = new Map<string, string>();
   const drapeaux = new Set<string>();
-  const avecValeur = new Set(['--depuis', '--plage', '--selection', '--manifeste', '--max-entrees']);
+  const avecValeur = new Set(['--depuis', '--plage', '--selection', '--manifeste', '--max-entrees', '--lot']);
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (!arg.startsWith('-')) { filtres.push(arg); continue; }
@@ -26,7 +28,10 @@ export function lireArguments(args: string[]) {
   if (max !== undefined && (!/^\d+$/.test(max) || !Number.isSafeInteger(Number(max)))) {
     throw new RefusArguments('--max-entrees attend un entier positif ou nul');
   }
+  const texteLot = valeurs.get('--lot');
+  const lot = texteLot === undefined ? null : lireLot(texteLot);
+  if (texteLot !== undefined && !lot) throw new RefusArguments('--lot attend <i>/<n>, de 1/n à n/n');
   return { filtres, depuis, plage, selection: valeurs.get('--selection') ?? null,
     manifeste: valeurs.get('--manifeste') ?? null, maxEntrees: max === undefined ? null : Number(max),
-    lister: drapeaux.has('--lister'), silencieux: drapeaux.has('--silencieux') };
+    lot, lister: drapeaux.has('--lister'), silencieux: drapeaux.has('--silencieux') };
 }

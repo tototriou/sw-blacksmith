@@ -6,7 +6,7 @@ import { etatAffiche, raisonPublier } from '../../../lib/provenancesRecos';
 import type { Reco } from '../../../types';
 import { PastilleEtat } from './Provenances';
 
-// Le bandeau d'un salon, au-dessus de la carte de sa recommandation : serveur ›
+// Le bandeau d'un salon, au-dessus des deux vues (Défenses, Decks) : serveur ›
 // salon, état, date de la version reçue et ce que l'état veut dire, puis
 // « Publier » — ou « Fusionner » en conflit. ⚠️ « Publier » est TOUJOURS
 // affiché, désactivé avec sa raison (à jour, lecture seule, hors connexion).
@@ -29,7 +29,7 @@ export default function BandeauSalon({ reco, connecte, enCours, onPublier, onFus
   return (
     <div
       data-bandeau-salon={lien.salonId}
-      className={`flex flex-col gap-2 rounded-t-xl border border-b-0 border-border-soft px-3 py-2 text-xs lg:flex-row lg:flex-wrap lg:items-center lg:gap-x-3 ${
+      className={`flex flex-col gap-2 rounded-xl border border-border-soft px-3 py-2 text-xs lg:flex-row lg:flex-wrap lg:items-center lg:gap-x-3 ${
         conflit ? 'bg-warn-soft' : 'bg-panel2'
       }`}
     >

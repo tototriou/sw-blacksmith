@@ -7,7 +7,7 @@ bureau** : les deux se connectent à Discord.
 
 Fichiers : [BotDiscordPage.tsx](src/pages/BotDiscordPage.tsx) ·
 [botDiscord.ts](src/lib/botDiscord.ts) (captures, dimensions, ordre des
-étapes) · [App.tsx](src/App.tsx) (route, `RESOURCES`) · les captures dans
+étapes) · [routes.ts](src/pages/routes.ts) (route) · [menus.tsx](src/components/menus.tsx) (`RESOURCES`) · les captures dans
 `public/bot-discord/`. Ce que fait le bot :
 [installer-le-bot.md](../siege/feat-recommandations/installer-le-bot.md),
 [service-discord.md](../siege/feat-recommandations/service-discord.md),

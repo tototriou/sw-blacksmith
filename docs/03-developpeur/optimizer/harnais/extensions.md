@@ -25,13 +25,13 @@ Le test du niveau C : *ce calcul duplique-t-il une DÉCISION de la
 production, donc peut-il en diverger ?* Multiplier des longueurs de tableaux
 rendus n'en duplique aucune ; au critère inverse (« toute arithmétique que la
 production ne fait pas »), la somme `combosA` serait déjà du niveau C
-(`scripts/lib/diagnosticHarness.ts:329-330`). Un niveau C se justifie par une
+(`scripts/lib/diagnosticHarness.ts:333-334`). Un niveau C se justifie par une
 question falsifiable — deux hypothèses incompatibles produisent les mêmes
 observations A, seule une mesure interne les départage —, jamais par « plus
 de détail » ; c'est à ce titre que `scripts/monster-search-rank-diag.ts`
 reste à part (mode-d-emploi.md § Limite : la rétention interne de buildBuckets).
 Le code étiquette ses instruments par niveau
-(`scripts/lib/diagnosticHarness.ts:465-481`, `scripts/lib/diagnosticHarness.ts:496-521`).
+(`scripts/lib/diagnosticHarness.ts:469-485`, `scripts/lib/diagnosticHarness.ts:500-525`).
 Ne pas reprendre une recherche depuis un état intermédiaire réinjecté tant
 qu'aucune équivalence avec une exécution normale n'est définie : ce serait
 une seconde sémantique du moteur, aux écarts difficiles à voir.
@@ -40,31 +40,31 @@ une seconde sémantique du moteur, aux écarts difficiles à voir.
 
 **Une résolution par run.** `executerHarnaisResolu(resolue, options)` est la
 fonction de travail ; `executerHarnais(config)` résout puis délègue
-(`scripts/lib/diagnosticHarness.ts:191-221`, `scripts/lib/diagnosticHarness.ts:451-463`).
+(`scripts/lib/diagnosticHarness.ts:193-224`, `scripts/lib/diagnosticHarness.ts:455-467`).
 Le CLI lui passe la `ConfigResolue` qu'il vient d'imprimer au palier 1
-(`scripts/diagnostic-harness.ts:1032-1056`) : une seconde résolution
+(`scripts/diagnostic-harness.ts:1041-1065`) : une seconde résolution
 relirait recette et export, et le palier 1 pourrait décrire une autre
 configuration que celle qui s'exécute. `OptionsHarnais` (`arretApres`,
 `suivre`, `blocages`, `horodaterProgression`, `repetitions`) porte
 l'orchestration, `ConfigResolue` la configuration du moteur
-(`scripts/lib/diagnosticHarness.ts:175-189`) ; `ConfigHarnais` satisfait
+(`scripts/lib/diagnosticHarness.ts:177-191`) ; `ConfigHarnais` satisfait
 `OptionsHarnais` par construction, et la façade la relaie telle quelle, sans
 recopie champ à champ où un champ ajouté s'oublierait sans que `tsc` le voie.
 Un régime forcé se lit sur `resolue.regimeForce`, jamais re-dérivé des
-overrides (`scripts/lib/diagnosticHarness.ts:369-371`).
+overrides (`scripts/lib/diagnosticHarness.ts:373-375`).
 
 **Aucun repli silencieux dans les arguments.** Les lecteurs typés du CLI
 (`lireEnum`, `lireEntier` borné, `lireReelPositif`, `lireListeEntiers`, et
-`refuser`, qui nomme l'attendu : `scripts/diagnostic-harness.ts:127-202`)
+`refuser`, qui nomme l'attendu : `scripts/diagnostic-harness.ts:129-204`)
 refusent aussi ce qui passait pour une autre valeur : une statistique
 inconnue dans `--min`/`--max`, dont le « 0 build » se lirait comme un verdict
-du moteur (`scripts/diagnostic-harness.ts:210-225`) ; un verrou hors des
-emplacements 1-6 (`scripts/diagnostic-harness.ts:368-377`) ; un
+du moteur (`scripts/diagnostic-harness.ts:212-227`) ; un verrou hors des
+emplacements 1-6 (`scripts/diagnostic-harness.ts:376-385`) ; un
 `--assortiment` inconnu, qui mesurerait un autre pool
-(`scripts/diagnostic-harness.ts:384-388`) ; une graine non entière, qui ne
-rejouerait pas le même pool (`scripts/diagnostic-harness.ts:395-398`) ; un
+(`scripts/diagnostic-harness.ts:392-396`) ; une graine non entière, qui ne
+rejouerait pas le même pool (`scripts/diagnostic-harness.ts:403-406`) ; un
 `--siege` au `deckId` non entier ou à la variante autre que `defense`
-(`scripts/diagnostic-harness.ts:417-435`). `--cap` reste sans défaut au CLI :
+(`scripts/diagnostic-harness.ts:425-443`). `--cap` reste sans défaut au CLI :
 `resoudreConfig` refuse le run sans lui
 (mode-d-emploi.md § Les overrides et leurs deux pièges).
 
@@ -90,11 +90,11 @@ diverger `maxMs`, et cette ligne dit ce qui a été contredit.
 ## La construction observée
 
 Trois instruments rendent, sous `demiBuilds`, ce que `buildBuckets` a fait
-dans chaque moitié (`scripts/lib/diagnosticHarness.ts:329-349`) ; le CLI
-imprime chacun avec son avertissement (`scripts/diagnostic-harness.ts:693-773`).
+dans chaque moitié (`scripts/lib/diagnosticHarness.ts:333-353`) ; le CLI
+imprime chacun avec son avertissement (`scripts/diagnostic-harness.ts:701-782`).
 
 **Taux de rétention de la construction** (`demiBuilds.retention`,
-`retentionConstruction`, `scripts/lib/diagnosticHarness.ts:482-494`) : par
+`retentionConstruction`, `scripts/lib/diagnosticHarness.ts:486-498`) : par
 moitié, `parEmplacement`, `produitBrut` |f₀|×|f₁|×|f₂|, `retenus`
 (demi-builds des compartiments) et `taux` ; le CLI y ajoute le rapport A/B.
 A-passif :
@@ -109,7 +109,7 @@ pré-filtrage », qui serait `filterSlot` ; jamais « rendement » ni
 « efficacité », que le test interdit : le ratio ne dit rien de la qualité des
 retenus ni de la survie de l'optimum. Il peut étayer un plafonnement par
 `bucketCap` quand A a plusieurs fois le produit brut de B et retient autant
-(`scripts/lib/diagnosticHarness.ts:475-479`).
+(`scripts/lib/diagnosticHarness.ts:479-483`).
 
 **Mémoire de fin de construction** (`demiBuilds.memoire`) : `heapUsed`,
 `heapTotal`, `arrayBuffers`, `rss` par moitié ; le CLI y ajoute le rapport `heapUsed` A/B. Chaque moitié a
@@ -122,22 +122,22 @@ taille attribuée aux seuls demi-builds. `rss` porte sur le processus entier,
 pas sur le seul fil : ne pas y ajouter `arrayBuffers`.
 C'est ce que la moitié laisse derrière elle, pas son pic, sans les pauses de
 ramassage. Le caveat imprimé (`CAVEAT_MEMOIRE`,
-`scripts/lib/diagnosticHarness.ts:684-689`, `tests/diagnostic-harness.test.ts:242-264`)
+`scripts/lib/diagnosticHarness.ts:692-697`, `tests/diagnostic-harness.test.ts:242-264`)
 le dit, et que le ramasse-miettes de Node n'est pas celui du navigateur : le
 chiffre compare A à B dans un même processus, il ne prédit pas ce que vit
 l'utilisateur. Ne pas brancher un `PerformanceObserver` sur `gc` tant que ce
 relevé ne montre pas d'écart : son coût s'insérerait dans la phase mesurée.
 `scripts/lib/build-half-worker.ts` exécute du code au chargement : ses types
 s'importent par `import type`, jamais par un import de valeur qui le ferait
-tourner dans le fil principal (`scripts/lib/buildHalvesNode.ts:49-52`,
-`scripts/lib/diagnosticHarness.ts:76-79`, `scripts/perf-battery.ts:113-117`) ;
+tourner dans le fil principal (`scripts/lib/buildHalvesNode.ts:49-53`,
+`scripts/lib/diagnosticHarness.ts:77-80`, `scripts/perf-battery.ts:114-118`) ;
 `scripts/perf-battery.ts`, qui le partage, n'en lit que `buckets` et `ms`
-(`scripts/perf-battery.ts:352-363`), puis convertit explicitement les colonnes
+(`scripts/perf-battery.ts:353-366`), puis convertit explicitement les colonnes
 pour son union et ses diagnostics objets. Le harnais, lui, garde les colonnes
 jusqu'à l'appariement ; seuls le suivi et le traceur demandent des objets.
 
 **Cartographie de l'élagage** (`--progression`, `horodaterProgression`,
-`scripts/diagnostic-harness.ts:80-83`, `scripts/diagnostic-harness.ts:324-324`) :
+`scripts/diagnostic-harness.ts:81-84`, `scripts/diagnostic-harness.ts:332-332`) :
 horodate les `BuildingProgress` que `buildBuckets` émet déjà, un par rune de
 l'emplacement extérieur, et rend `demiBuilds.progression`, titré A₂ dans la
 sortie. A-instrumenté, et OPT-IN parce que `scripts/perf-battery.ts` partage
@@ -145,7 +145,10 @@ le worker : sans le drapeau, le générateur est drainé par `drain()`, sans
 horloge ni champ de plus (`scripts/lib/build-half-worker.ts:122-142`,
 `tests/diagnostic-harness.test.ts:266-276`) ; avec, le worker l'itère à la
 main, sans `yield` ajouté au moteur ni `drain.ts` touché, et le relevé part
-une seule fois avec le résultat, jamais un message par `yield`
+une seule fois avec le résultat, jamais un message par `yield`. ⚠️ A₂ observe
+la construction : le run se construit alors sans le tri des demi-builds utiles,
+et un avertissement le dit, puisque ses demi-builds ne sont plus exactement ceux
+de la production
 (`scripts/lib/build-half-worker.ts:27-44`, `scripts/lib/build-half-worker.ts:143-173`).
 Trois périmètres d'horloge, jamais mélangés (`ProgressionMoitie`,
 `scripts/lib/build-half-worker.ts:66-110`) :
@@ -158,7 +161,7 @@ Trois périmètres d'horloge, jamais mélangés (`ProgressionMoitie`,
 
 Un intervalle, pris entre deux `next()` du consommateur, couvre aussi la
 suspension et la reprise du générateur : ce n'est pas « le temps passé dans
-`buildBuckets` ». La restitution (`scripts/lib/diagnosticHarness.ts:522-601`)
+`buildBuckets` ». La restitution (`scripts/lib/diagnosticHarness.ts:526-609`)
 est une distribution, jamais un scalaire : `n`, min, médiane vraie (moyenne
 des deux valeurs centrales sur un effectif pair), p90, max, total et un
 histogramme en 12 classes, parce qu'une série bimodale ne se voit dans aucun
@@ -170,9 +173,9 @@ emboîtés) se construisent dans leurs propres fils, jamais horodatés
 `msA`/`msB` et le relevé mémoire sont aussi ceux de ce fil. La médiane divisée par |f₁|×|f₂| (|f₄|×|f₅|
 pour la moitié B) est une
 DIVISION ARITHMÉTIQUE par le majorant des paires intérieures, jamais un
-« temps par triplet énumérable » (`scripts/lib/diagnosticHarness.ts:662-666`).
+« temps par triplet énumérable » (`scripts/lib/diagnosticHarness.ts:670-674`).
 Partent avec la mesure, chacun verrouillé par un test
-(`scripts/lib/diagnosticHarness.ts:610-655`, `tests/diagnostic-harness.test.ts:266-363`) :
+(`scripts/lib/diagnosticHarness.ts:618-663`, `tests/diagnostic-harness.test.ts:266-363`) :
 ce que l'instrument n'est pas (`avertissementPortee`), le périmètre de
 l'horloge (`perimetreHorloge`), son coût mesuré (`coutInstrumentation`). La
 distribution dit OÙ `buildBuckets` coupe, une propriété de la topologie du
@@ -180,7 +183,7 @@ pool ; elle ne dit pas quelle moitié est plus lente, le temps par rune
 extérieure mélangeant vitesse d'exécution et taux d'élagage.
 
 **La règle d'interprétation** (`regleInterpretation`,
-`scripts/lib/diagnosticHarness.ts:668-676`) part avec le résultat, comme
+`scripts/lib/diagnosticHarness.ts:676-684`) part avec le résultat, comme
 l'avertissement de comparaison des temps : « A retient moins · A est plus
 lent · donc A est lent parce qu'il travaille plus » est permis par la
 corrélation, jamais démontré par elle. Le produit brut est le majorant de
@@ -195,16 +198,16 @@ de `buildBuckets`, serait du niveau C
 ## Le suivi d'un build cible
 
 `--suivre` avec les six identifiants d'un build — la même option, pas une de
-plus (`scripts/diagnostic-harness.ts:68-76`) — répond à « ce build est-il
+plus (`scripts/diagnostic-harness.ts:69-77`) — répond à « ce build est-il
 dans le résultat, et sinon, quel étage l'a perdu ? » : prouver d'abord
 qu'une information a été perdue, chercher ensuite pourquoi.
 
 | Étage | Champ du résultat | Code |
 |---|---|---|
-| 0 — admissibilité à l'entrée | `admissibiliteBuildCible` | `admissibiliteBuild`, `scripts/lib/diagnosticHarness.ts:1478-1554` |
+| 0 — admissibilité à l'entrée | `admissibiliteBuildCible` | `admissibiliteBuild`, `scripts/lib/diagnosticHarness.ts:1487-1577` |
 | 1 à 3 — survie des runes, des deux demi-builds | `suivi`, `detailDemiBuilds` | le suivi d'une rune de mode-d-emploi.md |
-| 4 et 5 — paire de compartiments, rang | `appariementBuildCible` | `scripts/lib/diagnosticHarness.ts:1360-1451` |
-| verdict | `verdictBuildCible` | `scripts/lib/diagnosticHarness.ts:1618-1763` |
+| 4 et 5 — paire de compartiments, rang | `appariementBuildCible` | `scripts/lib/diagnosticHarness.ts:1369-1460` |
+| verdict | `verdictBuildCible` | `scripts/lib/diagnosticHarness.ts:1641-1785` |
 
 **Étage 0**, avant toute accusation d'élagage, sans quoi une absence causée
 par l'entrée serait imputée au moteur : structure (six identifiants
@@ -215,7 +218,7 @@ combo de sets lu par `activeSets` + `missingSets`, le test par lequel
 `satisfiesSets`. Chaque refus nomme sa cause (rune absente du pool, verrou
 qui impose une autre rune, principale non portée, set manquant) ; l'étage est
 calculé avant tout retour anticipé, donc rendu même sur une configuration
-invalide (`scripts/lib/diagnosticHarness.ts:282-291`,
+invalide (`scripts/lib/diagnosticHarness.ts:285-294`,
 `tests/diagnostic-harness.test.ts:566-684`).
 
 **Étages 4 et 5.** La paire de compartiments s'arrête à `sets-compartiment`,
@@ -229,51 +232,53 @@ décide. Les prédicats du moteur sont exportés et appelés, jamais retapés
 n'écarte la paire — la boucle l'aurait visitée, pas qu'elle l'a visitée.
 Suit le RANG de la cible dans le classement ENTIER par `sortCandidates`, jamais
 dans le top rendu, avec sa population et la taille du top
-(`scripts/lib/diagnosticHarness.ts:402-404`, `tests/diagnostic-harness.test.ts:686-785`).
+(`scripts/lib/diagnosticHarness.ts:406-408`, `tests/diagnostic-harness.test.ts:686-785`).
 
-**Le verdict** prend huit valeurs (`scripts/lib/diagnosticTypes.ts:942-950`) :
+**Le verdict** prend huit valeurs (`scripts/lib/diagnosticTypes.ts:947-955`) :
 `ENTRÉE_INADMISSIBLE`, `MOITIÉ_A_ÉCARTÉE`, `MOITIÉ_B_ÉCARTÉE`,
 `ABSENT_DES_COMPARTIMENTS`, `PERDUE_À_L_APPARIEMENT`, `PRÉSENT_DANS_LE_TOP_N`,
 `PRÉSENT_HORS_TOP_N`, `NON_OBSERVABLE`. Il ne calcule rien : il ordonne les
 étages observés, l'étage 0 d'abord, nomme le PREMIER point de divergence et
 rend `NON_OBSERVABLE` là où l'observation s'est arrêtée avant la réponse, ce
 qui l'empêche de fabriquer une cause ; il est assemblé à un seul endroit,
-après tous les points d'arrêt (`scripts/lib/diagnosticHarness.ts:209-219`).
+après tous les points d'arrêt (`scripts/lib/diagnosticHarness.ts:211-221`).
 Trois garde-fous :
 
 1. la complétude est COPIÉE dans le verdict et ses chiffres `explored /
    totalPairs` sont dans `avertissementTroncature` : extraire le seul verdict
-   d'un `--json` emporte la troncature (`scripts/lib/diagnosticHarness.ts:1560-1585`) ;
+   d'un `--json` emporte la troncature (`scripts/lib/diagnosticHarness.ts:1583-1608`) ;
 2. « paire explorée, cible absente » ne rend `PERDUE_À_L_APPARIEMENT` que sur
    un run complet, sinon `NON_OBSERVABLE` ;
 3. chaque branche écrit sa conséquence — un élagage sûr ne craint pas la
    troncature, une cible trouvée garde un rang relatif aux seuls candidats
    collectés —, jamais un avertissement unique sous tous les verdicts
-   (`scripts/lib/diagnosticHarness.ts:1587-1603`).
+   (`scripts/lib/diagnosticHarness.ts:1610-1626`).
 
 `PERDUE_À_L_APPARIEMENT` nomme l'ÉTAGE, pas une perte : paire écartée par un
 élagage sûr ou build visité qui échoue le test conjoint, aucun des deux un
-défaut du moteur. `ABSENT_DES_COMPARTIMENTS` est une rétention heuristique
-(`bucketCap`), pas un élagage prouvé. Un test garde un run complet où la
+défaut du moteur. `ABSENT_DES_COMPARTIMENTS` se lit avec le tri
+(`demiBuilds.tri`), et l'explication le dit : quand il a gardé `tous` les
+demi-builds utiles, l'absence est un élagage sûr ; sinon c'est, ou ce peut être,
+la rétention heuristique (`bucketCap`), pas un élagage prouvé. Un test garde un run complet où la
 cible, trouvée, sort hors du top rendu : lire `candidates[0]` ou les vingt
 premiers conclurait à tort au build manqué (`tests/diagnostic-harness.test.ts:787-867`).
 
 ## Instant de découverte d'un build cible
 
 Rendu après l'appariement, lu sur la production, jamais recalculé
-(`scripts/lib/diagnosticHarness.ts:405-415`).
+(`scripts/lib/diagnosticHarness.ts:409-419`).
 
 **L'instant de découverte** (`decouverteBuildCible`) existe dès que
-`--suivre` porte six identifiants (`scripts/lib/diagnosticHarness.ts:246-249`) :
+`--suivre` porte six identifiants (`scripts/lib/diagnosticHarness.ts:249-252`) :
 `exploredALaDecouverte`, les paires explorées au premier point de passage où
 la cible figure parmi les candidats, sa fraction de `totalPairs`, et la
 courbe de rendement, candidats cumulés aux jalons `JALONS_RENDEMENT` (1, 5,
-10, 25, 50, 75 et 100 % de l'espace, `scripts/lib/diagnosticHarness.ts:837-837`).
+10, 25, 50, 75 et 100 % de l'espace, `scripts/lib/diagnosticHarness.ts:845-845`).
 Il dit QUAND la cible est apparue, en paires et non en temps, donc à l'abri
 de la dérive machine ; jamais son rang, état final de `sortCandidates` : les
-deux sont indépendants (`DecouverteBuildCible`, `scripts/lib/diagnosticTypes.ts:844-892`,
+deux sont indépendants (`DecouverteBuildCible`, `scripts/lib/diagnosticTypes.ts:849-897`,
 `tests/diagnostic-decouverte.test.ts:46-60`). Trois marques partent avec la
-valeur (`rendreDecouverte`, `scripts/lib/diagnosticHarness.ts:770-810`) :
+valeur (`rendreDecouverte`, `scripts/lib/diagnosticHarness.ts:778-818`) :
 c'est un MAJORANT, à `CHECKPOINT_EVERY` paires près en séquentiel
 (`granularitePaires`) ; en parallèle, relevé à chaque publication sur les
 paires des blocs fusionnés dans l'ordre des morceaux (un préfixe du plan,
@@ -285,13 +290,13 @@ n'est un résultat que sur un run complet. Un jalon jamais atteint porte
 `atteint: false` et s'imprime « — », jamais la dernière valeur connue, qui
 dessinerait une collecte saturée ; le jalon 100 % et une cible apparue entre
 deux points de passage se rattrapent sur le résultat final, dont l'`explored`
-fait foi (`scripts/lib/diagnosticHarness.ts:901-927`). A-passif : sans
+fait foi (`scripts/lib/diagnosticHarness.ts:909-935`). A-passif : sans
 `yield` ajouté, l'observateur lit les colonnes d'identifiants des points de
 passage séquentiels ou des publications parallèles du lanceur commun.
 Sans cible, aucun observateur n'est installé ; le lanceur et ses crédits
 restent identiques.
 Un seul prédicat reconnaît la cible, partagé avec le rang (`estLeBuildCible`,
-`scripts/lib/diagnosticHarness.ts:812-827`).
+`scripts/lib/diagnosticHarness.ts:820-835`).
 
 ## Le différentiel : l'oracle
 
@@ -338,7 +343,7 @@ En cascade, pas en parallèle (`evaluerAdmissibilite`,
    Sinon verdict, population, classement et near-miss sont `NON_COMPARABLE` ;
 3. **le refus est local** : l'étage de perte, évalué sur la structure des
    compartiments, reste lisible portier fermé
-   (`tests/diagnostic-differentiel.test.ts:118-152`).
+   (`tests/diagnostic-differentiel.test.ts:130-164`).
 
 Un élément qui varie DANS un bras ne se compare pas ENTRE bras ; pour un
 élément catégoriel, le plancher est l'égalité stricte de sa signature sur
@@ -403,7 +408,7 @@ découvert plus tard ne s'ajoute pas forcément en fin de classement.
 que le code tient : une PRÉSENCE trouvée sous troncature prouve que la cible
 est trouvable ; une ABSENCE n'est aucune conclusion, `NON_OBSERVABLE` et
 jamais `PERDUE_À_L_APPARIEMENT` hors d'un run complet
-(`scripts/lib/diagnosticHarness.ts:1717-1763`). Son échec est un run payé
+(`scripts/lib/diagnosticHarness.ts:1739-1785`). Son échec est un run payé
 pour rien, pas une conclusion fausse. Deux usages : rejouer un cas dont un run
 complet ou tronqué par quota a montré que la cible sort tôt ; confirmer une
 présence. Sur un cas neuf, il paie un run pour obtenir `NON_OBSERVABLE`. Dans
@@ -428,22 +433,22 @@ jamais en les migrant (`scripts/lib/diagnosticProfils.ts:13-19` ;
 mode-d-emploi.md § Deux sources : une recette ou un pool synthétique).
 
 Trois profils, du moins cher au plus cher (`PROFILS`,
-`scripts/lib/diagnosticProfils.ts:172-294`), chacun avec ses bras essayés
+`scripts/lib/diagnosticProfils.ts:172-290`), chacun avec ses bras essayés
 (`axesVerifies`) et ce qu'il ne détecte pas (`limites`) :
 
 | Profil | Troncature, régime | Axes mesurés sensibles | Rôle |
 |---|---|---|---|
 | `fumee` | complet, séquentiel | aucun | vérifier que la boucle tourne : aucun plafond n'y mord, il ne détecte rien |
-| `complet-sensible` | complet, séquentiel | `bucketCap` | la référence : bras complets, population qui bouge avec `bucketCap` quand le rang de la cible ne bouge pas (`tests/diagnostic-differentiel.test.ts:104-116`) ; l'axe `bucketCap` s'y mesure à `slotFilterCap` 40, sans quoi la rétention de Bas, emboîtée, s'ajoute aux deux bras ([moteur/elagages.md § Préréglages emboîtés](../moteur/elagages.md#préréglages-emboîtés)) |
+| `complet-sensible` | complet, séquentiel | `bucketCap` | la référence : bras complets, population qui bouge avec `bucketCap` quand les vingt premiers builds ne bougent pas (`tests/diagnostic-differentiel.test.ts`) ; l'axe `bucketCap` s'y mesure à `slotFilterCap` 40, sans quoi le tri de Bas, emboîté, s'ajoute aux deux bras ([moteur/elagages.md § Préréglages emboîtés](../moteur/elagages.md#préréglages-emboîtés)), et sous 152 places, au-dessus desquelles tous les demi-builds utiles sont gardés ([§ Le tri avant la rétention](../moteur/elagages.md#le-tri-avant-la-rétention)) |
 | `quota-parallele` | `maxCollected`, parallèle | `bucketCap` | le versant au-dessus du seuil de régime, tronqué par le plafond de candidats |
 
 Un profil est une valeur de `ConfigHarnais` écrite en TypeScript, pas un
 bouquet d'options : sa source porte le `BuildRequirement` entier et un
-`objective`, que le CLI n'expose pas (`scripts/lib/diagnosticTypes.ts:30-52`).
+`objective`, que le CLI n'expose pas (`scripts/lib/diagnosticTypes.ts:31-53`).
 Sa cible est posée dans `suivre` par construction et aucun bras ne l'écrase
-(`configDuProfil`, `scripts/lib/diagnosticProfils.ts:312-332`) ; le CLI
+(`configDuProfil`, `scripts/lib/diagnosticProfils.ts:308-328`) ; le CLI
 refuse `--profil` avec une autre source ou avec `--suivre`, et un nom inconnu
-en listant les profils (`scripts/diagnostic-harness.ts:332-360`) ;
+en listant les profils (`scripts/diagnostic-harness.ts:340-368`) ;
 `--profils` les décrit sans rien exécuter. `axesSensibles` liste les axes où
 une divergence de l'oracle a été MESURÉE : il ne refuse rien, il qualifie
 une absence de divergence, et un axe absent est non mesuré, pas insensible ;
@@ -453,12 +458,12 @@ sensible à aucun axe (`scripts/lib/diagnosticProfils.ts:142-159`).
 ### Lancer un différentiel
 
 `--profil=<nom> --differentiel=<axe>:<témoin>,<comparé>`, avec
-`--repetitions` et `--arret` (`scripts/diagnostic-harness.ts:41-54`). L'axe
+`--repetitions` et `--arret` (`scripts/diagnostic-harness.ts:41-55`). L'axe
 est un champ de la surface d'override (`AxeDifferentiel`,
 `scripts/lib/diagnosticDifferentiel.ts:74-86`), chaque valeur lue avec la
-sévérité de l'option homonyme (`LECTEURS_AXE`, `scripts/diagnostic-harness.ts:243-289`).
+sévérité de l'option homonyme (`LECTEURS_AXE`, `scripts/diagnostic-harness.ts:251-297`).
 Deux valeurs égales sont refusées dès la lecture (même plage). Refusés avant
-tout run (`scripts/diagnostic-harness.ts:945-996`) : un différentiel sans
+tout run (`scripts/diagnostic-harness.ts:954-1005`) : un différentiel sans
 `--profil`, ou avec `--cas`, `--synthetique`, `--compte`/`--recette` — un lot
 fait varier le cas, un différentiel la condition ; `--suivre` ; l'axe
 `combosOrderMode` sur un profil sans `objective`, soit aujourd'hui les trois.

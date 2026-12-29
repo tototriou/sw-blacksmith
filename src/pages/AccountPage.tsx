@@ -36,7 +36,7 @@ import MobileSheet from '../ui/MobileSheet';
 import Champ from '../ui/Champ';
 import Pastille from '../ui/Pastille';
 import Bouton from '../ui/Bouton';
-import type { AccountSub, AccountView } from '../App';
+import type { AccountSub, AccountView } from './routes';
 
 // « Mes équipes » est rendue par App avant cette page : elle se lit sans compte.
 type Sub = AccountSub;

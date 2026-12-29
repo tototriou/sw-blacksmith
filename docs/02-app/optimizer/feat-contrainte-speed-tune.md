@@ -141,7 +141,8 @@ Le plan vaut pour le contenu de l'outil au moment du geste : siège et arène
 - À la relecture (`planSpeedTuneValide`), un contenu inconnu écarte le plan,
   comme toute autre malformation.
 - Rouvert dans l'outil (`etatDepuisPlan`), le plan rend son contenu ; l'état
-  rendu depuis les membres, sans plan, part du siège.
+  rendu depuis les membres, sans plan, part du contenu de la liste
+  ([feat-speed-tune-depuis-optimizer.md](feat-speed-tune-depuis-optimizer.md)).
 
 ## Membres et lignes
 

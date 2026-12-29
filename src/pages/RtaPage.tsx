@@ -36,7 +36,7 @@ import RuneIcon from '../components/RuneIcon';
 import { IconeOptimizer } from '../components/IconesAtelier';
 import IndicateurSauvegarde from '../components/rta/IndicateurSauvegarde';
 import { useNotifier } from '../ui/Notification';
-import type { RtaSub } from '../App';
+import type { RtaSub } from './routes';
 import type { ActionImportOptimizer } from '../lib/actionImportOptimizer';
 import type { ExclusionSourceData } from '../lib/optimizerExclusion';
 import { importerPrepaRtaOptimizer } from '../lib/importEquipes';

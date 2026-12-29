@@ -692,10 +692,32 @@ export interface SearchResult<C = BuildCandidate[]> {
   /**
    * Les runes de chaque emplacement après les seuls élagages sûrs
    * (`PreparedSearch.poolsSurs`), relevées avec `sansHeuristique` : ce qu'une
-   * recherche sans pré-filtrage verrait. La profondeur « Exhaustif » en
-   * déduit l'espace des demi-builds (`espaceDesMoities`). Absent : inconnu.
+   * recherche sans pré-filtrage verrait. Absent : inconnu.
    */
   poolsSurs?: readonly number[];
+  /**
+   * Ce qu'une rétention sans limite garderait de ces runes
+   * (`PreparedSearch.demiBuildsSurs`), relevé avec `poolsSurs`. La profondeur
+   * « Exhaustif » en déduit la taille des compartiments que la machine peut
+   * tenir. Absent : inconnu.
+   */
+  demiBuildsSurs?: DemiBuildsSurs;
+}
+
+/**
+ * Les demi-builds que les élagages sûrs laissent, compartiment par
+ * compartiment, dans chaque moitié : ce qu'une construction sans pré-filtrage
+ * ni limite de rétention garderait. `tranches` : les tranches de rétention
+ * d'un compartiment, chacune à `bucketCap` places. `colonnes` : les stats
+ * suivies par demi-build (`trackedKeys`), `contraintes` : celles que
+ * l'appariement encode ; les deux disent ce que pèse un demi-build.
+ */
+export interface DemiBuildsSurs {
+  A: number[];
+  B: number[];
+  tranches: number;
+  colonnes: number;
+  contraintes: number;
 }
 
 // Objectifs : choisis AVANT de lancer la recherche (OptimizerSection.tsx),
@@ -2514,6 +2536,50 @@ export function moitieSansBrokenMorte(
   return manque > 3 + jokers || horsAutre > jokerCredit;
 }
 
+/**
+ * Le nombre de demi-builds de chaque compartiment d'une moitié, sans en
+ * construire un seul : les runes d'un emplacement ne comptent que par leur
+ * set, donc les compartiments se remplissent emplacement par emplacement, par
+ * produit d'effectifs. Mêmes demi-builds écartés que `buildBuckets`, aux
+ * mêmes points : set demandé hors d'atteinte (`stillFeasible`), deux
+ * Intangible, set à plus de trois pièces sans pièce ni Intangible, sets
+ * entamés que l'autre moitié ne peut pas finir.
+ */
+export function compterLesDemiBuilds(
+  pools: readonly RuneDetail[][], slotIdxs: readonly [number, number, number],
+  ctx: { distinctKeys: readonly string[]; requiredPieces: readonly number[]; jokerCredit: number; sansBroken: boolean },
+  otherHalfMaxSets: readonly number[]
+): number[] {
+  const { distinctKeys, requiredPieces, jokerCredit } = ctx;
+  const piecesSansBroken = ctx.sansBroken ? distinctKeys.map(setPieces) : null;
+  let etats = new Map<string, { counts: number[]; jokers: number; nombre: number }>([['', { counts: distinctKeys.map(() => 0), jokers: 0, nombre: 1 }]]);
+  slotIdxs.forEach((slot, rang) => {
+    // Les runes de l'emplacement par set demandé, puis les autres (−1) et les Intangible (−2).
+    const effectifs = new Map<number, number>();
+    for (const r of pools[slot]) {
+      const k = r.set === INTANGIBLE_SET ? -2 : distinctKeys.indexOf(r.set);
+      effectifs.set(k, (effectifs.get(k) ?? 0) + 1);
+    }
+    const apres = slotIdxs.slice(rang + 1);
+    const reste = distinctKeys.map((key) => apres.filter((i) => pools[i].some((r) => r.set === key)).length);
+    const suivants: typeof etats = new Map();
+    for (const e of etats.values()) for (const [k, effectif] of effectifs) {
+      const jokers = e.jokers + (k === -2 ? 1 : 0);
+      if (jokers > 1) continue;
+      const counts = k >= 0 ? e.counts.map((c, i) => c + (i === k ? 1 : 0)) : e.counts;
+      if (rang < 2) {
+        if (counts.some((c, i) => c + reste[i] + otherHalfMaxSets[i] + jokerCredit < requiredPieces[i])) continue;
+      } else if ((jokers === 0 && counts.some((c, i) => c === 0 && requiredPieces[i] > 3))
+        || (piecesSansBroken && moitieSansBrokenMorte(counts, jokers, piecesSansBroken, otherHalfMaxSets, jokerCredit))) continue;
+      const cle = `${jokers}|${counts.join(',')}`, connu = suivants.get(cle);
+      if (connu) connu.nombre += e.nombre * effectif;
+      else suivants.set(cle, { counts, jokers, nombre: e.nombre * effectif });
+    }
+    etats = suivants;
+  });
+  return [...etats.values()].map((e) => e.nombre);
+}
+
 export function maxSetCountsForSlots(filtered: RuneDetail[][], slotIdxs: readonly number[], distinctKeys: string[]): number[] {
   return distinctKeys.map((key) => slotIdxs.reduce((n, i) => n + (filtered[i].some((r) => r.set === key) ? 1 : 0), 0));
 }
@@ -4044,6 +4110,9 @@ export interface PreparedSearch {
   // (principale imposée, dominance, faisabilité, `filtreSurDuCombo`), avant
   // le pré-filtrage heuristique.
   poolsSurs: number[];
+  // Les demi-builds de ces runes, par compartiment : ce qu'une rétention sans
+  // limite garderait (`SearchResult.demiBuildsSurs`).
+  demiBuildsSurs: DemiBuildsSurs;
   // Vrai si le pré-filtrage heuristique (`filterSlot`) n'a écarté aucune rune :
   // chaque emplacement garde ses `poolsSurs`. Une moitié de
   // `SearchResult.sansHeuristique`, l'autre étant la rétention.
@@ -4243,7 +4312,8 @@ export function prepareSearch(
   tracerEtage('feasibility', bySlot);
   const filtered = bySlot.map((list) => filterSlot(list, requirement, base, slotCap, slotCap, params.objective, params.objectiveStats));
   // `filterSlot` garde un sous-ensemble de `filtreSurDuCombo` : même taille, mêmes runes.
-  const poolsSurs = bySlot.map((list) => filtreSurDuCombo(list, requirement).length);
+  const runesSures = bySlot.map((list) => filtreSurDuCombo(list, requirement));
+  const poolsSurs = runesSures.map((list) => list.length);
   const preFiltrageComplet = filtered.every((list, i) => list.length === poolsSurs[i]);
   onStage?.('filterslot', filtered);
   tracerEtage('filterslot', filtered);
@@ -4269,7 +4339,17 @@ export function prepareSearch(
   const maxSetsForA = maxSetCountsForSlots(filtered, [3, 4, 5], distinctKeys);
   const maxSetsForB = maxSetCountsForSlots(filtered, [0, 1, 2], distinctKeys);
   const bucketCap = params.bucketCap ?? bucketCapFor(slotCap, requirement.sansBroken === true);
-  // Rétention sans limite (palier « toutes les runes » d'« Exhaustif ») : elle
+  const clesSures = clesDesCompartiments(requirement, runesSures);
+  const contexteSur = { distinctKeys: clesSures, requiredPieces: clesSures.map((key) => setPieces(key) * requirement.sets.filter((s) => s === key).length),
+    jokerCredit: anyJokerAvailable(runesSures) ? 1 : 0, sansBroken: requirement.sansBroken === true };
+  const demiBuildsSurs: DemiBuildsSurs = {
+    A: compterLesDemiBuilds(runesSures, [0, 1, 2], contexteSur, maxSetCountsForSlots(runesSures, [3, 4, 5], clesSures)),
+    B: compterLesDemiBuilds(runesSures, [3, 4, 5], contexteSur, maxSetCountsForSlots(runesSures, [0, 1, 2], clesSures)),
+    tranches: 1 + (minEntries.length > 0 ? 1 : 0) + retentionKeys.length,
+    colonnes: new Set([...constrainedKeys, ...retentionKeys]).size,
+    contraintes: new Set(constrainedKeys).size,
+  };
+  // Rétention sans limite (seconde étape d'« Exhaustif ») : elle
   // garde déjà tout ce qu'un préréglage plus étroit retiendrait, l'union
   // n'ajouterait rien.
   const cransEmboites = bucketCap === Infinity ? []
@@ -4281,7 +4361,7 @@ export function prepareSearch(
     minEntries, maxEntries, constrainedKeys, retentionKeys, objectiveKeys, distinctKeys,
     guaranteed, guaranteedMin, artFlatMax, artFlatMin, artPossibles, artFlatFige, relPctMax, relPctMin, relicRelache, reliquesRepresentatives, totalOf,
     traceur,
-    filtered, requiredPieces, jokerCredit, sansBroken: requirement.sansBroken === true, maxSetsForA, maxSetsForB, bucketCap, cransEmboites, poolsSurs, preFiltrageComplet,
+    filtered, requiredPieces, jokerCredit, sansBroken: requirement.sansBroken === true, maxSetsForA, maxSetsForB, bucketCap, cransEmboites, poolsSurs, demiBuildsSurs, preFiltrageComplet,
   };
 }
 

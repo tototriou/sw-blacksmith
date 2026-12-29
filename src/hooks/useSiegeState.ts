@@ -4,6 +4,7 @@ import { lireTravail, loadLocal, saveLocal, usePersistence } from './usePersiste
 import { actualiserEquipes, cleDesPlaces, listeDeTextes, placesDuDeck, type EquipeImportee } from '../lib/suiviExport';
 import { reinsererA } from '../lib/reinsererA';
 import { avecPlaces, avecSorts, lireSortsSpeedTune, sortsApresReimport, sortsPourMonstres } from '../lib/sortsSpeedTune';
+import { useApiStable } from './useStable';
 
 // Défense et offense de siège = deux listes d'équipes indépendantes.
 export type SiegeSide = 'offense' | 'defense';
@@ -332,7 +333,7 @@ function useEquipes(cle: string, n: number, ancienne?: string): UseSiegeState {
     [n]
   );
 
-  return {
+  return useApiStable({
     state,
     appendTeams,
     addTeam,
@@ -349,5 +350,5 @@ function useEquipes(cle: string, n: number, ancienne?: string): UseSiegeState {
     importTeams,
     actualiserTeams,
     clearAll,
-  };
+  });
 }

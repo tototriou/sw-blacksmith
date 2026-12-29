@@ -6,7 +6,7 @@
 // ⚠️ Rendu BUREAU : le panneau d'actions mobile est fermé (`menuOuvert` faux).
 
 import AccountPage from '../../src/pages/AccountPage';
-import type { AccountView } from '../../src/App';
+import type { AccountView } from '../../src/pages/routes';
 import type { BoxItem } from '../../src/lib/applyAccount';
 import type { ArtifactDetail, EffectLine, Monster, RuneDetail } from '../../src/types';
 import { egal, faussLocalStorage, monstersJson, ok, titre } from '../outils';

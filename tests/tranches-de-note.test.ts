@@ -21,11 +21,14 @@
 // 5. **Chemins de production** : de vrais fils sur des tranches, puis le
 //    lanceur du CLI sur un espace assez grand pour qu'il range son parcours.
 
+import { isDeepStrictEqual } from 'node:util';
 import { BuildCandidate, MAX_COLLECTED, Objective, SearchParams, buildBuckets, prepareSearch, totalPairCount } from '../src/lib/runeBuildOptim';
 import { StatKey } from '../src/lib/effects';
-import { analyserEspace, apparierRapide, compterPaires, runesAPlat } from '../src/lib/appariementRapide';
+import { analyserEspace, apparierRapide, compteAuMoins, compterPaires, runesAPlat } from '../src/lib/appariementRapide';
 import { CompartimentType, nouvellesColonnes, objetsDesCompartiments, typerCompartiments } from '../src/lib/demiBuildsTypes';
 import { retentionPleine, sansHeuristiqueDe } from '../src/lib/rechercheRunes';
+import { construireMoitiesEmboiteesTypees } from '../src/lib/constructionEmboitee';
+import { trierLesPrereglages } from '../src/lib/constructionTriee';
 import { SelectionDesMeilleurs } from '../src/lib/selectionMeilleurs';
 import { SeuilDeNote } from '../src/lib/seuilDeNote';
 import { BornesDeNote, ValidationTypee } from '../src/lib/validationRapide';
@@ -216,6 +219,21 @@ function testConditions(nom: string, e: EspaceNote): void {
     `${nom} : sous ${PAIRES_POUR_TRANCHER} paires (${paires} ici), les compartiments de la construction`);
   ok(tranches(ranger({}, { auMoins: paires, premiere: 4 })) && tels(ranger({}, { auMoins: paires + 1, premiere: 4 })),
     `${nom} : la découpe commence au nombre de paires demandé, compté comme l’appariement les compte`);
+
+  const autour = [0, 1, paires - 1, paires, paires + 1, Infinity];
+  egal(autour.map((s) => compteAuMoins(e.prepared, t.bucketsA, t.bucketsB, s)), autour.map((s) => paires >= s), `${nom} : le compte arrêté au seuil répond comme le compte entier`);
+
+  // L'avancement ne fait que lire : mêmes tranches, même analyse, et des parts qui montent jusqu'à 1.
+  const parts: number[] = [];
+  const suivies = compartimentsDuParcours(e.prepared, e.params, t.bucketsA, t.bucketsB, FORCE, (p) => parts.push(p));
+  const analyse: number[] = [];
+  const espaceSuivi = analyserEspace(e.prepared, suivies.bucketsA, suivies.bucketsB, (p) => analyse.push(p));
+  ok(isDeepStrictEqual(suivies, ranger({})) && isDeepStrictEqual(espaceSuivi, analyserEspace(e.prepared, suivies.bucketsA, suivies.bucketsB)),
+    `${nom} : suivis ou non, le rangement et l’analyse de l’espace rendent la même chose`);
+  for (const [quoi, p, auMoins] of [['le rangement', parts, 8], ['l’analyse', analyse, 3]] as const) {
+    ok(p.length >= auMoins && p.every((v, i) => v >= 0 && v <= 1 && (i === 0 || v >= p[i - 1])) && Math.abs(p[p.length - 1] - 1) < 1e-9,
+      `${nom} : ${quoi} dit où il en est sans jamais reculer, et finit à 1 (${p.length} étapes)`);
+  }
 
   // La première tranche par défaut : la racine du plafond, au moins un bloc. Des compartiments plus petits restent entiers, rangés par leur plus grande clé.
   const parDefaut = ranger({ maxCollected: 100 }, { auMoins: 0 });
@@ -423,5 +441,10 @@ export async function testTranchesDeNoteFils(): Promise<void> {
   // La rétention des compartiments construits est pleine : lu sur leurs tranches, plus petites, l'indicateur dirait le contraire.
   ok(prepared.preFiltrageComplet && !sansHeuristiqueDe(prepared, construits.bucketsA, construits.bucketsB) && sansHeuristiqueDe(prepared, ranges.bucketsA, ranges.bucketsB),
     `une rétention pleine (${construits.bucketsA.map((b) => b.combos.length).join(', ')} demi-builds pour un plafond de ${prepared.bucketCap}) ne se voit plus sur les tranches`);
-  egal([cli.explored, cli.truncated, cli.sansHeuristique], [paires, false, false], 'lanceur du CLI : mêmes paires épuisées, et « sans heuristique » lu sur les compartiments de la construction');
+  // Il trie d'abord ses demi-builds utiles (constructionTriee.ts) : sans minimum, tous le sont, assez peu pour qu'il les garde tous, au-delà de la limite de places.
+  const tri = trierLesPrereglages(prepared, params.combosOrderMode);
+  const tries = await construireMoitiesEmboiteesTypees(prepared, params.combosOrderMode, tri.lanceur(async () => { throw new Error('le tri n’a pas répondu'); }));
+  const pairesTriees = compterPaires(prepared, tries.bucketsA, tries.bucketsB);
+  ok(tri.issue === 'tous' && pairesTriees > paires, `le tri garde tous les demi-builds : ${pairesTriees} paires au lieu de ${paires}`);
+  egal([cli.explored, cli.truncated, cli.sansHeuristique], [pairesTriees, false, false], 'lanceur du CLI : toutes ces paires épuisées, et « sans heuristique » lu sur les compartiments avant leurs tranches');
 }
