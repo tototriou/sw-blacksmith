@@ -6,6 +6,7 @@
 
 import { ADMINISTRATEUR, droitsSurSalon, ENVOYER, JOINDRE, resumeDroits, VOIR_LE_SALON, type Role, type Salon } from '../api/_source/service/droits';
 import { candidats, ESSAIS_MAX, lireVersion, messagePublication, nomDuMembre, preparerPublication, type MessageDiscord } from '../api/_source/service/recoSalon';
+import { parLots } from '../api/_source/service/parLots';
 import { creerRouteur, PAGE_RECOS } from '../api/_source/service/routeur';
 import {
   COOKIE_ETAT, COOKIE_SESSION, desceller, empreinte, ENTETE_SESSION, estSession, lireCookies, sceller, signer, verifierSignature, type Cle, type Session,
@@ -264,6 +265,25 @@ export async function testDiscordRouteurToutEtLimites() {
   egal([rep.status, corps.serveurs[0].salons.map((s) => s.id), corps.versions['1001']?.messageId, corps.versions['1001']?.reco.name], [200, ['1001'], '7', 'Défenses'],
     '`tout` : les sources et la version de chaque salon, en une requête');
   egal(w.appels.filter((a) => a.startsWith('GET /guilds/G1/members/')).length, 2, 'le bot et le membre lus une fois chacun, pas une fois par salon');
+
+  // Ce que la page a déjà ne repart pas ; une app installée qui ne le dit pas reçoit tout (ci-dessus).
+  const versionsDe = async (connus: string) =>
+    (await (await r.traiter(requete(`tout&connus=${connus}`, { cookie: await cookieSession() }))).json() as { versions: Record<string, unknown> }).versions['1001'];
+  egal(await versionsDe('5,7'), { messageId: '7', date: 't7', inchangee: true }, '`tout?connus=` : une version déjà connue revient sans son contenu');
+  egal((await versionsDe('5') as { reco?: Reco }).reco?.name, 'Défenses', 'une version que la page n\'a pas : entière');
+
+  let enCours = 0;
+  let pic = 0;
+  const lots = await parLots(4, [...Array(10).keys()], async (i) => {
+    pic = Math.max(pic, ++enCours);
+    await new Promise((fin) => setTimeout(fin, i % 3));
+    enCours--;
+    return i * 2;
+  });
+  egal([pic, lots], [4, [0, 2, 4, 6, 8, 10, 12, 14, 16, 18]], 'dix salons : quatre lus à la fois au plus, rendus dans l\'ordre');
+  const entames: number[] = [];
+  const echec = await parLots(1, [1, 2, 3], async (i) => { entames.push(i); if (i === 2) throw new Error('panne'); }).catch((e: Error) => e.message);
+  egal([echec, entames], ['panne', [1, 2]], 'un salon en échec : l\'ensemble échoue, sans entamer la suite');
 
   const salonSeul = monde();
   const r2 = banc(salonSeul);

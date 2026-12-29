@@ -30,6 +30,11 @@ export const en: Dictionnaire = {
     autoSysteme: 'Follows your system language',
   },
 
+  chargementLangue: {
+    titre: 'The language could not be loaded',
+    texte: (langue: string) => `The “${langue}” text did not arrive. Check your connection, then try again. If it keeps failing, keep or export your work, then reload the app.`,
+    reessayer: 'Try again',
+  },
   theme: {
     auto: 'Auto',
     autoNavigateur: 'Follows your browser theme',
@@ -1318,6 +1323,8 @@ export const en: Dictionnaire = {
   },
 
   nouveautes: {
+    echec: 'The changelog could not be loaded. Check your connection, then try again.',
+    reessayer: 'Try again',
     titre: "What's new",
     intro: (app: string) => `What changed in each version of ${app}. The current version is shown at the bottom of every page.`,
     voirSurGithub: 'See the releases on GitHub',
@@ -1348,6 +1355,14 @@ export const en: Dictionnaire = {
     exporterOptimizer: 'Export to the Optimizer',
     chargementMonstres: 'Loading monsters…',
     confirmer: 'Confirm',
+  },
+
+  // Une page chargée à la demande (src/components/composantALaDemande.tsx).
+  chargementPage: {
+    attente: 'Loading the page…',
+    echecTitre: 'This part of the app could not be loaded',
+    echecTexte: 'Check your connection, then try again. If it keeps failing, a new version is probably online: keep or export your work, then reload the app.',
+    reessayer: 'Try again',
   },
 
   controles: {
@@ -2049,6 +2064,8 @@ export const en: Dictionnaire = {
     compteEnChargement: 'Your account is still loading: saving waits until it is read again.',
     equipesEnChargement: 'Your saved teams are still loading: saving waits until they are read again.',
     sessionEchec: 'The session was not saved',
+    stockagePlein:
+      'Storage full: your latest changes are not saved and will be lost when you close the app. Export them, then delete what you no longer need.',
     sessionChargee: (nom: string) => `Session loaded · ${nom}`,
     chargement: {
       echecTitre: 'The session was not loaded',

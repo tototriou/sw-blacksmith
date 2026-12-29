@@ -47,6 +47,37 @@ export default async function testPersistance() {
   P.saveLocal('swblacksmith-rune-metric-v1', 'score');
   egal(mem.get('swblacksmith-rta-v1'), '{"entries":{"a":1}}', 'acceptation → la prépa RTA est écrite');
 
+  /* --- Stockage plein : retenu, et levé dès que l'écriture passe -------- */
+
+  const vrai = (globalThis as any).localStorage;
+  const refuse = (erreur: unknown) => {
+    (globalThis as any).localStorage = new Proxy(vrai, {
+      get: (c, p) => (p === 'setItem' ? () => { throw erreur; } : c[p]),
+    });
+  };
+  const quota = Object.assign(new Error('plein'), { name: 'QuotaExceededError' });
+  refuse(Object.assign(new Error('bloqué'), { name: 'SecurityError' }));
+  P.saveLocal('swblacksmith-siege-recos-v1', '{"recos":[]}');
+  ok(!P.stockagePlein(), 'stockage bloqué → ce n’est pas un stockage plein');
+  refuse(quota);
+  P.saveLocal('swblacksmith-rta-v1', '{"entries":{"a":2}}');
+  P.saveLocal('swblacksmith-siege-recos-v1', '{"recos":[1]}');
+  ok(P.stockagePlein(), 'écriture refusée faute de place → stockage plein');
+  egal(mem.get('swblacksmith-rta-v1'), '{"entries":{"a":1}}', 'la valeur d’avant reste sur le disque');
+  egal(P.lireTravail('swblacksmith-rta-v1'), '{"entries":{"a":2}}', 'la nouvelle est en mémoire');
+  (globalThis as any).localStorage = vrai;
+  P.saveLocal('swblacksmith-rta-v1', '{"entries":{"a":1}}');
+  ok(P.stockagePlein(), 'une autre clé attend encore → toujours plein');
+  P.oublierLocal('swblacksmith-siege-recos-v1');
+  ok(!P.stockagePlein(), 'plus rien n’attend → plus plein');
+  refuse(quota);
+  P.saveLocal('swblacksmith-rta-v1', '{"entries":{"a":3}}');
+  (globalThis as any).localStorage = vrai;
+  await P.purgeDonneesConservees(false);
+  ok(!P.stockagePlein(), 'une purge lève l’alerte');
+  P.saveLocal('swblacksmith-rta-v1', '{"entries":{"a":1}}');
+  ok(P.estErreurDeQuota({ name: 'NS_ERROR_DOM_QUOTA_REACHED' }) && P.estErreurDeQuota({ code: 22 }) && !P.estErreurDeQuota(null), 'Firefox et anciens moteurs reconnus');
+
   /* --- Retour en arrière : purge des DONNÉES, pas des RÉGLAGES ---------- */
 
   P.setPersistence(false);

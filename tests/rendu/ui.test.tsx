@@ -277,6 +277,9 @@ export function testRenduUiNotification() {
   ok(texteVisible(maj).startsWith('Mise à jour prête Redémarrer'), 'libellé donné : « Redémarrer »');
   ok(!!bouton(maj, 'Redémarrer') && !bouton(maj, 'Annuler'), '« Redémarrer » remplace « Annuler », pas les deux');
 
+  const alerte = rendre(<BandeauNotification annonce={{ message: 'Stockage plein', alerte: true }} onFermer={rien} />);
+  ok(/text-warn/.test(alerte) && !/text-good/.test(alerte) && /text-good/.test(sans), 'une alerte porte le triangle, pas la coche d’un geste réussi');
+
   // Une question remplacée par une annonce passagère revient après elle
   // (le scénario complet, au navigateur : tests/rendu/notif-plugin.test.ts).
   const question = { message: 'Nouvelle version', persistante: true };

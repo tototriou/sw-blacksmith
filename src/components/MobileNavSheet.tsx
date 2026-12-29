@@ -1,9 +1,9 @@
-import { ReactNode, useEffect, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import MobileSheet from '../ui/MobileSheet';
-import { COURBE, GLISSEMENT, SidebarGroupe, SidebarSection } from './Sidebar';
+import { SidebarGroupe, SidebarSection } from './Sidebar';
 import { useTraduction } from '../hooks/useLangue';
+import { useEnPlace, useSortant } from '../hooks/useSortant';
 
 // Choix de la SOUS-SECTION sur téléphone — le second niveau de navigation.
 //
@@ -99,94 +99,122 @@ export default function MobileNavSheet({
       surLesOnglets
     >
       {section && (
-        // ⚠️ `relative` : `popLayout` sort le niveau sortant du flux en
-        // `absolute`. Sans ancêtre positionné ici, il se serait calé sur le
-        // panneau `fixed` tout entier — donc sur son bord, en travers du titre.
-        <div className="relative">
-          {/* ⚠️ **Le MÊME glissement que la barre latérale** (`GLISSEMENT`,
-              `COURBE` — 8 px, 180 ms), importé et non réécrit : descendre d'un
-              niveau est le même geste, quel que soit le format.
-              ⚠️ `mode="popLayout"` : le niveau sortant quitte le FLUX au lieu
-              de rester empilé sous l'entrant. C'est ce qui permet à
-              `MobileSheet` de re-mesurer la hauteur (voir `mesureCle`) sur le
-              seul niveau entrant — les deux en flux, elle aurait relevé la
-              somme des deux et le panneau se serait figé à une hauteur qui
-              n'existe à aucun moment. */}
-          <AnimatePresence mode="popLayout" custom={Boolean(groupeCourant)} initial={false}>
-            <motion.div
-              key={groupeCourant?.titre ?? 'racine'}
-              custom={Boolean(groupeCourant)}
-              variants={GLISSEMENT}
-              initial="initial"
-              animate="animate"
-              exit="exit"
-              transition={COURBE}
-              // ⚠️ `w-full` sur CHAQUE conteneur empilé de ce panneau. Le corps
-              // du `MobileSheet` porte `data-tiroir`, et index.css y pose
-              // `[data-tiroir] .flex-col { align-items: flex-start }` — une
-              // règle écrite pour les RANGÉES D'ACTIONS, où quatre boutons
-              // pleine largeur auraient le poids d'un menu principal. Elle
-              // s'applique aussi ici, et sans `w-full` elle ramenait la grille
-              // des vues à sa largeur de contenu : une seule colonne de 140 px
-              // au milieu d'un panneau de 543. Ce panneau EST un menu
-              // principal — il reprend donc toute la largeur, explicitement.
-              className="flex w-full flex-col gap-2"
-            >
-              {groupeCourant ? (
-                /* ── Second temps : les vues du groupe choisi ─────────────── */
-                <nav className={LISTE} aria-label={t.vuesDe(groupeCourant.titre ?? '')}>
-                  {/* ⚠️ Le RETOUR est la PREMIÈRE rangée de la liste, en haut
-                      du panneau — même gabarit que les autres :
-                      **toutes les cibles ont la même taille.** Ce qui le
-                      distingue est son encre atténuée et son chevron vers la
-                      gauche, pas son encombrement.
-                      ⚠️ Un `<button>` — il ne va nulle part. */}
-                  <Case
-                    onClick={() => setGroupeOuvert(null)}
-                    icone={<ChevronLeft size={16} />}
-                    libelle={section.titre}
-                    discret
-                  />
-                  {groupeCourant.liens.map((l) => (
-                    <Case
-                      key={l.key}
-                      href={l.hash}
-                      onClick={onFermer}
-                      icone={l.icon}
-                      libelle={l.label}
-                      actif={l.actif}
-                    />
-                  ))}
-                </nav>
-              ) : (
-                /* ── Premier temps ────────────────────────────────────────
-                   ⚠️ **La MÊME liste qu'au second temps**, pas une mise en
-                   page à part. Les deux temps se succèdent au même endroit, à
-                   quelques centaines de millisecondes d'intervalle : deux
-                   gabarits de cible pour un seul geste, et le panneau
-                   changerait de nature en descendant d'un niveau. */
-                <nav className={LISTE} aria-label={t.sectionsDe(section.titre)}>
-                  {aDesGroupes
-                    ? groupes.map((g) => <EntreeGroupe key={g.titre} groupe={g} onOuvrir={() => setGroupeOuvert(g.titre!)} onFermer={onFermer} />)
-                    : groupes.flatMap((g) =>
-                        g.liens.map((l) => (
-                          <Case
-                            key={l.key}
-                            href={l.hash}
-                            onClick={onFermer}
-                            icone={l.icon}
-                            libelle={l.label}
-                            actif={l.actif}
-                          />
-                        ))
-                      )}
-                </nav>
-              )}
-            </motion.div>
-          </AnimatePresence>
-        </div>
+        <Niveaux groupe={groupeCourant?.titre ?? null}>
+          {groupeCourant ? (
+            /* ── Second temps : les vues du groupe choisi ─────────────── */
+            <nav className={LISTE} aria-label={t.vuesDe(groupeCourant.titre ?? '')}>
+              {/* ⚠️ Le RETOUR est la PREMIÈRE rangée de la liste, en haut
+                  du panneau — même gabarit que les autres :
+                  **toutes les cibles ont la même taille.** Ce qui le
+                  distingue est son encre atténuée et son chevron vers la
+                  gauche, pas son encombrement.
+                  ⚠️ Un `<button>` — il ne va nulle part. */}
+              <Case
+                onClick={() => setGroupeOuvert(null)}
+                icone={<ChevronLeft size={16} />}
+                libelle={section.titre}
+                discret
+              />
+              {groupeCourant.liens.map((l) => (
+                <Case
+                  key={l.key}
+                  href={l.hash}
+                  onClick={onFermer}
+                  icone={l.icon}
+                  libelle={l.label}
+                  actif={l.actif}
+                />
+              ))}
+            </nav>
+          ) : (
+            /* ── Premier temps ────────────────────────────────────────
+               ⚠️ **La MÊME liste qu'au second temps**, pas une mise en
+               page à part. Les deux temps se succèdent au même endroit, à
+               quelques centaines de millisecondes d'intervalle : deux
+               gabarits de cible pour un seul geste, et le panneau
+               changerait de nature en descendant d'un niveau. */
+            <nav className={LISTE} aria-label={t.sectionsDe(section.titre)}>
+              {aDesGroupes
+                ? groupes.map((g) => <EntreeGroupe key={g.titre} groupe={g} onOuvrir={() => setGroupeOuvert(g.titre!)} onFermer={onFermer} />)
+                : groupes.flatMap((g) =>
+                    g.liens.map((l) => (
+                      <Case
+                        key={l.key}
+                        href={l.hash}
+                        onClick={onFermer}
+                        icone={l.icon}
+                        libelle={l.label}
+                        actif={l.actif}
+                      />
+                    ))
+                  )}
+            </nav>
+          )}
+        </Niveaux>
       )}
     </MobileSheet>
+  );
+}
+
+// Le passage d'un temps à l'autre GLISSE : on entre par la droite, on ressort
+// par la gauche, comme on tourne une page. 8 px, 180 ms : la liste doit sembler
+// glisser, pas voler à travers le panneau.
+const DUREE_GLISSEMENT = 180; // `duration-[180ms]` de `Niveau`
+const RACINE = 'racine';
+
+function Niveaux({ groupe, children }: { groupe: string | null; children: ReactNode }) {
+  const cle = groupe ?? RACINE;
+  const sortant = useSortant(cle, children, DUREE_GLISSEMENT);
+  const niveaux = [{ cle, contenu: children }];
+  // ⚠️ La racine toujours en tête : remonter pendant la descente échangerait
+  // sinon les deux nœuds dans la page, ce qui coupe leur transition en route.
+  if (sortant) niveaux.splice(cle === RACINE ? 1 : 0, 0, { cle: sortant.cle, contenu: sortant.valeur });
+  return (
+    // ⚠️ `relative` : le niveau sortant s'y cale. Sans ancêtre positionné ici,
+    // il se calerait sur le panneau `fixed` entier, en travers du titre.
+    <div className="relative">
+      {niveaux.map((n) => (
+        <Niveau key={n.cle} racine={n.cle === RACINE} present={n.cle === cle} dejaEnPlace={!sortant}>
+          {n.contenu}
+        </Niveau>
+      ))}
+    </div>
+  );
+}
+
+function Niveau({ racine, present, dejaEnPlace, children }: {
+  racine: boolean;
+  present: boolean;
+  // À l'ouverture du panneau, le premier niveau est là d'emblée : c'est le
+  // panneau qui monte, pas la liste qui glisse.
+  dejaEnPlace: boolean;
+  children: ReactNode;
+}) {
+  const boite = useRef<HTMLDivElement>(null);
+  const enPlace = useEnPlace(present, boite, dejaEnPlace);
+  return (
+    <div
+      ref={boite}
+      // Le fondu reste en mouvement réduit, sans le glissement (index.css).
+      data-fondu
+      // ⚠️ `absolute` : le niveau sortant quitte le FLUX au lieu de rester
+      // empilé sous l'entrant. C'est ce qui permet à `MobileSheet` de re-mesurer
+      // la hauteur (voir `mesureCle`) sur le seul niveau entrant — les deux en
+      // flux, elle relèverait la somme des deux et le panneau se figerait à une
+      // hauteur qui n'existe à aucun moment.
+      // ⚠️ `w-full` sur CHAQUE conteneur empilé de ce panneau. Le corps du
+      // `MobileSheet` porte `data-tiroir`, et index.css y pose
+      // `[data-tiroir] .flex-col { align-items: flex-start }` — une règle écrite
+      // pour les RANGÉES D'ACTIONS, où quatre boutons pleine largeur auraient le
+      // poids d'un menu principal. Elle s'applique aussi ici, et sans `w-full`
+      // elle ramènerait la liste à sa largeur de contenu. Ce panneau EST un menu
+      // principal — il reprend donc toute la largeur, explicitement.
+      className={`flex w-full flex-col gap-2 transition-[opacity,transform] duration-[180ms] ease-out ${
+        present ? '' : 'pointer-events-none absolute left-0 top-0'
+      } ${enPlace ? '' : `opacity-0 motion-reduce:translate-x-0 ${racine ? '-translate-x-2' : 'translate-x-2'}`}`}
+    >
+      {children}
+    </div>
   );
 }
 

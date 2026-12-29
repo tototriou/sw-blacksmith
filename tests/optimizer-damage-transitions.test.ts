@@ -83,7 +83,7 @@ export default function testOptimizerDamageTransitions() {
   const corpsReset = instructions(fonctionDuHook('resetSearch'));
   ok(corpsReset.includes('effacerResultats();'), 'resetSearch (changement d’espèce) efface par la MÊME fonction');
   ok(!corpsReset.includes('search.reset();'), '… sans copie de l’effacement qui pourrait diverger');
-  ok(/resetSearch,\s*effacerResultats,\s*\};/.test(hook), 'le hook expose effacerResultats');
+  ok(/return useApiStable<OptimizerState>\(\{[\s\S]*\bresetSearch,\s*effacerResultats,\s*\}, \[/.test(hook), 'le hook expose effacerResultats');
   ok(
     /if \(id !== selectedId\) resetSearch\(\);(?:\s*\/\/[^\n]*)*\s*else if \(key !== ownSelectorKey\) effacerResultats\(\);\s*setSelectedId\(id\);/.test(ecran),
     'membre de liste de la même espèce, autre exemplaire : résultats effacés, sans resetSearch ni relance'

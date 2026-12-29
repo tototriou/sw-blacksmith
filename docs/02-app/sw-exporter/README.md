@@ -8,7 +8,7 @@ de SWEX), le site ne fait que l'expliquer.
 
 Fichiers : [SwExporterPage.tsx](src/pages/SwExporterPage.tsx) ·
 [pluginSwex.ts](src/lib/pluginSwex.ts) (adresse du fichier, lien vers SWEX) ·
-[App.tsx](src/App.tsx) (route, `RESOURCES`). Le plugin lui-même :
+[routes.ts](src/pages/routes.ts) (route) · [menus.tsx](src/components/menus.tsx) (`RESOURCES`). Le plugin lui-même :
 [bureau/feat-swex-direct.md](../bureau/feat-swex-direct.md).
 
 ## Contenu (de haut en bas)

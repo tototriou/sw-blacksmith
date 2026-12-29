@@ -28,6 +28,9 @@ Partie de [Système visuel](README.md).
   - **la durée** (`persistante`) : une **question** reste jusqu'à l'action
     ou la croix, au lieu de 6 secondes — elle ne s'efface pas avant qu'on
     l'ait lue. Défaut : 6 secondes, comme les gestes qui se défont.
+- **Une alerte** (`alerte`) porte un triangle au lieu de la coche : elle dit un
+  problème, pas un geste réussi (le stockage plein,
+  [persistance.md](../../../02-app/transverse/feat-import-compte/persistance.md)).
 - ⚠️ « Une seule à la fois » vaut aussi pour elle : une annonce passagère
   (un geste qui se défait, un export appliqué) arrivée pendant une question
   la remplace, puis lui **rend la place** en partant (croix, action ou fin

@@ -216,8 +216,19 @@ dans [LeadPill.tsx](src/components/siege/LeadPill.tsx) (`leadIconUrl`).
 ## Chargement côté app
 
 [useMonsters.ts](src/hooks/useMonsters.ts) : `fetch` de
-`public/data/monsters.json` (même origine, `cache: 'no-store'`). Expose
+`public/data/monsters.json` (même origine). Expose
 `monsters`, `loadState` (`loading | live | demo | error`), `generatedAt`.
+
+⚠️ **`cache: 'no-cache'`** (`chargerMonstres`) : le navigateur garde le fichier
+et demande au serveur s'il a changé. Inchangé, la réponse est un 304 sans
+corps ; après une actualisation, les nouveaux monstres arrivent à l'ouverture
+suivante. `no-store` retéléchargerait tout à chaque lancement ; le cache par
+défaut pourrait servir une version périmée.
+
+**Le fichier reste indenté, avec l'adresse complète des portraits** : la PR
+mensuelle se relit ainsi, et l'alléger ne ferait presque rien gagner. Mesuré le
+2026-12-23 : 64 Ko compressés en Brotli, 59 Ko sans indentation ni préfixe
+d'adresse, pour une analyse d'environ 6 ms sous Node.
 
 ⚠️ **Dans l'application de bureau, les données sont celles de son
 installeur** : le build Vite, et

@@ -14,6 +14,10 @@ export type ChoixLangue = 'auto' | Langue;
 // d'un rendu sans navigateur (rendu serveur des tests).
 export const LANGUE_SOURCE: Langue = 'fr';
 
+// La clé du réglage. Ici pour le build aussi, qui annonce les textes à
+// télécharger avant que l'app ne s'exécute (scripts/lib/prechargerApp.ts).
+export const CLE_LANGUE = 'swblacksmith-langue-v1';
+
 // La langue de repli quand aucune langue préférée n'est disponible.
 export const LANGUE_DE_REPLI: Langue = 'en';
 

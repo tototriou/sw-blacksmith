@@ -69,12 +69,43 @@ export interface DetailMonstre {
 // met déjà le fichier en cache, mais on évite aussi le parse et le va-et-vient.
 //
 // ⚠️ On mémorise AUSSI les absences (`null`) : sans ça, un monstre sans fiche
-// relancerait une requête vouée au 404 à chaque ouverture.
+// relancerait une requête vouée au 404 à chaque ouverture. Un ÉCHEC, lui, ne se
+// mémorise jamais : une coupure d'un instant priverait le monstre de ses
+// compétences jusqu'au rechargement de l'app.
 const cache = new Map<number, DetailMonstre | null>();
+
+// La fiche, `null` si elle n'existe pas, `'echec'` si on n'a pas pu le savoir
+// (réseau coupé, serveur en erreur).
+async function lireFiche(com2usId: number): Promise<DetailMonstre | null | 'echec'> {
+  const connue = cache.get(com2usId);
+  if (connue !== undefined) return connue;
+  let texte: string;
+  try {
+    const res = await fetch(`${import.meta.env.BASE_URL}data/skills/${com2usId}.json`);
+    if (res.status === 404) {
+      cache.set(com2usId, null);
+      return null;
+    }
+    if (!res.ok) return 'echec';
+    texte = await res.text();
+  } catch {
+    return 'echec';
+  }
+  let fiche: DetailMonstre | null = null;
+  try {
+    fiche = JSON.parse(texte) as DetailMonstre;
+  } catch {
+    // Reçue entière mais illisible : c'est la page d'accueil que rend le serveur
+    // de développement pour un fichier absent. Une absence, pas un échec.
+  }
+  cache.set(com2usId, fiche);
+  return fiche;
+}
 
 /**
  * Charge le détail d'un monstre. `null` = aucune donnée pour lui (monstre perso,
- * fiche absente de SWARFARM, ou données pas encore générées).
+ * fiche absente de SWARFARM, données pas encore générées), ou lecture en échec :
+ * le prochain appel la redemande.
  *
  * ⚠️ Ne lève jamais : une fiche indisponible n'est pas une erreur d'application.
  * L'appelant affiche ce qu'il a — les stats du monstre restent, seul le détail
@@ -82,23 +113,45 @@ const cache = new Map<number, DetailMonstre | null>();
  */
 export async function chargerDetail(com2usId: number | null): Promise<DetailMonstre | null> {
   if (com2usId == null) return null;
-  if (cache.has(com2usId)) return cache.get(com2usId) ?? null;
+  const fiche = await lireFiche(com2usId);
+  return fiche === 'echec' ? null : fiche;
+}
 
-  try {
-    const url = `${import.meta.env.BASE_URL}data/skills/${com2usId}.json`;
-    const res = await fetch(url);
-    if (!res.ok) {
-      cache.set(com2usId, null);
-      return null;
+// Entre deux essais des fiches en échec.
+export const REPRISE_FICHES_MS = 5000;
+
+/**
+ * Charge les fiches de plusieurs monstres, pour un CALCUL qui se tromperait sans
+ * elles (la vitesse lue dans les kits). `recevoir` reçoit les fiches obtenues
+ * (`null` : le monstre n'en a pas) ; celles en échec n'y sont pas, et sont
+ * redemandées jusqu'à les obtenir. Rend la fonction qui arrête tout.
+ */
+export function suivreDetails(
+  ids: readonly number[],
+  recevoir: (fiches: [number, DetailMonstre | null][]) => void,
+  reprise = REPRISE_FICHES_MS,
+): () => void {
+  let arrete = false;
+  let minuteur: ReturnType<typeof setTimeout> | undefined;
+  const essayer = async (demandes: readonly number[]) => {
+    const lues = await Promise.all(demandes.map(async (id) => [id, await lireFiche(id)] as const));
+    if (arrete) return;
+    const obtenues: [number, DetailMonstre | null][] = [];
+    const enEchec: number[] = [];
+    for (const [id, fiche] of lues) {
+      if (fiche === 'echec') enEchec.push(id);
+      else obtenues.push([id, fiche]);
     }
-    const data = (await res.json()) as DetailMonstre;
-    cache.set(com2usId, data);
-    return data;
-  } catch {
-    // Réseau coupé, JSON illisible : on retient l'absence pour la session.
-    cache.set(com2usId, null);
-    return null;
-  }
+    // ⚠️ Le prochain essai se pose AVANT de rendre la main : `recevoir` peut
+    // tout arrêter.
+    if (enEchec.length) minuteur = setTimeout(() => void essayer(enEchec), reprise);
+    if (obtenues.length) recevoir(obtenues);
+  };
+  if (ids.length) void essayer(ids);
+  return () => {
+    arrete = true;
+    clearTimeout(minuteur);
+  };
 }
 
 // Rend une formule lisible : « 3.6*{ATK} » → « 3.6 × ATQ ».

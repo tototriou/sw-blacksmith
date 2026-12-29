@@ -25,7 +25,7 @@ qui est propre à l'Optimizer.
 | Speed tuning | `#/outils/speed-tuning` | [speed-tuning/](../speed-tuning/) |
 
 La sous-section courante est déduite du hash (`parseHash` dans
-[App.tsx](src/App.tsx)) et passée en prop `sub`.
+[routes.ts](src/pages/routes.ts)) et passée en prop `sub`.
 
 ## Briques de calcul
 

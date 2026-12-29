@@ -1,5 +1,4 @@
 import { ReactNode } from 'react';
-import { motion } from 'framer-motion';
 import { useTraduction } from '../hooks/useLangue';
 
 interface Props {
@@ -16,18 +15,16 @@ export default function ComingSoon({ title, icon: Icon, description }: Props) {
   const t = useTraduction();
   return (
     <div className="mt-4">
-      <motion.div
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4 }}
-        className="mt-10 flex flex-col items-center justify-center text-center rounded-2xl border border-dashed border-border bg-panel/40 py-20 px-6"
+      <div
+        data-fondu
+        className="animate-[montee_400ms_ease-out] motion-reduce:animate-[voile_400ms_ease-out] mt-10 flex flex-col items-center justify-center text-center rounded-2xl border border-dashed border-border bg-panel/40 py-20 px-6"
       >
         <div className="flex items-center justify-center w-16 h-16 rounded-2xl bg-panel2 border border-border mb-5">
           <Icon size={28} className="text-ink-dim" />
         </div>
         <h2 className="font-display text-[22px] tracking-wide mb-2">{t.bientot.titre}</h2>
         <p className="text-ink-dim text-sm max-w-md leading-relaxed">{description ?? t.bientot.texte}</p>
-      </motion.div>
+      </div>
     </div>
   );
 }

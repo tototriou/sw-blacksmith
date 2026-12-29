@@ -8,7 +8,7 @@ attendu de chaque page est dans [02-app/](../02-app/README.md) : ici on dit *où
 ```mermaid
 flowchart TD
   main["src/main.tsx<br/>migration du stockage, thème"] --> App["src/App.tsx<br/>shell : routage, nav, états remontés"]
-  App --> Pages["src/pages/<br/>une page par route"]
+  App -->|"à la demande"| Pages["src/pages/<br/>une page par route"]
   Pages --> Comp["src/components/<br/>composants par page"]
   Comp --> UI["src/ui/<br/>librairie d'interface"]
   App --> Hooks["src/hooks/<br/>état et persistance"]
@@ -25,6 +25,9 @@ flowchart TD
   Jamais de logique dans un composant.
 - **L'état partagé entre pages est instancié dans `src/App.tsx`** puis passé en prop : c'est ce qui
   permet à un import de compte d'alimenter RTA, siège et compte d'un seul geste.
+- **Une page se charge à la demande** (`src/pages/chargeurs.ts`) : `App` ne l'importe jamais
+  directement, et ne la redessine que si une de ses props change
+  ([chargement-des-pages.md](../02-app/transverse/feat-navigation/chargement-des-pages.md)).
 - **Le calcul lourd tourne hors du fil principal**, dans les Web Workers de `src/workers/`.
 - **Les textes affichés viennent de `src/i18n/`**, un dictionnaire par langue lu par
   `useTraduction()` : [feat-langues.md](../02-app/transverse/feat-langues.md).
@@ -114,10 +117,11 @@ joueur qui envoie sa capture à Discord. Détail :
 
 Fichier central, gros et volontairement : il tient tout ce qui doit être partagé entre pages.
 
-- **Routage** : `parseHash()` sur `window.location.hash`, sans router externe — table des adresses
+- **Routage** : `parseHash()` (`src/pages/routes.ts`) sur `window.location.hash`, sans router externe — table des adresses
   et garde-fou : [feat-navigation/barre-laterale-et-adresses.md](../02-app/transverse/feat-navigation/barre-laterale-et-adresses.md).
 - **Nav** : barre latérale (`Sidebar`), barre supérieure (`TopBar`), onglets mobiles
-  (`MobileTabs`), recherche de nav (`SidebarSearch`).
+  (`MobileTabs`), recherche de nav (`SidebarSearch`), tous nourris par `construireMenus`
+  (`src/components/menus.tsx`).
 - **Écran partagé** (bureau) : l'adresse décrit le volet actif, l'état des volets
   (`useStickyState`, `src/lib/volets.ts`) tient l'autre ; `pageDe()` rend une page par
   volet, dans un `VoletEcran` (en-tête, verrou, « Options »), les deux posés dans
@@ -131,9 +135,9 @@ Fichier central, gros et volontairement : il tient tout ce qui doit être partag
 - **Sauvegarde de session** (`sauvegarderSession`, `sauvegarderSessionSous`, Ctrl+S) :
   [transverse/feat-sauvegarde-session.md](../02-app/transverse/feat-sauvegarde-session.md).
 
-⚠️ **Cycle d'imports** : `src/pages/AccountPage.tsx` et `src/pages/OutilsPage.tsx` importent des
-types depuis `src/App.tsx`. Un parcours automatique des dépendances depuis ces deux pages remonte
-donc **toute la codebase** : se fier à la table « Par écran », pas à un arbre calculé.
+⚠️ **Rien n'importe `src/App.tsx`** hors `src/main.tsx` et les tests : un type d'adresse vient de
+`src/pages/routes.ts`. Une page qui importerait le shell ferait remonter toute la codebase dans un
+parcours automatique des dépendances.
 
 ⚠️ **`src/ui/index.ts` est un baril** : importer un seul composant depuis `src/ui/` fait apparaître
 tous les autres dans n'importe quelle analyse de dépendances.
@@ -142,7 +146,7 @@ tous les autres dans n'importe quelle analyse de dépendances.
 
 | Écran | Route | Page | Composants propres | Fiche |
 | --- | --- | --- | --- | --- |
-| Accueil | `#/` | `src/pages/HomePage.tsx` | `src/components/accueil/ExemplesAccueil.tsx` (les vrais composants des outils en exemple), `src/lib/demoAccueil.ts` (leurs équipes de démo), `ElementIcon`, `src/data/releases.ts` | [accueil/](../02-app/accueil/README.md) |
+| Accueil | `#/` | `src/pages/HomePage.tsx` | `src/components/accueil/ExemplesAccueil.tsx` (les vrais composants des outils en exemple), `src/lib/demoAccueil.ts` (leurs équipes de démo), `ElementIcon`, `__DERNIERE_PUBLICATION__` (calculée au build) | [accueil/](../02-app/accueil/README.md) |
 | **RTA** | `#/rta`, `#/rta/ami` | `src/pages/RtaPage.tsx` | tout `src/components/rta/` | [rta/](../02-app/rta/README.md) |
 | **Siège** | `#/siege/defense`, `/offense`, `/recommandations`, `/statistiques` | `src/pages/SiegePage.tsx` | tout `src/components/siege/` | [siege/](../02-app/siege/README.md) |
 | **Mon compte** | `#/compte`, `/runes`, `/artefacts`, `/objectifs`, `/equipes` | `src/pages/AccountPage.tsx` ; « Objectifs » et « Mes équipes » : `ObjectifsSection` et `EquipesSection`, rendues par `App.tsx` avant elle | tout `src/components/account/` | [compte/](../02-app/compte/README.md) |
@@ -150,7 +154,7 @@ tous les autres dans n'importe quelle analyse de dépendances.
 | Bestiaire | `#/bestiary` | `src/pages/BestiaryPage.tsx` | `MonsterGrid` (un bloc de tuiles), `MonsterCard` (la tuile), `FilterBar`, `FiltresAvances` (les paramètres avancés), `SearchBar`, `MonsterDetailDialog`, `Pager` | [bestiaire/](../02-app/bestiaire/README.md) |
 | Paramètres | `#/parametres`, `/general`, `/donnees`, `/discord` | `src/pages/SettingsPage.tsx` ; les sections : `src/lib/sectionsParametres.ts` | `SettingsMenu`, `AccountImportControl`, `BlocApplication` (bureau) ; Discord : `src/components/parametres/ParametresDiscord.tsx`, `src/lib/salonsDiscord.ts`, `src/hooks/useReglagesDiscord.ts` | [feat-navigation/compte-et-parametres.md](../02-app/transverse/feat-navigation/compte-et-parametres.md), [parametres-discord.md](../02-app/transverse/feat-navigation/parametres-discord.md) |
 | Mécaniques | `#/mecaniques` | `src/pages/MechanicsPage.tsx` | `src/i18n/articles/mecaniques.*.tsx` (l'article, un par langue), `src/components/mecaniques/blocs.tsx` | [mecaniques/](../02-app/mecaniques/README.md) |
-| Nouveautés | `#/releases` | `src/pages/ReleasesPage.tsx` | `src/data/releases.ts`, `src/data/releases.en.ts` (un journal par langue) | [nouveautes/](../02-app/nouveautes/README.md) |
+| Nouveautés | `#/releases` | `src/pages/ReleasesPage.tsx` | `src/data/journal.ts`, `src/hooks/useJournal.ts`, `src/data/releases.ts`, `src/data/releases.en.ts` (un journal par langue, chargé à la demande) | [nouveautes/](../02-app/nouveautes/README.md) |
 | Bot Discord | `#/bot-discord` | `src/pages/BotDiscordPage.tsx` | `src/lib/botDiscord.ts` (captures, étapes), `public/bot-discord/` (les captures), `inviterLeBot` de `DialoguesDiscord.tsx` | [bot-discord/](../02-app/bot-discord/README.md) |
 | SW Exporter | `#/sw-exporter` | `src/pages/SwExporterPage.tsx` | `src/lib/pluginSwex.ts` (adresse du plugin), `src/components/MiseAJourPlugin.tsx` (notification d'un plugin à remplacer), `plugin-swex/` | [sw-exporter/](../02-app/sw-exporter/README.md) |
 | Télécharger (site seulement) | `#/telecharger` | `src/pages/TelechargerPage.tsx` | `src/lib/bureau.ts` (`TELECHARGEMENTS`), `src/components/IconesSystemes.tsx` | [telecharger/](../02-app/telecharger/README.md) |
@@ -195,7 +199,8 @@ lib `siegePublie`), `SiegeTeam.tsx`,
 d'un deck), `AjoutCounter.tsx` (« + Ajouter un counter » : capture, mes decks et équipes, deck
 vide), `ChoixFusionRecos.tsx` (fusionner ou ajouter à part un import qui complète une
 recommandation), `EtoilesFiabilite.tsx` (la fiabilité d'un deck contre une défense, en étoiles),
-`LeadPill.tsx`. Hooks `useSiegeState`, `useSiegeRecos`. Lib `recoMatch`, `recoSearch`, `recoShare`,
+`LeadPill.tsx`. Hooks `useSiegeState`, `useSiegeRecos`, `useDiscord` (l'état, partagé par les pages :
+lib `etatDiscord`). Lib `recoMatch`, `recoSearch`, `recoShare`,
 `recoFromSiege` (un deck depuis un deck d'offense ou une équipe de Mes équipes), `ajoutOffenseReco`
 (une offense venue d'ailleurs — un combat gagné des statistiques, une équipe de Mes équipes — ajoutée à
 une recommandation en un geste, sans doublon), `recoDefenses` (les
@@ -387,6 +392,7 @@ exemptés.
 | `useRuneMetric`, `useOvercapDisplay`, `useTheme` | réglages globaux (menu ⚙) |
 | `useLangue`, `useTraduction` | réglage global de la langue ; la langue affichée et ses textes (dictionnaires de `src/i18n/`) : [feat-langues.md](../02-app/transverse/feat-langues.md) |
 | `useMediaQuery` | une media query lue depuis React ; ⚠️ dans un volet de l'écran partagé, une requête de largeur répond selon le volet (`LargeurVolet`) |
+| `useSortant` / `useEnPlace` | l'entrée et la sortie d'un élément par transition CSS : ce qui sort reste rendu, figé, le temps de sa transition ([mouvement-et-gestes.md](../03-developpeur/interface/design/mouvement-et-gestes.md#une-entrée-et-une-sortie)) |
 | `useScrollBloque` | ⚠️ **compteur de verrous** — blocage du défilement, verrou `position: fixed` sur `body` (iOS ignore `overflow: hidden` au toucher) ; `remonterEnHaut` ramène la page en haut à chaque changement d'écran, verrou compris |
 | `useZoomGraphe` | zoom et déplacement d'un graphe : la vue (`useVueGraphe`) et les gestes (`useGestesGraphe` : molette, glisser à la souris, pincement si l'appelant le permet), calcul dans `src/lib/zoomGraphe.ts` ; « Revenir à la vue entière » est `src/components/BoutonVueEntiere.tsx`. Branché sur `CurveChart` et les graphes du Siège ([courbes.md](../02-app/compte/feat-runes/courbes.md), [statistiques.md](../02-app/siege/statistiques.md)) |
 | `useClavierOuvert` | clavier virtuel déployé ? via `visualViewport` |
@@ -419,7 +425,7 @@ Fonctions **pures**, testables sans rendu. C'est ici que va toute logique, jamai
 | Mes équipes | `equipesEnregistrees.ts` (modèle, comparaison au compte, opérations), `equipesStore.ts` (IndexedDB `swblacksmith-equipes`), `equipesFichier.ts` (format `swblacksmith/equipes`), `sourcesEquipesEnregistrees.ts` (sources d'équipement et d'import), `importEquipesEnregistrees.ts` (export vers l'Optimizer et mise à jour au retour), `fenetreImport.ts` (filtres, sélection et produits de la fenêtre d'import commune) |
 | Monstres | `monsterForms.ts`, `monsterSkills.ts`, `monsterSort.ts`, `monsterSections.ts` (les sections de la box : nat5 Lumière/Ténèbres de parchemin, nat5, nat4 Lumière/Ténèbres, nat4, le reste), `indexCompetences.ts` (l'index des compétences que filtre le bestiaire, chargé à la demande), `filtresBestiaire.ts` (les paramètres avancés du bestiaire), `collabPairs.ts` |
 | Siège / statistiques | `siegeStatistiques.ts` (les sièges tirés des fichiers de guilde du plugin SWEX : combats, défenses, résultat, saison, bilan par joueur), `siegeDirect.ts` (les combats vus par la suite des cartes du siège, entre deux ouvertures du journal), `siegeEnDirect.ts` (un siège en direct ou à une heure passée : scores, tours, journal, récapitulatif), `siegeReconstitue.ts` (un siège reconstitué d'après ses combats quand sa carte n'a pas été vue), `siegeCarte.ts` (la place des tours et leurs chemins sur les cartes du siège), `siegePublie.ts` (le fichier d'un siège publié sur Discord : sa relecture méfiante, sa complétude, les relevés d'un salon) |
-| Siège / recos | `recoMatch.ts`, `recoSearch.ts`, `recoShare.ts`, `recoFromSiege.ts`, `ajoutOffenseReco.ts` (un combat gagné des statistiques ou une équipe de Mes équipes ajoutés à une recommandation), `recoModifies.ts` (« Modifiés » : les decks d'une recommandation de salon pas encore publiés), `recoDefenses.ts`, `recoOrdre.ts` (l'ordre de tour d'un deck), `recoRunage.ts` (le runage d'une offense contre une défense visée : la base et ses ajustements), `recosMasquees.ts` (les recommandations masquées : une reco, un salon, un serveur — hook `useRecosMasquees`), `recoFusion.ts` (import qui fusionne dans la recommandation qu'il complète), `pagesRecos.ts` (pagination des decks, des listes et de la vue Défenses), `src/lib/capture/` (lecture d'une capture de siège : `counterDepuisCapture.ts`, `lectureNavigateur.ts`, lue dans `src/workers/lectureCapture.worker.ts`), `ownedBuilds.ts`, `annulerEdition.ts` (« Annuler les modifications » d'une reco ou d'un deck en édition), `reinsererA.ts` (« Annuler » une suppression : l'élément revient à sa place, équipes et recos) |
+| Siège / recos | `recoMatch.ts`, `recoSearch.ts`, `recoShare.ts`, `recoFromSiege.ts`, `ajoutOffenseReco.ts` (un combat gagné des statistiques ou une équipe de Mes équipes ajoutés à une recommandation), `recoModifies.ts` (« Modifiés » : les decks d'une recommandation de salon pas encore publiés), `recoDefenses.ts`, `recoOrdre.ts` (l'ordre de tour d'un deck), `recoRunage.ts` (le runage d'une offense contre une défense visée : la base et ses ajustements), `recosMasquees.ts` (les recommandations masquées : une reco, un salon, un serveur — hook `useRecosMasquees`), `recoFusion.ts` (import qui fusionne dans la recommandation qu'il complète), `recoStockage.ts` (la forme stockée des recommandations), `pagesRecos.ts` (pagination des decks, des listes et de la vue Défenses), `src/lib/capture/` (lecture d'une capture de siège : `counterDepuisCapture.ts`, `lectureNavigateur.ts`, lue dans `src/workers/lectureCapture.worker.ts`), `ownedBuilds.ts`, `annulerEdition.ts` (« Annuler les modifications » d'une reco ou d'un deck en édition), `reinsererA.ts` (« Annuler » une suppression : l'élément revient à sa place, équipes et recos) |
 | Optimizer — listes et équipes | `optimizerMemberStorage.ts` (stockage indépendant des membres, de leurs identités et des équipes ; contenu de liste), `equipesOptimizer.ts` (équipes, lead effectif d'un membre selon le contenu), `criteresOptimizer.ts` (classement des champs en critères personnels du membre ou globaux), `optimizerCriteriaOwner.ts` (à quel membre appartiennent les critères affichés), `optimizerRattachement.ts` (re-rattachement des membres et revérification au réimport du compte), `optimizerBackup.ts` (point de sauvegarde des listes), `optimizerListNames.ts` (premier nom « Liste N » libre), `combatListeOptimizer.ts` + `competencesInvocateur.ts` (le contenu de la liste décide des compétences d'invocateur ; lecture commune de ce réglage) |
 | Optimizer — import d'équipes | `importEquipes.ts` (import commun : rapport, création de liste et d'équipes), `actionImportOptimizer.ts` (action d'import et navigation après acceptation), `importRecoOptimizer.ts` (deck recommandé → membres), `importSpeedTuneOptimizer.ts` (lignes du speed tuning → membres), `deckCompositionOptimizer.ts` (retrouve le deck de siège d'une recommandation ou d'un speed tuning) |
 | Optimizer — speed tune | `planSpeedTune.ts` (le plan photographié à l'export : plateau, verdict, zone d'un membre, sets des cumuls), `contrainteSpeedTune.ts` (la contrainte telle que la recherche la lit : enveloppe des runes, plages de 206 d'un build), `speedTuneEquipe.ts` (le speed tune stocké sur l'équipe, ses liens lignes ↔ membres), `speedTuneMembre.ts` (lignes de l'équipe, bornes du membre, verdict, écarts, Recalculer et Restaurer) ; `src/hooks/useZoneSpeedTune.ts` et `src/workers/zoneSpeedTune.worker.ts` (kits du plan, zone hors du fil de l'interface), `src/hooks/useSpeedTuneMembre.ts` (assemblage sur l'état de l'Optimizer), `src/components/outils/optimizer/SpeedTuneEncart.tsx` (l'encart) — [feat-contrainte-speed-tune.md](../02-app/optimizer/feat-contrainte-speed-tune.md) ; `src/lib/speedTuneDepuisPlan.ts` (l'outil rouvert sur un plan ou sur les membres, « Appliquer à l'équipe » jugé, liens et replis reconstruits) et `src/hooks/useSpeedTuneDepuisOptimizer.ts` (la modale de l'outil ouverte sur une équipe, `SpeedTuneModale.tsx` en mode « appliquer ») — [feat-speed-tune-depuis-optimizer.md](../02-app/optimizer/feat-speed-tune-depuis-optimizer.md) |

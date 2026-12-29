@@ -5,7 +5,7 @@
 // `testJournalAligne`). Les mots du jeu sont ses noms anglais (SWARFARM) ; les
 // noms de monstres et de sorts restent tels quels.
 
-import type { Release } from './releases';
+import type { Release } from './journal';
 
 export const RELEASES_EN: Release[] = [
   {

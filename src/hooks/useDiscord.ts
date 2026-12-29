@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { Reco, VersionSalon } from '../types';
 import type { UseRecoState } from './useSiegeRecos';
 import { setDiscordActif, useReglagesDiscord } from './useReglagesDiscord';
@@ -7,7 +7,11 @@ import { useNotifier } from '../ui/Notification';
 import { discordBureau, recupererParLeBureau, type IssueCodeDiscord } from '../lib/bureau';
 import { encodeRecosJson } from '../lib/recoShare';
 import { bilanVide, type SalonDePublication } from '../lib/provenancesRecos';
-import type { SalonAccessible } from '../lib/recoDiscord';
+import { estValide } from '../lib/recoDiscord';
+import {
+  abonnerEtatDiscord, changerEtatDiscord, ETAT_INACTIF, etatDiscord, lectureDue, oublierDiscord, partagerLecture, retenirSalonsRemplis, versionsConnues,
+  type EtatDiscord,
+} from '../lib/etatDiscord';
 import {
   codeBureau, deconnecter as deconnecterService, lireSalonsEcriture, lireSiege as lireSiegeService, lireSieges as lireSiegesService, lireTout,
   publier as publierService, publierCompteRendu as publierCompteRenduService, publierSiege as publierSiegeService,
@@ -31,19 +35,12 @@ import type { FichierSiege } from '../lib/siegePublie';
 // passe par le navigateur du système, puis par un code que le site affiche et
 // que l'utilisateur colle dans l'app (statut `code`). Le site, lui, montre ce
 // code (`codeAffiche`) quand il revient d'une connexion demandée par l'app.
+//
+// Chaque page appelle ce hook, mais l'état est UN pour toute l'app
+// (src/lib/etatDiscord.ts) : changer de page ne relit pas des salons lus à
+// l'instant.
 
-export type StatutDiscord = 'inactif' | 'code' | 'lecture' | 'connecte' | 'indisponible';
-
-export interface EtatDiscord {
-  statut: StatutDiscord;
-  utilisateur: Utilisateur | null;
-  sources: Sources | null;
-  salons: SalonAccessible[];
-  luA: number | null; // dernière lecture réussie, en ms
-  // Application de bureau : la session ne peut pas être chiffrée par le
-  // système, elle ne survit pas à la fermeture. Toujours vrai sur le site.
-  conservable: boolean;
-}
+export type { EtatDiscord, StatutDiscord } from '../lib/etatDiscord';
 
 export interface UseDiscord {
   etat: EtatDiscord;
@@ -78,10 +75,9 @@ export interface UseDiscord {
 }
 
 const recupererDuSite: Recuperer = (url, init) => fetch(url, init);
-const ETAT_INACTIF: EtatDiscord = { statut: 'inactif', utilisateur: null, sources: null, salons: [], luA: null, conservable: true };
 
 // Les gestes des recommandations que la synchronisation appelle.
-export type RecosSynchronisees = Pick<UseRecoState, 'synchroniserDiscord' | 'apresPublicationDiscord' | 'apresConflitDiscord'>;
+export type RecosSynchronisees = Pick<UseRecoState, 'state' | 'synchroniserDiscord' | 'apresPublicationDiscord' | 'apresConflitDiscord'>;
 
 export function useDiscord(recos: RecosSynchronisees, recupererInjecte?: Recuperer): UseDiscord {
   const t = useTraduction().recosDiscord;
@@ -89,43 +85,55 @@ export function useDiscord(recos: RecosSynchronisees, recupererInjecte?: Recuper
   const { actif, favoris } = useReglagesDiscord();
   const pont = discordBureau();
   const recuperer = useMemo(() => recupererInjecte ?? (pont ? recupererParLeBureau(pont) : recupererDuSite), [recupererInjecte, pont]);
-  const [etat, setEtat] = useState<EtatDiscord>(ETAT_INACTIF);
+  const partage = useSyncExternalStore(abonnerEtatDiscord, etatDiscord, () => ETAT_INACTIF);
+  // Une lecture va partir à l'ouverture de cette page : l'état la dit DÈS le premier
+  // rendu, sinon la page réglerait un conflit sur une version qu'elle va remplacer.
+  const [aLire, setALire] = useState(() => actif && lectureDue(recos.state.recos, Date.now()));
+  const etat = useMemo<EtatDiscord>(
+    () => (aLire && (partage.statut === 'connecte' || partage.statut === 'indisponible') ? { ...partage, statut: 'lecture' } : partage),
+    [aLire, partage]
+  );
   const [codeAffiche, setCodeAffiche] = useState<string | null>(null);
-  const salons = useRef<SalonAccessible[]>([]);
 
   const finDeSession = useCallback((message: string) => {
     setDiscordActif(false);
-    setEtat((e) => ({ ...ETAT_INACTIF, conservable: e.conservable }));
+    oublierDiscord();
     notifier({ message });
   }, [notifier]);
 
-  const actualiser = useCallback(async () => {
-    setEtat((e) => ({ ...e, statut: 'lecture' }));
-    const r = await lireTout(recuperer);
+  const actualiser = useCallback(() => partagerLecture(async (perimee) => {
+    changerEtatDiscord((e) => ({ ...e, statut: 'lecture' }));
+    const r = await lireTout(recuperer, versionsConnues(recos.state.recos));
+    if (perimee()) return;
     if (!r.ok) {
       if (r.echec === 'non-connecte') finDeSession(t.notif.expiree);
       else {
-        setEtat((e) => ({ ...e, statut: 'indisponible' }));
+        changerEtatDiscord((e) => ({ ...e, statut: 'indisponible' }));
         notifier({ message: r.echec === 'limite' ? t.notif.limite : t.notif.indisponible });
       }
       return;
     }
-    salons.current = r.valeur.salons;
     const bilan = recos.synchroniserDiscord(r.valeur.salons, r.valeur.versions);
-    setEtat((e) => ({ statut: 'connecte', utilisateur: r.valeur.sources.utilisateur, sources: r.valeur.sources, salons: r.valeur.salons, luA: Date.now(), conservable: e.conservable }));
+    retenirSalonsRemplis([...r.valeur.versions].filter(([, v]) => estValide(v)).map(([id]) => id));
+    changerEtatDiscord((e) => ({ statut: 'connecte', utilisateur: r.valeur.sources.utilisateur, sources: r.valeur.sources, salons: r.valeur.salons, luA: Date.now(), conservable: e.conservable }));
     // Une seule notification par lecture, rien quand rien n'a changé.
     if (!bilanVide(bilan)) notifier({ message: t.notif.bilan(bilan) });
-  }, [recuperer, recos, notifier, finDeSession, t]);
+  }), [recuperer, recos, notifier, finDeSession, t]);
 
   // À l'ouverture de la page : le retour de l'autorisation Discord (site), puis
-  // une lecture des salons si Discord est activé.
+  // une lecture des salons si Discord est activé et la dernière n'est plus fraîche.
   useEffect(() => {
+    setALire(false);
     if (pont) {
       // Ce que le système sait garder, et une connexion déjà en attente de son
       // code (la page a été rechargée entre-temps).
       void pont.etat().then((e) => {
         if (!e) return;
-        setEtat((x) => ({ ...x, conservable: e.conservable, statut: e.attente && x.statut === 'inactif' ? 'code' : x.statut }));
+        // Et l'inverse : l'app a abandonné la connexion que la page attendait encore.
+        changerEtatDiscord((x) => ({
+          ...x, conservable: e.conservable,
+          statut: e.attente && x.statut === 'inactif' ? 'code' : !e.attente && x.statut === 'code' ? 'inactif' : x.statut,
+        }));
       });
     } else {
       const search = window.location.search;
@@ -141,7 +149,7 @@ export function useDiscord(recos: RecosSynchronisees, recupererInjecte?: Recuper
         return;
       }
     }
-    if (actif) void actualiser();
+    if (aLire) void actualiser();
     // Une seule fois, à l'arrivée sur la page.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -155,7 +163,7 @@ export function useDiscord(recos: RecosSynchronisees, recupererInjecte?: Recuper
     // Applications (bureau, Android) : le navigateur du système s'ouvre ;
     // « Discord activé » ne s'allume qu'avec le code accepté.
     void pont.connecter().then((ok) => {
-      if (ok) setEtat((e) => ({ ...e, statut: 'code' }));
+      if (ok) changerEtatDiscord((e) => ({ ...e, statut: 'code' }));
     });
   }, [pont]);
 
@@ -164,20 +172,22 @@ export function useDiscord(recos: RecosSynchronisees, recupererInjecte?: Recuper
     const issue = (await pont.code(code)) ?? 'indisponible';
     if (issue === 'connecte') {
       setDiscordActif(true);
+      // Peut-être un autre compte : rien de l'ancien ne reste, ni sa lecture en route.
+      oublierDiscord();
       await actualiser();
-    } else if (issue === 'sans-demande') setEtat((e) => ({ ...e, statut: 'inactif' }));
+    } else if (issue === 'sans-demande') changerEtatDiscord((e) => ({ ...e, statut: 'inactif' }));
     return issue;
   }, [pont, actualiser]);
 
   const annulerCode = useCallback(() => {
     void pont?.annuler();
-    setEtat((e) => ({ ...e, statut: 'inactif' }));
+    changerEtatDiscord((e) => ({ ...e, statut: 'inactif' }));
   }, [pont]);
 
   const deconnecter = useCallback(async () => {
     await deconnecterService(recuperer);
     setDiscordActif(false);
-    setEtat((e) => ({ ...ETAT_INACTIF, conservable: e.conservable }));
+    oublierDiscord();
     notifier({ message: t.notif.deconnecte });
   }, [recuperer, notifier, t]);
 
@@ -210,7 +220,7 @@ export function useDiscord(recos: RecosSynchronisees, recupererInjecte?: Recuper
       // salon, sans attendre une relecture (que le cache de 15 s du service
       // pourrait encore servir à l'ancienne).
       const versions = new Map<string, VersionSalon | null>([[salon.salonId, r.version]]);
-      recos.synchroniserDiscord(salons.current, versions);
+      recos.synchroniserDiscord(etatDiscord().salons, versions);
       notifier({ message: t.notif.publiee(salon.nomSalon) });
     } else if (r.type !== 'conflit') issue(r.type);
     return r;

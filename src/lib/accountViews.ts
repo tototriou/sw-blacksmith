@@ -1,5 +1,5 @@
 import { Gauge, List, LineChart, GitCompare, Wand2, Hammer, Gem, SlidersHorizontal } from 'lucide-react';
-import type { AccountSub, AccountView } from '../App';
+import type { AccountSub, AccountView } from '../pages/routes';
 import type { Dictionnaire } from '../i18n';
 import { IconeArtefacts, IconeMonstres, IconeRunes, type IconeAtelier } from '../components/IconesAtelier';
 

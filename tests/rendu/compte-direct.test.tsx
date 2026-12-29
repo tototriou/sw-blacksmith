@@ -8,7 +8,7 @@ import InterrupteurDirect from '../../src/components/account/InterrupteurDirect'
 import { CartePlugin, lignePlugin } from '../../src/pages/SwExporterPage';
 import SwExporterPage from '../../src/pages/SwExporterPage';
 import { DirectSwexContext, type DirectSwex } from '../../src/hooks/useCompteDirect';
-import type { AccountView } from '../../src/App';
+import type { AccountView } from '../../src/pages/routes';
 import type { EtatDirectSwex } from '../../src/lib/bureau';
 import { CHEMIN_PLUGIN_SWEX, FICHIER_PLUGIN_SWEX } from '../../src/lib/pluginSwex';
 import { runesUtiliseesVides } from '../../src/lib/importAccount';
