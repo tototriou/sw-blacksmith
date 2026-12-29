@@ -9,6 +9,20 @@ import type { Release } from './journal';
 
 export const RELEASES_EN: Release[] = [
   {
+    version: '2.8.4',
+    date: '2026-12-29',
+    title: 'The app opens faster and keeps your data safer',
+    changes: [
+      { kind: 'fix', scope: 'Application', text: 'The app opens faster: each page loads when you need it, in your language only.' },
+      { kind: 'fix', scope: 'Application', text: 'Opening a menu or the search responds faster, especially in the Optimizer, RTA and Siege.' },
+      { kind: 'fix', scope: 'Application', text: 'When the browser’s storage is full, the app says so instead of silently losing your changes.' },
+      { kind: 'fix', scope: 'Application', text: 'After a network drop, a monster’s skills load again without restarting the app.' },
+      { kind: 'fix', scope: 'Application', text: 'Fonts ship with the app: same look offline, and no more requests to Google.' },
+      { kind: 'fix', scope: 'Recommendations', text: 'A recommendation is saved when you pause typing, no longer at every letter, and those from Discord take up to half the space.' },
+      { kind: 'fix', scope: 'Siege', text: 'Moving between recommendations, statistics and settings no longer rereads every Discord channel each time.' },
+    ],
+  },
+  {
     version: '2.8.3',
     date: '2026-12-24',
     title: 'Speed tuning opens from every Optimizer list',
