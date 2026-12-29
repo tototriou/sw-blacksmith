@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { RtaState, RtaEntry, GearSet, RTA_UNASSIGNED, RTA_OTHER, RTA_DEFAULT_SECTIONS } from '../types';
 import { actualiserRta, avecSection, listeDeTextes, type MonstreRtaImporte } from '../lib/suiviExport';
 import { lireTravail, saveLocal, usePersistence } from './usePersistence';
+import { useApiStable } from './useStable';
 
 const STORAGE_KEY = 'swblacksmith-rta-v1';
 
@@ -208,7 +209,7 @@ export function useRtaState(): UseRtaState {
 
   const clearAll = useCallback(() => setState(defaultState()), []);
 
-  return {
+  return useApiStable({
     state,
     addMonster,
     removeMonster,
@@ -222,5 +223,5 @@ export function useRtaState(): UseRtaState {
     replaceAll,
     clearAll,
     importCount,
-  };
+  });
 }

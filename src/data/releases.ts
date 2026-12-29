@@ -10,57 +10,7 @@
 // La version affichée dans le pied de page vient, elle, de `package.json`
 // (`__APP_VERSION__`, injecté par Vite) : les deux doivent rester alignées.
 
-import type { Langue } from '../i18n/langue';
-import { RELEASES_EN } from './releases.en';
-
-export type ChangeKind = 'feat' | 'fix' | 'docs';
-
-export interface ReleaseChange {
-  kind: ChangeKind;
-  scope: string; // « Siège », « Mon compte »… dans la langue du journal, comme l'interface
-  text: string; // ce que ça change POUR LE JOUEUR, pas le détail technique
-}
-
-export interface Release {
-  // ⚠️ `null` tant que le numéro n'est PAS DÉCIDÉ. Une version se développe
-  // sans savoir si elle sortira en corrective ou en mineure — c'est ce qu'elle
-  // contient à la fin qui tranche. Écrire un numéro d'avance oblige à le
-  // corriger en route ; `null` dit simplement « pas encore fixé », et la page
-  // affiche « En préparation ». Le numéro s'écrit ici au moment de publier.
-  version: string | null; // « 1.1.0 »
-  date: string; // ISO court, « 2026-08-09 »
-  title: string; // résumé en une ligne
-  highlights?: string[]; // 1 à 3 points mis en avant
-  changes: ReleaseChange[];
-  // ⚠️ `false` quand AUCUN tag Git ne correspond : le lien « GitHub ↗ » est
-  // alors masqué au lieu de mener à un 404. C'est le cas de la 1.0.0, publiée
-  // avant que le dépôt existe. Une version en préparation (`version: null`) n'a
-  // pas de tag non plus : le lien est masqué sans avoir à le préciser.
-  tag?: boolean;
-}
-
-// Libellé d'une version pour l'interface : « v1.4.0 », ou, tant que le numéro
-// n'est pas tranché, `enPreparation` (« En préparation », du dictionnaire).
-// ⚠️ Le « v » est porté ICI et non par l'appelant : préfixé en dur, il donnait
-// « vEn préparation ».
-export function libelleVersion(version: string | null, enPreparation: string): string {
-  return version === null ? enPreparation : `v${version}`;
-}
-
-// La couleur de chaque sorte de changement ; son nom vient du dictionnaire
-// (`nouveautes.sortes`).
-export const CHANGE_META: Record<ChangeKind, { color: string }> = {
-  feat: { color: 'text-good' },
-  fix: { color: 'text-warn' },
-  docs: { color: 'text-ink-dim' },
-};
-
-// Le journal dans la langue de l'interface. ⚠️ **Un journal par langue**, de
-// même forme : une version, une ligne ajoutée ici s'ajoute aussi dans
-// releases.en.ts, au même rang (test : `testJournalAligne`).
-export function journal(langue: Langue): Release[] {
-  return langue === 'en' ? RELEASES_EN : RELEASES;
-}
+import type { Release } from './journal';
 
 // Le journal en FRANÇAIS, la plus RÉCENTE en premier — c'est l'ordre d'affichage.
 //
@@ -70,8 +20,8 @@ export function journal(langue: Langue): Release[] {
 // Si une ligne dépasse ~15 mots, c'est qu'elle raconte l'implémentation.
 export const RELEASES: Release[] = [
   {
-    version: '2.8.3',
-    date: '2026-12-23',
+    version: '2.8.4',
+    date: '2026-12-29',
     title: 'L’app s’ouvre plus vite et garde mieux tes données',
     changes: [
       { kind: 'fix', scope: 'Application', text: 'L’app s’ouvre plus vite : chaque page se charge quand on en a besoin, dans ta langue seulement.' },
@@ -84,12 +34,29 @@ export const RELEASES: Release[] = [
     ],
   },
   {
-    version: '2.8.2',
-    date: '2026-12-21',
-    title: 'La profondeur « Exhaustif » montre ses résultats en cours de route',
+    version: '2.8.3',
+    date: '2026-12-24',
+    title: 'Le speed tuning s’ouvre depuis toutes les listes de l’Optimizer',
     changes: [
-      { kind: 'fix', scope: 'Optimizer', text: 'En profondeur « Exhaustif », les résultats d’Extrême s’affichent et restent utilisables pendant la recherche plus large, qui part aussitôt sans paliers intermédiaires.' },
+      { kind: 'fix', scope: 'Optimizer', text: 'Le bouton « Speed tune » d’une équipe s’affiche dans toutes les listes : Arène, RTA, Donjon, Raid des mondes et Autre, plus seulement Guilde.' },
+      { kind: 'fix', scope: 'Optimizer', text: 'Le speed tuning ouvert depuis une équipe prend le tick de sa liste, et compte son lead d’arène ou de donjon.' },
+    ],
+  },
+  {
+    version: '2.8.2',
+    date: '2026-12-23',
+    title: 'L’Optimizer règle l’ordre de tour et le tick, et trouve plus de builds',
+    highlights: [
+      'Optimizer : choisis le rang et le tick de chaque monstre, la recherche ne propose que des builds qui les tiennent.',
+      'Optimizer : la recherche trouve plus de builds, et « Exhaustif » finit en quelques secondes quand les minimums sont serrés.',
+      'Siège : les sorts et les cibles choisis dans « Voir le speed tune » restent à l’équipe.',
+    ],
+    changes: [
+      { kind: 'fix', scope: 'Optimizer', text: 'La profondeur « Exhaustif » montre les builds d’Extrême, puis ajoute au même classement ceux d’une recherche plus large, sans jamais les perdre.' },
+      { kind: 'feat', scope: 'Optimizer', text: 'Avec des minimums serrés, la profondeur « Exhaustif » trouve tous les builds possibles en quelques secondes au lieu d’une minute ou plus.' },
+      { kind: 'feat', scope: 'Optimizer', text: 'De Bas à Extrême, la recherche trouve plus de builds, et finit plus vite quand les minimums sont serrés.' },
       { kind: 'feat', scope: 'Optimizer', text: 'Nouvelle option « Plafonner l’efficience » : Taux Crit et RES au-delà de 100 %, Précision au-delà de 85 %, lead et auras compris, ne comptent plus.' },
+      { kind: 'feat', scope: 'Optimizer', text: '« État de mon monstre » propose aussi les leads de RES et de Précision.' },
       { kind: 'fix', scope: 'Optimizer', text: 'Les sets Tolérance et Précision apportent 10 % par set, comme en jeu, et non plus 8 %.' },
       { kind: 'feat', scope: 'Siège', text: 'Les sorts et les cibles choisis dans « Voir le speed tune » restent à l’équipe, même après un réimport, et « Vérifier mes speed » en tient compte.' },
       { kind: 'fix', scope: 'Siège', text: '« Vérifier mes speed » ne reste plus sur « Vitesses en cours de chargement… » quand l’app s’ouvre sur tes équipes.' },
@@ -101,6 +68,7 @@ export const RELEASES: Release[] = [
       { kind: 'fix', scope: 'Optimizer', text: 'Après un export depuis une page défilée, l’Optimizer s’affiche en entier, sans perdre le haut de la page.' },
       { kind: 'feat', scope: 'Optimizer', text: 'Le speed tuning ouvert depuis une équipe lance l’analyse tout seul.' },
       { kind: 'fix', scope: 'Optimizer', text: '« Appliquer à l’équipe » met le set Rapide coché dans le speed tuning dans les sets recherchés du monstre.' },
+      { kind: 'fix', scope: 'Siège', text: 'Recommandations : quand tu regardes un salon Discord, « Publier » s’affiche aussi dans la vue Défenses.' },
     ],
   },
   {

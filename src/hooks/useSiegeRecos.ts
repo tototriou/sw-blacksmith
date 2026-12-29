@@ -10,7 +10,6 @@ import {
   emptyRecoDeck,
 } from '../types';
 import { cleanArtifacts, cleanSetOptions } from '../lib/recoShare';
-import { fr } from '../i18n/fr';
 import { avecContenuDeck, ContenuDeck } from '../lib/annulerEdition';
 import { fiabiliteValide, type MonstresConnus } from '../lib/recoDefenses';
 import { appliquerImport, BilanImport } from '../lib/recoFusion';
@@ -19,11 +18,13 @@ import {
   apresConflit, apresPublication, appliquerFusion, delier, lireLien, synchroniser,
   type BilanSynchro, type ChoixFusion, type Fusion, type SalonAccessible, type VersionValide,
 } from '../lib/recoDiscord';
+import { ecrireRecos, lienComplet } from '../lib/recoStockage';
 import type { VersionSalon } from '../types';
 import { reinsererA } from '../lib/reinsererA';
 import { tourValide, toursUniques } from '../lib/recoOrdre';
 import { useGestesDeck, type GestesDeck } from './useGestesDeck';
-import { lireTravail, saveLocal, usePersistence } from './usePersistence';
+import { lireTravail, saveLocalDiffere, usePersistence } from './usePersistence';
+import { useApiStable } from './useStable';
 
 // Un deck VIDE : celui que `removeDeck` pose quand on retire le dernier — trois
 // slots sans monstre, sans consigne ni défense visée.
@@ -70,9 +71,9 @@ function loadSlot(raw: unknown): RecoSlot {
   // chargement, et lecture de l'ancienne forme `sets: string[]` (une seule
   // possibilité) via le même normaliseur que l'import.
   const brut = s as { setOptions?: unknown; sets?: unknown; artifacts?: unknown };
-  // Les messages ne sont pas lus : le français suffit.
+  // Les messages ne sont pas lus : pas de dictionnaire.
   const rien = { errors: [], warnings: [] };
-  const setOptions = cleanSetOptions(brut.setOptions ?? brut.sets, rien, '', fr);
+  const setOptions = cleanSetOptions(brut.setOptions ?? brut.sets, rien, '');
   return {
     com2usId: typeof s.com2usId === 'number' ? s.com2usId : null,
     name: typeof s.name === 'string' ? s.name : '',
@@ -80,7 +81,7 @@ function loadSlot(raw: unknown): RecoSlot {
     setOptions,
     // Recommandations enregistrées avant les artéfacts : la clé est absente,
     // le normaliseur rend deux listes vides — rien n'est exigé, rien ne casse.
-    artifacts: cleanArtifacts(brut.artifacts, rien, '', fr),
+    artifacts: cleanArtifacts(brut.artifacts, rien, ''),
     ...(tourValide(s.tour) !== undefined ? { tour: s.tour } : {}),
   };
 }
@@ -150,7 +151,7 @@ function load(): RecoState {
       recos: parsed.recos.map((r) => {
         // Le lien à un salon Discord : relu tel quel, ou perdu s'il est
         // illisible (la recommandation reste, locale).
-        const lien = lireLien(r?.lien, (x) => (x && typeof x === 'object' ? loadContenu(x) : null));
+        const lien = lireLien(lienComplet(r), (x) => (x && typeof x === 'object' ? loadContenu(x) : null));
         return {
           id: typeof r?.id === 'string' ? r.id : newId(),
           // Enregistrement d'avant l'origine → considéré comme créé localement.
@@ -205,7 +206,8 @@ export function useSiegeRecos(): UseRecoState {
 
   const persist = usePersistence();
   useEffect(() => {
-    saveLocal(STORAGE_KEY, JSON.stringify(state));
+    // Regroupée : l'état entier s'écrit, et il peut peser plus d'un Mo.
+    saveLocalDiffere(STORAGE_KEY, () => ecrireRecos(state));
   }, [state, persist]);
 
   const update = useCallback((id: string, fn: (r: Reco) => Reco) => {
@@ -342,7 +344,7 @@ export function useSiegeRecos(): UseRecoState {
     [update]
   );
 
-  return {
+  return useApiStable({
     state,
     ...gestesDeck,
     addReco,
@@ -362,5 +364,5 @@ export function useSiegeRecos(): UseRecoState {
     apresPublicationDiscord,
     apresConflitDiscord,
     fusionnerDiscord,
-  };
+  });
 }

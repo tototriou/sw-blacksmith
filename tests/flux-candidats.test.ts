@@ -972,8 +972,10 @@ function refusDuHook(type: 'recevoir' | 'sceller') {
     const classeur = banc.fils.slice().reverse().find((f: any) => f.url.pathname.includes('classement.worker'));
     const suivante = classeur.envoyes.find((m: any) => m.type === 'ouvrir');
     classeur.onmessage({ data: { type: 'ouverte', versionSchema: 1, idRecherche: suivante.idRecherche, idDemande: suivante.idDemande } });
-    banc.rendre().stop();
     const recherche = banc.fils.slice().reverse().find((f: any) => f.url.pathname.includes('runeBuildOptim.worker'));
+    recherche.onmessage({ data: { type: 'progress', phase: 'espace', etape: 'comptage', pct: 0.6 } });
+    identiques(banc.rendre().progress, { phase: 'espace', etape: 'comptage', pct: 0.6 }, 'le hook rend l’avancement entre la construction et l’appariement, sans le prendre pour des combinaisons examinées');
+    banc.rendre().stop();
     identiques(recherche.envoyes[1], { stop: true }, `${type} refusé : Arrêter reste branché après une relance`);
     banc.rendre().cancel();
   } finally { for (const f of banc.fils) f.terminate(); globalThis.Worker = ancienWorker; console.error = ancienError; }
@@ -1028,9 +1030,9 @@ export async function testFluxCandidatsLanceurCommun() {
     // `noteDeLObjectif` : la note est celle de l'objectif lancé, le seuil de la sélection remonte à l'appariement ;
     // `colonne` : elle se lit dans les blocs quand l'objectif y a sa colonne.
     && /result\s*=\s*recipe\.slotFilterPreset === 'exhaustif' \? await rechercheExhaustive\(\) : await runSearchToCompletion\(paramsRecherche, \{ noter, colonne, noteDeLObjectif: true \}\)/.test(cliSource)
-    // Profondeur « Exhaustif » : chaque palier passe par le même lanceur, au-delà du plafond comme le reste.
-    && /async function rechercheExhaustive\(\)[\s\S]*?await runSearchToCompletion\(\{ \.\.\.paramsRecherche,[\s\S]*?\}, \{ noter, colonne, noteDeLObjectif: true \}\)/.test(cliSource),
-  'entrée CLI : recherche attendue par le cœur instrumenté ci-dessous, au-delà du plafond et sous le seuil de la sélection, palier par palier en « Exhaustif »');
+    // Profondeur « Exhaustif » : chaque étape passe par le même lanceur, dans une seule sélection.
+    && /async function rechercheExhaustive\(\)[\s\S]*?await deroulerPaliers\([\s\S]*?await runSearchToCompletion\(\{ \.\.\.paramsRecherche, \.\.\.p \}, \{ noter, colonne, noteDeLObjectif: true, etape: selection,\s*utiles: palier\.utiles \? \(demiBuilds\) => limiteDesUtiles\(palier, demiBuilds, machine\) : null \}\)/.test(cliSource),
+  'entrée CLI : recherche attendue par le cœur instrumenté ci-dessous, au-delà du plafond et sous le seuil de la sélection, étape par étape en « Exhaustif »');
   let appels = 0;
   const paquet = await build({ stdin: { contents: "export { runSearchToCompletion } from './scripts/lib/runSearch'; export { executerHarnais } from './scripts/lib/diagnosticHarness';",
       resolveDir: process.cwd(), loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', write: false, external: ['esbuild'], logLevel: 'error',

@@ -52,8 +52,8 @@ import { PorteurArtefact } from '../../src/lib/artifacts';
 import { LoadedMonster } from './loadMonster';
 import { loadMonsterSkills } from './skillsData';
 
-// « Exhaustif » rend le pré-filtrage de son dernier palier, comme l'estimation de
-// l'écran ; seul optimizer-search.ts déroule les paliers (`suiteExhaustive`).
+// « Exhaustif » rend un pré-filtrage qui garde toutes les runes, comme l'estimation de
+// l'écran ; seul optimizer-search.ts en déroule les étapes (`deroulerPaliers`).
 export function resolveSlotFilterCap(preset: ProfondeurRecherche): number {
   if (!estProfondeur(preset)) throw new Error(`Préréglage de pré-filtrage inconnu : ${String(preset)}`);
   return capDeProfondeur(preset);

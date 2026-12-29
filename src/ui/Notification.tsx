@@ -1,5 +1,5 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Check, X } from 'lucide-react';
+import { AlertTriangle, Check, X } from 'lucide-react';
 import Bouton from './Bouton';
 import BoutonIcone from './BoutonIcone';
 import { useTraduction } from '../hooks/useLangue';
@@ -30,6 +30,8 @@ export interface Annonce {
   libelleAction?: string;
   // Reste jusqu'à l'action ou la croix, au lieu de 6 s.
   persistante?: boolean;
+  // Un problème, pas un geste réussi : le triangle remplace la coche.
+  alerte?: boolean;
 }
 
 type Notifier = (annonce: Annonce) => void;
@@ -138,7 +140,11 @@ export function BandeauNotification({
                  border-border bg-panel2 py-2 pl-3.5 pr-2 text-sm text-ink shadow-glow shadow-black/60
                  bottom-[calc(116px+env(safe-area-inset-bottom))] lg:inset-x-auto lg:right-6 lg:mx-0 lg:bottom-6"
     >
-      <Check size={15} className="flex-none text-good" aria-hidden />
+      {annonce.alerte ? (
+        <AlertTriangle size={15} className="flex-none text-warn" aria-hidden />
+      ) : (
+        <Check size={15} className="flex-none text-good" aria-hidden />
+      )}
       <span className="min-w-0 flex-1">{annonce.message}</span>
       {annonce.action && (
         <Bouton

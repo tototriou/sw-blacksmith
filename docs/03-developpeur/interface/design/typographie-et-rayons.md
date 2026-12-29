@@ -28,6 +28,24 @@ illisibles en 11 px — or c'est la taille à laquelle on lit une efficience dan
 une liste de 60 tuiles. JetBrains Mono est dessinée pour le petit corps :
 hauteur d'x haute, zéro barré, `1` à empattement.
 
+### Des polices servies avec l'app
+
+`src/polices.css` déclare les quatre polices, dont les fichiers viennent des paquets
+`@fontsource` et partent dans le build. ⚠️ **Jamais depuis un tiers** (Google Fonts compris) :
+l'app garderait ses polices de secours sans réseau, sur le bureau et sur Android, et chaque
+visite serait signalée à un service extérieur
+([local-par-defaut.md](../../../04-decisions/adr/local-par-defaut.md)).
+
+- **Un fichier par alphabet** (`unicode-range`) : le navigateur ne télécharge que ceux dont la
+  page affiche des caractères. Celui du texte latin est préchargé (`prechargerPolice`,
+  `vite.config.ts`).
+- ⚠️ **Les graisses déclarées décident de la graisse rendue.** Cinzel n'a ni 400 ni 600 : un
+  titre sans graisse sort en 500. JetBrains Mono n'a pas de 600 : un chiffre en `font-semibold`
+  sort en 700. Les fichiers sont variables et sauraient dessiner ces graisses ; élargir une plage
+  change l'aspect de l'app.
+
+Test : `node tests/run.mjs polices`.
+
 ### Le libellé en capitales : une classe, pas un motif
 
 Le motif `font-mono text-[11px] tracking-[0.1em] uppercase text-ink-dim` est

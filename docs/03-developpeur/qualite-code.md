@@ -66,7 +66,7 @@ Choix assumés :
   manipulent des objets partiels.
 
 **Où il tourne** : en local par `npm run lint` ; en CI, étape « Lint » de
-`.github/workflows/tests.yml`, entre les types et la suite complète, sur
+`.github/workflows/tests.yml`, entre les types et le build, sur
 chaque pull request vers `main` ou `release/**` ; au commit, par le hook
 `pre-commit` (ci-dessous).
 
@@ -198,11 +198,25 @@ Test : `node tests/run.mjs rappeldependances`.
 ## Garde-fous rejoués en CI
 
 À chaque pull request vers `main` ou une branche `release/**`,
-`.github/workflows/tests.yml` tourne **sous Windows** et enchaîne, dans cet
-ordre : les garde-fous de commit sur chaque commit, l'installation des
-dépendances et du Chromium de Playwright (`npx playwright install chromium`,
-pour les tests de rendu qui pilotent l'app), les types (`npx tsc --noEmit`),
-le lint (`npm run lint`), la suite complète (`npm test`) et le build. Ce que couvre la suite, et les vérifications ignorées faute
+`.github/workflows/tests.yml` tourne **sous Windows**, en jobs parallèles :
+
+- **`controles`** : les garde-fous de commit sur chaque commit, l'installation
+  des dépendances, les types (`npx tsc --noEmit`), le lint (`npm run lint`) et
+  le build ;
+- **`suite`** : la suite complète, partagée entre quatre machines. Chacune
+  installe les dépendances et le Chromium de Playwright (pour les tests de
+  rendu qui pilotent l'app), puis passe son lot
+  (`node tests/run.mjs --lot <i>/4`, [tests/README.md](../../tests/README.md),
+  « Lots »). Un lot en échec laisse finir les autres : tous les échecs se
+  lisent en un seul passage ;
+- **`tests`** : le résultat d'ensemble, vert seulement si tous les autres le
+  sont. C'est le seul à lire, et celui à exiger dans une règle de branche.
+
+Ajouter une machine se fait dans la matrice `lot`, qui va de 1 au nombre de
+machines sans trou ; le total s'en déduit. Un compte GitHub gratuit fait
+tourner 20 jobs à la fois, toutes pull requests confondues.
+
+Ce que couvre la suite, et les vérifications ignorées faute
 d'export de compte réel : [tests/README.md](../../tests/README.md).
 
 Une pull request qui touche l'application Android (`mobile/`, sa configuration, son pont, ses

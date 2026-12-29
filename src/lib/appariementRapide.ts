@@ -42,6 +42,7 @@ import { computeStats, StatRow } from './stats';
 import { missingSets } from './recoMatch';
 import { AurasPropres, aurasPropresDesSetsActifs, pointsAuraResPrePropres } from './damage';
 import { BornesDeNote, LimitesEcarts, ValidationTypee } from './validationRapide';
+import { Avancer, PAS_D_AVANCEMENT, partieDe } from './progressionEspace';
 import { SortieCandidats, ColonnesCandidats, LIGNES_PAR_BLOC, ajouterObjetCandidat, extraireBlocs } from './candidatsCompacts';
 import { Compartiment, VueCombo, idCombo, lireCombo, nouvelleVueCombo, objetsDesCompartiments } from './demiBuildsTypes';
 import { SeuilDeNote, seuilDeLigne, seuilDeProduit, seuilDeSomme, seuilEnLog } from './seuilDeNote';
@@ -172,7 +173,7 @@ export interface ReleveLignes {
   drapeaux: Uint8Array;
 }
 
-export function releverLignes(prepared: PreparedSearch, bucketsA: Compartiment[], bucketsB: Compartiment[]): ReleveLignes {
+export function releverLignes(prepared: PreparedSearch, bucketsA: Compartiment[], bucketsB: Compartiment[], avancer?: Avancer): ReleveLignes {
   const ouvertes: number[] = [];
   let lignes = 0;
   for (const [iA, iB] of ordreDesCompartiments(bucketsA, bucketsB)) {
@@ -189,6 +190,7 @@ export function releverLignes(prepared: PreparedSearch, bucketsA: Compartiment[]
     const bB = bucketsB[ouvertes[p + 1]];
     const nB = bB.combos.length;
     for (let a = 0; a < bA.combos.length; a++, pos++) {
+      if (avancer && (pos & (PAS_D_AVANCEMENT - 1)) === 0) avancer(pos / lignes);
       if (!comboAOuvert(prepared, lireCombo(bA, a, vue), bB)) continue;
       drapeaux[pos] = 1;
       total += nB;
@@ -200,6 +202,24 @@ export function releverLignes(prepared: PreparedSearch, bucketsA: Compartiment[]
 /** Le compte exact de production, avec les mêmes prédicats que totalPairCount (le `total` du relevé). */
 export function compterPaires(prepared: PreparedSearch, bucketsA: Compartiment[], bucketsB: Compartiment[]): number {
   return releverLignes(prepared, bucketsA, bucketsB).total;
+}
+
+/** `compterPaires(…) >= seuil`, sans compter au-delà du seuil ni garder de verdict. */
+export function compteAuMoins(prepared: PreparedSearch, bucketsA: Compartiment[], bucketsB: Compartiment[], seuil: number): boolean {
+  let total = 0;
+  if (total >= seuil) return true;
+  const vue = nouvelleVueCombo();
+  for (const [iA, iB] of ordreDesCompartiments(bucketsA, bucketsB)) {
+    const bA = bucketsA[iA];
+    const bB = bucketsB[iB];
+    if (!paireDeCompartimentsOuverte(prepared, bA, bB)) continue;
+    for (let a = 0; a < bA.combos.length; a++) {
+      if (!comboAOuvert(prepared, lireCombo(bA, a, vue), bB)) continue;
+      total += bB.combos.length;
+      if (total >= seuil) return true;
+    }
+  }
+  return false;
 }
 
 /* --------------------------------------------------------------------------
@@ -369,8 +389,8 @@ export type ContratEtEncodage = { motifContrat: null; compartiments: Compartimen
  * en UNE lecture des demi-builds : chaque valeur est écrite dans les Int32Array juste
  * après avoir été vérifiée, dans l'ordre et avec les motifs de `verifierContrat`.
  */
-export function verifierEtEncoder(prepared: PreparedSearch, bucketsA: Compartiment[], bucketsB: Compartiment[]): ContratEtEncodage {
-  return contratEtEncodage(prepared, bucketsA, bucketsB, true) as ContratEtEncodage;
+export function verifierEtEncoder(prepared: PreparedSearch, bucketsA: Compartiment[], bucketsB: Compartiment[], avancer?: Avancer): ContratEtEncodage {
+  return contratEtEncodage(prepared, bucketsA, bucketsB, true, avancer) as ContratEtEncodage;
 }
 
 /**
@@ -384,15 +404,22 @@ export function verifierEtEncoder(prepared: PreparedSearch, bucketsA: Compartime
  */
 export type EspaceAppariement = ContratEtEncodage & { releve: ReleveLignes };
 
-export function analyserEspace(prepared: PreparedSearch, bucketsA: Compartiment[], bucketsB: Compartiment[]): EspaceAppariement {
-  return { releve: releverLignes(prepared, bucketsA, bucketsB), ...verifierEtEncoder(prepared, bucketsA, bucketsB) };
+/** La part du relevé des lignes dans l'analyse, le reste allant à l'encodage : un poids de la barre, rien d'autre. */
+const PART_DU_RELEVE = 0.65;
+
+export function analyserEspace(prepared: PreparedSearch, bucketsA: Compartiment[], bucketsB: Compartiment[], avancer?: Avancer): EspaceAppariement {
+  const releve = releverLignes(prepared, bucketsA, bucketsB, partieDe(avancer, 0, PART_DU_RELEVE));
+  const espace = { releve, ...verifierEtEncoder(prepared, bucketsA, bucketsB, partieDe(avancer, PART_DU_RELEVE, 1)) };
+  avancer?.(1);
+  return espace;
 }
 
 function contratEtEncodage(
   prepared: PreparedSearch,
   bucketsA: Compartiment[],
   bucketsB: Compartiment[],
-  encoder: boolean
+  encoder: boolean,
+  avancer?: Avancer
 ): { motifContrat: string | null; compartiments: CompartimentsTypes | null } {
   const refus = (motifContrat: string) => ({ motifContrat, compartiments: null });
   if (prepared.traceur) return refus('traceur de diagnostic demandé (le noyau ne le remplit pas)');
@@ -416,11 +443,15 @@ function contratEtEncodage(
   const A = encoder ? moitieVide(bucketsA, c.cles) : null;
   const B = encoder ? moitieVide(bucketsB, c.cles) : null;
   const W = B ? new Int32Array(c.m * B.debut[bucketsB.length]) : null;
+  // La lecture des deux moitiés compte pour la première moitié de l'encodage, les tris de B pour la seconde.
+  const aLire = 2 * [...bucketsA, ...bucketsB].reduce((n, b) => n + b.combos.length, 0);
+  let lus = 0;
   for (const [moitie, buckets, cible] of [['A', bucketsA, A], ['B', bucketsB, B]] as const) {
     const vue = nouvelleVueCombo();
     let g = 0;
     for (const bucket of buckets) {
       for (let i = 0; i < bucket.combos.length; i++, g++) {
+        if (avancer && (lus++ & (PAS_D_AVANCEMENT - 1)) === 0) avancer(lus / aLire);
         const combo = lireCombo(bucket, i, vue);
         for (let r = 0; r < 3; r++) {
           const id = idCombo(bucket, i, r);
@@ -446,7 +477,7 @@ function contratEtEncodage(
     }
   }
   if (!A || !B || !W) return { motifContrat: null, compartiments: null };
-  return { motifContrat: null, compartiments: { cles: c.cles, m: c.m, A, B: colonnesDeSaut(c.m, B, W, bucketsB.length) } };
+  return { motifContrat: null, compartiments: { cles: c.cles, m: c.m, A, B: colonnesDeSaut(c.m, B, W, bucketsB.length, partieDe(avancer, 0.5, 1)) } };
 }
 
 /** Les colonnes d'une moitié, allouées à zéro : `contratEtEncodage` les remplit à la lecture. */
@@ -471,7 +502,7 @@ export function encoderCompartiments(prepared: PreparedSearch, bucketsA: Compart
 }
 
 /** Pour B : `W` (écrit à la vérification), puis son tri par compartiment et stat, ses bornes par bloc et celles des blocs de chaque ordre trié. */
-function colonnesDeSaut(m: number, base: MoitieTypee, W: Int32Array, nCompartiments: number): MoitieBTypee {
+function colonnesDeSaut(m: number, base: MoitieTypee, W: Int32Array, nCompartiments: number, avancer?: Avancer): MoitieBTypee {
   const nB = base.debut[nCompartiments];
   const tri = new Int32Array(m * nB);
   const perm = new Int32Array(m * nB);
@@ -491,6 +522,7 @@ function colonnesDeSaut(m: number, base: MoitieTypee, W: Int32Array, nCompartime
     const nbTri = debutBlocsTri[i + 1] - debutBlocsTri[i];
     for (let kk = 0; kk < m; kk++) {
       const seg = m * off + kk * n;
+      if (n > 0) avancer?.(seg / (m * nB));
       const idx = Array.from({ length: n }, (_, j) => j);
       idx.sort((x, y) => W[(off + x) * m + kk] - W[(off + y) * m + kk] || x - y);
       for (let p = 0; p < n; p++) {

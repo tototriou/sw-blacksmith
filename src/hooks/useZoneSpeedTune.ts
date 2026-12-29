@@ -13,7 +13,7 @@ import { contrainteDuMembre, type Bestiaire, type BornesZone, type EntreesLigne,
 import type { DonneesKit } from '../lib/speedTuneAuto';
 import { kitVitesse, sortsVitesse } from '../lib/speedTuneKit';
 import { passifsVitesse } from '../lib/speedTunePassif';
-import { chargerDetail } from '../lib/monsterSkills';
+import { suivreDetails, type DetailMonstre } from '../lib/monsterSkills';
 import { empreinteContexteZone } from '../lib/speedTuneMembre';
 
 export interface DemandeZone {
@@ -31,6 +31,8 @@ export interface ReponseZone {
 }
 
 // Les kits des monstres d'un plan ; `null` tant qu'un seul manque.
+// ⚠️ Une fiche en échec compte comme manquante, jamais comme un kit vide : la
+// zone calculée sans elle serait fausse, et gardée en cache toute la session.
 export function useDonneesKitPlan(plan: PlanSpeedTune | null, monstres: Bestiaire): { donnees: DonneesKit; idKits: string } | null {
   const ids = useMemo(() => {
     if (!plan) return [];
@@ -45,19 +47,18 @@ export function useDonneesKitPlan(plan: PlanSpeedTune | null, monstres: Bestiair
   const [charge, setCharge] = useState<{ cle: string; donnees: DonneesKit } | null>(null);
   useEffect(() => {
     if (!cle) return;
-    let annule = false;
-    Promise.all(cle.split(',').map(Number).map((id) =>
-      chargerDetail(id).then((d) => [id, kitVitesse(d), sortsVitesse(d), passifsVitesse(d)] as const)))
-      .then((paires) => {
-        if (annule) return;
-        setCharge({ cle, donnees: {
-          kits: new Map(paires.map(([id, k]) => [id, k] as const)),
-          sorts: new Map(paires.map(([id, , s]) => [id, s] as const)),
-          passifs: new Map(paires.map(([id, , , p]) => [id, p] as const)),
-        } });
-      })
-      .catch(() => { /* kits introuvables : aucune zone, la recherche ne part pas */ });
-    return () => { annule = true; };
+    const demandes = cle.split(',').map(Number);
+    const fiches = new Map<number, DetailMonstre | null>();
+    return suivreDetails(demandes, (obtenues) => {
+      for (const [id, d] of obtenues) fiches.set(id, d);
+      if (fiches.size < demandes.length) return;
+      const paires = [...fiches];
+      setCharge({ cle, donnees: {
+        kits: new Map(paires.map(([id, d]) => [id, kitVitesse(d)] as const)),
+        sorts: new Map(paires.map(([id, d]) => [id, sortsVitesse(d)] as const)),
+        passifs: new Map(paires.map(([id, d]) => [id, passifsVitesse(d)] as const)),
+      } });
+    });
   }, [cle]);
   return useMemo(() => (charge && charge.cle === cle && cle ? { donnees: charge.donnees, idKits: cle } : null), [charge, cle]);
 }

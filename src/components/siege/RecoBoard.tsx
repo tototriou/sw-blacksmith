@@ -418,6 +418,8 @@ export default function RecoBoard({
     () => (provenance.type === 'masquees' ? recosMasquees(all, masquees) : recosDeProvenance(visibles, provenance, groupes)),
     [all, masquees, visibles, provenance, groupes]
   );
+  // Le salon qu'on regarde porte UNE recommandation : celle de son bandeau.
+  const recoDuSalon = provenance.type === 'salon' ? deLaProvenance[0] ?? null : null;
   const [enCours, setEnCours] = useState(false);
   const [connexionOuverte, setConnexionOuverte] = useState(false);
   const [installationOuverte, setInstallationOuverte] = useState(false);
@@ -1019,6 +1021,20 @@ export default function RecoBoard({
         <ColonneProvenances {...propsProvenances} />
       </div>
       <div className="min-w-0">
+      {/* ⚠️ Au-dessus des DEUX vues, et hors de la recherche et de « Modifiés » : on
+          modifie dans l'une comme dans l'autre, et « Publier » vide « Modifiés »
+          sans que le bandeau disparaisse sous le clic. */}
+      {recoDuSalon && (
+        <div className="mt-4 lg:mb-4 lg:mt-0">
+          <BandeauSalon
+            reco={recoDuSalon}
+            connecte={connecte}
+            enCours={enCours}
+            onPublier={() => void publierLiee(recoDuSalon)}
+            onFusionner={() => setIdAFusionner(recoDuSalon.id)}
+          />
+        </div>
+      )}
       {all.length === 0 ? (
         <div className="mt-4 flex flex-col items-center justify-center text-center rounded-2xl border border-dashed border-border bg-panel/40 py-16 px-6 lg:mt-0">
           <div className="flex items-center justify-center w-14 h-14 rounded-2xl bg-panel2 border border-border mb-4">
@@ -1145,21 +1161,10 @@ export default function RecoBoard({
             <div ref={voletDecks} className={`min-w-0 ${detailDecks ? '' : 'hidden @3xl:block'}`}>
               {recoChoisie && (
                 <>
-                  {/* Le bandeau du salon, au-dessus du volet, quand on regarde un salon. */}
-                  {recoChoisie.lien && provenance.type === 'salon' && (
-                    <BandeauSalon
-                      reco={recoChoisie}
-                      connecte={connecte}
-                      enCours={enCours}
-                      onPublier={() => void publierLiee(recoChoisie)}
-                      onFusionner={() => setIdAFusionner(recoChoisie.id)}
-                    />
-                  )}
                   <RecoCard
                     // Une autre recommandation : son volet repart de zéro
                     // (page, decks ouverts, édition d'un deck).
                     key={recoChoisie.id}
-                    sousBandeau={!!recoChoisie.lien && provenance.type === 'salon'}
                     provenance={provenanceDe(recoChoisie)}
                     onDetacher={recoChoisie.lien ? () => setADetacher(recoChoisie) : undefined}
                     publierDans={publierDansDe(recoChoisie)}

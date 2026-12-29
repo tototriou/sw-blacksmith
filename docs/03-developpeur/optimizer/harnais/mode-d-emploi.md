@@ -36,13 +36,13 @@ moteur utilisait déjà (`PER_STAT_KEEP`, `PER_STAT_KEEP_OBJECTIVE`,
 `bucketCapFor`, `ALL_STAT_KEYS`, `weightedContribution` :
 `src/lib/runeBuildOptim.ts`, l. 1227, 1233, 1385, 1393, 1497), réutilisés
 plutôt que recopiés. Le CLI se lance par `npx tsx scripts/diagnostic-harness.ts …`,
-comme `scripts/perf-battery.ts:495` se relance ; il bundle ses deux workers par
+comme `scripts/perf-battery.ts:498` se relance ; il bundle ses deux workers par
 esbuild dans le dossier temporaire du système, une fois, avant toute mesure
 (`scripts/lib/buildHalvesNode.ts`, `scripts/lib/appariementRapideNode.ts`).
 
 ## Lancer un diagnostic
 
-Usage, d'après l'en-tête du CLI (`scripts/diagnostic-harness.ts:21-88`) :
+Usage, d'après l'en-tête du CLI (`scripts/diagnostic-harness.ts:21-89`) :
 
 ```
 diagnostic-harness.ts --compte=<export.json> --recette=<recipe.json>
@@ -65,7 +65,7 @@ Overrides (chacun MARQUE le run comme divergent de la prod) :
 
 Chaque argument passe par un lecteur typé et borné : une valeur inconnue, un
 entier hors borne ou un identifiant illisible est refusé avec ce qui était
-attendu, jamais remplacé par un repli (`scripts/diagnostic-harness.ts:127-202`).
+attendu, jamais remplacé par un repli (`scripts/diagnostic-harness.ts:129-204`).
 
 ## Deux sources : une recette ou un pool synthétique
 
@@ -73,7 +73,7 @@ Une recette répond à « pourquoi ce cas de mon compte donne-t-il ça ? »
 (fidélité maximale, chemin de prod complet) ; un pool synthétique, à « quel
 comportement produit ce mécanisme, de façon reproductible ? » (pool forcé). La
 provenance figure toujours dans le résultat (`source`, `descriptionSource`,
-`scripts/lib/diagnosticHarness.ts:260-265`). La **recette** est le format
+`scripts/lib/diagnosticHarness.ts:263-268`). La **recette** est le format
 qu'exporte l'écran (`parseOptimizerRecipe`, `src/lib/optimizerRecipe.ts:478`),
 chargé par `chargerRecette` (`scripts/lib/chargerRecette.ts:1-20`, `:65`), la
 séquence de `scripts/optimizer-search.ts` mise en commun : repli d'un objectif
@@ -113,7 +113,7 @@ La séquence est celle de `src/workers/runeBuildOptim.worker.ts`
 `--arret` désigne une phase, ou un étage de la phase A. S'arrêter à un étage
 ne coupe pas `prepareSearch` : la préparation tourne entière, la restitution
 s'arrête à cet étage, et rien de la construction, où est le vrai coût, n'est
-lancé (`scripts/lib/diagnosticTypes.ts:87-95`). Le point d'arrêt naturel pour
+lancé (`scripts/lib/diagnosticTypes.ts:88-96`). Le point d'arrêt naturel pour
 relire avant de payer est entre préparation et construction. Un arrêt avant
 l'appariement ne rend aucun verdict de complétude
 (`tests/diagnostic-harness.test.ts:159-170`). Il n'y a pas de point de
@@ -125,14 +125,14 @@ fonctionnalité distincte d'un point d'arrêt et non son inverse.
 `SearchResult.candidates` sort dans l'ordre de COLLECTE : `candidates[0]`
 n'est pas le meilleur build. Le harnais classe la liste ENTIÈRE par
 `sortCandidates` avec `optionsDeClassement`, le producteur de l'écran et du
-CLI (`scripts/lib/diagnosticHarness.ts:1963-1995`). En « Dégâts réels », il
+CLI (`scripts/lib/diagnosticHarness.ts:1985-2017`). En « Dégâts réels », il
 construit le contexte de dégâts comme le CLI (`buildRealDamageContext`) ; sans
 lui, `sortCandidates` laisse l'ordre de collecte sans lever
 (`tests/diagnostic-harness.test.ts:998-1028`). Le total affiché vient de
 `candidateMetricTotal`, recalculé depuis les vraies runes dans la métrique
 courante, jamais de `effTotal`, figé à la recherche. Le rang d'un build se
 prend sur la liste entière ; la coupe aux 20 premiers (`TAILLE_TOP_RENDU`,
-`scripts/lib/diagnosticHarness.ts:1942-1948`) n'est que celle de l'affichage.
+`scripts/lib/diagnosticHarness.ts:1964-1970`) n'est que celle de l'affichage.
 
 ## L'observateur onStage
 
@@ -156,20 +156,20 @@ sinon rappeler les fonctions une par une — un second pipeline. D'où
 identique avec et sans observateur, les quatre étages signalés dans l'ordre
 (même quand la préparation échoue), et qu'un étage ne fait que retirer, sans
 déplacer de rune. Le harnais y branche `releverPreparation`
-(`scripts/lib/diagnosticHarness.ts:741-758`) : identifiants et tailles par étage.
+(`scripts/lib/diagnosticHarness.ts:749-766`) : identifiants et tailles par étage.
 
 ## Le palier 1 : configuration effective et fidélité
 
 Le palier 1 est instantané : `resoudreConfig`
 (`scripts/lib/diagnosticConfig.ts:85-245`) calcule la configuration sans rien
 exécuter, le CLI l'imprime toujours en premier, et `--apercu` s'arrête là
-(`scripts/diagnostic-harness.ts:1032-1049`). Elle est résolue UNE fois : le run
+(`scripts/diagnostic-harness.ts:1041-1058`). Elle est résolue UNE fois : le run
 exécute celle que le palier 1 a décrite, sans relire recette ni export
-(`scripts/lib/diagnosticHarness.ts:191-221`).
+(`scripts/lib/diagnosticHarness.ts:193-224`).
 
 **Chaque paramètre effectif affiche son origine** : `recette`,
 `config synthétique`, `défaut moteur`, `DÉRIVÉ de <param>`, `OVERRIDE`,
-`recette (non surchargeable)` (`scripts/lib/diagnosticTypes.ts:149-169`). La
+`recette (non surchargeable)` (`scripts/lib/diagnosticTypes.ts:154-174`). La
 table couvre la surface d'override et les paramètres effectifs non
 surchargeables : objectif et stats d'objectif, métrique, recherche
 exhaustive, composition du pool, verrous, artéfacts, bornes d'artéfact, relique, contexte relique, exclusions
@@ -192,7 +192,7 @@ fait la prod » (`tests/diagnostic-harness.test.ts:102-157`).
 
 La surface d'override est ce que la recette ne porte pas — `bucketCap`,
 `maxCollected`, `maxMs`, `combosOrderMode`, le régime — plus `slotFilterCap`,
-que la recette porte en préréglage (`scripts/lib/diagnosticTypes.ts:54-83`).
+que la recette porte en préréglage (`scripts/lib/diagnosticTypes.ts:55-84`).
 
 **Aucun plafond de paires.** Le moteur n'en a plus ; un harnais qui en
 rétablirait un mesurerait une recherche tronquée que la production ne fait
@@ -219,7 +219,7 @@ la production, au préréglage « Moyen » de l'écran, 80 et 6000
 (`src/lib/runeBuildOptim.ts:625-646`), plus la rétention de Bas emboîtée : la
 moitié de la rétention sur les deux axes, en silence. En mode recette, le préréglage de la recette fait foi ; en
 synthétique, le harnais EXIGE `--cap` (sans défaut) et refuse le run sans lui
-(`scripts/lib/diagnosticConfig.ts:115-123`, `scripts/diagnostic-harness.ts:389-402`,
+(`scripts/lib/diagnosticConfig.ts:115-123`, `scripts/diagnostic-harness.ts:397-410`,
 `tests/diagnostic-harness.test.ts:54-70`). Ce piège est un défaut du MOTEUR, et
 sa correction naïve (`MAX_PER_SLOT_MATCH = 80`) casserait la production : la
 même constante est l'ancre de `bucketCapFor`
@@ -231,7 +231,7 @@ changements séparables.
 
 `--suivre=<id,…>` rend la présence de chaque rune à chaque étage et sa
 PREMIÈRE disparition, avec la nature de l'étage et ce qu'elle signifie
-(`suivrePiece`, `scripts/lib/diagnosticHarness.ts:1827-1841` ; natures,
+(`suivrePiece`, `scripts/lib/diagnosticHarness.ts:1849-1863` ; natures,
 `:115-137`) :
 
 | Étage | Nature | Ce qu'une disparition signifie |
@@ -248,7 +248,7 @@ absent au départ, jamais « éliminé au premier étage »
 - une rune qui atteint l'entrée réelle de `filterSlot` (sortie de
   `feasibility`, lue par `onStage`) reçoit son rang exact sur `relevance()` et
   par stat, avec les budgets `PER_STAT_KEEP`/`PER_STAT_KEEP_OBJECTIVE`
-  (`detailFiltrage`, `scripts/lib/diagnosticHarness.ts:1223-1270`) ;
+  (`detailFiltrage`, `scripts/lib/diagnosticHarness.ts:1232-1279`) ;
 - les 3 identifiants d'une même moitié (emplacements 1-3 ou 4-6) donnent le
   rang du demi-build dans son compartiment et ses voisins (`:353-366`,
   `:1344-1374`) ;
@@ -281,7 +281,7 @@ identifiant ; seules les runes y sont branchées. Qui l'étend :
 ## Complétude : jamais un « 0 candidat » nu
 
 Après l'appariement, `evaluerCompletude`
-(`scripts/lib/diagnosticHarness.ts:1781-1815`) rend `complet`,
+(`scripts/lib/diagnosticHarness.ts:1803-1837`) rend `complet`,
 `incomplet — raison : maxMs | maxCollected`, ou
 `INCOHÉRENT — incomplet, motif NON déductible`.
 
@@ -305,7 +305,7 @@ Après l'appariement, `evaluerCompletude`
 - **Une configuration invalide n'est pas un verdict.** Un emplacement vide
   fait rendre `null` à `prepareSearch` : le harnais dit « préparation
   impossible » et nomme la cause lue dans le verrou et le pool
-  (`scripts/lib/diagnosticHarness.ts:1162-1202`) — rune imposée absente du pool,
+  (`scripts/lib/diagnosticHarness.ts:1171-1211`) — rune imposée absente du pool,
   rune imposée à un autre emplacement (un verrou ne déplace pas une rune, il
   vide l'emplacement), sinon l'étage qui a vidé l'emplacement. Tests :
   `tests/diagnostic-harness.test.ts:385-416` et `:516-550`.
@@ -313,7 +313,7 @@ Après l'appariement, `evaluerCompletude`
 ## Faisabilité et blocages
 
 Le harnais appelle `diagnoseFeasibility` et `rankBlockingConditions` en
-gardant leur sémantique (`scripts/lib/diagnosticHarness.ts:1098-1150`) :
+gardant leur sémantique (`scripts/lib/diagnosticHarness.ts:1107-1159`) :
 
 - les **preuves** (`diagnoseFeasibility`, une passe) sont toujours calculées
   et rendues : `satisfiable: false` PROUVE l'impossibilité sur une stat isolée ;
@@ -334,7 +334,7 @@ chronomètres de phase (`tests/diagnostic-harness.test.ts:496-528`).
 Le budget `maxMs` court depuis `startedAt`, construction des demi-builds
 comprise : le harnais mesure donc `preparation`, `demiBuilds`, `appariement`
 et `total`, jamais le seul appariement présenté comme durée du run
-(`agregerTemps`, `scripts/lib/diagnosticHarness.ts:1905-1936`). `demiBuilds`
+(`agregerTemps`, `scripts/lib/diagnosticHarness.ts:1927-1958`). `demiBuilds`
 est le temps réel de la phase ; `demiBuildA` et `demiBuildB`, à côté, le coût
 de chaque fil — paralléliser ne fait jamais mieux que la moitié la plus lourde.
 Seules les phases qui ont tourné sont rendues, jamais à 0 ms. La fenêtre
@@ -345,7 +345,7 @@ blocages restent hors des chronomètres (`tests/diagnostic-harness.test.ts:172-2
 ## Séries de temps et comparaison
 
 Aucun temps n'est livré nu : chaque phase est une série de N répétitions
-(`serie`, `scripts/lib/diagnosticHarness.ts:1847-1863`) — le MINIMUM (une
+(`serie`, `scripts/lib/diagnosticHarness.ts:1869-1885`) — le MINIMUM (une
 interférence ne peut qu'ajouter du temps), la médiane, la dispersion
 `(max − min) / min`. Une mesure à une seule répétition porte « aucune
 conclusion comparative permise » ; `--repetitions` règle N.
@@ -380,9 +380,15 @@ nombre de Workers, « comme la production pour ce cas »
 séquentiel passe par `pairBuckets`, qui remplit la trace : mêmes résultats,
 plus lent ; en parallèle, le harnais apparie sans traceur.
 
-**La construction est toujours parallèle.** La production lance ses Web
-Workers de construction dans tous les cas, un par moitié et par préréglage
-construit ; le harnais aussi, sur autant de `worker_threads` qui appellent
+**Le tri passe d'abord, comme à l'écran** (`trierLesPrereglages`) : la sortie
+dit ce qu'il a fait du préréglage de la recherche (« tri avant la rétention »,
+`demiBuilds.tri` : `tous`, `meilleurs` ou `aucun`). Quand il a répondu, les
+moitiés ont été triées ensemble, sur le fil du harnais : `msA` et `msB` portent
+ce même temps, et le relevé de mémoire est celui de ce fil.
+
+**La construction, elle, est toujours parallèle.** La production lance ses Web
+Workers dans tous les cas, un par moitié et par préréglage que le tri n'a pas
+rendu ; le harnais aussi, sur autant de `worker_threads` qui appellent
 la vraie construction (`construireMoitieTypee`, `scripts/lib/build-half-worker.ts`),
 orchestrés par la même `construireMoitiesEmboiteesTypees`, jamais selon la taille
 du cas. Ce
@@ -415,7 +421,7 @@ Forcer un régime (`--regime=sequentiel|parallele`) est un override comme les
 autres : la table l'annonce `OVERRIDE`, le drapeau de fidélité bascule
 (`scripts/lib/diagnosticConfig.ts:224-229`), et l'explication dit « régime
 FORCÉ — ne décrit la production que par coïncidence »
-(`scripts/lib/diagnosticHarness.ts:371-374`). Deux usages légitimes : la
+(`scripts/lib/diagnosticHarness.ts:375-378`). Deux usages légitimes : la
 **reproductibilité** — les deux régimes collectent dans l'ordre séquentiel et
 rendent le même résultat, non tronqué ou coupé par le plafond, mais sous une
 troncature par le temps le parallèle garde ce que chaque morceau a trouvé
@@ -479,7 +485,7 @@ affirme une direction (`tests/diagnostic-harness.test.ts:136-149`).
    d'inventaire) ; `filterslot` sans attente stricte. Une divergence inattendue
    fait sortir en erreur.
 2. **Fidélité aux primitives** — par construction.
-3. **Invariants**, dans `node tests/run.mjs` (registre `tests/index.ts:635-638`) :
+3. **Invariants**, dans `node tests/run.mjs` (registre `tests/index.ts:636-639`) :
    un étage ne crée jamais de rune, sa sortie est incluse dans son entrée,
    aucune rune ne change d'emplacement (`testRuneOptimOnStage`) ; même graine,
    même pool (`testRandomPool`) ; complétude toujours explicite, configuration,

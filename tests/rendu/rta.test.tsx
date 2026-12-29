@@ -9,7 +9,7 @@
 import RtaPage from '../../src/pages/RtaPage';
 import { useRtaState } from '../../src/hooks/useRtaState';
 import type { Monster, RtaState } from '../../src/types';
-import type { RtaSub } from '../../src/App';
+import type { RtaSub } from '../../src/pages/routes';
 import { egal, faussLocalStorage, monstersJson, ok, titre } from '../outils';
 import { bouton, boutons, rendre, texteVisible, valeurs } from './outils-rendu';
 

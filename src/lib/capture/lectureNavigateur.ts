@@ -45,36 +45,56 @@ async function decoder(fichier: Blob): Promise<Image | 'pas-une-image' | 'trop-g
   }
 }
 
-// Un seul Worker, gardé : la banque de portraits n'est chargée qu'une fois.
-let worker: Worker | null = null;
-let prochainId = 1;
-const enAttente = new Map<number, (r: ReponseLecture) => void>();
-function leWorker(): Worker {
-  if (!worker) {
-    worker = new Worker(new URL('../../workers/lectureCapture.worker.ts', import.meta.url), { type: 'module' });
-    worker.onmessage = (e: MessageEvent<ReponseLecture>) => {
-      enAttente.get(e.data.id)?.(e.data);
-      enAttente.delete(e.data.id);
-    };
-    worker.onerror = () => {
-      for (const repondre of enAttente.values()) repondre({ id: 0, lecture: null, panne: true });
-      enAttente.clear();
-      worker?.terminate();
-      worker = null;
-    };
-  }
-  return worker;
-}
+// Sans lecture pendant ce temps, le Worker s'arrête.
+export const REPOS_WORKER_MS = 60_000;
 
-export async function lireCapture(fichier: Blob): Promise<IssueLecture> {
-  const image = await decoder(fichier);
-  if (image === 'pas-une-image' || image === 'trop-grande') return { type: image };
-  const id = prochainId++;
-  const reponse = await new Promise<ReponseLecture>((resoudre) => {
+/**
+ * Le Worker de lecture : créé à la première capture, gardé pour les suivantes,
+ * arrêté après `repos` sans lecture. La banque de portraits décodée ne se libère
+ * qu'avec lui ; la capture suivante en recrée un.
+ */
+export function creerLecteur(creerWorker: () => Worker, repos = REPOS_WORKER_MS): (image: Image) => Promise<ReponseLecture> {
+  let worker: Worker | null = null;
+  let prochainId = 1;
+  let minuteur: ReturnType<typeof setTimeout> | undefined;
+  const enAttente = new Map<number, (r: ReponseLecture) => void>();
+  const arreter = () => {
+    clearTimeout(minuteur);
+    worker?.terminate();
+    worker = null;
+  };
+  const leWorker = (): Worker => {
+    if (!worker) {
+      worker = creerWorker();
+      worker.onmessage = (e: MessageEvent<ReponseLecture>) => {
+        enAttente.get(e.data.id)?.(e.data);
+        enAttente.delete(e.data.id);
+        // ⚠️ Jamais pendant une lecture : le repos commence à la dernière réponse.
+        if (enAttente.size === 0) minuteur = setTimeout(arreter, repos);
+      };
+      worker.onerror = () => {
+        for (const repondre of enAttente.values()) repondre({ id: 0, lecture: null, panne: true });
+        enAttente.clear();
+        arreter();
+      };
+    }
+    return worker;
+  };
+  return (image) => new Promise((resoudre) => {
+    clearTimeout(minuteur);
+    const id = prochainId++;
     enAttente.set(id, resoudre);
     // Les pixels sont TRANSFÉRÉS, pas copiés : une capture 4K pèse 33 Mo.
     leWorker().postMessage({ id, image } satisfies DemandeLecture, [image.rgba.buffer]);
   });
+}
+
+const lire = creerLecteur(() => new Worker(new URL('../../workers/lectureCapture.worker.ts', import.meta.url), { type: 'module' }));
+
+export async function lireCapture(fichier: Blob): Promise<IssueLecture> {
+  const image = await decoder(fichier);
+  if (image === 'pas-une-image' || image === 'trop-grande') return { type: image };
+  const reponse = await lire(image);
   if (reponse.panne) return { type: 'panne' };
   return reponse.lecture ? { type: 'lue', lecture: reponse.lecture } : { type: 'non-reconnue' };
 }

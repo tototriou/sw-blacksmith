@@ -40,26 +40,26 @@ commit** que le code.
 | Couche | Techno |
 | --- | --- |
 | Runtime | **Node 24** (`.nvmrc`, `engines` à `24.x`), npm, ESM (`"type": "module"`) |
-| App | **React 18** + **TypeScript 5**, **sans router** : routage par `window.location.hash` (`src/App.tsx`) |
-| Build & style | **Vite 6**, **Tailwind 3** (PostCSS + autoprefixer, déclarés dans `vite.config.ts` avec le plugin de l'écran partagé `scripts/lib/postcssVolets.ts` ; requêtes de conteneur `@container` par `@tailwindcss/container-queries`), tokens CSS dans `src/index.css` |
-| Dépendances runtime | `lucide-react` (icônes), `framer-motion` (animation), `react-resizable-panels` (séparateur de l'écran partagé, derrière `src/ui/DeuxVolets.tsx`) — aucune mesure d'audience |
+| App | **React 18** + **TypeScript 5**, **sans router** : routage par `window.location.hash` (`src/pages/routes.ts`) |
+| Build & style | **Vite 6**, **Tailwind 3** (PostCSS + autoprefixer, déclarés dans `vite.config.ts` avec le plugin de l'écran partagé `scripts/lib/postcssVolets.ts` ; requêtes de conteneur `@container` par `@tailwindcss/container-queries`), tokens CSS dans `src/index.css`, polices servies avec l'app (`src/polices.css`, fichiers de `@fontsource`) ; animations en CSS seul, sans bibliothèque |
+| Dépendances runtime | `lucide-react` (icônes), `react-resizable-panels` (séparateur de l'écran partagé, derrière `src/ui/DeuxVolets.tsx`) — aucune mesure d'audience |
 | Calcul lourd | **Web Workers** (`src/workers/`) : recherche de l'Optimizer, classement, résolution de l'équipement |
 | Langues | **français et anglais**, par dictionnaires TypeScript typés (`src/i18n/`), sans bibliothèque de traduction |
 | Stockage | `localStorage` (prépa, équipes, réglages) + **IndexedDB** (compte importé), tous deux opt-in |
 | Bureau | **Electron** + `electron-builder` + `electron-updater` (`bureau/`, hors de `src/`) |
 | Android | **Capacitor 9** (`capacitor.config.ts`, projet Android dans `mobile/android`, hors de `src/`) ; `@capacitor/core` n'est importé que par `src/lib/pontMobile.ts`, chargé dans l'application seulement |
 | Service | **Fonction Vercel** sans état (`api/`, hors de `src/`) : la synchronisation Discord des recommandations, empaquetée au build par esbuild ; en prototype, la commande Discord `/speedtune` (lecture d'une capture, `pngjs`, `jpeg-js`, `@vercel/functions`) |
-| Tests | lanceur maison `tests/run.mjs` (registre `tests/index.ts`), `fake-indexeddb`, rendu par `react-dom/server`, polices de l'app pour le Chromium des tests (`@fontsource`) |
+| Tests | lanceur maison `tests/run.mjs` (registre `tests/index.ts`), `fake-indexeddb`, rendu par `react-dom/server`, polices de l'app pour le Chromium des tests |
 | Qualité | `tsc` strict (couvre `src/`, `scripts/`, `tests/`, `bureau/`, `api/`, `plugin-swex/`, `capacitor.config.ts`), ESLint (flat config) |
 
 ## Structure
 
 ```
 src/
-  App.tsx        # le shell : routage par hash, nav, état remonté, import de compte
-  pages/         # une page par route (HomePage, RtaPage, SiegePage, AccountPage, OutilsPage…)
+  App.tsx        # le shell : état remonté, import de compte, écran partagé, pages affichées
+  pages/         # une page par route (HomePage, RtaPage, SiegePage, AccountPage, OutilsPage…) ; routes.ts, les adresses
   components/    # composants par page : rta/, siege/, account/, outils/, palette/ ; à la racine,
-                 # ce qui sert plusieurs pages (Sidebar, TopBar, MobileTabs, RuneWheel, MonsterAvatar…)
+                 # ce qui sert plusieurs pages (Sidebar, TopBar, MobileTabs, RuneWheel, MonsterAvatar…) ; menus.tsx, la navigation en données
   ui/            # la librairie d'interface : TOUT contrôle vient d'ici (Bouton, Champ, Selecteur,
                  # Modale, Flottant, Pastille…) — point d'entrée src/ui/index.ts
   hooks/         # état et persistance (usePersistence, useOptimizerState, useSpeedTune, useLangue…)
@@ -70,7 +70,7 @@ src/
   lib/           # calcul pur, testé : vitesse (speed.ts), runes, artéfacts, reliques, dégâts réels
                  # (damage.ts), moteur de l'Optimizer (runeBuildOptim.ts), import de compte, session
   workers/       # Web Workers de l'Optimizer (recherche, appariement parallèle, classement, résolution)
-  data/          # contenu statique (journal des versions : releases.ts, releases.en.ts)
+  data/          # contenu statique (journal des versions : releases.ts, releases.en.ts, chargés par journal.ts)
 bureau/          # application de bureau Electron (main, protocole, session, SW Exporter, mise à jour)
 mobile/          # application Android : android/, le projet que Capacitor remplit du build (activité,
                  # plugin d'enregistrement des fichiers, manifeste, icône) ; configuré par capacitor.config.ts
@@ -99,6 +99,7 @@ node tests/run.mjs <filtre>    # les vérifications d'une zone (ex. speed-tune) 
 node tests/run.mjs --depuis origin/<base>   # celles que touchent les fichiers modifiés depuis la base
 node tests/run.mjs --lister <filtre>        # prévisualise la sélection finale sans lancer de vérification
 node tests/run.mjs --max-entrees 30 <filtre> # refuse avant lancement si la sélection dépasse 30 entrées
+node tests/run.mjs --lot <i>/<n>            # une part de la suite (celle d'une machine de la CI)
 node tests/run.mjs --silencieux …           # sortie réduite aux échecs et au bilan (ajoutable aux lignes ci-dessus)
 node tests/banc/run.mjs --ecrans <id>       # le banc d'affichage, aux deux formats et sur deux iPad (il construit l'app)
 node tests/banc/run.mjs --ecrans <id> --etats <id> --tailles <id>   # un état, une taille : environ 30 s
@@ -137,7 +138,7 @@ npm run mobile:publication     # l'APK signé à publier (clé : ANDROID_CLE_FIC
 
 | Le changement touche… | Lire |
 | --- | --- |
-| `src/App.tsx`, `src/components/Sidebar.tsx`, `src/components/TopBar.tsx`, `src/components/MobileTabs.tsx`, `src/components/Palette.tsx`, `src/pages/SettingsPage.tsx`, l'écran partagé (`src/lib/volets.ts`, `src/components/VoletEcran.tsx`) | [transverse/feat-navigation/](docs/02-app/transverse/feat-navigation/README.md) |
+| `src/App.tsx`, `src/pages/routes.ts`, `src/components/menus.tsx`, `src/components/PiedDePage.tsx`, `src/pages/chargeurs.ts`, `src/pages/adresses.ts`, `scripts/lib/prechargerApp.ts`, `src/components/Sidebar.tsx`, `src/components/TopBar.tsx`, `src/components/MobileTabs.tsx`, `src/components/Palette.tsx`, `src/pages/SettingsPage.tsx`, l'écran partagé (`src/lib/volets.ts`, `src/components/VoletEcran.tsx`) | [transverse/feat-navigation/](docs/02-app/transverse/feat-navigation/README.md) |
 | `src/pages/HomePage.tsx`, `src/data/releases.ts` | [accueil/](docs/02-app/accueil/README.md), [nouveautes/](docs/02-app/nouveautes/README.md) |
 | `src/pages/RtaPage.tsx`, `src/components/rta/`, `src/lib/rtaShare.ts` | [rta/](docs/02-app/rta/README.md) |
 | `src/pages/SiegePage.tsx`, `src/components/siege/`, les `reco…` et `siege…` de `src/lib/` | [siege/](docs/02-app/siege/README.md) |
@@ -145,7 +146,7 @@ npm run mobile:publication     # l'APK signé à publier (clé : ANDROID_CLE_FIC
 | `src/pages/AccountPage.tsx`, `src/components/account/`, `src/lib/runeOptim.ts`, `src/lib/artifacts.ts`, les `equipes…` de `src/lib/` et `src/hooks/useEquipesEnregistrees.ts` | [compte/](docs/02-app/compte/README.md) |
 | `src/pages/OutilsPage.tsx`, la garde d'accès aux outils | [outils/](docs/02-app/outils/README.md) |
 | les `Optimizer…` de `src/components/outils/`, `src/components/outils/optimizer/`, `src/hooks/useOptimizerState.ts`, `src/hooks/useOptimizerLists.ts`, les `optimizer…` de `src/lib/`, `src/lib/equipesOptimizer.ts`, `src/lib/importEquipes.ts` | [optimizer/](docs/02-app/optimizer/README.md) |
-| `src/lib/runeBuildOptim.ts`, `src/lib/rechercheRunes.ts`, `src/lib/constructionRapide.ts`, `src/lib/appariementRapide.ts`, `src/lib/validationRapide.ts`, `src/lib/appariementRapideParallele.ts`, `src/lib/travailleurAppariement.ts`, `src/lib/demiBuildsTypes.ts`, `src/lib/candidatsCompacts.ts`, `src/lib/selectionMeilleurs.ts`, `src/lib/seuilDeNote.ts`, `src/lib/tableDeMajorants.ts`, `src/lib/tranchesDeNote.ts`, `src/lib/classementCompact.ts`, `src/lib/artifactOptim.ts`, `src/lib/relicOptim.ts`, `src/lib/relicQueue.ts`, `src/workers/` | [03-developpeur/optimizer/](docs/03-developpeur/optimizer/README.md) |
+| `src/lib/runeBuildOptim.ts`, `src/lib/rechercheRunes.ts`, `src/lib/constructionTriee.ts`, `src/lib/demiBuildsUtiles.ts`, `src/lib/constructionRapide.ts`, `src/lib/appariementRapide.ts`, `src/lib/validationRapide.ts`, `src/lib/appariementRapideParallele.ts`, `src/lib/travailleurAppariement.ts`, `src/lib/demiBuildsTypes.ts`, `src/lib/candidatsCompacts.ts`, `src/lib/selectionMeilleurs.ts`, `src/lib/seuilDeNote.ts`, `src/lib/tableDeMajorants.ts`, `src/lib/tranchesDeNote.ts`, `src/lib/classementCompact.ts`, `src/lib/artifactOptim.ts`, `src/lib/relicOptim.ts`, `src/lib/relicQueue.ts`, `src/workers/` | [03-developpeur/optimizer/](docs/03-developpeur/optimizer/README.md) |
 | `src/lib/damage.ts`, `src/components/outils/DamageSetupCard.tsx` | [degats-reels/](docs/02-app/degats-reels/README.md) |
 | `src/components/outils/SpeedTuningSection.tsx`, `src/hooks/useSpeedTune.ts`, les `speedTune…` de `src/lib/` | [speed-tuning/](docs/02-app/speed-tuning/README.md) |
 | `src/lib/speed.ts`, `src/lib/stats.ts` | [transverse/feat-calcul-vitesse.md](docs/02-app/transverse/feat-calcul-vitesse.md) |
@@ -183,8 +184,8 @@ npm run mobile:publication     # l'APK signé à publier (clé : ANDROID_CLE_FIC
   **obligatoire**, jamais un champ **optionnel** oublié dans l'un d'eux ; ces constructeurs se
   trouvent dans `src/`, `scripts/` et `tests/`. Les constructeurs connus : skill
   `optimizer-field-propagation`.
-- **Toute page ou section ajoutée, renommée ou supprimée** se répercute sur l'accueil, sur la nav de
-  `App.tsx` et sur [docs/02-app/README.md](docs/02-app/README.md), dans le même commit.
+- **Toute page ou section ajoutée, renommée ou supprimée** se répercute sur l'accueil, sur la nav
+  (`src/components/menus.tsx`), sur `src/pages/routes.ts`, sur `src/pages/chargeurs.ts` et sur [docs/02-app/README.md](docs/02-app/README.md), dans le même commit.
 
 ### Interface
 

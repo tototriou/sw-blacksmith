@@ -419,7 +419,9 @@ Dans l'app, la même lecture donne un counter de recommandation :
   conversion de couleur ni alpha prémultiplié ; un **Web Worker**
   ([lectureCapture.worker.ts](../../../src/workers/lectureCapture.worker.ts))
   la lit, VIT facultative : 1 à 3 s, l'écran ne fige pas. Le Worker est créé
-  à la première lecture et gardé ; la banque de portraits n'est chargée
+  à la première lecture, gardé pour les suivantes, et **arrêté après 60 s sans
+  lecture** (`REPOS_WORKER_MS`) : la banque décodée ne se libère qu'avec lui,
+  et la capture suivante en recrée un. La banque de portraits n'est chargée
   qu'avec lui, ni la page ni le paquet principal ne la portent. ⚠️ La capture
   ne quitte jamais l'appareil.
 - [counterDepuisCapture.ts](../../../src/lib/capture/counterDepuisCapture.ts) —
@@ -429,12 +431,16 @@ Dans l'app, la même lecture donne un counter de recommandation :
   lue en défense visée (une place non reconnue reste vide), la VIT ignorée.
   Les corrections faites dans l'aperçu (remplacer, vider) y passent.
 
-Les données voyagent dans le paquet de la fonction (et, dans l'app, dans
-celui du Worker) :
+Les données voyagent dans le paquet de la fonction. Dans l'app, les gabarits
+sont dans celui du Worker ; la banque est un **fichier à part**
+(`assets/banque-portraits-<empreinte>.bin`), que le Worker demande à sa
+première lecture. Son adresse ne change qu'avec son contenu : une version de
+l'app qui change la lecture ne la retélécharge pas. Un échec de chargement rend une panne
+et n'est pas retenu : la capture suivante la redemande.
 
 | Fichier | Contenu | Reconstruit par |
 | --- | --- | --- |
-| `banque-portraits.json` (2,7 Mo) | une signature par icône SWARFARM de monstre obtenable et éveillé (1 171) | `node scripts/construire-banque-portraits.mjs`, après une mise à jour de `public/data/monsters.json` |
+| `banque-portraits.bin` (2 Mo, format en tête d'`ecrireBanque`, [portraits.ts](../../../src/lib/capture/portraits.ts)) | une signature par icône SWARFARM de monstre obtenable et éveillé (1 171) | `node scripts/construire-banque-portraits.mjs`, après une mise à jour de `public/data/monsters.json` |
 | `chiffres-gabarits.json` | les dix chiffres d'Inter 500/600/700, plus ceux relevés sur de vraies captures | `node scripts/construire-gabarits-chiffres.mjs [capture.png 357,367,385]…` (Chromium de Playwright, police Inter installée) ; `--ajouter capture.png 364,396,361` complète le fichier sans le refaire — les captures déjà relevées ne sont pas versionnées, une reconstruction perdrait leurs glyphes |
 
 ⚠️ **Inter** est la police installée la plus proche de celle du jeu : seule,

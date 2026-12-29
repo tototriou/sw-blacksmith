@@ -219,6 +219,10 @@ Rien n'est envoyé à un serveur. Aucune authentification.
 - ⚠️ **Aucun hook de données n'appelle `localStorage.setItem` directement** :
   tout passe par `saveLocal`. C'est ce qui garantit qu'un refus vaut pour l'app
   entière, et qu'un futur état persistant n'ouvrira pas une fuite.
+- **`saveLocalDiffere` regroupe les écritures** d'une valeur lourde (les recommandations) : 300 ms
+  après le dernier changement, 2 s au plus après le premier. ⚠️ Ce qui attend s'écrit avant toute
+  lecture (`lireTravail`) et quand la page se ferme ou se masque ; « Tout supprimer » l'annule,
+  sinon le rechargement le ressusciterait.
 - **Exception** : les **réglages** restent écrits, par leur propre hook — choix
   de conservation, mesure de score, langue, thème, thème clair, overcap, adversaire de référence,
   builds les plus rapides, forme des résultats de l'Optimizer (cartes ou
@@ -241,6 +245,20 @@ Rien n'est envoyé à un serveur. Aucune authentification.
   valent **consentement** (`etatDepuisStockage`). Sans cette reprise, la mise à
   jour retirerait en silence une conservation dont il dispose depuis toujours.
   Un réglage seul ne vaut pas consentement.
+
+### Stockage plein
+
+`localStorage` tient environ 5 Mo pour toute l'app. Au-delà, le navigateur refuse l'écriture : la
+valeur d'avant reste sur le disque, la nouvelle n'est que dans le miroir et serait perdue à la
+fermeture.
+
+- `saveLocal` reconnaît ce refus (`estErreurDeQuota`) et retient la clé ; `useStockagePlein` est
+  vrai tant qu'une clé attend. Une écriture réussie de la même clé, son oubli ou une purge l'en
+  retire.
+- `App.tsx` affiche alors une notification d'alerte, qui reste jusqu'à la croix. ⚠️ **Une seule fois
+  par lancement** : près du plafond, chaque frappe est un refus.
+- ⚠️ Un stockage **bloqué** (navigation privée) n'est pas un stockage plein : rien ne s'affiche, le
+  réglage est déjà grisé.
 
 ## « Tout supprimer » — `clearAllData` dans [App.tsx](src/App.tsx)
 

@@ -61,7 +61,7 @@ import {
 import { kitVitesse, sortsVitesse, KitVitesse, SortVitesse } from '../lib/speedTuneKit';
 import { passifsVitesse, PassifVitesse } from '../lib/speedTunePassif';
 import { analyseAutomatique, noterChoix, sortRetenu, type CibleDesignee } from '../lib/speedTuneAuto';
-import { chargerDetail } from '../lib/monsterSkills';
+import { suivreDetails } from '../lib/monsterSkills';
 import { teamSummary } from '../lib/recoFromSiege';
 import { formesJouables } from '../lib/monsterForms';
 import { useAdversaireReference } from './useAdversaireReference';
@@ -302,20 +302,11 @@ export function useSpeedTune({
       ),
     ];
     if (ids.length === 0) return;
-    let annule = false;
-    Promise.all(
-      ids.map(
-        (id) => chargerDetail(id).then((d) => [id, kitVitesse(d), sortsVitesse(d), passifsVitesse(d)] as const)
-      )
-    ).then((paires) => {
-      if (annule) return;
-      setKits((prev) => new Map([...prev, ...paires.map(([id, kit]) => [id, kit] as const)]));
-      setSorts((prev) => new Map([...prev, ...paires.map(([id, , liste]) => [id, liste] as const)]));
-      setPassifs((prev) => new Map([...prev, ...paires.map(([id, , , ps]) => [id, ps] as const)]));
+    return suivreDetails(ids, (fiches) => {
+      setKits((prev) => new Map([...prev, ...fiches.map(([id, d]) => [id, kitVitesse(d)] as const)]));
+      setSorts((prev) => new Map([...prev, ...fiches.map(([id, d]) => [id, sortsVitesse(d)] as const)]));
+      setPassifs((prev) => new Map([...prev, ...fiches.map(([id, d]) => [id, passifsVitesse(d)] as const)]));
     });
-    return () => {
-      annule = true;
-    };
   }, [lignes, kits]);
   const monsterById = useMemo(
     () => new Map(allMonsters.map((m) => [String(m.id), m])),

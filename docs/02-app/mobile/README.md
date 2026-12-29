@@ -204,9 +204,8 @@ côté page, `MiseAJourPlugin.java` côté natif.
   `versionCode`, l'entier qu'Android compare, en dérive (« 2.8.1 » donne
   20801).
 - **Deux permissions** (`AndroidManifest.xml`) : le réseau, pour ce que la
-  page charge comme sur le site (les polices et les portraits des monstres ;
-  sans réseau, l'app s'ouvre et calcule, les portraits et les polices
-  manquent), et `REQUEST_INSTALL_PACKAGES`, pour installer sa mise à jour
+  page charge comme sur le site (les portraits des monstres ; sans réseau,
+  l'app s'ouvre et calcule, les portraits manquent), et `REQUEST_INSTALL_PACKAGES`, pour installer sa mise à jour
   (voir « La mise à jour »).
 - ⚠️ **Rien ne part dans une sauvegarde** : `allowBackup="false"` et
   `res/xml/regles_extraction.xml` excluent l'app de la sauvegarde Google et du

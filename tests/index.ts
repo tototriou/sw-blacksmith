@@ -8,13 +8,16 @@ import { testRenduExemplaireBuildOrigineEquipementOptimise, testRenduTelephoneEx
 // global et le laisse en place. On le passe en dernier pour qu'il ne perturbe
 // rien d'autre.
 
+import './prechargement';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { bilan, debutVerification } from './outils';
 import { Execution, RefusManifeste } from './execution';
 import { lireArguments } from './arguments';
-import type { Selection } from './selection';
+import { nomsDuLot } from './lots';
+import { PREREQUIS, type Selection } from './selection';
 import { testRunSelection } from './run-selection.test';
+import { testLots } from './lots.test';
 import { testRenduOptimizerAlerteDefilement, testRenduOptimizerAlerteCycleDeVie,
   testRenduTelephoneOptimizerAlerteCycleDeVie, testRenduTelephoneOptimizerAlerteFermetures } from './rendu/optimizer-alerte.test';
 import { testRenduOptimizerBandesEquipesClair, testRenduOptimizerBandesEquipesSombre,
@@ -49,7 +52,7 @@ import { testRenduOptimizerLeadEquipePersonnel, testRenduTelephoneOptimizerLeadE
   testRenduOptimizerDialogueEquipe, testRenduTelephoneOptimizerDialogueEquipe,
   testRenduOptimizerSpeedTuneOutil, testRenduTelephoneOptimizerSpeedTuneOutil, testRenduOptimizerOrdreEtTick, testRenduTelephoneOptimizerOrdreEtTick, testRenduOptimizerMesEquipesBande, testRenduTelephoneOptimizerMesEquipesBande,
   testRenduOptimizerCreationContenu, testRenduTelephoneOptimizerCreationContenu,
-  testRenduOptimizerRefusIdentitePerime, testRenduTelephoneOptimizerRefusIdentitePerime,
+  testRenduOptimizerCoherenceSansRelance, testRenduOptimizerRefusIdentitePerime, testRenduTelephoneOptimizerRefusIdentitePerime,
   testRenduOptimizerRecetteLeadEquipe, testRenduTelephoneOptimizerRecetteLeadEquipe,
   testRenduOptimizerLeadAncienHorsEquipe, testRenduTelephoneOptimizerLeadAncienHorsEquipe,
   testRenduOptimizerContenuSansDeplacement, testRenduTelephoneOptimizerContenuSansDeplacement,
@@ -123,10 +126,11 @@ import { testCliClassementParMode, testCliClassementDifferentiel } from './cli-c
 import { testClassementCessionOrdre, testClassementCessionSansAffamement, testClassementCessionCanal } from './classement-cession.test';
 import { testPlafondCompactMillion, testRelancesCompactLiberation, testCacheRelanceBorne, testArretMemoireClassement,
   testArretMemoireBranchement, testArretMemoireCredits, testArretMemoireCollecte } from './plafond-million.test';
-import { testSelectionMeilleursDifferentiel, testSelectionMeilleursClasseur, testSelectionMeilleursCli } from './selection-meilleurs.test';
+import { testClassementProlonge, testSelectionMeilleursDifferentiel, testSelectionMeilleursClasseur, testSelectionMeilleursCli, testSelectionMeilleursProlongee } from './selection-meilleurs.test';
 import { testTeteAuScelle, testTeteDeLaSelection } from './tete-au-scelle.test';
 import { testSeuilDeNoteNoyau, testSeuilDeNotePvEffectifs, testSeuilDeNoteRecherche, testSeuilDeNoteFils } from './seuil-de-note.test';
 import { testTableDeMajorants, testSeuilDeNoteDegatsReels, testSeuilDeNoteDegatsReelsRecherche, testSeuilDeNoteDegatsReelsFils } from './seuil-de-note-degats-reels.test';
+import { testProgressionEspace } from './progression-espace.test';
 import { testTranchesDeNoteDecoupe, testTranchesDeNoteRecherche, testTranchesDeNoteFils } from './tranches-de-note.test';
 import { testRetraitAdaptationMigrations } from './retrait-adaptation.test';
 import { testTriSansNouvelleResolution, testToutVerifierPhotographie, testPlacesEnAttenteToujoursTravaillees } from './classement-non-relance.test';
@@ -275,8 +279,10 @@ import { testFluxCandidatsCompactOrdre, testFluxCandidatsCoupe, testFluxCandidat
   testFluxCandidatsRefusRecevoir, testFluxCandidatsRefusSceller, testFluxCandidatsRefusResultat, testFluxCandidatsLanceurCommun } from './flux-candidats.test';
 import { testClassementCreditsRelance, testClassementCadenceDifferee, testClassementVueSansAutreMessage, testClassementSelectionVraiWorker, testClassementInstantaneBorne, testClassementMortInactive } from './classement-publication.test';
 import { testClassementAuFilDifferentiel, testClassementAuFilTravail } from './classement-au-fil.test';
-import { testProfondeurExhaustiveHook, testProfondeurExhaustiveRecette, testProfondeurExhaustiveRegle } from './profondeur-exhaustive.test';
-import { testRechercheSansHeuristiquePreFiltrage, testRechercheSansHeuristiqueRegle, testRechercheSansHeuristiqueRetention } from './recherche-sans-heuristique.test';
+import { testProfondeurExhaustiveDeroulement, testProfondeurExhaustiveHook, testProfondeurExhaustiveRecette, testProfondeurExhaustiveRegle } from './profondeur-exhaustive.test';
+import { testDemiBuildsSurs, testRechercheSansHeuristiquePreFiltrage, testRechercheSansHeuristiqueRegle, testRechercheSansHeuristiqueRetention } from './recherche-sans-heuristique.test';
+import { testConstructionTrieeBranchement, testConstructionTrieeBuilds, testConstructionTrieeRegle, testConstructionTrieeRetention, testConstructionTrieeSansMinimum } from './construction-triee.test';
+import { testDemiBuildsUtilesCompartiments, testDemiBuildsUtilesEchelle, testDemiBuildsUtilesRecherche, testDemiBuildsUtilesReference } from './demi-builds-utiles.test';
 import { testArbreDUnCoup, testDepartageParPlage, testMagasinDepuisBlocs, testMagasinGroupesEtRangs, testScelleLineaire, testTriDesNotesParBase } from './classement-scelle.test';
 import { testClassementNotesDeBaseGardees, testClassementNotesAuRepos } from './classement-notes-de-base.test';
 import { testClassementTempsMortApresLaFile } from './classement-temps-mort.test';
@@ -375,8 +381,11 @@ import testMonstreFormes from './monstre-formes.test';
 import testCurationFormesJouables from './curation-formes-jouables.test';
 import testInventaireCompetences from './inventaire-competences.test';
 import testIndexCompetences from './index-competences.test';
+import { testChargerMonstres } from './charger-monstres.test';
 import testFiltresBestiaire from './filtres-bestiaire.test';
 import testDonneesAuxiliaires, { testDonneesFastPaceGeneration } from './donnees-auxiliaires.test';
+import { testFichesEnEchec } from './fiches-en-echec.test';
+import { testRenduFichesEnEchec } from './rendu/fiches-en-echec.test';
 import testDegatsAutreForme from './degats-autre-forme.test';
 import testDegatsAttaquesAuxiliaires from './degats-attaques-auxiliaires.test';
 import testStockage from './stockage.test';
@@ -400,6 +409,7 @@ import { testDiscordSiegesIndex, testDiscordSiegesRoutes } from './discord-siege
 import { testDiscordDiffusionCle, testDiscordDiffusionFichiers, testDiscordDiffusionPlafond, testDiscordDiffusionRoute } from './discord-diffusion.test';
 import { testDiscordCompteRenduMessages, testDiscordCompteRenduRoutes } from './discord-compte-rendu.test';
 import { testDiscordCategories } from './discord-categories.test';
+import { testDiscordCache } from './discord-cache.test';
 import { testSalonsDiscord } from './salons-discord.test';
 import { testRenduAjoutOffenseReco } from './rendu/ajout-offense-reco.test';
 import { testSiegeStatistiquesCarte, testSiegeStatistiquesCodes, testSiegeStatistiquesDebuts, testSiegeStatistiquesDirect, testSiegeStatistiquesEnDirect, testSiegeStatistiquesReconstitue, testSiegeStatistiquesParticipation, testSiegeStatistiquesFiltres, testSiegeStatistiquesEnsemble, testSiegeStatistiquesCumul, testSiegeStatistiquesDefensesCombats, testSiegeStatistiquesTableaux, testSiegeStatistiquesJournaux, testSiegeStatistiquesPlusieurs, testSiegeStatistiquesTroisGuildes, testSiegeStatistiquesMembre, testSiegeStatistiquesAnciensMembres, testSiegeStatistiquesWrGlissant, testSiegeStatistiquesFaceAFace } from './siege-statistiques.test';
@@ -437,6 +447,7 @@ import testRecoOrdre from './reco-ordre.test';
 import { testRecosMasquees } from './recos-masquees.test';
 import testRecoRunage from './reco-runage.test';
 import { testCaptureCounter } from './capture-counter.test';
+import { testCaptureWorkerRepos } from './capture-worker-repos.test';
 import { testRecoCounterEquipe, testRecoDefensesDesRecos } from './reco-counter.test';
 import { testAjoutOffenseRecoCombat, testAjoutOffenseRecoEquipe } from './ajout-offense-reco.test';
 import { testRecoModifies } from './reco-modifies.test';
@@ -447,16 +458,21 @@ import { testRecoFusionCorrespondance, testRecoFusionDecks, testRecoFusionChef, 
 import { testRenduRecoFusionChoix, testRenduRecoFusionStockage } from './rendu/reco-fusion.test';
 import { testApercuDeuxLignesRecherche, testApercuDeuxLignesBorne, testApercuDeuxLignesNonMonotone, testApercuDeuxLignesFinQuiGrandit, testApercuDeuxLignesRangees } from './apercu-deux-lignes.test';
 import { testRenduRecosConflit } from './rendu/recos-conflit.test';
+import { testRenduDiscordPages } from './rendu/discord-pages.test';
+import { testEtatDiscord } from './etat-discord.test';
+import { testRenduRecosBandeauSalon } from './rendu/recos-bandeau-salon.test';
 import { testRenduExportSuivi } from './rendu/export-suivi.test';
+import { testRenduPagesStables } from './rendu/pages-stables.test';
 import { testSuiviExportEquipes, testSuiviExportRta } from './suivi-export.test';
 import { testRenduRecosApercuCentainesDeDecks } from './rendu/apercu-recos.test';
 import { testPagesRecos, testPagesRecosDeckVise } from './pages-recos.test';
 import { testDiscordDroits, testDiscordSession, testDiscordRecoSalon, testDiscordContributeursFormat, testDiscordRouteurConnexion,
   testDiscordRouteurBureau, testDiscordRouteurSources, testDiscordRouteurSalonEtPublication, testDiscordRouteurToutEtLimites } from './discord-service.test';
-import { testCaptureImage, testCapturePortraits, testCaptureChiffres, testCaptureEcran, testCaptureSansVit, testCapturesReelles, testSpeedtuneAnalyse,
+import { testCaptureImage, testCaptureBanqueFichier, testCapturePortraits, testCaptureChiffres, testCaptureEcran, testCaptureSansVit, testCapturesReelles, testSpeedtuneAnalyse,
   testSpeedtuneChoixSorts, testSpeedtuneEtat, testSpeedtuneEmojis, testSpeedtuneInteractions, testSpeedtuneSansVit } from './speedtune-capture.test';
-import { testRecoDiscordEtat, testRecoDiscordRecevoir, testRecoDiscordSynchro, testRecoDiscordPublication, testRecoDiscordFusion,
+import { testRecoDiscordEtat, testRecoDiscordEtatMemorise, testRecoDiscordRecevoir, testRecoDiscordSynchro, testRecoDiscordPublication, testRecoDiscordFusion,
   testRecoDiscordFavorisEtStockage } from './reco-discord.test';
+import { testEcritureRegroupee, testRecoStockageForme } from './reco-stockage.test';
 import { testRenduRecoDiscordStockage } from './rendu/reco-discord-stockage.test';
 import { testProvenancesRecos, testClientDiscord } from './provenances-recos.test';
 import { testRenduRecosDiscordPage, testRenduRecosDiscordComposants } from './rendu/recos-discord.test';
@@ -471,8 +487,9 @@ import { testPalette } from './palette.test';
 import { testLangueResolution, testLangueDictionnaires, testLangueFormats, testLangueReglage, testLangueTexteEnDur } from './langue.test';
 import { testRenduLangueReglage, testRenduLangueParametres, testRenduLangueApp, testRenduLangueFicheRune, testRenduLanguePagesPubliques, testRenduMecaniquesLangues, testRenduLangueRtaSiege, testRenduLangueCompte, testRenduLangueOptimizer, testRenduLangueOptimizerResultats, testRenduLangueSpeedTuning, testRenduLangueFusionRecos, testRenduLangueDegatsReels, testRenduLanguePhrasesDegats, testRenduLangueBureauControles } from './rendu/langue.test';
 import { testLexiqueJeuCouverture, testLexiqueJeuLibelles } from './lexique-jeu.test';
-import { testRenduAppRoutes, testRenduAppNavigation, testRenduAppMobile, testRenduAppFil, testRenduAppLiensMorts, testRenduAppRunesDimension } from './rendu/app.test';
+import { preparerPages, testRenduAppRoutes, testRenduAppNavigation, testRenduAppMobile, testRenduAppFil, testRenduAppLiensMorts, testRenduAppRunesDimension } from './rendu/app.test';
 import { testRenduTelephoneOnglets } from './rendu/onglets-telephone.test';
+import { testRenduTelephoneMouvement, testRenduTelephoneMouvementReduit } from './rendu/mouvement.test';
 import { testEcranPartageMediaQueryVolet, testEcranPartageMemePage, testRenduEcranPartageApp,
   testRenduEcranPartageBarre, testRenduEcranPartageBouton, testRenduEcranPartageSelecteur,
   testRenduEcranPartageSeparateur, testRenduEcranPartageVolet } from './rendu/ecran-partage.test';
@@ -485,9 +502,13 @@ import {
 } from './rendu/bot-discord.test';
 import { testRenduSwExporter, testRenduSwExporterBureau } from './rendu/sw-exporter.test';
 import { testRenduCompteDirect } from './rendu/compte-direct.test';
+import { testRenduStockagePlein } from './rendu/stockage-plein.test';
 import { testRenduNotifPlugin } from './rendu/notif-plugin.test';
 import { testRenduBureauTextes } from './rendu/bureau-textes.test';
 import { testRenduMobileTextes } from './rendu/mobile-textes.test';
+import { testPolicesHebergees, testPolicesGraisses } from './polices.test';
+import { testModuleALaDemande, testPagesAdresses, testPagesAttente } from './pages-a-la-demande.test';
+import { testPrechargerAppFichiers, testPrechargerAppPages, testPrechargerAppLangue } from './precharger-app.test';
 import { testThemesBlocs, testThemesContrastes, testThemeClairReglage } from './themes.test';
 import { testRenduBureauCoeursRecherche } from './rendu/recherche-coeurs.test';
 import { testRenduBarreSession } from './rendu/barre-session.test';
@@ -535,6 +556,7 @@ import { testRenduMemoireOptimizerSelection, testRenduMemoireOptimizerIdentiteEn
 import { testRenduBestiaire, testRenduFiltresAvances, testRenduFicheFormes, testRenduMecaniques, testRenduNouveautes, testRenduParametres, testRenduBientot } from './rendu/ressources.test';
 import { testAlignementVersion } from './alignement-version.test';
 import { testJournalAligne } from './journal-langues.test';
+import { testChargementALaDemande } from './chargement-demande.test';
 import { testPartageLangues } from './partage-langues.test';
 import { testRenduTelephoneAccueil, testRenduTelephoneRta, testRenduTelephoneRtaAmi, testRenduTelephoneRtaFiltre } from './rendu/telephone-accueil-rta.test';
 import { testRenduTelephoneSiege, testRenduTelephoneRecos } from './rendu/telephone-siege.test';
@@ -687,14 +709,17 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testDiscordCompteRenduMessages', testDiscordCompteRenduMessages],
   ['testDiscordCompteRenduRoutes', testDiscordCompteRenduRoutes],
   ['testDiscordCategories', testDiscordCategories],
+  ['testDiscordCache', testDiscordCache],
   ['testSalonsDiscord', testSalonsDiscord],
   ['testDiscordRouteurToutEtLimites', testDiscordRouteurToutEtLimites],
   ['testCaptureImage', testCaptureImage],
+  ['testCaptureBanqueFichier', testCaptureBanqueFichier],
   ['testCapturePortraits', testCapturePortraits],
   ['testCaptureChiffres', testCaptureChiffres],
   ['testCaptureEcran', testCaptureEcran],
   ['testCaptureSansVit', testCaptureSansVit],
   ['testCaptureCounter', testCaptureCounter],
+  ['testCaptureWorkerRepos', testCaptureWorkerRepos],
   ['testCapturesReelles', testCapturesReelles],
   ['testSpeedtuneAnalyse', testSpeedtuneAnalyse],
   ['testSpeedtuneChoixSorts', testSpeedtuneChoixSorts],
@@ -703,12 +728,14 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testSpeedtuneInteractions', testSpeedtuneInteractions],
   ['testSpeedtuneSansVit', testSpeedtuneSansVit],
   ['testRecoDiscordEtat', testRecoDiscordEtat],
+  ['testRecoDiscordEtatMemorise', testRecoDiscordEtatMemorise],
   ['testRecoDiscordRecevoir', testRecoDiscordRecevoir],
   ['testRecoDiscordSynchro', testRecoDiscordSynchro],
   ['testRecoDiscordPublication', testRecoDiscordPublication],
   ['testRecoDiscordFusion', testRecoDiscordFusion],
   ['testRecoDiscordFavorisEtStockage', testRecoDiscordFavorisEtStockage],
   ['testRenduRecoDiscordStockage', testRenduRecoDiscordStockage],
+  ['testRecoStockageForme', testRecoStockageForme],
   ['testProvenancesRecos', testProvenancesRecos],
   ['testClientDiscord', testClientDiscord],
   ['testRenduRecosDiscordPage', testRenduRecosDiscordPage],
@@ -728,8 +755,12 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testApercuDeuxLignesRangees', testApercuDeuxLignesRangees],
   ['testRenduRecosApercuCentainesDeDecks', testRenduRecosApercuCentainesDeDecks],
   ['testRenduRecosConflit', testRenduRecosConflit],
+  ['testRenduDiscordPages', testRenduDiscordPages],
+  ['testEtatDiscord', testEtatDiscord],
+  ['testRenduRecosBandeauSalon', testRenduRecosBandeauSalon],
   ['testSuiviExportRta', testSuiviExportRta],
   ['testRenduExportSuivi', testRenduExportSuivi],
+  ['testRenduPagesStables', testRenduPagesStables],
   ['testSuiviExportEquipes', testSuiviExportEquipes],
   ['testPagesRecos', testPagesRecos],
   ['testPagesRecosDeckVise', testPagesRecosDeckVise],
@@ -833,6 +864,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testRenduNouveautes', testRenduNouveautes],
   ['testAlignementVersion', testAlignementVersion],
   ['testJournalAligne', testJournalAligne],
+  ['testChargementALaDemande', testChargementALaDemande],
   ['testPartageLangues', testPartageLangues],
   ['testRenduParametres', testRenduParametres],
   ['testRenduBientot', testRenduBientot],
@@ -889,6 +921,8 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testRenduAppNavigation', testRenduAppNavigation],
   ['testRenduAppMobile', testRenduAppMobile],
   ['testRenduTelephoneOnglets', testRenduTelephoneOnglets],
+  ['testRenduTelephoneMouvement', testRenduTelephoneMouvement],
+  ['testRenduTelephoneMouvementReduit', testRenduTelephoneMouvementReduit],
   ['testRenduAppFil', testRenduAppFil],
   ['testRenduAppRunesDimension', testRenduAppRunesDimension],
   ['testRenduEcranPartageVolet', testRenduEcranPartageVolet],
@@ -918,6 +952,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testRenduSwExporterBureau', testRenduSwExporterBureau],
   ['testRenduCompteDirect', testRenduCompteDirect],
   ['testRenduNotifPlugin', testRenduNotifPlugin],
+  ['testRenduStockagePlein', testRenduStockagePlein],
   ['testRenduBureauTextes', testRenduBureauTextes],
   ['testRenduMobileTextes', testRenduMobileTextes],
   ['testRenduBureauCoeursRecherche', testRenduBureauCoeursRecherche],
@@ -963,6 +998,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testSuiviTableau', testSuiviTableau],
   ['testRunSilencieux', testRunSilencieux],
   ['testRunSelection', testRunSelection],
+  ['testLots', testLots],
   ['testReco', testReco],
   ['testDefensesVisees', testDefensesVisees],
   ['testTrimPartage', testTrimPartage],
@@ -988,8 +1024,11 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testCurationFormesJouables', testCurationFormesJouables],
   ['testInventaireCompetences', testInventaireCompetences],
   ['testIndexCompetences', testIndexCompetences],
+  ['testChargerMonstres', testChargerMonstres],
   ['testFiltresBestiaire', testFiltresBestiaire],
   ['testDonneesAuxiliaires', testDonneesAuxiliaires],
+  ['testFichesEnEchec', testFichesEnEchec],
+  ['testRenduFichesEnEchec', testRenduFichesEnEchec],
   ['testDonneesFastPaceGeneration', testDonneesFastPaceGeneration],
   ['testCouleursCourbes', testCouleursCourbes],
   ['testRechargement', testRechargement],
@@ -1278,8 +1317,19 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testClassementAuFilTravail', testClassementAuFilTravail],
   ['testProfondeurExhaustiveRegle', testProfondeurExhaustiveRegle],
   ['testProfondeurExhaustiveRecette', testProfondeurExhaustiveRecette],
-  ['testProfondeurExhaustiveHook', async () => { await testProfondeurExhaustiveHook(); }],
+  ['testProfondeurExhaustiveDeroulement', async () => { await testProfondeurExhaustiveDeroulement(); }],
+  ['testProfondeurExhaustiveHook', testProfondeurExhaustiveHook],
   ['testRechercheSansHeuristiqueRegle', testRechercheSansHeuristiqueRegle],
+  ['testDemiBuildsSurs', testDemiBuildsSurs],
+  ['testDemiBuildsUtilesReference', testDemiBuildsUtilesReference],
+  ['testDemiBuildsUtilesRecherche', testDemiBuildsUtilesRecherche],
+  ['testDemiBuildsUtilesCompartiments', testDemiBuildsUtilesCompartiments],
+  ['testDemiBuildsUtilesEchelle', testDemiBuildsUtilesEchelle],
+  ['testConstructionTrieeBuilds', testConstructionTrieeBuilds],
+  ['testConstructionTrieeRegle', testConstructionTrieeRegle],
+  ['testConstructionTrieeRetention', testConstructionTrieeRetention],
+  ['testConstructionTrieeSansMinimum', testConstructionTrieeSansMinimum],
+  ['testConstructionTrieeBranchement', testConstructionTrieeBranchement],
   ['testRechercheSansHeuristiqueRetention', testRechercheSansHeuristiqueRetention],
   ['testRechercheSansHeuristiquePreFiltrage', testRechercheSansHeuristiquePreFiltrage],
   ['testMagasinDepuisBlocs', testMagasinDepuisBlocs],
@@ -1318,6 +1368,8 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testArretMemoireCollecte', testArretMemoireCollecte],
   ['testSelectionMeilleursDifferentiel', testSelectionMeilleursDifferentiel],
   ['testSelectionMeilleursClasseur', testSelectionMeilleursClasseur],
+  ['testSelectionMeilleursProlongee', testSelectionMeilleursProlongee],
+  ['testClassementProlonge', testClassementProlonge],
   ['testSelectionMeilleursCli', testSelectionMeilleursCli],
   ['testTeteDeLaSelection', testTeteDeLaSelection],
   ['testTeteAuScelle', testTeteAuScelle],
@@ -1329,6 +1381,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testSeuilDeNoteDegatsReels', testSeuilDeNoteDegatsReels],
   ['testSeuilDeNoteDegatsReelsRecherche', testSeuilDeNoteDegatsReelsRecherche],
   ['testSeuilDeNoteDegatsReelsFils', testSeuilDeNoteDegatsReelsFils],
+  ['testProgressionEspace', testProgressionEspace],
   ['testTranchesDeNoteDecoupe', testTranchesDeNoteDecoupe],
   ['testTranchesDeNoteRecherche', testTranchesDeNoteRecherche],
   ['testTranchesDeNoteFils', testTranchesDeNoteFils],
@@ -1477,6 +1530,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testPersistance', async () => { await testPersistance(); }],
   // ⚠️ APRÈS testPersistance : ils actionnent l'interrupteur de conservation,
   // que testPersistance veut trouver « jamais choisi » (module partagé).
+  ['testEcritureRegroupee', testEcritureRegroupee],
   ['testDiscordMobile', async () => { await testDiscordMobile(); }],
   ['testMiseAJourMobile', async () => { await testMiseAJourMobile(); }],
   ['testChargementSession', testChargementSession],
@@ -1608,6 +1662,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testRenduOptimizerDialogueChangementFormat', testRenduOptimizerDialogueChangementFormat],
   ['testRenduOptimizerCreationContenu', testRenduOptimizerCreationContenu],
   ['testRenduTelephoneOptimizerCreationContenu', testRenduTelephoneOptimizerCreationContenu],
+  ['testRenduOptimizerCoherenceSansRelance', testRenduOptimizerCoherenceSansRelance],
   ['testRenduOptimizerRefusIdentitePerime', testRenduOptimizerRefusIdentitePerime],
   ['testRenduTelephoneOptimizerRefusIdentitePerime', testRenduTelephoneOptimizerRefusIdentitePerime],
   ['testRenduOptimizerRecetteLeadEquipe', testRenduOptimizerRecetteLeadEquipe],
@@ -1621,6 +1676,14 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testRenduOptimizerCombatEffectifAffiche', testRenduOptimizerCombatEffectifAffiche],
   ['testRenduTelephoneOptimizerCombatEffectifAffiche', testRenduTelephoneOptimizerCombatEffectifAffiche],
   ['testOptimizerEquipesJetons', testOptimizerEquipesJetons],
+  ['testPolicesHebergees', testPolicesHebergees],
+  ['testPolicesGraisses', testPolicesGraisses],
+  ['testModuleALaDemande', testModuleALaDemande],
+  ['testPagesAdresses', testPagesAdresses],
+  ['testPagesAttente', testPagesAttente],
+  ['testPrechargerAppFichiers', testPrechargerAppFichiers],
+  ['testPrechargerAppPages', testPrechargerAppPages],
+  ['testPrechargerAppLangue', testPrechargerAppLangue],
   ['testThemesBlocs', testThemesBlocs],
   ['testThemesContrastes', testThemesContrastes],
   ['testThemeClairReglage', testThemeClairReglage],
@@ -1705,7 +1768,7 @@ function nomsDeLaSelection(brut: Selection, raisons: Map<string, string[]>): Set
 const RACINE = fileURLToPath(new URL('..', import.meta.url));
 
 async function main() {
-  const { filtres, selection, manifeste, lister, maxEntrees } = lireArguments(process.argv.slice(2));
+  const { filtres, selection, manifeste, lister, maxEntrees, lot } = lireArguments(process.argv.slice(2));
   const parNom = filtres.length > 0 ? retenues(filtres) : [];
   if (filtres.length > 0 && parNom.length === 0) {
     console.error(
@@ -1738,6 +1801,15 @@ async function main() {
       attendues = liste.map(([n]) => n);
     }
   }
+  // Le lot se prend en dernier, sur la liste finale : les lots se partagent
+  // exactement ce que la même commande lancerait sans `--lot`.
+  const avantLot = liste.length;
+  if (lot) {
+    const noms = new Set(nomsDuLot(liste.map(([n]) => n), lot, PREREQUIS));
+    liste = liste.filter(([n]) => noms.has(n));
+    attendues = attendues.filter((n) => noms.has(n));
+    console.log(`Lot ${lot.numero}/${lot.total} : ${liste.length} entrée(s) sur ${avantLot}.`);
+  }
   // Le même registre développé et la même liste servent à annoncer, compter et lancer.
   const raisons = new Map<string, string[]>();
   for (const [nom] of liste) {
@@ -1769,10 +1841,14 @@ async function main() {
   execution.fixer(attendues, {
     mode: selection !== null ? 'fichiers modifiés' : filtres.length > 0 ? 'filtres' : 'suite complète',
     filtres,
+    lot,
     detail,
   });
+  // Les rendus d'`App` sont synchrones : ses pages, chargées à la demande, le
+  // sont d'avance (tests/rendu/app.test.tsx).
+  await preparerPages();
   if (liste.length === 0) console.log('Sélection vide : aucune vérification à lancer.');
-  if (filtres.length > 0 || liste.length < VERIFICATIONS.length) {
+  if (filtres.length > 0 || avantLot < VERIFICATIONS.length) {
     console.log(
       `[33mVérifications ciblées[0m (${liste.length}/${VERIFICATIONS.length}) : ` +
         (process.argv.includes('--silencieux') ? '(liste omise : --silencieux)' : liste.map(([n]) => n).join(', ')) +

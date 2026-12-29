@@ -63,9 +63,9 @@ export function testOptimizerImportSpeedTuneBranchement() {
   ok(page.includes('onImporterEquipe={onExporterEquipe}') && page.includes('sourcesOptimizer=') && page.includes('compteCharge={box.length > 0 || runes.length > 0}'), 'page → outil : action du rapport global, sources et disponibilité du compte');
   ok(montage('src/pages/OutilsPage.tsx', 'OptimizerSection').includes('onImporterEquipe={onImporterEquipe}'), 'page → flottant : action du rapport interne');
   const app = readFileSync('src/App.tsx', 'utf8').replace(/\r\n/g, '\n');
-  ok(app.includes("const importerEquipeFlottant = avecNavigationImportOptimizer(optimizer.importerEquipe, () => {\n    window.location.hash = '#/outils/optimizer';\n  });"),
+  ok(app.includes("const importerEquipeFlottant = useGestionnaire(avecNavigationImportOptimizer(optimizer.importerEquipe, () => {\n    window.location.hash = '#/outils/optimizer';\n  }));"),
     'action du flottant : navigation commune sans rapport global');
-  ok(app.includes("const importerEquipe = avecNavigationImportOptimizer(optimizer.importerEquipe, () => {\n    window.location.hash = '#/outils/optimizer';\n  }, setRapportExportOptimizer);"),
+  ok(app.includes("const importerEquipe = useGestionnaire(avecNavigationImportOptimizer(optimizer.importerEquipe, () => {\n    window.location.hash = '#/outils/optimizer';\n  }, setRapportExportOptimizer));"),
     'action externe : rapport global sans condition de route');
 }
 

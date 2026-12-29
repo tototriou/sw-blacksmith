@@ -9,8 +9,9 @@ commits, vérifications) sont dans [AGENTS.md](../../AGENTS.md) et
 | | |
 | --- | --- |
 | Framework | React 18 + TypeScript 5 strict, **sans router** (routage par `window.location.hash`) |
-| Build | Vite 6, Tailwind 3, PostCSS + autoprefixer, et le plugin de l'écran partagé (`scripts/lib/postcssVolets.ts`), tous déclarés dans `vite.config.ts` |
-| Dépendances runtime | `lucide-react` (icônes), `framer-motion` (animations), `react-resizable-panels` (séparateur de l'écran partagé) — aucune mesure d'audience |
+| Build | Vite 6, Tailwind 3, PostCSS + autoprefixer, le plugin de l'écran partagé (`scripts/lib/postcssVolets.ts`) et le préchargement de l'app (`scripts/lib/prechargerApp.ts`), tous déclarés dans `vite.config.ts` |
+| Polices | servies avec l'app : `src/polices.css` déclare les fichiers des paquets `@fontsource` (dépendances de développement : le build les copie), et `vite.config.ts` précharge celle du texte |
+| Dépendances runtime | `lucide-react` (icônes), `react-resizable-panels` (séparateur de l'écran partagé) — aucune mesure d'audience |
 | Node | **24** (LTS active), déclaré à trois endroits qui doivent rester alignés : `engines` de `package.json` (`24.x` : une borne ouverte comme `>=24` fait construire Vercel sur la dernière version majeure, au mépris du réglage du projet), `.nvmrc` et la CI |
 | Calcul lourd | Web Workers de recherche, classement et résolution (`src/workers/`) ; corps de calcul partagés avec les outils Node |
 | Langues | français et anglais, par dictionnaires TypeScript typés (`src/i18n/`), sans bibliothèque de traduction ; règle ESLint locale `swblacksmith/texte-en-dur` ([feat-langues.md](../02-app/transverse/feat-langues.md)) |
@@ -112,6 +113,7 @@ npm run dev:api        # le site et le service Discord en local, http://localhos
 npm test               # = node tests/run.mjs
 node tests/run.mjs --lister <filtre>        # sélection finale, sans exécution
 node tests/run.mjs --max-entrees 30 <filtre> # limite explicite avant toute vérification
+node tests/run.mjs --lot <i>/<n>            # une part de la suite (celle d'une machine de la CI)
 npm run lint           # ESLint sur tout le dépôt (eslint.config.js)
 npm run benchmark:optim
 npm run bureau         # l'application de bureau sur le serveur de dev
@@ -200,7 +202,8 @@ Source de vérité du rendu : [03-developpeur/interface/](../03-developpeur/inte
   [les scripts de diagnostic](../03-developpeur/optimizer/harnais/scripts.md#worktrees-de-comparaison).
 - `scripts/lib/relicOracle.ts` — oracle de contrôle de la dimension relique : N recherches du
   moteur réel, une par principale éligible distincte, et point d'entrée CLI pour les mesures.
-- `src/data/releases.ts` — le journal des versions, lu par l'accueil **et** la page Nouveautés.
+- `src/data/releases.ts` et `releases.en.ts` — le journal des versions, chargé à la demande par la
+  page Nouveautés (`journal.ts`) ; l'accueil n'en reçoit que la dernière version publiée, au build.
 
 ## Tests — `tests/`
 
