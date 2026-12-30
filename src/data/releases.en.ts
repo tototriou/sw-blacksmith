@@ -21,6 +21,7 @@ export const RELEASES_EN: Release[] = [
       { kind: 'fix', scope: 'Recommendations', text: 'A recommendation is saved when you pause typing, no longer at every letter, and those from Discord take up to half the space.' },
       { kind: 'fix', scope: 'Siege', text: 'Moving between recommendations, statistics and settings no longer rereads every Discord channel each time.' },
       { kind: 'feat', scope: 'Siege', text: 'Publishing a member’s report now picks the channel named after them.' },
+      { kind: 'fix', scope: 'Siege', text: 'You stay signed in to Discord until you sign out, with no need to sign in again.' },
       { kind: 'fix', scope: 'My account', text: 'On desktop, rune markers changed in game update while you play, even with “Live” off.' },
       { kind: 'fix', scope: 'My account', text: 'A marker renamed in game takes its new name without logging in again, once the SW Blacksmith Live plugin is updated.' },
       { kind: 'fix', scope: 'My account', text: 'On desktop, a file imported by hand shows right away, markers included, even if “Live” was on.' },

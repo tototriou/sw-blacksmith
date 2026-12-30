@@ -149,7 +149,7 @@ export async function testDiscordRouteurConnexion() {
   const retour = await r.traiter(requete(`callback&code=c&state=${etat}`, { cookie: `${COOKIE_ETAT}=${etat}` }));
   egal(retour.headers.get('location'), PAGE_RECOS, 'connecté : retour à la page Recommandations');
   const pose = retour.headers.getSetCookie().find((c) => c.startsWith(`${COOKIE_SESSION}=`)) ?? '';
-  ok(pose.includes(`Max-Age=${30 * 24 * 3600}`), 'session de 30 jours');
+  ok(pose.includes(`Max-Age=${180 * 24 * 3600}`), 'session de 180 jours');
   const session = await desceller<Session>(lireCookies(pose.split(';')[0]).get(COOKIE_SESSION), CLE);
   egal([session?.acces, session?.utilisateur], ['acces-authorization_code', { id: 'U', nom: 'Toto' }], 'la session porte le jeton et l\'identité');
 
@@ -160,9 +160,10 @@ export async function testDiscordRouteurConnexion() {
   // Jeton d'accès échu : renouvelé, nouveau cookie posé.
   const echue = await r.traiter(requete('session', { cookie: await cookieSession('U', 1_000_000) }));
   ok(echue.status === 200 && echue.headers.getSetCookie().some((c) => c.startsWith(`${COOKIE_SESSION}=`)), 'jeton échu : renouvelé, cookie réécrit');
-  egal((await r.traiter(requete('session', { cookie: await cookieSession('U', 1e12, 1_000_000) }))).status, 401, 'session de plus de 30 jours : non connecté');
+  egal((await r.traiter(requete('session', { cookie: await cookieSession('U', 1e12, 1_000_000) }))).status, 401, 'session arrivée à sa fin : non connecté');
   w.jetonRefuse = true;
-  egal((await r.traiter(requete('session', { cookie: await cookieSession('U', 1_000_000) }))).status, 401, 'renouvellement refusé : non connecté');
+  // Une instance neuve : celle d'avant garde une minute le renouvellement réussi.
+  egal((await banc(w).traiter(requete('session', { cookie: await cookieSession('U', 1_000_000) }))).status, 401, 'renouvellement refusé : non connecté');
 
   const sortie = await r.traiter(requete('deconnexion', { method: 'POST', cookie: await cookieSession() }));
   ok(sortie.status === 204 && sortie.headers.getSetCookie().some((c) => c.startsWith(`${COOKIE_SESSION}=;`) && c.includes('Max-Age=0')), 'déconnexion : cookie effacé');
@@ -185,6 +186,58 @@ export async function testDiscordRouteurConnexion() {
   const partout = Object.fromEntries((config.headers.find((h) => h.source === '/(.*)')?.headers ?? []).map((h) => [h.key, h.value]));
   egal([partout['Content-Security-Policy'], partout['X-Frame-Options'], partout['X-Content-Type-Options'], partout['Referrer-Policy']],
     ["frame-ancestors 'none'", 'DENY', 'nosniff', 'same-origin'], 'en-têtes de sécurité sur tout le site');
+}
+
+export async function testDiscordRenouvellement() {
+  titre('Service Discord — la session se renouvelle seule, et ne se perd pas sur une panne');
+  const JOUR = 24 * 3600_000;
+  const T = 1_000_000;
+  const w = monde();
+  w.jetonsUtilises = new Set();
+  const r = banc(w);
+  const echue = await cookieSession('U', T);
+  const deux = await Promise.all([r.traiter(requete('session', { cookie: echue })), r.traiter(requete('sources', { cookie: echue }))]);
+  egal([deux.map((x) => x.status), w.appels.filter((a) => a === 'POST /oauth2/token').length], [[200, 200], 1],
+    'deux requêtes ensemble avec un jeton échu : un seul renouvellement, les deux répondent');
+  ok(deux.every((x) => x.headers.getSetCookie().some((c) => c.startsWith(`${COOKIE_SESSION}=`))), '… et chacune rend la session renouvelée');
+
+  // Une autre instance du service, qui ne partage pas ce renouvellement.
+  const autre = banc(w);
+  const perdue = await autre.traiter(requete('session', { cookie: echue }));
+  egal([perdue.status, perdue.headers.getSetCookie()], [401, []], 'jeton déjà utilisé et accès échu : 401, sans effacer le cookie qu\'une autre réponse vient de poser');
+  egal((await autre.traiter(requete('session', { cookie: await cookieSession('U', T + JOUR / 2) }))).status, 200, 'jeton déjà utilisé, mais accès encore valable : toujours connecté');
+
+  const avance = monde();
+  const tot = await banc(avance).traiter(requete('session', { cookie: await cookieSession('U', T + JOUR / 2) }));
+  ok(tot.headers.getSetCookie().length === 1, 'renouvelé dès le dernier jour du jeton');
+  ok((await banc(avance).traiter(requete('session', { cookie: await cookieSession('U', T + 2 * JOUR) }))).headers.getSetCookie().length === 0, '… pas avant');
+
+  const statuts = async (panne: number, expire: number) => {
+    const m = monde();
+    m.jetonEnPanne = panne;
+    const rep = await banc(m).traiter(requete('session', { cookie: await cookieSession('U', expire) }));
+    return [rep.status, rep.headers.getSetCookie().length];
+  };
+  egal([await statuts(500, T + JOUR / 2), await statuts(500, T), await statuts(429, T), await statuts(401, T)], [[200, 0], [502, 0], [503, 0], [502, 0]],
+    'Discord en panne, qui limite, ou service mal configuré : jamais « non connecté »');
+
+  const coupe = monde();
+  const reseau = simulateur(coupe);
+  const sansReseau = (echoue: (url: string) => boolean) => creerRouteur({
+    env: { clientId: 'client', clientSecret: 'secret', jetonBot: 'bot', cle: CLE }, maintenant: () => T, attendre: async () => {}, t: fr, lectureEnCache: false,
+    recuperer: async (url, init) => { if (echoue(url)) throw new Error('réseau'); return reseau(url, init); },
+  });
+  egal((await sansReseau((u) => u.endsWith('/oauth2/token')).traiter(requete('session', { cookie: echue }))).status, 502, 'Discord injoignable : une panne, pas une déconnexion');
+  const erreurs = console.error;
+  console.error = () => {}; // la panne attendue s'écrit dans le journal du service
+  const apres = await sansReseau((u) => u.endsWith('/users/@me/guilds')).traiter(requete('sources', { cookie: echue }));
+  console.error = erreurs;
+  egal([apres.status, apres.headers.getSetCookie().length], [500, 1], 'renouvelée puis panne : la nouvelle session repart quand même');
+
+  const sortie = monde();
+  sortie.jetonEnPanne = 500;
+  const s = await banc(sortie).traiter(requete('deconnexion', { method: 'POST', cookie: echue }));
+  egal([s.status, sortie.revoques.length], [204, 2], 'se déconnecter avec un jeton échu : révoqué sans le renouveler d\'abord');
 }
 
 export async function testDiscordRouteurBureau() {
