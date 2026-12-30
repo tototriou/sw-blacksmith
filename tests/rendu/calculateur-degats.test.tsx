@@ -39,7 +39,7 @@ import { setChoixLangue } from '../../src/hooks/useLangue';
 import { loadMonstersList } from '../../scripts/lib/monstersData';
 import { loadMonsterSkills } from '../../scripts/lib/skillsData';
 import { egal, ok, titre } from '../outils';
-import { auTelephone, bouton, boutons, onglets, rendre, texteVisible, valeurs } from './outils-rendu';
+import { aLOrdinateur, auTelephone, bouton, boutons, onglets, rendre, texteVisible, valeurs } from './outils-rendu';
 
 const LUSHEN = 13413;
 const FLYING_CARDS = 4703; // un coup
@@ -749,7 +749,11 @@ export function testRenduCalculateurVue() {
   const [statsTel] = blocsStats(telephone);
   egal([blocsStats(telephone).length, menusLead(statsTel).length, enTetes(statsTel), champs(statsTel)], [1, 1, COLONNES, champs(statsAttaquant)],
     'au téléphone, la fiche ouverte seule : le même lead, les mêmes colonnes, les mêmes champs');
-  egal([pas(statsAttaquant), pas(statsTel)], [12, 0], 'à l’ordinateur chaque champ a ses boutons − et + ; au téléphone le champ seul');
+  // ⚠️ La largeur est fixée ici : `ordinateur`, rendu sans fenêtre, hérite de celle qu'un test précédent a pu laisser.
+  const large = blocsStats(aLOrdinateur(1920, () => rendre(vue(s))));
+  const etroite = blocsStats(aLOrdinateur(1280, () => rendre(vue(s))));
+  egal([large.length, pas(large[0]), etroite.length, pas(etroite[0]), pas(statsTel)], [2, 12, 2, 0, 0],
+    'dans une fenêtre large, chaque champ a ses boutons − et + ; sous 1 536 px (deux fiches côte à côte) comme au téléphone, le champ seul');
 
   titre('Calculateur · rendu — la page sans monstre');
   const vide: Scene = { ...s, etat: ETAT_CALCULATEUR_INITIAL, calcul: { pret: false, manque: 'attaquant' } };

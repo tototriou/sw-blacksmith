@@ -150,3 +150,32 @@ export function auTelephone<T>(faire: () => T): T {
     reactDom.createPortal = avant.createPortal;
   }
 }
+
+// ⚠️ **Rendu dans une fenêtre d'ORDINATEUR de `largeur` px**, le temps du
+// rendu seulement : les requêtes de largeur y répondent comme le navigateur,
+// celles de pointeur comme une souris.
+//
+// Sans `window`, toute requête média répond « non » : la page d'un grand
+// écran. Mais ce défaut ne tient que si rien n'a simulé de fenêtre avant : les
+// tests qui rendent l'app entière (`fenetre`, app.test.tsx ; `fenetreDe`,
+// ecran-partage.test.tsx) laissent la leur derrière eux, et un test lancé
+// après eux rend sa page à CETTE largeur. Une vérification qui dépend d'un
+// seuil de largeur fixe donc la sienne ici, au lieu d'hériter de celle du
+// test précédent : vue passer seule, elle échouait dans la suite complète.
+export function aLOrdinateur<T>(largeur: number, faire: () => T): T {
+  const g = globalThis as Record<string, unknown>;
+  const avait = 'window' in g;
+  const avant = g.window;
+  const repondre = (q: string) => {
+    const m = /^\(\s*(min|max)-width:\s*(\d+)px\s*\)$/.exec(q.trim());
+    if (m) return m[1] === 'min' ? largeur >= Number(m[2]) : largeur <= Number(m[2]);
+    return /hover: hover|pointer: fine/.test(q);
+  };
+  g.window = { matchMedia: (q: string) => ({ matches: repondre(q), addEventListener() {}, removeEventListener() {} }) };
+  try {
+    return faire();
+  } finally {
+    if (avait) g.window = avant;
+    else delete g.window;
+  }
+}
