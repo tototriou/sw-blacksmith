@@ -9,26 +9,24 @@
 //
 // ⚠️ **Une pièce jamais convertie se compare sur ce qu'elle peut devenir** (son potentiel :
 // cohérence, médiane du groupe, départage, multi-coups) ; à égalité, la pièce déjà convertie passe
-// devant.
+// devant. ⚠️ Une conversion ne remplace qu'une ligne SANS amélioration, et n'apporte que ce qu'on
+// cherche (`CODES_AU_ROLL`).
 //
 // Un artéfact est jugé, dans l'ordre :
 //  1. un INTANGIBLE se garde toujours : c'est le joker du stock ;
-//  2. une ÉCHELLE : il est parmi les meilleurs de son attribut ou de son type sur une propriété ;
-//     les dégâts infligés à un élément ou reçus de lui, les 5 meilleurs, toutes principales
-//     confondues ; un QUAD (quatre améliorations sur une ligne) aussi ;
-//  3. MULTI-COUPS : au moins deux lignes de dégâts proportionnels (PV, ATQ, DEF, VIT), la seconde
-//     pouvant venir d'une conversion, et peu de pièces du même groupe font mieux sur les deux ;
-//  4. sinon il est VENDABLE quand assez de pièces de son groupe le battent sur toutes ses lignes
+//  2. une ÉCHELLE : les 3 meilleurs de chaque propriété dans chaque groupe (sorte, attribut ou type,
+//     principale) si la ligne est améliorée ou convertie ; au-delà, autant que ce qui est joué (5
+//     par attribut pour les élémentaires), à 75 % de la valeur du 3e au moins ;
+//  3. un QUAD (quatre améliorations sur une ligne) ;
+//  4. MULTI-COUPS : les premiers de son groupe à la somme des parts de plafond de ses lignes de
+//     dégâts proportionnels ; au-delà, une pièce qui en a deux est vendable ;
+//  5. sinon il est VENDABLE quand assez de pièces de son groupe le battent sur toutes ses lignes
 //     améliorées, quand ses autres lignes ne font pas un ensemble, quand il est moins cohérent que
 //     son groupe, ou quand aucun monstre ne s'en sert ;
-//  5. le reste est À VOIR.
-// Ce qui serait vendu est ensuite rattrapé : jamais converti avec une ligne proportionnelle montée,
-// à garder ; pas au +15 avec deux lignes du même rôle, ou ex æquo au seuil d'une échelle sur une
-// ligne forte, à voir.
-//
-// ⚠️ **Toutes les stats comptent ; une stat moins jouée en garde moins** : sous
-// `JOUEES_POUR_LE_MINIMUM` pièces jouées, une seule échelle toutes principales confondues, d'au moins
-// une place, et un seul « meilleur du compte ».
+//  6. le reste est À VOIR.
+// Ce qui serait vendu est ensuite rattrapé (hors multi-coups dépassé) : jamais converti avec une
+// ligne proportionnelle à mi-plafond, à garder ; pas au +15 avec deux lignes du même rôle, ou ex
+// æquo au seuil d'une échelle sur une ligne forte, à voir.
 //
 // ⚠️ **Une pièce portée ou d'une équipe est jugée comme les autres** (l'équipement automatique en
 // pose beaucoup) : `ou` dit seulement où elle est.
@@ -74,7 +72,7 @@ const R = (...roles: Role[]) => roles;
 // propriété, toutes principales confondues, à profondeur fixe — un combat n'en demande que quelques-unes.
 export const PROFONDEUR_ELEMENTAIRE = 5;
 const CODES_ELEMENTAIRES = new Set(plage(300, 309));
-// La « principale » d'une échelle commune à toutes.
+// La « principale » d'une échelle commune à toutes (les élémentaires).
 const TOUTES_PRINCIPALES = 0;
 
 // Les rôles que sert chaque propriété.
@@ -104,6 +102,10 @@ const ROLES_DE: Record<number, Role[]> = {
   200: R('nuker'), 201: R('tank', 'bruiser'), 202: R('nuker', 'buffeur'), // selon les PV perdus
 };
 const rolesDe = (code: number): Role[] => ROLES_DE[code] ?? ROLES;
+// « Dégâts infligés à X » et « reçus de X » (305-309 = 300-304 + 5) font ensemble un artéfact pour
+// se battre contre X : la ligne reçue sert alors aussi le nuker.
+const sertLeRole = (art: Pick<ArtifactDetail, 'subs'>, code: number, role: Role) =>
+  rolesDe(code).includes(role) || (role === 'nuker' && code >= 305 && code <= 309 && art.subs.some((s) => s.code === code - 5));
 
 // La principale que chaque rôle cherche : ATQ pour qui frappe à l'ATQ, PV ou DEF pour les autres ;
 // un débuffeur s'accommode de tout. Une principale qui ne va pas avec les lignes coûte
@@ -131,13 +133,14 @@ const part = (l: EffectLine) => (ARTIFACT_SUB_MAX[l.code] ? l.value / ARTIFACT_S
 
 /* ---- Les seuils ---------------------------------------------------------------- */
 
-// ⚠️ Les meilleurs du COMPTE sur chaque propriété, toutes cibles confondues, se gardent toujours.
-export const MEILLEURS_DU_COMPTE = 3;
-
-// ⚠️ **Une échelle garde autant que ce que le compte joue**, sans réserve, jamais moins de
-// `MINIMUM_ECHELLE`, par attribut ou par type ; en multi-coups, jamais moins de `MINIMUM_MULTI` par
-// principale.
-export const MINIMUM_ECHELLE = 3;
+// ⚠️ Les meilleurs d'une propriété dans leur groupe se gardent toujours, si la ligne est améliorée
+// ou convertie : un bon rang à la valeur de départ ne prouve rien.
+export const PLACES_TOUJOURS = 3;
+// Au-delà, l'écart de valeur compte, pas seulement le rang : cette part de la valeur du 3e au moins.
+export const PART_DE_LA_TROISIEME = 0.75;
+// Les multi-coups gardés par groupe : ce facteur fois ceux qui sont joués (le joueur en veut
+// beaucoup pour la RTA), jamais moins de `MINIMUM_MULTI`.
+export const FACTEUR_MULTI = 1.5;
 export const MINIMUM_MULTI = 4;
 
 // En dessous, ce que le compte joue ne dit rien : la référence prend le relais.
@@ -152,12 +155,6 @@ const REFERENCE_JOUEES: Record<number, number> = {
 const REFERENCE_MULTI = 137;
 // 400 et plus : les 4 types. 200-299 : les 5 attributs et les 4 types.
 const ciblesPossibles = (code: number) => (code >= 400 ? 4 : 9);
-
-// Une propriété jouée moins de fois que cela sur tout le compte (sans équipes : absente de la
-// référence) est « moins jouée » : moins de places.
-export const JOUEES_POUR_LE_MINIMUM = 3;
-export const MINIMUM_PEU_JOUEE = 1;
-export const MEILLEURS_PEU_JOUEE = 1;
 
 // Les principales d'un artéfact : PV, ATQ, DEF.
 export const PRINCIPALES = [100, 101, 102];
@@ -195,8 +192,9 @@ export type Raison =
   | { type: 'intangible' }
   | { type: 'quad'; code: number }
   | { type: 'echelle'; code: number; rang: number; sur: number; seuil: number; cible: Cible; principale: number }
-  | { type: 'meilleurDuCompte'; code: number; rang: number }
-  | { type: 'multi'; codes: number[]; battuPar: number }
+  // `rang` dans le classement des multi-coups de son groupe, dont les `garder` premiers restent.
+  | { type: 'multi'; codes: number[]; rang: number; garder: number }
+  | { type: 'multiDepasse'; rang: number; garder: number }
   | { type: 'battu'; battuPar: number; meilleur: ArtifactDetail }
   // `commune` : son rang est celui de l'échelle, toutes principales confondues.
   | { type: 'lignePrincipale'; ligne: RangLigne; commune: boolean; garder: number; seuil: number | null }
@@ -244,15 +242,15 @@ export interface ArtefactJuge {
   score: number;
   // Chaque ligne, dans l'ordre de l'artéfact, avec son rang.
   rangs: RangLigne[];
-  // La plus montée (le plus de procs ; à égalité, la mieux classée) : c'est elle qui fait la pièce.
+  // La plus montée (le plus de procs, sans la valeur de départ ; à égalité, la mieux classée) : c'est elle qui fait la pièce.
   principale: RangLigne | null;
 }
 
 export interface Echelle {
   sorte: ArtifactKind;
   cible: Cible;
-  // Le code de la principale : PV 100, ATQ 101, DEF 102 ; 0 pour une échelle commune aux trois
-  // (élémentaire, ou stat moins jouée).
+  // Le code de la principale : PV 100, ATQ 101, DEF 102 ; 0 pour l'échelle commune aux trois
+  // (élémentaires).
   principale: number;
   code: number;
   // Combien on en garde, et la valeur de la dernière gardée : le seuil de ce compte.
@@ -280,12 +278,12 @@ export function lignesJugees(art: ArtifactDetail): EffectLine[] {
 // La cohérence : le rôle que ses lignes servent le mieux, chacune rapportée à son plafond. Une
 // principale qui ne va pas avec les lignes (ATQ sur un tank, ou qui contredit une ligne
 // proportionnelle seule) coûte `PENALITE_PRINCIPALE` points ; un type qui exclut le rôle compte pour
-// 60 % ; une ligne restée à son proc initial, pour moitié — des procs bas ne font pas une pièce.
+// 60 % ; une ligne sans amélioration, pour moitié — des procs bas ne font pas une pièce.
 const poids = (l: EffectLine) => part(l) * ((l.rolls ?? 0) >= 1 ? 1 : 0.5);
 // La cohérence d'un rôle ; `null` quand le rôle ne se juge pas (multi-coups à moins de deux lignes).
 function coherenceDuRole(art: ArtifactDetail, role: Role): { coherence: number; role: Role; lignesUtiles: EffectLine[] } | null {
   const lignes = art.subs
-    .filter((l) => isArtifactSub(l.code) && rolesDe(l.code).includes(role))
+    .filter((l) => isArtifactSub(l.code) && sertLeRole(art, l.code, role))
     .sort((a, b) => poids(b) - poids(a));
   // Multi-coups : la principale va à tout, et nourrit en plus une ligne proportionnelle à sa stat.
   if (role === 'multi') {
@@ -314,8 +312,17 @@ export function coherence(art: ArtifactDetail): { coherence: number; role: Role;
 // Ce que vaut une ligne convertie, en part du plafond (relevé sur 314 conversions réelles : médiane
 // 25 %, sans amélioration).
 export const PART_CONVERSION = 0.25;
-// Les améliorations qui font d'une ligne le point de départ d'une conversion.
-export const AMELIORATIONS_A_CONVERTIR = 2;
+// ⚠️ Ce qu'on cherche en convertissant, et rien d'autre ; à cohérence égale, dans cet ordre. Les
+// propriétés `nuker` ne valent que pour ce rôle. Un rôle qu'aucune ne sert n'a pas de potentiel.
+export const CODES_AU_ROLL = {
+  tous: [...CODES_PROPORTIONNELS, 206],
+  nuker: [224, 400, 401, 410, 411, 222, 223, ...plage(300, 304)],
+};
+const familleAuRoll = (code: number) => (CODES_PROPORTIONNELS.includes(code) ? 0 : code === 206 ? 1 : 2);
+// ⚠️ On ne convertit JAMAIS une ligne qui a reçu une amélioration.
+const remplacable = (l: EffectLine) => isArtifactSub(l.code) && !(l.rolls ?? 0);
+// La part de son plafond qu'une ligne proportionnelle doit atteindre pour valoir une conversion.
+export const PART_A_CONVERTIR = 0.5;
 
 // Les propriétés qui existent sur cette sorte : 300-399 d'attribut, 400 et plus de type.
 const existeSur = (code: number, sorte: ArtifactKind) => (code >= 400 ? sorte === 'archetype' : code >= 300 ? sorte === 'element' : true);
@@ -338,14 +345,18 @@ function potentielDe(art: ArtifactDetail, codes: readonly number[], roles: reado
   const actuel = coherence(art);
   let meilleur: Potentiel = { potentiel: roles === ROLES ? actuel.coherence : -1, role: actuel.role, art };
   if (!convertible(art)) return meilleur;
+  // La ligne qui sert le moins d'abord : à cohérence égale, c'est elle qui part.
+  const cedables = art.subs
+    .filter((l) => remplacable(l) && !exclues.includes(l.code))
+    .sort((a, b) => Number(actuel.lignesUtiles.includes(a)) - Number(actuel.lignesUtiles.includes(b)) || part(a) - part(b));
   for (const code of codes) {
     if (!existeSur(code, art.kind) || !ARTIFACT_SUB_MAX[code] || art.subs.some((l) => l.code === code)) continue;
     const neuve: EffectLine = { code, value: ARTIFACT_SUB_MAX[code] * PART_CONVERSION, rolls: 0, enchant: true };
-    for (const cede of art.subs) {
-      if (!isArtifactSub(cede.code) || exclues.includes(cede.code)) continue;
+    const pour = CODES_AU_ROLL.nuker.includes(code) ? roles.filter((r) => r === 'nuker') : roles;
+    for (const cede of cedables) {
       const apres = { ...art, subs: art.subs.map((l) => (l === cede ? neuve : l)) };
-      for (const role of roles) {
-        if (!rolesDe(code).includes(role)) continue;
+      for (const role of pour) {
+        if (!sertLeRole(apres, code, role)) continue;
         const c = coherenceDuRole(apres, role);
         if (c && c.coherence > meilleur.potentiel + 1e-9) meilleur = { potentiel: c.coherence, role, art: apres, conversion: { ligne: cede.code, code } };
       }
@@ -387,9 +398,8 @@ const cibleDe = (art: ArtifactDetail): Cible | null => (art.kind === 'element' ?
 const valeur = (art: ArtifactDetail, code: number) => art.subs.find((s) => s.code === code)?.value;
 // Une ligne qui compte : améliorée au moins une fois, convertie, ou déjà à mi-plafond.
 const ligneSolide = (l: EffectLine) => (l.rolls ?? 0) >= 1 || !!l.enchant || part(l) >= 0.5;
-// ⚠️ Une échelle ne garde que des lignes FORTES, à la moitié de leur plafond au moins (15 % de
-// réduction, 12,5 % de dégâts élémentaires) : sur une propriété peu portée, garder les dix
-// meilleurs gardait sinon presque tous ses porteurs, même à deux procs.
+// ⚠️ Au-delà du 3e, une échelle ne garde que des lignes FORTES, à la moitié de leur plafond au moins
+// (15 % de réduction, 12,5 % de dégâts élémentaires).
 export const PLANCHER_ECHELLE = 0.5;
 const ligneForte = (l: EffectLine) => part(l) >= PLANCHER_ECHELLE;
 
@@ -404,18 +414,6 @@ function bat(b: ArtifactDetail, a: ArtifactDetail, codes: number[], lire: (x: Ar
     if (vb > va) mieux = true;
   }
   return mieux || departage.get(b)! > departage.get(a)!;
-}
-
-// La valeur d'un multi-coups : une pièce à une seule ligne proportionnelle, jamais convertie, peut
-// recevoir l'autre.
-function valeurMulti(art: ArtifactDetail, codes: number[]) {
-  return (x: ArtifactDetail, code: number) => {
-    const v = valeur(x, code);
-    if (v !== undefined || x === art) return v ?? ARTIFACT_SUB_MAX[code] * PART_CONVERSION;
-    const manquantes = codes.filter((c) => valeur(x, c) === undefined).length;
-    const [seule, ...autres] = lignesProportionnelles(x);
-    return manquantes === 1 && convertible(x) && seule && !autres.length && ligneSolide(seule) ? ARTIFACT_SUB_MAX[code] * PART_CONVERSION : undefined;
-  };
 }
 
 // Les artéfacts posés : `equipe`, dans une équipe enregistrée ou une défense ; `rta`, dans un preset
@@ -486,15 +484,12 @@ export function trierArtefacts(artifacts: readonly ArtifactDetail[], { monstres,
   const reference = joues.length < PIECES_JOUEES_MINIMUM;
   const taille = box.length ? Math.min(1, box.length / REFERENCE_MONSTRES) : 1;
   const joueesDe = (code: number) => (reference ? REFERENCE_JOUEES[code] ?? 0 : joueesDuCompte.get(`${code}`) ?? 0);
-  // La référence ne compte pas des pièces du compte : y figurer suffit à être jouée.
-  const peuJouee = (code: number) => !CODES_ELEMENTAIRES.has(code) && (reference ? !joueesDe(code) : joueesDe(code) < JOUEES_POUR_LE_MINIMUM);
-  const echelleCommune = (code: number) => CODES_ELEMENTAIRES.has(code) || peuJouee(code);
-  const principaleDeLEchelle = (code: number, principale: number) => (echelleCommune(code) ? TOUTES_PRINCIPALES : principale);
 
   // ── Le potentiel, puis le départage des ex æquo : le potentiel (au point près), puis la pièce
   // déjà convertie, puis le score.
-  // Les plus jouées d'abord : à cohérence égale, c'est vers elles qu'une conversion est proposée.
-  const apportables = Object.keys(ROLES_DE).map(Number).sort((a, b) => joueesDe(b) - joueesDe(a));
+  // À famille égale, les plus jouées d'abord : à cohérence égale, c'est vers elles qu'une conversion
+  // est proposée.
+  const apportables = [...CODES_AU_ROLL.tous, ...CODES_AU_ROLL.nuker].sort((a, b) => familleAuRoll(a) - familleAuRoll(b) || joueesDe(b) - joueesDe(a));
   const potentiels = new Map(artifacts.map((a) => [a, potentielDe(a, apportables)]));
   const ordre = [...artifacts].sort(
     (a, b) =>
@@ -517,42 +512,43 @@ export function trierArtefacts(artifacts: readonly ArtifactDetail[], { monstres,
     }
   }
 
-  // ── Les échelles : par sorte, cible, principale et propriété, les meilleurs du compte.
+  // ── Les échelles : par sorte, cible, principale et propriété, les meilleurs du compte ; pour les
+  // élémentaires, en plus, une commune aux trois principales.
   // ⚠️ **Une principale différente, ce sont d'autres artéfacts** : un ATQ et un PV ne vont pas au même
   // monstre, ils ne se disputent pas les mêmes places.
   const echelles: Echelle[] = [];
   const tenues = new Map<ArtifactDetail, Raison[]>();
-  const groupesEchelles = [...parCible].flatMap(([cle, deLaCible]) => [TOUTES_PRINCIPALES, ...PRINCIPALES].map((principale) => ({ cle, deLaCible, principale })));
+  const groupesEchelles = [...parCible].flatMap(([cle, deLaCible]) => [TOUTES_PRINCIPALES, ...PRINCIPALES].map((principale) => ({ cle, deLaCible: deLaCible.filter((a) => !a.intangible), principale })));
   for (const { cle, deLaCible, principale } of groupesEchelles) {
     const [sorte, cible] = cle.split('|') as [ArtifactKind, Cible];
     const commune = principale === TOUTES_PRINCIPALES;
     const liste = commune ? deLaCible : deLaCible.filter((a) => a.main.code === principale);
-    const codes = new Set(liste.flatMap((a) => a.subs.map((s) => s.code).filter((c) => isArtifactSub(c) && echelleCommune(c) === commune)));
+    const codes = new Set(liste.flatMap((a) => a.subs.map((s) => s.code).filter((c) => isArtifactSub(c) && (!commune || CODES_ELEMENTAIRES.has(c)))));
     for (const code of codes) {
       const tous = liste.filter((a) => a.subs.some((s) => s.code === code));
       tous.sort(parValeur(code));
-      const porteurs = tous.filter((a) => a.subs.some((s) => s.code === code && ligneForte(s)));
-      let garder = PROFONDEUR_ELEMENTAIRE;
-      if (commune && !CODES_ELEMENTAIRES.has(code)) garder = Math.max(MINIMUM_PEU_JOUEE, Math.ceil(joueesPar.get(`${sorte}|${cible}|${code}`) ?? 0));
-      if (!commune) {
-        // La profondeur de la cible se PARTAGE entre les principales, selon leur part des porteurs.
+      const ligne = (a: ArtifactDetail) => a.subs.find((s) => s.code === code)!;
+      let garder = commune ? PROFONDEUR_ELEMENTAIRE : PLACES_TOUJOURS;
+      if (!CODES_ELEMENTAIRES.has(code)) {
+        // Ce qui est joué dans la cible se PARTAGE entre les principales, selon leur part des porteurs.
         const compte = reference ? ((REFERENCE_JOUEES[code] ?? 0) / ciblesPossibles(code)) * taille : joueesPar.get(`${sorte}|${cible}|${code}`) ?? 0;
-        const total = Math.max(MINIMUM_ECHELLE, Math.ceil(compte));
         const porteursDeLaCible = deLaCible.filter((a) => a.subs.some((s) => s.code === code));
-        garder = Math.max(1, Math.round((total * tous.length) / porteursDeLaCible.length));
+        garder = Math.max(PLACES_TOUJOURS, Math.round((Math.ceil(compte) * tous.length) / porteursDeLaCible.length));
       }
-      // ⚠️ Les meilleurs d'une propriété se gardent même sous le plancher.
-      const candidats = porteurs.length ? porteurs : tous;
-      const gardes = candidats.slice(0, porteurs.length ? garder : Math.min(garder, MINIMUM_ECHELLE));
-      const seuil = gardes.length ? valeur(gardes[gardes.length - 1], code)! : null;
+      const troisieme = ligne(tous[Math.min(PLACES_TOUJOURS, tous.length) - 1]).value;
+      const gardes = tous.slice(0, garder).filter((a, i) => {
+        const l = ligne(a);
+        return i < PLACES_TOUJOURS ? (l.rolls ?? 0) >= 1 || !!l.enchant : ligneForte(l) && l.value >= PART_DE_LA_TROISIEME * troisieme;
+      });
+      const seuil = gardes.length ? ligne(gardes[gardes.length - 1]).value : null;
       // Les pièces à la valeur du seuil, gardées ou non : plus que la place restante, c'est un départage.
-      const auSeuil = seuil === null ? 0 : candidats.filter((a) => valeur(a, code) === seuil).length;
-      echelles.push({ sorte, cible, principale, code, garder, seuil, porteurs: porteurs.length, auSeuil });
+      const auSeuil = seuil === null ? 0 : tous.filter((a) => ligne(a).value === seuil).length;
+      echelles.push({ sorte, cible, principale, code, garder, seuil, porteurs: tous.filter((a) => ligneForte(ligne(a))).length, auSeuil });
       for (const a of gardes) {
-        if (a.intangible) continue;
+        if ((tenues.get(a) ?? []).some((r) => r.type === 'echelle' && r.code === code)) continue;
         // Le rang : combien font strictement mieux, plus un — des ex æquo partagent leur rang.
-        const rang = 1 + gardes.filter((x) => valeur(x, code)! > valeur(a, code)!).length;
-        tenues.set(a, [...(tenues.get(a) ?? []), { type: 'echelle', code, rang, sur: garder, seuil: seuil!, cible, principale: commune ? TOUTES_PRINCIPALES : a.main.code }]);
+        const rang = 1 + tous.filter((x) => ligne(x).value > ligne(a).value).length;
+        tenues.set(a, [...(tenues.get(a) ?? []), { type: 'echelle', code, rang, sur: garder, seuil: seuil!, cible, principale }]);
       }
     }
   }
@@ -573,28 +569,15 @@ export function trierArtefacts(artifacts: readonly ArtifactDetail[], { monstres,
   for (const v of valeursPar.values()) v.sort((a, b) => b - a);
   const rangDe = (a: ArtifactDetail, l: EffectLine, principale: number): RangLigne => {
     const v = valeursPar.get(cleRang(a, l.code, principale)) ?? [];
-    return { code: l.code, valeur: l.value, procs: (l.rolls ?? 0) + 1, rang: 1 + v.filter((x) => x > l.value).length, sur: v.length };
+    return { code: l.code, valeur: l.value, procs: l.rolls ?? 0, rang: 1 + v.filter((x) => x > l.value).length, sur: v.length };
   };
   const rangsDe = (a: ArtifactDetail): RangLigne[] => a.subs.filter((l) => isArtifactSub(l.code)).map((l) => rangDe(a, l, a.main.code));
   const echelleDe = new Map(echelles.map((e) => [`${e.sorte}|${e.cible}|${e.principale}|${e.code}`, e]));
-  const echelleDeLaLigne = (a: ArtifactDetail, code: number) => echelleDe.get(`${a.kind}|${cibleDe(a)}|${principaleDeLEchelle(code, a.main.code)}|${code}`);
+  const echelleDeLaLigne = (a: ArtifactDetail, code: number, principale = CODES_ELEMENTAIRES.has(code) ? TOUTES_PRINCIPALES : a.main.code) =>
+    echelleDe.get(`${a.kind}|${cibleDe(a)}|${principale}|${code}`);
 
-  // ── Les meilleurs du compte sur chaque propriété et chaque principale, toutes sortes et cibles
-  // confondues ; moins jouée, un seul, toutes principales confondues.
-  const codesDuCompte = new Set(artifacts.flatMap((a) => a.subs.map((s) => s.code).filter(isArtifactSub)));
-  for (const code of codesDuCompte) for (const principale of peuJouee(code) ? [TOUTES_PRINCIPALES] : PRINCIPALES) {
-    if (CODES_ELEMENTAIRES.has(code)) continue;
-    const porteurs = artifacts.filter((a) => !a.intangible && (!principale || a.main.code === principale) && a.subs.some((s) => s.code === code));
-    porteurs.sort(parValeur(code));
-    const meilleurs = porteurs.slice(0, peuJouee(code) ? MEILLEURS_PEU_JOUEE : MEILLEURS_DU_COMPTE);
-    for (const a of meilleurs) {
-      const rang = 1 + meilleurs.filter((x) => valeur(x, code)! > valeur(a, code)!).length;
-      if (!(tenues.get(a) ?? []).some((r) => r.type === 'echelle' && r.code === code)) tenues.set(a, [...(tenues.get(a) ?? []), { type: 'meilleurDuCompte', code, rang }]);
-    }
-  }
-
-  // La profondeur multi-coups d'un groupe (sorte, cible, principale) : les multi-coups joués ; en
-  // référence, la part de la principale parmi ceux de la cible.
+  // La profondeur multi-coups d'un groupe (sorte, cible, principale) : d'après les multi-coups joués ;
+  // en référence, la part de la principale parmi ceux de la cible.
   const profondeurMulti = (art: ArtifactDetail): number => {
     const cible = cibleDe(art);
     let compte = multisJoues.get(`${art.kind}|${cible}|${art.main.code}`) ?? 0;
@@ -603,8 +586,35 @@ export function trierArtefacts(artifacts: readonly ArtifactDetail[], { monstres,
       const partPrincipale = multis.length ? multis.filter((a) => a.main.code === art.main.code).length / multis.length : 0;
       compte = (REFERENCE_MULTI / 9) * taille * partPrincipale;
     }
-    return Math.max(MINIMUM_MULTI, Math.ceil(compte));
+    return Math.max(MINIMUM_MULTI, Math.ceil(FACTEUR_MULTI * compte));
   };
+
+  // Le classement multi-coups de chaque groupe : la somme des parts de plafond des lignes
+  // proportionnelles, avec celle qu'une conversion peut ajouter. Une seule ligne ne concourt que
+  // jamais convertie et à `PART_A_CONVERTIR`.
+  const multis = artifacts.flatMap((art) => {
+    const props = lignesProportionnelles(art);
+    if (art.intangible || !cibleDe(art) || !props.length || (props.length === 1 && !(convertible(art) && part(props[0]) >= PART_A_CONVERTIR))) return [];
+    const codes = props.map((s) => s.code);
+    const ajout = potentielDe(art, CODES_PROPORTIONNELS, ['multi'], codes).conversion;
+    if (props.length === 1 && !ajout) return [];
+    return [{
+      art,
+      somme: props.reduce((t, l) => t + part(l), ajout ? PART_CONVERSION : 0),
+      codes: props.length === 1 ? [...codes, ajout!.code] : codes,
+      conversion: props.length === 1 ? ajout : undefined,
+    }];
+  });
+  multis.sort((a, b) => (Math.abs(b.somme - a.somme) > 1e-9 ? b.somme - a.somme : departage.get(b.art)! - departage.get(a.art)!));
+  const dansSonGroupe = new Map<string, number>();
+  const multiDe = new Map(
+    multis.map((m) => {
+      const cle = `${m.art.kind}|${cibleDe(m.art)}|${m.art.main.code}`;
+      const rang = (dansSonGroupe.get(cle) ?? 0) + 1;
+      dansSonGroupe.set(cle, rang);
+      return [m.art, { ...m, rang }];
+    }),
+  );
 
   // La cohérence médiane de chaque groupe (sorte, cible, principale).
   const parGroupe = new Map<string, number[]>();
@@ -634,25 +644,18 @@ export function trierArtefacts(artifacts: readonly ArtifactDetail[], { monstres,
     const base = { art, ...c, potentiel: p.potentiel, conversion: p.conversion, score: scores.get(art)!, rangs, principale };
     if (art.intangible) return { ...base, verdict: 'garder', raisons: [{ type: 'intangible' }] };
     // Le meilleur rang d'abord : c'est la raison la plus forte.
-    const force = (r: Raison) => (r.type === 'meilleurDuCompte' ? r.rang / 100 : r.type === 'echelle' ? r.rang / r.sur : 1);
+    const force = (r: Raison) => (r.type === 'echelle' ? r.rang / r.sur : 1);
     const echelle = (tenues.get(art) ?? []).sort((a, b) => force(a) - force(b));
     if (echelle.length) return { ...base, verdict: 'garder', raisons: echelle };
     const quad = art.subs.find((s) => isArtifactSub(s.code) && (s.rolls ?? 0) >= AMELIORATIONS_QUAD);
     if (quad) return { ...base, verdict: 'garder', raisons: [{ type: 'quad', code: quad.code }] };
 
-    const groupe = groupeDe(art);
-    // Une seule ligne proportionnelle, solide, jamais convertie : elle concourt avec la seconde qu'elle
-    // peut recevoir.
-    let props = lignesProportionnelles(art).map((s) => s.code);
-    let seconde: Potentiel['conversion'];
-    if (props.length === 1 && ligneSolide(lignesProportionnelles(art)[0])) {
-      seconde = potentielDe(art, CODES_PROPORTIONNELS, ['multi'], props).conversion;
-      if (seconde) props = [...props, seconde.code];
-    }
-    if (props.length >= 2) {
-      const lire = valeurMulti(art, props);
-      const battuPar = groupe.filter((x) => bat(x, art, props, lire, departage)).length;
-      if (battuPar < profondeurMulti(art)) return { ...base, conversion: seconde ?? base.conversion, verdict: 'garder', raisons: [{ type: 'multi', codes: props, battuPar }] };
+    const m = multiDe.get(art);
+    if (m) {
+      const garder = profondeurMulti(art);
+      if (m.rang <= garder) return { ...base, conversion: m.conversion ?? base.conversion, verdict: 'garder', raisons: [{ type: 'multi', codes: m.codes, rang: m.rang, garder }] };
+      // Deux lignes déjà là : le classement tranche, rien ne la rattrape.
+      if (lignesProportionnelles(art).length >= 2) return { ...base, verdict: 'vendre', raisons: [{ type: 'multiDepasse', rang: m.rang, garder }] };
     }
 
     const battants = battantsDe(art);
@@ -662,11 +665,11 @@ export function trierArtefacts(artifacts: readonly ArtifactDetail[], { monstres,
     }
     // ⚠️ Sa ligne la plus montée n'est pas parmi les meilleures (sinon une échelle l'aurait
     // gardé) : sans autres lignes qui servent le même monstre, rien ne le retient.
-    const lignesDuPotentiel = p.conversion ? p.art.subs.filter((l) => isArtifactSub(l.code) && rolesDe(l.code).includes(p.role)) : c.lignesUtiles;
+    const lignesDuPotentiel = p.conversion ? p.art.subs.filter((l) => isArtifactSub(l.code) && sertLeRole(p.art, l.code, p.role)) : c.lignesUtiles;
     const utiles = lignesDuPotentiel.filter(ligneSolide);
     if (utiles.length <= 1 && principale) {
       const e = echelleDeLaLigne(art, principale.code);
-      const commune = echelleCommune(principale.code);
+      const commune = CODES_ELEMENTAIRES.has(principale.code);
       const ligne = commune ? rangDe(art, art.subs.find((l) => l.code === principale.code)!, TOUTES_PRINCIPALES) : principale;
       return { ...base, verdict: 'vendre', raisons: [{ type: 'lignePrincipale', ligne, commune, garder: e?.garder ?? 0, seuil: e?.seuil ?? null }] };
     }
@@ -680,28 +683,31 @@ export function trierArtefacts(artifacts: readonly ArtifactDetail[], { monstres,
   // Ce qui serait vendu, mais qu'une conversion ou la montée au +15 peut sauver.
   const rattraper = (j: ArtefactJuge): ArtefactJuge => {
     const { art } = j;
-    if (j.verdict !== 'vendre') return j;
+    if (j.verdict !== 'vendre' || j.raisons[0].type === 'multiDepasse') return j;
     const subs = art.subs.filter((l) => isArtifactSub(l.code));
     const sauve = (verdict: Verdict, raison: Raison): ArtefactJuge => ({ ...j, verdict, raisons: [raison] });
     if (convertible(art)) {
-      const autres = subs.filter((l) => !CODES_PROPORTIONNELS.includes(l.code)).sort((a, b) => part(a) - part(b));
+      const autres = subs
+        .filter((l) => remplacable(l) && !CODES_PROPORTIONNELS.includes(l.code))
+        .sort((a, b) => Number(j.lignesUtiles.includes(a)) - Number(j.lignesUtiles.includes(b)) || part(a) - part(b));
       const depart = lignesProportionnelles(art)
-        .filter((l) => (l.rolls ?? 0) >= AMELIORATIONS_A_CONVERTIR || part(l) >= 0.5)
+        .filter((l) => part(l) >= PART_A_CONVERTIR)
         .sort((a, b) => part(b) - part(a))[0];
       if (depart && autres.length) return sauve('garder', { type: 'aConvertir', code: depart.code, ligne: autres[0].code });
     }
     const reste = maxRolls(art.rarity) - artifactRolls(art);
-    if (art.level < 15 && reste > 0 && ROLES.some((role) => subs.filter((l) => rolesDe(l.code).includes(role)).length >= 2))
+    if (art.level < 15 && reste > 0 && ROLES.some((role) => subs.filter((l) => sertLeRole(art, l.code, role)).length >= 2))
       return sauve('voir', { type: 'pasMonte', reste });
     return j;
   };
   // ⚠️ Une pièce qui atteint le seuil d'une de ses échelles sans y avoir sa place a perdu un
   // départage : un cas limite, à voir, et la raison le dit.
   const exAequo = (j: ArtefactJuge): ArtefactJuge => {
-    if (j.verdict === 'garder' || j.art.intangible) return j;
+    if (j.verdict === 'garder' || j.art.intangible || j.raisons[0].type === 'multiDepasse') return j;
     const e = j.art.subs
-      .map((l) => ({ l, e: echelleDeLaLigne(j.art, l.code) }))
-      // Sur une ligne forte seulement : à son proc de départ, une valeur est partagée par des dizaines.
+      // Celle de sa principale, et la commune des élémentaires.
+      .flatMap((l) => [j.art.main.code, TOUTES_PRINCIPALES].map((p) => ({ l, e: echelleDeLaLigne(j.art, l.code, p) })))
+      // Sur une ligne forte seulement : sans amélioration, une valeur est partagée par des dizaines.
       .find(({ l, e }) => e && ligneForte(l) && e.seuil === l.value && e.auSeuil > 1);
     return e ? { ...j, verdict: 'voir', raisons: [{ type: 'exAequo', code: e.l.code, valeur: e.l.value, nb: e.e!.auSeuil, raison: j.raisons[0] }] } : j;
   };

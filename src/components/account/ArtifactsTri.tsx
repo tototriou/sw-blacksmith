@@ -118,6 +118,7 @@ export default function ArtifactsTri({ artifacts, monsters, box, utilises = AUCU
                 eff={artifactEfficiency(j.art)}
                 metric={metric}
                 cherches={AUCUN_CHERCHE}
+                etiquetteRoll={t.roll}
                 apres={j.art.subs.map((s) => <RangDeLigne key={s.code} art={j.art} rang={j.rangs.find((r) => r.code === s.code)} />)}
                 pied={<RaisonDuTri juge={j} choix={choix[j.art.id]} trancher={trancher} />}
               />
@@ -170,8 +171,8 @@ function RaisonDuTri({ juge, choix, trancher }: { juge: ArtefactJuge; choix?: Ch
         const groupe = !r.principale ? cible(r.cible) : `${cible(r.cible)}, ${jeu.stats[ARTIFACT_MAIN[r.principale].stat]}`;
         return t.raisons.echelle(r.rang, r.sur, propriete(r.code), groupe, valeur(r.code, r.seuil));
       }
-      case 'meilleurDuCompte': return t.raisons.meilleurDuCompte(r.rang, propriete(r.code));
-      case 'multi': return t.raisons.multi(r.codes.length, r.battuPar);
+      case 'multi': return t.raisons.multi(r.codes.length, r.rang, r.garder);
+      case 'multiDepasse': return t.raisons.multiDepasse(r.rang, r.garder);
       case 'battu': return t.raisons.battu(r.battuPar);
       case 'lignePrincipale': return t.raisons.lignePrincipale(propriete(r.ligne.code), valeur(r.ligne.code, r.ligne.valeur), r.ligne.procs, r.ligne.rang, r.ligne.sur, r.commune, r.garder, r.seuil === null ? null : valeur(r.ligne.code, r.seuil));
       case 'peuCoherent': return t.raisons.peuCoherent(Math.round(r.coherence), Math.round(r.mediane));
@@ -197,9 +198,10 @@ function RaisonDuTri({ juge, choix, trancher }: { juge: ArtefactJuge; choix?: Ch
   const bouton = (libelle: string, c: Choix | null) => <Bouton taille="sm" libelle={libelle} onClick={() => trancher(juge.art.id, c)} />;
   return (
     <div className="border-t border-border/40 pt-1.5 text-micro leading-snug" data-raison={premiere.type}>
-      <div className="flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
         <span className={`flex-none rounded px-1.5 py-px font-semibold ${PASTILLE[verdict]}`}>{t.verdicts[verdict]}</span>
         {juge.ou && <span className="truncate rounded border border-border-soft px-1.5 text-ink-dim" data-ou={juge.ou}>{t.ou[juge.ou]}</span>}
+        {!juge.art.subs.some((s) => s.enchant) && <span className="flex-none whitespace-nowrap rounded border border-border-soft px-1.5 text-ink-dim" data-jamais-roll>{t.jamaisRoll}</span>}
         {choix && <span className="ml-auto flex-none font-semibold text-ink">{t.tonChoix}</span>}
       </div>
       <p className="mt-1 font-mono tabular-nums text-ink-dim" title={t.coherenceAide}>

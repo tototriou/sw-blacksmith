@@ -130,6 +130,13 @@ export function testRenduCompteArtefactsTriPortes() {
   ok(texteVisible(choisie).includes('Ton choix') && boutons(choisie).some((b) => b.texte === 'Annuler'), 'un choix prime : la pièce passe à garder, et s’annule');
   ok(!page('vendre', { choix: { [faible.id]: 'garder' } }).includes('data-verdict="vendre"'), 'elle n’est plus à vendre');
   ok(!page('vendre', { choix: { 999999: 'garder' } }).includes('Ton choix'), 'un choix sur une pièce disparue ne compte pas');
+
+  // « Jamais roll » sur la pièce sans ligne convertie, « Roll » sur la ligne convertie.
+  ok(dormante.includes('data-jamais-roll') && texteVisible(dormante).includes('Jamais roll') && !dormante.includes('data-roll'), 'jamais convertie : l’étiquette « Jamais roll »');
+  faible.subs[1] = { ...faible.subs[1], enchant: true };
+  const convertie = page('vendre');
+  ok(/data-roll[^>]*>.*?Roll<\/span>/.test(convertie), 'la ligne convertie porte « Roll »');
+  egal((convertie.match(/data-jamais-roll/g) ?? []).length, (dormante.match(/data-jamais-roll/g) ?? []).length - 1, '… et la pièce n’a plus « Jamais roll »');
 }
 
 export function testRenduCompteMonstres() {

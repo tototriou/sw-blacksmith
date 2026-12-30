@@ -2019,6 +2019,8 @@ export const en: Dictionnaire = {
     explicationRang: 'At the end of each line, its rank among your artifacts of the same attribute or type and main stat that have this property.',
     autresEchelles: (n: number) => `and ${n} other propert${n > 1 ? 'ies' : 'y'} where it is among the best`,
     ou: { equipe: 'In a team', rta: 'In an RTA preset', monstre: 'Worn' },
+    roll: 'Rerolled',
+    jamaisRoll: 'Never rerolled',
     tonChoix: 'Your choice',
     boutons: { garder: 'Keep', vendre: 'Sell', annuler: 'Undo' },
     uneFoisRoll: (pct: number) => `${pct}% after a reroll`,
@@ -2031,12 +2033,11 @@ export const en: Dictionnaire = {
         `Tie: ${nb} artifacts have ${propriete} ${valeur}, and the lines of the kept ones fit better together.`,
       echelle: (rang: number, sur: number, propriete: string, cible: string, seuil: string) =>
         `#${rang} of ${sur} in ${propriete} (${cible}) · account threshold ${seuil}`,
-      meilleurDuCompte: (rang: number, propriete: string) => `${rang === 1 ? 'The best' : `#${rang}`} of the account in ${propriete}.`,
-      multi: (lignes: number, battuPar: number) =>
-        `${lignes} multi-hit lines: ${battuPar === 0 ? 'no piece does better' : `${battuPar} piece${battuPar > 1 ? 's do' : ' does'} better`} on all of them.`,
+      multi: (lignes: number, rang: number, garder: number) => `${lignes} multi-hit lines: #${rang} of its group, the first ${garder} are kept.`,
+      multiDepasse: (rang: number, garder: number) => `Multi-hit #${rang} of its group on additional damage: only the first ${garder} are kept.`,
       battu: (n: number) => `${n} comparable pieces do better on all its upgraded lines.`,
       lignePrincipale: (propriete: string, valeur: string, procs: number, rang: number, sur: number, commune: boolean, garder: number, seuil: string | null) =>
-        `Its most upgraded line, ${propriete} ${valeur} (${procs} proc${procs > 1 ? 's' : ''}), is #${rang} of ${sur}${commune ? ' all main stats combined' : ''}${seuil ? ` (the account keeps ${garder}, from ${seuil})` : ' and stays under half of its maximum'}. Its other lines do not go with it.`,
+        `Its most upgraded line, ${propriete} ${valeur} (${procs ? `${procs} proc${procs > 1 ? 's' : ''}` : 'no proc'}), is #${rang} of ${sur}${commune ? ' all main stats combined' : ''}${seuil ? ` (the account keeps ${garder}, from ${seuil})` : ''}. Its other lines do not go with it.`,
       peuCoherent: (coherence: number, mediane: number) => `Its lines fit poorly together: ${coherence}%, against ${mediane}% for an average comparable piece.`,
       coherent: (lignes: number, profil: string) => `${lignes} lines for one monster (${profil}), not among the best.`,
       peutServir: (monstres: string) => `Can serve ${monstres}.`,

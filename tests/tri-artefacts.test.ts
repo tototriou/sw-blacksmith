@@ -4,7 +4,7 @@
 import { ARTIFACT_SUB_MAX } from '../src/lib/artifacts';
 import { CLE_CHOIX_TRI, lireChoixTri } from '../src/hooks/useChoixTri';
 import { CLES_SESSION } from '../src/lib/session';
-import { AMELIORATIONS_QUAD, artefactsDesEquipes, artefactsPortes, BATTU_PAR, coherence, MINIMUM_ECHELLE, PENALITE_PRINCIPALE, PIECES_JOUEES_MINIMUM, trierArtefacts, type ContexteTri, type MonstreJouable } from '../src/lib/triArtefacts';
+import { AMELIORATIONS_QUAD, artefactsDesEquipes, CODES_AU_ROLL, artefactsPortes, BATTU_PAR, coherence, PENALITE_PRINCIPALE, PIECES_JOUEES_MINIMUM, PLACES_TOUJOURS, trierArtefacts, type ContexteTri, type MonstreJouable } from '../src/lib/triArtefacts';
 import type { IndexCompetences } from '../src/lib/indexCompetences';
 import type { ArtifactDetail, EffectLine } from '../src/types';
 import { egal, ok, titre } from './outils';
@@ -37,23 +37,27 @@ export function testTriArtefactsDemande() {
   egal(garder([...stock, ...auto], { utilises: { equipe: ids([...stock.slice(0, 30), ...auto]) } }), 30, 'l’équipement automatique ne compte pas');
 
   // Moins de PIECES_JOUEES_MINIMUM pièces jouées : la référence (vol de vie : 17 sur 9 cibles).
-  egal(garder(stock, { utilises: { equipe: ids(stock.slice(0, PIECES_JOUEES_MINIMUM - 1)) } }), Math.max(MINIMUM_ECHELLE, Math.ceil(17 / 9)), 'compte sans équipes, box vide : la référence entière');
+  egal(garder(stock, { utilises: { equipe: ids(stock.slice(0, PIECES_JOUEES_MINIMUM - 1)) } }), Math.max(PLACES_TOUJOURS, Math.ceil(17 / 9)), 'compte sans équipes, box vide : la référence entière');
   const vit = Array.from({ length: 40 }, (_, i) => piece([e(221, 190 - i, 2), e(214, 10, 1), e(210, 3), e(225, 2)]));
   egal(garder(vit, {}, 221), Math.ceil(99 / 9), '… en VIT prop : 99 sur 9 cibles');
   egal(garder(vit, { box: Array.from({ length: 250 }, () => MONSTRES[0]) }, 221), Math.ceil((99 / 9) * (250 / 751)), '… à la taille de la box');
 
-  // Une stat moins jouée : une seule place, toutes principales confondues.
-  const resu = (valeur: number, procs: number, a: Partial<ArtifactDetail> = {}) => piece([e(216, valeur, procs), e(214, 2), e(225, 2)], a);
-  const [premier, deuxieme] = [resu(20, 2), resu(18, 2, { main: { code: 101, value: 100 } })];
-  const devant = [premier, deuxieme].flatMap((a) => couvrir(piece([e(214, 2), e(225, 2)], { main: a.main })));
-  const jp = juge([premier, deuxieme, ...devant], premier);
-  const js = juge([premier, deuxieme, ...devant], deuxieme);
-  egal(jp.raisons.map((r) => r.type === 'echelle' && [r.code, r.rang, r.sur, r.principale]), [[216, 1, 1, 0]], 'une stat peu jouée garde son meilleur artéfact');
-  ok(js.verdict !== 'garder', `pas le deuxième (${js.verdict}, ${js.raisons[0].type})`);
-  const quad = resu(18, 4);
-  egal(juge([premier, quad, ...devant], quad).raisons[0].type, 'quad', 'un quad se garde quelle que soit la stat');
-  const jouees = Array.from({ length: 3 }, () => piece([e(216, 10, 1), e(217, 10, 1)]));
-  ok(juge([premier, deuxieme, ...devant, ...jouees], deuxieme, { utilises: { equipe: ids(jouees) } }).raisons.some((r) => r.type === 'echelle' && r.code === 216), 'trois jouées : trois places, comme les autres');
+  // Les trois meilleurs de chaque propriété dans leur groupe : gardés, joués ou non, si la ligne est
+  // améliorée ou convertie.
+  const resu = (v: number, rolls: number, a: Partial<ArtifactDetail> = {}) => piece([e(216, v, rolls), e(214, 2), e(225, 2)], a);
+  const quatre = [resu(20, 2), resu(19, 0), resu(18, 1), resu(17.5, 3)];
+  const devant = couvrir(piece([e(214, 2), e(225, 2)]));
+  const jugees = quatre.map((a) => juge([...quatre, ...devant], a));
+  egal(jugees.map((j) => j.raisons.some((r) => r.type === 'echelle' && r.code === 216)), [true, false, true, false], 'top 3 : le 2e à la valeur de départ et le 4e n’y sont pas');
+  const enchantee = piece([{ ...e(216, 19), enchant: true }, e(214, 2), e(225, 2)]);
+  egal(juge([enchantee, ...devant], enchantee).raisons[0].type, 'echelle', 'une ligne convertie compte, sans amélioration');
+  const quad = resu(17, 4);
+  egal(juge([...quatre, quad, ...devant], quad).raisons[0].type, 'quad', 'un quad se garde quel que soit son rang');
+  // Au-delà du 3e : une place jouée, mais 75 % de la valeur du 3e au moins.
+  const serie = [30, 29, 28, 22, 20].map((v) => piece([e(215, v, 2), e(214, 2), e(225, 2)]));
+  const cinqJouees = Array.from({ length: 40 }, () => piece([e(215, 12, 1), e(214, 2, 1)]));
+  const rs = trierArtefacts([...serie, ...cinqJouees], { monstres: MONSTRES, utilises: { equipe: ids(cinqJouees) } });
+  egal(serie.map((a) => rs.juges.find((j) => j.art === a)!.raisons.some((r) => r.type === 'echelle' && r.code === 215)), [true, true, true, true, false], '22 passe (75 % de 28 : 21), 20 non');
 
   titre('tri des artéfacts — les pièces des équipes');
   const art = (id: number) => ({ id });
@@ -134,9 +138,8 @@ export function testTriArtefactsVerdicts() {
   const jpv = rp.juges.find((j) => j.art === enPv)!;
   ok(jpv.verdict === 'garder' && jpv.raisons.some((x) => x.type === 'echelle' && x.code === 215 && x.principale === 100 && x.rang === 1), 'dix meilleures en ATQ : la meilleure en PV est gardée, première de son échelle');
   egal(jpv.rangs.find((x) => x.code === 215)?.rang, 1, 'son rang se compte parmi les PV');
-  // La profondeur se partage : trois places par cible, dix porteurs sur onze en ATQ.
-  egal(rp.echelles.find((x) => x.code === 215 && x.cible === 'wind' && x.principale === 101)?.garder, Math.round((MINIMUM_ECHELLE * 10) / 11), 'la profondeur partagée selon la part de chaque principale');
-  egal(rp.echelles.find((x) => x.code === 215 && x.cible === 'wind' && x.principale === 100)?.garder, 1, '… et au moins une place pour chacune');
+  // Chaque principale a ses trois places.
+  egal(rp.echelles.filter((x) => x.code === 215 && x.cible === 'wind').map((x) => [x.principale, x.garder]).sort(), [[100, 3], [101, 3]], 'trois places par principale au moins');
 
   // ⚠️ Le cas relevé : quatre bombes à 13 % sur le type Support, une échelle de trois. Le départage
   // garde les plus cohérentes ; celle qui part le dit.
@@ -148,9 +151,9 @@ export function testTriArtefactsVerdicts() {
   const perdue = jb4[0].raisons[0];
   egal(perdue.type === 'exAequo' && [perdue.code, perdue.valeur, perdue.nb], [210, 13, 4], 'la quatrième le dit : ex æquo à quatre sur la bombe à 13 %');
   egal(jb4.slice(1).map((j) => { const r = j.raisons.find((x) => x.type === 'echelle' && x.code === 210); return r?.type === 'echelle' && r.rang; }), [1, 1, 1], 'des ex æquo partagent leur rang');
-  // Le meilleur de chaque propriété : toujours gardé, même faible ou contredit par sa principale.
+  // Le meilleur de chaque propriété : gardé même faible, dès qu'il a une amélioration.
   const seulFaible = arte({ element: 'fire', subs: [e(216, 5, 1), e(210, 3), e(225, 2), e(214, 3)] });
-  egal(juge([seulFaible], seulFaible).raisons[0].type, 'echelle', 'le seul porteur d’une propriété, sous le plancher : gardé, c’est le meilleur');
+  egal(juge([seulFaible], seulFaible).raisons[0].type, 'echelle', 'le seul porteur d’une propriété, amélioré une fois : gardé');
   const defPv = arte({ kind: 'archetype', element: undefined, archetype: 'defense', main: { code: 100, value: 1500 }, subs: [e(220, 16, 3), e(210, 3), e(225, 2), e(216, 4)] });
   const moinsBons = Array.from({ length: 14 }, (_, i) => arte({ kind: 'archetype', element: undefined, archetype: 'defense', main: { code: 102, value: 100 }, subs: [e(220, 14 - (i % 3), 3), e(210, 3), e(225, 2), e(216, 4)] }));
   const jd = juge([defPv, ...moinsBons], defPv);
@@ -163,16 +166,6 @@ export function testTriArtefactsVerdicts() {
   const jq = juge([quad, ...devantQuad, ...couvrir(quad)], quad);
   egal([jq.verdict, jq.raisons[0].type], ['garder', 'quad'], 'quatre améliorations sur une ligne, douze pièces devant : gardé, c’est un quad');
 
-  // Les trois meilleurs du compte sur une propriété, toutes cibles confondues : gardés, même quand
-  // leur cible a déjà mieux.
-  const ailleurs = [arte({ element: 'water', subs: [e(206, 20, 3), e(210, 3), e(225, 2), e(216, 4)] })];
-  const troisieme = arte({ element: 'fire', subs: [e(206, 18.5, 2), e(210, 2), e(225, 1), e(216, 3)] });
-  const devantLui = [arte({ element: 'fire', subs: [e(206, 19, 3), e(210, 3), e(225, 2), e(216, 4)] })];
-  const jt = juge([...ailleurs, troisieme, ...devantLui], troisieme);
-  ok(jt.verdict === 'garder' && jt.raisons.some((r) => (r.type === 'meilleurDuCompte' || r.type === 'echelle') && r.code === 206), `troisième du compte en effet de buff de VIT, derrière d’autres de son élément : gardé (${jt.raisons[0].type})`);
-  const quatrieme = arte({ element: 'fire', subs: [e(206, 18, 2), e(210, 2), e(225, 1), e(216, 3)] });
-  ok(!juge([...ailleurs, troisieme, quatrieme, ...devantLui, ...couvrir(quatrieme)], quatrieme).raisons.some((r) => r.type === 'meilleurDuCompte'), 'au-delà du troisième du compte : plus pour cette raison');
-
   // Un intangible : toujours.
   const joker = arte({ intangible: true, subs: [e(210, 2)] });
   egal(juge([...stock, joker], joker).raisons[0].type, 'intangible', 'un intangible se garde toujours');
@@ -183,13 +176,16 @@ export function testTriArtefactsVerdicts() {
   egal([jm.verdict, jm.raisons[0].type], ['garder', 'multi'], 'deux lignes de dégâts proportionnels : gardé');
   const contreDit = arte({ element: 'fire', main: { code: 100, value: 1500 }, subs: [e(219, 8, 1), e(221, 60, 1), e(210, 3), e(225, 2)] });
   egal(juge([contreDit, ...couvrir(contreDit)], contreDit).raisons[0].type, 'multi', 'ATQ prop et VIT prop sur une principale PV : un multi-coups, la principale n’y change rien');
-  const mieux = Array.from({ length: 12 }, () => arte({ element: 'fire', main: { code: 101, value: 100 }, subs: [e(219, 9, 1), e(221, 70, 1), e(225, 2), e(216, 4)] }));
-  ok(juge([multi, ...mieux], multi).verdict !== 'garder' || juge([multi, ...mieux], multi).raisons[0].type === 'echelle', 'douze pièces font mieux sur les deux : plus gardé comme multi-coups');
-  // La profondeur suit les multi-coups joués.
-  const vingt = [...mieux, ...Array.from({ length: 18 }, () => arte({ ...mieux[0], id: ++n })), ...couvrir(multi), ...couvrir(multi)];
-  ok(juge([multi, ...vingt], multi).raisons[0].type !== 'multi', 'trente meilleures, rien de joué : au-delà de la référence');
-  const joues = Array.from({ length: 31 }, (_, i) => arte({ element: 'fire', main: { code: 101, value: 100 }, subs: [e(219, 5 + i * 0.01, 1), e(221, 30, 1), e(225, 2), e(216, 4)] }));
-  egal(juge([multi, ...vingt, ...joues], multi, { utilises: { equipe: new Set(joues.map((a) => a.id)) } }).raisons[0].type, 'multi', 'la même, plus de multi-coups joués que de pièces meilleures : gardée');
+  // Quatre pièces meilleures en somme : hors des échelles aussi (sous 75 % du 3e), le classement tranche.
+  const mieux = [0, 1, 2, 3].map((i) => arte({ element: 'fire', main: { code: 101, value: 100 }, subs: [e(219, 18 - i, 2), e(221, 100, 1), e(225, 2), e(216, 4)] }));
+  // Trente pièces jouées sans multi-coups : le minimum de 4 places.
+  const sansMulti = Array.from({ length: PIECES_JOUEES_MINIMUM }, () => arte({ subs: [e(216, 1)] }));
+  const jd4 = juge([multi, ...mieux, ...sansMulti], multi, { utilises: { equipe: new Set(sansMulti.map((a) => a.id)) } });
+  egal([jd4.verdict, jd4.raisons[0]], ['vendre', { type: 'multiDepasse', rang: 5, garder: 4 }], 'cinquième à la somme des parts, quatre gardées : à vendre, sans passer par « à voir »');
+  // La profondeur suit les multi-coups joués, une fois et demie.
+  const joues = Array.from({ length: 31 }, () => arte({ element: 'fire', main: { code: 101, value: 100 }, subs: [e(219, 2, 1), e(221, 20, 1), e(225, 2), e(216, 4)] }));
+  const jj = juge([multi, ...mieux, ...joues], multi, { utilises: { equipe: new Set(joues.map((a) => a.id)) } }).raisons[0];
+  egal(jj.type === 'multi' && [jj.rang, jj.garder], [5, 47], '31 multi-coups joués : 47 places');
 
   // Battu sur toutes ses lignes améliorées.
   const moyen = arte({ element: 'wind', subs: [e(214, 8, 1), e(215, 12, 1), e(210, 3), e(225, 2)] });
@@ -221,7 +217,7 @@ export function testTriArtefactsVerdicts() {
   const soins = Array.from({ length: 20 }, (_, i) => arte({ kind: 'archetype', element: undefined, archetype: 'support', subs: [e(406, 25 - (i % 5), 3), e(210, 3), e(225, 2), e(216, 4)] }));
   const releve = arte({ kind: 'archetype', element: undefined, archetype: 'support', subs: [e(406, 15, 2), e(219, 2), e(222, 11, 1), e(221, 28)] });
   const jr = juge([releve, ...soins], releve);
-  egal([jr.principale?.code, jr.principale?.procs, jr.principale?.rang, jr.principale?.sur], [406, 3, 21, 21], 'la ligne qui fait la pièce : les soins S3, trois procs, 21e sur 21');
+  egal([jr.principale?.code, jr.principale?.procs, jr.principale?.rang, jr.principale?.sur], [406, 2, 21, 21], 'la ligne qui fait la pièce : les soins S3, deux procs (sans la valeur de départ), 21e sur 21');
   ok(jr.raisons[0].type !== 'lignePrincipale' || jr.raisons[0].ligne.code === 406, 'le verdict parle des soins, pas d’une autre ligne');
   egal(jr.rangs.map((r) => [r.code, r.rang]), [[406, 21], [219, 1], [222, 1], [221, 1]], 'chaque ligne a son rang : vingt font mieux en soins S3, aucune sur les trois autres');
   const ligneEnPv = arte({ subs: [e(306, 14, 2)] });
@@ -245,12 +241,16 @@ const vingtMeilleures = (art: ArtifactDetail) =>
 export function testTriArtefactsConversion() {
   titre('tri des artéfacts — la conversion et la montée');
   const vit = arte({ main: { code: 101, value: 100 }, subs: [e(221, 123, 2), e(214, 6), e(216, 5), e(225, 3)] });
-  const jv = juge([vit, ...vingtMeilleures(vit)], vit);
-  egal([jv.verdict, jv.raisons[0]], ['garder', { type: 'aConvertir', code: 221, ligne: 225 }], 'VIT prop. montée, jamais convertie, vingt meilleures : gardée, la ligne la moins utile à remplacer');
+  // Trente multi-coups meilleurs : les places multi-coups du groupe sont prises.
+  const multisPris = Array.from({ length: 30 }, () => arte({ main: vit.main, subs: [e(221, ARTIFACT_SUB_MAX[221] * 0.9, 3), e(219, ARTIFACT_SUB_MAX[219] * 0.9, 3)] }));
+  const jv = juge([vit, ...multisPris, ...vingtMeilleures(vit)], vit);
+  egal([jv.verdict, jv.raisons[0]], ['garder', { type: 'aConvertir', code: 221, ligne: 216 }], 'VIT prop. montée, jamais convertie, vingt meilleures : gardée, la ligne la moins utile à remplacer');
   const convertie = arte({ main: vit.main, subs: [e(221, 123, 2), e(214, 6), e(216, 5), { ...e(225, 3), enchant: true }] });
   egal(juge([convertie, ...vingtMeilleures(convertie)], convertie).verdict, 'vendre', 'la même, déjà convertie : à vendre');
   const atq = arte({ main: vit.main, subs: [e(219, 11, 1), e(214, 6), e(216, 5), e(225, 3)] });
   egal(juge([atq, ...vingtMeilleures(atq)], atq).verdict, 'garder', 'ATQ prop. à 11 %, jamais convertie : gardée');
+  const courte = arte({ main: vit.main, subs: [e(221, 91, 2), e(214, 6), e(216, 5), e(225, 3)] });
+  ok(!juge([courte, ...vingtMeilleures(courte)], courte).raisons.some((r) => r.type === 'aConvertir' || r.type === 'multi'), 'VIT prop. à 91 % (sous la moitié), deux améliorations : ni à convertir, ni multi-coups');
 
   const rien = arte({ subs: [e(216, 5), e(225, 3), e(210, 3), e(308, 5)] });
   egal(juge([rien, ...vingtMeilleures(rien)], rien).verdict, 'vendre', 'ni rôle commun ni potentiel : à vendre');
@@ -268,14 +268,44 @@ export function testTriArtefactsConversion() {
   const tient = (art: ArtifactDetail) => re.find((j) => j.art === art)!.raisons.some((r) => r.type === 'echelle' && r.code === 215);
   egal([Math.round(re[0].potentiel), tient(avecElle), tient(sansElle)], [Math.round(re[1].potentiel), true, false], 'à potentiel égal, la convertie prend la dernière place');
   // Une seule ligne proportionnelle, jamais convertie : elle concourt en multi-coups.
-  const futur = arte({ element: 'fire', main: { code: 101, value: 100 }, subs: [e(219, 8, 1), e(214, 6), e(216, 5), e(225, 3)] });
+  const futur = arte({ element: 'fire', main: { code: 101, value: 100 }, subs: [e(219, 11, 1), e(214, 6), e(216, 5), e(225, 3)] });
   const jm = juge([futur, ...couvrir(futur)], futur);
   ok(jm.raisons[0].type === 'multi' && !!jm.conversion, 'une ligne proportionnelle, une seconde possible : un multi-coups');
+
+  titre('tri des artéfacts — on ne roll jamais une ligne améliorée');
+  const toutes = arte({ main: vit.main, subs: [e(221, 123, 2), e(214, 6, 1), e(216, 5, 1), e(225, 3, 1)] });
+  const jt = juge([toutes, ...vingtMeilleures(toutes)], toutes);
+  egal([jt.conversion, jt.potentiel === jt.coherence, jt.raisons.some((r) => r.type === 'aConvertir' || r.type === 'multi')], [undefined, true, false], 'toutes les lignes améliorées : aucun potentiel, rien à convertir');
+  const uneLibre = arte({ main: vit.main, subs: [e(221, 123, 2), e(214, 6), e(216, 5, 1), e(225, 3, 1)] });
+  const ju = juge([uneLibre, ...multisPris, ...vingtMeilleures(uneLibre)], uneLibre);
+  egal(ju.raisons[0], { type: 'aConvertir', code: 221, ligne: 214 }, 'une seule ligne à 0 : c’est elle qui part, même si une autre sert moins');
+  const conversionDe = (subs: EffectLine[], a: Partial<ArtifactDetail> = {}) => {
+    const art = arte({ subs, ...a });
+    return juge([art], art).conversion;
+  };
+  egal(conversionDe([e(401, 20, 2), e(224, 4, 1), e(216, 5), e(225, 3, 1)], { main: vit.main })?.ligne, 216, 'le potentiel ne remplace que la ligne à 0');
+
+  titre('tri des artéfacts — ce qu’on cherche en roll');
+  egal([CODES_AU_ROLL.tous, CODES_AU_ROLL.nuker], [[218, 219, 220, 221, 206], [224, 400, 401, 410, 411, 222, 223, 300, 301, 302, 303, 304]], 'les propriétés cherchées');
+  // Soins et précision se complètent, mais ne se cherchent pas : seule la VIT ou une prop. vient.
+  const soin = conversionDe([e(406, 15, 2), e(404, 10, 2), e(216, 5), e(225, 3)]);
+  egal(soin?.code, 206, 'un soigneur : l’effet d’augmentation de VIT, jamais des soins ni de la précision');
+  const bombe = arte({ main: vit.main, subs: [e(210, 13, 3), e(409, 10, 1), e(216, 2), e(214, 2)] });
+  const jbo = juge([bombe], bombe);
+  ok(jbo.role === 'bombeur' && jbo.potentiel === jbo.coherence, 'un poseur de bombes : aucune propriété cherchée, aucun potentiel');
+  egal(CODES_AU_ROLL.tous.indexOf(conversionDe([e(400, 15, 2), e(401, 10, 2), e(216, 5), e(225, 3, 1)], { main: vit.main })!.code) < 4, true, 'à cohérence égale, les dégâts proportionnels d’abord');
 
   const jeune = arte({ level: 9, subs: [e(305, 9, 1), e(306, 5), e(225, 3), e(216, 5)] });
   const jj = juge([jeune, ...vingtMeilleures(jeune)], jeune);
   egal([jj.verdict, jj.raisons[0]], ['voir', { type: 'pasMonte', reste: 3 }], 'pas au +15, deux lignes du même rôle : à voir');
   elementairesEtConversion();
+
+  titre('tri des artéfacts — infligés et reçus du même élément');
+  const main = { code: 101, value: 100 };
+  const paire = coherence(arte({ main, subs: [e(304, 15, 2), e(309, 12, 1), e(210, 3), e(225, 2)] }));
+  ok(paire.lignesUtiles.some((l) => l.code === 309), 'reçus des Ténèbres à côté d’infligés aux Ténèbres : utile au nuker');
+  const autre = coherence(arte({ main, subs: [e(304, 15, 2), e(306, 12, 1), e(210, 3), e(225, 2)] }));
+  ok(!(autre.role === 'nuker' && autre.lignesUtiles.some((l) => l.code === 306)) && paire.coherence > autre.coherence, 'un autre élément ne s’ajoute pas');
 }
 
 export function testTriArtefactsAucunMonstre() {
@@ -308,6 +338,8 @@ function elementairesEtConversion() {
   const stockAutour = (art: ArtifactDetail) => [
     art,
     ...Array.from({ length: 5 }, () => arte({ main: { code: 101, value: 100 }, subs: [e(306, 27, 3)] })),
+    // … et trois dans sa principale : hors du top 3 de son groupe.
+    ...Array.from({ length: 3 }, () => arte({ subs: [e(306, 27, 3)] })),
     ...art.subs.filter((l) => l.code !== 306).flatMap((l) => Array.from({ length: 12 }, () => arte({ subs: [e(l.code, ARTIFACT_SUB_MAX[l.code] * 0.9, 3)] }))),
     ...Array.from({ length: 40 }, () => arte({ subs: [e(216, 1)] })),
   ];

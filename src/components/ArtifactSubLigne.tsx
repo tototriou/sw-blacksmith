@@ -18,10 +18,13 @@ export default function ArtifactSubLigne({
   sub,
   vise = false,
   suffixe,
+  etiquetteRoll,
 }: {
   sub: EffectLine;
   // Au bout de la ligne, à droite (le rang de la ligne dans le Tri des artéfacts).
   suffixe?: ReactNode;
+  // Nomme en toutes lettres la ligne convertie (le Tri) ; sans lui, la seule flèche.
+  etiquetteRoll?: string;
   /**
    * Ligne RECHERCHÉE (écho d'un filtre) — un liseré d'accent et un fond à
    * 8 %, rien de plus. Propre à l'inventaire, où l'œil balaie 60 tuiles de 4
@@ -66,11 +69,17 @@ export default function ArtifactSubLigne({
         {apres}
       </span>
       {/* Substat MODIFIÉ (converti dans le jeu). */}
-      {sub.enchant && (
-        <span className="mt-0.5 flex-none" title={textes.pieces.proprieteModifiee}>
-          <RotateCw size={9} className="text-orange-400" />
-        </span>
-      )}
+      {sub.enchant &&
+        (etiquetteRoll ? (
+          <span className="flex flex-none items-center gap-0.5 whitespace-nowrap rounded bg-warn-soft px-1 font-semibold text-warn" title={textes.pieces.proprieteModifiee} data-roll>
+            <RotateCw size={9} aria-hidden />
+            {etiquetteRoll}
+          </span>
+        ) : (
+          <span className="mt-0.5 flex-none" title={textes.pieces.proprieteModifiee}>
+            <RotateCw size={9} className="text-orange-400" />
+          </span>
+        ))}
       {suffixe}
     </div>
   );

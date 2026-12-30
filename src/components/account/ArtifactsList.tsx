@@ -600,6 +600,7 @@ export const ArtTile = memo(function ArtTile({
   cherches,
   apres,
   pied,
+  etiquetteRoll,
 }: {
   art: ArtifactDetail;
   // Passés en props plutôt que recalculés : ils le sont déjà une fois pour
@@ -612,6 +613,7 @@ export const ArtTile = memo(function ArtTile({
   // Le Tri : au bout de chaque ligne (dans l'ordre de `art.subs`) et au pied de la tuile.
   apres?: ReactNode[];
   pied?: ReactNode;
+  etiquetteRoll?: string;
 }) {
   const jeu = useTraduction().jeu;
   const grade = art.rarity in RARITY_META ? art.rarity : 1;
@@ -666,7 +668,7 @@ export const ArtTile = memo(function ArtTile({
               son propre formatage : deux rendus de la même donnée, dont un seul
               ressemblait au jeu. */}
           {art.subs.map((s, j) => (
-            <ArtifactSubLigne key={j} sub={s} vise={cherches.has(s.code)} suffixe={apres?.[j]} />
+            <ArtifactSubLigne key={j} sub={s} vise={cherches.has(s.code)} suffixe={apres?.[j]} etiquetteRoll={etiquetteRoll} />
           ))}
         </div>
         {pied}
