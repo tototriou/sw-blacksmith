@@ -72,16 +72,24 @@ export default function testVitesse() {
   const tick4 = { n: 4, tick: 358 };
   const tick7 = { n: 7, tick: 205 };
   egal(indicationsTick(363, 286), [{ genre: 'atteint', ...tick4, diff: 5 }], '363 en visant 286 → tick 4 atteint, plus « +77 au-dessus de 286 »');
-  egal(indicationsTick(350, 286), [{ genre: 'proche', ...tick4, diff: 8 }], '350 en visant 286 → il manque 8 pour le tick 4');
+  egal(
+    [302, 347, 348, 357].map((v) => indicationsTick(v, 286)),
+    [302, 347, 348, 357].map((v) => [
+      { genre: 'suivant', ...tick4, diff: 358 - v },
+      { genre: 'auDessus', tick: 286, diff: v - 286 },
+    ]),
+    'entre deux ticks : les deux écarts, du début à la fin de la plage'
+  );
+  egal(indicationsTick(380, 286), [{ genre: 'auDessus', tick: 358, diff: 22 }], 'au-dessus du tick le plus rapide : le surplus seul');
   egal(indicationsTick(300, 286), [{ genre: 'auDessus', tick: 286, diff: 14 }], '300 en visant 286 → +14');
   egal(indicationsTick(286, 286), [{ genre: 'pile', tick: 286, diff: 0 }], 'pile au tick visé');
-  egal(indicationsTick(280, 286), [{ genre: 'manque', tick: 286, diff: 6 }], 'proche du tick visé : dit une seule fois');
+  egal(indicationsTick(280, 286), [{ genre: 'manque', tick: 286, diff: 6 }, { genre: 'auDessus', tick: 239, diff: 41 }], 'le tick visé est aussi le suivant : dit une seule fois');
   egal(
     indicationsTick(210, 239),
     [{ genre: 'manque', tick: 239, diff: 29 }, { genre: 'atteint', ...tick7, diff: 5 }],
     'sous le tick visé : ce qui manque, puis le tick 7 atteint'
   );
-  egal(indicationsTick(200, 0), [{ genre: 'proche', ...tick7, diff: 5 }], 'sans tick visé, proche du tick 7 → il manque 5');
+  egal(indicationsTick(200, 0), [{ genre: 'suivant', ...tick7, diff: 5 }], 'sans tick visé, proche du tick 7 → il manque 5');
   egal(indicationsTick(205, 0), [{ genre: 'atteint', ...tick7, diff: 0 }], 'sans tick visé, pile au tick 7');
   egal(indicationsTick(180, 0), [], 'sans tick visé, loin de tout tick → rien');
   egal(indicationsTick(null, 286), [], 'vitesse inconnue → rien');

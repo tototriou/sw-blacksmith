@@ -63,36 +63,47 @@ export function tickDanger(
 }
 
 // Ce qu'une place dit de sa vitesse de combat, une indication par pastille.
-//  - `manque`, `auDessus`, `pile` : l'écart au tick VISÉ ;
-//  - `atteint`, `proche` : un AUTRE tick, franchi (de `diff`) ou à portée (il manque `diff`).
+//  - `manque`, `pile` : l'écart au tick VISÉ ;
+//  - `auDessus` : l'écart au tick franchi, visé ou non ;
+//  - `atteint` : au tick (0 à 15 au-dessus), sur un autre que celui visé ;
+//  - `suivant` : ce qui manque pour le tick juste au-dessus.
 export type IndicationTick =
   | { genre: 'manque' | 'auDessus' | 'pile'; tick: number; diff: number }
-  | { genre: 'atteint' | 'proche'; n: number; tick: number; diff: number };
+  | { genre: 'atteint' | 'suivant'; n: number; tick: number; diff: number };
 
 // `vise` : la vitesse du tick visé, 0 si aucun.
 //
-// ⚠️ **Au-dessus du tick visé, on parle du tick où le monstre joue VRAIMENT** : à 363, « tick 4
-// atteint » remplace « +77 au-dessus de 286 ». En dessous, ce qui manque pour le tick visé
-// reste dit d'abord : c'est la demande de l'utilisateur.
+// ⚠️ **Au tick, un seul repère ; entre deux ticks, les DEUX écarts, sur toute la plage** — comme
+// `fautePhrase`. N'annoncer ce qui manque qu'à l'approche du tick ferait changer la place de
+// discours d'un point à l'autre.
 export function indicationsTick(combat: number | null, vise: number): IndicationTick[] {
   if (combat === null) return [];
   if (vise > 0 && combat === vise) return [{ genre: 'pile', tick: vise, diff: 0 }];
 
   const manqueVise: IndicationTick[] =
     vise > 0 && combat < vise ? [{ genre: 'manque', tick: vise, diff: vise - combat }] : [];
+  const i = TICKS_DE_COMBAT.findIndex((t) => combat >= t.value);
+  const franchi = i < 0 ? null : TICKS_DE_COMBAT[i];
+  const suivant = i < 0 ? TICKS_DE_COMBAT[TICKS_DE_COMBAT.length - 1] : TICKS_DE_COMBAT[i - 1];
 
-  // À portée d'un tick plus rapide que celui où il joue : c'est l'information utile.
-  const proche = TICKS_DE_COMBAT.find((t) => combat < t.value && t.value - combat <= TICK_BELOW_MARGIN);
-  if (proche) {
-    return proche.value === vise
-      ? manqueVise
-      : [...manqueVise, { genre: 'proche', n: proche.n, tick: proche.value, diff: proche.value - combat }];
+  if (franchi && combat - franchi.value <= TICK_ABOVE_MARGIN) {
+    const diff = combat - franchi.value;
+    return franchi.value === vise
+      ? [{ genre: 'auDessus', tick: vise, diff }]
+      : [...manqueVise, { genre: 'atteint', n: franchi.n, tick: franchi.value, diff }];
   }
 
-  const atteint = TICKS_DE_COMBAT.find((t) => combat >= t.value);
-  if (!atteint) return manqueVise;
-  if (atteint.value === vise) return [{ genre: 'auDessus', tick: vise, diff: combat - vise }];
-  return [...manqueVise, { genre: 'atteint', n: atteint.n, tick: atteint.value, diff: combat - atteint.value }];
+  const manqueSuivant: IndicationTick[] =
+    suivant &&
+    suivant.value !== vise &&
+    // Loin sous le tick le plus lent, rien à signaler : le monstre n'en vise aucun.
+    (franchi || suivant.value - combat <= TICK_BELOW_MARGIN)
+      ? [{ genre: 'suivant', n: suivant.n, tick: suivant.value, diff: suivant.value - combat }]
+      : [];
+  const surplus: IndicationTick[] = franchi
+    ? [{ genre: 'auDessus', tick: franchi.value, diff: combat - franchi.value }]
+    : [];
+  return [...manqueVise, ...manqueSuivant, ...surplus];
 }
 
 // Message d'alerte d'une équipe, monstre par monstre.

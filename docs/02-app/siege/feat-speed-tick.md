@@ -419,15 +419,18 @@ Marges : `TICK_BELOW_MARGIN = 10`, `TICK_ABOVE_MARGIN = 15`.
 Les boutons ne visent que 286 et 239, mais la place dit aussi les **ticks 4 (358) et 7 (205)** :
 on rune un monstre très rapide ou très lent, au tick.
 
-| Un AUTRE tick que celui visé | Affichage |
+| Vitesse de combat | Affichage |
 |-----|-----------|
-| atteint | « tick 4 (358) atteint +5 » (`good` jusqu'à +15, bleu au-delà) |
-| à 1–10 près | « manque 5 pour 205 (tick 7) » (`warn` sur `warn-soft`) |
+| au tick (0 à 15 au-dessus), sur un autre que celui visé | « tick 4 (358) atteint +5 » (`good`) |
+| entre deux ticks | « manque 11 pour 358 (tick 4) » (`warn` sur `warn-soft`), puis « +61 au-dessus de 286 » |
+| à 1–10 sous 205 | « manque 5 pour 205 (tick 7) » |
+| plus de 15 au-dessus de 358 | « +22 au-dessus de 358 » |
 
-- **Au-dessus du tick visé**, cette indication **remplace** « +77 au-dessus de 286 ». **En
-  dessous**, elle **suit** « manque 29 pour 239 » : le tick visé reste la demande de l'utilisateur.
-- À portée d'un tick plus rapide, on dit ce qui manque pour lui, pas le tick déjà franchi.
-- **Sans tick visé**, elle s'affiche seule (c'est ainsi qu'on rune au 4 ou au 7), sauf dans une
+- ⚠️ **Entre deux ticks, les deux écarts sur TOUTE la plage**, comme le message d'équipe :
+  n'annoncer ce qui manque qu'à l'approche du tick ferait changer la place de discours d'un point
+  à l'autre.
+- **Sous le tick visé**, « manque 29 pour 239 » vient d'abord : c'est la demande de l'utilisateur.
+- **Sans tick visé**, elles s'affichent seules (c'est ainsi qu'on rune au 4 ou au 7), sauf dans une
   équipe avec un Swift ou Leo, qui ne se juge pas au tick.
 
 « Manque » et « pile au tick » prennent les couleurs d'ÉTAT sur leur fond doux,

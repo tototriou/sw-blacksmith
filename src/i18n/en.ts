@@ -3403,7 +3403,7 @@ export const en: Dictionnaire = {
     pileAuTick: (tick: number) => `right on tick ${tick}`,
     // Another tick than the target: its number, then its speed.
     tickAtteint: (n: number, tick: number, surplus: number) => `tick ${n} (${tick}) reached${surplus > 0 ? ` +${surplus}` : ''}`,
-    tickProche: (n: number, tick: number, manque: number) => `${manque} short of ${tick} (tick ${n})`,
+    tickSuivant: (n: number, tick: number, manque: number) => `${manque} short of ${tick} (tick ${n})`,
     glisser: 'Drag to swap',
     dejaPremier: 'Already in first position',
     gaucheLeader: 'Move left (becomes the leader)',

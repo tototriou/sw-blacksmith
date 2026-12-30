@@ -178,7 +178,10 @@ export function testRenduSiegeTicksVoisins() {
   };
   const rapide = texte(363, 286);
   ok(rapide.includes('tick 4 (358) atteint +5') && !rapide.includes('au-dessus de 286'), '363 en visant 286 : « tick 4 (358) atteint +5 »');
-  ok(texte(350, 286).includes('manque 8 pour 358 (tick 4)'), '350 : « manque 8 pour 358 (tick 4) »');
+  for (const v of [347, 348]) {
+    const t = texte(v, 286);
+    ok(t.includes(`manque ${358 - v} pour 358 (tick 4)`) && t.includes(`+${v - 286} au-dessus de 286`), `${v} : ce qui manque pour le tick 4 et le surplus sur 286`);
+  }
   ok(texte(200, 0).includes('manque 5 pour 205 (tick 7)'), '200 sans tick visé : « manque 5 pour 205 (tick 7) »');
   ok(texte(205, 0).includes('tick 7 (205) atteint'), '205 sans tick visé : « tick 7 (205) atteint »');
   ok(!/tick 4 \(358\)/.test(texte(363, 0, ['swift'])), 'équipe Swift sans tick visé : on ne lui parle pas de tick');

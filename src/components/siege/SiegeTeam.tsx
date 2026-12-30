@@ -14,7 +14,6 @@ import {
   tickTeamMessage,
   fautePhrase,
   indicationsTick,
-  TICK_ABOVE_MARGIN,
   LeadInfo,
 } from '../../lib/speed';
 import MonsterPicker from '../MonsterPicker';
@@ -928,12 +927,10 @@ function SlotContent({
   // en `bad`, « pile au tick » en `good` — ils empruntaient le Feu et l'or du
   // Vent, et ce dernier ne faisait que 3.78 en Atelier. Le bleu de « au-dessus »
   // reste : aucune couleur d'état ne dit « plus que nécessaire, sans faute ».
-  // Un autre tick ATTEINT est en `good` tant qu'il n'est pas dépassé de trop, en bleu au-delà ;
-  // un tick PROCHE est en `warn` : à portée, sans être celui qu'on vise.
-  const indications = indicationsTick(combat, tick).filter(
-    // Équipe Swift ou avec Leo : elle ne se juge pas au tick, on ne lui en parle que si elle en vise un.
-    (i) => !sansTick || tick > 0 || (i.genre !== 'atteint' && i.genre !== 'proche')
-  );
+  // Un autre tick ATTEINT est en `good` ; ce qui manque pour le tick SUIVANT, sans être celui
+  // qu'on vise, est en `warn`.
+  // Une équipe Swift ou avec Leo ne se juge pas au tick : on ne lui en parle que si elle en vise un.
+  const indications = sansTick && tick === 0 ? [] : indicationsTick(combat, tick);
   const ecart =
     indications.length === 0 ? null : (
       <span className="inline-flex flex-wrap items-center gap-1">
@@ -943,9 +940,9 @@ function SlotContent({
             className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-micro font-mono font-semibold ${
               i.genre === 'manque'
                 ? 'bg-bad-soft text-bad'
-                : i.genre === 'proche'
+                : i.genre === 'suivant'
                   ? 'bg-warn-soft text-warn'
-                  : i.genre === 'pile' || (i.genre === 'atteint' && i.diff <= TICK_ABOVE_MARGIN)
+                  : i.genre === 'pile' || i.genre === 'atteint'
                     ? 'bg-good-soft text-good'
                     : 'bg-water/15 text-water'
             }`}
@@ -953,7 +950,7 @@ function SlotContent({
             {'n' in i
               ? i.genre === 'atteint'
                 ? e.tickAtteint(i.n, i.tick, i.diff)
-                : e.tickProche(i.n, i.tick, i.diff)
+                : e.tickSuivant(i.n, i.tick, i.diff)
               : i.genre === 'manque'
                 ? e.manque(i.diff, i.tick)
                 : i.genre === 'auDessus'
