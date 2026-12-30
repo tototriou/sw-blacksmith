@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { Crown, X, GripVertical, Trash2, AlertTriangle, Pencil, ChevronLeft, ChevronRight } from 'lucide-react';
 import { IconeOptimizer, IconeSpeedTuning } from '../IconesAtelier';
 
@@ -780,12 +780,14 @@ function TickBtn({
   active,
   onClick,
   label,
+  icone,
   title,
   className = '',
 }: {
   active: boolean;
   onClick: () => void;
   label: string;
+  icone?: ReactNode; // montrée À LA PLACE du libellé, qui reste le nom accessible
   title?: string;
   className?: string;
 }) {
@@ -795,7 +797,9 @@ function TickBtn({
       actif={active}
       forme="pilule"
       taille="xs"
-      libelle={label}
+      icone={icone}
+      libelle={icone ? undefined : label}
+      aria-label={icone ? label : undefined}
       title={title}
       // ⚠️ `data-cible-fine`, sans zone étendue : ces pastilles forment une
       // rangée serrée de cinq. Portées à 40 px par la règle tactile, elles
@@ -1155,6 +1159,10 @@ function SlotContent({
           active={buff > 0}
           onClick={() => onBuffVit(buff === 0)}
           label={e.buffVit}
+          // L'icône seule, pâle éteinte : le même geste que dans les grilles du speed tuning.
+          // `self-stretch` : la hauteur de ses voisines, qui portent du texte.
+          icone={<img src={SPD_ICON} alt="" width={13} height={13} className={buff > 0 ? '' : 'opacity-40'} />}
+          className="self-stretch"
           title={buff > 0 ? e.sansBuffVit : e.avecBuffVit}
         />
       </div>

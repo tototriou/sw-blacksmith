@@ -191,6 +191,7 @@ export function testRenduSiegeTicksVoisins() {
   // « Buff VIT » : les mêmes repères, à la vitesse qu'il faut avant le buff.
   const sansBuff = bouton(html(262, 0), 'Buff VIT');
   ok(!!sansBuff && !texte(262, 0).includes('275'), 'le bouton « Buff VIT » est là, éteint');
+  ok(!texte(262, 0).includes('Buff VIT') && /aria-label="Buff VIT"[^>]*>\s*<img[^>]*stats\/spd\.png/.test(html(262, 0)), 'il montre l’icône de vitesse, pas son nom');
   const buff = texte(262, 0, [], { buffVit: true });
   ok(buff.includes('manque 13 pour 275 (tick 4)') && buff.includes('Buff VIT +30 %'), '262 sous buff : « manque 13 pour 275 (tick 4) »');
   ok(buff.includes('Rapide 220') && buff.includes('Lent 184'), 'les ticks à viser suivent le buff');

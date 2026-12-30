@@ -56,7 +56,9 @@ combat = base + runes + ceil( base × (15 + lead) / 100 )
 
 ### « Buff VIT » : le tick d'un monstre sous un buff de vitesse
 
-À côté des ticks, un bouton **par monstre** (`slot.buffVit`), éteint par défaut. Allumé, tout ce que
+À côté des ticks, un bouton **par monstre** (`slot.buffVit`), éteint par défaut : l'**icône de
+vitesse** seule, pâle éteinte, comme dans les grilles du speed tuning (« Buff VIT » est son nom
+accessible). Allumé, tout ce que
 la place dit des ticks se compte sous un buff de vitesse : l'écart, les deux boutons de tick,
 « Vérifier mes speed » et son message (« Camille (Buff VIT) est entre… »).
 
