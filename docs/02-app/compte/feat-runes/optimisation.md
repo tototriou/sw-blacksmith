@@ -313,6 +313,9 @@ bouton que « Runes utilisées ».
   jeu**, tel quel. Un marqueur jamais nommé s'affiche « Marqueur N ». Données :
   `RuneDetail.marker` et `runeMarkerLabels`, voir
   [transverse/](../../transverse/).
+- **Dans l'application de bureau, ils suivent la partie**, « Direct » coupé ou
+  non ([feat-swex-direct.md](../../bureau/feat-swex-direct.md)). Ailleurs, ils
+  sont ceux du dernier export importé.
 - **Tout coché par défaut.** Une case **« Tous »** en tête coche ou décoche
   l'ensemble : pour ne garder qu'un marqueur, on décoche « Tous » puis on coche
   celui-là. Jusqu'à neuf cases, les décocher une à une serait fastidieux.

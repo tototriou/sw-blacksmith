@@ -745,6 +745,14 @@ export function testRenduSiegeCompteRendu() {
   ok(code.includes('data-code-discord') && boutons(code).some((b) => b.texte === fr.recosDiscord.codeBureau.valider) && texteVisible(code).includes(fr.recosDiscord.codeBureau.etapes[2]),
     'la connexion en cours : le code se colle dans la fenêtre');
   ok(texteVisible(publier({ serveursDepart: [] })).includes(p.aucunSalon), 'aucun salon où écrire : c’est dit');
+  // Le salon au nom du joueur, choisi d'office tant que le membre n'en a pas choisi un autre,
+  // sur n'importe lequel de ses serveurs.
+  const AVEC_JOUEUR = [...SERVEURS, { id: 'G2', nom: 'Revues', icone: null, salons: [{ id: '3', nom: 'annonces' }, { id: '4', nom: '⚔️-moi-meme' }] }];
+  const selectionne = (html: string, id: string) => new RegExp(`<option value="${id}" selected=""`).test(html);
+  const deOffice = publier({ serveursDepart: AVEC_JOUEUR, salonDuJoueurActif: true });
+  ok(selectionne(deOffice, 'G2') && selectionne(deOffice, '4'), 'le salon au nom du joueur, et son serveur, choisis d’office — malgré l’accent, l’emoji et les tirets');
+  ok(selectionne(publier({ serveursDepart: AVEC_JOUEUR, salonDuJoueurActif: false }), '2'), 'un salon choisi dans la fenêtre : le choix du membre l’emporte');
+  ok(selectionne(publier({ salonDuJoueurActif: true }), '2'), 'aucun salon au nom du joueur : le salon retenu');
   const fait = publier({ envoi: { type: 'publie', lien: 'https://discord.com/channels/1/2/3', salon: 'comptes-rendus', messages: 2 } });
   ok(texteVisible(fait).includes(p.publie('comptes-rendus', 2)) && fait.includes('href="https://discord.com/channels/1/2/3"'), 'publié : où, en combien de messages, et le lien');
   ok(texteVisible(publier({ envoi: { type: 'bot-sans-droit' } })).includes(p.erreurs.botSansDroit), 'le bot sans droit : c’est dit');

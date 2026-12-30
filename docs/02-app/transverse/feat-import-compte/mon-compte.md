@@ -60,6 +60,8 @@ Les 8 marqueurs qu'on pose en jeu sur une rune. Relevé sur deux exports réels
   marquée. Sinon le champ reste absent, jamais à 0. Le champ est posé à
   l'**inventaire comme sur l'équipement** (box, RTA, siège) : une rune garde le
   même marqueur où qu'on la regarde.
+- ⚠️ `rune_lock_list` et `markers` se lisent aussi en **objet indexé**
+  (`{"1": …}`), la forme que prend parfois une liste du jeu.
 - **Libellés** — `parseRuneMarkerLabels` → `{ numéro: texte }`, tiré de `markers[]`
   (`type === 1`, `sub_type` = `lock_type`, texte dans `description`).
   `type: 3` sert aux monstres, `type: 2` probablement aux artéfacts (non vérifié) :

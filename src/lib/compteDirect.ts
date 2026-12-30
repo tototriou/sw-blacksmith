@@ -178,7 +178,7 @@ export function creerSuiviDirect() {
       artifacts: listeArtefacts,
       crafts: listeCrafts,
       usedRuneIds,
-      runeMarkerLabels: vue && !tout ? vue.runeMarkerLabels : parseRuneMarkerLabels(e.connexion),
+      runeMarkerLabels: vue && !a('nomsMarqueurs') ? vue.runeMarkerLabels : parseRuneMarkerLabels({ markers: [...e.nomsMarqueurs.values()] }),
     };
     return vue;
   }

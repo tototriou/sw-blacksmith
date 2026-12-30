@@ -443,7 +443,15 @@ rendu part des attaques qu'on vient de relire.
      « Publier… » — désactivé, avec sa raison, s'il n'y a ni synthèse ni attaque.
   2. **Publier** (« Publier · <joueur> ») : où publier, sur Discord — le **serveur** et le
      **salon**, parmi les salons de texte où le membre et le bot écrivent (`salonsEcriture` de
-     `useDiscord`, route `salons-ecriture`), le dernier choisi retenu le temps de la session ;
+     `useDiscord`, route `salons-ecriture`). ⚠️ **D'office, le salon au nom du joueur**
+     (demande de l'utilisateur ; `salonDuJoueur`,
+     [salonsDiscord.ts](../../../src/lib/salonsDiscord.ts)), sur n'importe lequel de ses
+     serveurs : les noms mis à plat (sans majuscules, accents, tirets, espaces ni emojis), le nom
+     exact d'abord, puis un nom qui contient l'autre, puis un nom à une ou deux lettres près ; un
+     nom de moins de trois lettres, seulement exact. Les salons du service (`blacksmith-reco…`,
+     `blacksmith-siege…`) n'en sont jamais. Rien qui ressemble assez : le dernier salon choisi,
+     retenu le temps de la session — le salon d'un joueur ne l'est pas, pour ne pas suivre au
+     joueur suivant. Un salon choisi dans la fenêtre l'emporte jusqu'à sa fermeture ;
      puis l'**aperçu** de ce que le bot postera, à son image : l'en-tête, la synthèse, et pour
      chaque attaque son résultat, les petites icônes des deux équipes sur une ligne, puis la
      note et l'équipe conseillée. Pied : « Retour », « Publier ».

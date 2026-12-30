@@ -52,6 +52,8 @@ export interface EtatDirect {
   runesRta: Map<number, Json>;
   favoris: Map<number, Json>;
   marqueurs: Map<number, Json>;
+  // Les NOMS donnés aux marqueurs en jeu (`markers`), runes et monstres.
+  nomsMarqueurs: Map<number, Json>;
   // Heure serveur de la dernière réponse appliquée : la fraîcheur affichée.
   tvalue: number | null;
   // Ce que la commande en cours a touché, par registre : l'objet final, ou
@@ -60,7 +62,7 @@ export interface EtatDirect {
 }
 
 // Les registres, sous les noms du fichier écrit.
-export const REGISTRES = ['runes', 'artefacts', 'unites', 'crafts', 'reliques', 'decks', 'runesRta', 'favoris', 'marqueurs'] as const;
+export const REGISTRES = ['runes', 'artefacts', 'unites', 'crafts', 'reliques', 'decks', 'runesRta', 'favoris', 'marqueurs', 'nomsMarqueurs'] as const;
 export type NomRegistre = (typeof REGISTRES)[number];
 // Ceux qui décrivent les équipes : un changement de l'un d'eux tient les pages
 // de l'app à jour (bureau/swexEquipes.ts).
@@ -70,6 +72,8 @@ export const REGISTRES_EQUIPES: readonly NomRegistre[] = ['decks', 'runesRta', '
 // contenus à étages).
 const RANGS_PAR_TYPE = 1_000_000;
 const cleDeck = (d: Json) => Number(d.deck_type) * RANGS_PAR_TYPE + Number(d.deck_seq);
+// La clé d'un nom de marqueur : ce qu'il marque (1 : les runes) et son numéro.
+const cleNom = (m: Json) => Number(m.type) * RANGS_PAR_TYPE + Number(m.sub_type);
 
 // Ce qu'une commande a changé : l'état FINAL de chaque objet touché, et ce qui
 // a disparu. Une ligne du fichier live (`type: 'changement'`).
@@ -184,6 +188,7 @@ export function depuisConnexion(connexion: Json): EtatDirect {
     runesRta: new Map(),
     favoris: new Map(),
     marqueurs: new Map(),
+    nomsMarqueurs: new Map(),
     tvalue: typeof connexion.tvalue === 'number' ? connexion.tvalue : null,
     touches: null,
   };
@@ -200,6 +205,8 @@ export function depuisConnexion(connexion: Json): EtatDirect {
   for (const r of objets(connexion.world_arena_rune_equip_list)) etat.runesRta.set(Number(r.rune_id), r);
   for (const f of objets(connexion.favorite_unit_list)) etat.favoris.set(Number(f.type), f);
   for (const m of objets(connexion.rune_lock_list)) etat.marqueurs.set(Number(m.rune_id), m);
+  // Un nom sans numéro garde sa place, sous une clé que rien d'autre ne prend.
+  for (const [i, m] of objets(connexion.markers).entries()) etat.nomsMarqueurs.set(Number.isFinite(cleNom(m)) ? cleNom(m) : -1 - i, m);
   return etat;
 }
 
@@ -342,14 +349,51 @@ const REGLES: Record<string, (etat: EtatDirect, req: Json, res: Json) => void> =
     if (JSON.stringify(avant?.unit_id_list) === JSON.stringify(liste)) return;
     mettre(e, 'favoris', type, { ...(avant ?? { wizard_id: e.wizardId, type }), unit_id_list: liste });
   },
-  // Le marqueur de runes ; 0 : retiré.
-  setRuneMarker: (e, _req, res) => {
-    for (const m of objets(res.rune_lock_list)) {
-      if (Number(m.lock_type) > 0) mettre(e, 'marqueurs', Number(m.rune_id), m);
-      else oter(e, 'marqueurs', Number(m.rune_id));
+  // Le marqueur de runes ; 0 : retiré. ⚠️ Une rune demandée que la réponse ne
+  // redit pas prend le marqueur de la requête : la commande a réussi.
+  setRuneMarker: (e, req, res) => {
+    const poses = new Map<number, Json>();
+    if (Number.isInteger(Number(req.lock_type ?? NaN)))
+      for (const id of enListe(req.rune_id_list))
+        poses.set(Number(id), { wizard_id: e.wizardId, rune_id: Number(id), lock_type: Number(req.lock_type) });
+    for (const m of objets(res.rune_lock_list)) poses.set(Number(m.rune_id), m);
+    for (const [id, m] of poses) {
+      if (!(id > 0)) continue;
+      if (!(Number(m.lock_type) > 0)) oter(e, 'marqueurs', id);
+      else if (Number(e.marqueurs.get(id)?.lock_type) !== Number(m.lock_type)) mettre(e, 'marqueurs', id, m);
     }
   },
 };
+
+// Les noms des marqueurs, changés en jeu. ⚠️ **Reconnus à leur FORME**, celle de
+// `markers` à la connexion (`type`, `sub_type`, `description`) : la commande qui
+// renomme n'a pas été relevée dans un journal réel. On lit donc la liste
+// `markers` de toute réponse du compte et, pour une commande de marqueur, sa
+// requête puis sa réponse à toute profondeur.
+const estNomMarqueur = (o: Json) => Number(o.type) > 0 && Number(o.sub_type) > 0 && typeof o.description === 'string';
+function lireNomsMarqueurs(etat: EtatDirect, commande: string, req: Json, res: Json) {
+  const noms: Json[] = [];
+  const chercher = (x: unknown) => {
+    if (!x || typeof x !== 'object') return;
+    if (!Array.isArray(x) && estNomMarqueur(x as Json)) {
+      noms.push(x as Json);
+      return;
+    }
+    for (const [k, v] of Object.entries(x)) if (!CLES_IGNOREES.test(k)) chercher(v);
+  };
+  if (/marker/i.test(commande)) {
+    chercher(req);
+    chercher(res);
+  } else noms.push(...objets(res.markers).filter(estNomMarqueur));
+  // La dernière forme lue l'emporte : la réponse, sur la requête.
+  const derniers = new Map(noms.map((m) => [cleNom(m), m]));
+  for (const [cle, m] of derniers) {
+    const avant = etat.nomsMarqueurs.get(cle);
+    if ((avant?.description ?? '') === m.description) continue;
+    // Seuls ces champs : la requête porte aussi la session du jeu.
+    mettre(etat, 'nomsMarqueurs', cle, { ...avant, type: Number(m.type), sub_type: Number(m.sub_type), description: m.description });
+  }
+}
 
 function poserCraft(etat: EtatDirect, c: Json) {
   if (Number(c.amount) > 0) mettre(etat, 'crafts', Number(c.craft_item_id), c);
@@ -397,6 +441,7 @@ export function appliquer(etat: EtatDirect, commande: string, req: Json, res: Js
     for (const c of vus.crafts) poserCraft(etat, c);
     for (const r of vus.reliques) mettre(etat, 'reliques', Number(r.rid), r);
     retirerUnites(etat, req ?? {}, res);
+    lireNomsMarqueurs(etat, commande, req ?? {}, res);
   }
   if (typeof res.tvalue === 'number') etat.tvalue = res.tvalue;
 
@@ -475,6 +520,8 @@ const cleDe = (nom: NomRegistre, o: Json) => {
       return cleDeck(o);
     case 'favoris':
       return o.type;
+    case 'nomsMarqueurs':
+      return cleNom(o);
     default:
       return o.rid;
   }
@@ -489,6 +536,27 @@ export function changeLesEquipes(ligne: string): boolean {
     return false;
   }
   return c?.type === 'changement' && REGISTRES_EQUIPES.some((nom) => c.maj?.[nom]?.length || c.retires?.[nom]?.length);
+}
+
+// Les marqueurs changés depuis la connexion : rune → numéro (0 : retiré), et
+// numéro → nom (vide : plus de nom). Ce qu'une ligne du fichier live y ajoute.
+export interface MarqueursChanges {
+  runes: Record<number, number>;
+  noms: Record<number, string>;
+}
+export function marqueursDeLaLigne(ligne: string): MarqueursChanges | null {
+  let c: Json;
+  try {
+    c = JSON.parse(ligne);
+  } catch {
+    return null;
+  }
+  if (c?.type !== 'changement') return null;
+  const change: MarqueursChanges = { runes: {}, noms: {} };
+  for (const id of c.retires?.marqueurs ?? []) change.runes[Number(id)] = 0;
+  for (const m of c.maj?.marqueurs ?? []) change.runes[Number(m.rune_id)] = Number(m.lock_type);
+  for (const m of c.maj?.nomsMarqueurs ?? []) if (Number(m.type) === 1) change.noms[Number(m.sub_type)] = String(m.description).trim();
+  return Object.keys(change.runes).length || Object.keys(change.noms).length ? change : null;
 }
 
 // L'état tenu, relu depuis les lignes d'un fichier live. `null` si la première
@@ -582,6 +650,7 @@ export function versExport(etat: EtatDirect): Json {
     ['world_arena_rune_equip_list', [...etat.runesRta.values()]],
     ['favorite_unit_list', [...etat.favoris.values()]],
     ['rune_lock_list', [...etat.marqueurs.values()]],
+    ['markers', [...etat.nomsMarqueurs.values()]],
   ];
   for (const [cle, liste] of listes) if (liste.length || etat.connexion[cle]) sortie[cle] = liste;
   if (etat.tvalue !== null) sortie.tvalue = etat.tvalue;

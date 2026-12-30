@@ -91,6 +91,7 @@ lecteur côté page (`estBureau()` = l'objet présent, avec `bureau: true`).
 | `swex.surEtat(rappel)`, `swex.surExport(rappel)` | `bureau:swex-etat`, `bureau:swex-export` | bureau → page |
 | `swex.pret(pageIncomplete, pageSansDimension)`, `swex.lu(modifie)` | `bureau:swex-pret`, `bureau:swex-lu` | page → bureau |
 | `swex.surEquipes(rappel)`, `swex.equipesLues(cle)` | `bureau:swex-equipes`, `bureau:swex-equipes-lues` | bureau → page : les équipes du jeu changées pendant la partie ; page → bureau : appliquées |
+| `swex.surMarqueurs(rappel)` | `bureau:swex-marqueurs` | bureau → page : les marqueurs de runes changés depuis la connexion, `null` sans fichier live à jour |
 | `swex.etatDirect()`, `swex.activerDirect(oui)`, `swex.mettreAJour()` | `bureau:swex-direct-etat`, `bureau:swex-direct-activer`, `bureau:swex-mettre-a-jour` (`invoke`) | le direct du plugin SWEX : son état, l'interrupteur, le compte du fichier live sous forme d'export ([feat-swex-direct.md](feat-swex-direct.md)) |
 | `swex.surEtatDirect(rappel)`, `swex.surLignesDirect(rappel)` | `bureau:swex-direct-etat`, `bureau:swex-direct-lignes` | bureau → page |
 | `swex.historique()`, `swex.etatHistorique(cle)` | `bureau:swex-historique`, `bureau:swex-historique-etat` (`invoke`) | l'archive du compte du plugin SWEX, de l'invocateur suivi : la liste des états (sans rien décompresser), puis les runes brutes d'un état ([comparaison.md](../compte/feat-runes/comparaison.md), « Historique ») |
@@ -325,6 +326,8 @@ Le compte tenu à jour **pendant la partie** par le plugin SWEX du dépôt :
   ne sont plus appliqués. Sinon, son prochain export remplaçait « Mon
   compte » sous la prépa RTA et le siège du fichier : deux comptes mêlés,
   selon la page. Le rechoisir est un changement de compte : import complet.
+  Le compte en direct et les marqueurs changés en jeu quittent aussi l'écran :
+  ils couvriraient ceux du fichier.
 - ⚠️ **Une page vide importe tout** : ni compte, ni équipes (prépa RTA,
   siège, arènes) — le lancement avec la conservation refusée. L'export de
   l'invocateur suivi s'y importe en entier, comme après un choix : elle n'a
@@ -352,7 +355,8 @@ Le compte tenu à jour **pendant la partie** par le plugin SWEX du dépôt :
   « Direct », coupé par défaut, retenu dans `swex.json`), et « Mettre à jour
   mon compte » (page SW Exporter) applique son compte comme un nouvel export.
   Les **équipes du jeu** qu'il tient (`bureau/swexEquipes.ts`) actualisent la
-  prépa RTA, le siège et l'arène, interrupteur coupé ou non.
+  prépa RTA, le siège et l'arène, interrupteur coupé ou non ; les **marqueurs
+  de runes** (`bureau/swexMarqueurs.ts`) suivent de même dans « Mon compte ».
   Détail : [feat-swex-direct.md](feat-swex-direct.md) § « Dans l'application
   de bureau ».
 

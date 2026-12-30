@@ -18,6 +18,7 @@ import {
   parseRuneMarkerLabels,
   parseUsedRuneIdsParPerimetre,
 } from '../src/lib/importAccount';
+import { poserMarqueurs, poserNoms } from '../src/lib/marqueursJeu';
 import { fr } from '../src/i18n/fr';
 import { connexion, connexionEquipes, PARTIE, PARTIE_EQUIPES } from './plugin-swex.test';
 import { egal, ok, titre } from './outils';
@@ -114,6 +115,22 @@ export function testCompteDirect() {
     avant = v;
   }
   ok(avant.box.find((m) => m.unitId === 1)?.gear?.runes.some((r) => r.id === 11 && r.marker === 3) === true, 'marqueur d’une rune portée : la fiche du monstre le montre');
+
+  const renomme = appliquer(eq, 'setMarkerEssai', { wizard_id: 100 }, { ret_code: 0, markers: [{ type: 1, sub_type: 3, description: 'Renommé' }] });
+  const n = s4.recevoir([JSON.stringify(renomme)], false)!;
+  egal(n.runeMarkerLabels, { 2: 'A garder', 3: 'Renommé' }, 'marqueur renommé en jeu : son nom suit');
+  ok(n.runes === avant.runes && n.box === avant.box, 'et ni les runes ni la box ne se refont');
+
+  titre('Marqueurs du jeu — posés sur le compte de l’app, « Direct » coupé');
+  const inventaire = n.runes;
+  const marquees = poserMarqueurs(inventaire, { 11: 5, 999: 1 });
+  egal(marquees.map((r) => [r.id, r.marker]), inventaire.map((r) => [r.id, r.id === 11 ? 5 : r.marker]), 'seule la rune changée ; une rune inconnue ne fait rien');
+  ok(marquees.every((r, i) => r.id === 11 || r === inventaire[i]), 'les autres gardent leur objet');
+  ok(poserMarqueurs(inventaire, { 11: 3 }) === inventaire, 'déjà à jour : le même tableau');
+  ok(!('marker' in poserMarqueurs(inventaire, { 11: 0 }).find((r) => r.id === 11)!), 'retiré : le champ est absent, jamais 0');
+  const noms = { 1: 'Un', 2: 'Deux' };
+  egal(poserNoms(noms, { 2: '', 4: 'Quatre' }), { 1: 'Un', 4: 'Quatre' }, 'un nom ajouté, un nom vidé');
+  ok(poserNoms(noms, { 1: 'Un', 3: '' }) === noms, 'rien de neuf : le même objet');
 
   titre('Compte en direct — ce qui n’est pas un fichier live');
   egal(creerSuiviDirect().recevoir([], true), null, 'aucune ligne : rien (direct oublié)');
