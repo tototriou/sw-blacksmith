@@ -21,6 +21,16 @@ export const SIEGE_TICKS: { key: 'fast' | 'slow'; value: number }[] = [
   { key: 'slow', value: 239 },
 ];
 
+// Les ticks sur lesquels on rune un monstre en siège et en arène, du plus rapide au plus
+// lent : les deux qu'on vise d'un bouton, et leurs voisins, très rapide (4) et très lent (7).
+// `value` est la vitesse de combat minimale du tick `n` (`speedForTick` de speedTune.ts).
+export const TICKS_DE_COMBAT: { n: number; value: number }[] = [
+  { n: 4, value: 358 },
+  { n: 5, value: 286 },
+  { n: 6, value: 239 },
+  { n: 7, value: 205 },
+];
+
 // Zone de danger d'un tick : raté de peu (juste en dessous), ou dépassé de trop
 // (overshoot = vitesse gâchée). Un tune propre = pile sur un tick, ou 0–15 au-dessus.
 export const TICK_BELOW_MARGIN = 10; // combat entre tick-10 et tick-1 → il manque peu
@@ -34,7 +44,7 @@ export function tickDanger(
   combat: number | null
 ): { tick: number; kind: 'below' | 'above'; diff: number } | null {
   if (combat === null) return null;
-  const ticks = SIEGE_TICKS.map((t) => t.value).sort((a, b) => a - b);
+  const ticks = TICKS_DE_COMBAT.map((t) => t.value).sort((a, b) => a - b);
 
   // Raté de peu : un tick juste au-dessus, à 1..10 près.
   for (const t of ticks) {
@@ -50,6 +60,39 @@ export function tickDanger(
     if (over > TICK_ABOVE_MARGIN) return { tick: t, kind: 'above', diff: over };
   }
   return null;
+}
+
+// Ce qu'une place dit de sa vitesse de combat, une indication par pastille.
+//  - `manque`, `auDessus`, `pile` : l'écart au tick VISÉ ;
+//  - `atteint`, `proche` : un AUTRE tick, franchi (de `diff`) ou à portée (il manque `diff`).
+export type IndicationTick =
+  | { genre: 'manque' | 'auDessus' | 'pile'; tick: number; diff: number }
+  | { genre: 'atteint' | 'proche'; n: number; tick: number; diff: number };
+
+// `vise` : la vitesse du tick visé, 0 si aucun.
+//
+// ⚠️ **Au-dessus du tick visé, on parle du tick où le monstre joue VRAIMENT** : à 363, « tick 4
+// atteint » remplace « +77 au-dessus de 286 ». En dessous, ce qui manque pour le tick visé
+// reste dit d'abord : c'est la demande de l'utilisateur.
+export function indicationsTick(combat: number | null, vise: number): IndicationTick[] {
+  if (combat === null) return [];
+  if (vise > 0 && combat === vise) return [{ genre: 'pile', tick: vise, diff: 0 }];
+
+  const manqueVise: IndicationTick[] =
+    vise > 0 && combat < vise ? [{ genre: 'manque', tick: vise, diff: vise - combat }] : [];
+
+  // À portée d'un tick plus rapide que celui où il joue : c'est l'information utile.
+  const proche = TICKS_DE_COMBAT.find((t) => combat < t.value && t.value - combat <= TICK_BELOW_MARGIN);
+  if (proche) {
+    return proche.value === vise
+      ? manqueVise
+      : [...manqueVise, { genre: 'proche', n: proche.n, tick: proche.value, diff: proche.value - combat }];
+  }
+
+  const atteint = TICKS_DE_COMBAT.find((t) => combat >= t.value);
+  if (!atteint) return manqueVise;
+  if (atteint.value === vise) return [{ genre: 'auDessus', tick: vise, diff: combat - vise }];
+  return [...manqueVise, { genre: 'atteint', n: atteint.n, tick: atteint.value, diff: combat - atteint.value }];
 }
 
 // Message d'alerte d'une équipe, monstre par monstre.
@@ -74,7 +117,7 @@ export interface TickFaute {
 function fautePhrase(nom: string, d: NonNullable<ReturnType<typeof tickDanger>>, t: Dictionnaire): string {
   const m = t.siege.fautes;
   if (d.kind === 'below') return m.nAtteintPas(nom, d.tick);
-  const suivant = SIEGE_TICKS.map((t) => t.value)
+  const suivant = TICKS_DE_COMBAT.map((t) => t.value)
     .sort((a, b) => a - b)
     .find((v) => v > d.tick);
   // ⚠️ Dépasser un tick sans atteindre le suivant, c'est être trop rapide pour

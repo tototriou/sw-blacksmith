@@ -52,7 +52,7 @@ export function testPartageLangues() {
 
   egal(
     tickTeamMessage([{ nom: 'Tesarion', danger: tickDanger(283) }, { nom: 'Camille', danger: tickDanger(305) }], en),
-    'Tesarion does not reach tick 286 and Camille passes tick 286.',
+    'Tesarion does not reach tick 286 and Camille passes tick 286 without reaching 358.',
     'alerte de tick : chaque fautif nommé, en anglais'
   );
 

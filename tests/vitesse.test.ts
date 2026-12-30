@@ -2,7 +2,8 @@
 // chiffre qu'un joueur compare avec son jeu, et le premier qu'il signale s'il
 // est faux. Règle : docs/02-app/transverse/.
 
-import { combatSpeed, ficheSpeedForTick, pctSpeedBonus, swiftFlat, tickDanger, tickTeamMessage } from '../src/lib/speed';
+import { TICKS_DE_COMBAT, combatSpeed, ficheSpeedForTick, indicationsTick, pctSpeedBonus, swiftFlat, tickDanger, tickTeamMessage } from '../src/lib/speed';
+import { speedForTick } from '../src/lib/speedTune';
 import { fr } from '../src/i18n/fr';
 import { egal, ok, titre } from './outils';
 
@@ -60,6 +61,31 @@ export default function testVitesse() {
   egal(tickDanger(269)?.kind, 'above', 'tick lent dépassé de 30 → trop rapide');
   egal(tickDanger(250), null, 'entre les deux ticks, dans les marges → rien à signaler');
 
+  // Les ticks voisins, 4 et 7 : y caler un monstre est aussi « être au tick ».
+  egal(TICKS_DE_COMBAT.map((t) => t.value), TICKS_DE_COMBAT.map((t) => speedForTick(t.n)), 'les vitesses des ticks 4 à 7 suivent la formule');
+  egal([358, 363, 373, 205, 220].map(tickDanger), [null, null, null, null, null], 'aux ticks 4 et 7, dans la marge → rien à signaler');
+  egal(tickDanger(350), { tick: 358, kind: 'below', diff: 8 }, 'à 8 sous le tick 4 → raté de peu');
+  egal(tickDanger(200), { tick: 205, kind: 'below', diff: 5 }, 'à 5 sous le tick 7 → raté de peu');
+  egal(tickDanger(194), null, 'loin sous le tick 7 → rien à signaler');
+
+  // Ce que la place dit de sa vitesse, selon le tick visé (0 : aucun).
+  const tick4 = { n: 4, tick: 358 };
+  const tick7 = { n: 7, tick: 205 };
+  egal(indicationsTick(363, 286), [{ genre: 'atteint', ...tick4, diff: 5 }], '363 en visant 286 → tick 4 atteint, plus « +77 au-dessus de 286 »');
+  egal(indicationsTick(350, 286), [{ genre: 'proche', ...tick4, diff: 8 }], '350 en visant 286 → il manque 8 pour le tick 4');
+  egal(indicationsTick(300, 286), [{ genre: 'auDessus', tick: 286, diff: 14 }], '300 en visant 286 → +14');
+  egal(indicationsTick(286, 286), [{ genre: 'pile', tick: 286, diff: 0 }], 'pile au tick visé');
+  egal(indicationsTick(280, 286), [{ genre: 'manque', tick: 286, diff: 6 }], 'proche du tick visé : dit une seule fois');
+  egal(
+    indicationsTick(210, 239),
+    [{ genre: 'manque', tick: 239, diff: 29 }, { genre: 'atteint', ...tick7, diff: 5 }],
+    'sous le tick visé : ce qui manque, puis le tick 7 atteint'
+  );
+  egal(indicationsTick(200, 0), [{ genre: 'proche', ...tick7, diff: 5 }], 'sans tick visé, proche du tick 7 → il manque 5');
+  egal(indicationsTick(205, 0), [{ genre: 'atteint', ...tick7, diff: 0 }], 'sans tick visé, pile au tick 7');
+  egal(indicationsTick(180, 0), [], 'sans tick visé, loin de tout tick → rien');
+  egal(indicationsTick(null, 286), [], 'vitesse inconnue → rien');
+
   // ⚠️ Le message doit dire dans QUEL SENS corriger, et NOMMER chaque monstre
   // fautif. Un message d'équipe ne pouvait pas décrire trois situations
   // différentes : il en laissait un dans l'ombre.
@@ -74,7 +100,7 @@ export default function testVitesse() {
   );
   egal(
     msg([['Tesarion', 283], ['Camille', 305], ['Riley', 281]]),
-    "Tesarion n'atteint pas le tick 286, Camille dépasse le tick 286 et Riley n'atteint pas le tick 286.",
+    "Tesarion n'atteint pas le tick 286, Camille dépasse le tick 286 sans atteindre le 358 et Riley n'atteint pas le tick 286.",
     'LES TROIS sont nommés, chacun avec son défaut'
   );
   // ⚠️ Dépasser 239 sans atteindre 286, c'est être trop rapide pour l'un et trop
@@ -85,8 +111,8 @@ export default function testVitesse() {
     'entre deux ticks : les deux repères sont nommés'
   );
   egal(
-    msg([['Camille', 305]]),
-    'Camille dépasse le tick 286.',
+    msg([['Camille', 380]]),
+    'Camille dépasse le tick 358.',
     'au-dessus du tick le plus haut : pas de tick suivant à viser'
   );
 }

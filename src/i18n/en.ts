@@ -3401,6 +3401,9 @@ export const en: Dictionnaire = {
     manque: (n: number, tick: number) => `${n} short of ${tick}`,
     auDessus: (n: number, tick: number) => `+${n} above ${tick}`,
     pileAuTick: (tick: number) => `right on tick ${tick}`,
+    // Another tick than the target: its number, then its speed.
+    tickAtteint: (n: number, tick: number, surplus: number) => `tick ${n} (${tick}) reached${surplus > 0 ? ` +${surplus}` : ''}`,
+    tickProche: (n: number, tick: number, manque: number) => `${manque} short of ${tick} (tick ${n})`,
     glisser: 'Drag to swap',
     dejaPremier: 'Already in first position',
     gaucheLeader: 'Move left (becomes the leader)',

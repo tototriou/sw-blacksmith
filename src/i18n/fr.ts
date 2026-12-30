@@ -3603,6 +3603,9 @@ export const fr = {
     manque: (n: number, tick: number) => `manque ${n} pour ${tick}`,
     auDessus: (n: number, tick: number) => `+${n} au-dessus de ${tick}`,
     pileAuTick: (tick: number) => `pile au tick ${tick}`,
+    // Un autre tick que celui visé : son numéro, puis sa vitesse.
+    tickAtteint: (n: number, tick: number, surplus: number) => `tick ${n} (${tick}) atteint${surplus > 0 ? ` +${surplus}` : ''}`,
+    tickProche: (n: number, tick: number, manque: number) => `manque ${manque} pour ${tick} (tick ${n})`,
     glisser: 'Glisser pour intervertir',
     dejaPremier: 'Déjà en première position',
     gaucheLeader: 'Déplacer à gauche (devient le leader)',

@@ -109,6 +109,8 @@ dire.
 Détection « mal calé sur un tick » par monstre, via `tickDanger(combat)`
 ([speed.ts](src/lib/speed.ts)) :
 
+- Les ticks comparés sont ceux de `TICKS_DE_COMBAT` : **358** (tick 4), **286** (5), **239** (6),
+  **205** (7). Un monstre très rapide ou très lent, mais au tick, est au tick.
 - **« below »** : combat à **1–10 sous** un tick (raté de peu). Ex. 278 → 8 sous 286.
 - **« above »** : combat qui **dépasse de plus de 15** le tick franchi le plus haut
   (overshoot / dead-zone). Ex. 302 → 16 au-dessus de 286 ; 260 → 21 au-dessus de 239.
@@ -387,7 +389,7 @@ Une phrase par monstre fautif, énumérées naturellement :
 |---|---|
 | Sous un tick | « X n'atteint pas le tick 286 » |
 | Au-dessus d'un tick, avec un tick plus haut | « X dépasse le tick 239 sans atteindre le 286 » |
-| Au-dessus du tick le plus haut | « X dépasse le tick 286 » |
+| Au-dessus du tick le plus haut | « X dépasse le tick 358 » |
 
 > ⚠️ **Formulations sans accord de genre** — « n'atteint pas », « dépasse ». Les
 > noms de monstres sont de tous genres et l'information n'existe pas dans les
@@ -403,7 +405,8 @@ Une phrase par monstre fautif, énumérées naturellement :
 Sets déterminés depuis `slot.sets` (renseigné à l'import).
 Marges : `TICK_BELOW_MARGIN = 10`, `TICK_ABOVE_MARGIN = 15`.
 
-### Retour par slot (si le tick du slot est actif)
+### Retour par slot
+`indicationsTick(combat, slot.tick)` ([speed.ts](src/lib/speed.ts)). L'écart au tick **visé**,
 `diff = combat − slot.tick` :
 
 | Cas | Affichage |
@@ -411,6 +414,20 @@ Marges : `TICK_BELOW_MARGIN = 10`, `TICK_ABOVE_MARGIN = 15`.
 | `diff < 0` | « manque `-diff` pour `tick` » (`bad` sur `bad-soft`) |
 | `diff > 0` | « +`diff` au-dessus de `tick` » (bleu / `water`) |
 | `diff = 0` | « pile au tick `tick` ✓ » (`good` sur `good-soft`) |
+
+Les boutons ne visent que 286 et 239, mais la place dit aussi les **ticks 4 (358) et 7 (205)** :
+on rune un monstre très rapide ou très lent, au tick.
+
+| Un AUTRE tick que celui visé | Affichage |
+|-----|-----------|
+| atteint | « tick 4 (358) atteint +5 » (`good` jusqu'à +15, bleu au-delà) |
+| à 1–10 près | « manque 5 pour 205 (tick 7) » (`warn` sur `warn-soft`) |
+
+- **Au-dessus du tick visé**, cette indication **remplace** « +77 au-dessus de 286 ». **En
+  dessous**, elle **suit** « manque 29 pour 239 » : le tick visé reste la demande de l'utilisateur.
+- À portée d'un tick plus rapide, on dit ce qui manque pour lui, pas le tick déjà franchi.
+- **Sans tick visé**, elle s'affiche seule (c'est ainsi qu'on rune au 4 ou au 7), sauf dans une
+  équipe avec un Swift ou Leo, qui ne se juge pas au tick.
 
 « Manque » et « pile au tick » prennent les couleurs d'ÉTAT sur leur fond doux,
 pas celles des éléments : l'or du Vent ne fait que 3,78:1 en Atelier.

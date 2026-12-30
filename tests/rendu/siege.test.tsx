@@ -5,7 +5,9 @@
 
 import SiegeBoard from '../../src/components/siege/SiegeBoard';
 import SiegeTeam from '../../src/components/siege/SiegeTeam';
+import { setChoixLangue } from '../../src/hooks/useLangue';
 import { useSiegeState, SiegeSide } from '../../src/hooks/useSiegeState';
+import { runeSpeedForTarget } from '../../src/lib/speed';
 import type { GearSet, Monster } from '../../src/types';
 import { egal, faussLocalStorage, monstersJson, ok, titre } from '../outils';
 import { bouton, boutons, rendre, texteVisible, valeurs } from './outils-rendu';
@@ -156,6 +158,36 @@ export function testRenduSiegeEdition() {
   ok(!!premier && premier.desactive, 'slot 1 : « ← » désactivé — « Déjà en première position »');
   ok(!!bouton(html, 'Déplacer à gauche (devient le leader)'), 'slot 2 : « ← » annonce qu\'il devient le leader');
   ok(!!bouton(html, 'Déplacer à droite (le monstre suivant devient le leader)'), 'slot 1 : « → » annonce que le suivant devient le leader');
+}
+
+// Les ticks 4 et 7 se disent dans la place, sans bouton de plus.
+export function testRenduSiegeTicksVoisins() {
+  titre('rendu · Siège — la place dit les ticks 4 et 7');
+  faussLocalStorage();
+  const monsterById = new Map(MONSTRES.map((m) => [String(m.id), m]));
+  const lushen = monsterById.get(id('Lushen', 'wind'))!;
+  const rien = () => {};
+  const texte = (combat: number, tick: number, sets: string[] = []) => {
+    const seul = equipe([['Lushen', 'wind'], ['', ''], ['', '']], [runeSpeedForTarget(lushen.stats.speed, 0, combat, sets.includes('swift')), null, null], 0);
+    const team = { ...seul, slots: seul.slots.map((s, i) => ({ ...s, tick: i === 0 ? tick : 0, sets: i === 0 ? sets : [] })) };
+    return texteVisible(rendre(
+      <SiegeTeam team={team} index={0} monsters={MONSTRES} monsterById={monsterById} expanded onToggleExpand={rien}
+        onRemoveTeam={rien} onPickMonster={rien} onClearSlot={rien} onSlotRune={rien} onSlotTick={rien}
+        checkTicks={false} onDismissAlert={rien} onSwap={rien} />
+    ));
+  };
+  const rapide = texte(363, 286);
+  ok(rapide.includes('tick 4 (358) atteint +5') && !rapide.includes('au-dessus de 286'), '363 en visant 286 : « tick 4 (358) atteint +5 »');
+  ok(texte(350, 286).includes('manque 8 pour 358 (tick 4)'), '350 : « manque 8 pour 358 (tick 4) »');
+  ok(texte(200, 0).includes('manque 5 pour 205 (tick 7)'), '200 sans tick visé : « manque 5 pour 205 (tick 7) »');
+  ok(texte(205, 0).includes('tick 7 (205) atteint'), '205 sans tick visé : « tick 7 (205) atteint »');
+  ok(!/tick 4 \(358\)/.test(texte(363, 0, ['swift'])), 'équipe Swift sans tick visé : on ne lui parle pas de tick');
+  setChoixLangue('en');
+  try {
+    ok(texte(363, 286).includes('tick 4 (358) reached +5'), 'en anglais : « tick 4 (358) reached +5 »');
+  } finally {
+    setChoixLangue('auto');
+  }
 }
 
 // L'équipement incomplet : 6 runes, aucun artéfact. Au siège, l'équipe le dit ;

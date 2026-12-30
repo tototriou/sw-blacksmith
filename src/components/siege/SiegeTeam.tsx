@@ -12,6 +12,8 @@ import {
   type RegleLead,
   tickDanger,
   tickTeamMessage,
+  indicationsTick,
+  TICK_ABOVE_MARGIN,
   LeadInfo,
 } from '../../lib/speed';
 import MonsterPicker from '../MonsterPicker';
@@ -467,6 +469,7 @@ export default function SiegeTeam({
                 regleLead={regleLead}
                 leadInfo={leadInfo}
                 combat={slotInfos[idx].combat}
+                sansTick={teamHasSwift || hasLeo}
                 monsters={monsters}
                 usedIds={usedIds}
                 onPick={(id) => {
@@ -815,6 +818,8 @@ interface SlotProps {
   // (`combatAuto`, passif compris). La recalculer ici en repartait sans le
   // passif : la carte dépliée affichait un autre nombre que la carte compacte.
   combat: number | null;
+  // Équipe Swift ou avec Leo : aucun tick à lui signaler d'office.
+  sansTick: boolean;
   monsters: Monster[];
   usedIds: Set<string>;
   onPick: (id: string) => void;
@@ -838,6 +843,7 @@ function SlotContent({
   regleLead,
   leadInfo,
   combat,
+  sansTick,
   monsters,
   usedIds,
   onPick,
@@ -887,9 +893,6 @@ function SlotContent({
   const lead = leadPour(regleLead, leadInfo, monster.element);
   const tick = slot.tick;
 
-  // Écart au tick : négatif = il manque de la vitesse, positif = surplus.
-  const diff = tick > 0 && combat !== null ? combat - tick : null;
-
   function handleDragStart(e: React.DragEvent) {
     e.dataTransfer.effectAllowed = 'move';
     e.dataTransfer.setData('text/plain', monster!.name);
@@ -928,18 +931,39 @@ function SlotContent({
   // en `bad`, « pile au tick » en `good` — ils empruntaient le Feu et l'or du
   // Vent, et ce dernier ne faisait que 3.78 en Atelier. Le bleu de « au-dessus »
   // reste : aucune couleur d'état ne dit « plus que nécessaire, sans faute ».
+  // Un autre tick ATTEINT est en `good` tant qu'il n'est pas dépassé de trop, en bleu au-delà ;
+  // un tick PROCHE est en `warn` : à portée, sans être celui qu'on vise.
+  const indications = indicationsTick(combat, tick).filter(
+    // Équipe Swift ou avec Leo : elle ne se juge pas au tick, on ne lui en parle que si elle en vise un.
+    (i) => !sansTick || tick > 0 || (i.genre !== 'atteint' && i.genre !== 'proche')
+  );
   const ecart =
-    diff === null ? null : diff < 0 ? (
-      <span className="inline-flex items-center gap-1 rounded-md bg-bad-soft text-bad px-2 py-0.5 text-micro font-mono font-semibold">
-        {e.manque(-diff, tick)}
-      </span>
-    ) : diff > 0 ? (
-      <span className="inline-flex items-center gap-1 rounded-md bg-water/15 text-water px-2 py-0.5 text-micro font-mono font-semibold">
-        {e.auDessus(diff, tick)}
-      </span>
-    ) : (
-      <span className="inline-flex items-center gap-1 rounded-md bg-good-soft text-good px-2 py-0.5 text-micro font-mono font-semibold">
-        {e.pileAuTick(tick)} ✓
+    indications.length === 0 ? null : (
+      <span className="inline-flex flex-wrap items-center gap-1">
+        {indications.map((i) => (
+          <span
+            key={i.genre}
+            className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-micro font-mono font-semibold ${
+              i.genre === 'manque'
+                ? 'bg-bad-soft text-bad'
+                : i.genre === 'proche'
+                  ? 'bg-warn-soft text-warn'
+                  : i.genre === 'pile' || (i.genre === 'atteint' && i.diff <= TICK_ABOVE_MARGIN)
+                    ? 'bg-good-soft text-good'
+                    : 'bg-water/15 text-water'
+            }`}
+          >
+            {'n' in i
+              ? i.genre === 'atteint'
+                ? e.tickAtteint(i.n, i.tick, i.diff)
+                : e.tickProche(i.n, i.tick, i.diff)
+              : i.genre === 'manque'
+                ? e.manque(i.diff, i.tick)
+                : i.genre === 'auDessus'
+                  ? e.auDessus(i.diff, i.tick)
+                  : `${e.pileAuTick(i.tick)} ✓`}
+          </span>
+        ))}
       </span>
     );
 
