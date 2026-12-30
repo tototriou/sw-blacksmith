@@ -77,6 +77,90 @@
       "justification": "Motif de sélection de l’écran Paramètres quand ses sections changent ; aucune lecture de source."
     },
     {
+      "fichier": "tests/banc/ecrans.ts",
+      "cible": "src/lib/calculateur*",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Motif de sélection de l’écran Calculateur de dégâts quand son calcul, sa fiche ou ses phrases changent ; aucune lecture de source."
+    },
+    {
+      "fichier": "tests/banc/ecrans.ts",
+      "cible": "src/lib/reductionsSubies",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Motif de sélection de l’écran Calculateur de dégâts quand la table des réductions du défenseur change ; aucune lecture de source."
+    },
+    {
+      "fichier": "tests/banc/ecrans.ts",
+      "cible": "src/lib/contexteDegats",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Motif de sélection de l’écran Calculateur de dégâts quand le producteur du contexte de dégâts change ; aucune lecture de source."
+    },
+    {
+      "fichier": "tests/banc/ecrans.ts",
+      "cible": "src/hooks/useCalculateurDegats",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Motif de sélection de l’écran Calculateur de dégâts quand son état gardé change ; aucune lecture de source."
+    },
+    {
+      "fichier": "tests/banc/ecrans.ts",
+      "cible": "src/components/FenetreImport",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Motif de sélection de l’écran Calculateur de dégâts, qui ouvre la fenêtre d’import commune ; aucune lecture de source."
+    },
+    {
+      "fichier": "tests/banc/ecrans.ts",
+      "cible": "src/components/account/equipes/AjoutMonstreModale",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Motif de sélection de l’écran Calculateur de dégâts, qui reprend le choix d’équipement de Mes équipes ; aucune lecture de source."
+    },
+    {
+      "fichier": "tests/banc/ecrans.ts",
+      "cible": "src/lib/donjon/",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Motif de sélection de l’écran Optimizer de donjon quand ses données, son combat, sa recherche ou son état gardé changent ; aucune lecture de source."
+    },
+    {
+      "fichier": "tests/banc/ecrans.ts",
+      "cible": "src/hooks/useOptimizerDonjon",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Motif de sélection de l’écran Optimizer de donjon quand le lancement de sa recherche change ; aucune lecture de source."
+    },
+    {
+      "fichier": "tests/banc/ecrans.ts",
+      "cible": "src/workers/optimizerDonjon.worker",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Motif de sélection de l’écran Optimizer de donjon quand le Worker de sa recherche change ; aucune lecture de source."
+    },
+    {
+      "fichier": "tests/banc/ecrans.ts",
+      "cible": "src/components/MonsterGear",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Motif de sélection de l’écran Optimizer de donjon, qui montre les builds trouvés par ce composant ; aucune lecture de source."
+    },
+    {
+      "fichier": "tests/buffs-de-passif.test.ts",
+      "cible": "src/components/outils/calculateur/CalculateurSection.tsx",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Valeur attendue de la garde « seuls les écrans importent la table des buffs de passif » : le chemin est comparé à la liste des importeurs, sa source n’est pas relue."
+    },
+    {
+      "fichier": "tests/buffs-de-passif.test.ts",
+      "cible": "src/components/outils/calculateur/FicheMonstre.tsx",
+      "occurrences": 1,
+      "statut": "exception",
+      "justification": "Valeur attendue de la garde « seuls les écrans importent la table des buffs de passif » : le chemin est comparé à la liste des importeurs, sa source n’est pas relue."
+    },
+    {
       "fichier": "tests/artefact-file.test.ts",
       "cible": "src/App.tsx",
       "occurrences": 1,

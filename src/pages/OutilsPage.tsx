@@ -9,6 +9,8 @@ import type { EquipeOptimizer } from '../lib/optimizerMemberStorage';
 import { ToolSub } from '../App';
 import OptimizerSection from '../components/outils/OptimizerSection';
 import SpeedTuningSection from '../components/outils/SpeedTuningSection';
+import CalculateurSection from '../components/outils/calculateur/CalculateurSection';
+import OptimizerDonjonSection from '../components/outils/donjon/OptimizerDonjonSection';
 import { estAdresseGabarits } from '../lib/optimizerGabarits';
 import { useTraduction } from '../hooks/useLangue';
 
@@ -64,9 +66,8 @@ interface Props {
   onEnregistrerEquipe?: (equipe: EquipeOptimizer) => void;
 }
 
-// Shell fin, miroir d'AccountPage.tsx : un seul outil aujourd'hui
-// (Optimizer), structuré pour en accueillir d'autres sans retoucher la nav
-// ni ce fichier (ajouter une branche = ajouter un outil).
+// Shell fin, miroir d'AccountPage.tsx : une branche par outil (Optimizer,
+// Speed tuning, Calculateur de dégâts, Optimizer de donjon).
 export default function OutilsPage({ recommandations, sub, box, runes, artifacts, relics, relicUsageById, loadState, hydrating, optimizer, onImporterEquipe, onExporterEquipe, importCommun, allMonsters, rtaEntries, siegeDefenseTeams, siegeOffenseTeams, lists, accountName, menuOuvert, onFermerMenu, onOuvrirMenu, onMonstreHorsVue, onEnregistrerEquipe }: Props) {
   // Speed tuning ne dépend PAS d'un compte importé : on ajoute n'importe quel
   // monstre du bestiaire et on saisit sa vitesse de runes à la main. Il passe
@@ -84,6 +85,17 @@ export default function OutilsPage({ recommandations, sub, box, runes, artifacts
         siegeOffenseTeams={siegeOffenseTeams}
       />
     );
+  }
+
+  // Le Calculateur de dégâts non plus : sans compte, on y choisit deux monstres
+  // du bestiaire et on saisit leurs stats ; un compte y ajoute ses builds.
+  if (sub === 'calculateur-degats') {
+    return <CalculateurSection allMonsters={allMonsters} importCommun={importCommun} runes={runes} artifacts={artifacts} relics={relics} />;
+  }
+
+  // L'Optimizer de donjon cherche dans le compte : sans lui, il le dit lui-même.
+  if (sub === 'optimizer-donjon') {
+    return <OptimizerDonjonSection box={box} runes={runes} artifacts={artifacts} relics={relics} allMonsters={allMonsters} hydrating={hydrating} />;
   }
 
   const empty = box.length === 0;

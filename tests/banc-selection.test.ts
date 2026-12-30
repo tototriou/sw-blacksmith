@@ -14,7 +14,7 @@ const ids = (fichiers: string[]) => ecransPourFichiers(fichiers).ecrans.map((e) 
 export default function testBancSelection() {
   verifierContratsBanc();
   // Trois fichiers d'exemple, trois formes de motif.
-  egal(ids(['src/components/outils/SpeedTuningSection.tsx']), ['optimizer', 'speed-tuning'], 'dossier partagé (outils/) : les deux écrans d’Outils');
+  egal(ids(['src/components/outils/SpeedTuningSection.tsx']), ['optimizer', 'speed-tuning', 'calculateur-degats', 'optimizer-donjon'], 'dossier partagé (outils/) : les quatre écrans d’Outils');
   egal(ids(['src/pages/HomePage.tsx']), ['accueil'], 'page propre à un écran : cet écran seul');
   egal(
     ids(['src/components/rta/RtaCard.tsx']),

@@ -199,17 +199,13 @@ export function testProseStatsCombatCarte() {
     '`passifsSuivants` (passifPeutSuivre, la porte du calcul) est défini avant l’exclusion qui le lit');
   ok(/renduStatsCombat\(\s*combatStats,/.test(appel), 'le rendu porte sur les profils affichés (`combatStats`), dans leur ordre');
 
-  const bloc = entre(carte, '{combatStats.map((profile, index) => {', '\n            })}');
-  ok(bloc.length > 0, 'précondition : le bloc « Stats acquises en combat »');
-  ok(/const \{ ouvre, prose \} = renduCombat\[index\];/.test(bloc), 'chaque réglage lit son rendu par son index');
-  egal((bloc.match(/\{prose\}/g) ?? []).length, 1, 'une seule place pour la prose dans le bloc : jamais rendue deux fois');
-  ok(/return \(\s*<div key=\{key\}>\s*\{nomme\}\s*\{prose && <p className="mt-1 text-xs leading-snug text-ink-dim">\{prose\}<\/p>\}\s*\{reglage\}\s*<\/div>\s*\);/.test(bloc),
-    'ordre : ce qui nomme le passif, puis sa prose, puis le champ de saisie');
-  ok(/const nomDuPassif = ouvre \? <Jeton icone=\{icone\} libelle=\{nom\} \/> : null;/.test(bloc),
-    'en-tête : l’icône et le nom du passif, seulement sur le réglage qui l’ouvre');
-  egal((bloc.match(/nomme = nomDuPassif;/g) ?? []).length, 2,
-    'en-tête posé seulement au-dessus d’un compteur ou d’un interrupteur d’état (deux branches)');
-  ok(!/\.description\b/.test(bloc) && !/profile\.description/.test(carte),
+  // Le bloc vit dans un composant que la carte partage avec le Calculateur de
+  // dégâts (StatsCombatSaisie.tsx) : la carte lui passe ses profils et LEUR
+  // rendu. Ce que le bloc en fait (ordre, prose rendue une fois, en-tête) se
+  // vérifie par son rendu : tests/rendu/stats-combat-saisie.test.tsx.
+  ok(/<StatsCombatSaisie\s+combatStats=\{combatStats\}\s+rendu=\{renduCombat\}/.test(carte),
+    'la carte passe au bloc ses profils (`combatStats`) et leur rendu (`renduCombat`)');
+  ok(!/profile\.description/.test(carte),
     'la carte ne lit jamais `profile.description` : la prose ne passe que par `renduStatsCombat`');
 }
 

@@ -43,7 +43,7 @@ commit** que le code.
 | App | **React 18** + **TypeScript 5**, **sans router** : routage par `window.location.hash` (`src/App.tsx`) |
 | Build & style | **Vite 6**, **Tailwind 3** (PostCSS + autoprefixer, déclarés dans `vite.config.ts` avec le plugin de l'écran partagé `scripts/lib/postcssVolets.ts` ; requêtes de conteneur `@container` par `@tailwindcss/container-queries`), tokens CSS dans `src/index.css` |
 | Dépendances runtime | `lucide-react` (icônes), `framer-motion` (animation), `react-resizable-panels` (séparateur de l'écran partagé, derrière `src/ui/DeuxVolets.tsx`) — aucune mesure d'audience |
-| Calcul lourd | **Web Workers** (`src/workers/`) : recherche de l'Optimizer, classement, résolution de l'équipement |
+| Calcul lourd | **Web Workers** (`src/workers/`) : recherche de l'Optimizer, classement, résolution de l'équipement, recherche de l'Optimizer de donjon |
 | Langues | **français et anglais**, par dictionnaires TypeScript typés (`src/i18n/`), sans bibliothèque de traduction |
 | Stockage | `localStorage` (prépa, équipes, réglages) + **IndexedDB** (compte importé), tous deux opt-in |
 | Bureau | **Electron** + `electron-builder` + `electron-updater` (`bureau/`, hors de `src/`) |
@@ -70,6 +70,7 @@ src/
   lib/           # calcul pur, testé : vitesse (speed.ts), runes, artéfacts, reliques, dégâts réels
                  # (damage.ts), moteur de l'Optimizer (runeBuildOptim.ts), import de compte, session
   workers/       # Web Workers de l'Optimizer (recherche, appariement parallèle, classement, résolution)
+                 # et de l'Optimizer de donjon (recherche des builds d'une équipe)
   data/          # contenu statique (journal des versions : releases.ts, releases.en.ts)
 bureau/          # application de bureau Electron (main, protocole, session, SW Exporter, mise à jour)
 mobile/          # application Android : android/, le projet que Capacitor remplit du build (activité,
@@ -106,7 +107,7 @@ node tests/banc/run.mjs --ecrans <id> --etats <id> --tailles <id>   # un état, 
 node tests/banc/run.mjs --tous --parallele 4  # 4 cases à la fois (défaut : la moitié des cœurs, 4 au plus)
 npm test                       # TOUTES les vérifications — la CI les passe sur chaque PR ; en local, seulement sur demande
 npm run test:suivi [-- …]      # les mêmes, suivies en direct dans le terminal (--web : aussi dans le navigateur)
-npm run fetch-data             # régénère les données SWARFARM de public/data
+npm run fetch-data             # régénère les données SWARFARM de public/data (monstres, compétences, vagues des donjons)
 npm run plugin-swex            # construit le plugin SWEX « SW Blacksmith Live » (dist/plugin-swex/SWBlacksmithLive.js)
 node scripts/inventaire-competences.mjs --aide   # balayer les compétences du corpus, formule retenue par l'app
 npm run bureau                 # l'application de bureau en développement
@@ -147,7 +148,9 @@ npm run mobile:publication     # l'APK signé à publier (clé : ANDROID_CLE_FIC
 | `src/pages/OutilsPage.tsx`, la garde d'accès aux outils | [outils/](docs/02-app/outils/README.md) |
 | les `Optimizer…` de `src/components/outils/`, `src/components/outils/optimizer/`, `src/hooks/useOptimizerState.ts`, `src/hooks/useOptimizerLists.ts`, les `optimizer…` de `src/lib/`, `src/lib/equipesOptimizer.ts`, `src/lib/importEquipes.ts` | [optimizer/](docs/02-app/optimizer/README.md) |
 | `src/lib/runeBuildOptim.ts`, `src/lib/rechercheRunes.ts`, `src/lib/constructionTriee.ts`, `src/lib/demiBuildsUtiles.ts`, `src/lib/constructionRapide.ts`, `src/lib/appariementRapide.ts`, `src/lib/validationRapide.ts`, `src/lib/appariementRapideParallele.ts`, `src/lib/travailleurAppariement.ts`, `src/lib/demiBuildsTypes.ts`, `src/lib/candidatsCompacts.ts`, `src/lib/selectionMeilleurs.ts`, `src/lib/seuilDeNote.ts`, `src/lib/tableDeMajorants.ts`, `src/lib/tranchesDeNote.ts`, `src/lib/classementCompact.ts`, `src/lib/artifactOptim.ts`, `src/lib/relicOptim.ts`, `src/lib/relicQueue.ts`, `src/workers/` | [03-developpeur/optimizer/](docs/03-developpeur/optimizer/README.md) |
-| `src/lib/damage.ts`, `src/components/outils/DamageSetupCard.tsx` | [degats-reels/](docs/02-app/degats-reels/README.md) |
+| `src/lib/damage.ts`, `src/lib/contexteDegats.ts`, `src/components/outils/DamageSetupCard.tsx` | [degats-reels/](docs/02-app/degats-reels/README.md) |
+| `src/components/outils/calculateur/`, `src/hooks/useCalculateurDegats.ts`, `src/lib/calculateurDegats.ts`, `src/lib/calculateurFiche.ts`, `src/lib/calculateurAffichage.ts`, `src/lib/reductionsSubies.ts` | [calculateur-degats/](docs/02-app/calculateur-degats/README.md) |
+| `src/components/outils/donjon/`, `src/lib/donjon/`, `src/hooks/useOptimizerDonjon.ts`, `src/workers/optimizerDonjon.worker.ts`, `scripts/fetch-donjons.mjs`, `scripts/lib/vaguesDonjons.mjs`, `public/data/donjons.json` | [optimizer-donjon/](docs/02-app/optimizer-donjon/README.md) |
 | `src/components/outils/SpeedTuningSection.tsx`, `src/hooks/useSpeedTune.ts`, les `speedTune…` de `src/lib/` | [speed-tuning/](docs/02-app/speed-tuning/README.md) |
 | `src/lib/speed.ts`, `src/lib/stats.ts` | [transverse/feat-calcul-vitesse.md](docs/02-app/transverse/feat-calcul-vitesse.md) |
 | `src/lib/importAccount.ts`, `src/lib/applyAccount.ts`, `src/lib/accountStore.ts`, `src/hooks/usePersistence.ts`, `src/lib/migrationStockage.ts`, `src/components/AccountImportControl.tsx` | [transverse/feat-import-compte/](docs/02-app/transverse/feat-import-compte/README.md) |

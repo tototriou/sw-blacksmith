@@ -123,10 +123,12 @@ export const MIRINAE_ICON = 'https://swarfarm.com/static/herders/images/monsters
 // seule — confirmé par l'utilisateur : « Effective DEF break is 91% with
 // deborah passive and a defense break », soit
 // `1 − (1 − DEF_BREAK_FACTOR) × 1,30 = 1 − 0,7×1,30 = 1 − 0,91 = 0,09`.
-// ⚠️ Le texte précise « 15% if it's the boss » — aucune notion de boss dans
-// cet outil (comme partout ailleurs), seul le cas non-boss (30 %) est
-// modélisé.
+// ⚠️ Le texte précise « 15% if it's the boss » : `DEBORAH_AMPLIFY_BOSS`, lu
+// quand le réglage dit que la cible est un boss (`DamageSetup.cibleBoss`).
+// Seul l'Optimizer de donjon le pose : partout ailleurs la cible n'est pas un
+// boss, et le cas à 30 % reste le seul calculé.
 export const DEBORAH_AMPLIFY = 1.3;
+export const DEBORAH_AMPLIFY_BOSS = 1.15;
 export const DEBORAH_ICON = 'https://swarfarm.com/static/herders/images/monsters/unit_icon_0081_1_5.png';
 
 // Miriam — S3 « Blacksmith's Technique (Passive) » : « Increases the
@@ -3905,8 +3907,9 @@ const DEGATS_FIXES_SANS_STAT_PROPRE_PRIS_EN_CHARGE = new Set([12011]);
 // Critical Hit whenever you attack the enemy », sans condition. La prose de
 // ses deux sorts actifs n'en dit rien, et l'effet `Guaranteed Critical Hit`
 // porté par 18608 manque sur 18603 : le champ est infidèle, la prose du
-// passif fait foi. Byungchul n'a
-// aucun passif offensif : ces deux lignes couvrent tout ce qu'il calcule.
+// passif fait foi. Le même passif dit aussi « the damage dealt increases as
+// your HP status worsens », sans échelle : cette part n'est pas comptée, et
+// ses deux sorts le disent (`CALCUL_PARTIEL_PAR_ID`).
 // Limite nommée : un passif bloqué (Oblivion) n'est pas modélisé.
 const CRITIQUES_GARANTIS_INCONDITIONNELS = new Set([
   1611, 2713, 2763, 3113, 4211,
@@ -4076,9 +4079,12 @@ export const SORTS_SANS_ATTAQUE_PAR_ID: ReadonlySet<number> = new Set([
 //      de VIT de Summary Justice (Theonia), le bonus « in proportion to your
 //      Attack Power if your Attack Power is higher than the target's » de
 //      Hellfire Trespass Slayer et Thunderous Killer Strike (Jin Kazama et Kai
-//      vent, sans formule : utilisateur, 2026-11-02), et le surplus « 25% of
+//      vent, sans formule : utilisateur, 2026-11-02), le surplus « 25% of
 //      the target's remaining HP » de l'attaque en plus d'Exploding Hands
-//      (Jackie) : « pas encore compté ».
+//      (Jackie), et le bonus « the damage dealt increases as your HP status
+//      worsens » du passif Full of Spirit sur les deux sorts de Byungchul
+//      (sans échelle écrite ; à mentionner comme non pris en compte :
+//      utilisateur, 2026-12-27) : « pas encore compté ».
 // Écartées, parce que le total est complet par décision : Devil's Bargain
 // (la prose se trompe), Incinerate, Rage of Helheim, Stormy Axe (détonations
 // de DoT hors total), Firecracker et Bombardment (bombes à retardement hors
@@ -4132,6 +4138,10 @@ const CALCUL_PARTIEL_PAR_ID: Readonly<Record<number, string>> = {
   // utilisée » (`ATTAQUES_AUXILIAIRES_PAR_DECLENCHEUR`), et l'étiquette ne
   // suit pas son interrupteur.
   11015: 'Le surplus de l’attaque en plus, 25 % des PV restants de la cible étourdie, n’est pas encore compté.', // Exploding Hands (Jackie, S3)
+  // Full of Spirit (passif 18613) : « the damage dealt increases as your HP
+  // status worsens ». Le jeu n'en écrit pas l'échelle : rien n'est ajouté.
+  18603: 'Le bonus de dégâts du passif Full of Spirit, qui grandit quand tes PV baissent et dont le jeu ne donne pas l’échelle, n’est pas encore compté.', // Violent Swing (Byungchul, S1)
+  18608: 'Le bonus de dégâts du passif Full of Spirit, qui grandit quand tes PV baissent et dont le jeu ne donne pas l’échelle, n’est pas encore compté.', // Summon Heavenly Kings Gate (Byungchul, S2)
 };
 
 // Identifiants de la table (tests et preuve).
@@ -6235,6 +6245,32 @@ export interface DamageSetup {
   // `computeSkillDamageDetail`, qui est celui de l'ATTAQUANT (il décide des
   // compétences d'invocateur). Celui-ci décrit la CIBLE.
   enemyElement?: ElementKey | null;
+  // Ce que la CIBLE oppose aux dégâts au-delà de ses PV et de sa DEF. Écrits
+  // par le Calculateur de dégâts (`reglageContreLeDefenseur`,
+  // calculateurDegats.ts) depuis la fiche du défenseur ; l'écran de
+  // l'Optimizer ne les saisit pas. Absents = 0, calcul inchangé.
+  //
+  // `enemyReductionPct` — % de dégâts reçus en moins, ADDITIF dans le terme
+  // Réductions avec la Marque et Mirinae (`Artefact + Passif − Mirinae/Marque`,
+  // swcalc) : lignes d'artéfact 305-309, propriété Ténacité de la relique,
+  // passif de réduction. Voir `termesDuReglage` pour ce qu'il touche.
+  enemyReductionPct?: number;
+  // `enemyCritDmgRecuPct` — points de Dgts CRIT reçus en moins (ligne
+  // d'artéfact 214), retranchés dans le terme Crit (`− CDtaken`, swcalc) :
+  // sans effet sur un coup non critique.
+  enemyCritDmgRecuPct?: number;
+  // `enemyReductionFacteur` — le produit des réductions MULTIPLICATIVES de la
+  // cible, entre 0 et 1 : chacune est un facteur à part du terme Réductions
+  // (`Réductions = Σ Additif × Multiplicatif₁ × Multiplicatif₂ …`, swcalc :
+  // « Apply each DamageDecrease effect one by one »). Le buff Renvoi de dégâts
+  // (× 0,7) et le passif de Camilla sur un coup critique (× 0,5) en sont.
+  // Absent = 1.
+  enemyReductionFacteur?: number;
+  // `enemyDmgRecuEnPlusPct` — % de dégâts reçus EN PLUS par un passif de la
+  // cible (Darion, second éveil : 15 %). ADDITIF dans le terme Réductions, du
+  // côté de la Marque : règle donnée par l'utilisateur (2026-12-27), sans
+  // relevé en jeu. Voir `termesDuReglage`. Absent = 0.
+  enemyDmgRecuEnPlusPct?: number;
   // Leader skill d'ÉQUIPE (pas le sien, qui n'agit jamais sur lui-même) —
   // choisi dans « Effets actifs », voir `LeaderSkillStat`/
   // `LEADER_SKILL_PRESETS` plus haut. Absent = aucun. ⚠️ Généralise
@@ -6298,6 +6334,10 @@ export interface DamageSetup {
   euldongActif?: boolean;
   mirinaeActif?: boolean;
   deborahActif?: boolean;
+  // La cible est un boss de donjon : Deborah n'amplifie alors la baisse de DEF
+  // que de 15 % (`DEBORAH_AMPLIFY_BOSS`). Posé par l'Optimizer de donjon seul
+  // (src/lib/donjon/combat.ts) ; absent partout ailleurs, sans effet.
+  cibleBoss?: boolean;
   miriamActif?: boolean;
   transmissionActif?: boolean;
   velaskaActif?: boolean;
@@ -6910,6 +6950,33 @@ function defCombat(stats: StatRow[], setup: DamageSetup, propres: AurasPropres, 
   return (defAvecLead * (100 + pctDefBuff)) / 100;
 }
 
+// L'interrupteur d'état d'un profil `toggle` vit dans le champ de la condition
+// de dégâts quand le passif la partage (`togglePartageCondition` : Berserk),
+// sinon dans le sien. ⚠️ L'écran qui le pose et le calcul qui le lit passent
+// tous deux par ces deux fonctions : écrit dans un champ et lu dans l'autre,
+// l'interrupteur d'un défenseur ne faisait rien.
+const champDeLInterrupteurDEtat = (profile: Pick<CombatStatProfile, 'togglePartageCondition'>) =>
+  profile.togglePartageCondition ? 'passifsOffensifs' : 'statsCombatActives';
+
+/** L'interrupteur d'état de ce profil (`source: 'toggle'`) est-il allumé dans ce réglage ? */
+export function interrupteurDEtatActif(
+  profile: Pick<CombatStatProfile, 'skillCom2usId' | 'togglePartageCondition'>,
+  setup: DamageSetup,
+): boolean {
+  return setup[champDeLInterrupteurDEtat(profile)]?.[profile.skillCom2usId] ?? false;
+}
+
+/** Ce qu'il faut écrire dans le réglage pour allumer ou éteindre l'interrupteur d'état de ce profil. */
+export function majInterrupteurDEtat(
+  profile: Pick<CombatStatProfile, 'skillCom2usId' | 'togglePartageCondition'>,
+  setup: DamageSetup,
+  actif: boolean,
+): Partial<DamageSetup> {
+  const champ = champDeLInterrupteurDEtat(profile);
+  const valeur = { ...(setup[champ] ?? {}), [profile.skillCom2usId]: actif };
+  return champ === 'passifsOffensifs' ? { passifsOffensifs: valeur } : { statsCombatActives: valeur };
+}
+
 function combatStatCount(profile: CombatStatProfile, setup: DamageSetup): number {
   const max = profile.max ?? Number.POSITIVE_INFINITY;
   let count = 0;
@@ -6918,9 +6985,7 @@ function combatStatCount(profile: CombatStatProfile, setup: DamageSetup): number
       count = 1;
       break;
     case 'toggle':
-      count = profile.togglePartageCondition
-        ? (setup.passifsOffensifs?.[profile.skillCom2usId] ? 1 : 0)
-        : (setup.statsCombatActives?.[profile.skillCom2usId] ? 1 : 0);
+      count = interrupteurDEtatActif(profile, setup) ? 1 : 0;
       break;
     case 'stacks':
       count = setup.stackPersonnalise?.[profile.skillCom2usId] ?? 0;
@@ -7010,6 +7075,20 @@ function crBrutAvec(
 ): number {
   const crDepuisVit = monsterWide.critRateSelonVit ? Math.floor(maVit / monsterWide.critRateSelonVit.ptsParVit) : 0;
   return total(stats, 'cr') + (monsterWide.bonusStatFixe?.cr ?? 0) + pctLeaderCr + crDepuisVit + crCombat;
+}
+
+/**
+ * Le Taux Crit au combat, plafonné à 100 % : celui que le jeu tire à chaque
+ * coup. C'est `crBrutEffectif`, lu avec la vitesse de combat du réglage, pour
+ * qui doit tirer le critique au lieu de le supposer (l'Optimizer de donjon).
+ */
+export function tauxCritAuCombat(
+  stats: StatRow[],
+  setup: DamageSetup,
+  element: ElementKey | null,
+  monsterWide: Pick<MonsterWideDamageModifiers, 'critRateSelonVit' | 'bonusStatFixe' | 'combatStats'>
+): number {
+  return Math.min(100, Math.max(0, crBrutEffectif(stats, setup, maVitCombat(stats, setup, element), monsterWide)));
 }
 
 /** Les stats au début du combat (`statsDebutCombat`). */
@@ -7699,6 +7778,8 @@ export interface TermesDuReglage {
   // Dgts CRIT ; points de Taux Crit d'un lead et des stats de combat.
   cdPointsInvocateur: number;
   cdEuldong: number;
+  // Points de Dgts CRIT que la cible retranche (`enemyCritDmgRecuPct`).
+  cdRecuCible: number;
   pctLeaderCd: number;
   pctLeaderCr: number;
   crCombat: number;
@@ -7752,12 +7833,45 @@ export function termesDuReglage(
     ? Math.min(profile.bonusStackPropre.triggerMax, Math.max(0, setup.stackPersonnalise?.[profile.skillCom2usId] ?? 0))
     : 0;
   const facteurDefBreak = setup.defBreak
-    ? 1 - (1 - DEF_BREAK_FACTOR) * (setup.deborahActif ? DEBORAH_AMPLIFY : 1)
+    ? 1 - (1 - DEF_BREAK_FACTOR) * (setup.deborahActif ? (setup.cibleBoss ? DEBORAH_AMPLIFY_BOSS : DEBORAH_AMPLIFY) : 1)
     : 1;
   // La DEF effective du calcul, sa fraction ignorée nulle.
   const fractionIgnoree = 0;
   const defEff = profile.ignoreDef ? 0 : Math.max(0, setup.enemyDef) * facteurDefBreak * (1 - fractionIgnoree);
-  const reductionsUniverselles = 1 + (setup.brand ? BRAND_BONUS_PCT / 100 : 0);
+  // La réduction de la cible (`enemyReductionPct`) entre dans le même sac
+  // additif que la Marque : `Réductions = 1 − Artefact − Passif + Marque`
+  // (swcalc), jamais un second facteur. Marque 25 % contre un passif de 35 % :
+  // × 0,90, et non × 1,25 × 0,65 = × 0,8125.
+  //
+  // ⚠️ **Cité, pas mesuré** — et c'est le cas partout où ce terme agit. Elle
+  // est posée ici, dans la part que lisent aussi les bombes et le bucket
+  // Additionnel, parce que l'équation de référence multiplie
+  // `(… + Additionnel)` par Réductions. Aucun relevé en jeu ne dit si un
+  // passif de réduction touche une bombe ou des dégâts bruts : Mirinae, du
+  // même terme, a été mesurée sans effet sur les deux. Si la réduction ne les
+  // touchait pas non plus, ces deux parts sortiraient sans elle (une bombe
+  // sur un passif de 35 % : × 1 au lieu de × 0,65).
+  //
+  // Le terme ne descend pas sous zéro : des réductions cumulées au-delà de
+  // 100 % annulent les dégâts, elles ne soignent pas. Le plancher se pose sur
+  // chaque somme entière (avec et sans Mirinae), pas sur une part.
+  const reductionCible = Math.max(0, setup.enemyReductionPct ?? 0) / 100;
+  // Ce qu'un passif de la cible AJOUTE aux dégâts qu'elle reçoit
+  // (`enemyDmgRecuEnPlusPct`) s'ajoute dans la somme, comme la Marque, que
+  // swcalc y range (« Artifact + Passive − Mirinae/Branding ») : règle DONNÉE
+  // PAR L'UTILISATEUR (2026-12-27, « ça s'ajoute »), sans relevé en jeu. Un
+  // facteur à part donnerait, pour 15 % en plus sur un passif d'allié de
+  // 20 %, × 0,92 (0,80 × 1,15) au lieu de × 0,95 : c'est ce qu'un relevé
+  // aurait à départager.
+  const hausseCible = Math.max(0, setup.enemyDmgRecuEnPlusPct ?? 0) / 100;
+  const sommeUniverselle = 1 + (setup.brand ? BRAND_BONUS_PCT / 100 : 0) + hausseCible - reductionCible;
+  // Les réductions multiplicatives de la cible (`enemyReductionFacteur`)
+  // multiplient le terme entier, donc ses deux formes : la somme additive
+  // d'abord, plancher compris, puis chaque facteur (swcalc, cité). Comme la
+  // réduction additive, elles touchent aussi les bombes et le bucket
+  // Additionnel, sans relevé en jeu qui le confirme pour ces deux parts.
+  const facteurCible = Math.min(1, Math.max(0, setup.enemyReductionFacteur ?? 1));
+  const reductionsUniverselles = Math.max(0, sommeUniverselle) * facteurCible;
   const horsPorteeMirinae = profile.bombe || profile.fixed;
   const pctEffetsCible = profile.bonusParEffetCible
     ? bonusPctParEffet(profile.bonusParEffetCible, compteEffetsDirect)
@@ -7777,6 +7891,7 @@ export function termesDuReglage(
   const r = cible ?? termesVides();
   r.cdPointsInvocateur = summonerSkillBonus(setup.summonerSkills, element).cdPoints;
   r.cdEuldong = setup.euldongActif ? EULDONG_CD_POINTS : 0;
+  r.cdRecuCible = Math.max(0, setup.enemyCritDmgRecuPct ?? 0);
   r.pctLeaderCd = leader?.stat === 'Critical DMG' ? leader.pct : 0;
   r.pctLeaderCr = leader?.stat === 'Critical Rate' ? leader.pct : 0;
   r.crCombat = resolvedCombatStatBonuses(monsterWide.combatStats ?? [], setup).crPoints;
@@ -7794,12 +7909,14 @@ export function termesDuReglage(
   r.facteurDefBreak = facteurDefBreak;
   r.mitigationSansIgnore = profile.fixed ? 1 : defenseFactor(defEff);
   r.reductionsUniverselles = reductionsUniverselles;
-  r.reductions =
-    reductionsUniverselles +
-    (horsPorteeMirinae
-      ? 0
-      : (setup.mirinaeActif ? MIRINAE_BONUS_PCT / 100 : 0) +
-        (setup.transmissionActif ? TRANSMISSION_BONUS_PCT / 100 : 0));
+  r.reductions = Math.max(
+    0,
+    sommeUniverselle +
+      (horsPorteeMirinae
+        ? 0
+        : (setup.mirinaeActif ? MIRINAE_BONUS_PCT / 100 : 0) +
+          (setup.transmissionActif ? TRANSMISSION_BONUS_PCT / 100 : 0))
+  ) * facteurCible;
   r.facteurEffetCible = 1 + (pctEffetsCible + pctEffetsPropres) / 100;
   r.facteurEffetCibleMonstre = monsterWide.bonusParEffetCible
     ? 1 + bonusPctParEffet(monsterWide.bonusParEffetCible, compteEffetsMonstre) / 100
@@ -7829,7 +7946,8 @@ export function termesDuReglage(
 // Des termes à remplir, de forme fixe (mêmes champs, même ordre).
 function termesVides(): TermesDuReglage {
   return {
-    cdPointsInvocateur: 0, cdEuldong: 0, pctLeaderCd: 0, pctLeaderCr: 0, crCombat: 0, pvMax: 0, vitEnnemie: 0,
+    cdPointsInvocateur: 0, cdEuldong: 0, cdRecuCible: 0, pctLeaderCd: 0, pctLeaderCr: 0, crCombat: 0, pvMax: 0,
+    vitEnnemie: 0,
     pvPropresPct: 0, fractionPvPropres: 0, alliesVivants: 0, ennemisVivants: 0, reserveSacrifice: 0,
     compteEffetsDirect: 0, compteEffetsMonstre: 0, stackPropre: 0, critTermBase: 0, facteurDefBreak: 0,
     mitigationSansIgnore: 0, reductionsUniverselles: 0, reductions: 0, facteurEffetCible: 0,
@@ -8327,7 +8445,12 @@ export function computeSkillDamageDetail(
   // calculées une fois par tableau de stats, et sa préparation du réglage ;
   // ou la seule préparation (`PreparationReglage`, notes des candidats).
   // Absent = tout recalculé.
-  memo?: MemoCombat | PreparationReglage
+  memo?: MemoCombat | PreparationReglage,
+  // Le relevé des coups (`ReleveDesCoups`) : chaque coup porté y est versé,
+  // dans l'ordre. Absent = rien n'est relevé, le calcul est celui d'avant.
+  // ⚠️ Avec ses `pvCible`, les PV de la cible avant chaque coup viennent de
+  // lui (départ du sort et de chaque part comprises), plus de ce calcul.
+  releve?: ReleveDesCoups
 ): {
   total: number;
   // Part du total qui vient du bucket ADDITIONNEL (dégâts bruts par coup :
@@ -8403,7 +8526,7 @@ export function computeSkillDamageDetail(
           : { ...artefacts, cdPointsPremiereAttaque: 0 };
       // Sous scénario de poses : l'état avant ce coup (`decoupeDuSort`).
       const setupPart = setupGroupe ?? setup;
-      const detail = computeSkillDamageDetail(profil, stats, setupPart, propres, element, pvSequence, artefactsGroupe, monsterWide, reliqueDmgPct, memo);
+      const detail = computeSkillDamageDetail(profil, stats, setupPart, propres, element, pvSequence, artefactsGroupe, monsterWide, reliqueDmgPct, memo, releve);
       totalSequence += detail.total;
       additionnelSequence += detail.additionnel;
       fixeProtegeSequence += detail.fixeProtege;
@@ -8430,7 +8553,7 @@ export function computeSkillDamageDetail(
         troncon.premier === 1 || artefacts.cdPointsPremiereAttaque === 0
           ? artefacts
           : { ...artefacts, cdPointsPremiereAttaque: 0 };
-      const detail = computeSkillDamageDetail(troncon.profil, stats, troncon.setup, propres, element, pvScenario, artefactsTroncon, monsterWide, reliqueDmgPct, memo);
+      const detail = computeSkillDamageDetail(troncon.profil, stats, troncon.setup, propres, element, pvScenario, artefactsTroncon, monsterWide, reliqueDmgPct, memo, releve);
       totalScenario += detail.total;
       additionnelScenario += detail.additionnel;
       fixeProtegeScenario += detail.fixeProtege;
@@ -8458,7 +8581,11 @@ export function computeSkillDamageDetail(
   // bas) ; ici ne comptent que leurs points de Dgts CRIT (`t.cdPointsInvocateur`).
 
   const pvMax = t.pvMax;
-  const pctDepart = Math.min(100, Math.max(0, pvCiblePctDepart ?? setup.enemyHpPct));
+  // Les PV de la cible sont ceux du relevé quand il les fournit (`pvCible`) :
+  // le calcul ne les creuse alors plus lui-même.
+  const pvDuReleve = releve !== undefined && releve.pvCible !== undefined;
+  const pctDepartCalcule = Math.min(100, Math.max(0, pvCiblePctDepart ?? setup.enemyHpPct));
+  const pctDepart = pvDuReleve ? releve.pvAvantLeCoup(pctDepartCalcule) : pctDepartCalcule;
 
   const combat = statsDeCombat(stats, setup, propres, element, artefacts, monsterWide, memoStats);
   const maVit = combat.spd;
@@ -8556,7 +8683,12 @@ export function computeSkillDamageDetail(
       // ⚠️ Le SORT décide : la ligne par compétence ne compte que pour son
       // slot, celle mono-cible que si `aoe` est faux. Tout est déduit du
       // profil, rien n'est saisi.
-      artifactCritDamagePoints(artefacts, profile)) /
+      artifactCritDamagePoints(artefacts, profile) -
+      // « Dgts CRIT reçus » de la cible (ligne d'artéfact 214) : des points
+      // retranchés de la même somme (`− CDtaken`, swcalc ; cité, pas mesuré).
+      // Deux artéfacts en portent 40 au plus, sous les 50 points de Dgts CRIT
+      // de base de tout monstre : la somme reste positive.
+      t.cdRecuCible) /
     100;
   const compteEffetsDirect = t.compteEffetsDirect;
   const compteEffetsMonstre = t.compteEffetsMonstre;
@@ -8922,12 +9054,13 @@ export function computeSkillDamageDetail(
     // ⚠️ Le terme brut est DANS le `×coups`, plus ajouté à côté : les deux
     // parts frappent le même nombre de fois, seule leur mitigation diffère.
     const totalDegats = (Math.max(0, mult) * horsCoup + degatsBrutParCoup) * coups;
+    if (releve) releve.verserCoupsEgaux(coups, Math.max(0, mult) * horsCoup, degatsBrutParCoup, !!profile.fixed, partCrit === 1, profile.skillCom2usId);
     const pvApres = creuse(totalDegats, (pctDepart / 100) * pvMax);
     return {
       total: totalDegats,
       additionnel: degatsBrutParCoup * coups,
       fixeProtege: profile.fixed ? Math.max(0, mult) * horsCoup * coups : 0,
-      pvRestantsPct: pvMax > 0 ? (pvApres / pvMax) * 100 : pctDepart,
+      pvRestantsPct: pvDuReleve ? releve.pvAvantLeCoup(pctDepart) : pvMax > 0 ? (pvApres / pvMax) * 100 : pctDepart,
     };
   }
 
@@ -8945,6 +9078,9 @@ export function computeSkillDamageDetail(
   // `coups` évaluations d'arbre pour rien.
   const multFixe = formuleLitPvCible ? 0 : evaluer(profile.noeud, valeurs);
   for (let i = 0; i < coups; i++) {
+    // Les PV avant CE coup : ceux du relevé quand il les fournit, sinon ceux
+    // que les coups précédents ont creusés.
+    if (pvDuReleve) pvCourant = (releve.pvAvantLeCoup(pctDepart) / 100) * pvMax;
     const pvFrac = pvMax > 0 ? pvCourant / pvMax : pctDepart / 100;
     if (formuleLitPvCible) valeurs['Target Current HP %'] = pvFrac;
     const mult = (formuleLitPvCible ? evaluer(profile.noeud, valeurs) : multFixe) + ajoutParCoup;
@@ -8963,7 +9099,13 @@ export function computeSkillDamageDetail(
     // multiplicateur nul n'annule PAS le terme brut, qui ne dépend pas de la
     // formule du sort. Le coup n'est sauté que s'il ne porte réellement rien.
     const degatsCoup = Math.max(0, mult) * horsCoupIci + degatsBrutParCoup;
+    // ⚠️ Un coup sauté ne prend pas de rang au relevé. Aucun sort du corpus
+    // n'en saute un selon les PV de la cible (`testCalculateurCoupsCorpus` le
+    // vérifie) : un rang désigne donc le même coup quels que soient les
+    // `pvCible` fournis. Le jour où ce test échoue, le coup nul doit être
+    // versé pour garder son rang.
     if (degatsCoup <= 0) continue;
+    if (releve) releve.verser(Math.max(0, mult) * horsCoupIci, degatsBrutParCoup, !!profile.fixed, partCrit === 1, profile.skillCom2usId);
     totalDegats += degatsCoup;
     totalAdditionnel += degatsBrutParCoup;
     if (profile.fixed) totalFixeProtege += Math.max(0, mult) * horsCoupIci;
@@ -8980,8 +9122,85 @@ export function computeSkillDamageDetail(
     total: totalDegats,
     additionnel: totalAdditionnel,
     fixeProtege: totalFixeProtege,
-    pvRestantsPct: pvMax > 0 ? (pvCourant / pvMax) * 100 : pctDepart,
+    pvRestantsPct: pvDuReleve ? releve.pvAvantLeCoup(pctDepart) : pvMax > 0 ? (pvCourant / pvMax) * 100 : pctDepart,
   };
+}
+
+/**
+ * Une part de coup du relevé que `computeTotalDamage` remplit à la demande :
+ * `sort`, la part de la formule (critique, mitigée) ; `brut`, celle du bucket
+ * Additionnel ; `fixe`, la part de sort échappe aux bonus monstre-wide
+ * appliqués après le sort (formule fixe). Ses dégâts sont `sort + brut`, et
+ * leur somme sur le relevé est le total rendu.
+ */
+export interface CoupReleve {
+  sort: number;
+  brut: number;
+  fixe: boolean;
+  /** Elle est critique : sa part de formule porte les Dgts CRIT. */
+  critique: boolean;
+  /** La compétence qui la porte : le sort, ou le passif offensif qui frappe. */
+  skillCom2usId: number | null;
+  /**
+   * Le rang du coup que la cible REÇOIT, à partir de 0. Les coups se suivent ;
+   * la part d'un passif qui accompagne un coup du sort (Feng Yan) porte le
+   * rang de ce coup : elle en fait partie.
+   */
+  rang: number;
+}
+
+/**
+ * Le relevé des coups d'un calcul (`computeTotalDamage`), pour qui doit suivre
+ * la cible coup après coup (le Calculateur de dégâts, par `coupsDuContexte`).
+ *
+ * `pvCible` : les PV de la cible AVANT chaque coup reçu, par rang, en % de ses
+ * PV max ; au-delà du dernier connu, le dernier vaut. Fournis, le calcul ne
+ * creuse plus lui-même la cible d'un coup à l'autre : il lit ces PV-là, ceux
+ * d'un défenseur dont le bouclier, le plafond par coup ou un coup annulé ont
+ * changé la suite. Sans eux, il creuse comme sans relevé.
+ */
+export class ReleveDesCoups {
+  readonly coups: CoupReleve[] = [];
+  readonly pvCible: readonly number[] | undefined;
+  private prochainRang = 0;
+  private rangAccompagne: number | null = null;
+
+  constructor(pvCible?: readonly number[]) {
+    this.pvCible = pvCible;
+  }
+
+  /**
+   * Les parts versées ensuite accompagnent les coups déjà reçus, une par coup
+   * à partir de ce rang ; `null` : elles redeviennent des coups à la suite.
+   */
+  accompagner(rang: number | null): void {
+    this.rangAccompagne = rang;
+  }
+
+  /** Les PV de la cible avant le prochain coup versé, en % ; `defaut` sans `pvCible`. */
+  pvAvantLeCoup(defaut: number): number {
+    const pv = this.pvCible;
+    if (!pv || pv.length === 0) return defaut;
+    const rang = this.rangAccompagne ?? this.prochainRang;
+    return Math.min(100, Math.max(0, pv[Math.min(rang, pv.length - 1)]!));
+  }
+
+  verser(sort: number, brut: number, fixe: boolean, critique: boolean, skillCom2usId: number | null): void {
+    const rang = this.rangAccompagne ?? this.prochainRang;
+    if (this.rangAccompagne !== null) this.rangAccompagne++;
+    // Une part qui accompagne un coup que le sort n'a pas versé en devient un.
+    if (rang >= this.prochainRang) this.prochainRang = rang + 1;
+    this.coups.push({ sort, brut, fixe, critique, skillCom2usId, rang });
+  }
+
+  // `coups` coups égaux. Un nombre de coups non entier laisse un dernier coup
+  // partiel : la somme du relevé reste le total.
+  verserCoupsEgaux(coups: number, sort: number, brut: number, fixe: boolean, critique: boolean, skillCom2usId: number | null): void {
+    const entiers = Math.floor(coups);
+    for (let i = 0; i < entiers; i++) this.verser(sort, brut, fixe, critique, skillCom2usId);
+    const reste = coups - entiers;
+    if (reste > 0) this.verser(sort * reste, brut * reste, fixe, critique, skillCom2usId);
+  }
 }
 
 /** Dégâts seuls — voir `computeSkillDamageDetail` pour les PV restants. */
@@ -9198,7 +9417,24 @@ export function computeTotalDamage(
   // des notes de candidats qui ne partagent aucun tableau de stats (le
   // classement, `optionsDeClassement`). Absent = tout recalculé ; même
   // résultat, au bit près.
-  memo?: MemoCombat | PreparationReglage
+  memo?: MemoCombat | PreparationReglage,
+  // Le relevé des coups, pour qui doit suivre la cible coup après coup (le
+  // Calculateur de dégâts, par `coupsDuContexte`) : les coups du sort, puis
+  // ceux de chaque passif qui compte, chacun déjà porté à sa valeur finale. La
+  // somme de leurs dégâts est le total rendu (sans `pvCible` : avec eux, la
+  // cible n'a plus les PV que ce calcul lui aurait laissés). Absent = rien
+  // n'est relevé.
+  //
+  // Les parts d'un passif qui ACCOMPAGNE chaque coup du sort (Feng Yan,
+  // `coupsDuSortActif`) sont versées après celles du sort, sous le RANG du
+  // coup qu'elles accompagnent : elles en font partie (choix par défaut
+  // accepté par l'utilisateur, 2026-12-27, sans relevé en jeu ; comptées comme
+  // des coups à part, un plafond par coup ou un coup mortel annulé les
+  // jugerait seules). ⚠️ Un écart à l'ordre du jeu, sans effet sur le
+  // total : le bonus selon l'écart de VIT, quand un ralentissement posé entre
+  // les coups le fait varier d'une part à l'autre, est réparti sur tous les
+  // coups au même taux.
+  releve?: ReleveDesCoups
 ): number {
   memo?.connaitre(setup, profile);
   const reglage = memo instanceof PreparationReglage ? memo : memo?.reglage;
@@ -9231,7 +9467,7 @@ export function computeTotalDamage(
   // ceux-ci frappent après lui, sur une cible déjà entamée. C'est ce qui
   // permet à un bonus « si les PV sont tombés sous X % » (Final Strike) de
   // se déduire tout seul, sans rien demander à l'utilisateur.
-  const sort = computeSkillDamageDetail(profile, stats, setupSort, propres, element, undefined, artefactsSort, monsterWide, reliqueDmgPct, memo);
+  const sort = computeSkillDamageDetail(profile, stats, setupSort, propres, element, undefined, artefactsSort, monsterWide, reliqueDmgPct, memo, releve);
   let total = sort.total;
   // ⚠️ **Part ADDITIONNELLE mise de côté** — elle traverse la chaîne de
   // multiplicateurs ci-dessous sans en subir un seul, et n'est rendue qu'à la
@@ -9283,6 +9519,13 @@ export function computeTotalDamage(
     // Les réglages avec son mode critique : construits une fois par la
     // préparation retenue, sinon à chaque appel, comme avant.
     const setupsCritiques = pp.setups?.[forceCrit ? 1 : 0] ?? null;
+    // Où commencent, dans le relevé, les coups de ce passif.
+    const debutReleve = releve ? releve.coups.length : 0;
+    // Au relevé, un passif qui frappe à chaque coup du sort (`coupsDuSortActif`,
+    // Feng Yan) y joint ses parts : chacune porte le rang du coup qu'elle
+    // accompagne, au lieu de faire un coup de plus après le sort.
+    const jointe = releve !== undefined && p.coupsDuSortActif;
+    if (jointe) releve.accompagner(0);
     let detail: ReturnType<typeof computeSkillDamageDetail>;
     if (pp.avant) {
       // Feng Yan : chaque instance de Winds and Clouds accompagne le coup
@@ -9292,6 +9535,7 @@ export function computeTotalDamage(
       let additionnelPassif = 0;
       let pvPassif = pvCiblePct;
       for (let i = 0; i < pp.avant.length; i++) {
+        if (jointe) releve.accompagner(i);
         const detailCoup = computeSkillDamageDetail(
           pp.profil,
           stats,
@@ -9302,7 +9546,8 @@ export function computeTotalDamage(
           artefactsDuPassif,
           monsterWide,
           reliqueDmgPct,
-          memo
+          memo,
+          releve
         );
         totalPassif += detailCoup.total;
         additionnelPassif += detailCoup.additionnel;
@@ -9316,9 +9561,14 @@ export function computeTotalDamage(
       };
     } else {
       const setupPassif = setupsCritiques ? setupsCritiques[0]! : avecModeCritique(pp.base!, p, forceCrit);
-      detail = computeSkillDamageDetail(pp.profil, stats, setupPassif, propres, element, pvCiblePct, artefactsDuPassif, monsterWide, reliqueDmgPct, memo);
+      detail = computeSkillDamageDetail(pp.profil, stats, setupPassif, propres, element, pvCiblePct, artefactsDuPassif, monsterWide, reliqueDmgPct, memo, releve);
     }
     pvCiblePct = detail.pvRestantsPct;
+    if (jointe) {
+      releve.accompagner(null);
+      // Ce qui suit frappe après le dernier coup du sort : ses PV sont ceux-là.
+      if (releve.pvCible) pvCiblePct = releve.pvAvantLeCoup(pvCiblePct);
+    }
     let contribution = detail.total;
     // ⚠️ Les majorations propres à CE passif sont elles aussi de type DMG% :
     // on les applique à sa seule part de SORT, jamais à sa part brute. D'où le
@@ -9338,12 +9588,24 @@ export function computeTotalDamage(
       }
     }
     if (p.profile.fixed) totalFixeProtege += contribution;
+    if (releve) {
+      // Les majorations propres à ce passif portent ses coups à leur part de
+      // sort finale ; sa formule fixe les protège de la chaîne qui suit.
+      const partDeSort = detail.total - additionnelPassif;
+      const majoration = partDeSort > 0 ? contribution / partDeSort : 1;
+      for (let i = debutReleve; i < releve.coups.length; i++) {
+        const coup = releve.coups[i]!;
+        coup.sort *= majoration;
+        coup.fixe = !!p.profile.fixed;
+      }
+    }
     total += contribution + additionnelPassif;
     totalAdditionnel += additionnelPassif;
   }
   // ⚠️ À partir d'ici, la chaîne de modificateurs ne doit voir QUE la part de
   // sort. On la met de côté et on la rend à la toute fin.
   total -= totalAdditionnel + totalFixeProtege;
+  const majorableAvantLaChaine = total;
   // ⚠️ Multiplicatif sur le TOTAL (sort actif + tous les passifs), APRÈS
   // coup — « the damage dealt increases », un modificateur sur l'ensemble de
   // ce que le monstre inflige, pas une contribution à part (contrairement à
@@ -9404,6 +9666,12 @@ export function computeTotalDamage(
   // faux, ou si `velaskaPvPerduPct` est absent/nul.
   if (setup.velaskaActif) {
     total *= prepare.facteurVelaska;
+  }
+  if (releve && majorableAvantLaChaine > 0) {
+    // La chaîne a porté la part majorable de `majorableAvantLaChaine` à
+    // `total` : chaque coup non fixe la suit au même taux.
+    const chaine = total / majorableAvantLaChaine;
+    for (const coup of releve.coups) if (!coup.fixe) coup.sort *= chaine;
   }
   // La part brute rejoint le total, sans avoir subi un seul de ces facteurs.
   return total + totalAdditionnel + totalFixeProtege;

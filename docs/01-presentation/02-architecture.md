@@ -146,7 +146,7 @@ tous les autres dans n'importe quelle analyse de dépendances.
 | **RTA** | `#/rta`, `#/rta/ami` | `src/pages/RtaPage.tsx` | tout `src/components/rta/` | [rta/](../02-app/rta/README.md) |
 | **Siège** | `#/siege/defense`, `/offense`, `/recommandations`, `/statistiques` | `src/pages/SiegePage.tsx` | tout `src/components/siege/` | [siege/](../02-app/siege/README.md) |
 | **Mon compte** | `#/compte`, `/runes`, `/artefacts`, `/objectifs`, `/equipes` | `src/pages/AccountPage.tsx` ; « Objectifs » et « Mes équipes » : `ObjectifsSection` et `EquipesSection`, rendues par `App.tsx` avant elle | tout `src/components/account/` | [compte/](../02-app/compte/README.md) |
-| **Outils** | `#/outils/optimizer`, `/speed-tuning` | `src/pages/OutilsPage.tsx` | tout `src/components/outils/` | [outils/](../02-app/outils/README.md), [optimizer/](../02-app/optimizer/README.md), [speed-tuning/](../02-app/speed-tuning/README.md), [degats-reels/](../02-app/degats-reels/README.md) |
+| **Outils** | `#/outils/optimizer`, `/speed-tuning`, `/calculateur-degats`, `/optimizer-donjon` | `src/pages/OutilsPage.tsx` | tout `src/components/outils/` | [outils/](../02-app/outils/README.md), [optimizer/](../02-app/optimizer/README.md), [speed-tuning/](../02-app/speed-tuning/README.md), [calculateur-degats/](../02-app/calculateur-degats/README.md), [optimizer-donjon/](../02-app/optimizer-donjon/README.md), [degats-reels/](../02-app/degats-reels/README.md) |
 | Bestiaire | `#/bestiary` | `src/pages/BestiaryPage.tsx` | `MonsterGrid` (un bloc de tuiles), `MonsterCard` (la tuile), `FilterBar`, `FiltresAvances` (les paramètres avancés), `SearchBar`, `MonsterDetailDialog`, `Pager` | [bestiaire/](../02-app/bestiaire/README.md) |
 | Paramètres | `#/parametres`, `/general`, `/donnees`, `/discord` | `src/pages/SettingsPage.tsx` ; les sections : `src/lib/sectionsParametres.ts` | `SettingsMenu`, `AccountImportControl`, `BlocApplication` (bureau) ; Discord : `src/components/parametres/ParametresDiscord.tsx`, `src/lib/salonsDiscord.ts`, `src/hooks/useReglagesDiscord.ts` | [feat-navigation/compte-et-parametres.md](../02-app/transverse/feat-navigation/compte-et-parametres.md), [parametres-discord.md](../02-app/transverse/feat-navigation/parametres-discord.md) |
 | Mécaniques | `#/mecaniques` | `src/pages/MechanicsPage.tsx` | `src/i18n/articles/mecaniques.*.tsx` (l'article, un par langue), `src/components/mecaniques/blocs.tsx` | [mecaniques/](../02-app/mecaniques/README.md) |
@@ -225,7 +225,8 @@ l'Optimizer) ; hook `useEquipesEnregistrees`.
 **Optimizer** — dans `src/components/outils/` : `OptimizerSection.tsx` (racine),
 `MonsterSourcePicker` (recherche — deux modes, bestiaire ou compte réel), `OptimizerListPicker`
 (listes de travail), `SetComboPicker`, `BuildCandidateCard`, `SaisieAdversaire` (l'adversaire des
-dégâts réels en parties, calcul dans `src/lib/saisieAdversaire.ts`) — fiche :
+dégâts réels en parties, calcul dans `src/lib/saisieAdversaire.ts`), `TableauStatsEnParties` (le
+tableau Base, Runes, Lead, Invoc., Total, partagé avec le Calculateur de dégâts) — fiche :
 [optimizer/ecran/](../02-app/optimizer/ecran/README.md). Hooks `useOptimizerState` +
 `useBuildOptimSearch` (saisie et recherche, jamais persistées) et `useOptimizerLists` (listes de
 travail créées par l'utilisateur + runes validées scopées par liste — seul état PERSISTÉ de
@@ -328,6 +329,29 @@ d'un compte importé — mais sait **importer une équipe de siège** dans « To
 buffs de vitesse (`src/lib/speedTuneKit.ts`, d'après `public/data/skills`). Analyse poussée (ordre
 imposé + sort de chacun) dans le même moteur. Tout est testé dans `tests/speed-tune.test.ts`.
 
+**Calculateur de dégâts** — `src/components/outils/calculateur/CalculateurSection.tsx` (racine : elle
+porte l'état, charge les fiches de compétences, rassemble les équipements connus ; `CalculateurVue`
+rend l'écran) ne fait que **rendre**, avec `FicheMonstre.tsx` (la fiche d'un des deux monstres),
+`EtatDefenseur.tsx` (PV restants, boucliers, réductions, allié, buff Renvoi de dégâts) et
+`ResultatCoup.tsx` (le résultat, au téléphone et à l'ordinateur). L'état est dans
+`src/lib/calculateurFiche.ts` et `src/hooks/useCalculateurDegats.ts`, le calcul dans
+`src/lib/calculateurDegats.ts`, ce que l'écran en écrit dans `src/lib/calculateurAffichage.ts`. Il
+reprend la carte « Dégâts réels » et la carte « État de mon monstre » de l'Optimizer, la fenêtre
+d'import commune et le choix d'équipement de Mes équipes. Ne dépend pas d'un compte importé
+([calculateur-degats/feat-ecran.md](../02-app/calculateur-degats/feat-ecran.md)).
+
+**Optimizer de donjon** — `src/components/outils/donjon/OptimizerDonjonSection.tsx` (racine : elle
+porte l'état, charge les vagues et les fiches de compétences, pilote le Worker ;
+`OptimizerDonjonVue` rend l'écran) et `ResultatDonjon.tsx` (verdict, builds, déroulé du combat) ne
+font que **rendre**. Tout le calcul est dans `src/lib/donjon/` : les vagues (`donjons.ts`, d'après
+`public/data/donjons.json`), ce que la fiche d'un monstre apporte au combat (`kit.ts`), le niveau de
+ses sorts (`niveauxSorts.ts`), le combat simulé (`combat.ts`), les objectifs et leur verdict
+(`scenario.ts`), le jeu de vitesses (`vitesses.ts`), la recherche des builds de l'équipe
+(`recherche.ts`) et l'état de l'écran (`etat.ts`). La recherche tourne dans `src/workers/optimizerDonjon.worker.ts`. Il ne porte ni
+formule de dégâts ni moteur : il enchaîne le Calculateur de dégâts, le speed tuning et la recherche
+de l'Optimizer. Demande un compte importé
+([optimizer-donjon/](../02-app/optimizer-donjon/README.md)).
+
 ## `src/ui/` — la librairie partagée
 
 **Rien ne se redessine ailleurs.** Ces composants combinent des **axes** (`ton` × `fond` × `trait` ×
@@ -392,6 +416,8 @@ exemptés.
 | `useClavierOuvert` | clavier virtuel déployé ? via `visualViewport` |
 | `useComboboxNav` | ↑/↓/Entrée/Échap des barres de recherche à suggestions |
 | `useSpeedTune` | ⚠️ **tout** l'état, les actions et les dérivées du speed tuning — la page ne fait que rendre |
+| `useCalculateurDegats`, `useDetailMonstre` | l'état gardé du Calculateur de dégâts (relu par `lireEtatCalculateur`) ; la fiche de compétences d'un monstre, jamais celle d'un autre pendant le chargement |
+| `useOptimizerDonjon.ts` | l'Optimizer de donjon : `useEtatDonjon` (l'état gardé, relu par `lireEtatDonjon`), `useDonneesDonjons` (les vagues), `useDetailsMonstres` (les fiches de compétences d'une liste d'espèces), `useRechercheDonjon` (le Worker : une demande à la fois, étapes, arrêt) |
 | `useDonneesKit` | charge kits, sorts et passifs d'une poignée de monstres (outil **et** siège, un seul chemin) |
 | `useAdversaireReference` | réglage global : toujours poser l'adversaire de référence en face |
 | `useBuildsRapides` | réglage global : les combinaisons et le nombre de builds du bloc « Builds les plus rapides » (Résumé des runes) |
@@ -414,7 +440,9 @@ Fonctions **pures**, testables sans rendu. C'est ici que va toute logique, jamai
 | Tri | `tri.ts` (le SENS d'un tri, partagé par toutes les listes) |
 | Graphes | `zoomGraphe.ts` (la fenêtre visible d'un axe : zoom autour d'un point, déplacement, bornes ; graduations rondes), lu par `src/hooks/useZoomGraphe.ts` |
 | Artéfacts | `artifacts.ts` |
-| Dégâts réels | `damage.ts`, `saisieAdversaire.ts` (l'adversaire saisi en parties, qui écrit ses totaux) ([degats-reels/](../02-app/degats-reels/README.md)) |
+| Dégâts réels | `damage.ts`, `contexteDegats.ts` (ce que la fiche d'un monstre apporte au calcul et le contexte de note qui en sort : un seul producteur pour l'écran et la ligne de commande), `saisieAdversaire.ts` (l'adversaire saisi en parties, qui écrit ses totaux) ([degats-reels/](../02-app/degats-reels/README.md)) |
+| Calculateur de dégâts | `calculateurDegats.ts` (un monstre en frappe un autre : combattant tiré d'un build ou d'une saisie, défenseur au combat, boucliers, sort encaissé coup par coup, fourchette de variance, verdict), `calculateurFiche.ts` (les fiches des deux monstres, l'état de l'écran, sa relecture, son passage au calcul), `reductionsSubies.ts` (ce que le défenseur oppose aux dégâts : lignes d'artéfact de dégâts reçus, passifs de réduction et de protection lus par identifiant, allié qui réduit les dégâts, sort qui ignore les effets de réduction), `calculateurAffichage.ts` (ce que l'écran écrit du calcul : parts, états, phrases), sur les fonctions des dégâts réels ([calculateur-degats/](../02-app/calculateur-degats/README.md)) |
+| Optimizer de donjon | `src/lib/donjon/donjons.ts` (les donjons suivis, la cible de chaque vague, le rôle d'un ennemi), `src/lib/donjon/kit.ts` (les sorts et les passifs qu'un combat de donjon lit dans une fiche de compétences), `src/lib/donjon/niveauxSorts.ts` (le niveau des sorts d'un monstre : la fiche où un sort baissé ne garde que ses améliorations acquises), `src/lib/donjon/combat.ts` (le combat tour par tour : barres, recharges, choix du sort et de la cible, effets, hasard), `src/lib/donjon/scenario.ts` (objectif par vague, scénario figé ou aléatoire, probabilité de réussite, marge de kill, note d'un combat), `src/lib/donjon/vitesses.ts` (le jeu de vitesses de l'équipe), `src/lib/donjon/recherche.ts` (les builds des cinq monstres : coup noté, relances, partages et échanges de runes), `src/lib/donjon/etat.ts` (l'état de l'écran, sa relecture, son passage à la recherche) ([optimizer-donjon/](../02-app/optimizer-donjon/README.md)) |
 | Import de compte | `importAccount.ts` (parse SWEX, decks enregistrés compris), `journalSwex.ts` (journal complet de SWEX : la box de l'arène dimensionnelle), `compteDirect.ts` (« Mon compte » en direct : le fichier live du plugin SWEX converti objet par objet par les fonctions de l'import), `applyAccount.ts` (→ états), `suiviExport.ts` (un nouvel export du compte suivi sur une page pleine), `accountStore.ts` (IndexedDB), `accountViews.ts` |
 | Mes équipes | `equipesEnregistrees.ts` (modèle, comparaison au compte, opérations), `equipesStore.ts` (IndexedDB `swblacksmith-equipes`), `equipesFichier.ts` (format `swblacksmith/equipes`), `sourcesEquipesEnregistrees.ts` (sources d'équipement et d'import), `importEquipesEnregistrees.ts` (export vers l'Optimizer et mise à jour au retour), `fenetreImport.ts` (filtres, sélection et produits de la fenêtre d'import commune) |
 | Monstres | `monsterForms.ts`, `monsterSkills.ts`, `monsterSort.ts`, `monsterSections.ts` (les sections de la box : nat5 Lumière/Ténèbres de parchemin, nat5, nat4 Lumière/Ténèbres, nat4, le reste), `indexCompetences.ts` (l'index des compétences que filtre le bestiaire, chargé à la demande), `filtresBestiaire.ts` (les paramètres avancés du bestiaire), `collabPairs.ts` |

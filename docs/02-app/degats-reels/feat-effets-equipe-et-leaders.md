@@ -42,9 +42,14 @@ monstre, aucun `RealDamageContext` supplémentaire.
   (`setup.defBreak`), jamais une réduction à elle seule :
   `1 − (1 − DEF_BREAK_FACTOR) × DEBORAH_AMPLIFY` = `1 − 0,7 × 1,3 = 0,91`.
   `DEBORAH_AMPLIFY = 1.3`, gaté sur `montreDefEnnemie` (même condition que
-  le toggle « Def break »). ⚠️ Le texte précise « 15% if it's the boss » —
-  comme partout ailleurs dans l'outil, aucune notion de boss n'est
-  modélisée ; seul le cas non-boss (30 %) l'est.
+  le toggle « Def break »). ⚠️ Le texte précise « 15% if it's the boss » :
+  `DEBORAH_AMPLIFY_BOSS = 1.15`, lu quand le réglage dit que la cible est un
+  boss (`DamageSetup.cibleBoss`) : la baisse de DEF vaut alors
+  `0,7 × 1,15 = 0,805` au lieu de 0,91. Seul
+  l'Optimizer de donjon pose ce champ
+  ([optimizer-donjon/feat-combat.md](../optimizer-donjon/feat-combat.md#deborah-et-le-boss)) ;
+  dans l'Optimizer et le Calculateur de dégâts la cible n'est pas un boss, et
+  le cas à 30 % reste le seul calculé. Le champ n'entre pas dans une recette.
 - **Miriam** (passif, « Blacksmith's Technique ») : confirmé par
   l'utilisateur — « augmente l'effet du buff ATQ, du buff vitesse et du
   buff defense de 35% ». Amplifie la MAGNITUDE des trois buffs déjà actifs,

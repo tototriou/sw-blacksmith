@@ -274,6 +274,70 @@ const OBJECTIF_DEGATS_REELS: Cible = {
 
 const repere = (nom: string): Cible => ({ role: 'repere', nom });
 const bouton = (nom: string): Cible => ({ role: 'button', nom });
+// L'Optimizer de donjon : l'équipe de donjon du compte du banc (unités 106 à
+// 110), dans son ordre de jeu, et la vague 1 à finir au premier tour de Julie.
+const DONJON_PLACE = (place: number, option: string): Etape => ({ choisir: { role: 'combobox', nom: `Place ${place}` }, option });
+const DONJON_EQUIPE: Etape[] = [
+  DONJON_PLACE(1, 'Frodo · VIT 249'),
+  DONJON_PLACE(2, 'Julie · VIT 147'),
+  DONJON_PLACE(3, 'Prilea · VIT 236'),
+  DONJON_PLACE(4, 'Luna · VIT 146'),
+  DONJON_PLACE(5, 'Deborah · VIT 201'),
+  { choisir: { role: 'combobox', nom: 'Vague finie au plus tard', dans: '[data-donjon-vague="0"]' }, option: 'Julie, tour 1' },
+];
+// Le Calculateur de dégâts : un attaquant et un défenseur hors de la Box du
+// compte du banc (aucune fenêtre d'équipement ne s'ouvre), puis un allié du
+// défenseur qui porte un set Shield.
+const CALCULATEUR_ONGLET = (nom: string): Cible => ({ role: 'tab', nom, dans: '[role="tablist"][aria-label="Fiche affichée"]' });
+const CALCULATEUR_ATTAQUANT: Etape[] = [
+  { saisir: { role: 'combobox', nom: "Choisir l'attaquant…" }, texte: 'Lushen' },
+  { cliquer: { role: 'option', nom: 'Lushen wind Lushen SPD 103' } },
+];
+const CALCULATEUR_DEFENSEUR: Etape[] = [
+  { saisir: { role: 'combobox', nom: 'Choisir le défenseur…' }, texte: 'Xing Zhe' },
+  { cliquer: { role: 'option', nom: 'Xing Zhe wind Xing Zhe SPD 117' } },
+  { saisir: { role: 'combobox', nom: 'Ajouter un allié…' }, texte: 'Chasun' },
+  { cliquer: { role: 'option', nom: 'Chasun wind Chasun SPD 101' } },
+];
+// Les stats des deux fiches : un lead de chaque côté, et des PV de runes qui
+// portent le total du défenseur à six chiffres. Le tableau montre alors ses
+// nombres les plus longs, et sa colonne Lead une part.
+const CALCULATEUR_STATS_ATTAQUANT: Etape[] = [
+  { choisir: { role: 'combobox', nom: 'Type de leader skill', dans: '[data-fiche="attaquant"]' }, option: 'ATQ' },
+  { saisir: { role: 'textbox', nom: 'ATQ : bonus des runes', dans: '[data-fiche="attaquant"]' }, texte: '1900' },
+];
+const CALCULATEUR_STATS_DEFENSEUR: Etape[] = [
+  { choisir: { role: 'combobox', nom: 'Type de leader skill', dans: '[data-fiche="defenseur"]' }, option: 'PV' },
+  { saisir: { role: 'textbox', nom: 'PV : bonus des runes', dans: '[data-fiche="defenseur"]' }, texte: '99999' },
+];
+const CALCULATEUR_LEAD_DU_DEFENSEUR: Cible = { role: 'combobox', nom: 'Valeur du leader skill', dans: '[data-fiche="defenseur"]' };
+// La relique du défenseur : une Ténacité sur les PV au niveau +15, dont la
+// tranche est dite supposée. C'est le texte le plus long du bloc de la relique.
+const CALCULATEUR_RELIQUE_DEFENSEUR: Etape[] = [
+  { choisir: { role: 'combobox', nom: 'Propriété unique de la relique', dans: '[data-fiche="defenseur"]' }, option: 'DGTS reçus en fonction du max des PV' },
+  { cliquer: { role: 'button', nom: '+15', dans: '[data-fiche="defenseur"]' } },
+];
+const CALCULATEUR_ALLIE_ET_RENVOI: Etape[] = [
+  { choisir: { role: 'combobox', nom: 'Allié du défenseur dont le passif réduit les dégâts reçus' }, option: 'Darion' },
+  { cliquer: { role: 'switch', nom: 'Réfléchir DEG (−30 %)' } },
+];
+// Laika et son sort qui ignore les effets de réduction, puis Darion (second
+// éveil) sous le buff de renvoi : son passif augmente les dégâts qu'il reçoit.
+// ⚠️ Justice est le sort retenu à l'arrivée de Laika : `siPresse` ne le touche
+// que s'il ne l'était plus. Au doigt, sur une case étroite (l'iPad en paysage),
+// la zone de 44 px du « ? » d'un sort couvre le centre de sa case, et un clic
+// au centre ouvrirait sa description au lieu de le choisir
+// (docs/05-feuille-de-route/dette.md).
+const CALCULATEUR_SORT_QUI_IGNORE: Etape[] = [
+  { saisir: { role: 'combobox', nom: "Choisir l'attaquant…" }, texte: 'Laika' },
+  { cliquer: { role: 'option', nom: 'Laika fire Laika SPD 100' } },
+  { cliquer: bouton('S2 Justice ATQ × (13.5 - 5.5 × {Living Ally %}) · 1 coup · Cible unique · +30 % (compétence maxée)'), siPresse: false },
+];
+const CALCULATEUR_DARION_SOUS_RENVOI: Etape[] = [
+  { saisir: { role: 'combobox', nom: 'Choisir le défenseur…' }, texte: 'Darion' },
+  { cliquer: { role: 'option', nom: 'Darion light Darion SPD 98' } },
+  { cliquer: { role: 'switch', nom: 'Réfléchir DEG (−30 %)' } },
+];
 const onglet = (nom: string): Cible => ({ role: 'tab', nom, dans: '[role="tablist"][aria-label="Réglages de recherche"]' });
 const choisirReglage = (nom: string, colonne: string): Etape => ({
   cliquer: onglet(nom), sinonPresent: repere(`[data-colonne="${colonne}"]`),
@@ -858,6 +922,144 @@ export const ECRANS: Ecran[] = [
           { cliquer: { role: 'option', nom: 'Chasun wind Chasun SPD 101' } },
         ],
         atteint: [bouton('Analyser'), bouton('Retirer Chasun')],
+      },
+    ],
+  },
+  {
+    id: 'calculateur-degats',
+    libelle: 'Calculateur de dégâts',
+    hash: '#/outils/calculateur-degats',
+    motifs: [
+      ...MOTIFS_OUTILS,
+      'src/lib/calculateur*',
+      'src/lib/reductionsSubies',
+      'src/lib/contexteDegats',
+      'src/hooks/useCalculateurDegats',
+      'src/components/FenetreImport',
+      'src/components/account/equipes/AjoutMonstreModale',
+    ],
+    etats: [
+      DEFAUT,
+      {
+        // Vanessa est dans la Box du compte du banc : la fenêtre du choix
+        // d'équipement s'ouvre dès qu'elle est choisie.
+        id: 'equipement', libelle: 'un attaquant de la Box : le choix de son équipement',
+        preparation: [
+          { saisir: { role: 'combobox', nom: "Choisir l'attaquant…" }, texte: 'Vanessa' },
+          { cliquer: { role: 'option', nom: 'Vanessa fire Vanessa SPD 101' } },
+        ],
+        atteint: [{ role: 'dialog', nom: 'Équipement de Vanessa' }],
+      },
+      {
+        // Lushen et Xing Zhe ne sont pas dans la Box : les fiches se saisissent.
+        // Xing Zhe porte un passif de réduction ; Chasun lui pose un set Shield.
+        id: 'affrontement', libelle: 'Lushen sur Xing Zhe : les deux fiches, leurs stats et leur lead, la relique du défenseur, un allié porteur de Shield, le résultat',
+        preparation: {
+          telephone: [
+            ...CALCULATEUR_ATTAQUANT, ...CALCULATEUR_STATS_ATTAQUANT, { cliquer: CALCULATEUR_ONGLET('Défenseur') }, ...CALCULATEUR_DEFENSEUR,
+            ...CALCULATEUR_STATS_DEFENSEUR, ...CALCULATEUR_RELIQUE_DEFENSEUR,
+          ],
+          ordinateur: [
+            ...CALCULATEUR_ATTAQUANT, ...CALCULATEUR_DEFENSEUR, ...CALCULATEUR_STATS_ATTAQUANT, ...CALCULATEUR_STATS_DEFENSEUR,
+            ...CALCULATEUR_RELIQUE_DEFENSEUR,
+          ],
+        },
+        atteint: {
+          telephone: [
+            repere('[data-resume-resultat] [data-coup="critique"]'), bouton('Retirer Chasun'), CALCULATEUR_LEAD_DU_DEFENSEUR,
+            repere('[data-fiche="defenseur"] [data-tranche-supposee]'),
+          ],
+          ordinateur: [
+            repere('[data-detail-resultat] [data-defenseur-au-combat]'), bouton('Retirer Chasun'), CALCULATEUR_LEAD_DU_DEFENSEUR,
+            repere('[data-fiche="defenseur"] [data-tranche-supposee]'),
+          ],
+        },
+      },
+      {
+        // Darion (30 %) passe derrière le passif de Xing Zhe (35 %) : sa règle
+        // se lit sous le sélecteur, à la place qui lui est réservée.
+        id: 'allie', libelle: 'Lushen sur Xing Zhe : un allié qui réduit les dégâts, le buff de renvoi de dégâts',
+        preparation: {
+          telephone: [
+            ...CALCULATEUR_ATTAQUANT, { cliquer: CALCULATEUR_ONGLET('Défenseur') }, ...CALCULATEUR_DEFENSEUR,
+            ...CALCULATEUR_ALLIE_ET_RENVOI,
+          ],
+          ordinateur: [...CALCULATEUR_ATTAQUANT, ...CALCULATEUR_DEFENSEUR, ...CALCULATEUR_ALLIE_ET_RENVOI],
+        },
+        atteint: [repere('[data-regle-de-l-allie] span >> nth=0'), { role: 'switch', nom: 'Réfléchir DEG (−30 %)' }],
+      },
+      {
+        // La remarque la plus longue du résultat (le sort ignore les effets de
+        // réduction), et la ligne d'un passif qui augmente les dégâts reçus.
+        id: 'ignore', libelle: 'Laika sur Darion : un sort qui ignore les effets de réduction, un passif qui augmente les dégâts reçus',
+        preparation: {
+          telephone: [...CALCULATEUR_SORT_QUI_IGNORE, { cliquer: CALCULATEUR_ONGLET('Défenseur') }, ...CALCULATEUR_DARION_SOUS_RENVOI],
+          ordinateur: [...CALCULATEUR_SORT_QUI_IGNORE, ...CALCULATEUR_DARION_SOUS_RENVOI],
+        },
+        atteint: {
+          telephone: [repere('[data-hausse-subie] b')],
+          ordinateur: [
+            repere('[data-hausse-subie] b'), repere('[data-detail-resultat] [data-oppose]'),
+            repere('[data-detail-resultat] [data-remarques] p:has-text("Ce sort ignore les effets bénéfiques qui réduisent les dégâts")'),
+          ],
+        },
+      },
+      {
+        id: 'import', libelle: '« Importer un build » : la fenêtre d’import, limitée à un monstre',
+        preparation: [{ cliquer: repere('[data-fiche="attaquant"] button:has-text("Importer un build")') }],
+        atteint: [{ role: 'dialog', nom: "Importer le build de l'attaquant" }],
+      },
+      {
+        id: 'resultat', libelle: 'Lushen sur Xing Zhe : l’onglet « Résultat » du téléphone',
+        tailles: ['telephone'],
+        preparation: {
+          telephone: [
+            ...CALCULATEUR_ATTAQUANT, { cliquer: CALCULATEUR_ONGLET('Défenseur') }, ...CALCULATEUR_DEFENSEUR,
+            { cliquer: CALCULATEUR_ONGLET('Résultat') },
+          ],
+          ordinateur: { nonExerce: 'à l’ordinateur, le résultat est en tête de page (état « affrontement »)' },
+        },
+        atteint: [repere('[data-resultat] [data-defenseur-au-combat]')],
+      },
+    ],
+  },
+  {
+    id: 'optimizer-donjon',
+    libelle: 'Optimizer de donjon',
+    hash: '#/outils/optimizer-donjon',
+    motifs: [...MOTIFS_OUTILS, 'src/lib/donjon/', 'src/hooks/useOptimizerDonjon', 'src/workers/optimizerDonjon.worker', 'src/components/MonsterGear'],
+    etats: [
+      DEFAUT,
+      {
+        id: 'equipe', libelle: 'l’équipe de donjon du compte du banc, une échéance sur la vague 1 : les tours imposés',
+        preparation: [...DONJON_EQUIPE, { cliquer: repere('[data-donjon-vague="0"] [data-donjon-tours-imposes]') }],
+        atteint: [repere('[data-donjon-tour="0:107:1"]'), repere('[data-donjon-tour="0:110:1"]')],
+      },
+      {
+        id: 'conditions', libelle: 'les réglages d’un monstre dépliés : sets imposés, minimums et maximums, un sort baissé d’un niveau',
+        preparation: [
+          ...DONJON_EQUIPE, { cliquer: repere('[data-donjon-place="1"] [data-donjon-conditions]') },
+          { choisir: { role: 'combobox', nom: 'Niveau de Thousand Shots', dans: '[data-donjon-place="1"]' }, option: 'Niv. 3' },
+        ],
+        atteint: [repere('[data-donjon-place="1"] [data-donjon-conditions-ouvertes]'), repere('[data-donjon-place="1"] [data-donjon-borne="spd"]'), repere('[data-donjon-place="1"] [data-donjon-niveau="5511"]')],
+      },
+      {
+        id: 'simulation', libelle: '« Simuler l’équipement porté » : le verdict, les cinq builds, le déroulé du combat',
+        preparation: [...DONJON_EQUIPE, { cliquer: bouton("Simuler l'équipement porté") }, { attendre: repere('[data-donjon-resultat]'), delaiMs: 20_000 }],
+        atteint: [repere('[data-donjon-verdict]'), repere('[data-donjon-build="110"]'), repere('[data-donjon-deroule]')],
+      },
+      {
+        id: 'aleatoire', libelle: 'mode aléatoire : la probabilité de tenir chaque objectif',
+        preparation: [
+          ...DONJON_EQUIPE, { cliquer: { role: 'button', nom: 'Aléatoire' } },
+          { cliquer: bouton("Simuler l'équipement porté") }, { attendre: repere('[data-donjon-resultat]'), delaiMs: 30_000 },
+        ],
+        atteint: [repere('[data-donjon-verdict]'), repere('[data-donjon-verdict-vague="3"]')],
+      },
+      {
+        id: 'recherche', libelle: '« Chercher les builds » : les builds trouvés et le bilan de chaque recherche',
+        preparation: [...DONJON_EQUIPE, { cliquer: bouton('Chercher les builds') }, { attendre: repere('[data-donjon-resultat]'), delaiMs: 120_000 }],
+        atteint: [repere('[data-donjon-verdict]'), repere('[data-donjon-build="106"]'), repere('[data-donjon-build="110"]')],
       },
     ],
   },

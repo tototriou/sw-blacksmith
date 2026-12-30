@@ -77,6 +77,10 @@ const TITRES: [string, string][] = [
   ['#/compte/equipes/liste', 'Passage des dimensions'],
   ['#/outils/optimizer', 'Outils'],
   ['#/outils/speed-tuning', 'Outils'],
+  // Sans compte importé, l'outil s'ouvre : son sous-titre en témoigne.
+  ['#/outils/calculateur-degats', 'Un monstre frappe, un autre reçoit'],
+  // Sans compte importé, l'outil dit qu'il lui en faut un.
+  ['#/outils/optimizer-donjon', "L'Optimizer de donjon cherche dans tes runes et tes artéfacts"],
   ['#/bestiary', 'Bestiaire'],
   ['#/mecaniques', 'Mécaniques'],
   ['#/releases', 'Nouveautés'],
@@ -217,6 +221,8 @@ export function testRenduAppFil() {
     // Vue hors menu ([retrait #6]) : elle garde son nom.
     ['#/compte/runes/meules', 'Mon compte Runes Meules'],
     ['#/outils/speed-tuning', 'Outils Speed tuning'],
+    ['#/outils/calculateur-degats', 'Outils Calculateur de dégâts'],
+    ['#/outils/optimizer-donjon', 'Outils Optimizer de donjon'],
     ['#/bestiary', 'Ressources Bestiaire'],
     ['#/parametres', 'Paramètres'],
   ];

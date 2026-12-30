@@ -56,7 +56,9 @@ export function ChoixEquipement({ espece, sources, onChoisir }: {
       {sources.map((s, i) => (
         <Option key={s.cle} autoFocus={i === 0} titre={s.libelle} onClick={() => onChoisir(s)}
           description={s.equipement && (
-            <span className="flex w-full items-center gap-3 text-ink">
+            // `pt-1` : la pastille d'élément du portrait dépasse de 4 px vers
+            // le haut ; sans cette marge, elle mord sur le titre de l'option.
+            <span className="flex w-full items-center gap-3 pt-1 text-ink">
               <LigneExemplaire monster={espece} gear={s.equipement} equipe={s.equipe} />
             </span>
           )} />

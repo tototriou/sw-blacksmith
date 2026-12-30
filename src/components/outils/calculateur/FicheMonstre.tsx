@@ -1,0 +1,362 @@
+import type { ReactNode } from 'react';
+import { Download, Shirt } from 'lucide-react';
+import type { BaseStats, Monster } from '../../../types';
+import { summonerSkillBonus, type DamageSetup } from '../../../lib/damage';
+import type { RappelBuffDePassif } from '../../../lib/buffsDePassif';
+import { SHIELD_PCT_PV_BASE } from '../../../lib/calculateurDegats';
+import {
+  SETS_MAX_PAR_MONSTRE,
+  STATS_DE_LA_FICHE,
+  avecSaisie,
+  avecSets,
+  avecStat,
+  baseDeLaFiche,
+  detailDesStats,
+  leadsProposes,
+  ligneLueParLeCalcul,
+  reliqueChoisie,
+  setsDeLaFiche,
+  setsMaxPour,
+  setsPortes,
+  typesDeReliqueProposes,
+  valeurSaisie,
+  type FicheCalculateur,
+  type RoleCalculateur,
+} from '../../../lib/calculateurFiche';
+import {
+  RELIC_PALIERS,
+  RELIC_UNIQUE,
+  formatRelicUnique,
+  palierDeLaPropriete,
+  relicUniqueAuNiveau,
+  relicUniqueEffectLabel,
+  runeSetIconFilter,
+  trancheSupposee,
+} from '../../../lib/effects';
+import { STATS_AVEC_BASE } from '../../../lib/stats';
+import { nomSet } from '../../../i18n/jeu';
+import { useTraduction } from '../../../hooks/useLangue';
+import { Bouton, NumberField, Segmented, Selecteur } from '../../../ui';
+import HelpPopover from '../../HelpPopover';
+import MonsterAvatar from '../../MonsterAvatar';
+import MonsterPicker from '../../MonsterPicker';
+import RuneIcon from '../../RuneIcon';
+import ArtifactLinesEditor from '../ArtifactLinesEditor';
+import EtatMonstre, { LeaderSkillPicker } from '../EtatMonstre';
+import TableauStatsEnParties, { type LigneDeStats } from '../TableauStatsEnParties';
+
+interface Props {
+  role: RoleCalculateur;
+  fiche: FicheCalculateur;
+  // Le monstre de la fiche ; `null` : aucun choisi, ou espèce disparue du bestiaire.
+  monstre: Monster | null;
+  monstres: Monster[];
+  onChoisirMonstre: (monstreId: string) => void;
+  onFiche: (fiche: FicheCalculateur) => void;
+  // L'app connaît-elle un équipement de ce monstre (Box, decks) ?
+  equipementConnu: boolean;
+  onEquipement: () => void;
+  // Absent : rien à importer là où la fiche est rendue (hors de l'app).
+  onImporter?: () => void;
+  // Ce que l'équipe du monstre lui apporte : buffs, lead, sets d'aura des alliés.
+  reglage: DamageSetup;
+  majReglage: (patch: Partial<DamageSetup>) => void;
+  rappelsBuffs: RappelBuffDePassif[];
+  etroit: boolean;
+  // Ce qui ne vaut que pour ce rôle : le coup de l'attaquant, l'état du défenseur.
+  children?: ReactNode;
+}
+
+const SANS_GUIDE = () => {};
+
+// Les provenances qu'une fiche peut dire, dont la plus longue réserve la place.
+const ORIGINES = ['vide', 'saisie', 'build'] as const;
+
+// La fiche d'un des deux monstres du Calculateur de dégâts
+// (docs/02-app/calculateur-degats/feat-ecran.md). Un build importé et une
+// saisie à la main remplissent les mêmes champs : la fiche ne montre que ce
+// que le calcul lit pour ce rôle.
+export default function FicheMonstre({
+  role, fiche, monstre, monstres, onChoisirMonstre, onFiche, equipementConnu, onEquipement, onImporter,
+  reglage, majReglage, rappelsBuffs, etroit, children,
+}: Props) {
+  const textes = useTraduction();
+  const c = textes.calculateur;
+  const f = c.fiche;
+  const base = monstre ? baseDeLaFiche(fiche, monstre) : null;
+  const origine = !monstre ? '' : fiche.source !== null ? f.origines.build : saisieVide(fiche) ? f.origines.vide : f.origines.saisie;
+  return (
+    <section className="flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-panel p-3" aria-label={c.roles[role]} data-fiche={role}>
+      <div className="flex flex-col gap-2">
+        <div className="flex items-center gap-2.5">
+          {monstre ? (
+            <MonsterAvatar monster={monstre} size={40} />
+          ) : (
+            <span className="h-10 w-10 flex-none rounded-md border border-dashed border-border" aria-hidden />
+          )}
+          <div className="min-w-0 flex-1">
+            <p className="label">{c.roles[role]}</p>
+            <p className="truncate text-sm font-semibold text-ink">{monstre?.name ?? f.aucun[role]}</p>
+          </div>
+        </div>
+        <MonsterPicker monsters={monstres} onPick={onChoisirMonstre} placeholder={f.chercher[role]} ariaLabel={f.chercher[role]} />
+        {/* Les deux boutons et la provenance gardent leur place d'un monstre à
+            l'autre : ni l'un ni l'autre ne paraît ou ne disparaît. */}
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+          <Bouton taille="sm" trait="plein" icone={<Download size={14} />} libelle={f.importer} onClick={onImporter} disabled={!onImporter} />
+          <Bouton
+            taille="sm"
+            trait="plein"
+            icone={<Shirt size={14} />}
+            libelle={f.equipement}
+            onClick={onEquipement}
+            disabled={!equipementConnu}
+            title={monstre && !equipementConnu ? f.equipementAucun : undefined}
+          />
+          {/* Les trois provenances se superposent, une seule visible : la plus
+              longue réserve la largeur, et la rangée se replie de la même
+              façon quel que soit le texte. Sans cela, la première valeur
+              saisie changeait « Sans équipement » en « Saisie à la main », la
+              rangée perdait une ligne et le champ touché remontait. */}
+          <span className="grid min-h-[1rem] text-xs text-ink-dim">
+            {ORIGINES.map((o) => (
+              <span key={o} data-reserve-texte aria-hidden className="invisible col-start-1 row-start-1">{f.origines[o]}</span>
+            ))}
+            <span className="col-start-1 row-start-1" data-origine>{origine}</span>
+          </span>
+        </div>
+      </div>
+
+      {monstre && base ? (
+        <>
+          <StatsDeLaFiche
+            role={role}
+            fiche={fiche}
+            monstre={monstre}
+            base={base}
+            onFiche={onFiche}
+            reglage={reglage}
+            majReglage={majReglage}
+            etroit={etroit}
+          />
+          <SetsPortes role={role} fiche={fiche} onFiche={onFiche} />
+          <ArtifactLinesEditor
+            usage="saisie"
+            proposable={(code) => ligneLueParLeCalcul(code, role)}
+            lignes={(fiche.saisie.lignesArtefacts ?? []).map((l) => ({ code: l.code, min: l.value }))}
+            onChange={(lignes) => onFiche(avecSaisie(fiche, { lignesArtefacts: lignes.map((l) => ({ code: l.code, value: l.min })) }))}
+          />
+          <ReliqueDeLaFiche role={role} fiche={fiche} onFiche={onFiche} />
+          <EtatMonstre
+            titre={<p className="label">{f.equipe[role]}</p>}
+            setup={reglage}
+            maj={majReglage}
+            etroit={etroit}
+            rappelsBuffs={rappelsBuffs}
+            rappelAuras={false}
+            onGuiderResPre={SANS_GUIDE}
+            sansLead
+          />
+          {children}
+        </>
+      ) : (
+        <p className="text-sm text-ink-dim">{f.vide}</p>
+      )}
+    </section>
+  );
+}
+
+// Une fiche que rien ne remplit encore : ni stat, ni set, ni ligne, ni relique.
+function saisieVide(fiche: FicheCalculateur): boolean {
+  const s = fiche.saisie;
+  return (
+    Object.values(s.bonus).every((v) => !v) &&
+    setsPortes(s) === 0 &&
+    (s.lignesArtefacts ?? []).length === 0 &&
+    !s.relique
+  );
+}
+
+// Les stats de la fiche en parties, comme l'adversaire de la fenêtre « Dégâts
+// réels » de l'Optimizer (demande de l'utilisateur) : le lead au-dessus, puis
+// Base | Runes | Lead | Invoc. | Total, par le même tableau
+// (`TableauStatsEnParties`) et le même choix de lead (`LeaderSkillPicker`).
+// La base vient du monstre et se lit ; le « + » des runes se saisit. Les
+// stats que le jeu ne montre qu'en total (`STATS_AVEC_BASE`) se saisissent en
+// total. Le calcul des parts est dans `detailDesStats`.
+function StatsDeLaFiche({ role, fiche, monstre, base, onFiche, reglage, majReglage, etroit }: {
+  role: RoleCalculateur;
+  fiche: FicheCalculateur;
+  monstre: Monster;
+  base: BaseStats;
+  onFiche: (fiche: FicheCalculateur) => void;
+  reglage: DamageSetup;
+  majReglage: (patch: Partial<DamageSetup>) => void;
+  etroit: boolean;
+}) {
+  const textes = useTraduction();
+  const jeu = textes.jeu;
+  const s = textes.calculateur.fiche.stats;
+  const detail = detailDesStats(role, fiche, monstre, reglage);
+  const invoc = summonerSkillBonus(reglage.summonerSkills, monstre.element);
+  const lignes: LigneDeStats[] = STATS_DE_LA_FICHE[role].flatMap((stat) => {
+    const d = detail[stat];
+    if (!d) return [];
+    const enTotal = !STATS_AVEC_BASE.has(stat);
+    return [{
+      cle: stat,
+      nom: jeu.stats[stat],
+      base: d.base,
+      saisie: valeurSaisie(fiche, base, stat),
+      surSaisie: (v: number) => onFiche(avecStat(fiche, base, stat, v)),
+      saisieAria: enTotal ? s.totalSaisiAria(jeu.stats[stat]) : s.runesAria(jeu.stats[stat]),
+      enTotal,
+      min: enTotal ? base[stat] : 0,
+      pas: stat === 'hp' ? 1000 : stat === 'atk' || stat === 'def' ? 10 : 1,
+      suffixe: enTotal ? '%' : undefined,
+      forme: enTotal ? s.pourcent : undefined,
+      lead: d.lead,
+      invocateur: d.invocateur,
+      total: d.total,
+      totalAria: s.totalAria(jeu.stats[stat]),
+    }];
+  });
+  return (
+    <div className="flex flex-col gap-2" data-stats-fiche>
+      <div className="flex items-center gap-1.5">
+        <p className="label">{s.titre}</p>
+        <HelpPopover title={s.titre}>{s.aide}</HelpPopover>
+      </div>
+      <div data-lead-fiche>
+        <LeaderSkillPicker setup={reglage} maj={majReglage} stats={leadsProposes(role)} />
+      </div>
+      <TableauStatsEnParties
+        lignes={lignes}
+        colonnes={textes.degats.adversaire.colonnes}
+        compact={etroit}
+        parts="selonLaPlace"
+        repere="data-stat-fiche"
+      />
+      <p className="text-micro text-ink-dim" data-phrase-stats>
+        {s.phrase(
+          textes.degats.contenusInvocateur[reglage.summonerSkills === 'guilde' ? 'guilde' : 'normal'],
+          invoc.pct.hp,
+          invoc.pct.def,
+          invoc.pct.atk,
+          invoc.pct.spd,
+          monstre.element !== 'unknown',
+          role === 'attaquant' ? { nom: jeu.stats.cd, points: invoc.cdPoints } : null
+        )}
+      </p>
+    </div>
+  );
+}
+
+// Les sets des runes du monstre que le calcul lit : les sets d'aura, et les
+// sets Shield du défenseur. Trois sets au plus, tous confondus.
+function SetsPortes({ role, fiche, onFiche }: {
+  role: RoleCalculateur;
+  fiche: FicheCalculateur;
+  onFiche: (fiche: FicheCalculateur) => void;
+}) {
+  const textes = useTraduction();
+  const jeu = textes.jeu;
+  const s = textes.calculateur.fiche.sets;
+  const sets = setsDeLaFiche(role);
+  return (
+    <div className="flex flex-col gap-2" data-sets-fiche>
+      <div className="flex items-center gap-1.5">
+        <p className="label">{s.titre}</p>
+        <HelpPopover title={s.titre}>
+          {s.aide(SETS_MAX_PAR_MONSTRE)}
+          {role === 'defenseur' && (
+            <>
+              <br />
+              <br />
+              {s.aideShield(nomSet(jeu, 'shield'), SHIELD_PCT_PV_BASE)}
+            </>
+          )}
+        </HelpPopover>
+        <span className="ml-auto font-mono text-micro tabular-nums text-ink-dim">
+          {setsPortes(fiche.saisie)} / {SETS_MAX_PAR_MONSTRE}
+        </span>
+      </div>
+      <div className="flex flex-wrap gap-x-4 gap-y-2">
+        {sets.map((set) => (
+          <div key={set} className="flex items-center gap-1.5" data-set-fiche={set}>
+            <RuneIcon setKey={set} size={18} filter={runeSetIconFilter(false)} />
+            <span className="text-xs text-ink">{nomSet(jeu, set)}</span>
+            <NumberField
+              value={set === 'shield' ? (fiche.saisie.setsShield ?? 0) : (fiche.saisie.setsAura?.[set] ?? 0)}
+              onChange={(v) => onFiche(avecSets(fiche, set, v ?? 0))}
+              min={0}
+              max={setsMaxPour(fiche.saisie, set)}
+              width="w-8"
+              ariaLabel={s.nombre(nomSet(jeu, set))}
+            />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// La propriété unique de la relique : son type, puis le niveau de la pièce.
+// Ni le pourcentage ni la tranche ne se saisissent : le type fixe l'un, le
+// niveau l'autre (`relicUniqueAuNiveau`). Une pièce importée garde ce qu'elle
+// porte ; hors de l'échelle connue, aucun niveau n'est allumé. La phrase du
+// jeu se relit dessous, à place réservée : choisir un type ou un niveau ne
+// pousse pas le reste de la fiche.
+function ReliqueDeLaFiche({ role, fiche, onFiche }: {
+  role: RoleCalculateur;
+  fiche: FicheCalculateur;
+  onFiche: (fiche: FicheCalculateur) => void;
+}) {
+  const r = useTraduction().calculateur.fiche.relique;
+  const relique = fiche.saisie.relique;
+  const types = typesDeReliqueProposes(role);
+  const palier = relique ? palierDeLaPropriete(relique) : null;
+  return (
+    <div className="flex flex-col gap-2" data-relique-fiche>
+      <div className="flex items-center gap-1.5">
+        <p className="label">{r.titre}</p>
+        <HelpPopover title={r.titre}>{r.aide}</HelpPopover>
+      </div>
+      <Selecteur
+        taille="sm"
+        surface="panel2"
+        aria-label={r.choix}
+        value={relique ? String(relique.type) : ''}
+        onChange={(e) => {
+          const type = Number(e.target.value);
+          onFiche(avecSaisie(fiche, { relique: e.target.value === '' ? undefined : reliqueChoisie(type, relique) }));
+        }}
+      >
+        <option value="">{r.aucune}</option>
+        {types.map((type) => (
+          <option key={type} value={type}>
+            {relicUniqueEffectLabel(type)}
+          </option>
+        ))}
+        {/* Une propriété relue d'un état conservé et que ce rôle ne propose plus reste lisible. */}
+        {relique && !types.includes(relique.type) && RELIC_UNIQUE[relique.type] && (
+          <option value={relique.type}>{relicUniqueEffectLabel(relique.type)}</option>
+        )}
+      </Selecteur>
+      {/* Le niveau reste en place, éteint sans propriété unique. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5" data-niveau-relique>
+        <span className={`text-xs text-ink-dim ${relique ? '' : 'opacity-40'}`}>{r.niveau}</span>
+        <Segmented<string>
+          value={palier === null ? null : String(palier)}
+          onChange={(cran) => relique && onFiche(avecSaisie(fiche, { relique: relicUniqueAuNiveau(relique.type, Number(cran)) }))}
+          options={RELIC_PALIERS.map((p) => ({ key: String(p), label: r.cran(p), hint: r.cranAria(p) }))}
+          disabled={!relique}
+        />
+      </div>
+      <p className="min-h-12 text-xs leading-4 text-ink-dim" data-phrase-relique>
+        {relique ? formatRelicUnique(relique) : r.sansEffet}
+        {relique && trancheSupposee(relique) && <span className="block text-warn" data-tranche-supposee>{r.supposee}</span>}
+      </p>
+    </div>
+  );
+}

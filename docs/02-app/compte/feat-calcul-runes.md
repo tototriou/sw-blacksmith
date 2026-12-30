@@ -187,7 +187,50 @@ propriétés pourront être ajoutées. Il s'affiche alors sans signe ni stat
 (« 1% par tranche de 1 000 »), jamais avec des valeurs devinées.
 
 ⚠️ **La tranche baisse par paliers de trois niveaux** et le fichier porte celle
-du moment : rien à recalculer côté app.
+du moment : rien à recalculer pour une pièce lue.
+
+#### Le niveau fixe la tranche, la propriété fixe le pourcentage
+
+Règle donnée par l'utilisateur (2026-12-30) : le pourcentage par tranche ne
+dépend que de ce que la propriété augmente, et le niveau de la relique fait
+varier la tranche aux stades +3, +6, +9, +12 et +15. Les 42 propriétés
+distinctes lues dans deux exports de compte la suivent toutes : un niveau garde
+la tranche du dernier palier atteint (+7 a celle de +6).
+
+| Pourcentage par tranche (`RELIC_POURCENT`) | Groupes |
+|---|---|
+| 1 % | Conquête (dégâts infligés), Ténacité (dégâts reçus) |
+| 2 % | Bravoure (ATQ), Éternité (DEF), Origine (PV), Régénération (soins et boucliers) |
+
+| Tranche (`RELIC_TRANCHES`) | +0 | +3 | +6 | +9 | +12 | +15 |
+|---|---|---|---|---|---|---|
+| ATQ, DEF | 2 500 | 2 000 | 1 500 | 1 000 | 750 | 500 (guide) |
+| PV | 45 000 | 36 000 | 27 000 | 18 000 | 13 500 | 9 000 (supposée) |
+| VIT | 300 | 250 | 200 | 150 | 125 (supposée) | 100 (supposée) |
+
+⚠️ **Ce qui est lu, et ce qui ne l'est pas.** Les valeurs sans mention sont lues
+sur des pièces réelles : l'ATQ à +3, +6, +9 et +12, la DEF à +0, +6, +9 et +12
+(même échelle aux paliers communs : chacune prend à l'autre celui qui lui
+manque), les PV de +0 à +12, la VIT de +0 à +9. **Aucune pièce à +15 n'a été
+lue.**
+
+- **Guide** : 500 pour l'ATQ et la DEF à +15 vient d'un guide communautaire,
+  non recoupé.
+- **Supposées**, données par aucune pièce ni aucun texte :
+  - les PV à +15 : la tranche des PV vaut 18 fois celle de l'ATQ aux cinq
+    paliers lus, donc 18 × 500 ;
+  - la VIT à +12 et +15 : la VIT n'a pas la proportion de l'ATQ. On lui prête
+    la même forme, le pas des premiers paliers divisé par deux pour les deux
+    derniers (−50, puis −25). La proportion de l'ATQ donnerait 90 et 60, un pas
+    constant 100 et 50.
+
+Ces tables ne servent qu'à décrire une relique qu'on n'a pas sous la main :
+la fiche du [Calculateur de dégâts](../calculateur-degats/feat-fiches.md), qui
+dit à l'écran qu'une tranche est supposée (`trancheSupposee`).
+`relicUniqueAuNiveau` rend la propriété d'un type à un niveau,
+`palierDeLaPropriete` le palier d'une propriété, ou rien quand elle sort de
+l'échelle. `tests/relic-paliers.test.ts` fige chaque valeur en disant sa
+nature, et compare l'échelle à l'inventaire d'un export réel quand il est là.
 
 ⚠️ **Le libellé de la stat principale ne porte pas le « % »** : le jeu affiche
 « PV +12% », et `PV%` + `+12%` doublerait le signe.

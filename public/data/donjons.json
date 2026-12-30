@@ -1,0 +1,411 @@
+{
+  "source": "https://swarfarm.com/api/v2/levels/",
+  "niveaux": [
+    {
+      "niveau": 799,
+      "donjon": 9840,
+      "etage": 2,
+      "vagues": [
+        {
+          "ennemis": [
+            {
+              "monstre": 2239,
+              "niveau": 72,
+              "pv": 32130,
+              "atq": 1526,
+              "def": 726,
+              "vit": 108,
+              "res": 50,
+              "pre": 15,
+              "tc": 30,
+              "reductionDc": 0
+            },
+            {
+              "monstre": 313,
+              "niveau": 72,
+              "pv": 35610,
+              "atq": 3219,
+              "def": 1224,
+              "vit": 119,
+              "res": 50,
+              "pre": 15,
+              "tc": 15,
+              "reductionDc": 0
+            },
+            {
+              "monstre": 313,
+              "niveau": 72,
+              "pv": 35610,
+              "atq": 3219,
+              "def": 1224,
+              "vit": 119,
+              "res": 50,
+              "pre": 15,
+              "tc": 15,
+              "reductionDc": 0
+            },
+            {
+              "monstre": 2239,
+              "niveau": 72,
+              "pv": 32130,
+              "atq": 1526,
+              "def": 726,
+              "vit": 108,
+              "res": 50,
+              "pre": 15,
+              "tc": 30,
+              "reductionDc": 0
+            }
+          ]
+        },
+        {
+          "ennemis": [
+            {
+              "monstre": 313,
+              "niveau": 75,
+              "pv": 42570,
+              "atq": 4179,
+              "def": 1619,
+              "vit": 169,
+              "res": 50,
+              "pre": 25,
+              "tc": 15,
+              "reductionDc": 0
+            },
+            {
+              "monstre": 314,
+              "niveau": 75,
+              "pv": 147195,
+              "atq": 11366,
+              "def": 2159,
+              "vit": 164,
+              "res": 50,
+              "pre": 25,
+              "tc": 15,
+              "reductionDc": 0
+            },
+            {
+              "monstre": 313,
+              "niveau": 75,
+              "pv": 42570,
+              "atq": 4179,
+              "def": 1619,
+              "vit": 169,
+              "res": 50,
+              "pre": 25,
+              "tc": 15,
+              "reductionDc": 0
+            }
+          ]
+        },
+        {
+          "ennemis": [
+            {
+              "monstre": 2239,
+              "niveau": 75,
+              "pv": 32205,
+              "atq": 1522,
+              "def": 732,
+              "vit": 108,
+              "res": 50,
+              "pre": 15,
+              "tc": 30,
+              "reductionDc": 0
+            },
+            {
+              "monstre": 313,
+              "niveau": 75,
+              "pv": 35550,
+              "atq": 3226,
+              "def": 1231,
+              "vit": 119,
+              "res": 50,
+              "pre": 15,
+              "tc": 15,
+              "reductionDc": 0
+            },
+            {
+              "monstre": 313,
+              "niveau": 75,
+              "pv": 35550,
+              "atq": 3226,
+              "def": 1231,
+              "vit": 119,
+              "res": 50,
+              "pre": 15,
+              "tc": 15,
+              "reductionDc": 0
+            },
+            {
+              "monstre": 313,
+              "niveau": 75,
+              "pv": 35550,
+              "atq": 3226,
+              "def": 1231,
+              "vit": 119,
+              "res": 50,
+              "pre": 15,
+              "tc": 15,
+              "reductionDc": 0
+            },
+            {
+              "monstre": 2239,
+              "niveau": 75,
+              "pv": 32205,
+              "atq": 1522,
+              "def": 732,
+              "vit": 108,
+              "res": 50,
+              "pre": 15,
+              "tc": 30,
+              "reductionDc": 0
+            }
+          ]
+        },
+        {
+          "ennemis": [
+            {
+              "monstre": 2222,
+              "niveau": 75,
+              "pv": 359850,
+              "atq": 7328,
+              "def": 1870,
+              "vit": 90,
+              "res": 50,
+              "pre": 25,
+              "tc": 15,
+              "reductionDc": 0
+            },
+            {
+              "monstre": 2232,
+              "niveau": 75,
+              "pv": 684195,
+              "atq": 2413,
+              "def": 2109,
+              "vit": 90,
+              "res": 50,
+              "pre": 25,
+              "tc": 15,
+              "reductionDc": 0
+            },
+            {
+              "monstre": 2233,
+              "niveau": 75,
+              "pv": 342405,
+              "atq": 2413,
+              "def": 2109,
+              "vit": 121,
+              "res": 50,
+              "pre": 25,
+              "tc": 15,
+              "reductionDc": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "niveau": 801,
+      "donjon": 9841,
+      "etage": 2,
+      "vagues": [
+        {
+          "ennemis": [
+            {
+              "monstre": 2238,
+              "niveau": 72,
+              "pv": 24675,
+              "atq": 2547,
+              "def": 1214,
+              "vit": 109,
+              "res": 30,
+              "pre": 15,
+              "tc": 0,
+              "reductionDc": 0
+            },
+            {
+              "monstre": 2240,
+              "niveau": 72,
+              "pv": 34035,
+              "atq": 2547,
+              "def": 1326,
+              "vit": 118,
+              "res": 30,
+              "pre": 15,
+              "tc": 0,
+              "reductionDc": 0
+            },
+            {
+              "monstre": 2240,
+              "niveau": 72,
+              "pv": 34035,
+              "atq": 2547,
+              "def": 1326,
+              "vit": 118,
+              "res": 30,
+              "pre": 15,
+              "tc": 0,
+              "reductionDc": 0
+            },
+            {
+              "monstre": 2238,
+              "niveau": 72,
+              "pv": 24675,
+              "atq": 2547,
+              "def": 1214,
+              "vit": 109,
+              "res": 30,
+              "pre": 15,
+              "tc": 0,
+              "reductionDc": 0
+            }
+          ]
+        },
+        {
+          "ennemis": [
+            {
+              "monstre": 2240,
+              "niveau": 75,
+              "pv": 40845,
+              "atq": 3310,
+              "def": 1599,
+              "vit": 169,
+              "res": 30,
+              "pre": 25,
+              "tc": 0,
+              "reductionDc": 0
+            },
+            {
+              "monstre": 274,
+              "niveau": 75,
+              "pv": 143490,
+              "atq": 6196,
+              "def": 2345,
+              "vit": 163,
+              "res": 30,
+              "pre": 20,
+              "tc": 15,
+              "reductionDc": 0
+            },
+            {
+              "monstre": 2240,
+              "niveau": 75,
+              "pv": 40845,
+              "atq": 3310,
+              "def": 1599,
+              "vit": 169,
+              "res": 30,
+              "pre": 25,
+              "tc": 0,
+              "reductionDc": 0
+            }
+          ]
+        },
+        {
+          "ennemis": [
+            {
+              "monstre": 2238,
+              "niveau": 75,
+              "pv": 24720,
+              "atq": 2547,
+              "def": 1224,
+              "vit": 109,
+              "res": 30,
+              "pre": 15,
+              "tc": 0,
+              "reductionDc": 0
+            },
+            {
+              "monstre": 2240,
+              "niveau": 75,
+              "pv": 34170,
+              "atq": 2547,
+              "def": 1337,
+              "vit": 118,
+              "res": 30,
+              "pre": 15,
+              "tc": 0,
+              "reductionDc": 0
+            },
+            {
+              "monstre": 2240,
+              "niveau": 75,
+              "pv": 34170,
+              "atq": 2547,
+              "def": 1337,
+              "vit": 118,
+              "res": 30,
+              "pre": 15,
+              "tc": 0,
+              "reductionDc": 0
+            },
+            {
+              "monstre": 2240,
+              "niveau": 75,
+              "pv": 34170,
+              "atq": 2547,
+              "def": 1337,
+              "vit": 118,
+              "res": 30,
+              "pre": 15,
+              "tc": 0,
+              "reductionDc": 0
+            },
+            {
+              "monstre": 2238,
+              "niveau": 75,
+              "pv": 24720,
+              "atq": 2547,
+              "def": 1224,
+              "vit": 109,
+              "res": 30,
+              "pre": 15,
+              "tc": 0,
+              "reductionDc": 0
+            }
+          ]
+        },
+        {
+          "ennemis": [
+            {
+              "monstre": 2223,
+              "niveau": 75,
+              "pv": 318810,
+              "atq": 8702,
+              "def": 2776,
+              "vit": 163,
+              "res": 80,
+              "pre": 60,
+              "tc": 15,
+              "reductionDc": 0
+            },
+            {
+              "monstre": 2234,
+              "niveau": 75,
+              "pv": 152505,
+              "atq": 2070,
+              "def": 1577,
+              "vit": 163,
+              "res": 30,
+              "pre": 60,
+              "tc": 15,
+              "reductionDc": 0
+            },
+            {
+              "monstre": 2235,
+              "niveau": 75,
+              "pv": 538980,
+              "atq": 2562,
+              "def": 1577,
+              "vit": 121,
+              "res": 30,
+              "pre": 60,
+              "tc": 15,
+              "reductionDc": 0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

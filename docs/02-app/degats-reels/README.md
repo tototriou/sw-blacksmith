@@ -18,6 +18,24 @@ le **modèle**, pas l'interface.
 
 Tout le calcul vit dans `src/lib/damage.ts` ; on choisit le document selon la règle touchée.
 
+Ce que la fiche d'un monstre apporte au calcul (ses passifs offensifs et ses
+modificateurs) se lit par **un seul producteur**, `modificateursDuMonstre`
+([contexteDegats.ts](../../../src/lib/contexteDegats.ts)), et le contexte de note
+s'assemble par `contexteDegatsReels` du même fichier. L'écran de l'Optimizer et
+la ligne de commande (`buildRealDamageContext`) l'appellent tous les deux : un
+modificateur ajouté au modèle s'ajoute là, une fois, et
+[tests/contexte-degats.test.ts](../../../tests/contexte-degats.test.ts) le compare
+sur tout le corpus à un assemblage écrit champ par champ.
+
+Ce contexte a deux lecteurs : `objectiveScore` (runeBuildOptim.ts), qui note
+les candidats d'une recherche, et `degatsDuContexte` (contexteDegats.ts), qui
+rend les dégâts d'un jeu de stats hors de toute recherche, pour le
+[Calculateur de dégâts](../calculateur-degats/README.md) ; `coupsDuContexte`
+rend les mêmes dégâts coup par coup. Un champ ajouté au
+contexte se passe à `computeTotalDamage` dans les deux ;
+[tests/calculateur-degats.test.ts](../../../tests/calculateur-degats.test.ts)
+compare leurs deux nombres sur chaque sort calculable du corpus.
+
 | Le changement touche… | Lire |
 | --- | --- |
 | l'équation de dégâts, la lecture des formules, l'ignore DEF, les compétences d'invocateur, le calcul partiel | [feat-formules-et-combat.md](feat-formules-et-combat.md) |

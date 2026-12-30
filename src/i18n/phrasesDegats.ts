@@ -149,6 +149,7 @@ export const PHRASES_DEGATS_EN: Readonly<Record<string, string>> = {
   'L’égalisation des ratios de PV des ennemis, avant les coups, n’est pas calculée.': 'The equalizing of the enemies’ HP ratios, before the hits, isn’t calculated.',
   'L’équilibrage d’Internal Force (en début de combat, la plus basse de l’ATQ et de la DEF monte au niveau de la plus haute) n’est pas encore compté.': 'Internal Force’s balancing (at the start of battle, the lower of ATK and DEF rises to the level of the higher) isn’t counted yet.',
   'Le bonus de dégâts selon ta VIT, contre les ennemis plus lents que toi, n’est pas encore compté.': 'The damage bonus based on your SPD, against enemies slower than you, isn’t counted yet.',
+  'Le bonus de dégâts du passif Full of Spirit, qui grandit quand tes PV baissent et dont le jeu ne donne pas l’échelle, n’est pas encore compté.': 'The damage bonus of the Full of Spirit passive, which grows as your HP drops and whose scale the game doesn’t give, isn’t counted yet.',
   'Formule non prise en charge par le calcul de dégâts.': 'Formula not supported by the damage calculation.',
   'La composante fixe de ces dégâts n’est pas prise en charge.': 'The fixed component of this damage isn’t supported.',
   'Ces dégâts ne dépendent d’aucune statistique du monstre.': 'This damage doesn’t depend on any of the monster’s stats.',

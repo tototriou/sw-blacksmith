@@ -106,6 +106,10 @@ export const IconeOptimizer = fabrique(
 );
 export const IconeAmi = fabrique(cercle(8, 8, 3) + cercle(16, 8, 3) + 'M2 20a6 6 0 0 1 12 0M10 20a6 6 0 0 1 12 0');
 export const IconeSpeedTuning = fabrique(cercle(12, 14, 8) + 'M12 14l3.5-3.5M10 2h4M12 2v4M19 5l1.5 1.5');
+// Le bouclier frappé d'un éclair : un coup, et ce que le défenseur en garde.
+export const IconeCalculateurDegats = fabrique('M12 3l7 3v5.5c0 4.5-3 8-7 9.5-4-1.5-7-5-7-9.5V6zM13 7.5l-3 4.5h4l-3 4.5');
+// Une porte de donjon et ses trois vagues : l'équipe qui la passe.
+export const IconeOptimizerDonjon = fabrique('M5 21V10a7 7 0 0 1 14 0v11M5 21h14M9 21v-6h6v6M9 11h.01M12 8h.01M15 11h.01');
 // Les trois inventaires de « Mon compte », dans la NAVIGATION.
 export const IconeMonstres = fabrique(
   'M12 2.5C7.5 2.5 4.5 9 4.5 14a7.5 7.5 0 0 0 15 0c0-5-3-11.5-7.5-11.5zM7.5 12l2.5 2 2-3 2 2.5 2.5-2M9 18.5h6'

@@ -46,6 +46,7 @@ Producteurs en place, chacun appelé de plusieurs côtés :
 | options du classement | `optionsDeClassement` (runeBuildOptim.ts) | écran, CLI (classementCli.ts), harnais (diagnosticHarness.ts) |
 | conditions avec auras | `avecAurasConditions` (runeBuildOptim.ts) | écran (`requirementAvecAuras`), CLI (`recipeToSearchParams`), parité du harnais (`diagnostic-harness-parite.ts`, avec des arguments figés : `DEFAULT_DAMAGE_SETUP`, `true`) |
 | profil de dégâts des artéfacts | `artifactDamageProfile` (damage.ts), depuis `ARTIFACT_DAMAGE_NEUTRE` | seul constructeur de `ArtifactDamageProfile` ; écran, CLI et moteur l'appellent |
+| passifs et modificateurs d'un monstre, contexte de note des dégâts réels | `modificateursDuMonstre`, `contexteDegatsSansArtefacts`, `contexteDegatsReels` (contexteDegats.ts) | écran (`modificateurs`, `contexteDegatsArtefacts`, OptimizerSection.tsx), CLI (`buildRealDamageContext`, realDamageCli.ts), `optimizer-search-analyze.ts` |
 | recette lue d'un fichier | `parseOptimizerRecipe` (optimizerRecipe.ts) | écran (`importRecipe`), scripts (`chargerRecette`, scripts de diagnostic) |
 | recette et export de compte vers `SearchParams`, côté scripts | `chargerRecette` (scripts/lib/chargerRecette.ts) | `optimizer-search.ts`, harnais (diagnosticConfig.ts), oracle des reliques (relicOracle.ts) |
 
@@ -115,9 +116,18 @@ de ces emplacements, coché explicitement, pas seulement « ça compile » :
 - [ ] **Bornes d'artéfacts** (`SearchParams.artifactBounds`) — l'écran
       (`searchArtifactBounds`), le CLI (`resolveArtifactBounds`), et le repli
       du moteur quand elles manquent (`deriveMinMaxContext`, runeBuildOptim.ts).
-- [ ] **`RealDamageContext`** — le mémo `realDamage` de l'écran,
-      `buildRealDamageContext` (scripts/lib/realDamageCli.ts), et tout script
-      qui l'assemble à la main (`grep -rn RealDamageContext scripts/`).
+- [ ] **`RealDamageContext`** — un champ lu dans la fiche du monstre s'ajoute
+      au producteur (`modificateursDuMonstre` et `contexteDegatsSansArtefacts`,
+      src/lib/contexteDegats.ts) et à l'assemblage de référence de
+      `tests/contexte-degats.test.ts`, pas aux appelants. Restent à vérifier
+      ce que chaque côté lui passe (sort, réglage, élément, artéfacts) : le
+      mémo `realDamage` de l'écran, `buildRealDamageContext`
+      (scripts/lib/realDamageCli.ts), et tout script qui assemblerait encore
+      le contexte à la main (`grep -rn RealDamageContext scripts/`). Le
+      contexte a deux lecteurs, qui passent chacun ses champs à
+      `computeTotalDamage` : `objectiveScore` (runeBuildOptim.ts) et
+      `degatsDuContexte` (contexteDegats.ts, pour le Calculateur de dégâts) ; le
+      test `calculateurparite` compare leurs nombres sur le corpus.
 - [ ] **Worker de résolution** — un argument ajouté à
       `entreeResolutionDuBuild` doit aussi voyager : `EntreesResolutionSerialisables`
       et `entreesSerialisables` (src/workers/resolutionBody.ts) listent les

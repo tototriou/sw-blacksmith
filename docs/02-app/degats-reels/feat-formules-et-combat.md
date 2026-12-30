@@ -110,11 +110,11 @@ découpage en **brackets** est ce qui décide de tout : chaque terme est additif
 
 | Terme | Contenu | Dans ce fichier |
 |---|---|---|
-| **Crit** | `1 + Skillups + CDrune + CDarti + CDbonus − CDtaken` | `critTerm` — les Dgts CRIT d'artéfact (400-403, 410, 411, 222-224) y entrent, confirmé |
+| **Crit** | `1 + Skillups + CDrune + CDarti + CDbonus − CDtaken` | `critTerm` — les Dgts CRIT d'artéfact (400-403, 410, 411, 222-224) y entrent, confirmé ; `CDtaken` est `enemyCritDmgRecuPct`, la ligne d'artéfact « Dgts CRIT reçus » de la cible, cité |
 | **DMG%** | `1 + ArtifactOnElement + ArtifactCoOp + Other` | `dmgPct` |
 | **FacteurDéf** | `1000 / (1142 + 3,572 × DEF)` | `defenseFactor` |
 | **Additionnel** | dégâts fixes de sort, et « + N % d'une stat » | `ajoutBrutParCoup` — ne crite pas, ignore la défense |
-| **Réductions** | `Artefact + Passif − Mirinae/Marque`, puis un bucket multiplicatif | `reductions` |
+| **Réductions** | `Artefact + Passif − Mirinae/Marque`, puis un bucket multiplicatif | `reductions` — `Artefact + Passif` est `enemyReductionPct`, ce que la cible oppose aux dégâts ; `enemyDmgRecuEnPlusPct`, ce qu'un passif de la cible ajoute aux dégâts qu'elle reçoit, entre dans la même somme du côté de la Marque (règle donnée par l'utilisateur, pas mesurée) ; le bucket multiplicatif est `enemyReductionFacteur`, un facteur sur le total du coup ([réductions du défenseur](../calculateur-degats/feat-reductions-subies.md)) |
 | **Variance** | ±2,8 % | volontairement hors modèle |
 
 ⚠️ **Le piège de cette formule est de confondre « additif » et « dans le même
@@ -149,7 +149,17 @@ Dégâts = ( Mult × Crit × FacteurDéf + Additionnel ) × Réductions × coups
   importe ces mêmes constantes plutôt que d'en garder une copie.
 - **Additionnel** — un sort à **dégâts fixes** passe par cette branche : ni
   critique, ni facteur de défense.
-- **Réductions** — `+25 %` si la **marque** (Branding) est active.
+- **Réductions** — `+25 %` si la **marque** (Branding) est active, plus ce
+  qu'un passif de la cible ajoute aux dégâts qu'elle reçoit
+  (`enemyDmgRecuEnPlusPct` : Darion au second éveil, 15 %), moins ce que la
+  cible oppose aux dégâts (`enemyReductionPct`), dans la même somme ; puis le
+  produit de ses réductions multiplicatives (`enemyReductionFacteur`).
+  ⚠️ La place de `enemyDmgRecuEnPlusPct` dans la somme est une **règle
+  donnée par l'utilisateur** (2026-12-27), pas mesurée : swcalc n'en parle
+  pas. En facteur à part, 15 % en plus sur 20 % de réduction donneraient
+  × 0,92 au lieu de × 0,95.
+  Seul le [Calculateur de dégâts](../calculateur-degats/feat-reductions-subies.md)
+  écrit ces trois champs.
 
 **Effets de combat modélisés** (potences de base, tronquées vers le bas
 comme le décrit [../mecaniques/](../mecaniques/) ; aucun bonus d'effet
@@ -173,6 +183,28 @@ produit réassocié (`tests/memo-combat.test.ts`, contre le calcul sans memo
 et contre une empreinte figée des notes de l'ancien calcul, d'avant la
 préparation). Détail :
 [moteur/artefacts.md § Partage entre les builds d'une file](../../03-developpeur/optimizer/moteur/artefacts.md#partage-entre-les-builds-dune-file).
+
+**Les dégâts de chaque coup.** `computeTotalDamage` reçoit, après le memo, un
+relevé facultatif (`ReleveDesCoups`) : chaque coup porté y est versé, dans
+l'ordre du calcul (les coups du sort, puis ceux des passifs qui comptent),
+avec son **rang** (le coup que la cible reçoit), s'il est **critique** et la
+**compétence** qui le porte. La part d'un passif qui frappe à chaque coup du
+sort (`coupsDuSortActif`, Winds and Clouds) porte le rang du coup qu'elle
+accompagne. Le total ne change pas, au bit près, et la somme du relevé est ce
+total. `coupsDuContexte` (contexteDegats.ts) le rend pour un jeu de stats, une
+entrée par coup reçu (`CoupPorte`) : le
+[Calculateur de dégâts](../calculateur-degats/README.md#le-sort-coup-par-coup)
+y suit le défenseur d'un coup à l'autre. Une recherche ne le demande jamais.
+
+Le relevé peut aussi **fournir** les PV de la cible avant chaque coup
+(`pvCible`, par rang, en % de ses PV max). Le calcul ne creuse alors plus
+lui-même la cible : le départ du sort et de chacune de ses parts, les PV de
+chaque coup du chemin séquentiel et le seuil d'un passif qui suit le sort
+lisent ces PV-là. C'est ce que demande le Calculateur de dégâts, dont le
+défenseur a un bouclier, un plafond par coup ou un coup annulé que ce modèle
+ne connaît pas. ⚠️ Aucun sort du corpus ne saute un coup selon les PV de la
+cible : un rang désigne le même coup quels que soient les PV fournis
+(`testCalculateurCoupsCorpus`).
 
 
 ## Ignore DEF à partir d'un coup choisi — les Blade Dancers
@@ -330,7 +362,7 @@ l'écran ne l'écrit jamais lui-même.
 
 - **Affichage seul** : aucun calcul ne lit la table, le total n'en dépend
   pas. Aucune mention sur les cartes de résultats.
-- **Quatre sources, 32 identifiants** : les quatre ignore DEF comptés en
+- **Quatre sources, 34 identifiants** : les quatre ignore DEF comptés en
   permanence alors que le jeu les conditionne (Madness Judgement ×2,
   Start of Attacking, Thunder Strike —
   total gardé avec la mention tant que leur condition n'est pas modélisée ;
@@ -349,9 +381,13 @@ l'écran ne l'écrit jamais lui-même.
   à l'ATQ contre une cible d'ATQ plus basse de Hellfire Trespass Slayer et
   Thunderous Killer Strike (Jin Kazama et Kai vent, sans formule : décision
   de l'utilisateur du 2026-11-02, [valeurs-de-jeu-curees.md](valeurs-de-jeu-curees.md)),
-  et les 25 % des PV restants de la cible que l'attaque en plus d'Exploding
-  Hands (Jackie) inflige à une cible sous incapacité — « pas encore
-  compté ». L'attaque en plus de Jackie n'est pas une case de « Compétence
+  les 25 % des PV restants de la cible que l'attaque en plus d'Exploding
+  Hands (Jackie) inflige à une cible sous incapacité, et le bonus de dégâts
+  du passif Full of Spirit sur les deux sorts de Byungchul (Violent Swing,
+  Summon Heavenly Kings Gate : « the damage dealt increases as your HP
+  status worsens », sans échelle écrite ; à dire comme non pris en compte,
+  décision de l'utilisateur du 2026-12-27) — « pas encore compté ».
+  L'attaque en plus de Jackie n'est pas une case de « Compétence
   utilisée » : l'étiquette se pose sur le sort déclencheur, et ne suit pas
   son interrupteur.
   Le bonus de 25 % par effet sur la cible de la phase de zone de Fatal

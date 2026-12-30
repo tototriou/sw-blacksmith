@@ -99,7 +99,11 @@ interrupteurs en assurent au moins le minimum, sans double compte.
 
 Les états binaires non observables (Power Surge, Inosuke, Berserk, Thunderer,
 procs d'ignore DEF) restent des interrupteurs désactivés par défaut ;
-aucune probabilité n'est convertie en succès garanti. Les deux clauses
+aucune probabilité n'est convertie en succès garanti. L'interrupteur d'un
+état qui donne aussi des stats de combat se lit et s'écrit par
+`interrupteurDEtatActif` et `majInterrupteurDEtat` (damage.ts) : quand le
+passif partage cet état avec une condition de dégâts (Berserk), c'est le
+champ de la condition qui le porte, pour l'écran comme pour le calcul. Les deux clauses
 d'Astar sont indépendantes : le bonus de dégâts et le +150 % d'ATQ calculé
 sur sa stat de base quand elle a été touchée.
 
@@ -227,7 +231,10 @@ Byungchul critique toujours avec ses deux sorts actifs (Violent Swing,
 Summon Heavenly Kings Gate) : la garantie vient de son passif Full of
 Spirit (« Your attacks will always land as a Critical Hit whenever you
 attack the enemy »), sans condition, même si la prose des sorts n'en dit
-rien et que la donnée ne porte l'effet que sur le S2.
+rien et que la donnée ne porte l'effet que sur le S2. Le bonus de dégâts
+que le même passif donne quand ses PV baissent n'est pas compté : le jeu
+n'en écrit pas l'échelle, et ses deux sorts portent « Calcul partiel »
+([feat-formules-et-combat.md § Calcul partiel — l'étiquette par identifiant](feat-formules-et-combat.md#calcul-partiel--létiquette-par-identifiant)).
 
 Torrent de Leo et Ragdoll utilise un coefficient constant `5,5 × ATQ`.
 L'état de PV n'est pas interpolé : un interrupteur « PV actuels inférieurs à
