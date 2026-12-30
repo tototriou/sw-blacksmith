@@ -106,7 +106,7 @@ export function indicationsTick(combat: number | null, vise: number): Indication
 // décrire trois situations différentes : il disait « un monstre est en dessous,
 // un autre au-dessus » et laissait le troisième dans l'ombre.
 //
-// ⚠️ **Formulations sans accord de genre** — « n'atteint pas », « dépasse ».
+// ⚠️ **Formulations sans accord de genre** — « est entre », « dépasse ».
 // Les noms de monstres sont de tous genres et l'information n'existe pas dans
 // les données : « Camille est trop lent » serait fautif une fois sur deux.
 export interface TickFaute {
@@ -114,30 +114,27 @@ export interface TickFaute {
   danger: ReturnType<typeof tickDanger>;
 }
 
-function fautePhrase(nom: string, d: NonNullable<ReturnType<typeof tickDanger>>, t: Dictionnaire): string {
+// La phrase d'un monstre mal calé.
+//
+// ⚠️ **Entre deux ticks, les deux se nomment, avec leur écart** : trop lent pour l'un, trop
+// rapide pour l'autre. Ne citer que le tick franchi laisserait croire qu'il faut ralentir,
+// alors qu'accélérer est souvent le bon geste.
+export function fautePhrase(nom: string, d: NonNullable<ReturnType<typeof tickDanger>>, t: Dictionnaire): string {
   const m = t.siege.fautes;
-  if (d.kind === 'below') return m.nAtteintPas(nom, d.tick);
-  const suivant = TICKS_DE_COMBAT.map((t) => t.value)
-    .sort((a, b) => a - b)
-    .find((v) => v > d.tick);
-  // ⚠️ Dépasser un tick sans atteindre le suivant, c'est être trop rapide pour
-  // l'un et trop lent pour l'autre. Ne citer que le tick franchi laisserait
-  // croire qu'il faut ralentir, alors qu'accélérer est souvent le bon geste.
-  return suivant ? m.depasseSans(nom, d.tick, suivant) : m.depasse(nom, d.tick);
+  const combat = d.kind === 'below' ? d.tick - d.diff : d.tick + d.diff;
+  // Du plus rapide au plus lent : le premier franchi, et celui qui le précède.
+  const i = TICKS_DE_COMBAT.findIndex((x) => combat >= x.value);
+  const franchi = i < 0 ? null : TICKS_DE_COMBAT[i];
+  const suivant = i < 0 ? TICKS_DE_COMBAT[TICKS_DE_COMBAT.length - 1] : TICKS_DE_COMBAT[i - 1];
+  if (!franchi) return m.sousLePlusLent(nom, suivant.n, suivant.value, suivant.value - combat);
+  if (!suivant) return m.dessusDuPlusRapide(nom, franchi.n, franchi.value, combat - franchi.value);
+  return m.entre(nom, suivant, franchi, suivant.value - combat, combat - franchi.value);
 }
 
-// « A n'atteint pas le tick 286, B dépasse le tick 286 et C n'atteint pas le
-// tick 239. » — la virgule sépare, « et » ferme, comme à l'oral.
-function enumerer(morceaux: string[], et: string): string {
-  if (morceaux.length <= 1) return morceaux[0] ?? '';
-  return `${morceaux.slice(0, -1).join(', ')} ${et} ${morceaux[morceaux.length - 1]}`;
-}
-
-// Le message, dans la langue de `t`.
+// Le message, dans la langue de `t` : une phrase par monstre fautif.
 export function tickTeamMessage(fautes: TickFaute[], t: Dictionnaire): string | null {
-  const actives = fautes.filter((f) => f.danger) as { nom: string; danger: NonNullable<ReturnType<typeof tickDanger>> }[];
-  if (actives.length === 0) return null;
-  return `${enumerer(actives.map((f) => fautePhrase(f.nom, f.danger, t)), t.siege.fautes.et)}.`;
+  const phrases = fautes.flatMap((f) => (f.danger ? [fautePhrase(f.nom, f.danger, t)] : []));
+  return phrases.length ? phrases.join(' ') : null;
 }
 
 // Bonus du set Swift : +25 % de la vitesse de BASE.

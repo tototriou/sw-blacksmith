@@ -2799,9 +2799,11 @@ export const en: Dictionnaire = {
     equipeVide: 'empty team',
     ticks: { fast: 'Fast', slow: 'Slow' },
     fautes: {
-      nAtteintPas: (nom: string, tick: number) => `${nom} does not reach tick ${tick}`,
-      depasseSans: (nom: string, tick: number, suivant: number) => `${nom} passes tick ${tick} without reaching ${suivant}`,
-      depasse: (nom: string, tick: number) => `${nom} passes tick ${tick}`,
+      sousLePlusLent: (nom: string, n: number, v: number, manque: number) => `${nom} does not reach tick ${n} (${v}): ${manque} short.`,
+      dessusDuPlusRapide: (nom: string, n: number, v: number, trop: number) => `${nom} passes tick ${n} (${v}): ${trop} too many.`,
+      // `haut` : le tick plus rapide, pas atteint ; `bas` : le plus lent, franchi.
+      entre: (nom: string, haut: { n: number; value: number }, bas: { n: number; value: number }, manque: number, trop: number) =>
+        `${nom} is between tick ${haut.n} (${haut.value}) and tick ${bas.n} (${bas.value}): ${manque} short of tick ${haut.n}, ${trop} too many for tick ${bas.n}.`,
       et: 'and',
     },
     raisons: {
@@ -3371,8 +3373,6 @@ export const en: Dictionnaire = {
     terminerEdition: 'Finish editing',
     editer: 'Edit the team',
     supprimer: 'Delete the team',
-    sousLeTick: (diff: number, tick: number) => `${diff} below tick ${tick}`,
-    auDessusDuTick: (diff: number, tick: number) => `${diff} above tick ${tick} (overshoot)`,
     modifier: 'Edit',
     leader: 'Leader',
     slot: 'Slot',

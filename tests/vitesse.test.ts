@@ -95,24 +95,27 @@ export default function testVitesse() {
   egal(msg([['Tesarion', 286], ['Camille', 239]]), null, 'équipe calée → aucun message');
   egal(
     msg([['Tesarion', 283], ['Camille', 286]]),
-    "Tesarion n'atteint pas le tick 286.",
+    'Tesarion est entre le tick 5 (286) et le tick 6 (239) : il manque 3 pour le tick 5, 44 de trop pour le tick 6.',
     'un seul fautif : lui seul est nommé'
   );
   egal(
     msg([['Tesarion', 283], ['Camille', 305], ['Riley', 281]]),
-    "Tesarion n'atteint pas le tick 286, Camille dépasse le tick 286 sans atteindre le 358 et Riley n'atteint pas le tick 286.",
+    'Tesarion est entre le tick 5 (286) et le tick 6 (239) : il manque 3 pour le tick 5, 44 de trop pour le tick 6. ' +
+      'Camille est entre le tick 4 (358) et le tick 5 (286) : il manque 53 pour le tick 4, 19 de trop pour le tick 5. ' +
+      'Riley est entre le tick 5 (286) et le tick 6 (239) : il manque 5 pour le tick 5, 42 de trop pour le tick 6.',
     'LES TROIS sont nommés, chacun avec son défaut'
   );
   // ⚠️ Dépasser 239 sans atteindre 286, c'est être trop rapide pour l'un et trop
   // lent pour l'autre. Ne citer que le tick franchi ferait ralentir à tort.
   egal(
-    msg([['Camille', 265]]),
-    'Camille dépasse le tick 239 sans atteindre le 286.',
-    'entre deux ticks : les deux repères sont nommés'
+    msg([['Camille', 225]]),
+    'Camille est entre le tick 6 (239) et le tick 7 (205) : il manque 14 pour le tick 6, 20 de trop pour le tick 7.',
+    'entre deux ticks : les deux repères sont nommés, avec leur écart'
   );
+  egal(msg([['Camille', 200]]), "Camille n'atteint pas le tick 7 (205) : il manque 5.", 'sous le tick le plus lent');
   egal(
     msg([['Camille', 380]]),
-    'Camille dépasse le tick 358.',
+    'Camille dépasse le tick 4 (358) : 22 de trop.',
     'au-dessus du tick le plus haut : pas de tick suivant à viser'
   );
 }

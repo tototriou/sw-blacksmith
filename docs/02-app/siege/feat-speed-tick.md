@@ -380,18 +380,19 @@ sans dire s'il faut **accélérer** ou **libérer de la vitesse**, ni **qui** es
 en cause. Il ne pourrait pas non plus décrire trois situations différentes : il
 laisserait toujours un monstre dans l'ombre.
 
-Une phrase par monstre fautif, énumérées naturellement :
+Une phrase par monstre fautif, à la suite. L'infobulle du monstre fautif dit la même
+(`fautePhrase`) :
 
-> Tesarion n'atteint pas le tick 286, Camille dépasse le tick 286 et Riley
-> n'atteint pas le tick 286.
+> Camille est entre le tick 6 (239) et le tick 7 (205) : il manque 14 pour le tick 6, 20 de trop
+> pour le tick 7.
 
 | Situation du monstre | Formulation |
 |---|---|
-| Sous un tick | « X n'atteint pas le tick 286 » |
-| Au-dessus d'un tick, avec un tick plus haut | « X dépasse le tick 239 sans atteindre le 286 » |
-| Au-dessus du tick le plus haut | « X dépasse le tick 358 » |
+| Entre deux ticks | « X est entre le tick 6 (239) et le tick 7 (205) : il manque 14 pour le tick 6, 20 de trop pour le tick 7. » |
+| Juste sous le tick le plus lent | « X n'atteint pas le tick 7 (205) : il manque 5. » |
+| Au-dessus du tick le plus rapide | « X dépasse le tick 4 (358) : 22 de trop. » |
 
-> ⚠️ **Formulations sans accord de genre** — « n'atteint pas », « dépasse ». Les
+> ⚠️ **Formulations sans accord de genre** — « est entre », « dépasse ». Les
 > noms de monstres sont de tous genres et l'information n'existe pas dans les
 > données : « Camille est trop lent » serait fautif une fois sur deux.
 >
@@ -399,8 +400,8 @@ Une phrase par monstre fautif, énumérées naturellement :
 > bavardage : ne citer que le tick franchi laisse croire qu'il faut ralentir,
 > alors qu'**accélérer jusqu'au tick du dessus** est souvent le bon geste.
 >
-> ⚠️ **Aucun décompte de points manquants** : le détail par monstre est déjà
-> lisible sur les cartes, et la phrase doit se lire d'un coup d'œil.
+> Le « de trop » se compte depuis la vitesse du tick (225 − 205 = 20), pas depuis la marge
+> tolérée : c'est la vitesse qu'on peut mettre ailleurs.
 
 Sets déterminés depuis `slot.sets` (renseigné à l'import).
 Marges : `TICK_BELOW_MARGIN = 10`, `TICK_ABOVE_MARGIN = 15`.

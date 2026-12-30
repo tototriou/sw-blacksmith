@@ -12,6 +12,7 @@ import {
   type RegleLead,
   tickDanger,
   tickTeamMessage,
+  fautePhrase,
   indicationsTick,
   TICK_ABOVE_MARGIN,
   LeadInfo,
@@ -453,9 +454,7 @@ export default function SiegeTeam({
               }`}
               title={
                 slotDanger
-                  ? slotDanger.kind === 'below'
-                    ? e.sousLeTick(slotDanger.diff, slotDanger.tick)
-                    : e.auDessusDuTick(slotDanger.diff, slotDanger.tick)
+                  ? fautePhrase(monster?.name ?? e.ceMonstre, slotDanger, textes)
                   : undefined
               }
             >
@@ -517,9 +516,7 @@ export default function SiegeTeam({
                 }}
                 title={
                   danger
-                    ? danger.kind === 'below'
-                      ? e.sousLeTick(danger.diff, danger.tick)
-                      : e.auDessusDuTick(danger.diff, danger.tick)
+                    ? fautePhrase(monster?.name ?? e.ceMonstre, danger, textes)
                     : canDetail
                       ? textes.carteRta.voirRunes
                       : e.modifier

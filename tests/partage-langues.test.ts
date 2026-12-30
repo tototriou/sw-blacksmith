@@ -52,7 +52,8 @@ export function testPartageLangues() {
 
   egal(
     tickTeamMessage([{ nom: 'Tesarion', danger: tickDanger(283) }, { nom: 'Camille', danger: tickDanger(305) }], en),
-    'Tesarion does not reach tick 286 and Camille passes tick 286 without reaching 358.',
+    'Tesarion is between tick 5 (286) and tick 6 (239): 3 short of tick 5, 44 too many for tick 6. ' +
+      'Camille is between tick 4 (358) and tick 5 (286): 53 short of tick 4, 19 too many for tick 5.',
     'alerte de tick : chaque fautif nommé, en anglais'
   );
 

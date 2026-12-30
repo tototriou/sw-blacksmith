@@ -2962,10 +2962,11 @@ export const fr = {
     // Le message d'une équipe mal calée : chaque monstre fautif est nommé, sans
     // accord de genre (le genre d'un monstre n'est pas dans les données).
     fautes: {
-      nAtteintPas: (nom: string, tick: number) => `${nom} n'atteint pas le tick ${tick}`,
-      depasseSans: (nom: string, tick: number, suivant: number) =>
-        `${nom} dépasse le tick ${tick} sans atteindre le ${suivant}`,
-      depasse: (nom: string, tick: number) => `${nom} dépasse le tick ${tick}`,
+      sousLePlusLent: (nom: string, n: number, v: number, manque: number) => `${nom} n'atteint pas le tick ${n} (${v}) : il manque ${manque}.`,
+      dessusDuPlusRapide: (nom: string, n: number, v: number, trop: number) => `${nom} dépasse le tick ${n} (${v}) : ${trop} de trop.`,
+      // `haut` : le tick plus rapide, pas atteint ; `bas` : le plus lent, franchi.
+      entre: (nom: string, haut: { n: number; value: number }, bas: { n: number; value: number }, manque: number, trop: number) =>
+        `${nom} est entre le tick ${haut.n} (${haut.value}) et le tick ${bas.n} (${bas.value}) : il manque ${manque} pour le tick ${haut.n}, ${trop} de trop pour le tick ${bas.n}.`,
       et: 'et',
     },
     // Pourquoi une équipe n'a pas de verdict quand la vérification est allumée.
@@ -3573,8 +3574,6 @@ export const fr = {
     terminerEdition: "Terminer l'édition",
     editer: "Éditer l'équipe",
     supprimer: "Supprimer l'équipe",
-    sousLeTick: (diff: number, tick: number) => `À ${diff} sous le tick ${tick}`,
-    auDessusDuTick: (diff: number, tick: number) => `${diff} au-dessus du tick ${tick} (overshoot)`,
     modifier: 'Modifier',
     leader: 'Leader',
     slot: 'Slot',
