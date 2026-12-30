@@ -12,6 +12,7 @@ import type { ArtifactDetail, EffectLine, Monster, RuneDetail } from '../../src/
 import { egal, faussLocalStorage, monstersJson, ok, titre } from '../outils';
 import { runesUtiliseesVides } from '../../src/lib/importAccount';
 import { boutons, fichesOuvertes, onglets, rendre, texteVisible, valeurs } from './outils-rendu';
+import { amorcerMemoire, reinitialiserSticky } from '../../src/hooks/useStickyState';
 
 const MONSTRES = monstersJson() as Monster[];
 const monstre = (nom: string, el: string) =>
@@ -73,6 +74,52 @@ export function rendreCompte(sub: 'monstres' | 'artefacts' | 'runes', vue: Accou
       onFermerMenu={() => {}}
     />,
   );
+}
+
+// La vue « Tri » : les places à libérer, les règles à recopier en jeu, et la liste pièce par pièce.
+export function testRenduCompteArtefactsTri() {
+  titre('rendu · Mon compte · Artéfacts — le tri');
+  const html = rendreCompte('artefacts', 'tri');
+  const t = texteVisible(html);
+  const b = boutons(html);
+  ok(html.includes('data-tri-artefacts') && t.includes('Places à libérer'), 'la vue est branchée, avec les places à libérer');
+  ok(b.some((x) => x.texte === 'D’un coup, en jeu' && x.presse === true) && b.some((x) => x.texte === 'Pièce par pièce'), 'elle s’ouvre sur la vente d’un coup');
+  ok(t.includes('Jamais proposés : les portés (0), les rangés d’un preset RTA (0) et les intangibles rangés (1).'), 'ce que le tri ne propose jamais, compté');
+  ok(t.includes('Tes presets RTA ne sont pas connus'), 'presets RTA pas lus : c’est dit');
+  ok(t.includes('aucune règle à recopier') && !t.includes('Tout sélectionner'), 'assez de places pour tout vendre : aucune règle, et pas d’étapes qui videraient le stock');
+  amorcerMemoire({ 'artefacts.tri.places': 3 });
+  const regles = rendreCompte('artefacts', 'tri');
+  const tr = texteVisible(regles);
+  ok(tr.includes('Tout sélectionner') && tr.includes('Avant de vendre, compare'), 'les étapes en jeu, et le contrôle avant de vendre');
+  ok(tr.includes('Intangible : il se pose sur n’importe quel monstre.'), 'l’intangible est à retirer de la sélection');
+  ok(/data-regle="1"/.test(regles) && !/data-regle="9"/.test(regles), 'des règles, huit au plus');
+  ok(/Cette propriété, au moins à|Au moins 1 de ces/.test(texteVisible(regles)), '… avec le nombre de propriétés demandées');
+  amorcerMemoire({ 'artefacts.tri.places': 3, 'artefacts.tri.vue': 'liste' });
+  const liste = texteVisible(rendreCompte('artefacts', 'tri'));
+  reinitialiserSticky('artefacts.');
+  egal(liste.match(/Meilleur usage : /g)?.length, 3, 'pièce par pièce : trois places, trois artéfacts, chacun avec sa raison');
+}
+
+// ⚠️ Une pièce portée par un monstre de la box, ou dans un preset RTA, n'est jamais proposée : la
+// page passe la box et les presets au tri.
+export function testRenduCompteArtefactsTriPortes() {
+  titre('rendu · Mon compte · Artéfacts — le tri, une pièce utilisée');
+  const page = (box: BoxItem[], artefactsRta?: number[]) => {
+    faussLocalStorage({});
+    amorcerMemoire({ 'artefacts.tri.vue': 'liste' });
+    const html = rendre(
+      <AccountPage sub="artefacts" vue="tri" box={box} runes={[]} artifacts={ARTEFACTS} crafts={[]} usedRuneIds={runesUtiliseesVides()} runeMarkerLabels={{}} artefactsRta={artefactsRta} loadState="live" hydrating={false} allMonsters={MONSTRES} menuOuvert={false} onFermerMenu={() => {}} />,
+    );
+    reinitialiserSticky('artefacts.');
+    return texteVisible(html);
+  };
+  const proposees = (t: string) => t.match(/Meilleur usage : /g)?.length ?? 0;
+  egal(proposees(page(BOX, [])), 7, 'ni portée ni dans un preset : toutes proposées, sauf l’intangible');
+  ok(!page(BOX, []).includes('presets RTA ne sont pas connus'), 'des presets lus, même vides : rien à réimporter');
+  const portee = page([{ ...BOX[0], gear: { base: { hp: 0, atk: 0, def: 0, spd: 0 } as never, runes: [], artifacts: [ARTEFACTS[0]] } }, ...BOX.slice(1)], []);
+  ok(proposees(portee) === 6 && portee.includes('les portés (1)'), 'portée par Lushen : plus proposée');
+  const rta = page(BOX, [ARTEFACTS[1].id]);
+  ok(proposees(rta) === 6 && rta.includes('les rangés d’un preset RTA (1)'), 'rangée mais dans un preset RTA : plus proposée');
 }
 
 export function testRenduCompteMonstres() {
