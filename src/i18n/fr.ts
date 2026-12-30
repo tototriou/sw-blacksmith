@@ -2102,46 +2102,48 @@ export const fr = {
   // Mon compte › Artéfacts › Tri (lib/triArtefacts.ts).
   triArtefacts: {
     titre: 'Tri',
-    places: 'Places à libérer',
-    vues: { filtre: 'D’un coup, en jeu', liste: 'Pièce par pièce' } as Record<'filtre' | 'liste', string>,
-    explication: 'Une pièce est jugée sur son meilleur usage : plus tu en as de meilleures pour le même usage, moins elle te sert.',
-    horsTri: (portes: string, presets: string, intangibles: string) =>
-      `Jamais proposés : les portés (${portes}), les rangés d’un preset RTA (${presets}) et les intangibles rangés (${intangibles}).`,
+    verdicts: { garder: 'À garder', voir: 'À voir', vendre: 'À vendre' } as Record<'garder' | 'voir' | 'vendre', string>,
+    partDuStock: (pct: number) => `${pct} % du stock`,
+    explication: {
+      vendre: 'Ces artéfacts ne servent à aucun de tes monstres, ou tu en as assez de meilleurs : tu peux tous les vendre.',
+      voir: 'Ces artéfacts peuvent encore servir : à toi de choisir.',
+      garder: 'Ces artéfacts sont parmi tes meilleurs, ou le deviennent avec une conversion.',
+    } as Record<'garder' | 'voir' | 'vendre', string>,
     presetsNonLus: 'Tes presets RTA ne sont pas connus : réimporte ton compte pour les protéger.',
-    aucunVendable: 'Aucun artéfact à proposer : tous sont portés, dans un preset RTA ou intangibles.',
-    usages: {
-      multi: 'multi-coups',
-      encaisse: 'encaisser',
-      nuker: 'faire des dégâts',
-      nukeS1: 'dégâts de la compétence 1',
-      nukeS2: 'dégâts de la compétence 2',
-      nukeS3: 'dégâts de la compétence 3',
-      supportS1: 'support, compétence 1',
-      supportS2: 'support, compétence 2',
-      supportS3: 'support, compétence 3',
-    } as Record<'multi' | 'encaisse' | 'nuker' | 'nukeS1' | 'nukeS2' | 'nukeS3' | 'supportS1' | 'supportS2' | 'supportS3', string>,
-    raison: (usage: string, mieux: number, sur: number, groupe: string) =>
-      `Meilleur usage : ${usage}. ${mieux === 0 ? 'Aucun ne fait mieux' : `${mieux} ${mieux > 1 ? 'font' : 'fait'} mieux`}, sur ${sur} (${groupe}).`,
-    sansUsage: 'Aucune propriété qui serve.',
-    etapes: [
-      'En jeu, ouvre les « Paramètres d’exclusion de la vente » depuis la gestion des artéfacts.',
-      'Recopie ces règles : un artéfact qui en remplit une seule est gardé.',
-      'Touche « Tout sélectionner », puis retire de la sélection les artéfacts montrés sous les règles.',
-    ],
-    controle: (n: string) =>
-      `Avant de vendre, compare : la sélection du jeu doit compter environ ${n}. Si elle est bien plus petite, le jeu laisse de côté ceux qui sont déjà montés : passe par « Pièce par pièce ».`,
-    plusQueDemande: (n: string, places: string) => `Huit règles ne suffisent pas à n’en vendre que ${places} : elles en laissent partir ${n}.`,
-    aucuneRegle: 'À ce nombre de places, tout ce qui est proposé part : il n’y a aucune règle à recopier. Baisse le nombre de places.',
-    regle: (n: number) => `Règle ${n}`,
-    tousAttributs: 'Tous les attributs',
-    tousTypes: 'Tous les types',
-    minimums: (nombre: number, sur: number) =>
-      sur === 1 ? 'Cette propriété, au moins à :' : `Au moins ${nombre} de ces ${sur} propriétés, chacune au moins à :`,
-    aRetirer: 'À retirer de la sélection',
-    aRetirerAide: 'Les règles les laisseraient partir, mais ils te servent plus que les autres.',
-    rienARetirer: 'Rien à retirer : les règles ne laissent partir que les moins utiles.',
-    preset: 'Dans un preset RTA.',
-    intangible: 'Intangible : il se pose sur n’importe quel monstre.',
+    aucun: {
+      garder: 'Aucun artéfact à garder.',
+      voir: 'Aucun artéfact à regarder.',
+      vendre: 'Aucun artéfact à vendre.',
+    } as Record<'garder' | 'voir' | 'vendre', string>,
+    roles: { multi: 'multi-coups', nuker: 'nuker', bruiser: 'bruiser', tank: 'tank', soigneur: 'soigneur', debuffeur: 'débuffeur', buffeur: 'buffeur', bombeur: 'poseur de bombes' } as Record<'multi' | 'nuker' | 'bruiser' | 'tank' | 'soigneur' | 'debuffeur' | 'buffeur' | 'bombeur', string>,
+    coherence: (pct: number, profil: string) => `cohérence ${pct} % · ${profil}`,
+    coherenceAide: 'Ses lignes qui servent le même monstre, chacune rapportée à son maximum. 100 % : excellent.',
+    autresEchelles: (n: number) => `et ${n} autre${n > 1 ? 's' : ''} propriété${n > 1 ? 's' : ''} où il est parmi les meilleurs`,
+    raisons: {
+      intangible: 'Intangible : il va sur n’importe quel monstre.',
+      quad: (propriete: string) => `Quad en ${propriete} : quatre améliorations sur la même ligne.`,
+      exAequo: (nb: number, propriete: string, valeur: string) =>
+        `Ex æquo : ${nb} artéfacts ont ${propriete} ${valeur}, et les lignes de ceux qui sont gardés vont mieux ensemble.`,
+      echelle: (rang: number, sur: number, propriete: string, cible: string, seuil: string) =>
+        `${rang}${rang === 1 ? 'er' : 'e'} sur ${sur} en ${propriete} (${cible}) · seuil du compte ${seuil}`,
+      meilleurDuCompte: (rang: number, propriete: string) => `${rang === 1 ? 'Le meilleur' : `${rang}e meilleur`} du compte en ${propriete}.`,
+      multi: (lignes: number, battuPar: number) =>
+        `${lignes} lignes multi-coups : ${battuPar === 0 ? 'aucune pièce ne fait mieux' : `${battuPar} pièce${battuPar > 1 ? 's font' : ' fait'} mieux`} sur toutes.`,
+      battu: (n: number) => `${n} pièces comparables font mieux sur toutes ses lignes améliorées.`,
+      lignePrincipale: (propriete: string, valeur: string, procs: number, rang: number, sur: number, garder: number, seuil: string | null) =>
+        `Sa ligne la plus montée, ${propriete} ${valeur} (${procs} proc${procs > 1 ? 's' : ''}), est ${rang}${rang === 1 ? 're' : 'e'} sur ${sur}${seuil ? ` (le compte en garde ${garder}, à partir de ${seuil})` : ' et reste sous la moitié de son maximum'}. Ses autres lignes ne vont pas avec.`,
+      peuCoherent: (coherence: number, mediane: number) => `Ses lignes vont mal ensemble : ${coherence} %, contre ${mediane} % pour une pièce comparable moyenne.`,
+      coherent: (lignes: number, profil: string) => `${lignes} lignes pour un même monstre (${profil}), sans être parmi les meilleures.`,
+      peutServir: (monstres: string) => `Peut servir à ${monstres}.`,
+      aucunMonstre: 'Aucun monstre ne se sert de ses lignes ensemble.',
+      aConvertir: (forte: string, ligne: string, multi: boolean) =>
+        `À roll : garde ${forte} et convertis ${ligne} en ${multi ? 'une deuxième propriété multi-coups' : 'une autre propriété qui va avec'}.`,
+      pasMonte: (reste: number) => `Pas encore monté : ${reste} amélioration${reste > 1 ? 's' : ''} à venir.`,
+      utilise: {
+        monstre: (raison: string) => `Porté par un monstre, à vendre sinon. ${raison}`,
+        rta: (raison: string) => `Dans un preset RTA, à vendre sinon. ${raison}`,
+      },
+    },
   },
 
   // Les artéfacts du Compte : liste, résumé, top par propriété.

@@ -76,50 +76,49 @@ export function rendreCompte(sub: 'monstres' | 'artefacts' | 'runes', vue: Accou
   );
 }
 
-// La vue « Tri » : les places à libérer, les règles à recopier en jeu, et la liste pièce par pièce.
+// La vue « Tri » : les trois verdicts comptés, et la raison de chaque artéfact.
 export function testRenduCompteArtefactsTri() {
   titre('rendu · Mon compte · Artéfacts — le tri');
   const html = rendreCompte('artefacts', 'tri');
   const t = texteVisible(html);
   const b = boutons(html);
-  ok(html.includes('data-tri-artefacts') && t.includes('Places à libérer'), 'la vue est branchée, avec les places à libérer');
-  ok(b.some((x) => x.texte === 'D’un coup, en jeu' && x.presse === true) && b.some((x) => x.texte === 'Pièce par pièce'), 'elle s’ouvre sur la vente d’un coup');
-  ok(t.includes('Jamais proposés : les portés (0), les rangés d’un preset RTA (0) et les intangibles rangés (1).'), 'ce que le tri ne propose jamais, compté');
+  ok(html.includes('data-tri-artefacts'), 'la vue est branchée');
+  ok(['À garder', 'À voir', 'À vendre'].every((v) => t.includes(v)), 'les trois verdicts, comptés');
+  ok(b.some((x) => x.texte.startsWith('À vendre ·') && x.presse === true), 'la liste s’ouvre sur ce qu’on peut vendre');
   ok(t.includes('Tes presets RTA ne sont pas connus'), 'presets RTA pas lus : c’est dit');
-  ok(t.includes('aucune règle à recopier') && !t.includes('Tout sélectionner'), 'assez de places pour tout vendre : aucune règle, et pas d’étapes qui videraient le stock');
-  amorcerMemoire({ 'artefacts.tri.places': 3 });
-  const regles = rendreCompte('artefacts', 'tri');
-  const tr = texteVisible(regles);
-  ok(tr.includes('Tout sélectionner') && tr.includes('Avant de vendre, compare'), 'les étapes en jeu, et le contrôle avant de vendre');
-  ok(tr.includes('Intangible : il se pose sur n’importe quel monstre.'), 'l’intangible est à retirer de la sélection');
-  ok(/data-regle="1"/.test(regles) && !/data-regle="9"/.test(regles), 'des règles, huit au plus');
-  ok(/Cette propriété, au moins à|Au moins 1 de ces/.test(texteVisible(regles)), '… avec le nombre de propriétés demandées');
-  amorcerMemoire({ 'artefacts.tri.places': 3, 'artefacts.tri.vue': 'liste' });
-  const liste = texteVisible(rendreCompte('artefacts', 'tri'));
+  // Sur ce petit stock, chaque artéfact est le meilleur d'une de ses propriétés : tous gardés.
+  ok(t.includes('Aucun artéfact à vendre.'), 'rien à vendre : c’est dit');
+  amorcerMemoire({ 'artefacts.tri.verdict': 'garder' });
+  const gardes = rendreCompte('artefacts', 'tri');
   reinitialiserSticky('artefacts.');
-  egal(liste.match(/Meilleur usage : /g)?.length, 3, 'pièce par pièce : trois places, trois artéfacts, chacun avec sa raison');
+  const raisons = [...gardes.matchAll(/data-raison="([a-zA-Z]+)"/g)].map((m) => m[1]);
+  ok(raisons.length === 8 && texteVisible(gardes).includes('cohérence'), `« À garder » : chaque artéfact, sa raison et sa cohérence (${raisons.join(', ')})`);
 }
 
-// ⚠️ Une pièce portée par un monstre de la box, ou dans un preset RTA, n'est jamais proposée : la
+// ⚠️ Une pièce portée par un monstre de la box, ou dans un preset RTA, n'est jamais à vendre : la
 // page passe la box et les presets au tri.
 export function testRenduCompteArtefactsTriPortes() {
   titre('rendu · Mon compte · Artéfacts — le tri, une pièce utilisée');
-  const page = (box: BoxItem[], artefactsRta?: number[]) => {
+  // Toutes ses lignes sont loin des meilleures : à vendre si elle dort dans l'inventaire.
+  const faible = arte(100, { element: 'light', main: e(100, 1500), subs: [e(308, 8, 2), e(219, 3), e(400, 4), e(222, 4)] });
+  const mieux = (id: number, code: number) => arte(id, { element: 'light', main: e(100, 1500), subs: [e(code, 30, 3), e(210, 3), e(225, 2), e(216, 4)] });
+  const stock = [faible, ...[308, 219, 400, 222].flatMap((code, i) => [0, 1, 2].map((k) => mieux(200 + 10 * i + k, code))), ...Array.from({ length: 12 }, (_, i) => mieux(300 + i, 309))];
+  const page = (verdict: string, box: BoxItem[], artefactsRta?: number[]) => {
     faussLocalStorage({});
-    amorcerMemoire({ 'artefacts.tri.vue': 'liste' });
+    amorcerMemoire({ 'artefacts.tri.verdict': verdict });
     const html = rendre(
-      <AccountPage sub="artefacts" vue="tri" box={box} runes={[]} artifacts={ARTEFACTS} crafts={[]} usedRuneIds={runesUtiliseesVides()} runeMarkerLabels={{}} artefactsRta={artefactsRta} loadState="live" hydrating={false} allMonsters={MONSTRES} menuOuvert={false} onFermerMenu={() => {}} />,
+      <AccountPage sub="artefacts" vue="tri" box={box} runes={[]} artifacts={stock} crafts={[]} usedRuneIds={runesUtiliseesVides()} runeMarkerLabels={{}} artefactsRta={artefactsRta} loadState="live" hydrating={false} allMonsters={MONSTRES} menuOuvert={false} onFermerMenu={() => {}} />,
     );
     reinitialiserSticky('artefacts.');
-    return texteVisible(html);
+    return html;
   };
-  const proposees = (t: string) => t.match(/Meilleur usage : /g)?.length ?? 0;
-  egal(proposees(page(BOX, [])), 7, 'ni portée ni dans un preset : toutes proposées, sauf l’intangible');
-  ok(!page(BOX, []).includes('presets RTA ne sont pas connus'), 'des presets lus, même vides : rien à réimporter');
-  const portee = page([{ ...BOX[0], gear: { base: { hp: 0, atk: 0, def: 0, spd: 0 } as never, runes: [], artifacts: [ARTEFACTS[0]] } }, ...BOX.slice(1)], []);
-  ok(proposees(portee) === 6 && portee.includes('les portés (1)'), 'portée par Lushen : plus proposée');
-  const rta = page(BOX, [ARTEFACTS[1].id]);
-  ok(proposees(rta) === 6 && rta.includes('les rangés d’un preset RTA (1)'), 'rangée mais dans un preset RTA : plus proposée');
+  const dormante = page('vendre', BOX, []);
+  ok(dormante.includes('data-verdict="vendre"') && !page('voir', BOX, []).includes('data-raison="utilise"'), 'ni portée ni dans un preset : à vendre');
+  ok(!dormante.includes('presets RTA ne sont pas connus'), 'des presets lus, même vides : rien à réimporter');
+  const portee = page('voir', [{ ...BOX[0], gear: { base: { hp: 0, atk: 0, def: 0, spd: 0 } as never, runes: [], artifacts: [faible] } }, ...BOX.slice(1)], []);
+  ok(portee.includes('data-raison="utilise"') && texteVisible(portee).includes('Porté par un monstre, à vendre sinon.'), 'portée par Lushen : à voir, avec sa raison de vente');
+  const rta = page('voir', BOX, [faible.id]);
+  ok(rta.includes('data-raison="utilise"') && texteVisible(rta).includes('Dans un preset RTA, à vendre sinon.'), 'rangée mais dans un preset RTA : à voir');
 }
 
 export function testRenduCompteMonstres() {

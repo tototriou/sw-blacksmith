@@ -421,6 +421,9 @@ function MonsterBoxSection({
   );
 }
 
+// Une référence stable : le tri des artéfacts ne se refait pas à chaque rendu.
+const AUCUN_MONSTRE: Monster[] = [];
+
 export default function AccountPage({
   sub,
   vue,
@@ -441,6 +444,7 @@ export default function AccountPage({
   // Le tri des artéfacts ne propose jamais à la vente une pièce portée ou d'un preset RTA. ⚠️ Des
   // presets pas lus restent absents : le tri le dit, plutôt que de les croire vides.
   const utilises = useMemo(() => ({ portes: artefactsPortes(box), rta: artefactsRta && new Set(artefactsRta) }), [box, artefactsRta]);
+  const monstresDeLaBox = useMemo(() => box.map((b) => b.monster), [box]);
   const empty = box.length === 0 && runes.length === 0 && artifacts.length === 0;
 
   if (empty && hydrating) {
@@ -504,6 +508,8 @@ export default function AccountPage({
       {sub === 'artefacts' && (
         <ArtifactsSection
           artifacts={artifacts}
+          monsters={allMonsters ?? AUCUN_MONSTRE}
+          box={monstresDeLaBox}
           utilises={utilises}
           vue={vue}
           menuOuvert={menuOuvert}

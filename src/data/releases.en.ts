@@ -26,7 +26,7 @@ export const RELEASES_EN: Release[] = [
       { kind: 'fix', scope: 'My account', text: 'On desktop, rune markers changed in game update while you play, even with “Live” off.' },
       { kind: 'fix', scope: 'My account', text: 'A marker renamed in game takes its new name without logging in again, once the SW Blacksmith Live plugin is updated.' },
       { kind: 'fix', scope: 'My account', text: 'On desktop, a file imported by hand shows right away, markers included, even if “Live” was on.' },
-      { kind: 'feat', scope: 'My account', text: 'Artifacts: the new “Sort” tab says which ones to sell to free up space, with the rules to copy in game.' },
+      { kind: 'feat', scope: 'My account', text: 'Artifacts: the new “Sort” tab lists the ones that serve none of your monsters, to sell.' },
       { kind: 'feat', scope: 'Siege', text: 'Siege and Arena: a monster’s speed also tells whether it reaches tick 4 (358) or tick 7 (205), or how much it is short.' },
       { kind: 'feat', scope: 'Siege', text: 'The speed check accepts ticks 4 and 7, and tells which ticks an off-tick monster sits between, with both gaps.' },
       { kind: 'feat', scope: 'Siege', text: 'Siege and Arena: the speed icon, on each monster, tells how much speed it is short of for each tick under a speed buff.' },

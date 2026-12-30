@@ -1,44 +1,69 @@
-// Mon compte › Artéfacts › Tri : vendre les artéfacts les moins utiles, d'un coup par les règles
-// d'exclusion du jeu ou pièce par pièce (docs/02-app/compte/feat-tri-artefacts.md).
+// Mon compte › Artéfacts › Tri : garder, regarder, vendre (docs/02-app/compte/feat-tri-artefacts.md).
 // ⚠️ Rien n'est calculé ici : tout vient de lib/triArtefacts.ts.
 
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { ArtifactDetail } from '../../types';
-import { aRetirer, cibleDe, filtreDeVente, trierArtefacts, type ArtefactsUtilises, type Cible, type PieceJugee, type RegleExclusion, type Tri } from '../../lib/triArtefacts';
+import { CODES_PROPORTIONNELS, trierArtefacts, type ArtefactJuge, type ArtefactsUtilises, type Cible, type MonstreJouable, type Raison, type Verdict } from '../../lib/triArtefacts';
+import { chargerIndexCompetences, type IndexCompetences } from '../../lib/indexCompetences';
 import { ARTIFACT_MAIN, artifactSubName, splitArtifactSub } from '../../lib/effects';
-import { artifactEfficiency, artifactScore } from '../../lib/artifacts';
+import { artifactEfficiency } from '../../lib/artifacts';
 import { useLangue, useTraduction } from '../../hooks/useLangue';
 import { useStickyState } from '../../hooks/useStickyState';
 import { useRuneMetric } from '../../hooks/useRuneMetric';
 import { formatNombre } from '../../i18n/format';
 import { nomArchetype, nomElement } from '../../i18n/jeu';
-import { NumberField, Segmented } from '../../ui';
+import Segmented from '../../ui/Segmented';
 import { ArtTile } from './ArtifactsList';
-import { Panel } from './SummaryBits';
+import { CARTE_CHIFFRES_DOIGT, Kpi } from './SummaryBits';
 import Pager from './Pager';
 
-type Vue = 'filtre' | 'liste';
-const VUES: Vue[] = ['filtre', 'liste'];
 const PAGE = 60;
-const PLACES = 100;
 const AUCUN_CHERCHE = new Set<number>();
-const AUCUN_UTILISE: ArtefactsUtilises = {};
-const GRILLE = 'grid grid-cols-[repeat(auto-fill,minmax(min(240px,100%),1fr))] items-start gap-2';
+const VERDICTS: Verdict[] = ['vendre', 'voir', 'garder'];
+const TON: Record<Verdict, string> = { garder: 'rgb(var(--good))', voir: 'rgb(var(--warn))', vendre: 'rgb(var(--bad))' };
+const PASTILLE: Record<Verdict, string> = { garder: 'bg-good-soft text-good', voir: 'bg-warn-soft text-warn', vendre: 'bg-bad-soft text-bad' };
 
-// `utilises.rta` absent : les presets RTA n'ont pas été lus (compte conservé avant ce champ).
-export default function ArtifactsTri({ artifacts, utilises = AUCUN_UTILISE }: { artifacts: ArtifactDetail[]; utilises?: ArtefactsUtilises }) {
+// L'ordre de lecture : ce qu'on vend, du plus faible ; ce qu'on regarde, les pièces utilisées que le
+// tri jetterait d'abord, puis du moins cohérent ; ce qu'on garde, du meilleur.
+const porte = (j: ArtefactJuge) => (j.raisons[0].type === 'utilise' ? 0 : 1);
+const ORDRE: Record<Verdict, (a: ArtefactJuge, b: ArtefactJuge) => number> = {
+  vendre: (a, b) => a.coherence - b.coherence || a.score - b.score,
+  voir: (a, b) => porte(a) - porte(b) || a.coherence - b.coherence || a.score - b.score,
+  garder: (a, b) => b.score - a.score,
+};
+
+const AUCUN_UTILISE: ArtefactsUtilises = {};
+
+interface Props {
+  artifacts: ArtifactDetail[];
+  // Tous les monstres du jeu, et ceux du compte.
+  monsters: readonly MonstreJouable[];
+  box: readonly MonstreJouable[];
+  // Les artéfacts portés ou d'un preset RTA : jamais à vendre. `rta` absent : presets pas lus.
+  utilises?: ArtefactsUtilises;
+}
+
+export default function ArtifactsTri({ artifacts, monsters, box, utilises = AUCUN_UTILISE }: Props) {
   const textes = useTraduction();
   const t = textes.triArtefacts;
   const langue = useLangue();
-  const [demande, setDemande] = useStickyState('artefacts.tri.places', PLACES);
-  const [vue, setVue] = useStickyState<Vue>('artefacts.tri.vue', 'filtre');
-  const tri = useMemo(() => trierArtefacts(artifacts, utilises), [artifacts, utilises]);
+  const metric = useRuneMetric();
+  const [verdict, setVerdict] = useStickyState<Verdict>('artefacts.tri.verdict', 'vendre');
+  const [page, setPage] = useState(0);
+  const competences = useIndexCompetences();
+  const tri = useMemo(() => trierArtefacts(artifacts, { monstres: monsters, box, competences, utilises }), [artifacts, monsters, box, competences, utilises]);
+  const liste = useMemo(() => tri.juges.filter((j) => j.verdict === verdict).sort(ORDRE[verdict]), [tri, verdict]);
 
   if (artifacts.length === 0) {
     return <p className="rounded-xl border border-border bg-panel px-4 py-6 text-center text-sm text-ink-dim">{textes.artefactsCompte.aucunInventaire}</p>;
   }
   const nombre = (n: number) => formatNombre(n, langue);
-  const places = Math.min(demande, tri.vendables.length);
+  const pages = Math.max(1, Math.ceil(liste.length / PAGE));
+  const pageBornee = Math.min(page, pages - 1);
+  const choisir = (v: Verdict) => {
+    setVerdict(v);
+    setPage(0);
+  };
 
   return (
     <div className="flex flex-col gap-4" data-tri-artefacts>
@@ -49,154 +74,101 @@ export default function ArtifactsTri({ artifacts, utilises = AUCUN_UTILISE }: { 
         </span>
       </div>
 
-      <div className="flex flex-col gap-2 rounded-xl border border-border bg-panel p-4">
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-          <div className="flex items-center gap-2.5">
-            <span className="text-sm font-semibold text-ink">{t.places}</span>
-            <NumberField value={places} onChange={(v) => v !== null && setDemande(v)} step={10} min={1} max={Math.max(1, tri.vendables.length)} ariaLabel={t.places} />
-          </div>
-          <Segmented<Vue> size="md" value={vue} onChange={setVue} options={VUES.map((v) => ({ key: v, label: t.vues[v] }))} />
-        </div>
-        <p className="text-xs text-ink-dim">{t.explication}</p>
-        <p className="text-xs text-ink-dim">{t.horsTri(nombre(tri.portes), nombre(tri.presetsRanges.length), nombre(tri.intangiblesRanges.length))}</p>
-        {!utilises.rta && <p className="text-xs text-warn">{t.presetsNonLus}</p>}
+      <div className={`grid grid-cols-3 gap-2 lg:flex lg:gap-0 lg:overflow-hidden lg:rounded-xl lg:border lg:border-border-soft lg:bg-panel ${CARTE_CHIFFRES_DOIGT}`}>
+        {VERDICTS.map((v, i) => (
+          <Kpi key={v} label={t.verdicts[v]} value={nombre(tri.compte[v])} sub={t.partDuStock(Math.round((100 * tri.compte[v]) / artifacts.length))} tone={TON[v]} bandeau premier={i === 0} />
+        ))}
       </div>
 
-      {tri.vendables.length === 0 ? (
-        <p className="rounded-xl border border-border bg-panel px-4 py-6 text-center text-sm text-ink-dim">{t.aucunVendable}</p>
-      ) : vue === 'filtre' ? (
-        <VueFiltre tri={tri} places={places} />
+      {!utilises.rta && <p className="text-xs text-warn">{t.presetsNonLus}</p>}
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Segmented<Verdict> size="md" value={verdict} onChange={choisir} options={VERDICTS.map((v) => ({ key: v, label: `${t.verdicts[v]} · ${nombre(tri.compte[v])}` }))} />
+        {pages > 1 && <Pager page={pageBornee} pageCount={pages} onChange={setPage} />}
+      </div>
+      <p className="text-xs text-ink-dim">{t.explication[verdict]}</p>
+
+      {liste.length === 0 ? (
+        <p className="rounded-xl border border-border bg-panel px-4 py-6 text-center text-sm text-ink-dim">{t.aucun[verdict]}</p>
       ) : (
-        <VueListe pieces={tri.vendables.slice(0, places)} />
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(240px,100%),1fr))] items-start gap-2">
+          {liste.slice(pageBornee * PAGE, pageBornee * PAGE + PAGE).map((j) => (
+            <div key={j.art.id} data-verdict={j.verdict}>
+              <ArtTile
+                art={j.art}
+                score={j.score}
+                eff={artifactEfficiency(j.art)}
+                metric={metric}
+                cherches={AUCUN_CHERCHE}
+                pied={<RaisonDuTri juge={j} />}
+              />
+            </div>
+          ))}
+        </div>
+      )}
+      {pages > 1 && (
+        <div className="flex justify-center">
+          <Pager page={pageBornee} pageCount={pages} onChange={setPage} />
+        </div>
       )}
     </div>
   );
 }
 
-function VueListe({ pieces }: { pieces: PieceJugee[] }) {
-  const [page, setPage] = useState(0);
-  const pages = Math.max(1, Math.ceil(pieces.length / PAGE));
-  const courante = Math.min(page, pages - 1);
-  const pager = pages > 1 && (
-    <div className="flex justify-center">
-      <Pager page={courante} pageCount={pages} onChange={setPage} />
-    </div>
-  );
-  return (
-    <>
-      {pager}
-      <div className={GRILLE}>
-        {pieces.slice(courante * PAGE, (courante + 1) * PAGE).map((j) => (
-          <Tuile key={j.art.id} art={j.art} pied={<Raison piece={j} />} />
-        ))}
-      </div>
-      {pager}
-    </>
-  );
-}
-
-function VueFiltre({ tri, places }: { tri: Tri; places: number }) {
-  const t = useTraduction().triArtefacts;
-  const langue = useLangue();
-  const filtre = useMemo(() => filtreDeVente(tri.vendables, places), [tri, places]);
-  const { presets, intangibles, utiles } = useMemo(() => aRetirer(tri, filtre, places), [tri, filtre, places]);
-  if (filtre.regles.length === 0) {
-    return <p className="rounded-xl border border-border bg-panel px-4 py-6 text-center text-sm text-ink-dim">{t.aucuneRegle}</p>;
-  }
-  const vendues = filtre.vendues.length;
-  // Ce que le jeu sélectionne : les pièces à retirer en font partie.
-  const selection = formatNombre(vendues + presets.length + intangibles.length, langue);
-  return (
-    <>
-      <div className="flex flex-col gap-2 rounded-xl border border-border bg-panel p-4 text-sm text-ink">
-        <ol className="list-decimal space-y-1 pl-5">
-          {t.etapes.map((e) => (
-            <li key={e}>{e}</li>
-          ))}
-        </ol>
-        <p className="text-xs text-warn">{t.controle(selection)}</p>
-        {vendues > places && <p className="text-xs text-ink-dim">{t.plusQueDemande(formatNombre(vendues, langue), formatNombre(places, langue))}</p>}
-      </div>
-
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(300px,100%),1fr))] items-start gap-2">
-        {filtre.regles.map((r, i) => (
-          <Regle key={i} regle={r} numero={i + 1} />
-        ))}
-      </div>
-
-      <Panel title={t.aRetirer}>
-        {presets.length + intangibles.length + utiles.length === 0 ? (
-          <p className="text-xs text-ink-dim">{t.rienARetirer}</p>
-        ) : (
-          <>
-            <p className="mb-3 text-xs text-ink-dim">{t.aRetirerAide}</p>
-            <div className={GRILLE} data-a-retirer>
-              {presets.map((a) => (
-                <Tuile key={a.id} art={a} pied={<Pied>{t.preset}</Pied>} />
-              ))}
-              {intangibles.map((a) => (
-                <Tuile key={a.id} art={a} pied={<Pied>{t.intangible}</Pied>} />
-              ))}
-              {utiles.map((j) => (
-                <Tuile key={j.art.id} art={j.art} pied={<Raison piece={j} />} />
-              ))}
-            </div>
-          </>
-        )}
-      </Panel>
-    </>
-  );
-}
-
-// Une règle à recopier : les attributs ou types, puis chaque propriété avec sa valeur minimale,
-// écrite comme le jeu l'écrit.
-function Regle({ regle, numero }: { regle: RegleExclusion; numero: number }) {
+// Le verdict, sa raison en une phrase, et la cohérence, au pied de la tuile.
+function RaisonDuTri({ juge }: { juge: ArtefactJuge }) {
   const textes = useTraduction();
   const t = textes.triArtefacts;
-  const nomCible = useNomCible();
-  const attribut = regle.sorte === 'element';
-  const toutes = regle.cibles.length === (attribut ? 5 : 4);
+  const jeu = textes.jeu;
+  const propriete = (code: number) => artifactSubName(code, jeu);
+  const valeur = (code: number, v: number) => splitArtifactSub({ code, value: v }, jeu).valeur || String(v);
+  const cible = (c: Cible) => (['water', 'fire', 'wind', 'light', 'dark'].includes(c) ? nomElement(jeu, c) : nomArchetype(jeu, c));
+  const phrase = (r: Raison): string => {
+    switch (r.type) {
+      case 'intangible': return t.raisons.intangible;
+      case 'quad': return t.raisons.quad(propriete(r.code));
+      case 'echelle': {
+        // Dégâts infligés à un élément ou reçus de lui (300 à 309) : une échelle commune aux principales.
+        const groupe = r.code >= 300 && r.code < 310 ? cible(r.cible) : `${cible(r.cible)}, ${jeu.stats[ARTIFACT_MAIN[r.principale].stat]}`;
+        return t.raisons.echelle(r.rang, r.sur, propriete(r.code), groupe, valeur(r.code, r.seuil));
+      }
+      case 'meilleurDuCompte': return t.raisons.meilleurDuCompte(r.rang, propriete(r.code));
+      case 'multi': return t.raisons.multi(r.codes.length, r.battuPar);
+      case 'battu': return t.raisons.battu(r.battuPar);
+      case 'lignePrincipale': return t.raisons.lignePrincipale(propriete(r.ligne.code), valeur(r.ligne.code, r.ligne.valeur), r.ligne.procs, r.ligne.rang, r.ligne.sur, r.garder, r.seuil === null ? null : valeur(r.ligne.code, r.seuil));
+      case 'peuCoherent': return t.raisons.peuCoherent(Math.round(r.coherence), Math.round(r.mediane));
+      case 'coherent': return r.monstres.length ? t.raisons.peutServir(r.monstres.join(', ')) : t.raisons.coherent(r.lignes, t.roles[r.role]);
+      case 'aucunMonstre': return t.raisons.aucunMonstre;
+      case 'aConvertir': return t.raisons.aConvertir(propriete(r.code), propriete(r.ligne), CODES_PROPORTIONNELS.includes(r.code));
+      case 'pasMonte': return t.raisons.pasMonte(r.reste);
+      case 'utilise': return t.raisons.utilise[r.ou](phrase(r.raison));
+      case 'exAequo': return t.raisons.exAequo(r.nb, propriete(r.code), valeur(r.code, r.valeur));
+    }
+  };
+  const [premiere, ...autres] = juge.raisons;
   return (
-    <section className="rounded-xl border border-border bg-panel p-3" data-regle={numero}>
-      <h3 className="label">{t.regle(numero)}</h3>
-      <p className="mt-1 text-sm font-semibold text-ink">
-        {toutes ? (attribut ? t.tousAttributs : t.tousTypes) : `${textes.artefactsCompte.sortes[regle.sorte]} : ${regle.cibles.map(nomCible).join(', ')}`}
-      </p>
-      <p className="mt-1 text-xs text-ink-dim">{t.minimums(regle.nombre, regle.lignes.length)}</p>
-      <ul className="mt-1.5 space-y-1 text-xs text-ink">
-        {regle.lignes.map((l) => {
-          const { avant, valeur, apres } = splitArtifactSub({ code: l.code, value: l.minimum }, textes.jeu);
-          return (
-            <li key={l.code}>
-              {avant}
-              <b className="font-mono tabular-nums">{valeur}</b>
-              {apres}
-            </li>
-          );
-        })}
-      </ul>
-    </section>
+    <div className="border-t border-border/40 pt-1.5 text-micro leading-snug" data-raison={premiere.type}>
+      <div className="flex items-center gap-1.5">
+        <span className={`rounded px-1.5 py-px font-semibold ${PASTILLE[juge.verdict]}`}>{t.verdicts[juge.verdict]}</span>
+        <span className="ml-auto truncate font-mono tabular-nums text-ink-dim" title={t.coherenceAide}>{t.coherence(Math.round(juge.coherence), t.roles[juge.role])}</span>
+      </div>
+      <p className="mt-1 text-ink">{phrase(premiere)}</p>
+      {autres.length > 0 && <p className="text-ink-dim">{t.autresEchelles(autres.length)}</p>}
+    </div>
   );
 }
 
-function useNomCible() {
-  const jeu = useTraduction().jeu;
-  return (c: Cible) => (c in jeu.archetypes ? nomArchetype(jeu, c) : nomElement(jeu, c));
-}
-
-function Tuile({ art, pied }: { art: ArtifactDetail; pied: ReactNode }) {
-  const metric = useRuneMetric();
-  return <ArtTile art={art} score={artifactScore(art)} eff={artifactEfficiency(art)} metric={metric} cherches={AUCUN_CHERCHE} pied={pied} />;
-}
-
-const Pied = ({ children }: { children: ReactNode }) => <p className="border-t border-border/40 pt-1.5 text-micro leading-snug text-ink">{children}</p>;
-
-// Pourquoi cette pièce, en une phrase : son meilleur usage, et combien font mieux dans son groupe.
-function Raison({ piece }: { piece: PieceJugee }) {
-  const { triArtefacts: t, jeu } = useTraduction();
-  const nomCible = useNomCible();
-  if (!piece.usage) return <Pied>{t.sansUsage}</Pied>;
-  const usage = 'theme' in piece.usage ? t.usages[piece.usage.theme] : artifactSubName(piece.usage.code, jeu);
-  const groupe = `${nomCible(cibleDe(piece.art)!)}, ${jeu.stats[ARTIFACT_MAIN[piece.art.main.code].stat]}`;
-  return <Pied>{t.raison(usage, piece.rang - 1, piece.sur, groupe)}</Pied>;
+// L'index des compétences dit qui peut se servir d'une pièce ; `null` tant qu'il n'est pas chargé.
+function useIndexCompetences(): IndexCompetences | null {
+  const [index, setIndex] = useState<IndexCompetences | null>(null);
+  useEffect(() => {
+    let vivant = true;
+    chargerIndexCompetences().then((i) => {
+      if (vivant) setIndex(i);
+    });
+    return () => {
+      vivant = false;
+    };
+  }, []);
+  return index;
 }

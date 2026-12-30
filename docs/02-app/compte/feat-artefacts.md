@@ -299,7 +299,7 @@ la barre du haut dit « Résumé », pas ce qu'est ce bloc.
 
 ## Tri
 
-La vue « Tri » (`#/compte/artefacts/tri`) dit quels artéfacts vendre pour libérer de la place :
+La vue « Tri » (`#/compte/artefacts/tri`) dit quels artéfacts vendre, ceux qui ne servent à aucun monstre :
 [feat-tri-artefacts.md](feat-tri-artefacts.md).
 
 ## Données sous-jacentes

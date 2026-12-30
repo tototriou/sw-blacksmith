@@ -1997,46 +1997,48 @@ export const en: Dictionnaire = {
 
   triArtefacts: {
     titre: 'Sort',
-    places: 'Slots to free',
-    vues: { filtre: 'All at once, in game', liste: 'One by one' },
-    explication: 'Each artifact is judged on its best use: the more better ones you own for that use, the less you need it.',
-    horsTri: (portes: string, presets: string, intangibles: string) =>
-      `Never suggested: equipped (${portes}), stored in an RTA preset (${presets}) and stored intangibles (${intangibles}).`,
-    presetsNonLus: 'Your RTA presets are unknown: import your account again to protect them.',
-    aucunVendable: 'No artifact to suggest: all are equipped, in an RTA preset or intangible.',
-    usages: {
-      multi: 'multi-hit',
-      encaisse: 'taking hits',
-      nuker: 'dealing damage',
-      nukeS1: 'Skill 1 damage',
-      nukeS2: 'Skill 2 damage',
-      nukeS3: 'Skill 3 damage',
-      supportS1: 'support, Skill 1',
-      supportS2: 'support, Skill 2',
-      supportS3: 'support, Skill 3',
+    verdicts: { garder: 'Keep', voir: 'Review', vendre: 'Sell' },
+    partDuStock: (pct: number) => `${pct}% of the stock`,
+    explication: {
+      vendre: 'These artifacts serve none of your monsters, or you own enough better ones: you can sell them all.',
+      voir: 'These artifacts can still be useful: your call.',
+      garder: 'These artifacts are among your best, or become so with a conversion.',
     },
-    raison: (usage: string, mieux: number, sur: number, groupe: string) =>
-      `Best use: ${usage}. ${mieux === 0 ? 'None does better' : `${mieux} ${mieux > 1 ? 'do' : 'does'} better`}, out of ${sur} (${groupe}).`,
-    sansUsage: 'No useful property.',
-    etapes: [
-      'In game, open the sell exclusion settings from artifact management.',
-      'Copy these rules: an artifact that meets a single one is kept.',
-      'Tap “Select All”, then remove from the selection the artifacts shown below the rules.',
-    ],
-    controle: (n: string) =>
-      `Before selling, compare: the game’s selection should be about ${n}. If it is far smaller, the game skips the ones already powered up: use “One by one”.`,
-    plusQueDemande: (n: string, places: string) => `Eight rules cannot sell only ${places}: they let ${n} go.`,
-    aucuneRegle: 'With this many slots, everything suggested goes: there is no rule to copy. Lower the number of slots.',
-    regle: (n: number) => `Rule ${n}`,
-    tousAttributs: 'All attributes',
-    tousTypes: 'All types',
-    minimums: (nombre: number, sur: number) =>
-      sur === 1 ? 'This property, at least at:' : `At least ${nombre} of these ${sur} properties, each at least at:`,
-    aRetirer: 'To remove from the selection',
-    aRetirerAide: 'The rules would let them go, but you need them more than the others.',
-    rienARetirer: 'Nothing to remove: the rules only let the least useful go.',
-    preset: 'In an RTA preset.',
-    intangible: 'Intangible: it fits any monster.',
+    presetsNonLus: 'Your RTA presets are unknown: import your account again to protect them.',
+    aucun: {
+      garder: 'No artifact to keep.',
+      voir: 'No artifact to review.',
+      vendre: 'No artifact to sell.',
+    },
+    roles: { multi: 'multi-hit', nuker: 'nuker', bruiser: 'bruiser', tank: 'tank', soigneur: 'healer', debuffeur: 'debuffer', buffeur: 'buffer', bombeur: 'bomber' },
+    coherence: (pct: number, profil: string) => `coherence ${pct}% · ${profil}`,
+    coherenceAide: 'Its lines that serve the same monster, each against its maximum. 100%: excellent.',
+    autresEchelles: (n: number) => `and ${n} other propert${n > 1 ? 'ies' : 'y'} where it is among the best`,
+    raisons: {
+      intangible: 'Intangible: it fits any monster.',
+      quad: (propriete: string) => `Quad in ${propriete}: four upgrades on the same line.`,
+      exAequo: (nb: number, propriete: string, valeur: string) =>
+        `Tie: ${nb} artifacts have ${propriete} ${valeur}, and the lines of the kept ones fit better together.`,
+      echelle: (rang: number, sur: number, propriete: string, cible: string, seuil: string) =>
+        `#${rang} of ${sur} in ${propriete} (${cible}) · account threshold ${seuil}`,
+      meilleurDuCompte: (rang: number, propriete: string) => `${rang === 1 ? 'The best' : `#${rang}`} of the account in ${propriete}.`,
+      multi: (lignes: number, battuPar: number) =>
+        `${lignes} multi-hit lines: ${battuPar === 0 ? 'no piece does better' : `${battuPar} piece${battuPar > 1 ? 's do' : ' does'} better`} on all of them.`,
+      battu: (n: number) => `${n} comparable pieces do better on all its upgraded lines.`,
+      lignePrincipale: (propriete: string, valeur: string, procs: number, rang: number, sur: number, garder: number, seuil: string | null) =>
+        `Its most upgraded line, ${propriete} ${valeur} (${procs} proc${procs > 1 ? 's' : ''}), is #${rang} of ${sur}${seuil ? ` (the account keeps ${garder}, from ${seuil})` : ' and stays under half of its maximum'}. Its other lines do not go with it.`,
+      peuCoherent: (coherence: number, mediane: number) => `Its lines fit poorly together: ${coherence}%, against ${mediane}% for an average comparable piece.`,
+      coherent: (lignes: number, profil: string) => `${lignes} lines for one monster (${profil}), not among the best.`,
+      peutServir: (monstres: string) => `Can serve ${monstres}.`,
+      aucunMonstre: 'No monster uses its lines together.',
+      aConvertir: (forte: string, ligne: string, multi: boolean) =>
+        `To reroll: keep ${forte} and convert ${ligne} into ${multi ? 'a second multi-hit property' : 'another property that goes with it'}.`,
+      pasMonte: (reste: number) => `Not fully powered up: ${reste} upgrade${reste > 1 ? 's' : ''} to come.`,
+      utilise: {
+        monstre: (raison: string) => `Worn by a monster, to sell otherwise. ${raison}`,
+        rta: (raison: string) => `In an RTA preset, to sell otherwise. ${raison}`,
+      },
+    },
   },
 
   artefactsCompte: {

@@ -73,7 +73,7 @@ export function testRenduTelephoneArtefacts() {
   ok(texteVisible(resume).includes('Artéfacts 8 5 attribut · 3 type · 2 à monter'), 'Résumé : les chiffres clés');
   ok(texteVisible(resume).includes('Quad rolls · sur quelle propriété Aucun quad roll dans l\'inventaire.'), 'Résumé : jusqu\'au dernier panneau');
   const tri = rendreCompte('artefacts', 'tri', true);
-  ok(tri.includes('data-tri-artefacts') && texteVisible(tri).includes('Places à libérer') && texteVisible(tri).includes('Pièce par pièce'), 'Tri : les places à libérer et les deux vues, au doigt');
+  ok(tri.includes('data-tri-artefacts') && ['À garder', 'À voir', 'À vendre'].every((v) => texteVisible(tri).includes(v)), 'Tri : les trois verdicts, au doigt');
 }
 
 export function testRenduTelephoneRunes() {
