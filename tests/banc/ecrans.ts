@@ -288,6 +288,12 @@ const CALCULATEUR_DEFENSEUR: Etape[] = [
   { saisir: { role: 'combobox', nom: 'Ajouter un allié…' }, texte: 'Chasun' },
   { cliquer: { role: 'option', nom: 'Chasun wind Chasun SPD 101' } },
 ];
+// La relique du défenseur : une Ténacité sur les PV au niveau +15, dont la
+// tranche est dite supposée. C'est le texte le plus long du bloc de la relique.
+const CALCULATEUR_RELIQUE_DEFENSEUR: Etape[] = [
+  { choisir: { role: 'combobox', nom: 'Propriété unique de la relique', dans: '[data-fiche="defenseur"]' }, option: 'DGTS reçus en fonction du max des PV' },
+  { cliquer: { role: 'button', nom: '+15', dans: '[data-fiche="defenseur"]' } },
+];
 const CALCULATEUR_ALLIE_ET_RENVOI: Etape[] = [
   { choisir: { role: 'combobox', nom: 'Allié du défenseur dont le passif réduit les dégâts reçus' }, option: 'Darion' },
   { cliquer: { role: 'switch', nom: 'Réfléchir DEG (−30 %)' } },
@@ -924,14 +930,14 @@ export const ECRANS: Ecran[] = [
       {
         // Lushen et Xing Zhe ne sont pas dans la Box : les fiches se saisissent.
         // Xing Zhe porte un passif de réduction ; Chasun lui pose un set Shield.
-        id: 'affrontement', libelle: 'Lushen sur Xing Zhe : les deux fiches, un allié porteur de Shield, le résultat',
+        id: 'affrontement', libelle: 'Lushen sur Xing Zhe : les deux fiches, la relique du défenseur, un allié porteur de Shield, le résultat',
         preparation: {
-          telephone: [...CALCULATEUR_ATTAQUANT, { cliquer: CALCULATEUR_ONGLET('Défenseur') }, ...CALCULATEUR_DEFENSEUR],
-          ordinateur: [...CALCULATEUR_ATTAQUANT, ...CALCULATEUR_DEFENSEUR],
+          telephone: [...CALCULATEUR_ATTAQUANT, { cliquer: CALCULATEUR_ONGLET('Défenseur') }, ...CALCULATEUR_DEFENSEUR, ...CALCULATEUR_RELIQUE_DEFENSEUR],
+          ordinateur: [...CALCULATEUR_ATTAQUANT, ...CALCULATEUR_DEFENSEUR, ...CALCULATEUR_RELIQUE_DEFENSEUR],
         },
         atteint: {
-          telephone: [repere('[data-resume-resultat] [data-coup="critique"]'), bouton('Retirer Chasun')],
-          ordinateur: [repere('[data-detail-resultat] [data-defenseur-au-combat]'), bouton('Retirer Chasun')],
+          telephone: [repere('[data-resume-resultat] [data-coup="critique"]'), bouton('Retirer Chasun'), repere('[data-fiche="defenseur"] [data-tranche-supposee]')],
+          ordinateur: [repere('[data-detail-resultat] [data-defenseur-au-combat]'), bouton('Retirer Chasun'), repere('[data-fiche="defenseur"] [data-tranche-supposee]')],
         },
       },
       {

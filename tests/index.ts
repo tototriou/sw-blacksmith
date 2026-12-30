@@ -375,6 +375,7 @@ import testMonotonieDegatsCorpus from './monotonie-degats-corpus.test';
 import testPerfRelicOptions from './perf-relic-options.test';
 import testRelicDifferentiel from './relic-differentiel.test';
 import testRelicUniqueLabel from './relic-unique-label.test';
+import testRelicPaliers from './relic-paliers.test';
 import testRelicExclusive, { testDepartageReliquePortee, testRelicClassementParMode, testRelicReferenceComparer, testTriParStatSurLaFiche } from './relic-exclusive.test';
 import testSetsIntangible from './sets-intangible.test';
 import testRuneTri from './rune-tri.test';
@@ -1285,6 +1286,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testPerfRelicOptions', testPerfRelicOptions],
   ['testRelicDifferentiel', testRelicDifferentiel],
   ['testRelicUniqueLabel', testRelicUniqueLabel],
+  ['testRelicPaliers', testRelicPaliers],
   ['testRelicExclusive', testRelicExclusive],
   ['testRelicClassementParMode', testRelicClassementParMode],
   ['testRelicReferenceComparer', testRelicReferenceComparer],

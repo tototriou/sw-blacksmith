@@ -37,7 +37,7 @@ n'est pas au niveau maximum. Une fiche saisie prend celles du bestiaire
 | Stats (`STATS_DE_LA_FICHE`) | attaquant : PV, ATQ, DEF, VIT, Tx crit, Dgts crit ; défenseur : PV, ATQ, DEF, VIT. PV, ATQ, DEF et VIT se saisissent en « + » de l'équipement, les autres en total (`STATS_AVEC_BASE`, comme partout dans l'app) |
 | Sets des runes (`setsDeLaFiche`) | Fight, Determination, Enhance (`SETS_AURA_DE_LA_FICHE`), et Shield pour le défenseur seul : trois sets au plus par monstre (`SETS_MAX_PAR_MONSTRE`), `setsMaxPour` borne chacun par les emplacements restants |
 | Lignes d'artéfact | cumulées par code sur les deux pièces ; seules celles que le calcul lit pour ce rôle (`ligneLueParLeCalcul`) |
-| Propriété unique de la relique | celles que le calcul lit pour ce rôle (`typesDeReliqueProposes`) |
+| Propriété unique de la relique | celles que le calcul lit pour ce rôle (`typesDeReliqueProposes`), et le niveau de la relique. Ni le pourcentage ni la tranche ne se saisissent |
 
 `ligneLueParLeCalcul` ne tient aucune table : elle demande au calcul. En
 attaque, une ligne est lue si elle change le profil de dégâts des artéfacts
@@ -45,6 +45,18 @@ attaque, une ligne est lue si elle change le profil de dégâts des artéfacts
 (`CODES_LIGNES_DEFENSIVES`) ou si elle amplifie un buff de stat. La Conquête
 ne sert qu'à qui frappe, la Ténacité qu'à qui reçoit, la Régénération à aucun
 des deux.
+
+**La relique se décrit par sa propriété et son niveau.** Règle donnée par
+l'utilisateur : la propriété fixe le pourcentage par tranche (1 % pour les
+dégâts infligés et reçus, 2 % pour l'ATQ, la DEF et les PV), le niveau fixe la
+tranche, qui change à +3, +6, +9, +12 et +15. `reliqueChoisie` pose donc la
+propriété du jeu pour ce type (`relicUniqueAuNiveau`), au niveau +0 d'abord ;
+changer de type garde le niveau. Les valeurs de l'échelle, celles qui sont
+lues et les trois qui sont supposées :
+[feat-calcul-runes.md](../compte/feat-calcul-runes.md#le-niveau-fixe-la-tranche-la-propriété-fixe-le-pourcentage).
+Un build importé garde ce que sa pièce porte : la fiche retrouve son niveau
+(`palierDeLaPropriete`), et n'en montre aucun si la pièce sort de l'échelle
+connue.
 
 Un build importé suit la même règle : `ficheDuBuild` ne garde que les lignes,
 la propriété de relique et les sets que la fiche montre pour le rôle où il est

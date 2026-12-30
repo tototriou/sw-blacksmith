@@ -31,14 +31,15 @@ import {
   type EtatCalculateur,
   type MonstreDuCalcul,
 } from '../../src/lib/calculateurFiche';
-import type { Monster } from '../../src/types';
+import { relicUniqueAuNiveau } from '../../src/lib/effects';
+import type { Monster, RelicUnique } from '../../src/types';
 import { fr } from '../../src/i18n/fr';
 import { en } from '../../src/i18n/en';
 import { setChoixLangue } from '../../src/hooks/useLangue';
 import { loadMonstersList } from '../../scripts/lib/monstersData';
 import { loadMonsterSkills } from '../../scripts/lib/skillsData';
 import { egal, ok, titre } from '../outils';
-import { auTelephone, bouton, onglets, rendre, texteVisible, valeurs } from './outils-rendu';
+import { auTelephone, bouton, boutons, onglets, rendre, texteVisible, valeurs } from './outils-rendu';
 
 const LUSHEN = 13413;
 const FLYING_CARDS = 4703; // un coup
@@ -648,6 +649,33 @@ export function testRenduCalculateurVue() {
   egal([bouton(ordinateur, 'Importer un build')?.desactive, bouton(ordinateur, 'Équipement connu')?.desactive], [true, true],
     'hors de l’app, sans équipement connu : les deux boutons restent à leur place, désactivés');
   ok(valeurs(ordinateur, 'title').includes("L'app ne connaît aucun équipement de ce monstre : importe un compte, ou saisis ses stats."), '… avec la raison en infobulle');
+
+  titre('Calculateur · rendu — la relique d’une fiche : une propriété et un niveau, rien à recopier');
+  // Les crans de niveau des deux fiches, attaquant puis défenseur : six chacun.
+  const niveaux = (html: string) => boutons(html).filter((b) => b.title?.startsWith('Relique +'));
+  const allumes = (html: string) => niveaux(html).map((b, i) => (b.presse ? `${i < 6 ? 'attaquant' : 'défenseur'} ${b.texte}` : '')).filter(Boolean);
+  egal(niveaux(ordinateur).map((b) => b.texte), ['+0', '+3', '+6', '+9', '+12', '+15', '+0', '+3', '+6', '+9', '+12', '+15'],
+    'chaque fiche propose les six niveaux où la tranche change');
+  ok(niveaux(ordinateur).every((b) => b.desactive && !b.presse), 'sans propriété unique : les niveaux restent à leur place, éteints');
+  egal(texte.split('Sans propriété unique, la relique ne compte que par la stat saisie').length - 1, 2, '… et chaque fiche le dit');
+  const avecRelique = (attaquant: RelicUnique | undefined, defenseur: RelicUnique | undefined) => rendre(vue(scene(LUSHEN, FLYING_CARDS, XING_ZHE, {
+    attaquant: avecSaisie(s.etat.attaquant, { relique: attaquant }),
+    defenseur: avecSaisie(s.etat.defenseur, { relique: defenseur }),
+  })));
+  const plus9 = avecRelique(relicUniqueAuNiveau(1, 9), undefined);
+  egal(allumes(plus9), ['attaquant +9'], 'une Conquête · ATQ +9 en attaque : son niveau est allumé, rien chez le défenseur');
+  egal(niveaux(plus9).map((b) => b.desactive), [false, false, false, false, false, false, true, true, true, true, true, true],
+    'les niveaux de la fiche qui porte une propriété se règlent, ceux de l’autre non');
+  ok(lisible(texteVisible(plus9)).includes('DGTS infligés +1% tous les 1 000 pts d\'ATQ au début du combat'), 'la phrase du jeu, avec la tranche du niveau et le pourcentage de la propriété');
+  ok(!texteVisible(plus9).includes('Tranche supposée'), 'une tranche lue sur des pièces n’est pas dite supposée');
+  const plus15 = avecRelique(undefined, relicUniqueAuNiveau(6, 15));
+  egal(allumes(plus15), ['défenseur +15'], 'une Ténacité · PV +15 en défense');
+  ok(lisible(texteVisible(plus15)).includes('DGTS reçus -1% tous les 9 000 pts du max des PV au début du combat Tranche supposée : jamais relevée sur une relique.'),
+    'HYPOTHÈSE (PV à +15) : l’écran dit que la tranche est supposée');
+  const horsEchelle = avecRelique({ type: 1, tranche: 1234, percent: 1 }, undefined);
+  egal(allumes(horsEchelle), [], 'une pièce importée hors de l’échelle connue : aucun niveau allumé');
+  ok(lisible(texteVisible(horsEchelle)).includes('DGTS infligés +1% tous les 1 234 pts d\'ATQ'), '… et la phrase garde ce que la pièce porte');
+  ok(niveaux(horsEchelle).slice(0, 6).every((b) => !b.desactive), '… ses niveaux restent proposés : en choisir un la ramène à l’échelle');
 
   titre('Calculateur · rendu — la page au téléphone : une fiche à la fois, le résumé du résultat sous les onglets');
   const telephone = auTelephone(() => rendre(vue(s)));

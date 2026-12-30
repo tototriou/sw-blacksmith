@@ -22,11 +22,21 @@ import {
   type RoleCalculateur,
 } from '../../../lib/calculateurFiche';
 import { entier } from '../../../lib/calculateurAffichage';
-import { RELIC_UNIQUE, formatRelicUnique, relicUniqueEffectLabel, runeSetIconFilter, type StatKey } from '../../../lib/effects';
+import {
+  RELIC_PALIERS,
+  RELIC_UNIQUE,
+  formatRelicUnique,
+  palierDeLaPropriete,
+  relicUniqueAuNiveau,
+  relicUniqueEffectLabel,
+  runeSetIconFilter,
+  trancheSupposee,
+  type StatKey,
+} from '../../../lib/effects';
 import { STATS_AVEC_BASE } from '../../../lib/stats';
 import { nomSet } from '../../../i18n/jeu';
 import { useTraduction } from '../../../hooks/useLangue';
-import { Bouton, NumberField, Selecteur } from '../../../ui';
+import { Bouton, NumberField, Segmented, Selecteur } from '../../../ui';
 import HelpPopover from '../../HelpPopover';
 import MonsterAvatar from '../../MonsterAvatar';
 import MonsterPicker from '../../MonsterPicker';
@@ -277,9 +287,12 @@ function SetsPortes({ role, fiche, onFiche }: {
   );
 }
 
-// La propriété unique de la relique : son type, puis le pourcentage et la
-// tranche écrits sur la pièce. La phrase du jeu se relit dessous, à place
-// réservée : choisir un type ne pousse pas le reste de la fiche.
+// La propriété unique de la relique : son type, puis le niveau de la pièce.
+// Ni le pourcentage ni la tranche ne se saisissent : le type fixe l'un, le
+// niveau l'autre (`relicUniqueAuNiveau`). Une pièce importée garde ce qu'elle
+// porte ; hors de l'échelle connue, aucun niveau n'est allumé. La phrase du
+// jeu se relit dessous, à place réservée : choisir un type ou un niveau ne
+// pousse pas le reste de la fiche.
 function ReliqueDeLaFiche({ role, fiche, onFiche }: {
   role: RoleCalculateur;
   fiche: FicheCalculateur;
@@ -288,6 +301,7 @@ function ReliqueDeLaFiche({ role, fiche, onFiche }: {
   const r = useTraduction().calculateur.fiche.relique;
   const relique = fiche.saisie.relique;
   const types = typesDeReliqueProposes(role);
+  const palier = relique ? palierDeLaPropriete(relique) : null;
   return (
     <div className="flex flex-col gap-2" data-relique-fiche>
       <div className="flex items-center gap-1.5">
@@ -315,36 +329,19 @@ function ReliqueDeLaFiche({ role, fiche, onFiche }: {
           <option value={relique.type}>{relicUniqueEffectLabel(relique.type)}</option>
         )}
       </Selecteur>
-      {/* Les deux champs restent en place, éteints sans propriété unique. */}
-      <div className={`flex flex-wrap items-center gap-x-4 gap-y-2 ${relique ? '' : 'opacity-40'}`}>
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-ink-dim">{r.pourcent}</span>
-          <NumberField
-            value={relique?.percent ?? 0}
-            onChange={(v) => relique && onFiche(avecSaisie(fiche, { relique: { ...relique, percent: v ?? 0 } }))}
-            min={0}
-            decimales={1}
-            suffix="%"
-            width="w-10"
-            disabled={!relique}
-            ariaLabel={r.pourcentAria}
-          />
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-ink-dim">{r.tranche}</span>
-          <NumberField
-            value={relique?.tranche ?? 0}
-            onChange={(v) => relique && onFiche(avecSaisie(fiche, { relique: { ...relique, tranche: Math.max(1, v ?? 1) } }))}
-            min={1}
-            step={100}
-            width="w-16"
-            disabled={!relique}
-            ariaLabel={r.trancheAria}
-          />
-        </div>
+      {/* Le niveau reste en place, éteint sans propriété unique. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5" data-niveau-relique>
+        <span className={`text-xs text-ink-dim ${relique ? '' : 'opacity-40'}`}>{r.niveau}</span>
+        <Segmented<string>
+          value={palier === null ? null : String(palier)}
+          onChange={(cran) => relique && onFiche(avecSaisie(fiche, { relique: relicUniqueAuNiveau(relique.type, Number(cran)) }))}
+          options={RELIC_PALIERS.map((p) => ({ key: String(p), label: r.cran(p), hint: r.cranAria(p) }))}
+          disabled={!relique}
+        />
       </div>
-      <p className="min-h-8 text-xs leading-4 text-ink-dim" data-phrase-relique>
+      <p className="min-h-12 text-xs leading-4 text-ink-dim" data-phrase-relique>
         {relique ? formatRelicUnique(relique) : r.sansEffet}
+        {relique && trancheSupposee(relique) && <span className="block text-warn" data-tranche-supposee>{r.supposee}</span>}
       </p>
     </div>
   );

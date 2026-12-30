@@ -79,7 +79,10 @@ De haut en bas, pour l'attaquant comme pour le défenseur :
    Tx crit et Dgts crit de l'attaquant en total.
 3. **Sets portés** : les sets d'aura, et les sets Shield du défenseur.
 4. **Lignes d'artéfact** (`ArtifactLinesEditor`, usage « saisie ») et
-   **relique** : seules celles que le calcul lit pour ce rôle.
+   **relique** : seules celles que le calcul lit pour ce rôle. La relique se
+   règle par sa propriété unique, puis par son niveau (+0, +3, +6, +9, +12,
+   +15) : la phrase du jeu se relit dessous, à place réservée, avec la mention
+   « Tranche supposée » aux niveaux dont la tranche n'a jamais été relevée.
 5. **Ce que son équipe lui apporte** : la carte « État de mon monstre » de
    l'Optimizer (`EtatMonstre`, sous son propre titre).
 6. **Le coup** (attaquant) : la carte « Dégâts réels » de l'Optimizer

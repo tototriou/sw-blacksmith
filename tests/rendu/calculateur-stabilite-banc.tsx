@@ -3,8 +3,9 @@ import { flushSync } from 'react-dom';
 import CalculateurSection from '../../src/components/outils/calculateur/CalculateurSection';
 import { CLE_CALCULATEUR_DEGATS } from '../../src/hooks/useCalculateurDegats';
 import { saveLocal } from '../../src/hooks/usePersistence';
-import { ETAT_CALCULATEUR_INITIAL, ficheDeLEspece, type EtatCalculateur } from '../../src/lib/calculateurFiche';
+import { ETAT_CALCULATEUR_INITIAL, avecSaisie, ficheDeLEspece, type EtatCalculateur } from '../../src/lib/calculateurFiche';
 import { DEFAULT_DAMAGE_SETUP } from '../../src/lib/damage';
+import { relicUniqueAuNiveau } from '../../src/lib/effects';
 import type { Monster } from '../../src/types';
 
 // La page du Calculateur de dégâts, montée avec le bestiaire et les fiches de
@@ -21,12 +22,16 @@ interface Duel {
   attaquant: number;
   sort: number;
   defenseur: number;
+  // Une relique sur chaque fiche : ses niveaux deviennent des contrôles à toucher.
+  reliques?: true;
 }
 const DUELS: readonly Duel[] = [
   // Un sort qui passe les boucliers, sur une survie au coup mortel non comptée : des remarques.
   { nom: 'Laika sur Theomars', attaquant: 16612, sort: 7817, defenseur: 19211 },
   // Une réduction qui suit les PV : le détail la donne en fourchette (« de 0 % à 30 % »).
-  { nom: 'Byungchul sur Byungchul', attaquant: 28913, sort: 18608, defenseur: 28913 },
+  // Ses deux reliques ont un niveau dont la tranche est dite supposée : la
+  // remarque paraît et disparaît sous le niveau qu'on touche.
+  { nom: 'Byungchul sur Byungchul', attaquant: 28913, sort: 18608, defenseur: 28913, reliques: true },
   // Un défenseur qui interdit le coup critique : verrouiller ses passifs le rend possible.
   { nom: 'Lushen sur Kinki', attaquant: 13413, sort: 4703, defenseur: 25114 },
 ];
@@ -92,10 +97,15 @@ export async function scenario(telephone: boolean, largeur: number | null): Prom
 
   const preuves: [boolean, string][] = [];
   for (const duel of DUELS) {
+    // Bravoure · VIT en attaque, Ténacité · PV en défense, au niveau +0.
+    const fiche = (com2usId: number, type: number) => {
+      const nue = ficheDeLEspece(espece(com2usId));
+      return duel.reliques ? avecSaisie(nue, { relique: relicUniqueAuNiveau(type, 0) }) : nue;
+    };
     const etat: EtatCalculateur = {
       ...ETAT_CALCULATEUR_INITIAL,
-      attaquant: ficheDeLEspece(espece(duel.attaquant)),
-      defenseur: ficheDeLEspece(espece(duel.defenseur)),
+      attaquant: fiche(duel.attaquant, 7),
+      defenseur: fiche(duel.defenseur, 6),
       reglageAttaquant: { ...DEFAULT_DAMAGE_SETUP, skillCom2usId: duel.sort },
     };
     saveLocal(CLE_CALCULATEUR_DEGATS, JSON.stringify(etat));

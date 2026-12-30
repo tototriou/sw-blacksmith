@@ -70,7 +70,7 @@ import {
 import { CLE_CALCULATEUR_DEGATS } from '../src/hooks/useCalculateurDegats';
 import { composerSession, ecrireSession, lireSession, type CLES_SESSION } from '../src/lib/session';
 import { ARTIFACT_SUB_MAX } from '../src/lib/artifacts';
-import { RELIC_UNIQUE } from '../src/lib/effects';
+import { RELIC_UNIQUE, relicUniqueAuNiveau } from '../src/lib/effects';
 import { reductionsDuMonstre } from '../src/lib/reductionsSubies';
 import { monsterBaseStats } from '../src/lib/stats';
 import { rune } from './relic-search.test';
@@ -375,15 +375,16 @@ export function testCalculateurFicheLignes() {
   egal([...groupes('defenseur')].sort(), ['bravoure', 'eternite', 'origine', 'tenacite'], 'défenseur : Ténacité et les trois hausses de stat, ni Conquête ni Régénération');
   egal(typesDeReliqueProposes('attaquant').length + typesDeReliqueProposes('defenseur').length, 24, 'douze types de chaque côté');
 
-  // Choisir un type pose une propriété que le calcul peut lire et que le stockage relit.
-  for (const type of new Set([...typesDeReliqueProposes('attaquant'), ...typesDeReliqueProposes('defenseur')])) {
-    const posee = reliqueChoisie(type);
-    ok(posee.type === type && posee.tranche > 0 && posee.percent === 1, `type ${type} : une tranche et 1 % par tranche au départ`);
-  }
-  egal(reliqueChoisie(1).tranche, reliqueChoisie(5).tranche, 'ATQ et DEF partent de la même tranche (échelle officielle)');
-  const saisie = { type: 2, tranche: 750, percent: 2 };
-  egal(reliqueChoisie(8, saisie), { type: 8, tranche: 750, percent: 2 }, 'même stat (DEF) : la tranche et le pourcentage déjà saisis sont gardés');
-  egal(reliqueChoisie(3, saisie), reliqueChoisie(3), 'autre stat (PV) : la saisie repart de la tranche de départ');
+  // Choisir un type pose la propriété du jeu pour ce type : ni tranche ni pourcentage à saisir.
+  for (const type of new Set([...typesDeReliqueProposes('attaquant'), ...typesDeReliqueProposes('defenseur')]))
+    egal(reliqueChoisie(type), relicUniqueAuNiveau(type, 0), `type ${type} : la première propriété choisie est celle d’une relique +0`);
+  egal(reliqueChoisie(1), { type: 1, tranche: 2500, percent: 1 }, 'Conquête · ATQ : 1 % par tranche de 2 500 à +0');
+  egal(reliqueChoisie(8), { type: 8, tranche: 2500, percent: 2 }, 'Bravoure · DEF : 2 % par tranche de 2 500 à +0 (règle donnée par l’utilisateur : le pourcentage suit la propriété)');
+  // Changer de type garde le niveau de la relique décrite, pas ses nombres.
+  const aPlus9 = relicUniqueAuNiveau(2, 9)!;
+  egal(reliqueChoisie(8, aPlus9), { type: 8, tranche: 1000, percent: 2 }, 'de Conquête · DEF à Bravoure · DEF, relique +9 : même niveau, le pourcentage devient celui de Bravoure');
+  egal(reliqueChoisie(3, aPlus9), { type: 3, tranche: 18000, percent: 1 }, 'de la DEF aux PV, relique +9 : même niveau, la tranche devient celle des PV');
+  egal(reliqueChoisie(1, { type: 2, tranche: 1234, percent: 1 }), relicUniqueAuNiveau(1, 0), 'une pièce hors de l’échelle connue : le nouveau type repart du niveau +0');
 }
 
 export function testCalculateurEtatRelu() {

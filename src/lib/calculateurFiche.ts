@@ -30,7 +30,7 @@ import {
 import { contexteDegatsSansArtefacts, modificateursDuMonstre } from './contexteDegats';
 import { damageSetupApresChangementMonstre } from './damageSetupTransition';
 import { ARTIFACT_SUB_MAX } from './artifacts';
-import { RELIC_UNIQUE, valeurArtefactPropre, type StatKey } from './effects';
+import { RELIC_UNIQUE, palierDeLaPropriete, relicUniqueAuNiveau, valeurArtefactPropre, type StatKey } from './effects';
 import { formesJouables } from './monsterForms';
 import type { DetailMonstre } from './monsterSkills';
 import { damageSetupLu } from './optimizerRecipe';
@@ -246,22 +246,16 @@ export function typesDeReliqueProposes(role: RoleCalculateur): number[] {
     .filter((type) => RELIC_UNIQUE[type].groupe !== ecarte && RELIC_UNIQUE[type].groupe !== 'regeneration');
 }
 
-// La tranche posée quand on choisit une propriété à la main. ⚠️ Un point de
-// départ à corriger d'après sa relique, pas une règle du jeu : 2 500 est la
-// tranche d'une relique +0 sur l'ATQ et la DEF (échelle officielle,
-// effects.ts), 45 000 et 250 sont des tranches relevées sur des pièces réelles
-// pour les PV et la VIT. La tranche baisse quand la relique monte.
-const TRANCHE_DE_DEPART: Readonly<Record<string, number>> = { ATQ: 2500, DEF: 2500, PV: 45000, VIT: 250 };
-
 /**
- * La propriété unique que la fiche pose quand on en choisit le type. Une
- * relique déjà saisie sur la même stat garde sa tranche et son pourcentage :
- * passer de Conquête à Bravoure sur la DEF ne change pas la pièce décrite.
+ * La propriété unique que la fiche pose quand on en choisit le type. Sa
+ * tranche et son pourcentage ne se saisissent pas : ce sont ceux du jeu pour
+ * ce type et pour le niveau de la relique (`relicUniqueAuNiveau`, règle donnée
+ * par l'utilisateur). Changer de type garde le niveau de la relique décrite ;
+ * la première propriété choisie, ou celle qui remplace une pièce hors de
+ * l'échelle connue, part du niveau +0.
  */
-export function reliqueChoisie(type: number, actuelle?: RelicUnique): RelicUnique {
-  const stat = RELIC_UNIQUE[type]?.stat.court;
-  if (actuelle && RELIC_UNIQUE[actuelle.type]?.stat.court === stat) return { ...actuelle, type };
-  return { type, tranche: (stat && TRANCHE_DE_DEPART[stat]) || 1000, percent: 1 };
+export function reliqueChoisie(type: number, actuelle?: RelicUnique): RelicUnique | undefined {
+  return relicUniqueAuNiveau(type, (actuelle && palierDeLaPropriete(actuelle)) ?? 0);
 }
 
 /* --------------------------------------------------------------------------
