@@ -92,16 +92,20 @@ des clics). Deux conséquences voulues :
   retard ne doit jamais ressusciter un compte que l'utilisateur vient d'effacer :
   une action explicite annulée par un effet de bord invisible, c'est le pire cas.
 
-### Dans l'application de bureau : active par défaut
+### Dans l'application de bureau : gardé d'office
 
-⚠️ **Décision de l'utilisateur** : au bureau, « Garder mes données » est activé tant que
-l'utilisateur ne l'a pas refusé, et rien n'est demandé à l'import ni à la première équipe. L'app
-est installée sur sa machine : la perdre à chaque fermeture (travail, compte, connexion à Discord)
-surprend plus que la garder.
+⚠️ **Décision de l'utilisateur** : au bureau, tout est gardé d'office. Rien n'est demandé à
+l'import ni à la première équipe, et les Paramètres n'ont pas d'interrupteur « Garder mes données »
+(`conservationDOffice`). L'app est installée sur la machine de l'utilisateur : tout perdre à chaque
+fermeture (travail, compte, connexion à Discord) surprend plus que le garder.
+
+- **« Tout supprimer » est le seul moyen d'effacer**, sur un ordinateur partagé par exemple. Sa
+  confirmation nomme aussi la connexion à Discord, qui part avec le reste.
 
 - **Un refus reste un refus** (`etatDepuisStockage`, `parDefaut`) : le défaut ne vaut que sans choix
-  enregistré. Couper le réglage dans les Paramètres efface tout, comme ailleurs ; la question
-  revient alors à l'import (`dialogueMasque`).
+  enregistré. Qui l'avait refusé garde l'interrupteur et la question à l'import, jusqu'à ce qu'il
+  accepte. ⚠️ L'interrupteur réactivé reste en place jusqu'à la prochaine ouverture des
+  Paramètres : un clic ne déplace pas ce qu'on vient de cliquer.
 - **Le site et l'application Android ne changent pas** : rien n'y est conservé sans accord.
 
 ### La question est POSÉE, pas planquée dans un réglage
@@ -302,12 +306,14 @@ Ce qui part :
 - dans l'**application de bureau**, la **session en cours** est oubliée : l'app
   repart vide, et un Ctrl+S réécrirait le fichier avec ce vide. La
   **connexion à Discord** aussi (`discord.json`), comme toute donnée gardée
-  avec « Garder mes données » ;
+  avec « Garder mes données ». Et l'**invocateur suivi** par SW Exporter est
+  lâché, sinon son export reviendrait au rechargement ;
 - dans l'application de bureau, le **travail rangé des autres comptes**
   ([feat-travail-par-compte.md](../feat-travail-par-compte.md)).
 
 Ce qui reste :
 
+- dans l'application de bureau, le **dossier de SW Exporter** choisi ;
 - les **réglages** (`CLES_DE_REGLAGE`) : choix de conservation, mesure de
   score, langue, thème, thème clair, overcap, adversaire de référence, builds les plus rapides,
   objectifs du compte, recommandations masquées ;

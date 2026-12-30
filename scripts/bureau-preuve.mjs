@@ -18,8 +18,9 @@
 // plugin SWEX — « Direct » dans « Mon compte », une ligne ajoutée au fichier
 // live, la carte du plugin et « Mettre à jour mon compte » de la page SW
 // Exporter, rien d'écrit dans le dossier de SWEX ; un import manuel d'un
-// troisième compte, sans « Remplacer » ; enfin conservation refusée puis
-// réacceptée, et « Tout supprimer » (userData/comptes).
+// troisième compte, sans « Remplacer » ; enfin une relance avec la conservation
+// refusée puis réacceptée, et « Tout supprimer » (userData/comptes, invocateur
+// suivi lâché).
 // `--session` (docs/02-app/transverse/) : conservation refusée,
 // « Sauvegarder » depuis les Paramètres, Ctrl K, Ctrl+S et la barre du haut,
 // puis « Sauvegarder sous… » ; chaque fichier relu par `lireSession`.
@@ -92,21 +93,21 @@ if (discord) {
   const verdicts = {
     'au départ : l’encart de connexion, rien sur le disque': c.depart?.compte === 'deconnecte' && c.depart?.fichier === null,
     '« Inviter le bot » : le navigateur s’ouvre sur le service, qui renvoie vers l’invitation sans droit': c.guide === 'cliqué' && c.inviter === 'cliqué'
-      && c.invitation === '/api/discord/invitation' && c.invitationVers === 'https://discord.com/oauth2/authorize?scope=bot&permissions=0' && c.fermerGuide === 'cliqué',
+      && c.invitation === '/api/discord/invitation' && c.invitationVers === 'https://discord.com/oauth2/authorize?scope=bot applications.commands&permissions=0' && c.fermerGuide === 'cliqué',
     '« Se connecter » : le navigateur s’ouvre sur le service, avec le défi seulement': c.connexion === 'cliqué' && c.continuer === 'cliqué' && c.lien === `${service}/api/discord/login?bureau=…`,
     'le dialogue du code s’ouvre': c.dialogueCode === true,
     'le site obtient un code': c.codeObtenu > 50,
     'un code abîmé est refusé, et c’est dit': c.collerFaux === 'collé' && c.validerFaux === 'cliqué' && c.refusDit === true,
     'le bon code (avec les blancs d’un copier-coller) connecte': c.coller === 'collé' && c.valider === 'cliqué' && c.connecte === true,
-    'connecté : le membre, les deux salons, leurs recommandations': c.apresConnexion?.colonne?.includes('Toto') && c.apresConnexion?.colonne?.includes('blacksmith-reco-siege')
-      && c.apresConnexion?.colonne?.includes('blacksmith-reco-offs') && c.apresConnexion?.recos === true,
+    'connecté : le membre, les deux salons, leurs recommandations': c.apresConnexion?.colonne?.includes('Toto') && c.apresConnexion?.colonne?.includes('siege')
+      && c.apresConnexion?.colonne?.includes('offs') && c.apresConnexion?.recos === true,
     'les étoiles de favoris, dans l’application de bureau': c.apresConnexion?.etoiles?.length === 2,
     'conservation refusée : la session n’est pas écrite': c.apresConnexion?.fichier === null,
-    'un favori, mis en tête de son serveur': c.favori === 'cliqué' && c.apresFavori?.colonne?.indexOf('blacksmith-reco-offs') < c.apresFavori?.colonne?.indexOf('blacksmith-reco-siege'),
+    'un favori, mis en tête de son serveur': c.favori === 'cliqué' && c.apresFavori?.colonne?.indexOf('offs') < c.apresFavori?.colonne?.indexOf('siege'),
     '« Garder mes données » : la session s’écrit, chiffrée par le système': c.reconnecteApresRechargement === true && typeof session(c.apresConservation?.fichier) === 'string'
       && !c.apresConservation.fichier.includes('acces'),
     'réouverture : connecté sans rien demander': l.connecteAuLancement === true && l.auLancement?.recos === true,
-    'réouverture : le favori toujours en tête': l.auLancement?.colonne?.indexOf('blacksmith-reco-offs') < l.auLancement?.colonne?.indexOf('blacksmith-reco-siege'),
+    'réouverture : le favori toujours en tête': l.auLancement?.colonne?.indexOf('offs') < l.auLancement?.colonne?.indexOf('siege'),
     '« Se déconnecter » : l’encart revient, la session est effacée du disque': l.deconnexion === 'cliqué' && l.deconnecte === true && l.apresDeconnexion?.fichier === null,
     'le jeton est révoqué chez Discord': monde.appels.includes('POST /oauth2/token/revoke'),
     'aucune erreur': !c.erreur && !l.erreur,
@@ -346,7 +347,8 @@ if (discord) {
       res.secondRetourA?.redemarree === true && res.secondRetourA?.compte === 'Testeur-bis' && res.secondRetourA?.boites === 'aucune' &&
       res.secondRetourA?.ranges?.includes('3.json') && res.secondRetourA?.photo?.sections?.includes(res.section) &&
       res.secondRetourA?.siege === res.travailA?.siege && res.secondRetourA?.photo?.monstre === res.travailA?.photo?.monstre,
-    'conservation refusée : plus aucun travail rangé sur le disque': res.refus === 'cliqué' && res.rangesApresRefus?.length === 0,
+    'conservation gardée d’office : pas d’interrupteur au bureau': res.sansInterrupteur === true,
+    'conservation refusée : plus aucun travail rangé sur le disque': res.refus === 'posé' && res.rangesApresRefus?.length === 0,
     'conservation refusée, relance : l’invocateur suivi importé en entier, prépa RTA comprise':
       res.apresRelanceSansConservation?.conservation === '0' &&
       res.apresRelanceSansConservation?.compte === 'Testeur-bis' &&
@@ -357,6 +359,13 @@ if (discord) {
       res.reaccepter === 'cliqué' && res.rangesReacceptes?.includes('2.json') && res.rangesReacceptes?.includes('3.json'),
     '« Tout supprimer » efface aussi userData/comptes':
       res.toutSupprimer === 'cliqué' && res.apresPurge?.geste === 'cliqué' && res.apresPurge?.redemarree === true && res.apresPurge?.dossierComptes === false,
+    'Tout supprimer : le compte suivi ne revient pas':
+      res.avantToutSupprimer?.compte === 'Testeur-bis' &&
+      res.avantToutSupprimer?.reglage?.fichier === 'Testeur-1.json' &&
+      res.apresToutSupprimer?.compte !== 'Testeur-bis' &&
+      res.apresToutSupprimer?.prepa !== res.avantToutSupprimer?.prepa &&
+      res.apresToutSupprimer?.reglage?.fichier === null &&
+      res.apresToutSupprimer?.reglage?.dossier === res.avantToutSupprimer?.reglage?.dossier,
     'aucune erreur': !res.erreur,
   };
   for (const [quoi, bon] of Object.entries(verdicts)) console.log(`${bon ? 'ok' : 'KO'}  ${quoi}`);

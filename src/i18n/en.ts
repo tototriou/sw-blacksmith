@@ -1503,7 +1503,8 @@ export const en: Dictionnaire = {
     chargement: 'Loading your account…',
     videTitre: 'No account data loaded',
     videTexte:
-      'Import your account (“Import a JSON” button) to see your 6★ monsters, your runes and your artifacts. Turn on “Keep my data” in the Settings so you do not have to drop it again on every visit.',
+      'Import your account (“Import a JSON” button) to see your 6★ monsters, your runes and your artifacts.',
+    videGarder: 'Turn on “Keep my data” in the Settings so you do not have to drop it again on every visit.',
   },
 
   filtresRunes: {
@@ -2156,7 +2157,9 @@ export const en: Dictionnaire = {
     supprimerMessage:
       'RTA prep, siege teams, recommendations, custom monsters and imported account will be erased from this device. This cannot be undone.',
     supprimerMessageBureau:
-      'RTA prep, siege teams, recommendations, custom monsters, imported account and the work kept for your other accounts will be erased from this device. This cannot be undone.',
+      'RTA prep, teams, recommendations, custom monsters, imported account, Discord connection and the work kept for your other accounts will be erased from this device. This cannot be undone.',
+    supprimerMessageApplication:
+      'RTA prep, teams, recommendations, custom monsters, imported account and Discord connection will be erased from this device. This cannot be undone.',
     toutSupprimer: 'Delete all',
     neRienGarderTitre: 'Keep nothing anymore?',
     neRienGarderMessage:
@@ -2172,6 +2175,7 @@ export const en: Dictionnaire = {
     recommandeNavigateur: 'Recommended: without it, you lose all your work when you close the tab.',
     recommandeApplication: 'Recommended: without it, you lose all your work when you close the app.',
     changerDAvis: 'You can change your mind at any time in the settings ⚙.',
+    changerDAvisBureau: 'You can erase everything at any time in the settings ⚙, with “Delete all”.',
     non: 'No, keep none of my information',
     oui: 'Keep my data (recommended)',
     localAvant: 'Everything stays',

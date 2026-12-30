@@ -52,7 +52,7 @@ sous-section.
 
 - **En mémoire** (`useState` dans [App.tsx](src/App.tsx)), donc ré-import à
   chaque session — **sauf** si l'utilisateur active « Garder mes données » dans
-  les réglages : le compte est alors relu au démarrage depuis IndexedDB. Jamais
+  les réglages (au bureau, gardé d'office) : le compte est alors relu au démarrage depuis IndexedDB. Jamais
   `localStorage`. Voir
   [transverse/feat-import-compte/persistance.md](../transverse/feat-import-compte/persistance.md).
 - Si rien n'est chargé (les trois vides) : écran d'invite « Aucune donnée de compte

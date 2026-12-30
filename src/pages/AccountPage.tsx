@@ -22,6 +22,7 @@ import ArtifactsSection from '../components/account/ArtifactsSection';
 import { artefactsPortes } from '../lib/triArtefacts';
 import InterrupteurDirect from '../components/account/InterrupteurDirect';
 import { useStickyState } from '../hooks/useStickyState';
+import { conservationDOffice } from '../hooks/usePersistence';
 import { useTraduction } from '../hooks/useLangue';
 import { nomElement } from '../i18n/jeu';
 import Segmented from '../ui/Segmented';
@@ -465,7 +466,7 @@ export default function AccountPage({
           <InventaireIcon name="artifact" size={34} />
         </div>
         <p className="text-base font-semibold text-ink">{textes.boxCompte.videTitre}</p>
-        <p className="mt-1 text-sm max-w-sm">{textes.boxCompte.videTexte}</p>
+        <p className="mt-1 text-sm max-w-sm">{textes.boxCompte.videTexte}{!conservationDOffice() && ` ${textes.boxCompte.videGarder}`}</p>
         {loadState === 'loading' && <p className="mt-3 text-xs">{textes.commun.chargementMonstres}</p>}
       </div>
     );

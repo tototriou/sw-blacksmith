@@ -58,9 +58,11 @@ de compte, jamais ne s'y mêle.
 
 ## Conservation et effacement
 
-- **« Garder mes données » refusé** : rien ne s'écrit, le travail rangé reste en
-  mémoire jusqu'à la fermeture. L'accepter l'écrit ; le refuser en cours
-  d'usage efface le dossier `comptes` et garde le travail en mémoire. Les
+- **Gardé d'office**, comme tout au bureau
+  ([persistance.md](feat-import-compte/persistance.md#dans-lapplication-de-bureau--gardé-doffice)).
+- **Pour qui avait refusé « Garder mes données »** : rien ne s'écrit, le travail
+  rangé reste en mémoire jusqu'à la fermeture. L'accepter l'écrit ; revenir au
+  refus efface le dossier `comptes` et garde le travail en mémoire. Les
   recommandations et les monstres personnalisés, qui ne vivent alors que dans la
   page, traversent son redémarrage avec la demande (`communs`).
 - **« Tout supprimer »** efface aussi le travail rangé de tous les comptes et

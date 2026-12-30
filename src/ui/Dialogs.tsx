@@ -734,7 +734,7 @@ export function KeepAccountDialog({
       // elle y devenait une consigne de plus à lire avant de choisir, alors que
       // son rôle est de désamorcer l'engagement une fois les choix sous les yeux.
       // Sans elle, on répond « non » par prudence.
-      noteFinale={k.changerDAvis}
+      noteFinale={selonSupport(k.changerDAvis, k.changerDAvisBureau, k.changerDAvis)}
       actions={
         <>
           <Bouton

@@ -27,6 +27,9 @@ export default async function testPersistance() {
 
   /* --- Refus : plus rien ne doit atteindre le disque -------------------- */
 
+  // Activer d'abord : un autre test du même processus peut avoir laissé le
+  // refus en mémoire du module, et un refus répété n'écrit rien.
+  P.setPersistence(true);
   P.setPersistence(false);
   P.saveLocal('swblacksmith-rta-v1', '{"entries":{}}');
   P.saveLocal('swblacksmith-siege-defense-v1', '{"teams":[]}');

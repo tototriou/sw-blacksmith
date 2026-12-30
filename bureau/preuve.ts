@@ -223,7 +223,9 @@ function choisirMonstreOptimizer(js: (code: string) => Promise<unknown>): Promis
 // seul ; l'export réécrit, rechargement, `live` ; revenir à A rend son travail.
 // Puis le direct du plugin SWEX ; un import manuel d'un TROISIÈME compte, qui
 // change de compte sans « Remplacer » ; retour à A ; la conservation refusée
-// (rien sur le disque, tout réimporté), réacceptée, puis « Tout supprimer ».
+// (posée dans le stockage : gardé d'office, sans interrupteur ; rien sur le
+// disque, tout réimporté), réacceptée, puis « Tout supprimer », qui lâche aussi
+// l'invocateur suivi.
 // Aucune boîte « Sauvegarder ta session ? » ni « Remplacer » à un changement de
 // compte : un observateur les note, et un témoin positif (le fichier du MÊME
 // compte réimporté) vérifie qu'il les voit.
@@ -611,23 +613,21 @@ export async function lancerPreuveSwex(fenetre: BrowserWindow, dossier: string, 
       photo: await photo(),
     };
 
-    // 15. La conservation refusée (Paramètres) : le travail rangé quitte le
-    // disque. Puis une relance : l'export de l'invocateur suivi s'importe EN
+    // 15. La conservation refusée, puis une relance : le travail rangé quitte
+    // le disque, et l'export de l'invocateur suivi s'importe EN
     // ENTIER — la prépa RTA revient, pas seulement « Mon compte ».
     await fermerNotification();
     resultats.prepaAvantRefus = await compteurPrepa();
-    const interrupteurConservation = () =>
-      js(`(() => {
-        const s = document.querySelector('[role="switch"][aria-label="Garder mes données sur cet appareil"]');
-        if (!s) return 'pas d’interrupteur';
-        s.click();
-        return 'cliqué';
-      })()`);
     await js(`location.hash = '#/parametres/donnees'`);
     await attendre(1000);
-    resultats.refus = await interrupteurConservation();
-    await attendre(1500);
-    resultats.rangesApresRefus = ranges();
+    // Gardé d'office : pas d'interrupteur, « Tout supprimer » reste. Le refus,
+    // que seul un ancien choix peut porter, se pose donc dans le stockage.
+    resultats.sansInterrupteur = await js(`!document.querySelector('[role="switch"][aria-label="Garder mes données sur cet appareil"]') && [...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Tout supprimer')`);
+    resultats.refus = await js(`(() => {
+      for (const k of ['swblacksmith-rta-v1', 'swblacksmith-siege-defense-v1']) localStorage.removeItem(k);
+      localStorage.setItem('swblacksmith-persist-v1', '0');
+      return 'posé';
+    })()`);
     fenetre.webContents.reload();
     await new Promise<void>((r) => fenetre.webContents.once('did-finish-load', () => r()));
     await attendre(4000);
@@ -638,15 +638,27 @@ export async function lancerPreuveSwex(fenetre: BrowserWindow, dossier: string, 
       notification: await notification(),
       ranges: ranges(),
     };
+    resultats.rangesApresRefus = ranges();
 
     // 16. Réacceptée : le travail gardé en mémoire revient sur le disque. Puis
     // « Tout supprimer » l'efface, avec le reste.
     await fermerNotification();
     await js(`location.hash = '#/parametres/donnees'`);
     await attendre(1000);
+    // Refus chargé à l'ouverture : l'interrupteur est là.
+    const interrupteurConservation = () =>
+      js(`(() => {
+        const s = document.querySelector('[role="switch"][aria-label="Garder mes données sur cet appareil"]');
+        if (!s) return 'pas d’interrupteur';
+        s.click();
+        return 'cliqué';
+      })()`);
     resultats.reaccepter = await interrupteurConservation();
     await attendre(2000);
     resultats.rangesReacceptes = ranges();
+    resultats.avantToutSupprimer = { compte: await compteAffiche(), prepa: await compteurPrepa(), reglage: reglageDisque() };
+    await js(`location.hash = '#/parametres/donnees'`);
+    await attendre(1000);
     resultats.toutSupprimer = await cliquerQuandPret(fenetre, 'Tout supprimer', 3000);
     await attendre(800);
     const purge = await avecRedemarrage(() =>
@@ -658,6 +670,7 @@ export async function lancerPreuveSwex(fenetre: BrowserWindow, dossier: string, 
       })()`)
     );
     resultats.apresPurge = { ...purge, ranges: ranges(), dossierComptes: existsSync(comptes) };
+    resultats.apresToutSupprimer = { compte: await compteAffiche(), prepa: await compteurPrepa(), reglage: reglageDisque() };
   } catch (e) {
     resultats.erreur = String(e);
   } finally {
@@ -875,8 +888,13 @@ export async function lancerPreuveDiscord(fenetre: BrowserWindow, dossier: strin
     return false;
   };
   const connecte = `!!document.querySelector('[data-compte-discord="connecte"]')`;
+  // Les recommandations se lisent sous « Decks », quand l'onglet est là.
+  const montrerDecks = async () => {
+    await js(`[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Decks')?.click()`);
+    await attendre(300);
+  };
   // La colonne : le compte, les salons dans leur ordre, les étoiles.
-  const releve = async () => ({
+  const releve = async () => (await montrerDecks(), {
     compte: await js(`document.querySelector('[data-compte-discord]')?.getAttribute('data-compte-discord') ?? null`),
     colonne: await js(`document.querySelector('[data-colonne-provenances]')?.innerText.replace(/\\s+/g, ' ').trim() ?? null`),
     etoiles: await js(`[...document.querySelectorAll('[data-colonne-provenances] button[aria-pressed]')].map((b) => b.getAttribute('aria-label'))`),
@@ -944,7 +962,7 @@ export async function lancerPreuveDiscord(fenetre: BrowserWindow, dossier: strin
       resultats.apresConnexion = await releve();
       // Un favori : le second salon.
       resultats.favori = await js(`(() => {
-        const ligne = [...document.querySelectorAll('[data-colonne-provenances] [data-serveur] > div')].find((d) => d.innerText.includes('blacksmith-reco-offs'));
+        const ligne = [...document.querySelectorAll('[data-colonne-provenances] [data-serveur] > div')].find((d) => d.querySelector('[title="blacksmith-reco-offs"]'));
         const b = ligne?.querySelector('button[aria-pressed]');
         if (!b) return 'pas d’étoile';
         b.click();
