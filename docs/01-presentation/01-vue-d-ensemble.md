@@ -13,7 +13,7 @@ Linux), proposée par la page Télécharger du site.
 Il n'y a **pas de compte à créer**. L'export de compte qu'on importe est lu **dans la page** : il
 n'est jamais téléversé. Rien ne quitte l'appareil sans un geste de l'utilisateur
 ([local-par-defaut.md](../04-decisions/adr/local-par-defaut.md)). Rien n'est conservé sans
-accord : un seul interrupteur décide pour toute l'app, et « Tout supprimer » efface tout. Aucune
+accord — au bureau, la conservation est active sauf refus : un seul interrupteur décide pour toute l'app, et « Tout supprimer » efface tout. Aucune
 mesure d'audience.
 
 ## Ce qu'on y trouve

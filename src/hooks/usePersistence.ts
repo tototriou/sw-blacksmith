@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { clearAccount, isAvailable, requestPersistence } from '../lib/accountStore';
+import { estBureau } from '../lib/bureau';
 import { viderEquipes } from '../lib/equipesStore';
 import { PREFIXE_STOCKAGE } from '../lib/migrationStockage';
 
@@ -17,6 +18,10 @@ import { PREFIXE_STOCKAGE } from '../lib/migrationStockage';
 // défaut confondrait « a refusé » et « n'a jamais été consulté ». La question est
 // posée à la fin du premier import (`KeepAccountDialog`), au moment où elle a un
 // sens — pas dans un menu que personne n'ouvre.
+//
+// ⚠️ **Sauf dans l'application de bureau** (décision de l'utilisateur) : la
+// conservation y est active tant que l'utilisateur ne l'a pas refusée. Une
+// application installée sur sa machine n'est pas un navigateur de passage.
 
 const STORAGE_KEY = 'swblacksmith-persist-v1';
 const ANCIENNE_CLE = 'swblacksmith-keep-account-v1'; // réglage limité au compte
@@ -69,7 +74,8 @@ function clesDeDonnees(): string[] {
 // Règle de reprise, **isolée et pure** pour être vérifiable telle quelle : c'est
 // la décision la plus lourde de conséquences du module, et elle ne s'observe
 // qu'au tout premier chargement.
-export function etatDepuisStockage(entrees: Record<string, string>): {
+// `parDefaut` : sans choix ni données, conserve-t-on ? Oui au bureau seulement.
+export function etatDepuisStockage(entrees: Record<string, string>, parDefaut = false): {
   actif: boolean;
   choisi: boolean;
 } {
@@ -86,7 +92,8 @@ export function etatDepuisStockage(entrees: Record<string, string>): {
   // disque valent donc consentement.
   if (Object.keys(entrees).some(estUneCleDeDonnees)) return { actif: true, choisi: true };
 
-  return { actif: false, choisi: false };
+  // Actif par défaut vaut « tranché » : la question n'est plus à poser.
+  return { actif: parDefaut, choisi: parDefaut };
 }
 
 function load(): { actif: boolean; choisi: boolean } {
@@ -96,7 +103,7 @@ function load(): { actif: boolean; choisi: boolean } {
       const v = localStorage.getItem(k);
       if (v !== null) entrees[k] = v;
     }
-    return etatDepuisStockage(entrees);
+    return etatDepuisStockage(entrees, estBureau());
   } catch {
     return { actif: false, choisi: false };
   }
@@ -356,8 +363,10 @@ export function persistenceChoisie(): boolean {
 // garantie tenue est donc « **au moins une fois par session** ».
 let dialogueMasqueSession = false;
 
+// Au bureau, la question ne revient pas tant que la conservation est active :
+// elle l'est par défaut, et les Paramètres la coupent.
 export function dialogueMasque(): boolean {
-  return dialogueMasqueSession;
+  return dialogueMasqueSession || (current && estBureau());
 }
 
 export function setDialogueMasque(masque: boolean) {

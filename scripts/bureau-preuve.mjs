@@ -8,8 +8,8 @@
 // `--exe` : rejoue la même preuve sur une app INSTALLÉE, par exemple
 // `%LOCALAPPDATA%\Programs\SW Blacksmith\SW Blacksmith.exe`.
 // `--conservation` : DEUX lancements sur un dossier de données neuf —
-// le premier importe `tests/fixtures/compte-miniature.json` et répond
-// « Garder mes données » et choisit une session en cours, le second relit et
+// le premier importe `tests/fixtures/compte-miniature.json` (conservation active
+// par défaut) et choisit une session en cours, le second relit et
 // la réécrit par Ctrl+S — puis compare ; code de sortie 1 si quelque chose
 // s'est perdu.
 // `--swex` : le dossier SW Exporter sur des fixtures — choix (sauvegarde
@@ -120,6 +120,9 @@ if (discord) {
   // rechargement qui a tout vidé.
   const dossier = resolve(args[0] ?? 'dist-bureau/preuve-session');
   rmSync(dossier, { recursive: true, force: true }); // données neuves
+  // Active par défaut : un premier lancement la refuse.
+  const refus = lancerElectronEtAttendre({ SWBLACKSMITH_PREUVE: dossier, SWBLACKSMITH_PREUVE_REFUS: '1' }, 60_000, exe);
+  if (refus.error) throw refus.error;
   // Une session en cours retenue par une ouverture précédente : conservation
   // refusée, elle doit être oubliée au lancement, et son fichier jamais réécrit.
   const ancienne = resolve(dossier, 'ancienne-session.json');
@@ -343,10 +346,10 @@ if (discord) {
   const relu = lire('relire');
   console.log(JSON.stringify({ ecrit, relu }, null, 2));
   const verdicts = {
-    'import puis « Garder »': ecrit.import === 'déposé' && ecrit.garder === 'cliqué',
+    'import, sans question sur la conservation': ecrit.import === 'déposé' && ecrit.question === false,
     'compte affiché après import': ecrit.etat?.compteAffiche === true,
     'compte affiché après réouverture': relu.etat?.compteAffiche === true,
-    'conservation activée, et retenue': ecrit.etat?.conservation === '1' && relu.etat?.conservation === '1',
+    'conservation active par défaut, sans choix enregistré': ecrit.etat?.conservation === null && relu.etat?.conservation === null,
     'mêmes clés de stockage, même taille': JSON.stringify(ecrit.etat?.cles) === JSON.stringify(relu.etat?.cles) && (ecrit.etat?.cles?.length ?? 0) > 1,
     'mêmes bases IndexedDB': JSON.stringify(ecrit.etat?.bases) === JSON.stringify(relu.etat?.bases) && (relu.etat?.bases?.length ?? 0) > 0,
     // La session en cours, choisie avant la fermeture, conservation activée.
