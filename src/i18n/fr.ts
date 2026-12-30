@@ -1586,7 +1586,8 @@ export const fr = {
     chargement: 'Chargement de ton compte…',
     videTitre: 'Aucune donnée de compte chargée',
     videTexte:
-      'Importe ton compte (bouton « Importer un JSON ») pour afficher tes monstres 6★, tes runes et tes artéfacts. Active « Garder mes données » dans les Paramètres pour ne pas avoir à le redéposer à chaque visite.',
+      'Importe ton compte (bouton « Importer un JSON ») pour afficher tes monstres 6★, tes runes et tes artéfacts.',
+    videGarder: 'Active « Garder mes données » dans les Paramètres pour ne pas avoir à le redéposer à chaque visite.',
   },
 
   // Les filtres de runes (Compte, Optimisation des runes).
@@ -2266,6 +2267,9 @@ export const fr = {
     supprimerTitre: 'Supprimer toutes tes données ?',
     supprimerMessage:
       'Prépa RTA, équipes de siège, recommandations, monstres perso et compte importé seront effacés de cet appareil. Cette action est irréversible.',
+    // Dans l'application, la connexion à Discord part avec le reste.
+    supprimerMessageApplication:
+      'Prépa RTA, équipes, recommandations, monstres perso, compte importé et connexion à Discord seront effacés de cet appareil. Cette action est irréversible.',
     toutSupprimer: 'Tout supprimer',
     neRienGarderTitre: 'Ne plus rien garder ?',
     neRienGarderMessage:
@@ -2282,6 +2286,7 @@ export const fr = {
     recommandeNavigateur: "Recommandé : sans ça, tu perds tout ton travail en fermant l'onglet.",
     recommandeApplication: "Recommandé : sans ça, tu perds tout ton travail en fermant l'application.",
     changerDAvis: "Tu pourras changer d'avis à tout moment dans les réglages ⚙.",
+    changerDAvisBureau: 'Tu pourras tout effacer à tout moment dans les réglages ⚙, avec « Tout supprimer ».',
     non: 'Non, ne rien garder de mes informations',
     oui: 'Garder mes données (recommandé)',
     localAvant: 'Tout reste',

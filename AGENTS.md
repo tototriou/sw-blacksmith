@@ -129,7 +129,7 @@ npm run mobile:publication     # l'APK signé à publier (clé : ANDROID_CLE_FIC
 - **Un seul interrupteur de conservation** : `usePersistence` — aucun hook n'appelle
   `localStorage.setItem` directement, tout passe par `saveLocal` ; clés préfixées `swblacksmith-`.
   Les données (prépa, équipes, recommandations, monstres perso, compte) ne sont conservées que si
-  l'utilisateur l'a accepté ; les clés de réglage font exception (détail :
+  l'utilisateur l'a accepté — dans l'application de bureau, sauf s'il l'a refusé ; les clés de réglage font exception (détail :
   [persistance.md](docs/02-app/transverse/feat-import-compte/persistance.md)).
 - Le compte importé vit en **IndexedDB** (`src/lib/accountStore.ts`), relu au démarrage s'il a été
   gardé. Détail : [feat-import-compte/](docs/02-app/transverse/feat-import-compte/README.md).

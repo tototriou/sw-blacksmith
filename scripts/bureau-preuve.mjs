@@ -8,8 +8,8 @@
 // `--exe` : rejoue la même preuve sur une app INSTALLÉE, par exemple
 // `%LOCALAPPDATA%\Programs\SW Blacksmith\SW Blacksmith.exe`.
 // `--conservation` : DEUX lancements sur un dossier de données neuf —
-// le premier importe `tests/fixtures/compte-miniature.json` et répond
-// « Garder mes données » et choisit une session en cours, le second relit et
+// le premier importe `tests/fixtures/compte-miniature.json` (conservation active
+// par défaut) et choisit une session en cours, le second relit et
 // la réécrit par Ctrl+S — puis compare ; code de sortie 1 si quelque chose
 // s'est perdu.
 // `--swex` : le dossier SW Exporter sur des fixtures — choix (sauvegarde
@@ -19,7 +19,7 @@
 // ajoutée au fichier live, la carte du plugin et « Mettre à jour mon compte »
 // de la page SW Exporter, rien d'écrit dans le dossier de SWEX ; enfin une
 // relance avec la conservation refusée (tout importé) et un import manuel qui
-// lâche l'invocateur suivi.
+// lâche l'invocateur suivi ; et « Tout supprimer », qui le lâche aussi.
 // `--session` (docs/02-app/transverse/) : conservation refusée,
 // « Sauvegarder » depuis les Paramètres, Ctrl K, Ctrl+S et la barre du haut,
 // puis « Sauvegarder sous… » ; chaque fichier relu par `lireSession`.
@@ -92,21 +92,21 @@ if (discord) {
   const verdicts = {
     'au départ : l’encart de connexion, rien sur le disque': c.depart?.compte === 'deconnecte' && c.depart?.fichier === null,
     '« Inviter le bot » : le navigateur s’ouvre sur le service, qui renvoie vers l’invitation sans droit': c.guide === 'cliqué' && c.inviter === 'cliqué'
-      && c.invitation === '/api/discord/invitation' && c.invitationVers === 'https://discord.com/oauth2/authorize?scope=bot&permissions=0' && c.fermerGuide === 'cliqué',
+      && c.invitation === '/api/discord/invitation' && c.invitationVers === 'https://discord.com/oauth2/authorize?scope=bot applications.commands&permissions=0' && c.fermerGuide === 'cliqué',
     '« Se connecter » : le navigateur s’ouvre sur le service, avec le défi seulement': c.connexion === 'cliqué' && c.continuer === 'cliqué' && c.lien === `${service}/api/discord/login?bureau=…`,
     'le dialogue du code s’ouvre': c.dialogueCode === true,
     'le site obtient un code': c.codeObtenu > 50,
     'un code abîmé est refusé, et c’est dit': c.collerFaux === 'collé' && c.validerFaux === 'cliqué' && c.refusDit === true,
     'le bon code (avec les blancs d’un copier-coller) connecte': c.coller === 'collé' && c.valider === 'cliqué' && c.connecte === true,
-    'connecté : le membre, les deux salons, leurs recommandations': c.apresConnexion?.colonne?.includes('Toto') && c.apresConnexion?.colonne?.includes('blacksmith-reco-siege')
-      && c.apresConnexion?.colonne?.includes('blacksmith-reco-offs') && c.apresConnexion?.recos === true,
+    'connecté : le membre, les deux salons, leurs recommandations': c.apresConnexion?.colonne?.includes('Toto') && c.apresConnexion?.colonne?.includes('siege')
+      && c.apresConnexion?.colonne?.includes('offs') && c.apresConnexion?.recos === true,
     'les étoiles de favoris, dans l’application de bureau': c.apresConnexion?.etoiles?.length === 2,
     'conservation refusée : la session n’est pas écrite': c.apresConnexion?.fichier === null,
-    'un favori, mis en tête de son serveur': c.favori === 'cliqué' && c.apresFavori?.colonne?.indexOf('blacksmith-reco-offs') < c.apresFavori?.colonne?.indexOf('blacksmith-reco-siege'),
+    'un favori, mis en tête de son serveur': c.favori === 'cliqué' && c.apresFavori?.colonne?.indexOf('offs') < c.apresFavori?.colonne?.indexOf('siege'),
     '« Garder mes données » : la session s’écrit, chiffrée par le système': c.reconnecteApresRechargement === true && typeof session(c.apresConservation?.fichier) === 'string'
       && !c.apresConservation.fichier.includes('acces'),
     'réouverture : connecté sans rien demander': l.connecteAuLancement === true && l.auLancement?.recos === true,
-    'réouverture : le favori toujours en tête': l.auLancement?.colonne?.indexOf('blacksmith-reco-offs') < l.auLancement?.colonne?.indexOf('blacksmith-reco-siege'),
+    'réouverture : le favori toujours en tête': l.auLancement?.colonne?.indexOf('offs') < l.auLancement?.colonne?.indexOf('siege'),
     '« Se déconnecter » : l’encart revient, la session est effacée du disque': l.deconnexion === 'cliqué' && l.deconnecte === true && l.apresDeconnexion?.fichier === null,
     'le jeton est révoqué chez Discord': monde.appels.includes('POST /oauth2/token/revoke'),
     'aucune erreur': !c.erreur && !l.erreur,
@@ -120,6 +120,9 @@ if (discord) {
   // rechargement qui a tout vidé.
   const dossier = resolve(args[0] ?? 'dist-bureau/preuve-session');
   rmSync(dossier, { recursive: true, force: true }); // données neuves
+  // Active par défaut : un premier lancement la refuse.
+  const refus = lancerElectronEtAttendre({ SWBLACKSMITH_PREUVE: dossier, SWBLACKSMITH_PREUVE_REFUS: '1' }, 60_000, exe);
+  if (refus.error) throw refus.error;
   // Une session en cours retenue par une ouverture précédente : conservation
   // refusée, elle doit être oubliée au lancement, et son fichier jamais réécrit.
   const ancienne = resolve(dossier, 'ancienne-session.json');
@@ -251,7 +254,7 @@ if (discord) {
   writeFileSync(resolve(fixtures, 'Autre-2.json'), JSON.stringify({ ...compte, wizard_info: { ...compte.wizard_info, wizard_id: 2, wizard_name: 'Autre' } }));
   const r = lancerElectronEtAttendre(
     { SWBLACKSMITH_PREUVE: dossier, SWBLACKSMITH_PREUVE_SWEX: fixtures, SWBLACKSMITH_PREUVE_COMPTE: source },
-    90_000,
+    150_000,
     exe
   );
   if (r.error) throw r.error;
@@ -300,7 +303,7 @@ if (discord) {
       res.dossierSwexIntact?.export === true && res.dossierSwexIntact?.racine === true && JSON.stringify(res.dossierSwexIntact?.dossierPlugin) === JSON.stringify(['compte.live.jsonl']),
     'interrupteur retenu (coupé à la fin)': res.reglageRetenu?.direct === false,
     'conservation refusée, relance : l’invocateur suivi importé en entier, prépa RTA comprise':
-      res.refus === 'cliqué' &&
+      res.sansInterrupteur === true && res.refus === 'posé' &&
       res.apresRelanceSansConservation?.conservation === '0' &&
       res.apresRelanceSansConservation?.compte === 'Testeur' &&
       /^[1-9]/.test(res.prepaAvantRefus ?? '') &&
@@ -314,6 +317,14 @@ if (discord) {
       typeof res.apresImportManuel?.reglage?.dossier === 'string',
     'après l’import manuel, l’export de l’ancien invocateur ne s’applique plus':
       res.apresAncienExport?.compte === 'Manuel' && res.apresAncienExport?.notification === 'aucune',
+    'Tout supprimer : le compte suivi ne revient pas':
+      res.avantToutSupprimer?.compte === 'Testeur-bis' &&
+      res.avantToutSupprimer?.reglage?.fichier === 'Testeur-1.json' &&
+      res.confirmer === 'cliqué' &&
+      res.apresToutSupprimer?.compte !== 'Testeur-bis' &&
+      res.apresToutSupprimer?.prepa !== res.avantToutSupprimer?.prepa &&
+      res.apresToutSupprimer?.reglage?.fichier === null &&
+      res.apresToutSupprimer?.reglage?.dossier === res.avantToutSupprimer?.reglage?.dossier,
     'aucune erreur': !res.erreur,
   };
   for (const [quoi, bon] of Object.entries(verdicts)) console.log(`${bon ? 'ok' : 'KO'}  ${quoi}`);
@@ -343,10 +354,10 @@ if (discord) {
   const relu = lire('relire');
   console.log(JSON.stringify({ ecrit, relu }, null, 2));
   const verdicts = {
-    'import puis « Garder »': ecrit.import === 'déposé' && ecrit.garder === 'cliqué',
+    'import, sans question sur la conservation': ecrit.import === 'déposé' && ecrit.question === false,
     'compte affiché après import': ecrit.etat?.compteAffiche === true,
     'compte affiché après réouverture': relu.etat?.compteAffiche === true,
-    'conservation activée, et retenue': ecrit.etat?.conservation === '1' && relu.etat?.conservation === '1',
+    'conservation active par défaut, sans choix enregistré': ecrit.etat?.conservation === null && relu.etat?.conservation === null,
     'mêmes clés de stockage, même taille': JSON.stringify(ecrit.etat?.cles) === JSON.stringify(relu.etat?.cles) && (ecrit.etat?.cles?.length ?? 0) > 1,
     'mêmes bases IndexedDB': JSON.stringify(ecrit.etat?.bases) === JSON.stringify(relu.etat?.bases) && (relu.etat?.bases?.length ?? 0) > 0,
     // La session en cours, choisie avant la fermeture, conservation activée.

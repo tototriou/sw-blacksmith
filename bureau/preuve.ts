@@ -102,10 +102,20 @@ async function releverSession(fenetre: BrowserWindow, dossier: string) {
 }
 
 
+// Refuser « Garder mes données », active par défaut, puis fermer : le lancement
+// suivant démarre sur ce refus (`--session`).
+export async function lancerPreuveRefus(fenetre: BrowserWindow) {
+  if (fenetre.webContents.isLoading()) {
+    await new Promise<void>((r) => fenetre.webContents.once('did-finish-load', () => r()));
+  }
+  await fenetre.webContents.executeJavaScript(`localStorage.setItem('swblacksmith-persist-v1', '0')`, true);
+  fenetre.close();
+}
+
 // ── Les données survivent à la fermeture de l'app ───────────────
 // Deux lancements sur le MÊME dossier de données (`npm run bureau:preuve --
 // --conservation`). `ecrire` importe un compte de test par le vrai champ
-// fichier de l'accueil, répond « Garder mes données », puis l'app se ferme ;
+// fichier de l'accueil (conservation active par défaut : aucune question), puis l'app se ferme ;
 // `relire` relance et relève la même chose. Le script compare les deux.
 export async function lancerPreuveConservation(fenetre: BrowserWindow, dossier: string, etape: 'ecrire' | 'relire', compte: string) {
   mkdirSync(dossier, { recursive: true });
@@ -126,8 +136,8 @@ export async function lancerPreuveConservation(fenetre: BrowserWindow, dossier: 
         champ.dispatchEvent(new Event('change', { bubbles: true }));
         return 'déposé';
       })()`);
-      resultats.garder = await cliquerQuandPret(fenetre, 'Garder mes données (recommandé)');
-      await attendre(2500);
+      await attendre(3500);
+      resultats.question = await js(`document.body.innerText.includes('Garder mes données (recommandé)')`);
       // La session en cours, choisie maintenant : conservation activée, elle
       // doit être retenue pour le lancement suivant.
       resultats.sauvegarde = await cliquerDansLaBarre(fenetre, 'Sauvegarder');
@@ -169,7 +179,7 @@ export async function lancerPreuveConservation(fenetre: BrowserWindow, dossier: 
 // seulement, la prépa RTA et le siège INCHANGÉS. Puis le direct du plugin
 // SWEX ; une relance avec la conservation refusée (tout importé) ; enfin un
 // import manuel : l'invocateur suivi est lâché, ses exports ne s'appliquent
-// plus.
+// plus ; et « Tout supprimer », qui le lâche aussi.
 export async function lancerPreuveSwex(fenetre: BrowserWindow, dossier: string, fixtures: string, compte: string) {
   mkdirSync(dossier, { recursive: true });
   const resultats: Record<string, unknown> = {};
@@ -199,8 +209,7 @@ export async function lancerPreuveSwex(fenetre: BrowserWindow, dossier: string, 
       champ.dispatchEvent(new Event('change', { bubbles: true }));
       return 'déposé';
     })()`);
-    resultats.garder = await cliquerQuandPret(fenetre, 'Garder mes données (recommandé)');
-    await attendre(1500);
+    await attendre(2500);
     const avant = await travail();
     resultats.travailRempli = JSON.parse(avant).every((v: string | null) => v !== null && v.length > 50);
     resultats.compteApresImport = await compteAffiche();
@@ -396,16 +405,16 @@ export async function lancerPreuveSwex(fenetre: BrowserWindow, dossier: string, 
     };
     await fermerNotification();
     resultats.prepaAvantRefus = await compteurPrepa();
-    await js(`location.hash = '#/parametres'`);
+    await js(`location.hash = '#/parametres/donnees'`);
     await attendre(1000);
+    // Gardé d'office : pas d'interrupteur, « Tout supprimer » reste. Le refus,
+    // que seul un ancien choix peut porter, se pose donc dans le stockage.
+    resultats.sansInterrupteur = await js(`!document.querySelector('[role="switch"][aria-label="Garder mes données sur cet appareil"]') && [...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Tout supprimer')`);
     resultats.refus = await js(`(() => {
-      const s = document.querySelector('[role="switch"][aria-label="Garder mes données sur cet appareil"]');
-      if (!s) return 'pas d’interrupteur';
-      if (s.getAttribute('aria-checked') !== 'true') return 'déjà refusée';
-      s.click();
-      return 'cliqué';
+      for (const k of ['swblacksmith-rta-v1', 'swblacksmith-siege-defense-v1']) localStorage.removeItem(k);
+      localStorage.setItem('swblacksmith-persist-v1', '0');
+      return 'posé';
     })()`);
-    await attendre(1500);
     fenetre.webContents.reload();
     await new Promise<void>((r) => fenetre.webContents.once('did-finish-load', () => r()));
     await attendre(4000);
@@ -447,6 +456,26 @@ export async function lancerPreuveSwex(fenetre: BrowserWindow, dossier: string, 
     writeFileSync(join(fixtures, 'Testeur-1.json'), JSON.stringify({ ...manuel, wizard_info: { ...manuel.wizard_info, wizard_id: 1, wizard_name: 'Testeur-bis' } }));
     await attendre(4500);
     resultats.apresAncienExport = { compte: await compteAffiche(), notification: await notification() };
+
+    // 13. « Testeur » suivi de nouveau, puis « Tout supprimer » : la page
+    // rechargée est vide, donc incomplète — un invocateur encore suivi lui
+    // redonnerait son export. Le dossier, lui, reste.
+    await menuCarte();
+    await attendre(300);
+    await choisirAuMenu('Testeur');
+    await attendre(500);
+    resultats.changerAvantPurge = await cliquerDansModale('Changer sans sauvegarder');
+    await attendre(2500);
+    resultats.avantToutSupprimer = { compte: await compteAffiche(), prepa: await compteurPrepa(), reglage: reglageDisque() };
+    await js(`location.hash = '#/parametres/donnees'`);
+    await attendre(1000);
+    resultats.toutSupprimer = await cliquerQuandPret(fenetre, 'Tout supprimer', 2000);
+    await attendre(500);
+    const recharge = new Promise<void>((r) => fenetre.webContents.once('did-finish-load', () => r()));
+    resultats.confirmer = await cliquerDansModale('Tout supprimer');
+    await recharge;
+    await attendre(4000);
+    resultats.apresToutSupprimer = { compte: await compteAffiche(), prepa: await compteurPrepa(), reglage: reglageDisque() };
   } catch (e) {
     resultats.erreur = String(e);
   } finally {
@@ -704,8 +733,13 @@ export async function lancerPreuveDiscord(fenetre: BrowserWindow, dossier: strin
     return false;
   };
   const connecte = `!!document.querySelector('[data-compte-discord="connecte"]')`;
+  // Les recommandations se lisent sous « Decks », quand l'onglet est là.
+  const montrerDecks = async () => {
+    await js(`[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Decks')?.click()`);
+    await attendre(300);
+  };
   // La colonne : le compte, les salons dans leur ordre, les étoiles.
-  const releve = async () => ({
+  const releve = async () => (await montrerDecks(), {
     compte: await js(`document.querySelector('[data-compte-discord]')?.getAttribute('data-compte-discord') ?? null`),
     colonne: await js(`document.querySelector('[data-colonne-provenances]')?.innerText.replace(/\\s+/g, ' ').trim() ?? null`),
     etoiles: await js(`[...document.querySelectorAll('[data-colonne-provenances] button[aria-pressed]')].map((b) => b.getAttribute('aria-label'))`),
@@ -720,6 +754,10 @@ export async function lancerPreuveDiscord(fenetre: BrowserWindow, dossier: strin
     await js(`location.hash = '#/siege/recommandations'`);
     await attendre(1500);
     if (etape === 'connecter') {
+      // Active par défaut : la refuser d'abord, pour voir que rien ne s'écrit.
+      await js(`localStorage.setItem('swblacksmith-persist-v1', '0'); location.reload()`);
+      await new Promise<void>((r) => fenetre.webContents.once('did-finish-load', () => r()));
+      await attendre(2500);
       resultats.depart = await releve();
       // Le guide d'installation : « Inviter le bot » ouvre le navigateur sur
       // le service, qui renvoie vers l'invitation Discord.
@@ -769,7 +807,7 @@ export async function lancerPreuveDiscord(fenetre: BrowserWindow, dossier: strin
       resultats.apresConnexion = await releve();
       // Un favori : le second salon.
       resultats.favori = await js(`(() => {
-        const ligne = [...document.querySelectorAll('[data-colonne-provenances] [data-serveur] > div')].find((d) => d.innerText.includes('blacksmith-reco-offs'));
+        const ligne = [...document.querySelectorAll('[data-colonne-provenances] [data-serveur] > div')].find((d) => d.querySelector('[title="blacksmith-reco-offs"]'));
         const b = ligne?.querySelector('button[aria-pressed]');
         if (!b) return 'pas d’étoile';
         b.click();

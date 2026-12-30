@@ -85,7 +85,7 @@ import { useMarqueursJeu } from './hooks/useMarqueursJeu';
 import ChangementCompteDialog from './components/ChangementCompteDialog';
 import EchecLangue from './components/EchecLangue';
 import { GardeChangementCompte } from './hooks/useEtatSwex';
-import { estBureau, messageEchecChargement, messageEchecSession, sessionBureau, swex, type EchecSession } from './lib/bureau';
+import { estBureau, messageEchecChargement, messageEchecSession, selonSupport, sessionBureau, swex, type EchecSession } from './lib/bureau';
 import { ArtifactDetail, CraftLine, Monster, RelicDetail, RuneDetail } from './types';
 import { useMonsters } from './hooks/useMonsters';
 import { useCustomMonsters } from './hooks/useCustomMonsters';
@@ -1018,6 +1018,10 @@ function Application() {
   // survivre à une action annoncée comme irréversible.
   async function clearAllData() {
     setPurgeGlobale(false);
+    // ⚠️ Application de bureau : l'invocateur suivi par SW Exporter est lâché
+    // (le dossier reste), sinon la page rechargée, vide, recevrait de nouveau
+    // son export. Avant la purge : aucun export ne doit arriver pendant elle.
+    await swex()?.aucunInvocateur();
     await purgeDonneesConservees();
     // Application de bureau : l'app repart vide, sa session en cours,
     // réécrite par un Ctrl+S, le serait avec ce vide. Les fichiers de
@@ -1988,7 +1992,7 @@ function Application() {
         {purgeGlobale && (
           <ConfirmDialog
             titre={textes.donnees.supprimerTitre}
-            message={textes.donnees.supprimerMessage}
+            message={selonSupport(textes.donnees.supprimerMessage, textes.donnees.supprimerMessageApplication)}
             libelleAction={textes.donnees.toutSupprimer}
             destructif
             onCancel={() => setPurgeGlobale(false)}

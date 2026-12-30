@@ -277,8 +277,10 @@ côté du service : [service-discord.md § Application de bureau](../siege/feat-
 
 - **Le stockage est celui de la page**, comme sur le site : `localStorage`
   (prépa, équipes, recos, réglages) et IndexedDB (compte), dans le dossier
-  de l'app — `%APPDATA%\SW Blacksmith` sous Windows. Même règle : « Garder
-  mes données » décide si tout survit à la fermeture.
+  de l'app — `%APPDATA%\SW Blacksmith` sous Windows. ⚠️ Ici
+  tout est **gardé d'office**, sans interrupteur « Garder mes données », sauf
+  refus déjà enregistré ; « Tout supprimer » efface
+  ([persistance.md](../transverse/feat-import-compte/persistance.md)).
 - ⚠️ **Le site et l'app ne partagent rien** (deux origines) : passer de l'un
   à l'autre = réimporter son compte SWEX, exporter puis importer prépa et
   équipes.
@@ -546,7 +548,7 @@ boutons restent affichés, désactivés quand il n'y a rien à faire.
 npm run bureau:preuve                  # l'app se contrôle elle-même (resultats.json)
 npm run bureau:preuve -- --conservation  # les données et la session en cours survivent à la fermeture
 npm run bureau:preuve -- --swex        # le dossier SW Exporter, sur des fixtures : choix, sauvegarde proposée, import complet, exports suivants, relance sans conservation, import manuel qui lâche l'invocateur ; puis le direct du plugin (« Direct », ligne ajoutée, « Mettre à jour mon compte », dossier SWEX intact)
-npm run bureau:preuve -- --session     # « Sauvegarder », « Sauvegarder sous… », conservation refusée
+npm run bureau:preuve -- --session     # « Sauvegarder », « Sauvegarder sous… », conservation refusée d'avance
 npm run bureau:preuve -- --discord     # la connexion à Discord, devant le vrai service et un Discord simulé : code collé, conservation refusée puis acceptée, favori, réouverture, déconnexion
 npm run bureau:preuve -- <dossier> --exe "<app installée>"  # la même chose, sur l'app installée
 npm run bureau:local                   # la regarder

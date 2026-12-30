@@ -13,7 +13,7 @@ meilleur build d'un monstre, partager des recommandations de decks avec sa guild
 
 **Local par défaut.** Pas de compte à créer : l'export de compte que tu importes est lu dans la page
 et n'est jamais envoyé nulle part. Rien ne quitte ton appareil sans un geste de ta part, rien n'est
-conservé sans ton accord, et « Tout supprimer » efface tout.
+conservé sans ton accord (dans l'application de bureau, tout l'est d'office), et « Tout supprimer » efface tout.
 
 ## Le bot Discord
 

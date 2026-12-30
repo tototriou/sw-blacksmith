@@ -27,6 +27,9 @@ export default async function testPersistance() {
 
   /* --- Refus : plus rien ne doit atteindre le disque -------------------- */
 
+  // Activer d'abord : un autre test du même processus peut avoir laissé le
+  // refus en mémoire du module, et un refus répété n'écrit rien.
+  P.setPersistence(true);
   P.setPersistence(false);
   P.saveLocal('swblacksmith-rta-v1', '{"entries":{}}');
   P.saveLocal('swblacksmith-siege-defense-v1', '{"teams":[]}');
@@ -141,5 +144,24 @@ export default async function testPersistance() {
   ];
   for (const [libelle, stockage, attendu] of cas) {
     egal(P.etatDepuisStockage(stockage).actif, attendu, libelle);
+  }
+
+  /* --- Application de bureau : active par défaut ------------------------ */
+
+  egal(P.etatDepuisStockage({}, true), { actif: true, choisi: true }, 'bureau, premier lancement → on conserve, sans poser la question');
+  egal(P.etatDepuisStockage({ 'swblacksmith-theme-v1': 'dark' }, true).actif, true, 'bureau, jamais tranché → on conserve');
+  egal(P.etatDepuisStockage({ 'swblacksmith-persist-v1': '0' }, true), { actif: false, choisi: true }, 'bureau, déjà refusé → le refus reste');
+  egal(P.etatDepuisStockage({ 'swblacksmith-keep-account-v1': '0' }, true).actif, false, 'bureau, refusé par l’ancien réglage → le refus reste');
+  P.setDialogueMasque(false);
+  P.setPersistence(true);
+  ok(!P.dialogueMasque(), 'site : la question revient à chaque import');
+  const globales = globalThis as { swblacksmithBureau?: unknown };
+  globales.swblacksmithBureau = { bureau: true };
+  try {
+    ok(P.dialogueMasque(), 'bureau, conservation active : la question n’est pas posée à l’import');
+    P.setPersistence(false);
+    ok(!P.dialogueMasque(), 'bureau, conservation refusée : elle l’est');
+  } finally {
+    delete globales.swblacksmithBureau;
   }
 }

@@ -88,6 +88,22 @@ des clics). Deux conséquences voulues :
   retard ne doit jamais ressusciter un compte que l'utilisateur vient d'effacer :
   une action explicite annulée par un effet de bord invisible, c'est le pire cas.
 
+### Dans l'application de bureau : gardé d'office
+
+⚠️ **Décision de l'utilisateur** : au bureau, tout est gardé d'office. Rien n'est demandé à
+l'import ni à la première équipe, et les Paramètres n'ont pas d'interrupteur « Garder mes données »
+(`conservationDOffice`). L'app est installée sur la machine de l'utilisateur : tout perdre à chaque
+fermeture (travail, compte, connexion à Discord) surprend plus que le garder.
+
+- **« Tout supprimer » est le seul moyen d'effacer**, sur un ordinateur partagé par exemple. Sa
+  confirmation nomme aussi la connexion à Discord, qui part avec le reste.
+
+- **Un refus reste un refus** (`etatDepuisStockage`, `parDefaut`) : le défaut ne vaut que sans choix
+  enregistré. Qui l'avait refusé garde l'interrupteur et la question à l'import, jusqu'à ce qu'il
+  accepte. ⚠️ L'interrupteur réactivé reste en place jusqu'à la prochaine ouverture des
+  Paramètres : un clic ne déplace pas ce qu'on vient de cliquer.
+- **Le site et l'application Android ne changent pas** : rien n'y est conservé sans accord.
+
 ### La question est POSÉE, pas planquée dans un réglage
 
 > ⚠️ **Le réglage vaut pour TOUTE l'app**, pas seulement pour le compte : prépa
@@ -212,7 +228,8 @@ utilisateur**, où les navigateurs accordent plus volontiers.
 ## Un seul interrupteur pour toute l'app — [usePersistence.ts](src/hooks/usePersistence.ts)
 
 Prépa RTA, équipes de siège, recommandations, catégories, monstres perso **et**
-compte importé sont conservés **si et seulement si** l'utilisateur l'a accepté.
+compte importé sont conservés **si et seulement si** l'utilisateur l'a accepté — au bureau, tant
+qu'il ne l'a pas refusé.
 Rien n'est envoyé à un serveur. Aucune authentification.
 
 - ⚠️ **Un seul régime de mémoire.** Si les équipes survivaient au
@@ -285,10 +302,12 @@ Ce qui part :
 - dans l'**application de bureau**, la **session en cours** est oubliée : l'app
   repart vide, et un Ctrl+S réécrirait le fichier avec ce vide. La
   **connexion à Discord** aussi (`discord.json`), comme toute donnée gardée
-  avec « Garder mes données ».
+  avec « Garder mes données ». Et l'**invocateur suivi** par SW Exporter est
+  lâché, sinon son export reviendrait au rechargement.
 
 Ce qui reste :
 
+- dans l'application de bureau, le **dossier de SW Exporter** choisi ;
 - les **réglages** (`CLES_DE_REGLAGE`) : choix de conservation, mesure de
   score, langue, thème, thème clair, overcap, adversaire de référence, builds les plus rapides,
   objectifs du compte, recommandations masquées ;
