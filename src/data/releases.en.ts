@@ -10,7 +10,7 @@ import type { Release } from './journal';
 export const RELEASES_EN: Release[] = [
   {
     version: '2.8.4',
-    date: '2026-12-29',
+    date: '2026-12-30',
     title: 'The app opens faster and keeps your data safer',
     changes: [
       { kind: 'fix', scope: 'Application', text: 'The app opens faster: each page loads when you need it, in your language only.' },
@@ -20,6 +20,10 @@ export const RELEASES_EN: Release[] = [
       { kind: 'fix', scope: 'Application', text: 'Fonts ship with the app: same look offline, and no more requests to Google.' },
       { kind: 'fix', scope: 'Recommendations', text: 'A recommendation is saved when you pause typing, no longer at every letter, and those from Discord take up to half the space.' },
       { kind: 'fix', scope: 'Siege', text: 'Moving between recommendations, statistics and settings no longer rereads every Discord channel each time.' },
+      { kind: 'feat', scope: 'Siege', text: 'Publishing a member’s report now picks the channel named after them.' },
+      { kind: 'fix', scope: 'My account', text: 'On desktop, rune markers changed in game update while you play, even with “Live” off.' },
+      { kind: 'fix', scope: 'My account', text: 'A marker renamed in game takes its new name without logging in again, once the SW Blacksmith Live plugin is updated.' },
+      { kind: 'fix', scope: 'My account', text: 'On desktop, a file imported by hand shows right away, markers included, even if “Live” was on.' },
     ],
   },
   {

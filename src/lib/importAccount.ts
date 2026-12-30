@@ -175,14 +175,16 @@ const indexRunes = memoByData((data: any): ReadonlyMap<number, any> => {
 // ⚠️ **Aucune valeur ne dit « aucun marqueur »** : une rune sans marqueur est
 // simplement ABSENTE de la liste. Chaque rune_id y figure au plus une fois
 // (vérifié sur deux exports réels).
+//
+// ⚠️ Une liste du jeu peut arriver en objet indexé (`{"1": …, "3": …}`) :
+// `listeDuJeu` la lit aussi.
+const listeDuJeu = (x: unknown): any[] => (Array.isArray(x) ? x : x && typeof x === 'object' ? Object.values(x) : []);
 export const indexRuneMarkers = memoByData((data: any): ReadonlyMap<number, number> => {
   const m = new Map<number, number>();
-  if (Array.isArray(data?.rune_lock_list)) {
-    for (const e of data.rune_lock_list) {
-      const id = Number(e?.rune_id);
-      const type = Number(e?.lock_type);
-      if (Number.isFinite(id) && Number.isInteger(type) && type > 0) m.set(id, type);
-    }
+  for (const e of listeDuJeu(data?.rune_lock_list)) {
+    const id = Number(e?.rune_id);
+    const type = Number(e?.lock_type);
+    if (Number.isFinite(id) && Number.isInteger(type) && type > 0) m.set(id, type);
   }
   return m;
 });
@@ -971,8 +973,7 @@ export function parseUsedRuneIds(src: AccountSource): number[] {
 export function parseRuneMarkerLabels(src: AccountSource): Record<number, string> {
   const data = parseAccountSource(src);
   const labels: Record<number, string> = {};
-  if (!data || !Array.isArray(data.markers)) return labels;
-  for (const m of data.markers) {
+  for (const m of listeDuJeu(data?.markers)) {
     if (Number(m?.type) !== 1) continue;
     const n = Number(m?.sub_type);
     const texte = typeof m?.description === 'string' ? m.description.trim() : '';
