@@ -24,7 +24,7 @@ import SetsPortes from '../SetsPortes';
 import MonsterGear from '../MonsterGear';
 import { statutEquipe, raisonSansVerdict } from '../../lib/siegeStatut';
 import { ampliCamp, analyseAutomatique, combatAuto, EntreeAuto } from '../../lib/speedTuneAuto';
-import { arteBuffDeSlot, deckPourSpeedTune } from '../../lib/speedTuneDeck';
+import { deckPourSpeedTune } from '../../lib/speedTuneDeck';
 import { choixDeLEquipe } from '../../lib/sortsSpeedTune';
 import { useDonneesKit } from '../../hooks/useDonneesKit';
 import NumberField from '../../ui/NumberField';
@@ -166,8 +166,9 @@ export default function SiegeTeam({
       // Le lead voyage DANS l'entrée (`entree.lead`) : le second argument n'est
       // que le repli pour un monstre qui n'en porte pas.
       combat: combatAuto(entree, 0, donneesKitSlots, equipe),
-      // Le buff de vitesse compté pour lui, en % (bouton « Buff VIT »), amplifié comme dans l'outil.
-      buff: slot.buffVit ? buffVitesse((arteBuffDeSlot(slot) ?? 0) + ampliCamp(equipe, donneesKitSlots)) : 0,
+      // Le buff de vitesse compté pour lui, en % (bouton « Buff VIT »). Sans son artéfact « Effet
+      // aug. VIT » : on règle ses runes sur le buff normal. L'amplification d'équipe compte.
+      buff: slot.buffVit ? buffVitesse(ampliCamp(equipe, donneesKitSlots)) : 0,
     };
   });
   const slotDangers = slotInfos.map(({ combat, buff }) => tickDanger(combat, buff));

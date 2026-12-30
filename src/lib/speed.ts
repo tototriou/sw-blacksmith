@@ -34,7 +34,7 @@ export const TICKS_DE_COMBAT: { n: number; value: number }[] = [
 // Le buff de vitesse du jeu, en %.
 export const BUFF_VITESSE = 30;
 
-// Le même, amplifié par l'artéfact « Effet aug. VIT » et par l'équipe (Miriam). Entier TRONQUÉ,
+// Le même, amplifié par l'équipe (Miriam). Entier TRONQUÉ,
 // multiplié avant d'être divisé : la règle du moteur de speedTune.ts.
 export const buffVitesse = (amplification = 0): number => Math.floor((BUFF_VITESSE * (100 + amplification)) / 100);
 

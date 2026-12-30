@@ -75,8 +75,10 @@ la place dit des ticks se compte sous un buff de vitesse : l'écart, les deux bo
 - La ligne de la base donne aussi la vitesse sous buff (« Buff VIT +30 % : 341 »), arrondie au
   supérieur.
 - **Même calcul que le speed tuning** ([feat-formule.md](../speed-tuning/feat-formule.md)) : vitesse
-  buffée non arrondie, buff amplifié par l'artéfact « Effet aug. VIT » du monstre et par l'équipe
-  (Miriam), tronqué à l'entier. Le pourcentage compté s'affiche à côté de la vitesse de base.
+  buffée non arrondie, buff amplifié par l'équipe (Miriam), tronqué à l'entier. Le pourcentage
+  compté s'affiche à côté de la vitesse de base.
+- ⚠️ **L'artéfact « Effet aug. VIT » n'est pas compté** : on règle ses runes sur le buff normal, +30 %.
+  « Voir le speed tune », lui, le compte.
 - ⚠️ **Le buff est supposé actif dès le premier tick.** Posé en cours de route par un allié, il en
   faut davantage : « Voir le speed tune » le calcule. L'infobulle du bouton le dit.
 - Dans une équipe avec un Swift ou Leo, le bouton suffit à faire apparaître l'écart ; le verdict

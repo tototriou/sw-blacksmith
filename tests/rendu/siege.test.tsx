@@ -201,7 +201,7 @@ export function testRenduSiegeTicksVoisins() {
   ok(!texte(120, 0).includes('(tick 4)') && texte(300, 286).includes('+14 au-dessus de 286'), 'sans buff, rien ne change');
   ok(texte(275, 0, ['swift'], { buffVit: true }).includes('tick 4 (358) atteint'), 'équipe Swift : le buff demandé montre son tick');
   const gear = { base: {}, runes: Array.from({ length: 6 }, (_, i) => ({ slot: i + 1 })), artifacts: [{ subs: [{ code: 206, value: 10 }] }, { subs: [] }], relic: null } as unknown as GearSet;
-  ok(texte(262, 0, [], { buffVit: true, gear }).includes('Buff VIT +33 %'), 'l’artéfact « Effet aug. VIT » amplifie le buff');
+  ok(texte(262, 0, [], { buffVit: true, gear }).includes('Buff VIT +30 % : 341'), 'l’artéfact « Effet aug. VIT » n’est pas compté');
   ok(texte(280, 0, [], { buffVit: true }, true).includes('Tous au tick') && texte(280, 0, [], {}, true).includes('Pas au tick'), '« Vérifier mes speed » compte le buff');
   setChoixLangue('en');
   try {
