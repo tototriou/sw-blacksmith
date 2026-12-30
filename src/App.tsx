@@ -1018,6 +1018,10 @@ function Application() {
   // survivre à une action annoncée comme irréversible.
   async function clearAllData() {
     setPurgeGlobale(false);
+    // ⚠️ Application de bureau : l'invocateur suivi par SW Exporter est lâché
+    // (le dossier reste), sinon la page rechargée, vide, recevrait de nouveau
+    // son export. Avant la purge : aucun export ne doit arriver pendant elle.
+    await swex()?.aucunInvocateur();
     await purgeDonneesConservees();
     // Application de bureau : l'app repart vide, sa session en cours,
     // réécrite par un Ctrl+S, le serait avec ce vide. Les fichiers de

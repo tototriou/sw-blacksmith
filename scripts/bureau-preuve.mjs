@@ -19,7 +19,7 @@
 // ajoutée au fichier live, la carte du plugin et « Mettre à jour mon compte »
 // de la page SW Exporter, rien d'écrit dans le dossier de SWEX ; enfin une
 // relance avec la conservation refusée (tout importé) et un import manuel qui
-// lâche l'invocateur suivi.
+// lâche l'invocateur suivi ; et « Tout supprimer », qui le lâche aussi.
 // `--session` (docs/02-app/transverse/) : conservation refusée,
 // « Sauvegarder » depuis les Paramètres, Ctrl K, Ctrl+S et la barre du haut,
 // puis « Sauvegarder sous… » ; chaque fichier relu par `lireSession`.
@@ -254,7 +254,7 @@ if (discord) {
   writeFileSync(resolve(fixtures, 'Autre-2.json'), JSON.stringify({ ...compte, wizard_info: { ...compte.wizard_info, wizard_id: 2, wizard_name: 'Autre' } }));
   const r = lancerElectronEtAttendre(
     { SWBLACKSMITH_PREUVE: dossier, SWBLACKSMITH_PREUVE_SWEX: fixtures, SWBLACKSMITH_PREUVE_COMPTE: source },
-    90_000,
+    150_000,
     exe
   );
   if (r.error) throw r.error;
@@ -317,6 +317,14 @@ if (discord) {
       typeof res.apresImportManuel?.reglage?.dossier === 'string',
     'après l’import manuel, l’export de l’ancien invocateur ne s’applique plus':
       res.apresAncienExport?.compte === 'Manuel' && res.apresAncienExport?.notification === 'aucune',
+    'Tout supprimer : le compte suivi ne revient pas':
+      res.avantToutSupprimer?.compte === 'Testeur-bis' &&
+      res.avantToutSupprimer?.reglage?.fichier === 'Testeur-1.json' &&
+      res.confirmer === 'cliqué' &&
+      res.apresToutSupprimer?.compte !== 'Testeur-bis' &&
+      res.apresToutSupprimer?.prepa !== res.avantToutSupprimer?.prepa &&
+      res.apresToutSupprimer?.reglage?.fichier === null &&
+      res.apresToutSupprimer?.reglage?.dossier === res.avantToutSupprimer?.reglage?.dossier,
     'aucune erreur': !res.erreur,
   };
   for (const [quoi, bon] of Object.entries(verdicts)) console.log(`${bon ? 'ok' : 'KO'}  ${quoi}`);

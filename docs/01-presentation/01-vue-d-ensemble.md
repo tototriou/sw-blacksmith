@@ -12,9 +12,10 @@ Linux), proposée par la page Télécharger du site.
 
 Il n'y a **pas de compte à créer**. L'export de compte qu'on importe est lu **dans la page** : il
 n'est jamais téléversé. Rien ne quitte l'appareil sans un geste de l'utilisateur
-([local-par-defaut.md](../04-decisions/adr/local-par-defaut.md)). Rien n'est conservé sans
-accord — au bureau, tout est gardé d'office : un seul interrupteur décide pour toute l'app, et « Tout supprimer » efface tout. Aucune
-mesure d'audience.
+([local-par-defaut.md](../04-decisions/adr/local-par-defaut.md)). Sur le site et dans
+l'application Android, rien n'est conservé sans accord : un seul interrupteur décide pour toute
+l'app. Au bureau, tout est gardé d'office. Partout, « Tout supprimer » efface tout. Aucune mesure
+d'audience.
 
 ## Ce qu'on y trouve
 

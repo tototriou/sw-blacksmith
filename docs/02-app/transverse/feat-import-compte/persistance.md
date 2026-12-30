@@ -302,10 +302,12 @@ Ce qui part :
 - dans l'**application de bureau**, la **session en cours** est oubliée : l'app
   repart vide, et un Ctrl+S réécrirait le fichier avec ce vide. La
   **connexion à Discord** aussi (`discord.json`), comme toute donnée gardée
-  avec « Garder mes données ».
+  avec « Garder mes données ». Et l'**invocateur suivi** par SW Exporter est
+  lâché, sinon son export reviendrait au rechargement.
 
 Ce qui reste :
 
+- dans l'application de bureau, le **dossier de SW Exporter** choisi ;
 - les **réglages** (`CLES_DE_REGLAGE`) : choix de conservation, mesure de
   score, langue, thème, thème clair, overcap, adversaire de référence, builds les plus rapides,
   objectifs du compte, recommandations masquées ;

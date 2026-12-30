@@ -179,7 +179,7 @@ export async function lancerPreuveConservation(fenetre: BrowserWindow, dossier: 
 // seulement, la prépa RTA et le siège INCHANGÉS. Puis le direct du plugin
 // SWEX ; une relance avec la conservation refusée (tout importé) ; enfin un
 // import manuel : l'invocateur suivi est lâché, ses exports ne s'appliquent
-// plus.
+// plus ; et « Tout supprimer », qui le lâche aussi.
 export async function lancerPreuveSwex(fenetre: BrowserWindow, dossier: string, fixtures: string, compte: string) {
   mkdirSync(dossier, { recursive: true });
   const resultats: Record<string, unknown> = {};
@@ -456,6 +456,26 @@ export async function lancerPreuveSwex(fenetre: BrowserWindow, dossier: string, 
     writeFileSync(join(fixtures, 'Testeur-1.json'), JSON.stringify({ ...manuel, wizard_info: { ...manuel.wizard_info, wizard_id: 1, wizard_name: 'Testeur-bis' } }));
     await attendre(4500);
     resultats.apresAncienExport = { compte: await compteAffiche(), notification: await notification() };
+
+    // 13. « Testeur » suivi de nouveau, puis « Tout supprimer » : la page
+    // rechargée est vide, donc incomplète — un invocateur encore suivi lui
+    // redonnerait son export. Le dossier, lui, reste.
+    await menuCarte();
+    await attendre(300);
+    await choisirAuMenu('Testeur');
+    await attendre(500);
+    resultats.changerAvantPurge = await cliquerDansModale('Changer sans sauvegarder');
+    await attendre(2500);
+    resultats.avantToutSupprimer = { compte: await compteAffiche(), prepa: await compteurPrepa(), reglage: reglageDisque() };
+    await js(`location.hash = '#/parametres/donnees'`);
+    await attendre(1000);
+    resultats.toutSupprimer = await cliquerQuandPret(fenetre, 'Tout supprimer', 2000);
+    await attendre(500);
+    const recharge = new Promise<void>((r) => fenetre.webContents.once('did-finish-load', () => r()));
+    resultats.confirmer = await cliquerDansModale('Tout supprimer');
+    await recharge;
+    await attendre(4000);
+    resultats.apresToutSupprimer = { compte: await compteAffiche(), prepa: await compteurPrepa(), reglage: reglageDisque() };
   } catch (e) {
     resultats.erreur = String(e);
   } finally {
