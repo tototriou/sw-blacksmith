@@ -36,6 +36,7 @@ interface MonstreExporte {
   nom: string;
   vitesseRunes: number | null;
   tick: number;
+  buffVit?: boolean; // absent = non
   sets: string[];
   // Runes, artéfacts, relique et stats de base — seulement si l'auteur a choisi
   // de les joindre. Même clé que la prépa RTA.
@@ -92,6 +93,7 @@ export function exporterEquipes(
           nom: partage ? m!.name : '',
           vitesseRunes: partage ? (sl?.runeSpeed ?? null) : null,
           tick: partage ? (sl?.tick ?? 0) : 0,
+          ...(partage && sl?.buffVit ? { buffVit: true } : {}),
           sets: partage ? (sl?.sets ?? []) : [],
           ...(equipement ? { equipement } : {}),
         };
@@ -112,7 +114,7 @@ export type LectureSiege =
       ok: true;
       cote: CoteSiege;
       equipes: {
-        slots: { monsterId: string | null; runeSpeed: number | null; tick: number; sets: string[]; gearPartage?: GearSet }[];
+        slots: { monsterId: string | null; runeSpeed: number | null; tick: number; buffVit?: boolean; sets: string[]; gearPartage?: GearSet }[];
       }[];
       // Monstres du fichier absents des données chargées : leur emplacement
       // reste vide.
@@ -175,6 +177,7 @@ export function lireEquipes(texte: string, monsters: Monster[], t: Dictionnaire)
           monsterId: m ? String(m.id) : null,
           runeSpeed: m && typeof mx?.vitesseRunes === 'number' ? mx.vitesseRunes : null,
           tick: m && typeof mx?.tick === 'number' ? mx.tick : 0,
+          ...(m && mx?.buffVit === true ? { buffVit: true } : {}),
           sets: m && Array.isArray(mx?.sets) ? mx.sets.filter((s): s is string => typeof s === 'string') : [],
           ...(gearPartage ? { gearPartage } : {}),
         };

@@ -60,7 +60,8 @@ Idéale avec beaucoup d'équipes (import offense ~50).
 ### Vue détaillée (dépliée)
 - **3 slots** (`grid`, 1 col mobile / 3 cols ≥ sm). **Slot 0 = Leader** (couronne).
 - Dans **chaque slot** : **boutons de tick** propres au monstre (voir
-  [feat-speed-tick.md](feat-speed-tick.md)).
+  [feat-speed-tick.md](feat-speed-tick.md)), puis **« Buff VIT »**, qui les compte sous un buff de
+  vitesse.
 
 > Les **sets de runes** (`slot.sets`, clés `RUNE_SETS`) sont renseignés à
 > **l'import** de compte (extraits des runes du deck) ; vides pour un monstre
@@ -109,7 +110,7 @@ Idéale avec beaucoup d'équipes (import offense ~50).
   sans duplication ni changement de l'ordre du DOM — le téléphone garde le
   sien ;
 - l'**écart au tick** (« manque 12 pour 239 », « +3 au-dessus de 286 »,
-  « pile au tick ») se pose **juste après la vitesse de combat** qu'il
+  « pile au tick », « tick 4 (358) atteint +5 ») se pose **juste après la vitesse de combat** qu'il
   qualifie : au bout de la rangée des ticks, il passerait seul à la ligne,
   calé à droite ;
 - **tout est centré sur sa ligne** : les flèches et la croix sur la ligne du

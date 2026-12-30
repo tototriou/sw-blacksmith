@@ -630,7 +630,7 @@ export default function SiegeBoard({
               onPickMonster={siege.setSlotMonster}
               onClearSlot={siege.clearSlot}
               onSlotRune={siege.setSlotRune}
-              onSlotTick={siege.setSlotTick}
+              onSlotBuffVit={siege.setSlotBuffVit}
               onDismissAlert={siege.dismissTickAlert}
               onSwap={siege.swapSlots}
             />
