@@ -2799,6 +2799,7 @@ export const en: Dictionnaire = {
     equipeVide: 'empty team',
     ticks: { fast: 'Fast', slow: 'Slow' },
     fautes: {
+      sousBuff: (nom: string) => `${nom} (SPD buff)`,
       sousLePlusLent: (nom: string, n: number, v: number, manque: number) => `${nom} does not reach tick ${n} (${v}): ${manque} short.`,
       dessusDuPlusRapide: (nom: string, n: number, v: number, trop: number) => `${nom} passes tick ${n} (${v}): ${trop} too many.`,
       // `haut` : le tick plus rapide, pas atteint ; `bas` : le plus lent, franchi.
@@ -3417,6 +3418,10 @@ export const en: Dictionnaire = {
     off: 'Off',
     nePlusViser: (tick: number) => `Stop aiming for tick ${tick}`,
     viser: (tick: number) => `Aim for tick ${tick}`,
+    buffVit: 'SPD buff',
+    avecBuffVit: 'See the speed each tick requires under a speed buff, active from the start of the battle',
+    sansBuffVit: 'Stop counting the speed buff',
+    buffCompte: (pct: number) => `SPD buff +${pct}%`,
     retirerTitre: (nom: string) => `Remove ${nom} from this team?`,
     retirerMessage:
       'Its set speed and its target tick go with it. The slot becomes free, the other two monsters are not touched.',

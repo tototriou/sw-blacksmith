@@ -14,6 +14,8 @@ import {
   tickTeamMessage,
   fautePhrase,
   indicationsTick,
+  buffVitesse,
+  tickSousBuff,
   LeadInfo,
 } from '../../lib/speed';
 import MonsterPicker from '../MonsterPicker';
@@ -22,8 +24,8 @@ import MonsterAvatar from '../MonsterAvatar';
 import SetsPortes from '../SetsPortes';
 import MonsterGear from '../MonsterGear';
 import { statutEquipe, raisonSansVerdict } from '../../lib/siegeStatut';
-import { analyseAutomatique, combatAuto, EntreeAuto } from '../../lib/speedTuneAuto';
-import { deckPourSpeedTune } from '../../lib/speedTuneDeck';
+import { ampliCamp, analyseAutomatique, combatAuto, EntreeAuto } from '../../lib/speedTuneAuto';
+import { arteBuffDeSlot, deckPourSpeedTune } from '../../lib/speedTuneDeck';
 import { choixDeLEquipe } from '../../lib/sortsSpeedTune';
 import { useDonneesKit } from '../../hooks/useDonneesKit';
 import NumberField from '../../ui/NumberField';
@@ -54,6 +56,7 @@ interface Props {
   onClearSlot: (teamId: string, idx: number) => void;
   onSlotRune: (teamId: string, idx: number, value: number | null) => void;
   onSlotTick: (teamId: string, idx: number, tick: number) => void;
+  onSlotBuffVit: (teamId: string, idx: number, actif: boolean) => void;
   // Mode « Vérifier mes speed » (bouton de la barre d'actions, éteint par
   // défaut) : sans lui, toutes les équipes restent neutres.
   checkTicks: boolean;
@@ -79,6 +82,7 @@ export default function SiegeTeam({
   onClearSlot,
   onSlotRune,
   onSlotTick,
+  onSlotBuffVit,
   checkTicks,
   onDismissAlert,
   onVoirSpeedTune,
@@ -128,7 +132,7 @@ export default function SiegeTeam({
   // pour un même monstre, sur deux écrans.
   const slotInfos = team.slots.map((slot, i) => {
     const m = slot.monsterId ? monsterById.get(slot.monsterId) ?? null : null;
-    if (!m) return { monster: null, combat: null };
+    if (!m) return { monster: null, combat: null, buff: 0 };
     const entree: EntreeAuto = {
       id: `${i}`,
       monster: m,
@@ -163,9 +167,11 @@ export default function SiegeTeam({
       // Le lead voyage DANS l'entrée (`entree.lead`) : le second argument n'est
       // que le repli pour un monstre qui n'en porte pas.
       combat: combatAuto(entree, 0, donneesKitSlots, equipe),
+      // Le buff de vitesse compté pour lui, en % (bouton « Buff VIT »), amplifié comme dans l'outil.
+      buff: slot.buffVit ? buffVitesse((arteBuffDeSlot(slot) ?? 0) + ampliCamp(equipe, donneesKitSlots)) : 0,
     };
   });
-  const slotDangers = slotInfos.map(({ combat }) => tickDanger(combat));
+  const slotDangers = slotInfos.map(({ combat, buff }) => tickDanger(combat, buff));
   const hasMonsters = slotInfos.some((s) => s.monster);
   // Tick à vérifier pour tous les sets — SAUF si l'équipe a au moins un Swift
   // (équipe speed, on vise la vitesse max) ou contient Leo.
@@ -244,9 +250,10 @@ export default function SiegeTeam({
   // (`ordreDeJeu`) : une liste de problèmes se lit dans la chronologie.
   const messageTick = tickTeamMessage(
     slotInfos
-      .map(({ monster, combat }, i) => ({
+      .map(({ monster, combat, buff }, i) => ({
         nom: monster?.name ?? e.ceMonstre,
         danger: slotDangers[i],
+        buff,
         combat,
       }))
       .sort((a, b) => (b.combat ?? -Infinity) - (a.combat ?? -Infinity)),
@@ -453,7 +460,7 @@ export default function SiegeTeam({
               }`}
               title={
                 slotDanger
-                  ? fautePhrase(monster?.name ?? e.ceMonstre, slotDanger, textes)
+                  ? fautePhrase(monster?.name ?? e.ceMonstre, slotDanger, textes, slotInfos[idx].buff)
                   : undefined
               }
             >
@@ -467,6 +474,7 @@ export default function SiegeTeam({
                 regleLead={regleLead}
                 leadInfo={leadInfo}
                 combat={slotInfos[idx].combat}
+                buff={slotInfos[idx].buff}
                 sansTick={teamHasSwift || hasLeo}
                 monsters={monsters}
                 usedIds={usedIds}
@@ -478,6 +486,7 @@ export default function SiegeTeam({
                 onClear={() => onClearSlot(team.id, idx)}
                 onRune={(v) => onSlotRune(team.id, idx, v)}
                 onTick={(t) => onSlotTick(team.id, idx, t)}
+                onBuffVit={(actif) => onSlotBuffVit(team.id, idx, actif)}
                 onMoveTo={(to) => onSwap(team.id, idx, to)}
                 onDragStart={() => setDragFrom(idx)}
                 onDragEnd={() => setDragFrom(null)}
@@ -499,7 +508,7 @@ export default function SiegeTeam({
            chacune sous `sm`, où la carte EMPILE le portrait au-dessus du nom et
            de la ligne vitesse + sets — côte à côte, la vitesse ne passait plus. */
         <div className="flex flex-row gap-1.5 compact:gap-1">
-          {slotInfos.map(({ monster, combat }, idx) => {
+          {slotInfos.map(({ monster, combat, buff }, idx) => {
             const danger = statut === 'rouge' ? slotDangers[idx] : null;
             const sets = team.slots[idx].sets ?? [];
             // Le sien, ou celui reçu d'un fichier d'équipes (`gearPartage`).
@@ -515,7 +524,7 @@ export default function SiegeTeam({
                 }}
                 title={
                   danger
-                    ? fautePhrase(monster?.name ?? e.ceMonstre, danger, textes)
+                    ? fautePhrase(monster?.name ?? e.ceMonstre, danger, textes, buff)
                     : canDetail
                       ? textes.carteRta.voirRunes
                       : e.modifier
@@ -814,6 +823,8 @@ interface SlotProps {
   // (`combatAuto`, passif compris). La recalculer ici en repartait sans le
   // passif : la carte dépliée affichait un autre nombre que la carte compacte.
   combat: number | null;
+  // Le buff de vitesse sous lequel ses ticks se comptent, en % (0 : aucun).
+  buff: number;
   // Équipe Swift ou avec Leo : aucun tick à lui signaler d'office.
   sansTick: boolean;
   monsters: Monster[];
@@ -824,6 +835,7 @@ interface SlotProps {
   onClear: () => void;
   onRune: (v: number | null) => void;
   onTick: (tick: number) => void;
+  onBuffVit: (actif: boolean) => void;
   onMoveTo: (to: number) => void;
   onDragStart: () => void;
   onDragEnd: () => void;
@@ -839,6 +851,7 @@ function SlotContent({
   regleLead,
   leadInfo,
   combat,
+  buff,
   sansTick,
   monsters,
   usedIds,
@@ -847,6 +860,7 @@ function SlotContent({
   onClear,
   onRune,
   onTick,
+  onBuffVit,
   onMoveTo,
   onDragStart,
   onDragEnd,
@@ -929,8 +943,9 @@ function SlotContent({
   // reste : aucune couleur d'état ne dit « plus que nécessaire, sans faute ».
   // Un autre tick ATTEINT est en `good` ; ce qui manque pour le tick SUIVANT, sans être celui
   // qu'on vise, est en `warn`.
-  // Une équipe Swift ou avec Leo ne se juge pas au tick : on ne lui en parle que si elle en vise un.
-  const indications = sansTick && tick === 0 ? [] : indicationsTick(combat, tick);
+  // Une équipe Swift ou avec Leo ne se juge pas au tick : on ne lui en parle que si elle en vise un,
+  // ou si on a demandé à voir ce monstre sous un buff de vitesse.
+  const indications = sansTick && tick === 0 && buff === 0 ? [] : indicationsTick(combat, tick, buff);
   const ecart =
     indications.length === 0 ? null : (
       <span className="inline-flex flex-wrap items-center gap-1">
@@ -1098,6 +1113,7 @@ function SlotContent({
           </div>
           <div className="mt-1 font-mono text-micro text-ink-dim compact:mt-0.5 compact:text-nano">
             {e.base(base ?? '—')}
+            {buff > 0 && ` · ${e.buffCompte(buff)}`}
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 lg:col-start-1 lg:row-start-2">
@@ -1129,10 +1145,18 @@ function SlotContent({
             key={t.key}
             active={tick === t.value}
             onClick={() => onTick(tick === t.value ? 0 : t.value)}
-            label={`${textes.siege.ticks[t.key]} ${t.value}`}
-            title={tick === t.value ? e.nePlusViser(t.value) : e.viser(t.value)}
+            label={`${textes.siege.ticks[t.key]} ${tickSousBuff(t.value, buff)}`}
+            title={(tick === t.value ? e.nePlusViser : e.viser)(tickSousBuff(t.value, buff))}
           />
         ))}
+        {/* Les vitesses des ticks, ci-contre et dans l'écart, deviennent celles qu'il faut AVANT
+            le buff : le numéro de tick visé, lui, ne change pas. */}
+        <TickBtn
+          active={buff > 0}
+          onClick={() => onBuffVit(buff === 0)}
+          label={e.buffVit}
+          title={buff > 0 ? e.sansBuffVit : e.avecBuffVit}
+        />
       </div>
 
       {/* TÉLÉPHONE : l'écart au tick sur sa ligne (manque / surplus) */}

@@ -2,8 +2,8 @@
 // chiffre qu'un joueur compare avec son jeu, et le premier qu'il signale s'il
 // est faux. Règle : docs/02-app/transverse/.
 
-import { TICKS_DE_COMBAT, combatSpeed, ficheSpeedForTick, indicationsTick, pctSpeedBonus, swiftFlat, tickDanger, tickTeamMessage } from '../src/lib/speed';
-import { speedForTick } from '../src/lib/speedTune';
+import { TICKS_DE_COMBAT, buffVitesse, combatSpeed, ficheSpeedForTick, indicationsTick, pctSpeedBonus, swiftFlat, tickDanger, tickTeamMessage, ticksDeCombat } from '../src/lib/speed';
+import { simuler, speedForTick } from '../src/lib/speedTune';
 import { fr } from '../src/i18n/fr';
 import { egal, ok, titre } from './outils';
 
@@ -63,7 +63,7 @@ export default function testVitesse() {
 
   // Les ticks voisins, 4 et 7 : y caler un monstre est aussi « être au tick ».
   egal(TICKS_DE_COMBAT.map((t) => t.value), TICKS_DE_COMBAT.map((t) => speedForTick(t.n)), 'les vitesses des ticks 4 à 7 suivent la formule');
-  egal([358, 363, 373, 205, 220].map(tickDanger), [null, null, null, null, null], 'aux ticks 4 et 7, dans la marge → rien à signaler');
+  egal([358, 363, 373, 205, 220].map((v) => tickDanger(v)), [null, null, null, null, null], 'aux ticks 4 et 7, dans la marge → rien à signaler');
   egal(tickDanger(350), { tick: 358, kind: 'below', diff: 8 }, 'à 8 sous le tick 4 → raté de peu');
   egal(tickDanger(200), { tick: 205, kind: 'below', diff: 5 }, 'à 5 sous le tick 7 → raté de peu');
   egal(tickDanger(194), null, 'loin sous le tick 7 → rien à signaler');
@@ -94,6 +94,32 @@ export default function testVitesse() {
   egal(indicationsTick(205, 0), [{ genre: 'atteint', ...tick7, diff: 0 }], 'sans tick visé, pile au tick 7');
   egal(indicationsTick(180, 0), [], 'sans tick visé, loin de tout tick → rien');
   egal(indicationsTick(null, 286), [], 'vitesse inconnue → rien');
+
+  // Sous un buff de vitesse : la vitesse à atteindre AVANT le buff.
+  egal(ticksDeCombat(), TICKS_DE_COMBAT, 'sans buff, les ticks habituels');
+  egal([0, 9, 10, 35].map(buffVitesse), [30, 32, 33, 40], 'le buff amplifié est un entier tronqué');
+  egal(ticksDeCombat(30).map((t) => t.value), [275, 220, 184, 157], 'sous +30 % : 275 pour le tick 4, 220 pour le tick 5');
+  for (const buff of [30, 33, 40]) {
+    for (const { n, value } of ticksDeCombat(buff)) {
+      const tour = (combat: number) =>
+        simuler([{ id: 'a', camp: 'allie', combat, speedMod: Object.fromEntries(Array.from({ length: 12 }, (_, i) => [i + 1, buff])) }], 12)
+          .actions[0]?.tick;
+      egal([tour(value), tour(value - 1)], [n, n + 1], `le speed tuning confirme : ${value} sous +${buff} % joue au tick ${n}, ${value - 1} au suivant`);
+    }
+  }
+  egal(indicationsTick(280, 0, 30), [{ genre: 'atteint', n: 4, tick: 275, diff: 5 }], '280 sous buff → tick 4 atteint');
+  egal(
+    indicationsTick(262, 286, 30),
+    [{ genre: 'auDessus', tick: 220, diff: 42 }, { genre: 'suivant', n: 4, tick: 275, diff: 13 }],
+    '262 sous buff → 13 de plus pour le tick 4'
+  );
+  egal(indicationsTick(220, 286, 30), [{ genre: 'pile', tick: 220, diff: 0 }], 'le tick 5 visé reste le tick 5 : 220 sous buff');
+  egal([tickDanger(280, 30), tickDanger(280)?.tick], [null, 286], '280 est au tick sous buff, pas sans');
+  egal(
+    tickTeamMessage([{ nom: 'Camille', danger: tickDanger(262, 30), buff: 30 }], fr),
+    'Camille (Buff VIT) est entre le tick 4 (275) et le tick 5 (220) : il manque 13 pour le tick 4, 42 de trop pour le tick 5.',
+    'le message dit que le buff est compté'
+  );
 
   // ⚠️ Le message doit dire dans QUEL SENS corriger, et NOMMER chaque monstre
   // fautif. Un message d'équipe ne pouvait pas décrire trois situations

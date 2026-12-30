@@ -2962,6 +2962,7 @@ export const fr = {
     // Le message d'une équipe mal calée : chaque monstre fautif est nommé, sans
     // accord de genre (le genre d'un monstre n'est pas dans les données).
     fautes: {
+      sousBuff: (nom: string) => `${nom} (Buff VIT)`,
       sousLePlusLent: (nom: string, n: number, v: number, manque: number) => `${nom} n'atteint pas le tick ${n} (${v}) : il manque ${manque}.`,
       dessusDuPlusRapide: (nom: string, n: number, v: number, trop: number) => `${nom} dépasse le tick ${n} (${v}) : ${trop} de trop.`,
       // `haut` : le tick plus rapide, pas atteint ; `bas` : le plus lent, franchi.
@@ -3618,6 +3619,10 @@ export const fr = {
     off: 'Off',
     nePlusViser: (tick: number) => `Ne plus viser le tick ${tick}`,
     viser: (tick: number) => `Viser le tick ${tick}`,
+    buffVit: 'Buff VIT',
+    avecBuffVit: 'Voir la vitesse à atteindre pour chaque tick sous un buff de vitesse, actif dès le début du combat',
+    sansBuffVit: 'Ne plus compter le buff de vitesse',
+    buffCompte: (pct: number) => `Buff VIT +${pct} %`,
     retirerTitre: (nom: string) => `Retirer ${nom} de cette équipe ?`,
     retirerMessage:
       "Sa vitesse saisie et son tick visé partent avec lui. L'emplacement redevient libre, les deux autres monstres ne sont pas touchés.",

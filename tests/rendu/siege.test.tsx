@@ -8,7 +8,7 @@ import SiegeTeam from '../../src/components/siege/SiegeTeam';
 import { setChoixLangue } from '../../src/hooks/useLangue';
 import { useSiegeState, SiegeSide } from '../../src/hooks/useSiegeState';
 import { runeSpeedForTarget } from '../../src/lib/speed';
-import type { GearSet, Monster } from '../../src/types';
+import type { GearSet, Monster, SiegeSlot } from '../../src/types';
 import { egal, faussLocalStorage, monstersJson, ok, titre } from '../outils';
 import { bouton, boutons, rendre, texteVisible, valeurs } from './outils-rendu';
 
@@ -128,7 +128,7 @@ export function testRenduSiegeEdition() {
       onPickMonster={rien}
       onClearSlot={rien}
       onSlotRune={rien}
-      onSlotTick={rien}
+      onSlotTick={rien} onSlotBuffVit={rien}
       checkTicks={false}
       onDismissAlert={rien}
       onVoirSpeedTune={rien}
@@ -167,15 +167,16 @@ export function testRenduSiegeTicksVoisins() {
   const monsterById = new Map(MONSTRES.map((m) => [String(m.id), m]));
   const lushen = monsterById.get(id('Lushen', 'wind'))!;
   const rien = () => {};
-  const texte = (combat: number, tick: number, sets: string[] = []) => {
+  const html = (combat: number, tick: number, sets: string[] = [], plus: Partial<SiegeSlot> = {}, checkTicks = false) => {
     const seul = equipe([['Lushen', 'wind'], ['', ''], ['', '']], [runeSpeedForTarget(lushen.stats.speed, 0, combat, sets.includes('swift')), null, null], 0);
-    const team = { ...seul, slots: seul.slots.map((s, i) => ({ ...s, tick: i === 0 ? tick : 0, sets: i === 0 ? sets : [] })) };
-    return texteVisible(rendre(
+    const team = { ...seul, slots: seul.slots.map((s, i) => ({ ...s, tick: i === 0 ? tick : 0, sets: i === 0 ? sets : [], ...(i === 0 ? plus : {}) })) };
+    return rendre(
       <SiegeTeam team={team} index={0} monsters={MONSTRES} monsterById={monsterById} expanded onToggleExpand={rien}
-        onRemoveTeam={rien} onPickMonster={rien} onClearSlot={rien} onSlotRune={rien} onSlotTick={rien}
-        checkTicks={false} onDismissAlert={rien} onSwap={rien} />
-    ));
+        onRemoveTeam={rien} onPickMonster={rien} onClearSlot={rien} onSlotRune={rien} onSlotTick={rien} onSlotBuffVit={rien}
+        checkTicks={checkTicks} onDismissAlert={rien} onSwap={rien} />
+    );
   };
+  const texte = (...a: Parameters<typeof html>) => texteVisible(html(...a));
   const rapide = texte(363, 286);
   ok(rapide.includes('tick 4 (358) atteint +5') && !rapide.includes('au-dessus de 286'), '363 en visant 286 : « tick 4 (358) atteint +5 »');
   for (const v of [347, 348]) {
@@ -186,6 +187,17 @@ export function testRenduSiegeTicksVoisins() {
   ok(texte(200, 0).includes('manque 5 pour 205 (tick 7)'), '200 sans tick visé : « manque 5 pour 205 (tick 7) »');
   ok(texte(205, 0).includes('tick 7 (205) atteint'), '205 sans tick visé : « tick 7 (205) atteint »');
   ok(!/tick 4 \(358\)/.test(texte(363, 0, ['swift'])), 'équipe Swift sans tick visé : on ne lui parle pas de tick');
+
+  // « Buff VIT » : les mêmes repères, à la vitesse qu'il faut avant le buff.
+  const sansBuff = bouton(html(262, 0), 'Buff VIT');
+  ok(!!sansBuff && !texte(262, 0).includes('275'), 'le bouton « Buff VIT » est là, éteint');
+  const buff = texte(262, 0, [], { buffVit: true });
+  ok(buff.includes('manque 13 pour 275 (tick 4)') && buff.includes('Buff VIT +30 %'), '262 sous buff : « manque 13 pour 275 (tick 4) »');
+  ok(buff.includes('Rapide 220') && buff.includes('Lent 184'), 'les ticks à viser suivent le buff');
+  ok(texte(275, 0, ['swift'], { buffVit: true }).includes('tick 4 (275) atteint'), 'équipe Swift : le buff demandé montre son tick');
+  const gear = { base: {}, runes: Array.from({ length: 6 }, (_, i) => ({ slot: i + 1 })), artifacts: [{ subs: [{ code: 206, value: 10 }] }, { subs: [] }], relic: null } as unknown as GearSet;
+  ok(texte(262, 0, [], { buffVit: true, gear }).includes('Buff VIT +33 %'), 'l’artéfact « Effet aug. VIT » amplifie le buff');
+  ok(texte(280, 0, [], { buffVit: true }, true).includes('Tous au tick') && texte(280, 0, [], {}, true).includes('Pas au tick'), '« Vérifier mes speed » compte le buff');
   setChoixLangue('en');
   try {
     ok(texte(363, 286).includes('tick 4 (358) reached +5'), 'en anglais : « tick 4 (358) reached +5 »');
@@ -219,7 +231,7 @@ export function testRenduSiegeArtefactsDimension() {
           onPickMonster={rien}
           onClearSlot={rien}
           onSlotRune={rien}
-          onSlotTick={rien}
+          onSlotTick={rien} onSlotBuffVit={rien}
           checkTicks={false}
           onDismissAlert={rien}
           onVoirSpeedTune={rien}

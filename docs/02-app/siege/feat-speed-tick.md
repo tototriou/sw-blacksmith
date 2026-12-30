@@ -54,6 +54,31 @@ combat = base + runes + ceil( base × (15 + lead) / 100 )
 - Migration : un tick enregistré au niveau de l'équipe est repris comme tick
   par défaut de chaque slot au chargement.
 
+### « Buff VIT » : le tick d'un monstre sous un buff de vitesse
+
+À côté des ticks, un bouton **par monstre** (`slot.buffVit`), éteint par défaut. Allumé, tout ce que
+la place dit des ticks se compte sous un buff de vitesse : l'écart, les deux boutons de tick,
+« Vérifier mes speed » et son message (« Camille (Buff VIT) est entre… »).
+
+| | tick 4 | tick 5 | tick 6 | tick 7 |
+|---|---|---|---|---|
+| sans buff | 358 | 286 | 239 | 205 |
+| sous +30 % | 275 | 220 | 184 | 157 |
+
+- ⚠️ **Le seuil baisse, la vitesse affichée ne monte pas** (`ticksDeCombat(buff)`) : « manque 13
+  pour 275 (tick 4) » est en points de vitesse à mettre sur les runes. Un écart sur la vitesse
+  buffée demanderait à l'utilisateur de le diviser par 1,3.
+- **Même calcul que le speed tuning** ([feat-formule.md](../speed-tuning/feat-formule.md)) : vitesse
+  buffée non arrondie, buff amplifié par l'artéfact « Effet aug. VIT » du monstre et par l'équipe
+  (Miriam), tronqué à l'entier. Le pourcentage compté s'affiche à côté de la vitesse de base.
+- ⚠️ **Le buff est supposé actif dès le premier tick.** Posé en cours de route par un allié, il en
+  faut davantage : « Voir le speed tune » le calcule. L'infobulle du bouton le dit.
+- Le tick visé reste le même tick : 286 enregistré, 220 affiché.
+- Dans une équipe avec un Swift ou Leo, le bouton suffit à faire apparaître l'écart ; le verdict
+  d'une équipe Swift reste celui de son speed tune.
+- Gardé avec l'équipe, par le suivi de l'export et dans un fichier d'équipes ; il part avec le
+  monstre, et un réimport complet du compte le remet à zéro, comme les ticks.
+
 ⚠️ **La vitesse de combat affichée est celle de l'outil** (`combatAuto`) : elle
 ajoute au calcul de base (runes + lead + Swift) le **gain du passif** du monstre —
 Shumar +15 en permanence, Chilling +20 par buff porté. Sans ce gain, le siège

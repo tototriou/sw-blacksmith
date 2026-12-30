@@ -80,6 +80,7 @@ function load(cle: string, n: number, ancienne?: string): SiegeState {
           monsterId: s && typeof s.monsterId === 'string' ? s.monsterId : null,
           runeSpeed: s && typeof s.runeSpeed === 'number' ? s.runeSpeed : null,
           tick: s && typeof s.tick === 'number' ? s.tick : legacyTick,
+          ...(s && s.buffVit === true ? { buffVit: true } : {}),
           sets: s && Array.isArray(s.sets) ? s.sets.filter((x): x is string => typeof x === 'string') : [],
           gear: s && (s as { gear?: unknown }).gear && typeof (s as { gear?: unknown }).gear === 'object' ? ((s as { gear?: GearSet }).gear) : undefined,
           ...(s && Number.isInteger(s.unitId) && s.unitId! > 0 ? { unitId: s.unitId } : {}),
@@ -112,6 +113,7 @@ export interface UseSiegeState {
   setSlotRune: (teamId: string, idx: number, value: number | null) => void;
   setLead: (teamId: string, lead: number) => void;
   setSlotTick: (teamId: string, idx: number, tick: number) => void;
+  setSlotBuffVit: (teamId: string, idx: number, actif: boolean) => void;
   dismissTickAlert: (teamId: string, dismissed: boolean) => void;
   // Les sorts et les cibles choisis dans « Voir le speed tune ».
   setSortsSpeedTune: (teamId: string, sorts: SortsSpeedTune | undefined) => void;
@@ -127,7 +129,7 @@ export interface UseSiegeState {
   // fichier d'équipes (voir lib/siegeShare).
   appendTeams: (
     teams: {
-      slots: { monsterId: string | null; runeSpeed: number | null; sets?: string[]; tick?: number; gearPartage?: GearSet }[];
+      slots: { monsterId: string | null; runeSpeed: number | null; sets?: string[]; tick?: number; buffVit?: boolean; gearPartage?: GearSet }[];
     }[]
   ) => void;
   clearAll: () => void;
@@ -190,11 +192,11 @@ function useEquipes(cle: string, n: number, ancienne?: string): UseSiegeState {
 
   // ⚠️ L'équipement REÇU part avec le monstre qu'il décrivait : laissé là, les
   // runes de l'auteur s'afficheraient sous un autre monstre. L'exemplaire du
-  // jeu part de même : il désignait l'ancien monstre.
+  // jeu part de même : il désignait l'ancien monstre ; et le buff de vitesse aussi.
   const setSlotMonster = useCallback(
     (teamId: string, idx: number, monsterId: string) =>
       updateSlot(teamId, idx, (sl) => {
-        const { gearPartage: _recu, unitId: _exemplaire, ...reste } = sl;
+        const { gearPartage: _recu, unitId: _exemplaire, buffVit: _buff, ...reste } = sl;
         return { ...reste, monsterId };
       }),
     [updateSlot]
@@ -219,6 +221,12 @@ function useEquipes(cle: string, n: number, ancienne?: string): UseSiegeState {
   const setSlotTick = useCallback(
     (teamId: string, idx: number, tick: number) =>
       updateSlot(teamId, idx, (sl) => ({ ...sl, tick })),
+    [updateSlot]
+  );
+
+  const setSlotBuffVit = useCallback(
+    (teamId: string, idx: number, actif: boolean) =>
+      updateSlot(teamId, idx, ({ buffVit: _avant, ...sl }) => (actif ? { ...sl, buffVit: true } : sl)),
     [updateSlot]
   );
 
@@ -305,7 +313,7 @@ function useEquipes(cle: string, n: number, ancienne?: string): UseSiegeState {
   const appendTeams = useCallback(
     (
       teams: {
-        slots: { monsterId: string | null; runeSpeed: number | null; sets?: string[]; tick?: number; gearPartage?: GearSet }[];
+        slots: { monsterId: string | null; runeSpeed: number | null; sets?: string[]; tick?: number; buffVit?: boolean; gearPartage?: GearSet }[];
       }[]
     ) => {
       setState((s) => ({
@@ -321,6 +329,7 @@ function useEquipes(cle: string, n: number, ancienne?: string): UseSiegeState {
                 runeSpeed: sl && typeof sl.runeSpeed === 'number' ? sl.runeSpeed : null,
                 tick: sl && typeof sl.tick === 'number' ? sl.tick : 0,
                 sets: sl && Array.isArray(sl.sets) ? sl.sets : [],
+                ...(sl && sl.buffVit === true ? { buffVit: true } : {}),
                 ...(sl && sl.gearPartage && typeof sl.gearPartage === 'object' ? { gearPartage: sl.gearPartage } : {}),
               };
             }),
@@ -344,6 +353,7 @@ function useEquipes(cle: string, n: number, ancienne?: string): UseSiegeState {
     setSlotRune,
     setLead,
     setSlotTick,
+    setSlotBuffVit,
     dismissTickAlert,
     setSortsSpeedTune,
     swapSlots,

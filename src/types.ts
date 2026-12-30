@@ -363,6 +363,7 @@ export interface SiegeSlot {
   monsterId: string | null;
   runeSpeed: number | null;
   tick: number; // vitesse de combat cible pour CE monstre (0 = aucun tick)
+  buffVit?: boolean; // ses ticks se comptent sous un buff de vitesse
   sets?: string[]; // sets de runes actifs (clés RUNE_SETS), renseignés à l'import
   gear?: GearSet; // détail runes/artéfacts/relique (deck de siège), renseigné à l'import
   // L'exemplaire du jeu (`unit_id`) du deck importé : Mes équipes le garde pour

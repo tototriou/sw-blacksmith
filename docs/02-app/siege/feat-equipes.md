@@ -60,7 +60,8 @@ Idéale avec beaucoup d'équipes (import offense ~50).
 ### Vue détaillée (dépliée)
 - **3 slots** (`grid`, 1 col mobile / 3 cols ≥ sm). **Slot 0 = Leader** (couronne).
 - Dans **chaque slot** : **boutons de tick** propres au monstre (voir
-  [feat-speed-tick.md](feat-speed-tick.md)).
+  [feat-speed-tick.md](feat-speed-tick.md)), puis **« Buff VIT »**, qui les compte sous un buff de
+  vitesse.
 
 > Les **sets de runes** (`slot.sets`, clés `RUNE_SETS`) sont renseignés à
 > **l'import** de compte (extraits des runes du deck) ; vides pour un monstre

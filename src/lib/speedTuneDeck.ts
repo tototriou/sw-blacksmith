@@ -17,7 +17,7 @@ const SUB_EFFET_VIT = 206;
 // propriété, et leurs effets s'ajoutent. L'équipement reçu d'un fichier
 // d'équipes (`gearPartage`) compte aussi : c'est celui qui donne sa vitesse à
 // l'équipe telle qu'on l'a reçue.
-function arteBuffDeSlot(slot: SiegeSlot): number | null {
+export function arteBuffDeSlot(slot: SiegeSlot): number | null {
   let total = 0;
   for (const art of (slot.gear ?? slot.gearPartage)?.artifacts ?? []) {
     for (const sub of art.subs) {

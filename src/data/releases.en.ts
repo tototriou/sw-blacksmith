@@ -26,6 +26,7 @@ export const RELEASES_EN: Release[] = [
       { kind: 'fix', scope: 'My account', text: 'On desktop, a file imported by hand shows right away, markers included, even if “Live” was on.' },
       { kind: 'feat', scope: 'Siege', text: 'Siege and Arena: a monster’s speed also tells whether it reaches tick 4 (358) or tick 7 (205), or how much it is short.' },
       { kind: 'feat', scope: 'Siege', text: 'The speed check accepts ticks 4 and 7, and tells which ticks an off-tick monster sits between, with both gaps.' },
+      { kind: 'feat', scope: 'Siege', text: 'Siege and Arena: “SPD buff”, on each monster, gives the speed each tick requires under a speed buff.' },
     ],
   },
   {
