@@ -43,6 +43,7 @@ Code dans **`bureau/`** (hors de `src/` : il tourne dans Node) :
   `swexDimension.ts` (la saison de l'arène dimensionnelle tenue par le plugin SWEX) ;
   `swexGuilde.ts` (les fichiers de guilde du plugin : les sièges) ;
   `swexHistorique.ts` (l'archive du compte du plugin : l'historique des runes) ;
+- `travaux.ts` (le travail rangé de chaque compte) ;
 - `session.ts` + `sessionPur.ts` (session en cours : « Sauvegarder » la réécrit, « Sauvegarder
   sous… », `session.json` ; dossier SW Blacksmith et son sous-dossier `sessions`,
   `dossier-swblacksmith.json`) ;
@@ -70,8 +71,8 @@ choix d'un invocateur, « Mon compte » ensuite), `src/hooks/useCompteDirect.ts`
 `src/components/account/InterrupteurDirect.tsx` (l'interrupteur « Direct » des vues de « Mon compte »),
 `src/hooks/useEtatSwex.ts` (l'état du dossier, lu
 par les Réglages et par `SidebarCompte`, dont la carte devient le menu des invocateurs ; ses choix
-passent par la garde `GardeChangementCompte`), `src/components/ChangementCompteDialog.tsx`
-(« Sauvegarder ta session ? » avant un changement de compte), `src/hooks/useSessionEnCours.ts`
+passent par `OuvrirInvocateur`), `src/components/ChangementCompteDialog.tsx`
+(« Sauvegarder ta session ? » avant de remplacer un travail que rien ne garde), `src/hooks/useSessionEnCours.ts`
 (la session en cours, « Garder mes données » redit au bureau ; `useEtatSession` pour la ligne
 « Dossier SW Blacksmith » de `SettingsList`, bloc « Mes données » de la section Compte et données). Comportement :
 [bureau/](../02-app/bureau/README.md).

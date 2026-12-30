@@ -3,11 +3,11 @@ import Bouton from '../ui/Bouton';
 import { Modale } from '../ui/Dialogs';
 import { useTraduction } from '../hooks/useLangue';
 
-// Avant un changement de compte (application de bureau : choisir un autre
-// invocateur du dossier SW Exporter, ou un dossier, qui peut en désigner un
-// d'office) quand le travail a changé depuis la
-// dernière sauvegarde. Le compte choisi remplace prépa RTA, siège et
-// « Mon compte » : on propose de garder l'actuel dans une session d'abord.
+// Avant de remplacer un travail que rien ne garde (application de bureau) :
+// charger une session, ou quitter un compte que l'app ne sait pas nommer (repris
+// d'une version qui n'enregistrait pas son identifiant). Partout ailleurs, le
+// travail se range tout seul au changement de compte.
+// Spec : docs/02-app/transverse/feat-travail-par-compte.md.
 //
 // ⚠️ **Le défaut ne perd rien** : « Sauvegarder et changer » est mis en avant
 // et reçoit le focus ; « Changer sans sauvegarder », la seule action qui perd,

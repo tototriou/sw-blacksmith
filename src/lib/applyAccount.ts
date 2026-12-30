@@ -237,9 +237,8 @@ export function pagesVides(contenus: Record<PageRattrapable, number>): PageRattr
 }
 
 // Ce que fait la page d'un export du compte suivi :
-// - `tout` : l'import complet — après le choix d'un invocateur (`complet`),
-//   ou sur une page sans compte ni équipes (conservation refusée : rien à
-//   perdre) ;
+// - `tout` : l'import complet, sur une page sans compte ni équipes — un compte
+//   ouvert pour la première fois, ou la conservation refusée : rien à perdre ;
 // - sinon `compte` : « Mon compte » se met à jour pour un export NOUVEAU, ou
 //   sans compte ; un export déjà lu, redonné au lancement pour une page vide,
 //   ne le réapplique pas (il remettrait l'Optimizer à zéro à chaque
@@ -249,14 +248,13 @@ export function pagesVides(contenus: Record<PageRattrapable, number>): PageRattr
 //   travail reste (suiviExport.ts). Une page pleine JAMAIS suivie (`jamaisSuivies`) s'actualise
 //   aussi d'un export déjà lu : il l'a été par une version qui ne l'actualisait pas.
 export function planExportSuivi(e: {
-  complet: boolean;
   nouveau: boolean;
   aCompte: boolean;
   aDesEquipes: boolean;
   contenus: Record<PageRattrapable, number>;
   jamaisSuivies: readonly PageRattrapable[];
 }): { tout: boolean; compte: boolean; pages: PageRattrapable[]; actualiser: PageRattrapable[] } {
-  if (e.complet || (!e.aCompte && !e.aDesEquipes)) return { tout: true, compte: true, pages: [], actualiser: [] };
+  if (!e.aCompte && !e.aDesEquipes) return { tout: true, compte: true, pages: [], actualiser: [] };
   const pages = pagesVides(e.contenus);
   const pleines = (Object.keys(e.contenus) as PageRattrapable[]).filter((p) => !pages.includes(p));
   return { tout: false, compte: e.nouveau || !e.aCompte, pages, actualiser: e.nouveau ? pleines : pleines.filter((p) => e.jamaisSuivies.includes(p)) };

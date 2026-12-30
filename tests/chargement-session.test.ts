@@ -8,6 +8,8 @@ import 'fake-indexeddb/auto';
 import { indexedDB } from 'fake-indexeddb';
 import { ACCOUNT_SCHEMA, clearAccount, loadAccount, type StoredAccount } from '../src/lib/accountStore';
 import { appliquerSession, sessionChargee } from '../src/lib/chargementSession';
+import { creerEquipe } from '../src/lib/equipesEnregistrees';
+import { chargerEquipes, enregistrerEquipes, viderEquipes } from '../src/lib/equipesStore';
 import { runesUtiliseesVides } from '../src/lib/importAccount';
 import { messageEchecChargement } from '../src/lib/bureau';
 import { CLES_SESSION, composerSession, ecrireSession, lireSession } from '../src/lib/session';
@@ -16,6 +18,7 @@ import { lireTravail, setPersistence } from '../src/hooks/usePersistence';
 import { photographierMemoire } from '../src/hooks/useStickyState';
 import type { OptimizerState } from '../src/hooks/useOptimizerState';
 import { fr } from '../src/i18n/fr';
+import { monstreEx } from './equipes-enregistrees.test';
 import { egal, faussLocalStorage, ok, titre } from './outils';
 
 const RTA = 'swblacksmith-rta-v1';
@@ -37,8 +40,15 @@ const compte: StoredAccount = {
   runeMarkerLabels: {},
 };
 
-const session = (avecCompte: boolean) =>
+const equipe = (id: string) => ({
+  ...creerEquipe(id, 'arene/offense', `Équipe ${id}`, new Date(0)),
+  monstres: [monstreEx('a', 1, 11), monstreEx('b', 2, 12)],
+  leader: 'a',
+});
+
+const session = (avecCompte: boolean, equipes: ReturnType<typeof equipe>[] = []) =>
   composerSession({
+    equipes,
     maintenant: new Date(0),
     versionApp: 'test',
     stockage: { [RTA]: '{"entries":{"7":{}}}', [THEME]: 'dark' },
@@ -62,6 +72,9 @@ export async function testChargementSession() {
   ok(c?.nom === 'ma-session.json' && c.compte?.wizardName === 'Testeur', 'le nom et le compte, pour App.tsx');
   egal(c?.optimizer, { sortBy: 'spd' }, 'la photo de l’Optimizer, rejouée après le montage');
   egal(c?.avertissements, ['comptePerime'], 'les avertissements de la lecture');
+  egal(c?.equipes, null, 'une session sans équipes : « Mes équipes » ne change pas');
+  await appliquerSession(session(true, [equipe('s1')]), 's.json', []);
+  egal(sessionChargee()?.equipes?.map((e) => e.id), ['s1'], 'avec équipes, conservation refusée : gardées pour l’écran');
 
   titre('charger une session · conservation acceptée : sur le disque');
   // ⚠️ testPersistance, plus tôt dans le même lancement, retire IndexedDB
@@ -76,8 +89,15 @@ export async function testChargementSession() {
     egal((await loadAccount())?.wizardName, 'Testeur', 'le compte : écrit dans IndexedDB');
     await appliquerSession(session(false), 's.json', []);
     egal(await loadAccount(), null, 'une session sans compte : celui d’avant est effacé');
+    const ids = async () => (await chargerEquipes())?.equipes.map((e) => e.id);
+    await enregistrerEquipes([equipe('avant')]);
+    await appliquerSession(session(false), 's.json', []);
+    egal(await ids(), ['avant'], 'une session sans équipes : celles qui sont là restent');
+    await appliquerSession(session(false, [equipe('s1')]), 's.json', []);
+    egal(await ids(), ['s1'], 'une session avec équipes : elles remplacent celles d’avant');
   } finally {
     await clearAccount();
+    await viderEquipes();
     setPersistence(false);
   }
 }

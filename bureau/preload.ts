@@ -156,6 +156,10 @@ contextBridge.exposeInMainWorld(
       charger: () => ipcRenderer.invoke('bureau:session-charger'),
       confirmerChargement: () => ipcRenderer.invoke('bureau:session-charger-confirmer'),
       aCharger: () => ipcRenderer.invoke('bureau:session-a-charger'),
+      // Changer de compte : ranger le travail de celui qu'on quitte, préparer
+      // celui du compte choisi pour le redémarrage (`aCharger`).
+      compteGarde: (id: string) => ipcRenderer.invoke('bureau:compte-garde', id),
+      changerCompte: (demande: unknown) => ipcRenderer.invoke('bureau:compte-changer', demande),
       choisirDossier: () => ipcRenderer.invoke('bureau:session-choisir-dossier'),
       oublierDossier: () => ipcRenderer.invoke('bureau:session-oublier-dossier'),
       oublier: () => ipcRenderer.invoke('bureau:session-oublier'),

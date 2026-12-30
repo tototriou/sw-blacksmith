@@ -694,6 +694,8 @@ calcul dans [ajoutOffenseReco.ts](../../../src/lib/ajoutOffenseReco.ts) ;
 - **Sous l'interrupteur unique de conservation** (`usePersistence`) : écrites
   seulement si l'utilisateur l'a accepté ; sans accord, elles vivent en mémoire pour
   la session.
+- Dans l'application de bureau, **chaque compte a ses équipes**
+  ([feat-travail-par-compte.md](../transverse/feat-travail-par-compte.md)).
 - **État « jamais demandé »** (jamais au bureau, où la conservation est active par défaut) : la première équipe créée ou importée pose la question
   de conservation (`KeepAccountDialog`), comme le premier import de compte. Fermer
   sans répondre n'enregistre rien. Une fois la question tranchée, créer une équipe

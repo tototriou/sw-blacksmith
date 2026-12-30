@@ -5,7 +5,8 @@ import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import App from '../../src/App';
 import { setPersistence, viderMiroir } from '../../src/hooks/usePersistence';
-import type { EquipesSwex, ExportSwex } from '../../src/lib/bureau';
+import { loadAccount } from '../../src/lib/accountStore';
+import type { DemandeCompte, EquipesSwex, ExportSwex } from '../../src/lib/bureau';
 import type { MarqueursJeu } from '../../src/lib/marqueursJeu';
 import type { RtaState, SiegeState } from '../../src/types';
 import compte from '../fixtures/compte-miniature.json';
@@ -31,6 +32,8 @@ let donnerMarqueurs: ((m: MarqueursJeu | null) => void) | null = null;
 const equipesLues: string[] = [];
 const lus: number[] = [];
 const prets: boolean[] = [];
+// Les changements de compte demandés : « annulee », la page ne redémarre pas.
+const changements: DemandeCompte[] = [];
 function posePont() {
   const section = (surcharge: Record<string, unknown> = {}) =>
     new Proxy(surcharge, { get: (o, nom: string) => o[nom] ?? (nom.startsWith('sur') ? () => () => {} : async () => null) });
@@ -41,7 +44,8 @@ function posePont() {
     equipesLues: (cle: string) => equipesLues.push(cle),
     pret: (incomplete: boolean) => prets.push(incomplete), lu: (m: number) => lus.push(m), dimensionLue: () => {},
   });
-  const valeurs: Record<string, unknown> = { bureau: true, plateforme: 'linux', couleurs: () => {}, langue: () => {}, coeursPhysiques: async () => null, swex };
+  const session = section({ changerCompte: async (d: DemandeCompte) => (changements.push(d), { issue: 'annulee' }) });
+  const valeurs: Record<string, unknown> = { session, bureau: true, plateforme: 'linux', couleurs: () => {}, langue: () => {}, coeursPhysiques: async () => null, swex };
   (globalThis as { swblacksmithBureau?: unknown }).swblacksmithBureau = new Proxy(valeurs, { get: (o, nom: string) => o[nom] ?? section() });
 }
 
@@ -65,15 +69,15 @@ export async function scenario(): Promise<[boolean, string][]> {
   flushSync(() => racine.render(<App />));
   await attendre(() => donner !== null, 'l’abonnement aux exports');
   let t = 1;
-  const recevoir = async (e: Export, complet = false, nouveau = true) => {
-    flushSync(() => donner!({ texte: JSON.stringify(e), modifie: ++t, nouveau, fichier: 'Testeur-1.json', complet } as ExportSwex));
+  const recevoir = async (e: Export, nouveau = true, fichier = 'Testeur-1.json') => {
+    flushSync(() => donner!({ texte: JSON.stringify(e), modifie: ++t, nouveau, fichier } satisfies ExportSwex));
     await pause();
   };
 
-  // Le choix de l'invocateur : tout.
-  await recevoir(compte as Export, true);
+  // Le premier export, sur une page vide : tout.
+  await recevoir(compte as Export);
   const spd = (s: SiegeState, i: number, j: number) => s.teams[i].slots[j].runeSpeed!;
-  verifier(defense().teams.length === 2 && offense().teams.length > 0 && Object.keys(rta().entries).length > 0, 'le choix de l’invocateur remplit les pages');
+  verifier(defense().teams.length === 2 && offense().teams.length > 0 && Object.keys(rta().entries).length > 0, 'une page vide : l’export remplit tout');
   const [d0, r0, o0] = [defense(), rta(), offense()];
 
   // Le travail : un lead, un tick, une section, une équipe composée.
@@ -125,7 +129,7 @@ export async function scenario(): Promise<[boolean, string][]> {
 
   // Redonné sans être nouveau : rien ne bouge.
   const fige = localStorage.getItem('swblacksmith-siege-defense-v1');
-  await recevoir(compte as Export, false, false);
+  await recevoir(compte as Export, false);
   verifier(localStorage.getItem('swblacksmith-siege-defense-v1') === fige, 'un export déjà lu, redonné : les pages pleines ne bougent pas');
   racine2.unmount();
 
@@ -142,7 +146,7 @@ export async function scenario(): Promise<[boolean, string][]> {
   const vitesse = spd(defense(), 0, 0);
   const reparti = structuredClone(decks);
   for (const u of reparti.unit_list) for (const r of u.runes ?? []) if (r.rune_id === 1001) r.pri_eff = [8, 32];
-  await recevoir(reparti, false, false);
+  await recevoir(reparti, false);
   verifier(spd(defense(), 0, 0) === vitesse - 10, 'et l’export déjà lu l’actualise');
 
   // Les marqueurs de runes, « Direct » coupé : l'onglet Optimisation les suit.
@@ -192,6 +196,34 @@ export async function scenario(): Promise<[boolean, string][]> {
   verifier(montre('Premier (1)') && !montre('À vendre ('), 'import manuel : les marqueurs du fichier');
   await importer([[1002, 2], [2001, 4]], [[2, 'Renommé'], [4, 'Autre']]);
   verifier(montre('Renommé (1)') && montre('Autre (1)') && !montre('Premier ('), 'le même compte réimporté : marqueurs et noms relus');
+  verifier(changements.length === 0, 'le même compte, suivi ou importé : aucun changement de compte');
+
+  // L'export d'un AUTRE compte : il fait changer de compte, rien ne se mêle.
+  const autre = structuredClone(reparti);
+  autre.wizard_info = { wizard_id: 2, wizard_name: 'Invité' };
+  for (const u of autre.unit_list) for (const r of u.runes ?? []) if (r.rune_id === 1001) r.pri_eff = [8, 57];
+  const travail = () => ['swblacksmith-rta-v1', 'swblacksmith-siege-defense-v1', 'swblacksmith-siege-offense-v1'].map((c) => localStorage.getItem(c)).join();
+  const avantAutre = travail();
+  const compteLu = async () => JSON.stringify(await loadAccount());
+  const compteAvantAutre = await compteLu();
+  const lusAvant = lus.length;
+  await recevoir(autre, true, 'Invite-2.json');
+  await attendre(() => changements.length === 1, 'la demande de changement (export suivi)');
+  const [suivi] = changements;
+  verifier(suivi.vers.id === '2' && suivi.fichier === 'Invite-2.json' && suivi.importe === null && suivi.depart?.id === '1', 'export d’un autre compte : changement demandé, le travail de l’affiché à ranger');
+  verifier(travail() === avantAutre && (await compteLu()) === compteAvantAutre && lus.length === lusAvant, 'et rien n’est appliqué ni marqué lu');
+
+  location.hash = '#/parametres/donnees';
+  await attendre(() => !!document.querySelector('input[type=file][accept*=json]') && !bouton('Marqueurs'), 'le champ d’import');
+  const choix = new DataTransfer();
+  choix.items.add(new File([JSON.stringify(autre)], 'autre.json', { type: 'application/json' }));
+  const champ = document.querySelector<HTMLInputElement>('input[type=file][accept*=json]')!;
+  champ.files = choix.files;
+  champ.dispatchEvent(new Event('change', { bubbles: true }));
+  await attendre(() => changements.length === 2, 'la demande de changement (fichier importé)');
+  const manuel = changements[1];
+  verifier(manuel.vers.id === '2' && manuel.fichier === null && manuel.importe === JSON.stringify(autre) && manuel.depart?.id === '1', 'fichier d’un autre compte importé à la main : changement demandé, avec le fichier');
+  verifier(!bouton('Remplacer') && travail() === avantAutre && (await compteLu()) === compteAvantAutre, 'sans rien remplacer');
   racine3.unmount();
   return preuves;
 }

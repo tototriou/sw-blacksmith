@@ -226,12 +226,6 @@ ici.
   fidèles, et l'exclusion automatique « Défenses siège », qui ne lit que
   `monsterId`, aussi :
   [feat-exclusion.md § Exclusion manuelle — un monstre précis, dans n'importe quelle source](feat-exclusion.md).
-- **La réinitialisation des exclusions manuelles au changement de compte ne
-  vaut que depuis le dernier chargement de la page.** L'identité du compte
-  importé (`wizardIdRef`, `App.tsx`) n'est pas persistée, et
-  `StoredAccount` ne garde pas le `wizard_id` : après un rechargement, le
-  premier import d'un autre compte que celui conservé ne vide pas
-  `excludedSelectors`.
 
 ## Dégâts réels
 

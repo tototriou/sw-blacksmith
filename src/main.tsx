@@ -18,7 +18,7 @@ import { chargerLeResteAuRepos, PAGES } from './pages/chargeurs';
 surveillerDebordement();
 
 // ⚠️ **Une session chargée s'applique AVANT l'import de l'app** (application
-// de bureau, « Charger… » : voir src/lib/chargementSession.ts). Des réglages
+// de bureau, « Charger… » ou un changement de compte : voir src/lib/chargementSession.ts). Des réglages
 // se lisent au chargement de leur module (thème, langue, mesure…) : l'app
 // n'est donc importée qu'ensuite. Les imports ci-dessus n'en entraînent
 // aucun : `prechargerApp` (vite.config.ts) le vérifie à chaque build, et fait
@@ -33,9 +33,15 @@ async function demarrer() {
   if (aCharger) {
     // Importés ici seulement : ils entraînent l'essentiel du calcul de
     // l'Optimizer, que le premier fichier du site n'a pas à porter.
-    const [{ lireSession }, { appliquerSession }] = await Promise.all([import('./lib/session'), import('./lib/chargementSession')]);
-    const lecture = lireSession(aCharger.texte);
-    if (lecture.ok) await appliquerSession(lecture.session, aCharger.nom, lecture.avertissements);
+    const [{ lireSession }, { appliquerSession, appliquerTravailDuCompte }] = await Promise.all([import('./lib/session'), import('./lib/chargementSession')]);
+    const lecture = aCharger.texte === null ? null : lireSession(aCharger.texte);
+    if (aCharger.motif === 'session') {
+      if (lecture?.ok) await appliquerSession(lecture.session, aCharger.nom, lecture.avertissements);
+    } else {
+      // ⚠️ Même sans travail lisible : la page porte encore celui de l'autre compte.
+      await appliquerTravailDuCompte(lecture?.ok ? lecture.session : null, aCharger.nom, aCharger.importe,
+        !lecture ? [] : lecture.ok ? lecture.avertissements : ['travailIllisible'], aCharger.communs);
+    }
   }
 
   // Dans l'application de bureau seulement : barre de la fenêtre et couleurs
