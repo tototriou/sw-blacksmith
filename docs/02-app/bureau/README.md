@@ -29,10 +29,13 @@ Electron `44.11.4`, electron-builder `26.15.3`, electron-updater `6.8.9`
   puis Electron sur l'adresse du serveur (`SWBLACKSMITH_DEV_URL`),
   rechargement à chaud ; fermer la fenêtre arrête tout. Un cadre bleu et un
   onglet « DEV » (`src/components/MarqueurDev.tsx`), et « [DEV] » dans le titre de la
-  fenêtre, la distinguent de l'app installée ; de même sous `npm run dev`. Le build
-  les retire (`import.meta.env.DEV`).
+  fenêtre, la distinguent de l'app installée ; de même sous `npm run dev`.
 - `npm run bureau:construire` : la compilation seule. `npm run bureau:local` :
-  `vite build`, la compilation, puis l'app sur le build.
+  `vite build --mode essai`, la compilation, puis l'app sur ce build. Le mode
+  `essai` montre le même cadre « DEV » et le « [DEV] » du titre, pour la distinguer
+  de l'app installée. Le build publié (`npm run build`, et `npm run bureau:paquet`,
+  qui le reconstruit sans `--mode`) retire ce bloc (`import.meta.env.DEV` et
+  `MODE === 'essai'` sont faux) : aucun cadre ni titre « DEV » dans l'installeur.
   `npm run bureau:paquet` : la même chose, puis electron-builder (voir
   « L'installeur »).
 - Tout lancement passe par `scripts/lib/electron.mjs`, qui nettoie

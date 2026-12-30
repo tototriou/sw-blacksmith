@@ -28,7 +28,7 @@
     "benchmark:search-budget": "node scripts/benchmark-search-budget.mjs",
     "bureau": "node scripts/bureau-dev.mjs",
     "bureau:construire": "node scripts/construire-bureau.mjs",
-    "bureau:local": "vite build && node scripts/construire-bureau.mjs && node scripts/bureau-local.mjs",
+    "bureau:local": "vite build --mode essai && node scripts/construire-bureau.mjs && node scripts/bureau-local.mjs",
     "bureau:preuve": "node scripts/bureau-preuve.mjs",
     "bureau:paquet": "vite build && node scripts/construire-bureau.mjs && electron-builder --publish never",
     "mobile:synchroniser": "vite build && node scripts/synchroniser-mobile.mjs",

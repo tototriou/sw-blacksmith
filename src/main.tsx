@@ -54,10 +54,11 @@ async function demarrer() {
   const textes = import('./hooks/useLangue').then((m) => m.preparerLangue());
   const { default: App } = await import('./App');
   await Promise.all([page, textes]);
-  // En développement seulement : le cadre « DEV », et le titre de la fenêtre (la
-  // barre des tâches) qui le dit aussi. Le build retire tout le bloc.
+  // En développement et dans l'app d'essai (`bureau:local`, mode `essai`) seulement :
+  // le cadre « DEV », et le titre de la fenêtre (la barre des tâches) qui le dit
+  // aussi. Le build publié retire tout le bloc.
   let marqueur: React.ReactNode = null;
-  if (import.meta.env.DEV) {
+  if (import.meta.env.DEV || import.meta.env.MODE === 'essai') {
     const { default: MarqueurDev } = await import('./components/MarqueurDev');
     marqueur = <MarqueurDev />;
     document.title = `[DEV] ${document.title}`;

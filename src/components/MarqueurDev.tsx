@@ -1,9 +1,10 @@
-// Le repère de l'application de DÉVELOPPEMENT (`npm run dev`, `npm run bureau`) :
+// Le repère de l'application de DÉVELOPPEMENT (`npm run dev`, `npm run bureau`,
+// et l'app d'essai `npm run bureau:local`) :
 // un cadre bleu autour de la fenêtre et un onglet « DEV » dans son coin. Sans
 // lui, rien ne la distingue de l'app installée, ouverte à côté.
 //
-// ⚠️ Jamais en production : src/main.tsx ne l'importe que sous
-// `import.meta.env.DEV`, que le build retire. Son texte n'est donc pas de
+// ⚠️ Jamais en production : src/main.tsx ne l'importe qu'en développement et sous
+// le mode `essai`, que le build publié retire. Son texte n'est donc pas de
 // l'interface, et ne passe pas par le dictionnaire.
 // ⚠️ Au-dessus de tout, mais hors du flux et transparent aux gestes : il ne
 // déplace rien et ne prend aucun clic. L'onglet tient dans la marge du haut,
