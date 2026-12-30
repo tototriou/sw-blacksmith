@@ -2848,9 +2848,12 @@ export const en: Dictionnaire = {
     equipeVide: 'empty team',
     ticks: { fast: 'Fast', slow: 'Slow' },
     fautes: {
-      nAtteintPas: (nom: string, tick: number) => `${nom} does not reach tick ${tick}`,
-      depasseSans: (nom: string, tick: number, suivant: number) => `${nom} passes tick ${tick} without reaching ${suivant}`,
-      depasse: (nom: string, tick: number) => `${nom} passes tick ${tick}`,
+      sousBuff: (nom: string) => `${nom} (SPD buff)`,
+      sousLePlusLent: (nom: string, n: number, v: number, manque: number) => `${nom} does not reach tick ${n} (${v}): ${manque} short.`,
+      dessusDuPlusRapide: (nom: string, n: number, v: number, trop: number) => `${nom} passes tick ${n} (${v}): ${trop} too many.`,
+      // `haut` : le tick plus rapide, pas atteint ; `bas` : le plus lent, franchi.
+      entre: (nom: string, haut: { n: number; value: number }, bas: { n: number; value: number }, manque: number, trop: number) =>
+        `${nom} is between tick ${haut.n} (${haut.value}) and tick ${bas.n} (${bas.value}): ${manque} short of tick ${haut.n}, ${trop} too many for tick ${bas.n}.`,
       et: 'and',
     },
     raisons: {
@@ -3420,8 +3423,6 @@ export const en: Dictionnaire = {
     terminerEdition: 'Finish editing',
     editer: 'Edit the team',
     supprimer: 'Delete the team',
-    sousLeTick: (diff: number, tick: number) => `${diff} below tick ${tick}`,
-    auDessusDuTick: (diff: number, tick: number) => `${diff} above tick ${tick} (overshoot)`,
     modifier: 'Edit',
     leader: 'Leader',
     slot: 'Slot',
@@ -3447,9 +3448,10 @@ export const en: Dictionnaire = {
     choisirMonstre: 'Choose a monster…',
     position: 'Position',
     changerPosition: 'Change the position (swap the monsters)',
-    manque: (n: number, tick: number) => `${n} short of ${tick}`,
     auDessus: (n: number, tick: number) => `+${n} above ${tick}`,
-    pileAuTick: (tick: number) => `right on tick ${tick}`,
+    // A tick: its number, then its speed.
+    tickAtteint: (n: number, tick: number, surplus: number) => `tick ${n} (${tick}) reached${surplus > 0 ? ` +${surplus}` : ''}`,
+    tickSuivant: (n: number, tick: number, manque: number) => `${manque} short of ${tick} (tick ${n})`,
     glisser: 'Drag to swap',
     dejaPremier: 'Already in first position',
     gaucheLeader: 'Move left (becomes the leader)',
@@ -3460,9 +3462,11 @@ export const en: Dictionnaire = {
     base: (v: number | string) => `base ${v}`,
     vitesseRunesCourt: (stat: string) => `${stat}:`,
     vitesseRunes: (stat: string) => `Rune ${stat}`,
-    off: 'Off',
-    nePlusViser: (tick: number) => `Stop aiming for tick ${tick}`,
-    viser: (tick: number) => `Aim for tick ${tick}`,
+    mettreAuTick: (tick: number) => `Set the rune SPD to reach ${tick}`,
+    buffVit: 'SPD buff',
+    avecBuffVit: 'See how much speed is missing for each tick under a speed buff, active from the start of the battle',
+    sansBuffVit: 'Stop counting the speed buff',
+    buffCompte: (pct: number, vitesse: number | null) => `SPD buff +${pct}%${vitesse === null ? '' : `: ${vitesse}`}`,
     retirerTitre: (nom: string) => `Remove ${nom} from this team?`,
     retirerMessage:
       'Its set speed and its target tick go with it. The slot becomes free, the other two monsters are not touched.',

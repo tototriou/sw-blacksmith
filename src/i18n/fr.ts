@@ -3013,10 +3013,12 @@ export const fr = {
     // Le message d'une équipe mal calée : chaque monstre fautif est nommé, sans
     // accord de genre (le genre d'un monstre n'est pas dans les données).
     fautes: {
-      nAtteintPas: (nom: string, tick: number) => `${nom} n'atteint pas le tick ${tick}`,
-      depasseSans: (nom: string, tick: number, suivant: number) =>
-        `${nom} dépasse le tick ${tick} sans atteindre le ${suivant}`,
-      depasse: (nom: string, tick: number) => `${nom} dépasse le tick ${tick}`,
+      sousBuff: (nom: string) => `${nom} (Buff VIT)`,
+      sousLePlusLent: (nom: string, n: number, v: number, manque: number) => `${nom} n'atteint pas le tick ${n} (${v}) : il manque ${manque}.`,
+      dessusDuPlusRapide: (nom: string, n: number, v: number, trop: number) => `${nom} dépasse le tick ${n} (${v}) : ${trop} de trop.`,
+      // `haut` : le tick plus rapide, pas atteint ; `bas` : le plus lent, franchi.
+      entre: (nom: string, haut: { n: number; value: number }, bas: { n: number; value: number }, manque: number, trop: number) =>
+        `${nom} est entre le tick ${haut.n} (${haut.value}) et le tick ${bas.n} (${bas.value}) : il manque ${manque} pour le tick ${haut.n}, ${trop} de trop pour le tick ${bas.n}.`,
       et: 'et',
     },
     // Pourquoi une équipe n'a pas de verdict quand la vérification est allumée.
@@ -3624,8 +3626,6 @@ export const fr = {
     terminerEdition: "Terminer l'édition",
     editer: "Éditer l'équipe",
     supprimer: "Supprimer l'équipe",
-    sousLeTick: (diff: number, tick: number) => `À ${diff} sous le tick ${tick}`,
-    auDessusDuTick: (diff: number, tick: number) => `${diff} au-dessus du tick ${tick} (overshoot)`,
     modifier: 'Modifier',
     leader: 'Leader',
     slot: 'Slot',
@@ -3651,9 +3651,10 @@ export const fr = {
     choisirMonstre: 'Choisir un monstre…',
     position: 'Position',
     changerPosition: 'Changer la position (intervertir les monstres)',
-    manque: (n: number, tick: number) => `manque ${n} pour ${tick}`,
     auDessus: (n: number, tick: number) => `+${n} au-dessus de ${tick}`,
-    pileAuTick: (tick: number) => `pile au tick ${tick}`,
+    // Un tick : son numéro, puis sa vitesse.
+    tickAtteint: (n: number, tick: number, surplus: number) => `tick ${n} (${tick}) atteint${surplus > 0 ? ` +${surplus}` : ''}`,
+    tickSuivant: (n: number, tick: number, manque: number) => `manque ${manque} pour ${tick} (tick ${n})`,
     glisser: 'Glisser pour intervertir',
     dejaPremier: 'Déjà en première position',
     gaucheLeader: 'Déplacer à gauche (devient le leader)',
@@ -3664,9 +3665,11 @@ export const fr = {
     base: (v: number | string) => `base ${v}`,
     vitesseRunesCourt: (stat: string) => `${stat} :`,
     vitesseRunes: (stat: string) => `${stat} des runes`,
-    off: 'Off',
-    nePlusViser: (tick: number) => `Ne plus viser le tick ${tick}`,
-    viser: (tick: number) => `Viser le tick ${tick}`,
+    mettreAuTick: (tick: number) => `Régler la VIT de runes pour atteindre ${tick}`,
+    buffVit: 'Buff VIT',
+    avecBuffVit: 'Voir ce qu’il manque pour chaque tick sous un buff de vitesse, actif dès le début du combat',
+    sansBuffVit: 'Ne plus compter le buff de vitesse',
+    buffCompte: (pct: number, vitesse: number | null) => `Buff VIT +${pct} %${vitesse === null ? '' : ` : ${vitesse}`}`,
     retirerTitre: (nom: string) => `Retirer ${nom} de cette équipe ?`,
     retirerMessage:
       "Sa vitesse saisie et son tick visé partent avec lui. L'emplacement redevient libre, les deux autres monstres ne sont pas touchés.",

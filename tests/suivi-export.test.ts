@@ -58,11 +58,12 @@ export function testSuiviExportEquipes() {
 
   // Les runes suivent, le travail reste.
   const base = etat([A, B, C]);
-  const travail: SiegeState = { ...base, teams: base.teams.map((t, i) => (i === 0 ? { ...t, lead: 24, tickAlertDismissed: true, slots: t.slots.map((x, j) => (j === 0 ? { ...x, tick: 286 } : j === 1 ? { ...x, runeSpeed: 150 } : x)) } : { ...t, tickAlertDismissed: true })) };
+  const travail: SiegeState = { ...base, teams: base.teams.map((t, i) => (i === 0 ? { ...t, lead: 24, tickAlertDismissed: true, slots: t.slots.map((x, j) => (j === 0 ? { ...x, tick: 286, buffVit: true } : j === 1 ? { ...x, runeSpeed: 150 } : x)) } : { ...t, tickAlertDismissed: true })) };
   const gele = JSON.stringify(travail);
   const r = maj(travail, [deck([1, 2, 3], 60), B, C]);
   egal(vue(r), ['t0:1-2-3', 't1:4-5-6', 't2:7-8-9'], 'les mêmes decks : les mêmes équipes, leur identité');
   egal([r.teams[0].lead, r.teams[0].slots.map((x) => x.tick), r.teams[0].slots.map((x) => x.runeSpeed), r.teams[0].slots.map((x) => runeSpeedFromGear(x.gear!))], [24, [286, 239, 239], [60, 150, 60], [60, 60, 60]], 'lead, ticks et vitesse saisie gardés ; runes et autres vitesses du jeu');
+  egal(r.teams[0].slots.map((x) => !!x.buffVit), [true, false, false], 'le « Buff VIT » demandé est gardé');
   egal(r.teams.map((t) => t.tickAlertDismissed), [false, true, true], 'une vitesse qui change redonne son alerte, les autres gardent leur validation');
   egal(maj(r, [deck([1, 2, 3], 60), B, C]), r, 'le même export deux fois : rien ne bouge');
   egal(JSON.stringify(travail), gele, 'rien n’est modifié en place');

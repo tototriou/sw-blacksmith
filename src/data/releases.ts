@@ -38,6 +38,10 @@ export const RELEASES: Release[] = [
       { kind: 'fix', scope: 'Mon compte', text: 'Un marqueur renommé en jeu prend son nouveau nom sans reconnexion, une fois le plugin SW Blacksmith Live mis à jour.' },
       { kind: 'fix', scope: 'Mon compte', text: 'Au bureau, un fichier importé à la main s’affiche tout de suite, marqueurs compris, même si « Direct » était activé.' },
       { kind: 'feat', scope: 'Mon compte', text: 'Artéfacts : le nouvel onglet « Tri » dit lesquels vendre pour libérer de la place, avec les règles à recopier en jeu.' },
+      { kind: 'feat', scope: 'Siège', text: 'Siège et arène : la vitesse d’un monstre dit aussi s’il atteint le tick 4 (358) ou le tick 7 (205), ou combien il lui manque.' },
+      { kind: 'feat', scope: 'Siège', text: '« Vérifier mes speed » accepte les ticks 4 et 7, et dit entre quels ticks est un monstre mal calé, avec les deux écarts.' },
+      { kind: 'feat', scope: 'Siège', text: 'Siège et arène : l’icône de vitesse, sur chaque monstre, dit combien il lui manque pour chaque tick sous un buff de vitesse.' },
+      { kind: 'feat', scope: 'Siège', text: 'Siège et arène : « Rapide 286 » et « Lent 239 » règlent d’un clic la vitesse de runes du monstre pour atteindre le tick.' },
     ],
   },
   {
