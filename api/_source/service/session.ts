@@ -9,7 +9,9 @@
 
 export const COOKIE_SESSION = 'swb_discord';
 export const COOKIE_ETAT = 'swb_discord_etat';
-export const DUREE_SESSION_S = 30 * 24 * 3600;
+// Six mois sans ouvrir Discord dans l'app : chaque renouvellement repousse la
+// fin, un membre qui l'utilise reste donc connecté jusqu'à ce qu'il se déconnecte.
+export const DUREE_SESSION_S = 180 * 24 * 3600;
 export const DUREE_ETAT_S = 10 * 60;
 const CHEMIN = '/api/discord';
 
@@ -22,7 +24,7 @@ export interface Session {
   acces: string; // jeton d'accès Discord du membre
   renouvellement: string; // jeton de renouvellement
   expire: number; // fin de validité du jeton d'accès, en ms depuis l'époque
-  // Fin de la session elle-même (30 jours, repoussée à chaque renouvellement).
+  // Fin de la session elle-même (`DUREE_SESSION_S`, repoussée à chaque renouvellement).
   // ⚠️ Le cookie expire de lui-même, pas la session de l'application de
   // bureau : sans cette borne, elle vaudrait tant que Discord la renouvelle.
   fin: number;

@@ -129,12 +129,13 @@ Les dialogues, les textes et la synchronisation sont ceux du bureau.
   session ne part que vers le service, et seulement pour ce que la page
   demande.
 - **La session** : renouvelée par l'en-tête `x-session-discord`, oubliée à
-  la déconnexion et à un 401. Gardée après fermeture **seulement avec
+  la déconnexion (même sans réseau) et à un 401 confirmé
+  (`creerAppelsSession`, partagé avec le bureau). Gardée après fermeture **seulement avec
   « Garder mes données »** (`saveLocal`, clé
   `swblacksmith-discord-session-v1`), dans le stockage privé de l'app, exclu
   de toute sauvegarde ; « Tout supprimer » et le refus de conservation
-  l'effacent. Activée en cours de route, la conservation la garde au
-  renouvellement suivant.
+  l'effacent. Acceptée après la connexion, la conservation la garde
+  aussitôt.
 - **Limite** : une connexion en attente de son code ne survit pas à l'app
   fermée par Android pendant que le navigateur est ouvert ; « Rouvrir la page
   dans le navigateur » la relance.

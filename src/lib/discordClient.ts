@@ -16,6 +16,19 @@ const BASE = '/api/discord';
 
 export type Recuperer = (url: string, init?: RequestInit) => Promise<Response>;
 
+// Sur le site, un 401 se redemande une fois avant de dire « session expirée » :
+// une requête parallèle (un autre onglet) a pu renouveler la session, et le
+// nouveau cookie part alors avec le second essai. Un 401 précède toute écriture :
+// le redemander ne publie rien deux fois.
+export function avecSecondEssai(recuperer: Recuperer, attendre: () => Promise<void> = () => new Promise((r) => setTimeout(r, 1000))): Recuperer {
+  return async (url, init) => {
+    const r = await recuperer(url, init);
+    if (r.status !== 401) return r;
+    await attendre();
+    return recuperer(url, init);
+  };
+}
+
 export interface Utilisateur { id: string; nom: string }
 // `categorie` : le nom de la catégorie Discord du salon, `categorieId` son
 // identifiant, `null` hors catégorie ; absents d'un service plus ancien

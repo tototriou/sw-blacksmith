@@ -137,7 +137,8 @@ export async function scenario(): Promise<[boolean, string][]> {
   // Session échue : Discord s'éteint, et plus rien ne part.
   session = false;
   flushSync(() => actualiser().click());
-  await pause();
+  // Un 401 se redemande une fois, après une seconde (`avecSecondEssai`).
+  for (let i = 0; i < 100 && etatDiscord().statut !== 'inactif'; i++) await new Promise((r) => setTimeout(r, 50));
   verifier(etatDiscord().statut === 'inactif' && etatDiscord().utilisateur === null, 'session échue : Discord s’éteint pour toutes les pages');
   await ouvrir('statistiques');
   verifier(appels.length === 0, `Discord éteint : aucune requête (${appels.join(' ') || 'aucune'})`);

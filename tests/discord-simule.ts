@@ -45,6 +45,8 @@ export interface Monde {
   revoques: string[]; // « jeton:type » de chaque révocation
   supprimes?: string[]; // les messages supprimés par le bot
   jetonRefuse?: boolean;
+  jetonEnPanne?: number; // le statut que rend l'échange de jetons, Discord en panne ou qui limite
+  jetonsUtilises?: Set<string>; // posé : un jeton de renouvellement ne sert qu'une fois, comme chez Discord
 }
 
 export function monde(): Monde {
@@ -109,6 +111,12 @@ export function simulateur(w: Monde) {
     if (chemin === '/oauth2/token') {
       const p = init.body as URLSearchParams;
       if (w.jetonRefuse) return r({ error: 'invalid_grant' }, 400);
+      if (w.jetonEnPanne) return r({ message: 'panne' }, w.jetonEnPanne);
+      const renouvellement = p.get('refresh_token');
+      if (renouvellement && w.jetonsUtilises) {
+        if (w.jetonsUtilises.has(renouvellement)) return r({ error: 'invalid_grant' }, 400);
+        w.jetonsUtilises.add(renouvellement);
+      }
       return r({ access_token: `acces-${p.get('grant_type')}`, refresh_token: 'renouv-2', expires_in: 604800 });
     }
     if (chemin === '/oauth2/token/revoke') {

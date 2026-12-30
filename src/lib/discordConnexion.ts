@@ -67,3 +67,57 @@ export function corpsAutorise(chemin: string, corps: unknown): string | undefine
 export function corpsTropGros(chemin: string, corps: unknown): boolean {
   return chemin in BORNE_CORPS && typeof corps === 'string' && corps.length > borne(chemin);
 }
+
+// Une réponse du service, `null` : il n'a pas répondu. `renouvelee` : la
+// session qu'il rend quand il l'a renouvelée (`ENTETE_SESSION`).
+export interface ReponseService { statut: number; corps: string; renouvelee: string | null }
+
+// Les appels d'une application avec sa session, et ce que chaque réponse en
+// fait : renouvelée, gardée ou oubliée. Le bureau et Android ne diffèrent que
+// par le réseau (`envoyer`) et par l'endroit où ils la gardent.
+//
+// ⚠️ Discord n'accepte un jeton de renouvellement qu'une fois : de deux appels
+// partis ensemble, l'un peut renouveler la session et l'autre recevoir 401. Un
+// 401 attend donc les appels partis avec la même session avant de l'oublier ;
+// si l'un d'eux l'a renouvelée, l'appel repart une fois avec la nouvelle.
+export function creerAppelsSession(lire: () => string | null, changer: (session: string | null) => void) {
+  const enRoute = new Map<string, Set<Promise<unknown>>>();
+
+  async function envoyerAvec(session: string, envoyer: (session: string) => Promise<ReponseService | null>) {
+    const appel = envoyer(session).then((r) => {
+      // Seulement si c'est encore la session envoyée : une déconnexion ou une
+      // autre connexion a pu la remplacer pendant l'appel.
+      if (r && r.statut !== 401 && r.renouvelee && lire() === session) changer(r.renouvelee);
+      return r;
+    });
+    const memes = enRoute.get(session) ?? new Set();
+    enRoute.set(session, memes.add(appel));
+    try {
+      return await appel;
+    } finally {
+      memes.delete(appel);
+      if (memes.size === 0) enRoute.delete(session);
+    }
+  }
+
+  return async (route: string, envoyer: (session: string) => Promise<ReponseService | null>): Promise<{ statut: number; corps: string }> => {
+    const nonConnecte = { statut: 401, corps: '{"connecte":false}' };
+    for (let essai = 0; ; essai++) {
+      const session = lire();
+      if (!session) return nonConnecte;
+      if (route === 'deconnexion') {
+        // Oubliée d'abord : même sans réseau, l'utilisateur est déconnecté ici.
+        changer(null);
+        const r = await envoyer(session);
+        return r ? { statut: r.statut, corps: r.corps } : { statut: 0, corps: '' };
+      }
+      const r = await envoyerAvec(session, envoyer);
+      if (!r) return { statut: 0, corps: '' };
+      if (r.statut !== 401) return { statut: r.statut, corps: r.corps };
+      await Promise.allSettled([...(enRoute.get(session) ?? [])]);
+      if (essai === 0 && lire() !== null && lire() !== session) continue;
+      if (lire() === session) changer(null);
+      return { statut: r.statut, corps: r.corps };
+    }
+  };
+}
