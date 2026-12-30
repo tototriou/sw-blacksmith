@@ -2000,11 +2000,11 @@ export const en: Dictionnaire = {
     verdicts: { garder: 'Keep', voir: 'Review', vendre: 'Sell' },
     partDuStock: (pct: number) => `${pct}% of the stock`,
     explication: {
-      vendre: 'These artifacts serve none of your monsters, or you own enough better ones: you can sell them all.',
+      vendre: 'You own enough better artifacts, or no monster uses these. A piece that is worn or in a team says so on its card.',
       voir: 'These artifacts can still be useful: your call.',
       garder: 'These artifacts are among your best, or become so with a conversion.',
     },
-    presetsNonLus: 'Your RTA presets are unknown: import your account again to protect them.',
+    presetsNonLus: 'Your RTA presets are unknown: import your account again so the sort counts what they play.',
     aucun: {
       garder: 'No artifact to keep.',
       voir: 'No artifact to review.',
@@ -2013,7 +2013,17 @@ export const en: Dictionnaire = {
     roles: { multi: 'multi-hit', nuker: 'nuker', bruiser: 'bruiser', tank: 'tank', soigneur: 'healer', debuffeur: 'debuffer', buffeur: 'buffer', bombeur: 'bomber' },
     coherence: (pct: number, profil: string) => `coherence ${pct}% · ${profil}`,
     coherenceAide: 'Its lines that serve the same monster, each against its maximum. 100%: excellent.',
+    rang: (rang: number, sur: number) => `#${rang} / ${sur}`,
+    rangAide: (rang: number, sur: number, groupe: string) => `#${rang} of ${sur} among your ${groupe} artifacts`,
+    sortes: { element: 'attribute', archetype: 'type' } as Record<'element' | 'archetype', string>,
+    explicationRang: 'At the end of each line, its rank among your artifacts of the same attribute or type and main stat that have this property.',
     autresEchelles: (n: number) => `and ${n} other propert${n > 1 ? 'ies' : 'y'} where it is among the best`,
+    ou: { equipe: 'In a team', rta: 'In an RTA preset', monstre: 'Worn' },
+    tonChoix: 'Your choice',
+    boutons: { garder: 'Keep', vendre: 'Sell', annuler: 'Undo' },
+    uneFoisRoll: (pct: number) => `${pct}% after a reroll`,
+    apresRoll: (ligne: string, propriete: string, raison: string) => `After rerolling ${ligne} into ${propriete}: ${raison}`,
+    memeApresRoll: (ligne: string, propriete: string, raison: string) => `Even after rerolling ${ligne} into ${propriete}: ${raison}`,
     raisons: {
       intangible: 'Intangible: it fits any monster.',
       quad: (propriete: string) => `Quad in ${propriete}: four upgrades on the same line.`,
@@ -2025,8 +2035,8 @@ export const en: Dictionnaire = {
       multi: (lignes: number, battuPar: number) =>
         `${lignes} multi-hit lines: ${battuPar === 0 ? 'no piece does better' : `${battuPar} piece${battuPar > 1 ? 's do' : ' does'} better`} on all of them.`,
       battu: (n: number) => `${n} comparable pieces do better on all its upgraded lines.`,
-      lignePrincipale: (propriete: string, valeur: string, procs: number, rang: number, sur: number, garder: number, seuil: string | null) =>
-        `Its most upgraded line, ${propriete} ${valeur} (${procs} proc${procs > 1 ? 's' : ''}), is #${rang} of ${sur}${seuil ? ` (the account keeps ${garder}, from ${seuil})` : ' and stays under half of its maximum'}. Its other lines do not go with it.`,
+      lignePrincipale: (propriete: string, valeur: string, procs: number, rang: number, sur: number, commune: boolean, garder: number, seuil: string | null) =>
+        `Its most upgraded line, ${propriete} ${valeur} (${procs} proc${procs > 1 ? 's' : ''}), is #${rang} of ${sur}${commune ? ' all main stats combined' : ''}${seuil ? ` (the account keeps ${garder}, from ${seuil})` : ' and stays under half of its maximum'}. Its other lines do not go with it.`,
       peuCoherent: (coherence: number, mediane: number) => `Its lines fit poorly together: ${coherence}%, against ${mediane}% for an average comparable piece.`,
       coherent: (lignes: number, profil: string) => `${lignes} lines for one monster (${profil}), not among the best.`,
       peutServir: (monstres: string) => `Can serve ${monstres}.`,
@@ -2034,10 +2044,6 @@ export const en: Dictionnaire = {
       aConvertir: (forte: string, ligne: string, multi: boolean) =>
         `To reroll: keep ${forte} and convert ${ligne} into ${multi ? 'a second multi-hit property' : 'another property that goes with it'}.`,
       pasMonte: (reste: number) => `Not fully powered up: ${reste} upgrade${reste > 1 ? 's' : ''} to come.`,
-      utilise: {
-        monstre: (raison: string) => `Worn by a monster, to sell otherwise. ${raison}`,
-        rta: (raison: string) => `In an RTA preset, to sell otherwise. ${raison}`,
-      },
     },
   },
 

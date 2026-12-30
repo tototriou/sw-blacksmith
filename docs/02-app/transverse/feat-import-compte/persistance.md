@@ -289,7 +289,8 @@ ouvre une confirmation dont le défaut est « Annuler », puis recharge la page.
 Ce qui part :
 
 - **toutes les clés de données de `localStorage`** : prépa RTA, équipes de
-  siège, recommandations, catégories, monstres perso, listes de l'Optimizer ;
+  siège, recommandations, catégories, monstres perso, listes de l'Optimizer, choix du Tri des
+  artéfacts ;
 - ⚠️ **les clés des deux autres préfixes aussi** (`sw-forge…`, `sky-arena…`) : une clé
   que la migration n'a pas pu renommer reste une donnée de l'utilisateur ;
 - **le travail en mémoire**, y compris ce qui n'a jamais été écrit sur le

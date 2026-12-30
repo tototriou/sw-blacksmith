@@ -19,7 +19,7 @@ import { CleSection, ELEMENTS_DE_SECTION, enSections } from '../lib/monsterSecti
 import { ELEMENT_FILTER_STYLES } from '../components/elementStyles';
 import RunesSection from '../components/account/RunesSection';
 import ArtifactsSection from '../components/account/ArtifactsSection';
-import { artefactsPortes } from '../lib/triArtefacts';
+import { artefactsDesEquipes, artefactsPortes, type MembreDEquipe } from '../lib/triArtefacts';
 import InterrupteurDirect from '../components/account/InterrupteurDirect';
 import { useStickyState } from '../hooks/useStickyState';
 import { conservationDOffice } from '../hooks/usePersistence';
@@ -58,8 +58,10 @@ interface Props {
   usedRuneIds: RunesUtilisees;
   // Libellés des marqueurs de runes (numéro → texte saisi en jeu).
   runeMarkerLabels: Record<number, string>;
-  // Les artéfacts des presets RTA : le tri ne les vend pas. Absent : pas lus (compte conservé avant).
+  // Les artéfacts des presets RTA, comptés par le tri. Absent : pas lus (compte conservé avant).
   artefactsRta?: readonly number[];
+  // Les monstres de toutes les équipes (decks, siège, Mes équipes), pour le tri des artéfacts.
+  membresEquipes?: readonly (MembreDEquipe | null)[];
   loadState: LoadState;
   // Relecture du compte conservé en cours : on n'annonce pas « aucune donnée »
   // tant qu'on n'a pas fini de regarder.
@@ -421,7 +423,8 @@ function MonsterBoxSection({
   );
 }
 
-// Une référence stable : le tri des artéfacts ne se refait pas à chaque rendu.
+// Des références stables : le tri des artéfacts ne se refait pas à chaque rendu.
+const AUCUN_MEMBRE: readonly (MembreDEquipe | null)[] = [];
 const AUCUN_MONSTRE: Monster[] = [];
 
 export default function AccountPage({
@@ -434,6 +437,7 @@ export default function AccountPage({
   usedRuneIds,
   runeMarkerLabels,
   artefactsRta,
+  membresEquipes = AUCUN_MEMBRE,
   loadState,
   hydrating,
   allMonsters,
@@ -441,9 +445,12 @@ export default function AccountPage({
   onFermerMenu,
 }: Props) {
   const textes = useTraduction();
-  // Le tri des artéfacts ne propose jamais à la vente une pièce portée ou d'un preset RTA. ⚠️ Des
-  // presets pas lus restent absents : le tri le dit, plutôt que de les croire vides.
-  const utilises = useMemo(() => ({ portes: artefactsPortes(box), rta: artefactsRta && new Set(artefactsRta) }), [box, artefactsRta]);
+  // Où chaque artéfact est posé : le tri le dit, et compte ce que les équipes et les presets RTA
+  // jouent. ⚠️ Des presets pas lus restent absents : le tri le dit, plutôt que de les croire vides.
+  const utilises = useMemo(
+    () => ({ equipe: artefactsDesEquipes(membresEquipes, box), portes: artefactsPortes(box), rta: artefactsRta && new Set(artefactsRta) }),
+    [membresEquipes, box, artefactsRta],
+  );
   const monstresDeLaBox = useMemo(() => box.map((b) => b.monster), [box]);
   const empty = box.length === 0 && runes.length === 0 && artifacts.length === 0;
 

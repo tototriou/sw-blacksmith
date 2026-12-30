@@ -215,7 +215,7 @@ dans la carte).
 sont les deux racines ; dessous : `RunesList`, `RunesSummary` + `BuildsRapides`, `RunesCurve` +
 `CurveChart` + `curveColors`, `RunesCompare`, `RunesOptim` + `FenetreRunesExclues`, `SetFilter`, `SlotFilter`,
 `SubSearchBar` + `SubSearchDialog`, `Pager`, `SummaryBits`, `ArtifactsList`, `ArtifactsSummary`,
-`ArtifactsTop`, `ArtifactsTri` (la vue Tri : les artéfacts à vendre), `ObjectifsSection` (la section Objectifs : ses vues Résumé, Runes et Artéfacts
+`ArtifactsTop`, `ArtifactsTri` (la vue Tri : les artéfacts à vendre ; choix du joueur : `useChoixTri`), `ObjectifsSection` (la section Objectifs : ses vues Résumé, Runes et Artéfacts
 dans `VueObjectifs`, son Réglage dans `src/components/ReglagesObjectifs.tsx`) ; « Mes équipes » dans `src/components/account/equipes/` : `EquipesSection` (racine), `CarteEquipe`,
 `DetailEquipe`, `AjoutMonstreModale` ; la fenêtre « Importer » est `src/components/FenetreImport.tsx`,
 partagée avec l'Optimizer (modèle pur `src/lib/fenetreImport.ts`).

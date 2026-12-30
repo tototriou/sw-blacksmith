@@ -52,6 +52,8 @@ export const CLES_SESSION = [
   'swblacksmith-siege-recos-v1',
   'swblacksmith-siege-comptes-rendus-v1',
   'swblacksmith-custom-monsters-v1',
+  // Les choix du Tri des artéfacts (useChoixTri.ts).
+  'swblacksmith-tri-artefacts',
   'swblacksmith-optimizer-lists-v1',
   OPTIMIZER_MEMBERS_STORAGE_KEY,
   OPTIMIZER_BACKUP_STORAGE_KEY,

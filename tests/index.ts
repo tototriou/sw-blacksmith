@@ -464,7 +464,7 @@ import { testRenduRecosBandeauSalon } from './rendu/recos-bandeau-salon.test';
 import { testRenduExportSuivi } from './rendu/export-suivi.test';
 import { testRenduPagesStables } from './rendu/pages-stables.test';
 import { testSuiviExportEquipes, testSuiviExportRta } from './suivi-export.test';
-import { testTriArtefactsDemande, testTriArtefactsCoherence, testTriArtefactsVerdicts, testTriArtefactsConversion, testTriArtefactsAucunMonstre } from './tri-artefacts.test';
+import { testTriArtefactsDemande, testTriArtefactsCoherence, testTriArtefactsVerdicts, testTriArtefactsConversion, testTriArtefactsAucunMonstre, testTriArtefactsChoix } from './tri-artefacts.test';
 import { testRenduRecosApercuCentainesDeDecks } from './rendu/apercu-recos.test';
 import { testPagesRecos, testPagesRecosDeckVise } from './pages-recos.test';
 import { testDiscordDroits, testDiscordSession, testDiscordRecoSalon, testDiscordContributeursFormat, testDiscordRouteurConnexion,
@@ -761,6 +761,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testTriArtefactsVerdicts', testTriArtefactsVerdicts],
   ['testTriArtefactsConversion', testTriArtefactsConversion],
   ['testTriArtefactsAucunMonstre', testTriArtefactsAucunMonstre],
+  ['testTriArtefactsChoix', testTriArtefactsChoix],
   ['testRenduRecosConflit', testRenduRecosConflit],
   ['testRenduDiscordPages', testRenduDiscordPages],
   ['testEtatDiscord', testEtatDiscord],

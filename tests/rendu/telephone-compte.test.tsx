@@ -3,6 +3,7 @@
 // `auTelephone`, qui fait apparaître les panneaux « Options ». Un changement
 // de style doit les laisser verts sans qu'une assertion change.
 
+import { CLE_CHOIX_TRI } from '../../src/hooks/useChoixTri';
 import AccountPage from '../../src/pages/AccountPage';
 import RunesSection from '../../src/components/account/RunesSection';
 import type { AccountView } from '../../src/pages/routes';
@@ -15,9 +16,9 @@ import { RUNES } from './runes.test';
 
 const MONSTRES = monstersJson() as Monster[];
 
-const rendreCompte = (sub: 'monstres' | 'artefacts', vue: AccountView, menuOuvert: boolean) =>
+const rendreCompte = (sub: 'monstres' | 'artefacts', vue: AccountView, menuOuvert: boolean, stockage: Record<string, string> = {}) =>
   auTelephone(() => {
-    faussLocalStorage({});
+    faussLocalStorage(stockage);
     return rendre(
       <AccountPage
         sub={sub}
@@ -74,6 +75,8 @@ export function testRenduTelephoneArtefacts() {
   ok(texteVisible(resume).includes('Quad rolls · sur quelle propriété Aucun quad roll dans l\'inventaire.'), 'Résumé : jusqu\'au dernier panneau');
   const tri = rendreCompte('artefacts', 'tri', true);
   ok(tri.includes('data-tri-artefacts') && ['À garder', 'À voir', 'À vendre'].every((v) => texteVisible(tri).includes(v)), 'Tri : les trois verdicts, au doigt');
+  const choisi = rendreCompte('artefacts', 'tri', true, { [CLE_CHOIX_TRI]: JSON.stringify({ 1: 'vendre' }) });
+  ok(texteVisible(choisi).includes('Ton choix') && boutons(choisi).some((x) => x.texte === 'Annuler'), 'Tri : un choix du joueur, et « Annuler », au doigt');
 }
 
 export function testRenduTelephoneRunes() {

@@ -598,6 +598,7 @@ export const ArtTile = memo(function ArtTile({
   eff,
   metric,
   cherches,
+  apres,
   pied,
 }: {
   art: ArtifactDetail;
@@ -608,7 +609,8 @@ export const ArtTile = memo(function ArtTile({
   metric: RuneMetric;
   // Codes des propriétés RECHERCHÉES, mis en avant sur la ligne (voir plus bas).
   cherches: Set<number>;
-  // Au pied de la tuile : ce que dit le Tri de la pièce.
+  // Le Tri : au bout de chaque ligne (dans l'ordre de `art.subs`) et au pied de la tuile.
+  apres?: ReactNode[];
   pied?: ReactNode;
 }) {
   const jeu = useTraduction().jeu;
@@ -664,7 +666,7 @@ export const ArtTile = memo(function ArtTile({
               son propre formatage : deux rendus de la même donnée, dont un seul
               ressemblait au jeu. */}
           {art.subs.map((s, j) => (
-            <ArtifactSubLigne key={j} sub={s} vise={cherches.has(s.code)} />
+            <ArtifactSubLigne key={j} sub={s} vise={cherches.has(s.code)} suffixe={apres?.[j]} />
           ))}
         </div>
         {pied}

@@ -5,6 +5,8 @@
 //
 // ⚠️ Rendu BUREAU : le panneau d'actions mobile est fermé (`menuOuvert` faux).
 
+import { CLE_CHOIX_TRI } from '../../src/hooks/useChoixTri';
+import type { MembreDEquipe } from '../../src/lib/triArtefacts';
 import AccountPage from '../../src/pages/AccountPage';
 import type { AccountView } from '../../src/pages/routes';
 import type { BoxItem } from '../../src/lib/applyAccount';
@@ -95,30 +97,39 @@ export function testRenduCompteArtefactsTri() {
   ok(raisons.length === 8 && texteVisible(gardes).includes('cohérence'), `« À garder » : chaque artéfact, sa raison et sa cohérence (${raisons.join(', ')})`);
 }
 
-// ⚠️ Une pièce portée par un monstre de la box, ou dans un preset RTA, n'est jamais à vendre : la
-// page passe la box et les presets au tri.
+// Où la pièce est posée se dit sur la tuile, sans la protéger ; un choix du joueur prime. La page
+// passe au tri la box, les presets RTA et les membres des équipes.
 export function testRenduCompteArtefactsTriPortes() {
-  titre('rendu · Mon compte · Artéfacts — le tri, une pièce utilisée');
-  // Toutes ses lignes sont loin des meilleures : à vendre si elle dort dans l'inventaire.
+  titre('rendu · Mon compte · Artéfacts — le tri, une pièce utilisée et un choix');
+  // Toutes ses lignes sont loin des meilleures : à vendre.
   const faible = arte(100, { element: 'light', main: e(100, 1500), subs: [e(308, 8, 2), e(219, 3), e(400, 4), e(222, 4)] });
   const mieux = (id: number, code: number) => arte(id, { element: 'light', main: e(100, 1500), subs: [e(code, 30, 3), e(210, 3), e(225, 2), e(216, 4)] });
   const stock = [faible, ...[308, 219, 400, 222].flatMap((code, i) => [0, 1, 2].map((k) => mieux(200 + 10 * i + k, code))), ...Array.from({ length: 12 }, (_, i) => mieux(300 + i, 309))];
-  const page = (verdict: string, box: BoxItem[], artefactsRta?: number[]) => {
-    faussLocalStorage({});
+  const page = (verdict: string, { box = BOX, artefactsRta = [], membres, choix }: { box?: BoxItem[]; artefactsRta?: number[]; membres?: MembreDEquipe[]; choix?: Record<number, string> } = {}) => {
+    faussLocalStorage(choix ? { [CLE_CHOIX_TRI]: JSON.stringify(choix) } : {});
     amorcerMemoire({ 'artefacts.tri.verdict': verdict });
     const html = rendre(
-      <AccountPage sub="artefacts" vue="tri" box={box} runes={[]} artifacts={stock} crafts={[]} usedRuneIds={runesUtiliseesVides()} runeMarkerLabels={{}} artefactsRta={artefactsRta} loadState="live" hydrating={false} allMonsters={MONSTRES} menuOuvert={false} onFermerMenu={() => {}} />,
+      <AccountPage sub="artefacts" vue="tri" box={box} runes={[]} artifacts={stock} crafts={[]} usedRuneIds={runesUtiliseesVides()} runeMarkerLabels={{}} artefactsRta={artefactsRta} membresEquipes={membres} loadState="live" hydrating={false} allMonsters={MONSTRES} menuOuvert={false} onFermerMenu={() => {}} />,
     );
     reinitialiserSticky('artefacts.');
     return html;
   };
-  const dormante = page('vendre', BOX, []);
-  ok(dormante.includes('data-verdict="vendre"') && !page('voir', BOX, []).includes('data-raison="utilise"'), 'ni portée ni dans un preset : à vendre');
+  const dormante = page('vendre');
+  ok(dormante.includes('data-verdict="vendre"') && !dormante.includes('data-ou='), 'ni portée ni jouée : à vendre, sans étiquette');
+  ok(dormante.includes('aria-label="4e sur 4 parmi tes artéfacts Lumière, PV"') && texteVisible(dormante).includes('4e / 4'), 'le rang d’une ligne, au bout de la ligne');
+  ok(texteVisible(dormante).includes('Au bout de chaque ligne, son rang'), 'ce que dit le rang, en tête');
   ok(!dormante.includes('presets RTA ne sont pas connus'), 'des presets lus, même vides : rien à réimporter');
-  const portee = page('voir', [{ ...BOX[0], gear: { base: { hp: 0, atk: 0, def: 0, spd: 0 } as never, runes: [], artifacts: [faible] } }, ...BOX.slice(1)], []);
-  ok(portee.includes('data-raison="utilise"') && texteVisible(portee).includes('Porté par un monstre, à vendre sinon.'), 'portée par Lushen : à voir, avec sa raison de vente');
-  const rta = page('voir', BOX, [faible.id]);
-  ok(rta.includes('data-raison="utilise"') && texteVisible(rta).includes('Dans un preset RTA, à vendre sinon.'), 'rangée mais dans un preset RTA : à voir');
+  ok(boutons(dormante).some((b) => b.texte === 'Garder') && !boutons(dormante).some((b) => b.texte === 'Vendre'), 'à vendre : on peut la garder');
+  const gear = { base: { hp: 0, atk: 0, def: 0, spd: 0 } as never, runes: [], artifacts: [faible] };
+  const portee = page('vendre', { box: [{ ...BOX[0], gear }, ...BOX.slice(1)] });
+  ok(portee.includes('data-ou="monstre"') && texteVisible(portee).includes('Porté'), 'portée : à vendre quand même, et c’est dit');
+  const equipe = page('vendre', { membres: [{ unitId: 1, equipement: gear }], artefactsRta: [faible.id] });
+  ok(equipe.includes('data-ou="equipe"') && texteVisible(equipe).includes('Dans une équipe'), 'les équipes arrivent jusqu’au tri');
+  ok(page('vendre', { artefactsRta: [faible.id] }).includes('data-ou="rta"'), 'dans un preset RTA : c’est dit');
+  const choisie = page('garder', { choix: { [faible.id]: 'garder' } });
+  ok(texteVisible(choisie).includes('Ton choix') && boutons(choisie).some((b) => b.texte === 'Annuler'), 'un choix prime : la pièce passe à garder, et s’annule');
+  ok(!page('vendre', { choix: { [faible.id]: 'garder' } }).includes('data-verdict="vendre"'), 'elle n’est plus à vendre');
+  ok(!page('vendre', { choix: { 999999: 'garder' } }).includes('Ton choix'), 'un choix sur une pièce disparue ne compte pas');
 }
 
 export function testRenduCompteMonstres() {

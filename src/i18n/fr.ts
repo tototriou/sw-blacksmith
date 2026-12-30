@@ -2105,11 +2105,11 @@ export const fr = {
     verdicts: { garder: 'À garder', voir: 'À voir', vendre: 'À vendre' } as Record<'garder' | 'voir' | 'vendre', string>,
     partDuStock: (pct: number) => `${pct} % du stock`,
     explication: {
-      vendre: 'Ces artéfacts ne servent à aucun de tes monstres, ou tu en as assez de meilleurs : tu peux tous les vendre.',
+      vendre: 'Tu as assez de meilleurs artéfacts, ou aucun monstre ne se sert de ceux-ci. Une pièce portée ou d’une équipe le dit sur sa carte.',
       voir: 'Ces artéfacts peuvent encore servir : à toi de choisir.',
       garder: 'Ces artéfacts sont parmi tes meilleurs, ou le deviennent avec une conversion.',
     } as Record<'garder' | 'voir' | 'vendre', string>,
-    presetsNonLus: 'Tes presets RTA ne sont pas connus : réimporte ton compte pour les protéger.',
+    presetsNonLus: 'Tes presets RTA ne sont pas connus : réimporte ton compte pour que le tri compte ce qu’ils jouent.',
     aucun: {
       garder: 'Aucun artéfact à garder.',
       voir: 'Aucun artéfact à regarder.',
@@ -2118,7 +2118,18 @@ export const fr = {
     roles: { multi: 'multi-coups', nuker: 'nuker', bruiser: 'bruiser', tank: 'tank', soigneur: 'soigneur', debuffeur: 'débuffeur', buffeur: 'buffeur', bombeur: 'poseur de bombes' } as Record<'multi' | 'nuker' | 'bruiser' | 'tank' | 'soigneur' | 'debuffeur' | 'buffeur' | 'bombeur', string>,
     coherence: (pct: number, profil: string) => `cohérence ${pct} % · ${profil}`,
     coherenceAide: 'Ses lignes qui servent le même monstre, chacune rapportée à son maximum. 100 % : excellent.',
+    rang: (rang: number, sur: number) => `${rang}${rang === 1 ? 're' : 'e'} / ${sur}`,
+    rangAide: (rang: number, sur: number, groupe: string) => `${rang}${rang === 1 ? 're' : 'e'} sur ${sur} parmi tes artéfacts ${groupe}`,
+    sortes: { element: 'd’attribut', archetype: 'de type' } as Record<'element' | 'archetype', string>,
+    explicationRang:
+      'Au bout de chaque ligne, son rang parmi tes artéfacts du même attribut ou type, de même stat principale, qui ont cette propriété.',
     autresEchelles: (n: number) => `et ${n} autre${n > 1 ? 's' : ''} propriété${n > 1 ? 's' : ''} où il est parmi les meilleurs`,
+    ou: { equipe: 'Dans une équipe', rta: 'Dans un preset RTA', monstre: 'Porté' },
+    tonChoix: 'Ton choix',
+    boutons: { garder: 'Garder', vendre: 'Vendre', annuler: 'Annuler' },
+    uneFoisRoll: (pct: number) => `${pct} % une fois roll`,
+    apresRoll: (ligne: string, propriete: string, raison: string) => `Après un roll de ${ligne} en ${propriete} : ${raison}`,
+    memeApresRoll: (ligne: string, propriete: string, raison: string) => `Même après un roll de ${ligne} en ${propriete} : ${raison}`,
     raisons: {
       intangible: 'Intangible : il va sur n’importe quel monstre.',
       quad: (propriete: string) => `Quad en ${propriete} : quatre améliorations sur la même ligne.`,
@@ -2130,8 +2141,8 @@ export const fr = {
       multi: (lignes: number, battuPar: number) =>
         `${lignes} lignes multi-coups : ${battuPar === 0 ? 'aucune pièce ne fait mieux' : `${battuPar} pièce${battuPar > 1 ? 's font' : ' fait'} mieux`} sur toutes.`,
       battu: (n: number) => `${n} pièces comparables font mieux sur toutes ses lignes améliorées.`,
-      lignePrincipale: (propriete: string, valeur: string, procs: number, rang: number, sur: number, garder: number, seuil: string | null) =>
-        `Sa ligne la plus montée, ${propriete} ${valeur} (${procs} proc${procs > 1 ? 's' : ''}), est ${rang}${rang === 1 ? 're' : 'e'} sur ${sur}${seuil ? ` (le compte en garde ${garder}, à partir de ${seuil})` : ' et reste sous la moitié de son maximum'}. Ses autres lignes ne vont pas avec.`,
+      lignePrincipale: (propriete: string, valeur: string, procs: number, rang: number, sur: number, commune: boolean, garder: number, seuil: string | null) =>
+        `Sa ligne la plus montée, ${propriete} ${valeur} (${procs} proc${procs > 1 ? 's' : ''}), est ${rang}${rang === 1 ? 're' : 'e'} sur ${sur}${commune ? ' toutes principales confondues' : ''}${seuil ? ` (le compte en garde ${garder}, à partir de ${seuil})` : ' et reste sous la moitié de son maximum'}. Ses autres lignes ne vont pas avec.`,
       peuCoherent: (coherence: number, mediane: number) => `Ses lignes vont mal ensemble : ${coherence} %, contre ${mediane} % pour une pièce comparable moyenne.`,
       coherent: (lignes: number, profil: string) => `${lignes} lignes pour un même monstre (${profil}), sans être parmi les meilleures.`,
       peutServir: (monstres: string) => `Peut servir à ${monstres}.`,
@@ -2139,10 +2150,6 @@ export const fr = {
       aConvertir: (forte: string, ligne: string, multi: boolean) =>
         `À roll : garde ${forte} et convertis ${ligne} en ${multi ? 'une deuxième propriété multi-coups' : 'une autre propriété qui va avec'}.`,
       pasMonte: (reste: number) => `Pas encore monté : ${reste} amélioration${reste > 1 ? 's' : ''} à venir.`,
-      utilise: {
-        monstre: (raison: string) => `Porté par un monstre, à vendre sinon. ${raison}`,
-        rta: (raison: string) => `Dans un preset RTA, à vendre sinon. ${raison}`,
-      },
     },
   },
 

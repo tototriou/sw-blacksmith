@@ -53,6 +53,7 @@ import { useEquipesEnregistrees } from './hooks/useEquipesEnregistrees';
 import type { DemandeEquipeOptimizer } from './lib/importEquipesEnregistrees';
 import type { ContexteSourcesEquipes } from './lib/sourcesEquipesEnregistrees';
 import { indexerInventaire } from './lib/equipesEnregistrees';
+import type { MembreDEquipe } from './lib/triArtefacts';
 import { FournisseurNotification, useNotifier } from './ui/Notification';
 import { Bouton, DeuxVolets } from './ui';
 import VoletEcran from './components/VoletEcran';
@@ -513,6 +514,13 @@ function Application() {
     siegeDefenseTeams: siegeDef.state.teams, siegeOffenseTeams: siegeOff.state.teams, rta: rta.state, arenaDecks, decksEnregistres, compte: compteCharge,
     monsterById: optimizerData.monsterById, monsterByCom2us }),
   [box, siegeDef.state.teams, siegeOff.state.teams, rta.state, arenaDecks, decksEnregistres, compteCharge, optimizerData.monsterById, monsterByCom2us]);
+  // Les monstres des équipes : le tri des artéfacts compte ce qu'ils jouent.
+  const membresEquipes = useMemo<(MembreDEquipe | null)[]>(() => [
+    ...(arenaDecks ?? []).flatMap((d) => d.slots),
+    ...(decksEnregistres ?? []).flatMap((d) => d.slots),
+    ...[...siegeDef.state.teams, ...siegeOff.state.teams].flatMap((t) => t.slots.filter((s) => s.monsterId)),
+    ...equipesEnregistrees.equipes.flatMap((e) => e.monstres),
+  ], [arenaDecks, decksEnregistres, siegeDef.state.teams, siegeOff.state.teams, equipesEnregistrees.equipes]);
   const inventaireEquipes = useMemo(() => (compteCharge ? indexerInventaire(runes, artifacts, relics) : null),
     [compteCharge, runes, artifacts, relics]);
   const optimizerPourEquipes = useMemo(() => ({ data: optimizerData, stockage: {
@@ -1606,6 +1614,7 @@ function Application() {
         usedRuneIds={enDirect?.usedRuneIds ?? usedRuneIds}
         runeMarkerLabels={enDirect?.runeMarkerLabels ?? marques.libelles}
         artefactsRta={enDirect?.artefactsRta ?? artefactsRta ?? undefined}
+        membresEquipes={membresEquipes}
         loadState={data.loadState}
         hydrating={accountHydrating}
         // ⚠️ Le bestiaire COMPLET, pas seulement la box : la fiche d'un

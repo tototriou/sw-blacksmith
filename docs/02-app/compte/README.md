@@ -15,7 +15,7 @@ prop depuis [App.tsx](src/App.tsx) : `box` (6★), `runes`, `artifacts`.
 | `src/components/MonsterCard.tsx`, `src/components/MonsterGrid.tsx`, `src/components/MonsterDetailDialog.tsx`, `src/lib/monsterSkills.ts`, `src/lib/monsterSort.ts`, `src/lib/monsterSections.ts` | [feat-monstres.md](feat-monstres.md) |
 | `src/components/account/` côté runes (`RunesSection`, `RunesSummary`, `BuildsRapides`, `RunesList`, `RunesCurve`, `RunesCompare`, `RunesOptim`, filtres), `src/lib/buildsRapides.ts` | [feat-runes/](feat-runes/README.md) |
 | `src/components/account/ArtifactsSection.tsx`, `src/components/account/ArtifactsList.tsx`, `src/components/account/ArtifactsSummary.tsx`, `src/components/account/ArtifactsTop.tsx`, `src/lib/artifactsTop.ts` | [feat-artefacts.md](feat-artefacts.md) |
-| `src/lib/triArtefacts.ts`, `src/components/account/ArtifactsTri.tsx`, le tri des artéfacts à vendre | [feat-tri-artefacts.md](feat-tri-artefacts.md) |
+| `src/lib/triArtefacts.ts`, `src/components/account/ArtifactsTri.tsx`, `src/hooks/useChoixTri.ts`, le tri des artéfacts à vendre | [feat-tri-artefacts.md](feat-tri-artefacts.md) |
 | `src/lib/runeOptim.ts`, `src/lib/stats.ts`, `src/lib/effects.ts`, une formule d'efficience ou le décodage SWEX | [feat-calcul-runes.md](feat-calcul-runes.md) |
 | `src/lib/artifacts.ts`, le score ou l'efficience d'un artéfact | [feat-calcul-artefacts.md](feat-calcul-artefacts.md) |
 | `src/lib/objectifsCompte.ts`, `src/lib/farmObjectifs.ts`, `src/hooks/useObjectifsCompte.ts`, `src/components/account/ObjectifsSection.tsx`, `src/components/account/VueObjectifs.tsx`, `src/components/ReglagesObjectifs.tsx`, `src/components/IconePrincipale.tsx` | [feat-objectifs.md](feat-objectifs.md) |
