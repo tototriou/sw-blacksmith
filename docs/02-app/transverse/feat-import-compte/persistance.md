@@ -85,6 +85,18 @@ des clics). Deux conséquences voulues :
   retard ne doit jamais ressusciter un compte que l'utilisateur vient d'effacer :
   une action explicite annulée par un effet de bord invisible, c'est le pire cas.
 
+### Dans l'application de bureau : active par défaut
+
+⚠️ **Décision de l'utilisateur** : au bureau, « Garder mes données » est activé tant que
+l'utilisateur ne l'a pas refusé, et rien n'est demandé à l'import ni à la première équipe. L'app
+est installée sur sa machine : la perdre à chaque fermeture (travail, compte, connexion à Discord)
+surprend plus que la garder.
+
+- **Un refus reste un refus** (`etatDepuisStockage`, `parDefaut`) : le défaut ne vaut que sans choix
+  enregistré. Couper le réglage dans les Paramètres efface tout, comme ailleurs ; la question
+  revient alors à l'import (`dialogueMasque`).
+- **Le site et l'application Android ne changent pas** : rien n'y est conservé sans accord.
+
 ### La question est POSÉE, pas planquée dans un réglage
 
 > ⚠️ **Le réglage vaut pour TOUTE l'app**, pas seulement pour le compte : prépa
@@ -209,7 +221,8 @@ utilisateur**, où les navigateurs accordent plus volontiers.
 ## Un seul interrupteur pour toute l'app — [usePersistence.ts](src/hooks/usePersistence.ts)
 
 Prépa RTA, équipes de siège, recommandations, catégories, monstres perso **et**
-compte importé sont conservés **si et seulement si** l'utilisateur l'a accepté.
+compte importé sont conservés **si et seulement si** l'utilisateur l'a accepté — au bureau, tant
+qu'il ne l'a pas refusé.
 Rien n'est envoyé à un serveur. Aucune authentification.
 
 - ⚠️ **Un seul régime de mémoire.** Si les équipes survivaient au

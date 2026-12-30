@@ -102,10 +102,20 @@ async function releverSession(fenetre: BrowserWindow, dossier: string) {
 }
 
 
+// Refuser « Garder mes données », active par défaut, puis fermer : le lancement
+// suivant démarre sur ce refus (`--session`).
+export async function lancerPreuveRefus(fenetre: BrowserWindow) {
+  if (fenetre.webContents.isLoading()) {
+    await new Promise<void>((r) => fenetre.webContents.once('did-finish-load', () => r()));
+  }
+  await fenetre.webContents.executeJavaScript(`localStorage.setItem('swblacksmith-persist-v1', '0')`, true);
+  fenetre.close();
+}
+
 // ── Les données survivent à la fermeture de l'app ───────────────
 // Deux lancements sur le MÊME dossier de données (`npm run bureau:preuve --
 // --conservation`). `ecrire` importe un compte de test par le vrai champ
-// fichier de l'accueil, répond « Garder mes données », puis l'app se ferme ;
+// fichier de l'accueil (conservation active par défaut : aucune question), puis l'app se ferme ;
 // `relire` relance et relève la même chose. Le script compare les deux.
 export async function lancerPreuveConservation(fenetre: BrowserWindow, dossier: string, etape: 'ecrire' | 'relire', compte: string) {
   mkdirSync(dossier, { recursive: true });
@@ -126,8 +136,8 @@ export async function lancerPreuveConservation(fenetre: BrowserWindow, dossier: 
         champ.dispatchEvent(new Event('change', { bubbles: true }));
         return 'déposé';
       })()`);
-      resultats.garder = await cliquerQuandPret(fenetre, 'Garder mes données (recommandé)');
-      await attendre(2500);
+      await attendre(3500);
+      resultats.question = await js(`document.body.innerText.includes('Garder mes données (recommandé)')`);
       // La session en cours, choisie maintenant : conservation activée, elle
       // doit être retenue pour le lancement suivant.
       resultats.sauvegarde = await cliquerDansLaBarre(fenetre, 'Sauvegarder');
@@ -199,8 +209,7 @@ export async function lancerPreuveSwex(fenetre: BrowserWindow, dossier: string, 
       champ.dispatchEvent(new Event('change', { bubbles: true }));
       return 'déposé';
     })()`);
-    resultats.garder = await cliquerQuandPret(fenetre, 'Garder mes données (recommandé)');
-    await attendre(1500);
+    await attendre(2500);
     const avant = await travail();
     resultats.travailRempli = JSON.parse(avant).every((v: string | null) => v !== null && v.length > 50);
     resultats.compteApresImport = await compteAffiche();
@@ -720,6 +729,10 @@ export async function lancerPreuveDiscord(fenetre: BrowserWindow, dossier: strin
     await js(`location.hash = '#/siege/recommandations'`);
     await attendre(1500);
     if (etape === 'connecter') {
+      // Active par défaut : la refuser d'abord, pour voir que rien ne s'écrit.
+      await js(`localStorage.setItem('swblacksmith-persist-v1', '0'); location.reload()`);
+      await new Promise<void>((r) => fenetre.webContents.once('did-finish-load', () => r()));
+      await attendre(2500);
       resultats.depart = await releve();
       // Le guide d'installation : « Inviter le bot » ouvre le navigateur sur
       // le service, qui renvoie vers l'invitation Discord.

@@ -29,7 +29,7 @@ partagées, dont la navigation et le pied de page, dans
   [composants.md](interface/librairie-ui/composants.md), « `NumberField` ».
 - **Persistance : un seul interrupteur pour toute l'app**
   ([usePersistence.ts](src/hooks/usePersistence.ts)). Rien n'est conservé sans
-  l'accord de l'utilisateur : une donnée s'écrit par `saveLocal`, jamais par
+  l'accord de l'utilisateur (application de bureau : conservé sauf refus) : une donnée s'écrit par `saveLocal`, jamais par
   `localStorage.setItem`, sous une clé préfixée `swblacksmith-`. Détail :
   [persistance.md](../02-app/transverse/feat-import-compte/persistance.md).
 - **Aucune mesure d'audience**, sur le site comme dans l'application de

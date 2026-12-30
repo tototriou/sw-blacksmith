@@ -694,7 +694,7 @@ calcul dans [ajoutOffenseReco.ts](../../../src/lib/ajoutOffenseReco.ts) ;
 - **Sous l'interrupteur unique de conservation** (`usePersistence`) : écrites
   seulement si l'utilisateur l'a accepté ; sans accord, elles vivent en mémoire pour
   la session.
-- **État « jamais demandé »** : la première équipe créée ou importée pose la question
+- **État « jamais demandé »** (jamais au bureau, où la conservation est active par défaut) : la première équipe créée ou importée pose la question
   de conservation (`KeepAccountDialog`), comme le premier import de compte. Fermer
   sans répondre n'enregistre rien. Une fois la question tranchée, créer une équipe
   ne la repose pas : elle revient à l'import de compte, comme aujourd'hui.
