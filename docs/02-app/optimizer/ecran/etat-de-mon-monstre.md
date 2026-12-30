@@ -95,6 +95,12 @@
    rangée) ; sa place reste réservée avant le choix d'un lead (un menu
    figurant, invisible), pour que rien ne bouge au premier choix.
 
+   Ce choix (`LeaderSkillPicker`) sert aussi hors de la carte : le
+   [Calculateur de dégâts](../../calculateur-degats/feat-ecran.md#la-fiche-dun-monstre)
+   le monte au-dessus du tableau des stats de chaque fiche, réduit aux leads
+   que son calcul lit (`stats`), et montre la carte sans lui (`sansLead`). Un
+   lead déjà posé et absent de la liste réduite reste lisible dans le menu.
+
    Pour un membre lié, le menu montre le **lead effectif**, ou « Aucun » avec
    son motif si le lead n’agit pas sur lui. Le type et la valeur changent le
    lead partagé ; portée et élément se règlent dans le dialogue d’équipe. Au

@@ -72,11 +72,15 @@ export default function EtatMonstre({
   equipe = false,
   motifLead,
   titre,
+  sansLead = false,
 }: {
   // Le titre de la carte ; absent, celui de l'Optimizer et son aide
   // (`TitreEtatMonstre`). Un autre écran y dit de quel monstre il s'agit : le
   // Calculateur de dégâts montre cette carte pour l'attaquant et le défenseur.
   titre?: ReactNode;
+  // Le lead se choisit ailleurs sur l'écran : au-dessus du tableau des stats
+  // de la fiche, dans le Calculateur de dégâts (`LeaderSkillPicker`, le même).
+  sansLead?: boolean;
   setup: DamageSetup;
   maj: (patch: Partial<DamageSetup>) => void;
   equipe?: boolean;
@@ -153,9 +157,11 @@ export default function EtatMonstre({
 
       {/* La boîte est posée ICI et non dans le composant : les deux contours
           se lisent alors d'un coup dans ce fichier, et se corrigent ensemble. */}
-      <div className="flex items-center rounded-lg border border-border-soft bg-panel2 px-2 py-1.5">
-        <LeaderSkillPicker setup={setup} maj={maj} />
-      </div>
+      {!sansLead && (
+        <div className="flex items-center rounded-lg border border-border-soft bg-panel2 px-2 py-1.5">
+          <LeaderSkillPicker setup={setup} maj={maj} />
+        </div>
+      )}
 
       <AurasExternesSaisie setup={setup} maj={maj} rappel={rappelAuras} onGuiderResPre={onGuiderResPre} />
       </div>
@@ -450,7 +456,15 @@ export function AurasExternesSaisie({
 // divergé ». `leadIconUrl` attend un objet `LeaderSkill` complet
 // (portée/élément) que ce choix utilisateur n'a pas : traité comme portée
 // `'General'`, sans élément, pour obtenir l'icône DE BASE.
-export function LeaderSkillPicker({ setup, maj }: { setup: DamageSetup; maj: (patch: Partial<DamageSetup>) => void }) {
+//
+// `stats` : les leads proposés. Tous par défaut ; le Calculateur de dégâts n'y
+// met que ceux que son calcul lit (`leadsProposes`). Un lead déjà posé et
+// absent de la liste reste lisible dans le menu.
+export function LeaderSkillPicker({ setup, maj, stats = LEADER_SKILL_STATS }: {
+  setup: DamageSetup;
+  maj: (patch: Partial<DamageSetup>) => void;
+  stats?: readonly LeaderSkillStat[];
+}) {
   const textes = useTraduction();
   const jeu = textes.jeu;
   const l = textes.optimizer.etat.lead;
@@ -503,11 +517,12 @@ export function LeaderSkillPicker({ setup, maj }: { setup: DamageSetup; maj: (pa
         aria-label={l.type}
       >
         <option value="">{l.aucun}</option>
-        {LEADER_SKILL_STATS.map((stat) => (
+        {stats.map((stat) => (
           <option key={stat} value={stat}>
             {nomStatLead(jeu, stat)}
           </option>
         ))}
+        {lead && !stats.includes(lead.stat) && <option value={lead.stat}>{nomStatLead(jeu, lead.stat)}</option>}
       </Selecteur>
 
       {/* ⚠️ À droite du TYPE, aux deux formats (décision de l'utilisateur :

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Download, Shirt } from 'lucide-react';
 import type { BaseStats, Monster } from '../../../types';
-import type { DamageSetup } from '../../../lib/damage';
+import { summonerSkillBonus, type DamageSetup } from '../../../lib/damage';
 import type { RappelBuffDePassif } from '../../../lib/buffsDePassif';
 import { SHIELD_PCT_PV_BASE } from '../../../lib/calculateurDegats';
 import {
@@ -11,6 +11,8 @@ import {
   avecSets,
   avecStat,
   baseDeLaFiche,
+  detailDesStats,
+  leadsProposes,
   ligneLueParLeCalcul,
   reliqueChoisie,
   setsDeLaFiche,
@@ -21,7 +23,6 @@ import {
   type FicheCalculateur,
   type RoleCalculateur,
 } from '../../../lib/calculateurFiche';
-import { entier } from '../../../lib/calculateurAffichage';
 import {
   RELIC_PALIERS,
   RELIC_UNIQUE,
@@ -31,7 +32,6 @@ import {
   relicUniqueEffectLabel,
   runeSetIconFilter,
   trancheSupposee,
-  type StatKey,
 } from '../../../lib/effects';
 import { STATS_AVEC_BASE } from '../../../lib/stats';
 import { nomSet } from '../../../i18n/jeu';
@@ -42,7 +42,8 @@ import MonsterAvatar from '../../MonsterAvatar';
 import MonsterPicker from '../../MonsterPicker';
 import RuneIcon from '../../RuneIcon';
 import ArtifactLinesEditor from '../ArtifactLinesEditor';
-import EtatMonstre from '../EtatMonstre';
+import EtatMonstre, { LeaderSkillPicker } from '../EtatMonstre';
+import TableauStatsEnParties, { type LigneDeStats } from '../TableauStatsEnParties';
 
 interface Props {
   role: RoleCalculateur;
@@ -128,7 +129,16 @@ export default function FicheMonstre({
 
       {monstre && base ? (
         <>
-          <StatsDeLaFiche role={role} fiche={fiche} base={base} onFiche={onFiche} etroit={etroit} />
+          <StatsDeLaFiche
+            role={role}
+            fiche={fiche}
+            monstre={monstre}
+            base={base}
+            onFiche={onFiche}
+            reglage={reglage}
+            majReglage={majReglage}
+            etroit={etroit}
+          />
           <SetsPortes role={role} fiche={fiche} onFiche={onFiche} />
           <ArtifactLinesEditor
             usage="saisie"
@@ -145,6 +155,7 @@ export default function FicheMonstre({
             rappelsBuffs={rappelsBuffs}
             rappelAuras={false}
             onGuiderResPre={SANS_GUIDE}
+            sansLead
           />
           {children}
         </>
@@ -166,74 +177,77 @@ function saisieVide(fiche: FicheCalculateur): boolean {
   );
 }
 
-// PV, ATQ, DEF et VIT en base, « + » de l'équipement et total ; les stats que
-// l'app montre toujours en total (`STATS_AVEC_BASE`) se saisissent en total.
-function StatsDeLaFiche({ role, fiche, base, onFiche, etroit }: {
+// Les stats de la fiche en parties, comme l'adversaire de la fenêtre « Dégâts
+// réels » de l'Optimizer (demande de l'utilisateur) : le lead au-dessus, puis
+// Base | Runes | Lead | Invoc. | Total, par le même tableau
+// (`TableauStatsEnParties`) et le même choix de lead (`LeaderSkillPicker`).
+// La base vient du monstre et se lit ; le « + » des runes se saisit. Les
+// stats que le jeu ne montre qu'en total (`STATS_AVEC_BASE`) se saisissent en
+// total. Le calcul des parts est dans `detailDesStats`.
+function StatsDeLaFiche({ role, fiche, monstre, base, onFiche, reglage, majReglage, etroit }: {
   role: RoleCalculateur;
   fiche: FicheCalculateur;
+  monstre: Monster;
   base: BaseStats;
   onFiche: (fiche: FicheCalculateur) => void;
+  reglage: DamageSetup;
+  majReglage: (patch: Partial<DamageSetup>) => void;
   etroit: boolean;
 }) {
   const textes = useTraduction();
   const jeu = textes.jeu;
   const s = textes.calculateur.fiche.stats;
-  const stats = STATS_DE_LA_FICHE[role];
-  const enPlus = stats.filter((stat) => STATS_AVEC_BASE.has(stat));
-  const enTotal = stats.filter((stat) => !STATS_AVEC_BASE.has(stat));
-  const cellule = etroit ? 'px-1.5 py-1.5' : 'px-2 py-1.5';
-  const champ = (stat: StatKey, ariaLabel: string, suffix?: string) => (
-    <NumberField
-      value={valeurSaisie(fiche, base, stat)}
-      onChange={(v) => onFiche(avecStat(fiche, base, stat, v ?? 0))}
-      min={STATS_AVEC_BASE.has(stat) ? 0 : base[stat]}
-      step={stat === 'hp' ? 1000 : stat === 'atk' || stat === 'def' ? 10 : 1}
-      boxWidth={etroit ? 'w-[5.5rem]' : 'w-32'}
-      sansBoutons={etroit}
-      suffix={suffix}
-      ariaLabel={ariaLabel}
-    />
-  );
+  const detail = detailDesStats(role, fiche, monstre, reglage);
+  const invoc = summonerSkillBonus(reglage.summonerSkills, monstre.element);
+  const lignes: LigneDeStats[] = STATS_DE_LA_FICHE[role].flatMap((stat) => {
+    const d = detail[stat];
+    if (!d) return [];
+    const enTotal = !STATS_AVEC_BASE.has(stat);
+    return [{
+      cle: stat,
+      nom: jeu.stats[stat],
+      base: d.base,
+      saisie: valeurSaisie(fiche, base, stat),
+      surSaisie: (v: number) => onFiche(avecStat(fiche, base, stat, v)),
+      saisieAria: enTotal ? s.totalSaisiAria(jeu.stats[stat]) : s.runesAria(jeu.stats[stat]),
+      enTotal,
+      min: enTotal ? base[stat] : 0,
+      pas: stat === 'hp' ? 1000 : stat === 'atk' || stat === 'def' ? 10 : 1,
+      suffixe: enTotal ? '%' : undefined,
+      forme: enTotal ? s.pourcent : undefined,
+      lead: d.lead,
+      invocateur: d.invocateur,
+      total: d.total,
+      totalAria: s.totalAria(jeu.stats[stat]),
+    }];
+  });
   return (
     <div className="flex flex-col gap-2" data-stats-fiche>
       <div className="flex items-center gap-1.5">
         <p className="label">{s.titre}</p>
         <HelpPopover title={s.titre}>{s.aide}</HelpPopover>
       </div>
-      <div className="overflow-hidden rounded-md border border-border-soft">
-        <table className="w-full text-sm">
-          <thead className="bg-panel2 text-micro uppercase tracking-wider text-ink-dim">
-            <tr>
-              <th className={cellule} />
-              <th className={`${cellule} text-right font-semibold`}>{s.colonnes.base}</th>
-              <th className={`${cellule} text-left font-semibold`}>{s.colonnes.equipement}</th>
-              <th className={`${cellule} text-right font-semibold`}>{s.colonnes.total}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {enPlus.map((stat) => (
-              <tr key={stat} className="border-t border-border-soft" data-stat-fiche={stat}>
-                <th scope="row" className={`${cellule} text-left text-xs font-normal text-ink-dim`}>{jeu.stats[stat]}</th>
-                <td className={`${cellule} text-right font-mono text-xs tabular-nums text-ink-dim`}>{entier(base[stat], textes)}</td>
-                <td className={cellule}>{champ(stat, s.equipementAria(jeu.stats[stat]))}</td>
-                <td className={`${cellule} text-right font-mono font-semibold tabular-nums text-ink`} aria-label={s.totalAria(jeu.stats[stat])}>
-                  {entier(base[stat] + valeurSaisie(fiche, base, stat), textes)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div data-lead-fiche>
+        <LeaderSkillPicker setup={reglage} maj={majReglage} stats={leadsProposes(role)} />
       </div>
-      {enTotal.length > 0 && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          {enTotal.map((stat) => (
-            <div key={stat} className="flex items-center gap-2" data-stat-fiche={stat}>
-              <span className="text-xs text-ink-dim">{jeu.stats[stat]}</span>
-              {champ(stat, s.totalSaisiAria(jeu.stats[stat]), '%')}
-            </div>
-          ))}
-        </div>
-      )}
+      <TableauStatsEnParties
+        lignes={lignes}
+        colonnes={textes.degats.adversaire.colonnes}
+        compact={etroit}
+        parts="selonLaPlace"
+        repere="data-stat-fiche"
+      />
+      <p className="text-micro text-ink-dim" data-phrase-stats>
+        {s.phrase(
+          textes.degats.contenusInvocateur[reglage.summonerSkills === 'guilde' ? 'guilde' : 'normal'],
+          invoc.pct.hp,
+          invoc.pct.def,
+          invoc.pct.atk,
+          invoc.pct.spd,
+          monstre.element !== 'unknown',
+          role === 'attaquant' ? { nom: jeu.stats.cd, points: invoc.cdPoints } : null
+        )}
+      </p>
     </div>
   );
 }

@@ -62,6 +62,21 @@ export type PartsDuTableau = 'visibles' | 'masquees' | 'selonLaPlace';
 // largeur au téléphone et dans une fenêtre d'ordinateur étroite.
 const PART_SELON_LA_PLACE = 'hidden @[25rem]:table-cell';
 
+// Les colonnes du tableau `selonLaPlace` aux champs étroits, en parts de sa
+// largeur, à trois puis à cinq colonnes de nombres (100 % dans les deux cas).
+// ⚠️ Fixées (`table-fixed`) : dans un tableau qui prend la largeur de sa
+// place, une colonne libre suit la longueur de ses nombres. Un total passé à
+// six chiffres, ou la part d'un lead qu'on vient de choisir, déplaçait de 7 px
+// le champ où l'on tapait.
+const COLONNES_FIXES = {
+  nom: 'w-[22%] @[25rem]:w-[17%]',
+  base: 'w-[22%] @[25rem]:w-[13%]',
+  runes: 'w-[30%] @[25rem]:w-[20%]',
+  part: 'w-[16%]',
+  total: 'w-[26%] @[25rem]:w-[18%]',
+};
+const COLONNES_LIBRES = { nom: '', base: '', runes: '', part: '', total: '' };
+
 export default function TableauStatsEnParties({
   lignes,
   colonnes,
@@ -84,7 +99,9 @@ export default function TableauStatsEnParties({
   const cellule = compact ? 'px-1 py-1.5' : 'px-2 py-1.5';
   const largeurChamp = compact ? 'w-[4.25rem]' : 'w-32';
   const part = parts === 'selonLaPlace' ? PART_SELON_LA_PLACE : '';
-  const largeurPart = compact ? '' : 'w-24';
+  const fixe = compact && parts === 'selonLaPlace';
+  const largeur = fixe ? COLONNES_FIXES : COLONNES_LIBRES;
+  const largeurPart = compact ? largeur.part : 'w-24';
   const nombre = (n: number, forme?: (nombre: string) => string) => {
     const lu = formatNombre(Math.round(n), textes.codeLangue);
     return forme ? forme(lu) : lu;
@@ -93,15 +110,15 @@ export default function TableauStatsEnParties({
   return (
     <div className={parts === 'selonLaPlace' ? '@container' : undefined}>
       <div className={`overflow-hidden rounded-md border border-border ${ajuste ? 'w-fit' : ''}`}>
-        <table className="w-full text-sm">
+        <table className={`w-full text-sm ${fixe ? 'table-fixed' : ''}`}>
           <thead className="bg-panel2 text-micro uppercase tracking-wider text-ink-dim">
             <tr>
-              <th className={cellule} />
-              <th className={`${cellule} text-center font-semibold`} data-colonne="base">{colonnes.base}</th>
-              <th className={`${cellule} text-center font-semibold`} data-colonne="runes">{colonnes.runes}</th>
+              <th className={`${cellule} ${largeur.nom}`} />
+              <th className={`${cellule} ${largeur.base} text-center font-semibold`} data-colonne="base">{colonnes.base}</th>
+              <th className={`${cellule} ${largeur.runes} text-center font-semibold`} data-colonne="runes">{colonnes.runes}</th>
               {parts !== 'masquees' && <th className={`${cellule} ${largeurPart} ${part} text-center font-semibold`} data-colonne="lead">{colonnes.lead}</th>}
               {parts !== 'masquees' && <th className={`${cellule} ${largeurPart} ${part} text-center font-semibold`} data-colonne="invocateur">{colonnes.invocateur}</th>}
-              <th className={`${cellule} text-center font-semibold ${compact ? '' : 'w-28'}`} data-colonne="total">{colonnes.total}</th>
+              <th className={`${cellule} text-center font-semibold ${compact ? largeur.total : 'w-28'}`} data-colonne="total">{colonnes.total}</th>
             </tr>
           </thead>
           <tbody>

@@ -288,6 +288,18 @@ const CALCULATEUR_DEFENSEUR: Etape[] = [
   { saisir: { role: 'combobox', nom: 'Ajouter un allié…' }, texte: 'Chasun' },
   { cliquer: { role: 'option', nom: 'Chasun wind Chasun SPD 101' } },
 ];
+// Les stats des deux fiches : un lead de chaque côté, et des PV de runes qui
+// portent le total du défenseur à six chiffres. Le tableau montre alors ses
+// nombres les plus longs, et sa colonne Lead une part.
+const CALCULATEUR_STATS_ATTAQUANT: Etape[] = [
+  { choisir: { role: 'combobox', nom: 'Type de leader skill', dans: '[data-fiche="attaquant"]' }, option: 'ATQ' },
+  { saisir: { role: 'textbox', nom: 'ATQ : bonus des runes', dans: '[data-fiche="attaquant"]' }, texte: '1900' },
+];
+const CALCULATEUR_STATS_DEFENSEUR: Etape[] = [
+  { choisir: { role: 'combobox', nom: 'Type de leader skill', dans: '[data-fiche="defenseur"]' }, option: 'PV' },
+  { saisir: { role: 'textbox', nom: 'PV : bonus des runes', dans: '[data-fiche="defenseur"]' }, texte: '99999' },
+];
+const CALCULATEUR_LEAD_DU_DEFENSEUR: Cible = { role: 'combobox', nom: 'Valeur du leader skill', dans: '[data-fiche="defenseur"]' };
 // La relique du défenseur : une Ténacité sur les PV au niveau +15, dont la
 // tranche est dite supposée. C'est le texte le plus long du bloc de la relique.
 const CALCULATEUR_RELIQUE_DEFENSEUR: Etape[] = [
@@ -930,14 +942,26 @@ export const ECRANS: Ecran[] = [
       {
         // Lushen et Xing Zhe ne sont pas dans la Box : les fiches se saisissent.
         // Xing Zhe porte un passif de réduction ; Chasun lui pose un set Shield.
-        id: 'affrontement', libelle: 'Lushen sur Xing Zhe : les deux fiches, la relique du défenseur, un allié porteur de Shield, le résultat',
+        id: 'affrontement', libelle: 'Lushen sur Xing Zhe : les deux fiches, leurs stats et leur lead, la relique du défenseur, un allié porteur de Shield, le résultat',
         preparation: {
-          telephone: [...CALCULATEUR_ATTAQUANT, { cliquer: CALCULATEUR_ONGLET('Défenseur') }, ...CALCULATEUR_DEFENSEUR, ...CALCULATEUR_RELIQUE_DEFENSEUR],
-          ordinateur: [...CALCULATEUR_ATTAQUANT, ...CALCULATEUR_DEFENSEUR, ...CALCULATEUR_RELIQUE_DEFENSEUR],
+          telephone: [
+            ...CALCULATEUR_ATTAQUANT, ...CALCULATEUR_STATS_ATTAQUANT, { cliquer: CALCULATEUR_ONGLET('Défenseur') }, ...CALCULATEUR_DEFENSEUR,
+            ...CALCULATEUR_STATS_DEFENSEUR, ...CALCULATEUR_RELIQUE_DEFENSEUR,
+          ],
+          ordinateur: [
+            ...CALCULATEUR_ATTAQUANT, ...CALCULATEUR_DEFENSEUR, ...CALCULATEUR_STATS_ATTAQUANT, ...CALCULATEUR_STATS_DEFENSEUR,
+            ...CALCULATEUR_RELIQUE_DEFENSEUR,
+          ],
         },
         atteint: {
-          telephone: [repere('[data-resume-resultat] [data-coup="critique"]'), bouton('Retirer Chasun'), repere('[data-fiche="defenseur"] [data-tranche-supposee]')],
-          ordinateur: [repere('[data-detail-resultat] [data-defenseur-au-combat]'), bouton('Retirer Chasun'), repere('[data-fiche="defenseur"] [data-tranche-supposee]')],
+          telephone: [
+            repere('[data-resume-resultat] [data-coup="critique"]'), bouton('Retirer Chasun'), CALCULATEUR_LEAD_DU_DEFENSEUR,
+            repere('[data-fiche="defenseur"] [data-tranche-supposee]'),
+          ],
+          ordinateur: [
+            repere('[data-detail-resultat] [data-defenseur-au-combat]'), bouton('Retirer Chasun'), CALCULATEUR_LEAD_DU_DEFENSEUR,
+            repere('[data-fiche="defenseur"] [data-tranche-supposee]'),
+          ],
         },
       },
       {

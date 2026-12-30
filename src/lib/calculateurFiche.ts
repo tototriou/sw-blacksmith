@@ -13,7 +13,11 @@ import {
   champsDuCombat,
   monsterDamageSkills,
   resolveDamageSkill,
+  resolvedLeaderSkill,
+  statsDebutCombat,
+  summonerSkillBonus,
   type DamageSetup,
+  type LeaderSkillStat,
   type SetAura,
   type SkillDamageProfile,
 } from './damage';
@@ -180,6 +184,82 @@ export function valeurSaisie(fiche: FicheCalculateur, base: BaseStats, stat: Sta
 /** La fiche avec cette saisie ; une valeur changée à la main détache la fiche de sa source. */
 export function avecSaisie(fiche: FicheCalculateur, patch: Partial<SaisieCombattant>): FicheCalculateur {
   return { ...fiche, saisie: { ...fiche.saisie, ...patch }, source: null };
+}
+
+// Le lead qui hausse chaque stat de la fiche.
+const LEAD_DE_LA_STAT: Partial<Record<StatKey, LeaderSkillStat>> = {
+  hp: 'HP',
+  atk: 'Attack Power',
+  def: 'Defense',
+  spd: 'Attack Speed',
+  cr: 'Critical Rate',
+  cd: 'Critical DMG',
+};
+
+/**
+ * Les leads que la fiche de ce rôle propose : ceux des stats qu'elle saisit,
+ * donc que le calcul lit. Ni RES ni Précision, et ni Tx critiq. ni Dgts
+ * critiq. pour le défenseur.
+ */
+export function leadsProposes(role: RoleCalculateur): LeaderSkillStat[] {
+  return STATS_DE_LA_FICHE[role].flatMap((stat) => LEAD_DE_LA_STAT[stat] ?? []);
+}
+
+/** Une stat de la fiche en parties : les colonnes du tableau de la fiche. */
+export interface DetailStatDeLaFiche {
+  base: number;
+  // Le « + » de l'équipement, tel que la fiche le porte.
+  runes: number;
+  lead: number;
+  invocateur: number;
+  total: number;
+}
+
+/**
+ * Les stats de la fiche en parties, comme l'adversaire de la fenêtre « Dégâts
+ * réels » : base, runes, part du lead, part des compétences d'invocateur et
+ * total. `reglage` est celui de ce monstre : son lead et le contenu du combat.
+ *
+ * `total` est la stat **au début du combat** telle que le calcul la lit
+ * (`statsDebutCombat`) : le lead, les compétences d'invocateur et les sets
+ * d'aura, ceux de la fiche comme ceux des alliés, dans un seul arrondi. Les
+ * buffs, les passifs et la propriété de la relique s'ajoutent ensuite, au
+ * calcul. `lead` et `invocateur` en sont les parts, pour l'affichage : avec
+ * la base et les runes, elles font le total à un point d'arrondi près, tant
+ * qu'aucun set d'aura ne compte.
+ *
+ * Tx critiq. et Dgts critiq. se lisent en points : le lead et les compétences
+ * d'invocateur s'ajoutent au total de la fiche, comme dans le calcul du coup.
+ */
+export function detailDesStats(
+  role: RoleCalculateur,
+  fiche: FicheCalculateur,
+  monstre: Monster,
+  reglage: DamageSetup
+): Partial<Record<StatKey, DetailStatDeLaFiche>> {
+  const base = baseDeLaFiche(fiche, monstre);
+  const combattant = combattantDeLaFiche(fiche, monstre);
+  const debut = statsDebutCombat(combattant.stats, reglage, combattant.propres, combattant.element);
+  const invoc = summonerSkillBonus(reglage.summonerSkills, combattant.element);
+  const leader = resolvedLeaderSkill(reglage);
+  const sortie: Partial<Record<StatKey, DetailStatDeLaFiche>> = {};
+  for (const stat of STATS_DE_LA_FICHE[role]) {
+    const runes = fiche.saisie.bonus[stat] ?? 0;
+    const pctLead = leader && leader.stat === LEAD_DE_LA_STAT[stat] ? leader.pct : 0;
+    if (stat === 'hp' || stat === 'atk' || stat === 'def' || stat === 'spd') {
+      sortie[stat] = {
+        base: base[stat],
+        runes,
+        lead: (base[stat] * pctLead) / 100,
+        invocateur: (base[stat] * invoc.pct[stat]) / 100,
+        total: debut[stat],
+      };
+    } else {
+      const invocateur = stat === 'cd' ? invoc.cdPoints : 0;
+      sortie[stat] = { base: base[stat], runes, lead: pctLead, invocateur, total: base[stat] + runes + pctLead + invocateur };
+    }
+  }
+  return sortie;
 }
 
 /** La fiche avec cette valeur dans le champ d'une stat (voir `valeurSaisie`). */

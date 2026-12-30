@@ -34,10 +34,37 @@ n'est pas au niveau maximum. Une fiche saisie prend celles du bestiaire
 
 | Partie | Règle |
 | --- | --- |
-| Stats (`STATS_DE_LA_FICHE`) | attaquant : PV, ATQ, DEF, VIT, Tx crit, Dgts crit ; défenseur : PV, ATQ, DEF, VIT. PV, ATQ, DEF et VIT se saisissent en « + » de l'équipement, les autres en total (`STATS_AVEC_BASE`, comme partout dans l'app) |
+| Stats (`STATS_DE_LA_FICHE`) | attaquant : PV, ATQ, DEF, VIT, Tx crit, Dgts crit ; défenseur : PV, ATQ, DEF, VIT. PV, ATQ, DEF et VIT se saisissent en « + » des runes, les autres en total (`STATS_AVEC_BASE`, comme partout dans l'app). La base se lit, elle ne se saisit pas |
+| Lead (`leadsProposes`) | celui des stats que la fiche saisit, donc que le calcul lit : six pour l'attaquant, quatre pour le défenseur. Il est gardé dans le réglage du monstre (`DamageSetup.leaderSkill`), comme dans l'Optimizer |
 | Sets des runes (`setsDeLaFiche`) | Fight, Determination, Enhance (`SETS_AURA_DE_LA_FICHE`), et Shield pour le défenseur seul : trois sets au plus par monstre (`SETS_MAX_PAR_MONSTRE`), `setsMaxPour` borne chacun par les emplacements restants |
 | Lignes d'artéfact | cumulées par code sur les deux pièces ; seules celles que le calcul lit pour ce rôle (`ligneLueParLeCalcul`) |
 | Propriété unique de la relique | celles que le calcul lit pour ce rôle (`typesDeReliqueProposes`), et le niveau de la relique. Ni le pourcentage ni la tranche ne se saisissent |
+
+**Les stats se lisent en parties.** Demande de l'utilisateur : les stats se
+saisissent comme l'adversaire de la fenêtre « Dégâts réels » de l'Optimizer,
+en colonnes Base, Runes, Lead, Invoc. et Total, et le lead se choisit au-dessus
+d'elles. `detailDesStats` rend ces colonnes pour chaque stat de la fiche :
+
+- **Base** : `baseDeLaFiche`. **Runes** : le « + » saisi, c'est-à-dire ce que
+  les runes, la stat principale des artéfacts et celle de la relique ajoutent
+  à la base.
+- **Lead** et **Invoc.** : la part du lead du réglage et celle des compétences
+  d'invocateur (`summonerSkillBonus`, élément compris), en pourcentage de la
+  base.
+- **Total** : la stat au début du combat **telle que le calcul la lit**
+  (`statsDebutCombat`), et non une somme refaite pour l'écran. Le lead, les
+  compétences d'invocateur et les sets d'aura (ceux de la fiche comme ceux des
+  alliés) y entrent dans un seul arrondi au supérieur : la somme des quatre
+  colonnes s'en écarte de moins d'un point tant qu'aucun set d'aura ne compte.
+  Les buffs, les passifs et la propriété de la relique s'ajoutent ensuite, au
+  calcul du coup.
+- **Tx crit et Dgts crit** se lisent en points : le lead et les 25 points des
+  compétences d'invocateur (50 en contenu de guilde) s'ajoutent au total saisi,
+  comme le fait le calcul du coup.
+
+Un lead que la fiche ne propose pas (Résistance, Précision, ou un lead de
+critique sur un défenseur) n'a aucune ligne où compter : `detailDesStats` ne le
+lit pas, et le calcul des dégâts non plus.
 
 `ligneLueParLeCalcul` ne tient aucune table : elle demande au calcul. En
 attaque, une ligne est lue si elle change le profil de dégâts des artéfacts

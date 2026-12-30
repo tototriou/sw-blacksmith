@@ -5063,11 +5063,14 @@ export const fr = {
       origines: { saisie: 'Saisie à la main', build: 'Build importé, modifiable', vide: 'Sans équipement' },
       stats: {
         titre: 'Stats',
-        aide: "La colonne « Équipement » est le « + » de la fiche du jeu : ce que les runes, la stat principale des artéfacts et celle de la relique ajoutent à la base. Le lead, les sets d'aura des alliés et les effets du combat se règlent plus bas.",
-        colonnes: { base: 'Base', equipement: 'Équipement', total: 'Total' },
-        equipementAria: (stat: string) => `${stat} : bonus de l'équipement`,
+        aide: "La base vient du monstre choisi. La colonne « Runes » est le « + » de la fiche du jeu : ce que les runes, la stat principale des artéfacts et celle de la relique ajoutent à la base. Le lead et les compétences d'invocateur s'appliquent à la base. Le total est la stat au début du combat, celle que le calcul lit. Tx critiq. et Dgts critiq. se saisissent en total, comme le jeu les montre.",
+        runesAria: (stat: string) => `${stat} : bonus des runes`,
         totalAria: (stat: string) => `${stat} : total`,
-        totalSaisiAria: (stat: string) => `${stat} : total, en %`,
+        totalSaisiAria: (stat: string) => `${stat} : total de la fiche, en %`,
+        pourcent: (valeur: string) => `${valeur} %`,
+        // `dgtsCrit` : le nom du jeu et les points, pour l'attaquant seul.
+        phrase: (contenu: string, pv: number, def: number, atq: number, vit: number, elementCompris: boolean, dgtsCrit: { nom: string; points: number } | null) =>
+          `Total au début du combat : le lead et les compétences d'invocateur (${contenu} : +${pv} % PV, +${def} % DEF, +${atq} % ATQ${elementCompris ? ' (élément compris)' : ''}, +${vit} % VIT${dgtsCrit ? `, +${dgtsCrit.points} % ${dgtsCrit.nom}` : ''}) portent sur la base, sets d'aura compris. Les buffs, les passifs et la relique s'ajoutent ensuite.`,
       },
       sets: {
         titre: 'Sets portés',
@@ -5084,7 +5087,7 @@ export const fr = {
         cranAria: (niveau: number) => `Relique +${niveau}`,
         aide: "La propriété fixe le pourcentage accordé par tranche : 1 % pour les dégâts infligés et les dégâts reçus, 2 % pour l'ATQ, la DEF, les PV et les soins et boucliers. Le niveau de la relique fixe la taille de la tranche, qui baisse à +3, +6, +9, +12 et +15 : une relique +7 se règle sur +6.",
         supposee: 'Tranche supposée : jamais relevée sur une relique.',
-        sansEffet: 'Sans propriété unique, la relique ne compte que par la stat saisie dans « Équipement ».',
+        sansEffet: 'Sans propriété unique, la relique ne compte que par la stat saisie dans « Runes ».',
       },
       equipe: {
         attaquant: "Ce que l'équipe de l'attaquant lui apporte",

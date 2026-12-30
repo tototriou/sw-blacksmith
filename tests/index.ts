@@ -392,7 +392,7 @@ import testDegatsAutreForme from './degats-autre-forme.test';
 import testContexteDegats from './contexte-degats.test';
 import { testCalculateurCombattants, testCalculateurDefenseur, testCalculateurEncaissement, testCalculateurParite, testCalculateurCoupsCorpus,
   testCalculateurBoucliers, testCalculateurAffrontement } from './calculateur-degats.test';
-import { testCalculateurVariance, testCalculateurFicheSaisie, testCalculateurFicheImport, testCalculateurFicheLignes,
+import { testCalculateurVariance, testCalculateurFicheSaisie, testCalculateurFicheStatsEnParties, testCalculateurFicheImport, testCalculateurFicheLignes,
   testCalculateurEtatRelu, testCalculateurEtatTransitions, testCalculateurCalculDeLEtat } from './calculateur-fiche.test';
 import { testCalculateurAffichageNombres, testCalculateurAffichageRegles, testCalculateurAffichageEtats, testCalculateurAffichageParts,
   testCalculateurAffichageCoups } from './calculateur-affichage.test';
@@ -1042,6 +1042,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testCalculateurAffrontement', testCalculateurAffrontement],
   ['testCalculateurVariance', testCalculateurVariance],
   ['testCalculateurFicheSaisie', testCalculateurFicheSaisie],
+  ['testCalculateurFicheStatsEnParties', testCalculateurFicheStatsEnParties],
   ['testCalculateurFicheImport', testCalculateurFicheImport],
   ['testCalculateurFicheLignes', testCalculateurFicheLignes],
   ['testCalculateurEtatRelu', testCalculateurEtatRelu],

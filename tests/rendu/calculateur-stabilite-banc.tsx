@@ -54,7 +54,7 @@ const nomDe = (e: HTMLElement) => (e.getAttribute('aria-label') ?? e.textContent
 
 // Les deux fiches de compétences sont lues par le réseau : la page est prête
 // quand les sorts de l'attaquant sont là et que son texte ne change plus.
-async function pagePrete(hote: HTMLElement): Promise<boolean> {
+export async function pagePrete(hote: HTMLElement): Promise<boolean> {
   let avant = '';
   let stable = 0;
   for (let i = 0; i < 80 && stable < 3; i++) {
