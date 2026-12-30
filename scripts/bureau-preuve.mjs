@@ -92,21 +92,21 @@ if (discord) {
   const verdicts = {
     'au départ : l’encart de connexion, rien sur le disque': c.depart?.compte === 'deconnecte' && c.depart?.fichier === null,
     '« Inviter le bot » : le navigateur s’ouvre sur le service, qui renvoie vers l’invitation sans droit': c.guide === 'cliqué' && c.inviter === 'cliqué'
-      && c.invitation === '/api/discord/invitation' && c.invitationVers === 'https://discord.com/oauth2/authorize?scope=bot&permissions=0' && c.fermerGuide === 'cliqué',
+      && c.invitation === '/api/discord/invitation' && c.invitationVers === 'https://discord.com/oauth2/authorize?scope=bot applications.commands&permissions=0' && c.fermerGuide === 'cliqué',
     '« Se connecter » : le navigateur s’ouvre sur le service, avec le défi seulement': c.connexion === 'cliqué' && c.continuer === 'cliqué' && c.lien === `${service}/api/discord/login?bureau=…`,
     'le dialogue du code s’ouvre': c.dialogueCode === true,
     'le site obtient un code': c.codeObtenu > 50,
     'un code abîmé est refusé, et c’est dit': c.collerFaux === 'collé' && c.validerFaux === 'cliqué' && c.refusDit === true,
     'le bon code (avec les blancs d’un copier-coller) connecte': c.coller === 'collé' && c.valider === 'cliqué' && c.connecte === true,
-    'connecté : le membre, les deux salons, leurs recommandations': c.apresConnexion?.colonne?.includes('Toto') && c.apresConnexion?.colonne?.includes('blacksmith-reco-siege')
-      && c.apresConnexion?.colonne?.includes('blacksmith-reco-offs') && c.apresConnexion?.recos === true,
+    'connecté : le membre, les deux salons, leurs recommandations': c.apresConnexion?.colonne?.includes('Toto') && c.apresConnexion?.colonne?.includes('siege')
+      && c.apresConnexion?.colonne?.includes('offs') && c.apresConnexion?.recos === true,
     'les étoiles de favoris, dans l’application de bureau': c.apresConnexion?.etoiles?.length === 2,
     'conservation refusée : la session n’est pas écrite': c.apresConnexion?.fichier === null,
-    'un favori, mis en tête de son serveur': c.favori === 'cliqué' && c.apresFavori?.colonne?.indexOf('blacksmith-reco-offs') < c.apresFavori?.colonne?.indexOf('blacksmith-reco-siege'),
+    'un favori, mis en tête de son serveur': c.favori === 'cliqué' && c.apresFavori?.colonne?.indexOf('offs') < c.apresFavori?.colonne?.indexOf('siege'),
     '« Garder mes données » : la session s’écrit, chiffrée par le système': c.reconnecteApresRechargement === true && typeof session(c.apresConservation?.fichier) === 'string'
       && !c.apresConservation.fichier.includes('acces'),
     'réouverture : connecté sans rien demander': l.connecteAuLancement === true && l.auLancement?.recos === true,
-    'réouverture : le favori toujours en tête': l.auLancement?.colonne?.indexOf('blacksmith-reco-offs') < l.auLancement?.colonne?.indexOf('blacksmith-reco-siege'),
+    'réouverture : le favori toujours en tête': l.auLancement?.colonne?.indexOf('offs') < l.auLancement?.colonne?.indexOf('siege'),
     '« Se déconnecter » : l’encart revient, la session est effacée du disque': l.deconnexion === 'cliqué' && l.deconnecte === true && l.apresDeconnexion?.fichier === null,
     'le jeton est révoqué chez Discord': monde.appels.includes('POST /oauth2/token/revoke'),
     'aucune erreur': !c.erreur && !l.erreur,

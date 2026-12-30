@@ -733,8 +733,13 @@ export async function lancerPreuveDiscord(fenetre: BrowserWindow, dossier: strin
     return false;
   };
   const connecte = `!!document.querySelector('[data-compte-discord="connecte"]')`;
+  // Les recommandations se lisent sous « Decks », quand l'onglet est là.
+  const montrerDecks = async () => {
+    await js(`[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Decks')?.click()`);
+    await attendre(300);
+  };
   // La colonne : le compte, les salons dans leur ordre, les étoiles.
-  const releve = async () => ({
+  const releve = async () => (await montrerDecks(), {
     compte: await js(`document.querySelector('[data-compte-discord]')?.getAttribute('data-compte-discord') ?? null`),
     colonne: await js(`document.querySelector('[data-colonne-provenances]')?.innerText.replace(/\\s+/g, ' ').trim() ?? null`),
     etoiles: await js(`[...document.querySelectorAll('[data-colonne-provenances] button[aria-pressed]')].map((b) => b.getAttribute('aria-label'))`),
@@ -802,7 +807,7 @@ export async function lancerPreuveDiscord(fenetre: BrowserWindow, dossier: strin
       resultats.apresConnexion = await releve();
       // Un favori : le second salon.
       resultats.favori = await js(`(() => {
-        const ligne = [...document.querySelectorAll('[data-colonne-provenances] [data-serveur] > div')].find((d) => d.innerText.includes('blacksmith-reco-offs'));
+        const ligne = [...document.querySelectorAll('[data-colonne-provenances] [data-serveur] > div')].find((d) => d.querySelector('[title="blacksmith-reco-offs"]'));
         const b = ligne?.querySelector('button[aria-pressed]');
         if (!b) return 'pas d’étoile';
         b.click();
