@@ -11,7 +11,7 @@ import { SERVICE_PAR_DEFAUT } from '../src/lib/discordConnexion';
 
 // Partagé avec l'application Android : src/lib/discordConnexion.ts.
 export {
-  SERVICE_PAR_DEFAUT, ENTETE_SESSION, adresseConnexion, adresseInvitation, codeColle, routeAutorisee, CORPS_COMPTE_RENDU_MAX, CORPS_SIEGE_MAX, CORPS_PUBLICATION_MAX, corpsAutorise, corpsTropGros,
+  SERVICE_PAR_DEFAUT, ENTETE_SESSION, adresseConnexion, adresseInvitation, codeColle, routeAutorisee, CORPS_COMPTE_RENDU_MAX, CORPS_SIEGE_MAX, CORPS_PUBLICATION_MAX, corpsAutorise, corpsTropGros, creerAppelsSession,
 } from '../src/lib/discordConnexion';
 
 // L'adresse du service : la production, sauf une autre donnée par

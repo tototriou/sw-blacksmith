@@ -311,13 +311,14 @@ export function setPersistence(actif: boolean, onEnable?: () => void) {
   }
 }
 
-function subscribe(l: () => void) {
+// Suivre le réglage hors de React (la session Discord d'Android).
+export function surPersistence(l: () => void) {
   listeners.add(l);
   return () => listeners.delete(l);
 }
 
 export function usePersistence(): boolean {
-  return useSyncExternalStore(subscribe, () => current, () => current);
+  return useSyncExternalStore(surPersistence, () => current, () => current);
 }
 
 // Du travail attend-il, en mémoire seulement, faute de place sur le disque ?

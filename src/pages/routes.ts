@@ -87,6 +87,7 @@ export type AccountView =
   | 'optimisation'
   | 'meules'
   | 'gemmes'
+  | 'tri'
   // Les vues des Objectifs : le détail de chaque inventaire, les monstres, et
   // le réglage.
   | 'runes'

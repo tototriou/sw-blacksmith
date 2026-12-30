@@ -9,8 +9,8 @@ import { createHash } from 'node:crypto';
 import { FORME_DEFI } from '../api/_source/service/session';
 import { setPersistence } from '../src/hooks/usePersistence';
 import { discordBureau, recupererParLeBureau, type PontDiscord } from '../src/lib/bureau';
-import { lireTout } from '../src/lib/discordClient';
-import { adresseConnexion, adresseInvitation, ENTETE_SESSION, SERVICE_PAR_DEFAUT } from '../src/lib/discordConnexion';
+import { avecSecondEssai, lireTout } from '../src/lib/discordClient';
+import { adresseConnexion, adresseInvitation, creerAppelsSession, ENTETE_SESSION, SERVICE_PAR_DEFAUT, type ReponseService } from '../src/lib/discordConnexion';
 import { CLE_SESSION_DISCORD_MOBILE, creerDiscordMobile, type ReponseNative, type TransportMobile } from '../src/lib/discordMobile';
 import type { PontMobile } from '../src/lib/mobile';
 import { egal, faussLocalStorage, ok, titre } from './outils';
@@ -133,7 +133,33 @@ export default async function testDiscordMobile() {
     reponse = { statut: 200, corps: '{}', entetes: {} };
     await d3.appeler('tout', 'GET');
     egal(t3.requetes[t3.requetes.length - 1].entetes.Authorization, 'Bearer EPHEMERE', 'la session sert pendant que l\'app est ouverte');
+    setPersistence(true);
+    egal(stockage3.get(CLE_SESSION_DISCORD_MOBILE), 'EPHEMERE', '« Garder mes données » accepté après la connexion : la session est gardée aussitôt');
     egal(await d3.annuler(), null, '« Annuler »');
+  }
+
+  titre('Applications — deux appels ensemble, dont un seul renouvelle la session');
+  {
+    let session: string | null = 'A';
+    const appeler = creerAppelsSession(() => session, (s) => { session = s; });
+    const envois: string[] = [];
+    let finir: (r: ReponseService) => void = () => {};
+    const lent = appeler('tout', (s) => { envois.push(s); return new Promise((r) => { finir = r; }); });
+    const refuse = appeler('sieges', async (s) => { envois.push(s); return { statut: s === 'A' ? 401 : 200, corps: s, renouvelee: null }; });
+    await new Promise((r) => setTimeout(r, 0));
+    egal(session, 'A', 'un 401 attend l\'autre appel avant d\'oublier la session');
+    finir({ statut: 200, corps: '', renouvelee: 'B' });
+    egal([(await lent).statut, await refuse, session, envois], [200, { statut: 200, corps: 'B' }, 'B', ['A', 'A', 'B']], 'l\'autre l\'a renouvelée : l\'appel repart avec la nouvelle');
+    const refus = async () => ({ statut: 401, corps: '', renouvelee: null });
+    egal([(await Promise.all([appeler('tout', refus), appeler('sieges', refus)])).map((r) => r.statut), session], [[401, 401], null], 'les deux refusés : oubliée, sans s\'attendre l\'un l\'autre');
+    session = 'C';
+    egal([await appeler('deconnexion', async () => null), session], [{ statut: 0, corps: '' }, null], 'se déconnecter sans réseau : oubliée quand même');
+
+    let reponses = [401, 200];
+    const site = avecSecondEssai(async () => new Response(null, { status: reponses.shift() }), async () => {});
+    egal((await site('/x')).status, 200, 'site : un 401 se redemande une fois, un autre onglet a pu renouveler');
+    reponses = [401, 401, 200];
+    egal([(await site('/x')).status, reponses.length], [401, 1], '… une seule fois');
   }
 
   titre('Android — la page trouve la connexion par `discordBureau()`');

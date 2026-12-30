@@ -18,7 +18,7 @@ import { app, BrowserWindow, ipcMain, net, safeStorage, shell } from 'electron';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  adresseConnexion, adresseInvitation, chiffrementSur, codeColle, corpsAutorise, corpsTropGros, ENTETE_SESSION, lireFichierSession, nouveauSecret, routeAutorisee,
+  adresseConnexion, adresseInvitation, chiffrementSur, codeColle, corpsAutorise, corpsTropGros, creerAppelsSession, ENTETE_SESSION, lireFichierSession, nouveauSecret, routeAutorisee,
 } from './discordPur';
 
 export type IssueCode = 'connecte' | 'invalide' | 'sans-demande' | 'indisponible';
@@ -80,6 +80,7 @@ export function brancherDiscord(fenetre: BrowserWindow, options: OptionsDiscord)
     session = nouvelle;
     memoriser();
   }
+  const appelerAvecSession = creerAppelsSession(() => session, changerSession);
 
   ipcMain.handle('bureau:discord-etat', (e): EtatDiscordBureau | null => (deLaPage(e) ? { conservable, attente: secret !== null } : null));
 
@@ -138,26 +139,21 @@ export function brancherDiscord(fenetre: BrowserWindow, options: OptionsDiscord)
     const corps = route ? corpsAutorise(route, corpsBrut) : null;
     if (!route || corps === null) return { statut: 400, corps: '{"erreur":"route"}' };
     await pret;
-    if (!session) return { statut: 401, corps: '{"connecte":false}' };
-    const envoyee = session;
-    let r: Response;
-    try {
-      r = await net.fetch(`${options.service}/api/discord/${route}`, {
-        method: methode as string,
-        headers: { Authorization: `Bearer ${envoyee}`, ...(corps !== undefined ? { 'Content-Type': 'application/json' } : {}) },
-        body: corps,
-      });
-    } catch {
-      return { statut: 0, corps: '' };
-    }
-    const renouvelee = r.headers.get(ENTETE_SESSION);
-    // Une déconnexion, une session échue ou refusée : oubliée. Seulement si
-    // c'est encore celle qui a été envoyée (une connexion a pu la remplacer
-    // pendant l'appel).
-    if (route === 'deconnexion' || r.status === 401) {
-      if (session === envoyee) changerSession(null);
-    } else if (renouvelee && session === envoyee) changerSession(renouvelee);
-    return { statut: r.status, corps: await r.text() };
+    // La page n'a pas encore dit si elle conserve (ouverture très lente) : la
+    // session retenue n'est pas lue. Une panne passagère, pas une déconnexion.
+    if (!repris && !session) return { statut: 0, corps: '' };
+    return appelerAvecSession(route, async (envoyee) => {
+      try {
+        const r = await net.fetch(`${options.service}/api/discord/${route}`, {
+          method: methode as string,
+          headers: { Authorization: `Bearer ${envoyee}`, ...(corps !== undefined ? { 'Content-Type': 'application/json' } : {}) },
+          body: corps,
+        });
+        return { statut: r.status, corps: await r.text(), renouvelee: r.headers.get(ENTETE_SESSION) };
+      } catch {
+        return null;
+      }
+    });
   });
 
   return {

@@ -256,10 +256,13 @@ côté du service : [service-discord.md § Application de bureau](../siege/feat-
   `TAILLE_MAX_COMPTE_RENDU` du routeur, 128 Ko), et celui d'un siège publié
   (`CORPS_SIEGE_MAX`, `TAILLE_MAX_SIEGE` de `src/lib/siegePublie.ts` × 1,2).
 - **La session** : remplacée par celle que rend le service quand il la
-  renouvelle (en-tête `x-session-discord`) ; oubliée à la déconnexion, à un
-  401, et par « Tout supprimer ». Un appel attend la première réponse de la
+  renouvelle (en-tête `x-session-discord`) ; oubliée à la déconnexion (même
+  sans réseau), à un 401 et par « Tout supprimer ». ⚠️ Un 401 attend d'abord les
+  appels partis avec la même session : si l'un d'eux l'a renouvelée, l'appel
+  repart avec la nouvelle (`creerAppelsSession`, `src/lib/discordConnexion.ts`). Un appel attend la première réponse de la
   page à « Garder mes données » (5 s au plus), pour reprendre la session
-  retenue avant de dire « non connecté ».
+  retenue avant de dire « non connecté » ; passé ce délai, il répond
+  « injoignable », jamais « non connecté ».
 - ⚠️ **Retenue après fermeture seulement avec « Garder mes données »**, dans
   `discord.json`, chiffrée par le système (`safeStorage`) ; « Garder mes
   données » et « Tout supprimer » lui parviennent par `bureau/session.ts`.
