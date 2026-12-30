@@ -18,7 +18,7 @@ Le second niveau porte des **groupes**, pas une liste plate :
 ─────────────
 MONSTRES     → Ma box
 RUNES        → Résumé · Liste · Courbes · Comparaison · Optimisation · Meules · Gemmes
-ARTÉFACTS    → Résumé · Liste
+ARTÉFACTS    → Résumé · Liste · Tri
 ```
 
 - ⚠️ **Onze destinations, toutes visibles.** Dans une rangée d'onglets en haut

@@ -84,6 +84,10 @@ export interface StoredAccount {
   // « Mes équipes » — voir `parseDecksEnregistres`. Facultatif pour la même
   // raison que `arenaDecks` : absent, « Mes équipes » dit de réimporter.
   decksEnregistres?: DeckEnregistreImporte[];
+  // Les artéfacts des presets RTA (`parseArtefactsRta`) : le tri des artéfacts ne les vend pas.
+  // Facultatif pour la même raison que `arenaDecks` : absent, seules les pièces portées sont
+  // protégées, jusqu'au prochain import.
+  artefactsRta?: number[];
 }
 
 // À incrémenter dès qu'un extracteur produit un champ de plus — ou en produit
@@ -335,6 +339,7 @@ export function compteValide(brut: unknown): StoredAccount | null {
   // Un champ facultatif mal formé est oublié, pas le compte avec lui.
   if (rec.arenaDecks !== undefined && !Array.isArray(rec.arenaDecks)) return { ...rec, arenaDecks: undefined };
   if (rec.decksEnregistres !== undefined && !Array.isArray(rec.decksEnregistres)) return { ...rec, decksEnregistres: undefined };
+  if (rec.artefactsRta !== undefined && !Array.isArray(rec.artefactsRta)) return { ...rec, artefactsRta: undefined };
   return rec;
 }
 
@@ -361,6 +366,7 @@ export function saveAccount(
     | 'wizardName'
     | 'arenaDecks'
     | 'decksEnregistres'
+    | 'artefactsRta'
   >
 ): Promise<boolean> {
   return enqueue(async () => {
@@ -379,6 +385,7 @@ export function saveAccount(
       runeMarkerLabels: data.runeMarkerLabels,
       ...(data.arenaDecks ? { arenaDecks: data.arenaDecks } : {}),
       ...(data.decksEnregistres ? { decksEnregistres: data.decksEnregistres } : {}),
+      ...(data.artefactsRta ? { artefactsRta: data.artefactsRta } : {}),
     };
     // `put` sur une clé fixe : un nouvel import remplace, il ne s'ajoute pas.
     const res = await tx<IDBValidKey>('readwrite', (s) => s.put(rec, KEY));
