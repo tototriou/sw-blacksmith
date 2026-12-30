@@ -155,6 +155,10 @@ return <Popover …>{formulaire}</Popover>;
 ⚠️ **Jamais pour masquer un bloc** : `lg:hidden` reste la bonne réponse à
 « cacher sur mobile », et ne coûte pas de rendu.
 
+`SOUS_2XL` répond à un écran d'ordinateur coupé en deux colonnes : sous `2xl`,
+chacune n'a que la largeur d'un téléphone, et ses composants prennent leur
+forme étroite (les deux fiches du Calculateur de dégâts).
+
 ⚠️ **Dans un volet de l'écran partagé, une requête de LARGEUR répond selon le
 volet**, comme les variantes Tailwind de la page
 ([ecran-partage.md](../../02-app/transverse/feat-navigation/ecran-partage.md#les-pages-suivent-la-largeur-de-leur-volet)).

@@ -63,6 +63,12 @@ en en-têtes. Les 12 % disparaissent. À soigner : le service accepte un temps l
 publication (une page restée ouverte, une application de bureau pas à jour), et l'adresse de
 `brut` change de version pour que le cache de 15 s ne serve pas l'ancien format.
 
+## Interface
+
+| Dette | Mesure | Comment la retrouver | Depuis |
+| --- | --- | --- | --- |
+| **Au doigt, le « ? » d'un sort prend le centre de sa case.** Le « ? » qui ouvre la description d'un sort (`Option`, axe `actionTitre`) suit son nom et porte la zone tactile de 44 px. Sur une case étroite, cette zone couvre le centre de la case : un toucher au milieu ouvre la description au lieu de choisir le sort. Le reste de la case le choisit. | Calculateur de dégâts, écran tactile, six attaquants (Laika, Lushen, Byungchul, Jaara, Seara, Wolyung) : 8 cases de sort à 430 px de large, 8 sur un iPad en paysage (1 024 × 768), 1 à 820 px, aucune à 360 et 390 px. Non mesuré dans l'Optimizer, qui montre la même carte « Dégâts réels ». | Dans un Chromium tactile (`isMobile`, `hasTouch`), comparer `document.elementFromPoint` au centre de chaque case de sort à la case elle-même. Le banc d'affichage l'a trouvé : un clic au centre de la case y échouait (état `ignore` du Calculateur, iPad en paysage). | 2026-12-27 |
+
 ## Vocabulaire
 
 Le [glossaire](../01-presentation/04-glossaire.md) fixe les mots ; le dépôt et l'app ne le suivent

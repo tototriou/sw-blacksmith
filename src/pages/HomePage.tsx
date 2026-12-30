@@ -12,6 +12,7 @@ import {
   IconeEquipes,
   IconeObjectifs,
   IconeBestiaire,
+  IconeCalculateurDegats,
   IconeDefense,
   IconeMecaniques,
   IconeNouveautes,
@@ -224,6 +225,7 @@ export default function HomePage({ stats, onImport, monstres = [] }: Props) {
           <PastilleOutil href="#/compte/artefacts" icon={IconeArtefacts} accent={COULEUR_COMPTE_SUB.artefacts} titre={a.cartes.artefacts.titre} />
           <PastilleOutil href="#/compte/objectifs" icon={IconeObjectifs} accent={COULEUR_COMPTE_SUB.objectifs} titre={a.cartes.objectifs.titre} />
           <PastilleOutil href="#/compte/equipes" icon={IconeEquipes} accent={COULEUR_COMPTE_SUB.equipes} titre={a.cartes.equipes.titre} />
+          <PastilleOutil href="#/outils/calculateur-degats" icon={IconeCalculateurDegats} accent={COULEUR_SECTION.outils} titre={a.cartes.calculateurDegats.titre} />
           <PastilleOutil href="#/bestiary" icon={IconeBestiaire} accent={COULEUR_SECTION.bestiary} titre={a.cartes.bestiaire.titre} />
           <PastilleOutil href="#/bot-discord" icon={IconeBotDiscord} accent={COULEUR_SECTION['bot-discord']} titre={a.cartes.botDiscord.titre} />
           <PastilleOutil href="#/mecaniques" icon={IconeMecaniques} accent={COULEUR_SECTION.mecaniques} titre={a.cartes.mecaniques.titre} />

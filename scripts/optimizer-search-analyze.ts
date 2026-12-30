@@ -24,31 +24,8 @@ import { activeSets } from '../src/lib/effects';
 import { RuneDetail } from '../src/types';
 import { loadMonsterSkills } from './lib/skillsData';
 import { loadMonstersList } from './lib/monstersData';
-import {
-  DEFAULT_DAMAGE_SETUP,
-  monsterBonusDegatsConditionnel,
-  monsterBonusDegatsSelonCr,
-  monsterBonusDegatsSelonDef,
-  monsterBonusDegatsSelonVit,
-  monsterBonusSiAtqSeuil,
-  monsterBonusDegatsStackable,
-  monsterBonusEcartDef,
-  monsterBonusFixeCiblePvMax,
-  monsterBonusFixeMaxHpPropre,
-  monsterBonusParEffetCible,
-  monsterBonusParEffetPropre,
-  monsterBonusSacrifice,
-  monsterBonusStatFixe,
-  monsterCritRateSelonVit,
-  monsterCritSiPlusRapide,
-  monsterCritInterdit,
-  monsterConditionsCombat,
-  monsterCombatStatProfiles,
-  monsterDamageSkills,
-  monsterOffensivePassives,
-  resolveDamageSkill,
-  artifactDamageProfile,
-} from '../src/lib/damage';
+import { DEFAULT_DAMAGE_SETUP, monsterDamageSkills, resolveDamageSkill, artifactDamageProfile } from '../src/lib/damage';
+import { contexteDegatsReels, modificateursDuMonstre } from '../src/lib/contexteDegats';
 import { fr } from '../src/i18n/fr';
 
 const [exportPath, recipePath, maxMsArg] = process.argv.slice(2);
@@ -106,33 +83,15 @@ if (recipe.objective === 'degats_reels') {
   const profile = resolveDamageSkill(monsterDamageSkills(detail), recipe.damageSetup?.skillCom2usId ?? null);
   if (profile) {
     const element = loadMonstersList().find((m) => m.com2usId === loaded.com2usId)?.element ?? null;
-    realDamage = {
+    // Le réglage de la recette tel quel, sans la normalisation de
+    // `buildRealDamageContext` : ce script note avec lui plus bas.
+    realDamage = contexteDegatsReels(
+      modificateursDuMonstre(detail),
       profile,
-      passifs: monsterOffensivePassives(detail),
-      setup: recipe.damageSetup ?? DEFAULT_DAMAGE_SETUP,
+      recipe.damageSetup ?? DEFAULT_DAMAGE_SETUP,
       element,
-      artefacts: artifactDamageProfile(params.artifacts),
-      critSiPlusRapide: monsterCritSiPlusRapide(detail),
-      bonusDegatsSelonVit: monsterBonusDegatsSelonVit(detail),
-      bonusDegatsStack: monsterBonusDegatsStackable(detail),
-      monsterWide: {
-        critRateSelonVit: monsterCritRateSelonVit(detail) ?? undefined,
-        bonusStatFixe: monsterBonusStatFixe(detail) ?? undefined,
-        bonusFixeCiblePvMax: monsterBonusFixeCiblePvMax(detail) ?? undefined,
-        bonusEcartDef: monsterBonusEcartDef(detail) ?? undefined,
-        bonusFixeMaxHpPropre: monsterBonusFixeMaxHpPropre(detail) ?? undefined,
-        bonusSacrifice: monsterBonusSacrifice(detail) ?? undefined,
-        bonusParEffetCible: monsterBonusParEffetCible(detail) ?? undefined,
-        bonusParEffetPropre: monsterBonusParEffetPropre(detail) ?? undefined,
-        conditionsCombat: monsterConditionsCombat(detail),
-        combatStats: monsterCombatStatProfiles(detail),
-        critInterdit: monsterCritInterdit(detail),
-      },
-      bonusDegatsConditionnel: monsterBonusDegatsConditionnel(detail),
-      bonusDegatsSelonCr: monsterBonusDegatsSelonCr(detail),
-      bonusDegatsSelonDef: monsterBonusDegatsSelonDef(detail),
-      bonusSiAtqSeuil: monsterBonusSiAtqSeuil(detail),
-    };
+      artifactDamageProfile(params.artifacts)
+    );
   } else {
     console.warn(`⚠️ Objectif « Dégâts réels » mais aucun sort calculable pour ${loaded.monsterName} — objectiveScore lèvera.`);
   }

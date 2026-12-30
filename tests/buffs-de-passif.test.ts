@@ -179,6 +179,14 @@ export function testBuffsDePassifEcran() {
   const lecteurs = [...fichiersTs('src'), ...fichiersTs('scripts')].filter((f) =>
     /from '[^']*buffsDePassif'/.test(readFileSync(resolve(racine, f), 'utf8'))
   );
-  egal(lecteurs.sort(), ['src/components/outils/EtatMonstre.tsx', 'src/components/outils/OptimizerSection.tsx'],
-    'seuls l’écran et la carte importent la table : aucun calcul, recette ni script ne la lit');
+  egal(
+    lecteurs.sort(),
+    [
+      'src/components/outils/EtatMonstre.tsx',
+      'src/components/outils/OptimizerSection.tsx',
+      'src/components/outils/calculateur/CalculateurSection.tsx',
+      'src/components/outils/calculateur/FicheMonstre.tsx',
+    ],
+    'seuls les écrans (Optimizer, Calculateur de dégâts) et la carte importent la table : aucun calcul, recette ni script ne la lit',
+  );
 }

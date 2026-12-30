@@ -36,15 +36,16 @@ export function rendre(element: ReactElement): string {
 
 // Le texte qu'un joueur lit : balises retirées, espaces fusionnés.
 export function texteVisible(html: string): string {
-  // La réserve en gras des onglets est invisible et aria-hidden. Compter
-  // les spans imbriqués permet aussi les libellés composés (texte et chiffre).
+  // Une réserve est invisible et aria-hidden : le gras d'un onglet, ou la
+  // place gardée à un texte plus long que celui qu'on lit. Compter les spans
+  // imbriqués permet aussi les libellés composés (texte et chiffre).
   let depuis = 0, profondeur = 0, sansReserve = '';
   for (const m of html.matchAll(/<\/?span\b[^>]*>/g)) {
     const ferme = m[0].startsWith('</');
     if (profondeur > 0) {
       profondeur += ferme ? -1 : 1;
       if (profondeur === 0) depuis = m.index! + m[0].length;
-    } else if (!ferme && /\sdata-reserve-onglet(?:\s|=|>)/.test(m[0])) {
+    } else if (!ferme && /\sdata-reserve-(?:onglet|texte)(?:\s|=|>)/.test(m[0])) {
       sansReserve += html.slice(depuis, m.index);
       profondeur = 1;
     }
@@ -147,5 +148,34 @@ export function auTelephone<T>(faire: () => T): T {
     g.window = avant.window;
     g.document = avant.document;
     reactDom.createPortal = avant.createPortal;
+  }
+}
+
+// ⚠️ **Rendu dans une fenêtre d'ORDINATEUR de `largeur` px**, le temps du
+// rendu seulement : les requêtes de largeur y répondent comme le navigateur,
+// celles de pointeur comme une souris.
+//
+// Sans `window`, toute requête média répond « non » : la page d'un grand
+// écran. Mais ce défaut ne tient que si rien n'a simulé de fenêtre avant : les
+// tests qui rendent l'app entière (`fenetre`, app.test.tsx ; `fenetreDe`,
+// ecran-partage.test.tsx) laissent la leur derrière eux, et un test lancé
+// après eux rend sa page à CETTE largeur. Une vérification qui dépend d'un
+// seuil de largeur fixe donc la sienne ici, au lieu d'hériter de celle du
+// test précédent : vue passer seule, elle échouait dans la suite complète.
+export function aLOrdinateur<T>(largeur: number, faire: () => T): T {
+  const g = globalThis as Record<string, unknown>;
+  const avait = 'window' in g;
+  const avant = g.window;
+  const repondre = (q: string) => {
+    const m = /^\(\s*(min|max)-width:\s*(\d+)px\s*\)$/.exec(q.trim());
+    if (m) return m[1] === 'min' ? largeur >= Number(m[2]) : largeur <= Number(m[2]);
+    return /hover: hover|pointer: fine/.test(q);
+  };
+  g.window = { matchMedia: (q: string) => ({ matches: repondre(q), addEventListener() {}, removeEventListener() {} }) };
+  try {
+    return faire();
+  } finally {
+    if (avait) g.window = avant;
+    else delete g.window;
   }
 }

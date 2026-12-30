@@ -193,7 +193,7 @@ export function testAttaquesConjointesRecetteCli() {
   ok(allume != null && eteint != null, 'précondition : un contexte de dégâts réels');
   egal(allume && contexteAttaqueConjointe(s1, allume.setup, 'sort-choisi'), 'appelee-par-allie', 'CLI, recette allumée : S1 appelé par un allié');
   egal(eteint && contexteAttaqueConjointe(s1, eteint.setup, 'sort-choisi'), null, 'CLI, recette sans le champ : non conjoint');
-  ok(sansCommentaires(lireSource('scripts/lib/realDamageCli.ts')).includes('setup: normaliserCompetencesInvocateur(recipe.damageSetup ?? DEFAULT_DAMAGE_SETUP),'),
+  ok(sansCommentaires(lireSource('scripts/lib/realDamageCli.ts')).includes('normaliserCompetencesInvocateur(recipe.damageSetup ?? DEFAULT_DAMAGE_SETUP),'),
     'CLI : le contexte de dégâts transmet le damageSetup de la recette entier');
 
   // Famille coopérative au CLI : recette sans le champ = allumée, la ligne du

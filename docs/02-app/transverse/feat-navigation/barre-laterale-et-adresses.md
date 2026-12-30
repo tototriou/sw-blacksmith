@@ -19,7 +19,7 @@ C'est celui de [02-app/README.md](../../README.md) (« Ordre des pages »), issu
 Accueil
 JOUER        RTA ›  Siège ›  Arène ›  Arène dimensionnelle ›
 MON COMPTE   Monstres  Runes ›  Artéfacts ›
-OUTILS       Optimizer  Speed tuning
+OUTILS       Optimizer  Speed tuning  Calculateur de dégâts
 RESSOURCES   Bestiaire  Bot Discord  Mécaniques  Nouveautés  SW Exporter  Télécharger
 ```
 
@@ -52,7 +52,7 @@ l'adresse et en déduit la page et ses sous-niveaux.
 | `#/rta`, `#/rta/ami` | RTA · Ma prépa, Ami |
 | `#/siege/defense`, `/offense`, `/recommandations` | Siège |
 | `#/compte/<inventaire>/<vue>` | Mon compte — vues de [accountViews.ts](src/lib/accountViews.ts) |
-| `#/outils/optimizer`, `/speed-tuning` | Outils |
+| `#/outils/optimizer`, `/speed-tuning`, `/calculateur-degats` | Outils |
 | `#/arene/defense`, `/offense`, `/interserveur` | Arène |
 | `#/arene-dimensionnelle/defense`, `/offense`, `/runes` | Arène dimensionnelle |
 | `#/bestiary`, `#/mecaniques`, `#/releases`, `#/sw-exporter` | une page chacune |

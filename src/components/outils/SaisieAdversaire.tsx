@@ -12,14 +12,15 @@ import type { Monster } from '../../types';
 import { leadIconUrl, nomStatLead } from '../siege/LeadPill';
 import MonsterPicker from '../MonsterPicker';
 import MonsterAvatar from '../MonsterAvatar';
-import { NumberField, Selecteur } from '../../ui';
+import { Selecteur } from '../../ui';
 import { useTraduction } from '../../hooks/useLangue';
-import { formatNombre } from '../../i18n/format';
+import TableauStatsEnParties from './TableauStatsEnParties';
 
 // Saisie de l'adversaire en parties (fenêtre « Dégâts réels ») : une ligne
 // « lead + monstre », puis un tableau stats × Base | Runes | Lead | Invoc. |
-// Total. Le calcul est dans saisieAdversaire.ts ; ce composant n'écrit que la
-// saisie, les totaux suivent par le setter de l'écran (`avecTotauxAdversaire`).
+// Total (`TableauStatsEnParties`, partagé avec le Calculateur de dégâts). Le
+// calcul est dans saisieAdversaire.ts ; ce composant n'écrit que la saisie,
+// les totaux suivent par le setter de l'écran (`avecTotauxAdversaire`).
 //
 // ⚠️ **Au téléphone, les colonnes Lead et Invoc. disparaissent** — leur part
 // reste comptée dans le total, et la phrase sous le tableau dit ce qui est
@@ -53,10 +54,6 @@ export default function SaisieAdversaire({
   const monstre = saisie.monstreId ? monstres.find((m) => String(m.id) === saisie.monstreId) ?? null : null;
   const lead = saisie.lead;
   const icone = lead ? leadIconUrl({ stat: lead.stat, amount: lead.pct, area: 'General', element: null }) : null;
-  const fmt = (n: number) => formatNombre(Math.round(n), textes.codeLangue);
-  const part = (n: number) => (n > 0 ? `+${fmt(n)}` : '—');
-  const cellule = etroit ? 'px-1 py-1.5' : 'px-2 py-1.5';
-  const largeurChamp = etroit ? 'w-[4.25rem]' : 'w-32';
 
   const choixLead = (
     <div className="flex items-center gap-2">
@@ -133,53 +130,29 @@ export default function SaisieAdversaire({
           </div>
         </div>
       </div>
-      <div className={`mt-3 overflow-hidden rounded-md border border-border ${etroit ? '' : 'w-fit'}`}>
-        <table className="w-full text-sm">
-          <thead className="bg-panel2 text-micro uppercase tracking-wider text-ink-dim">
-            <tr>
-              <th className={cellule} />
-              <th className={`${cellule} text-left font-semibold`}>{a.colonnes.base}</th>
-              <th className={`${cellule} text-left font-semibold`}>{a.colonnes.runes}</th>
-              {!etroit && <th className={`${cellule} w-24 text-right font-semibold`}>{a.colonnes.lead}</th>}
-              {!etroit && <th className={`${cellule} w-24 text-right font-semibold`}>{a.colonnes.invocateur}</th>}
-              <th className={`${cellule} text-right font-semibold ${etroit ? '' : 'w-28'}`}>{a.colonnes.total}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {stats.map((s) => (
-              <tr key={s} className="border-t border-border bg-panel" data-stat-adversaire={s}>
-                <th scope="row" className={`${cellule} text-left text-xs font-normal text-ink-dim`}>{jeu.stats[s]}</th>
-                <td className={cellule}>
-                  <NumberField
-                    value={saisie.base[s]}
-                    onChange={(v) => maj(avecValeurAdversaire(setup, 'base', s, v ?? 0))}
-                    min={0}
-                    step={s === 'hp' ? 1000 : 10}
-                    boxWidth={largeurChamp}
-                    sansBoutons={etroit}
-                    ariaLabel={a.baseAria(jeu.stats[s])}
-                  />
-                </td>
-                <td className={cellule}>
-                  <NumberField
-                    value={saisie.runes[s]}
-                    onChange={(v) => maj(avecValeurAdversaire(setup, 'runes', s, v ?? 0))}
-                    min={0}
-                    step={s === 'hp' ? 1000 : 10}
-                    boxWidth={largeurChamp}
-                    sansBoutons={etroit}
-                    ariaLabel={a.runesAria(jeu.stats[s])}
-                  />
-                </td>
-                {!etroit && <td className={`${cellule} text-right font-mono text-xs text-good`}>{part(detail[s].lead)}</td>}
-                {!etroit && <td className={`${cellule} text-right font-mono text-xs text-good`}>{part(detail[s].invocateur)}</td>}
-                <td className={`${cellule} text-right font-mono font-semibold text-ink`} aria-label={a.totalAria(jeu.stats[s])}>
-                  {fmt(detail[s].total)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="mt-3">
+        <TableauStatsEnParties
+          colonnes={a.colonnes}
+          compact={etroit}
+          parts={etroit ? 'masquees' : 'visibles'}
+          ajuste={!etroit}
+          repere="data-stat-adversaire"
+          lignes={stats.map((s) => ({
+            cle: s,
+            nom: jeu.stats[s],
+            base: saisie.base[s],
+            surBase: (v) => maj(avecValeurAdversaire(setup, 'base', s, v)),
+            baseAria: a.baseAria(jeu.stats[s]),
+            saisie: saisie.runes[s],
+            surSaisie: (v) => maj(avecValeurAdversaire(setup, 'runes', s, v)),
+            saisieAria: a.runesAria(jeu.stats[s]),
+            pas: s === 'hp' ? 1000 : 10,
+            lead: detail[s].lead,
+            invocateur: detail[s].invocateur,
+            total: detail[s].total,
+            totalAria: a.totalAria(jeu.stats[s]),
+          }))}
+        />
       </div>
       <p className="mt-1.5 text-micro text-ink-dim">
         {a.invocateur(

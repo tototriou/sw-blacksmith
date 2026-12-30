@@ -102,6 +102,7 @@ export function testRenduAccueil() {
     '#/compte/runes',
     '#/compte/artefacts',
     '#/compte/equipes',
+    '#/outils/calculateur-degats',
     '#/bestiary',
     '#/bot-discord',
     '#/mecaniques',

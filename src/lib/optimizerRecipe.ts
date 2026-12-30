@@ -393,7 +393,8 @@ function validerDamageSetup(value: unknown): ErreurRecette | null {
   for (const champ of [
     'enemyDef', 'enemyHp', 'enemyHpPct', 'ownHpPct', 'livingAlliesPct', 'aliveEnemies',
     'sacrificeReservePct', 'enemyAtk', 'enemyDestroyedHpPct', 'enemySpd', 'leaderSpeedPct',
-    'velaskaPvPerduPct',
+    'velaskaPvPerduPct', 'enemyReductionPct', 'enemyCritDmgRecuPct', 'enemyReductionFacteur',
+    'enemyDmgRecuEnPlusPct',
   ]) {
     if (setup[champ] !== undefined) {
       const e = validerNombre(setup[champ], `damageSetup.${champ}`);
@@ -568,6 +569,17 @@ function validerDamageSetup(value: unknown): ErreurRecette | null {
     }
   }
   return null;
+}
+
+/**
+ * Un réglage de dégâts relu hors d'une recette (l'état conservé du
+ * Calculateur de dégâts) : le réglage, ou `null` s'il ne passe pas la
+ * validation d'une recette. Une seule validation de `DamageSetup` : un champ
+ * ajouté au réglage et validé ici l'est partout où un réglage se relit.
+ */
+export function damageSetupLu(value: unknown): DamageSetup | null {
+  if (!estObjet(value) || validerDamageSetup(value) !== null) return null;
+  return normaliserCompetencesInvocateur(value as unknown as DamageSetup);
 }
 
 // Lecture défensive : un fichier édité à la main ou corrompu ne doit jamais

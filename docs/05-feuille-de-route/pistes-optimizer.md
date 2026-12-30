@@ -249,7 +249,8 @@ de bureau seulement.
   sources du même terme sont traitées différemment.
 - **Idée** : la forme de Ténacité, `pvEffectifs / (1 − X/100)`, avec `X`
   qui cumule les lignes 305 à 309 de la paire retenue et la Ténacité de la
-  relique.
+  relique. Le cumul des lignes face à un élément d'attaquant existe pour le
+  Calculateur de dégâts (`lignesDefensives`, `src/lib/reductionsSubies.ts`).
 - **Bloque** : à instruire côté artéfacts, avec la mesure de ce que le
   classement change.
 

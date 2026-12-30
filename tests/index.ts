@@ -158,6 +158,11 @@ import { testRunesMaxees } from './runes-maxees.test';
 import { testRenduRuneSimulee } from './rendu/rune-simulee.test';
 import { testProsesSortAuClic, testEffetsActifsInfobulle } from './proses-sort.test';
 import { testProseStatsCombat, testProseStatsCombatCarte, testProseStatsCombatPassifMasque } from './prose-stats-combat.test';
+import { testRenduStatsCombatDansLaCarte, testRenduStatsCombatSaisie, testRenduStatsCombatSaisieAnglais } from './rendu/stats-combat-saisie.test';
+import { testRenduCalculateurEtatDefenseur, testRenduCalculateurResultat, testRenduCalculateurVue } from './rendu/calculateur-degats.test';
+import { testRenduCalculateurStabilite, testRenduTelephoneCalculateurStabilite } from './rendu/calculateur-stabilite.test';
+import { testRenduTableauStats, testRenduTelephoneTableauStats } from './rendu/tableau-stats.test';
+import { testRenduCarteDegatsAdversaireFourni, testRenduLignesArtefactsSaisie } from './rendu/carte-degats-hote.test';
 import { testBuffsDePassifTable, testBuffsDePassifRappel, testBuffsDePassifEcran } from './buffs-de-passif.test';
 import { testCalculPartielTable, testCalculPartielAffichage, testCalculPartielEcran } from './calcul-partiel.test';
 import { testCouverturePhrasesDegats } from './phrases-degats.test';
@@ -371,6 +376,7 @@ import testMonotonieDegatsCorpus from './monotonie-degats-corpus.test';
 import testPerfRelicOptions from './perf-relic-options.test';
 import testRelicDifferentiel from './relic-differentiel.test';
 import testRelicUniqueLabel from './relic-unique-label.test';
+import testRelicPaliers from './relic-paliers.test';
 import testRelicExclusive, { testDepartageReliquePortee, testRelicClassementParMode, testRelicReferenceComparer, testTriParStatSurLaFiche } from './relic-exclusive.test';
 import testSetsIntangible from './sets-intangible.test';
 import testRuneTri from './rune-tri.test';
@@ -383,6 +389,17 @@ import testIndexCompetences from './index-competences.test';
 import testFiltresBestiaire from './filtres-bestiaire.test';
 import testDonneesAuxiliaires, { testDonneesFastPaceGeneration } from './donnees-auxiliaires.test';
 import testDegatsAutreForme from './degats-autre-forme.test';
+import testContexteDegats from './contexte-degats.test';
+import { testCalculateurCombattants, testCalculateurDefenseur, testCalculateurEncaissement, testCalculateurParite, testCalculateurCoupsCorpus,
+  testCalculateurBoucliers, testCalculateurAffrontement } from './calculateur-degats.test';
+import { testCalculateurVariance, testCalculateurFicheSaisie, testCalculateurFicheStatsEnParties, testCalculateurFicheImport, testCalculateurFicheLignes,
+  testCalculateurEtatRelu, testCalculateurEtatTransitions, testCalculateurCalculDeLEtat } from './calculateur-fiche.test';
+import { testCalculateurAffichageNombres, testCalculateurAffichageRegles, testCalculateurAffichageEtats, testCalculateurAffichageParts,
+  testCalculateurAffichageCoups } from './calculateur-affichage.test';
+import { testReductionsModeleTerme, testReductionsModeleCorpus, testReductionsModeleRecette, testReductionsTable,
+  testReductionsProtections, testReductionsPourAllies, testReductionsCorpus, testReductionsLignesArtefact, testReductionsAffrontement,
+  testReductionsCoupParCoup, testReductionsIgnorees, testReductionsSurvieIgnoree, testReductionsPassifsNonActives,
+  testReductionsCritiqueInterdit, testReductionsCorpusDuTexte } from './reductions-subies.test';
 import testDegatsAttaquesAuxiliaires from './degats-attaques-auxiliaires.test';
 import testStockage from './stockage.test';
 import testMigrationStockage from './migration-stockage.test';
@@ -1015,6 +1032,42 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testDegatsSequencesApi', testDegatsSequencesApi],
   ['testDegatsSequencesAuxiliaire', testDegatsSequencesAuxiliaire],
   ['testDegatsAutreForme', testDegatsAutreForme],
+  ['testContexteDegats', testContexteDegats],
+  ['testCalculateurCombattants', testCalculateurCombattants],
+  ['testCalculateurDefenseur', testCalculateurDefenseur],
+  ['testCalculateurEncaissement', testCalculateurEncaissement],
+  ['testCalculateurParite', testCalculateurParite],
+  ['testCalculateurCoupsCorpus', testCalculateurCoupsCorpus],
+  ['testCalculateurBoucliers', testCalculateurBoucliers],
+  ['testCalculateurAffrontement', testCalculateurAffrontement],
+  ['testCalculateurVariance', testCalculateurVariance],
+  ['testCalculateurFicheSaisie', testCalculateurFicheSaisie],
+  ['testCalculateurFicheStatsEnParties', testCalculateurFicheStatsEnParties],
+  ['testCalculateurFicheImport', testCalculateurFicheImport],
+  ['testCalculateurFicheLignes', testCalculateurFicheLignes],
+  ['testCalculateurEtatRelu', testCalculateurEtatRelu],
+  ['testCalculateurEtatTransitions', testCalculateurEtatTransitions],
+  ['testCalculateurCalculDeLEtat', testCalculateurCalculDeLEtat],
+  ['testCalculateurAffichageNombres', testCalculateurAffichageNombres],
+  ['testCalculateurAffichageRegles', testCalculateurAffichageRegles],
+  ['testCalculateurAffichageEtats', testCalculateurAffichageEtats],
+  ['testCalculateurAffichageParts', testCalculateurAffichageParts],
+  ['testCalculateurAffichageCoups', testCalculateurAffichageCoups],
+  ['testReductionsModeleTerme', testReductionsModeleTerme],
+  ['testReductionsModeleCorpus', testReductionsModeleCorpus],
+  ['testReductionsModeleRecette', testReductionsModeleRecette],
+  ['testReductionsTable', testReductionsTable],
+  ['testReductionsProtections', testReductionsProtections],
+  ['testReductionsPourAllies', testReductionsPourAllies],
+  ['testReductionsCorpus', testReductionsCorpus],
+  ['testReductionsLignesArtefact', testReductionsLignesArtefact],
+  ['testReductionsAffrontement', testReductionsAffrontement],
+  ['testReductionsCoupParCoup', testReductionsCoupParCoup],
+  ['testReductionsIgnorees', testReductionsIgnorees],
+  ['testReductionsSurvieIgnoree', testReductionsSurvieIgnoree],
+  ['testReductionsPassifsNonActives', testReductionsPassifsNonActives],
+  ['testReductionsCritiqueInterdit', testReductionsCritiqueInterdit],
+  ['testReductionsCorpusDuTexte', testReductionsCorpusDuTexte],
   ['testDegatsAttaquesAuxiliaires', testDegatsAttaquesAuxiliaires],
   ['testDegatsFormulesApi', testDegatsFormulesApi],
   ['testDegatsPorteesParLaProse', testDegatsPorteesParLaProse],
@@ -1235,6 +1288,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testPerfRelicOptions', testPerfRelicOptions],
   ['testRelicDifferentiel', testRelicDifferentiel],
   ['testRelicUniqueLabel', testRelicUniqueLabel],
+  ['testRelicPaliers', testRelicPaliers],
   ['testRelicExclusive', testRelicExclusive],
   ['testRelicClassementParMode', testRelicClassementParMode],
   ['testRelicReferenceComparer', testRelicReferenceComparer],
@@ -1398,6 +1452,18 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testProseStatsCombat', testProseStatsCombat],
   ['testProseStatsCombatCarte', testProseStatsCombatCarte],
   ['testProseStatsCombatPassifMasque', testProseStatsCombatPassifMasque],
+  ['testRenduStatsCombatSaisie', testRenduStatsCombatSaisie],
+  ['testRenduStatsCombatSaisieAnglais', testRenduStatsCombatSaisieAnglais],
+  ['testRenduCalculateurEtatDefenseur', testRenduCalculateurEtatDefenseur],
+  ['testRenduCalculateurResultat', testRenduCalculateurResultat],
+  ['testRenduCalculateurVue', testRenduCalculateurVue],
+  ['testRenduCalculateurStabilite', testRenduCalculateurStabilite],
+  ['testRenduTelephoneCalculateurStabilite', testRenduTelephoneCalculateurStabilite],
+  ['testRenduTableauStats', testRenduTableauStats],
+  ['testRenduTelephoneTableauStats', testRenduTelephoneTableauStats],
+  ['testRenduStatsCombatDansLaCarte', testRenduStatsCombatDansLaCarte],
+  ['testRenduCarteDegatsAdversaireFourni', testRenduCarteDegatsAdversaireFourni],
+  ['testRenduLignesArtefactsSaisie', testRenduLignesArtefactsSaisie],
   ['testBuffsDePassifTable', testBuffsDePassifTable],
   ['testBuffsDePassifRappel', testBuffsDePassifRappel],
   ['testBuffsDePassifEcran', testBuffsDePassifEcran],

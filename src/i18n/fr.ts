@@ -74,6 +74,7 @@ export const fr = {
     mesEquipes: 'Mes équipes',
     optimizer: 'Optimizer',
     speedTuning: 'Speed tuning',
+    calculateurDegats: 'Calculateur de dégâts',
     defense: 'Défense',
     offense: 'Offense',
     // Le Siège seulement : l'Arène garde « Défense » et « Offense ».
@@ -414,6 +415,7 @@ export const fr = {
       equipes: { rubrique: 'Compte', titre: 'Mes équipes' },
       optimizer: { rubrique: 'Outils', titre: 'Optimiseur de runes' },
       speedTuning: { rubrique: 'Outils', titre: 'Speed tuning' },
+      calculateurDegats: { rubrique: 'Outils', titre: 'Calculateur de dégâts' },
       bestiaire: { rubrique: 'Données', titre: 'Bestiaire' },
       mecaniques: { rubrique: 'Doc', titre: 'Mécaniques' },
       arene: { rubrique: 'Arène', titre: 'Arène' },
@@ -4146,6 +4148,9 @@ export const fr = {
     // Les sous-propriétés verrouillées d'artéfact.
     verrous: {
       titre: 'Sous-propriétés verrouillées',
+      // La même liste quand elle porte ce que les artéfacts ont (Calculateur de dégâts).
+      titreSaisie: 'Sous-propriétés des artéfacts',
+      valeurDe: (nom: string) => `Valeur de ${nom}`,
       lesDeux: 'les deux',
       attribut: 'attribut',
       type: 'type',
@@ -5035,6 +5040,205 @@ export const fr = {
       vitesse: (v: number | string) => `SPD ${v}`,
     },
   },
+  // Outils › Calculateur de dégâts (docs/02-app/calculateur-degats/) : son écran
+  // (components/outils/calculateur/) et les phrases que calculateurAffichage.ts
+  // rédige pour lui. Les noms de sets, de stats et de lignes d'artéfact viennent
+  // du lexique du jeu, passés en argument.
+  calculateur: {
+    titre: 'Calculateur de dégâts',
+    sousTitre: 'Un monstre frappe, un autre reçoit : combien de dégâts, et est-ce que le coup tue ?',
+    contenu: 'Contenu',
+    roles: { attaquant: 'Attaquant', defenseur: 'Défenseur' },
+    fichesAria: 'Fiche affichée',
+    fiche: {
+      chercher: { attaquant: "Choisir l'attaquant…", defenseur: 'Choisir le défenseur…' },
+      aucun: { attaquant: 'Aucun attaquant choisi', defenseur: 'Aucun défenseur choisi' },
+      vide: 'Choisis un monstre : ses stats de base se remplissent, puis tu saisis son équipement ou tu importes un build.',
+      equipement: 'Équipement connu',
+      equipementAucun: "L'app ne connaît aucun équipement de ce monstre : importe un compte, ou saisis ses stats.",
+      titreEquipement: (nom: string) => `Équipement de ${nom}`,
+      importer: 'Importer un build',
+      titreImport: { attaquant: "Importer le build de l'attaquant", defenseur: 'Importer le build du défenseur' },
+      importerAction: 'Importer ce build',
+      origines: { saisie: 'Saisie à la main', build: 'Build importé, modifiable', vide: 'Sans équipement' },
+      stats: {
+        titre: 'Stats',
+        aide: "La base vient du monstre choisi. La colonne « Runes » est le « + » de la fiche du jeu : ce que les runes, la stat principale des artéfacts et celle de la relique ajoutent à la base. Le lead et les compétences d'invocateur s'appliquent à la base. Le total est la stat au début du combat, celle que le calcul lit. Tx critiq. et Dgts critiq. se saisissent en total, comme le jeu les montre.",
+        runesAria: (stat: string) => `${stat} : bonus des runes`,
+        totalAria: (stat: string) => `${stat} : total`,
+        totalSaisiAria: (stat: string) => `${stat} : total de la fiche, en %`,
+        pourcent: (valeur: string) => `${valeur} %`,
+        // `dgtsCrit` : le nom du jeu et les points, pour l'attaquant seul.
+        phrase: (contenu: string, pv: number, def: number, atq: number, vit: number, elementCompris: boolean, dgtsCrit: { nom: string; points: number } | null) =>
+          `Total au début du combat : le lead et les compétences d'invocateur (${contenu} : +${pv} % PV, +${def} % DEF, +${atq} % ATQ${elementCompris ? ' (élément compris)' : ''}, +${vit} % VIT${dgtsCrit ? `, +${dgtsCrit.points} % ${dgtsCrit.nom}` : ''}) portent sur la base, sets d'aura compris. Les buffs, les passifs et la relique s'ajoutent ensuite.`,
+      },
+      sets: {
+        titre: 'Sets portés',
+        aide: (max: number) => `Les sets de ses propres runes dont le calcul lit l'effet, ${max} au plus : six emplacements de rune.`,
+        aideShield: (set: string, pct: number) => `${set} : un bouclier de ${pct} % des PV de base du porteur, pour toute l'équipe.`,
+        nombre: (set: string) => `Nombre de sets ${set}`,
+      },
+      relique: {
+        titre: 'Relique',
+        choix: 'Propriété unique de la relique',
+        aucune: 'Aucune propriété unique',
+        niveau: 'Niveau',
+        cran: (niveau: number) => `+${niveau}`,
+        cranAria: (niveau: number) => `Relique +${niveau}`,
+        aide: "La propriété fixe le pourcentage accordé par tranche : 1 % pour les dégâts infligés et les dégâts reçus, 2 % pour l'ATQ, la DEF, les PV et les soins et boucliers. Le niveau de la relique fixe la taille de la tranche, qui baisse à +3, +6, +9, +12 et +15 : une relique +7 se règle sur +6.",
+        supposee: 'Tranche supposée : jamais relevée sur une relique.',
+        sansEffet: 'Sans propriété unique, la relique ne compte que par la stat saisie dans « Runes ».',
+      },
+      equipe: {
+        attaquant: "Ce que l'équipe de l'attaquant lui apporte",
+        defenseur: "Ce que l'équipe du défenseur lui apporte",
+      },
+      coup: 'Le coup',
+    },
+    defenseur: {
+      titre: 'État du défenseur',
+      pvRestants: 'PV restants',
+      pvRestantsAria: 'PV restants du défenseur, en % de ses PV max',
+      // L'effet du jeu qui verrouille les passifs (son nom vient du lexique).
+      passifsVerrouilles: (effet: string) => `Passifs verrouillés (${effet})`,
+      passifsVerrouillesAide: "Ni ses passifs de réduction et de protection ni ses stats acquises en combat ne comptent. Le passif d'un allié compte toujours.",
+      // Le buff qui réduit aussi les dégâts reçus (son nom vient du lexique).
+      renvoi: (effet: string, pct: number) => `${effet} (−${pct} %)`,
+      renvoiAide: (pct: number) => `Le défenseur porte ce buff : il reçoit ${pct} % de dégâts en moins, en plus de ses autres réductions.`,
+      boucliers: {
+        titre: 'Boucliers',
+        aide: (set: string, pct: number) =>
+          `Chaque set ${set} pose un bouclier de ${pct} % des PV de base du monstre qui le porte, pour toute l'équipe. Ceux du défenseur se règlent dans « Sets portés » ; ceux de ses alliés s'ajoutent ici. Tous les boucliers s'additionnent.`,
+        allies: (set: string) => `Sets ${set} de ses alliés`,
+        chercher: 'Ajouter un allié…',
+        plein: (max: number) => `${max} alliés au plus.`,
+        setsAria: (set: string, nom: string) => `Nombre de sets ${set} de ${nom}`,
+        retirer: (nom: string) => `Retirer ${nom}`,
+        apport: (points: string) => `+${points}`,
+        enPlus: 'Autre bouclier',
+        enPlusAria: 'Autre bouclier, en points',
+        total: 'Bouclier total',
+      },
+      reductions: {
+        titre: 'Réductions de dégâts',
+        aide: "Les passifs du défenseur qui réduisent les dégâts qu'il reçoit comptent d'office. Ils ne se cumulent pas : seul le plus fort s'applique, et celui d'un allié le remplace s'il est plus fort. Un passif qui suit ses PV est recalculé avant chaque coup du sort.",
+        aucune: 'Ce monstre ne porte aucun passif de réduction de dégâts.',
+        ficheAbsente: "Les compétences de ce monstre sont indisponibles : aucun de ses passifs n'est compté.",
+        etats: {
+          compte: (pct: string) => `compte pour ce sort : −${pct} %`,
+          // Du premier coup au dernier : la réduction change à mesure que les PV baissent.
+          compteEntre: (max: string, min: string) => `compte pour ce sort : entre −${min} % et −${max} % selon le coup`,
+          sansEffet: 'sans effet sur ce sort',
+          // Le sort ignore ce que fait ce passif (un coup mortel annulé, face à un sort qui ignore la survie).
+          ignore: 'ignoré par ce sort',
+          coupe: 'verrouillé',
+          horsCalcul: 'non compté',
+          hausse: (pct: string) => `compte pour ce sort : +${pct} %`,
+          protection: {
+            plafondParCoup: 'plafonne un coup de ce sort',
+            coupMortelAnnule: 'annule un coup de ce sort',
+            critiqueReduit: 'compte sur le coup critique',
+            critiqueInterdit: 'retire à ce sort son coup critique',
+          },
+        },
+        regles: {
+          toujours: (pct: number) => `−${pct} % de dégâts reçus`,
+          elementAttaquant: (pct: number, elements: string) => `−${pct} % de dégâts reçus d'un attaquant ${elements}`,
+          ou: ' ou ',
+          pvAuSeuil: (pct: number, seuil: number) => `−${pct} % de dégâts reçus quand ses PV sont à ${seuil} % ou moins`,
+          pvSousSeuil: (pct: number, seuil: number) => `−${pct} % de dégâts reçus quand ses PV sont sous ${seuil} %`,
+          selonPvRestants: (pct: number) => `−${pct} % de dégâts reçus à pleins PV, puis en proportion de ses PV restants`,
+          statAttaquantPlusBasse: (pct: number, stat: string) => `−${pct} % de dégâts reçus d'un attaquant dont la stat ${stat} au combat est plus basse que la sienne`,
+        },
+        protections: {
+          plafondParCoup: (pct: number) => `un coup ne lui retire pas plus de ${pct} % de ses PV max`,
+          coupMortelAnnule: 'le premier coup qui devait le tuer est annulé',
+          critiqueReduit: (facteur: string) => `les dégâts d'un coup critique reçu sont multipliés par ${facteur}`,
+          critiqueInterdit: {
+            toujours: 'ne reçoit pas de coup critique',
+            attaquantPlusLent: "ne reçoit pas de coup critique d'un attaquant plus lent que lui au combat",
+          },
+        },
+        // Un passif qui augmente les dégâts que reçoit son porteur.
+        hausse: (pct: string) => `+${pct} % de dégâts reçus`,
+        raisons: {
+          allies: 'protège ses alliés, pas lui',
+          etat: "dépend d'un état du combat que les fiches ne disent pas",
+          courbe: 'sa valeur suit une échelle que le jeu ne donne pas',
+          coupMortel: "fait survivre à un coup mortel : le verdict n'en tient pas compte",
+          invincible: "le rend invincible quand ses PV passent sous un seuil : le verdict n'en tient pas compte",
+          // « Autre bouclier » : le champ de la carte, `boucliers.enPlus`.
+          bouclier: 'peut poser un bouclier sur lui : à saisir dans « Autre bouclier »',
+          stat: 'hausse sa DEF ou ses PV max : le calcul ne lit pas cette hausse',
+          autre: "n'est pas un pourcentage des dégâts",
+          nonClasse: 'pas encore lu',
+        },
+        allie: 'Allié qui réduit les dégâts',
+        allieAria: 'Allié du défenseur dont le passif réduit les dégâts reçus',
+        allieAucun: 'Aucun',
+      },
+    },
+    resultat: {
+      titre: 'Résultat',
+      manque: {
+        attaquant: 'Choisis un attaquant pour lancer le calcul.',
+        defenseur: 'Choisis un défenseur pour lancer le calcul.',
+        sort: "Aucun sort de cet attaquant n'inflige de dégâts que le calcul sait lire.",
+        chargement: 'Chargement des compétences…',
+      },
+      contre: (attaquant: string, sort: string, defenseur: string) => `${attaquant}, ${sort}, sur ${defenseur}`,
+      coups: { normal: 'Coup normal', critique: 'Coup critique' },
+      fourchette: (min: string, max: string) => `de ${min} à ${max}`,
+      partPv: (pct: string) => `${pct} % des PV max`,
+      bouclier: 'Absorbé par le bouclier',
+      pvPerdus: 'PV perdus',
+      pvRestants: 'PV restants',
+      // Les coups que porte le sort, et ce que les passifs du défenseur en ont fait.
+      coupsDuSort: 'Coups du sort',
+      coupsDuSortValeur: (nombre: number, annules: number, plafonnes: number) => {
+        const dont = [
+          annules > 0 ? `${annules} annulé${annules > 1 ? 's' : ''}` : '',
+          plafonnes > 0 ? `${plafonnes} plafonné${plafonnes > 1 ? 's' : ''}` : '',
+        ].filter(Boolean);
+        return dont.length ? `${nombre}, dont ${dont.join(' et ')}` : `${nombre}`;
+      },
+      passifDuSort: 'Réduction du passif',
+      aucunPassif: 'aucune',
+      passifConstant: (pct: string) => `${pct} %`,
+      // Du premier coup au dernier.
+      passifVariable: (premier: string, dernier: string) => `de ${premier} % à ${dernier} %`,
+      verdicts: { tue: 'Tue', incertain: 'Incertain', survit: 'Ne tue pas' },
+      incertain: (pct: string) => `La variance des dégâts (± ${pct} %) décide.`,
+      critImpossible: 'Ce sort ne peut pas être critique.',
+      // Un passif du défenseur lui épargne le coup critique de cet attaquant.
+      critInterdit: 'Critique interdit par le défenseur.',
+      memesDegats: 'Coup normal et coup critique infligent ici les mêmes dégâts.',
+      ficheDefenseurAbsente: "Les compétences du défenseur sont indisponibles : aucun de ses passifs n'est compté.",
+      coupMortel: (nom: string) => `${nom} peut faire survivre le défenseur à un coup mortel : le verdict n'en tient pas compte.`,
+      invincible: (nom: string) => `${nom} peut rendre le défenseur invincible au milieu du sort : le verdict n'en tient pas compte.`,
+      // Le sort, ou un de ses coups, ignore les effets qui résistent à la mort ; `noms` : les passifs du défenseur concernés.
+      survieIgnoree: (noms: string, tousLesCoups: boolean) =>
+        `${tousLesCoups ? 'Ce sort' : 'Un coup de ce sort'} ignore ce qui fait survivre à un coup mortel : ${noms} ne l'arrête pas.`,
+      // L'attaque dont le texte dit qu'elle n'active pas les passifs des ennemis.
+      passifsNonActives: "Cette attaque n'active pas les passifs des ennemis : ceux du défenseur et de son allié ne comptent pas.",
+      detail: 'Détail du résultat',
+      defenseurAuCombat: 'Défenseur au combat',
+      bouclierPose: 'Bouclier',
+      oppose: {
+        titre: 'Il oppose',
+        rien: 'rien',
+        artefacts: 'artéfacts',
+        tenacite: 'Ténacité de la relique',
+        allie: "passif d'un allié",
+        part: (libelle: string, pct: string) => `${libelle} −${pct} %`,
+        critique: (nom: string, facteur: string) => `${nom} : coup critique × ${facteur}`,
+        // Un passif du défenseur qui augmente les dégâts qu'il reçoit.
+        hausse: (nom: string, pct: string) => `${nom} +${pct} %`,
+      },
+      ignore: (renvoi: string) =>
+        `Ce sort ignore les effets bénéfiques qui réduisent les dégâts : il passe les boucliers, le buff de DEF et le buff ${renvoi} du défenseur. Ses passifs, ses artéfacts et sa relique comptent.`,
+    },
+  },
   // L'objectif « Dégâts réels » : sa fenêtre (DamageSetupModale, DamageSetupCard)
   // et les libellés et résumés que damage.ts rédige pour elle.
   degats: {
@@ -5276,6 +5480,7 @@ export const fr = {
       titre: 'Adversaire',
       aide:
         "Saisis le lead de l'équipe adverse, les stats de base de la cible (ou importe un monstre) et ses bonus de runes. Le total ajoute le lead et les compétences d'invocateur, appliqués à la base ; c'est lui que le calcul utilise.",
+      fourni: 'Ses stats, son élément et ses PV restants viennent de la fiche du défenseur.',
       lead: 'Lead',
       leadType: 'Type du leader skill adverse',
       leadValeur: 'Valeur du leader skill adverse',

@@ -77,6 +77,8 @@ const TITRES: [string, string][] = [
   ['#/compte/equipes/liste', 'Passage des dimensions'],
   ['#/outils/optimizer', 'Outils'],
   ['#/outils/speed-tuning', 'Outils'],
+  // Sans compte importé, l'outil s'ouvre : son sous-titre en témoigne.
+  ['#/outils/calculateur-degats', 'Un monstre frappe, un autre reçoit'],
   ['#/bestiary', 'Bestiaire'],
   ['#/mecaniques', 'Mécaniques'],
   ['#/releases', 'Nouveautés'],
@@ -217,6 +219,7 @@ export function testRenduAppFil() {
     // Vue hors menu ([retrait #6]) : elle garde son nom.
     ['#/compte/runes/meules', 'Mon compte Runes Meules'],
     ['#/outils/speed-tuning', 'Outils Speed tuning'],
+    ['#/outils/calculateur-degats', 'Outils Calculateur de dégâts'],
     ['#/bestiary', 'Ressources Bestiaire'],
     ['#/parametres', 'Paramètres'],
   ];

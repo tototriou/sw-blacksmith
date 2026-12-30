@@ -247,6 +247,10 @@ if (recipe.objective === 'degats_reels') {
         // familles Chakram Dancer et Boomerang Warrior quand le champ manque).
         `${mentionConjointe ? ` — ${mentionConjointe}` : ''}` +
         `${s.brand ? ' — marque' : ''}` +
+        `${s.enemyReductionPct ? ` — cible : −${s.enemyReductionPct} % de dégâts reçus` : ''}` +
+        `${s.enemyCritDmgRecuPct ? ` — cible : −${s.enemyCritDmgRecuPct} pts de Dgts CRIT reçus` : ''}` +
+        `${s.enemyReductionFacteur !== undefined && s.enemyReductionFacteur !== 1 ? ` — cible : dégâts reçus × ${s.enemyReductionFacteur}` : ''}` +
+        `${s.enemyDmgRecuEnPlusPct ? ` — cible : +${s.enemyDmgRecuEnPlusPct} % de dégâts reçus` : ''}` +
         `${s.euldongActif ? ' — Euldong' : ''}${s.mirinaeActif ? ' — Mirinae' : ''}${s.deborahActif ? ' — Deborah' : ''}${s.miriamActif ? ' — Miriam' : ''}${s.transmissionActif ? ' — Dr. Matteo' : ''}${s.velaskaActif ? ` — Velaska (${s.velaskaPvPerduPct ?? 0}% PV perdus)` : ''}` +
         `${lead ? ` — lead ${lead.stat} +${lead.pct}%` : ''}` +
         `${bonusConditionnel && bonusDegatsConditionnelActif(bonusConditionnel, s) ? ` — ${bonusConditionnel.nom.replace(/\s*\(Passive\)\s*$/i, '')} (+${bonusConditionnel.pct}%)` : ''} — ` +

@@ -51,6 +51,9 @@ export function useMediaQuery(query: string): boolean {
 // disséminées dans les composants.
 export const SOUS_SM = '(max-width: 639px)';
 export const SOUS_LG = '(max-width: 1023px)';
+// Sous `2xl` : un écran de bureau coupé en deux colonnes n'offre à chacune que
+// la largeur d'un téléphone (les deux fiches du Calculateur de dégâts).
+export const SOUS_2XL = '(max-width: 1535px)';
 
 // ⚠️ **L'affichage resserré du TACTILE**, quel que soit l'appareil et quelle que
 // soit son orientation.

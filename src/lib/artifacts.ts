@@ -156,6 +156,27 @@ export const ARTIFACT_SUB_MAX: Record<number, number> = Object.fromEntries(
   Object.entries(PROC).map(([code, [, max]]) => [code, max * PROCS_MAX])
 );
 
+/**
+ * Ce que la valeur d'une ligne veut dire dans la liste des sous-propriétés
+ * (ArtifactLinesEditor.tsx) : un minimum exigé de la recherche (`verrou`), ou
+ * la valeur que les artéfacts portent (`saisie`, Calculateur de dégâts).
+ */
+export type UsageDesLignes = 'verrou' | 'saisie';
+
+/**
+ * Le plancher et la précision du champ d'une ligne.
+ *
+ * - `verrou` : 1 au moins, en entiers. Un verrou à 0 s'afficherait comme une
+ *   exigence sans en être une : on retire la ligne, on ne la met pas à zéro.
+ * - `saisie` : la valeur portée descend sous 1, et une ligne dont le plafond
+ *   d'une pièce n'est pas entier se saisit au dixième (« Dgts supp. en prop.
+ *   des PV » : 0,3 % au plus par amélioration).
+ */
+export function champDeLigne(code: number, usage: UsageDesLignes): { min: number; decimales: number } {
+  if (usage === 'verrou') return { min: 1, decimales: 0 };
+  return { min: 0, decimales: Number.isInteger(ARTIFACT_SUB_MAX[code] ?? 0) ? 0 : 1 };
+}
+
 // ⚠️ Diviseur de l'EFFICIENCE. Joue le rôle du 2,8 des runes : il ramène la
 // somme des ratios sur une échelle où 100 % est un artéfact excellent, pas
 // parfait (4 lignes au plafond vaudraient 250 %).
