@@ -62,10 +62,17 @@ le calcul.
 - **La provenance de la fiche** réserve la place du plus long de ses trois
   textes : passer de « Sans équipement » à « Saisie à la main » ne renvoie
   rien à la ligne.
+- **Le tableau des stats** a des colonnes de largeur fixe : un total qui passe
+  à six chiffres, ou la part du lead qu'on vient de choisir, ne déplace pas le
+  champ où l'on tape. Le choix du lead tient ses quatre places d'avance
+  (`LeaderSkillPicker`), comme dans l'Optimizer.
 
 Seul un navigateur mesure une position : la page est touchée contrôle par
 contrôle dans
-[tests/rendu/calculateur-stabilite.test.ts](../../../tests/rendu/calculateur-stabilite.test.ts).
+[tests/rendu/calculateur-stabilite.test.ts](../../../tests/rendu/calculateur-stabilite.test.ts),
+et le tableau des stats est mesuré pendant qu'on y tape et qu'on y choisit un
+lead dans
+[tests/rendu/tableau-stats.test.ts](../../../tests/rendu/tableau-stats.test.ts).
 
 ## La fiche d'un monstre
 
@@ -75,13 +82,28 @@ De haut en bas, pour l'attaquant comme pour le défenseur :
    et « Équipement connu ». Les deux boutons et la provenance de la fiche
    (saisie à la main, build importé, sans équipement) gardent leur place d'un
    monstre à l'autre, et d'une provenance à l'autre.
-2. **Stats** : base, « + » de l'équipement et total pour PV, ATQ, DEF et VIT ;
-   Tx crit et Dgts crit de l'attaquant en total.
+2. **Stats** : le **lead** d'abord, choisi comme dans la fenêtre « Dégâts
+   réels » de l'Optimizer (`LeaderSkillPicker`, réduit aux leads que le calcul
+   lit), puis le tableau de cette même fenêtre (`TableauStatsEnParties`) :
+   Base, Runes, Lead, Invoc., Total. La base se lit ; la colonne « Runes » est
+   le « + » de la fiche du jeu, seul champ de la ligne ; Tx crit et Dgts crit
+   de l'attaquant se saisissent en total, dans un champ à cheval sur Base et
+   Runes. Le total est la stat au début du combat, celle que le calcul lit
+   ([feat-fiches.md](feat-fiches.md#ce-que-la-fiche-saisit)). Quand la fiche
+   est étroite (au téléphone, ou deux fiches côte à côte dans une fenêtre
+   d'environ 1 150 px ou moins), les colonnes Lead et Invoc. se retirent : le
+   tableau mesure sa propre largeur (requête de conteneur, 400 px), et la
+   phrase placée dessous dit ce que le total compte. Sous `2xl`, les champs
+   perdent leurs boutons − et + au profit des nombres.
 3. **Sets portés** : les sets d'aura, et les sets Shield du défenseur.
 4. **Lignes d'artéfact** (`ArtifactLinesEditor`, usage « saisie ») et
-   **relique** : seules celles que le calcul lit pour ce rôle.
+   **relique** : seules celles que le calcul lit pour ce rôle. La relique se
+   règle par sa propriété unique, puis par son niveau (+0, +3, +6, +9, +12,
+   +15) : la phrase du jeu se relit dessous, à place réservée, avec la mention
+   « Tranche supposée » aux niveaux dont la tranche n'a jamais été relevée.
 5. **Ce que son équipe lui apporte** : la carte « État de mon monstre » de
-   l'Optimizer (`EtatMonstre`, sous son propre titre).
+   l'Optimizer (`EtatMonstre`, sous son propre titre), sans son choix du lead
+   (`sansLead`), monté au-dessus des stats : buffs et sets d'aura des alliés.
 6. **Le coup** (attaquant) : la carte « Dégâts réels » de l'Optimizer
    (`DamageSetupCard`), sans son bloc « Adversaire » (`adversaireFourni` : la
    fiche du défenseur le remplace) ni son mode de critique
@@ -197,6 +219,11 @@ des passifs sont ceux de la donnée, sans le suffixe « (Passive) ».
   la page montée dans un navigateur sur trois duels, à 430 px et dans une
   fenêtre d'ordinateur de 1 100 px ; chaque contrôle des deux fiches est
   touché, et aucun n'a bougé après le clic.
+- [tests/rendu/tableau-stats.test.ts](../../../tests/rendu/tableau-stats.test.ts) :
+  le tableau des stats des deux fiches, mesuré au téléphone et dans trois
+  fenêtres d'ordinateur (ses trois formes) : chaque nom de colonne est centré
+  sur son champ ou son nombre, et ni les champs ni le menu du lead ne bougent
+  quand on tape 99 999 de PV puis qu'on choisit chaque lead.
 - Le banc d'affichage (`node tests/banc/run.mjs --ecrans calculateur-degats`) :
   la page vide, le choix d'équipement, un affrontement, un allié qui réduit
   les dégâts sous le buff Renvoi de dégâts, un sort qui ignore les effets de

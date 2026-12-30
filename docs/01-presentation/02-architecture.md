@@ -225,7 +225,8 @@ l'Optimizer) ; hook `useEquipesEnregistrees`.
 **Optimizer** — dans `src/components/outils/` : `OptimizerSection.tsx` (racine),
 `MonsterSourcePicker` (recherche — deux modes, bestiaire ou compte réel), `OptimizerListPicker`
 (listes de travail), `SetComboPicker`, `BuildCandidateCard`, `SaisieAdversaire` (l'adversaire des
-dégâts réels en parties, calcul dans `src/lib/saisieAdversaire.ts`) — fiche :
+dégâts réels en parties, calcul dans `src/lib/saisieAdversaire.ts`), `TableauStatsEnParties` (le
+tableau Base, Runes, Lead, Invoc., Total, partagé avec le Calculateur de dégâts) — fiche :
 [optimizer/ecran/](../02-app/optimizer/ecran/README.md). Hooks `useOptimizerState` +
 `useBuildOptimSearch` (saisie et recherche, jamais persistées) et `useOptimizerLists` (listes de
 travail créées par l'utilisateur + runes validées scopées par liste — seul état PERSISTÉ de

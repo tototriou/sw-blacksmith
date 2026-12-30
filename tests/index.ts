@@ -163,6 +163,7 @@ import { testRenduCalculateurEtatDefenseur, testRenduCalculateurResultat, testRe
 import { testRenduCalculateurStabilite, testRenduTelephoneCalculateurStabilite } from './rendu/calculateur-stabilite.test';
 import { testRenduOptimizerDonjonPage, testRenduOptimizerDonjonResultat } from './rendu/optimizer-donjon.test';
 import { testRenduOptimizerDonjonStabilite, testRenduTelephoneOptimizerDonjonStabilite } from './rendu/optimizer-donjon-stabilite.test';
+import { testRenduTableauStats, testRenduTelephoneTableauStats } from './rendu/tableau-stats.test';
 import { testRenduCarteDegatsAdversaireFourni, testRenduLignesArtefactsSaisie } from './rendu/carte-degats-hote.test';
 import { testBuffsDePassifTable, testBuffsDePassifRappel, testBuffsDePassifEcran } from './buffs-de-passif.test';
 import { testCalculPartielTable, testCalculPartielAffichage, testCalculPartielEcran } from './calcul-partiel.test';
@@ -377,6 +378,7 @@ import testMonotonieDegatsCorpus from './monotonie-degats-corpus.test';
 import testPerfRelicOptions from './perf-relic-options.test';
 import testRelicDifferentiel from './relic-differentiel.test';
 import testRelicUniqueLabel from './relic-unique-label.test';
+import testRelicPaliers from './relic-paliers.test';
 import testRelicExclusive, { testDepartageReliquePortee, testRelicClassementParMode, testRelicReferenceComparer, testTriParStatSurLaFiche } from './relic-exclusive.test';
 import testSetsIntangible from './sets-intangible.test';
 import testRuneTri from './rune-tri.test';
@@ -392,7 +394,7 @@ import testDegatsAutreForme from './degats-autre-forme.test';
 import testContexteDegats from './contexte-degats.test';
 import { testCalculateurCombattants, testCalculateurDefenseur, testCalculateurEncaissement, testCalculateurParite, testCalculateurCoupsCorpus,
   testCalculateurBoucliers, testCalculateurAffrontement } from './calculateur-degats.test';
-import { testCalculateurVariance, testCalculateurFicheSaisie, testCalculateurFicheImport, testCalculateurFicheLignes,
+import { testCalculateurVariance, testCalculateurFicheSaisie, testCalculateurFicheStatsEnParties, testCalculateurFicheImport, testCalculateurFicheLignes,
   testCalculateurEtatRelu, testCalculateurEtatTransitions, testCalculateurCalculDeLEtat } from './calculateur-fiche.test';
 import { testCalculateurAffichageNombres, testCalculateurAffichageRegles, testCalculateurAffichageEtats, testCalculateurAffichageParts,
   testCalculateurAffichageCoups } from './calculateur-affichage.test';
@@ -1047,6 +1049,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testCalculateurAffrontement', testCalculateurAffrontement],
   ['testCalculateurVariance', testCalculateurVariance],
   ['testCalculateurFicheSaisie', testCalculateurFicheSaisie],
+  ['testCalculateurFicheStatsEnParties', testCalculateurFicheStatsEnParties],
   ['testCalculateurFicheImport', testCalculateurFicheImport],
   ['testCalculateurFicheLignes', testCalculateurFicheLignes],
   ['testCalculateurEtatRelu', testCalculateurEtatRelu],
@@ -1314,6 +1317,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testPerfRelicOptions', testPerfRelicOptions],
   ['testRelicDifferentiel', testRelicDifferentiel],
   ['testRelicUniqueLabel', testRelicUniqueLabel],
+  ['testRelicPaliers', testRelicPaliers],
   ['testRelicExclusive', testRelicExclusive],
   ['testRelicClassementParMode', testRelicClassementParMode],
   ['testRelicReferenceComparer', testRelicReferenceComparer],
@@ -1484,6 +1488,8 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testRenduCalculateurVue', testRenduCalculateurVue],
   ['testRenduCalculateurStabilite', testRenduCalculateurStabilite],
   ['testRenduTelephoneCalculateurStabilite', testRenduTelephoneCalculateurStabilite],
+  ['testRenduTableauStats', testRenduTableauStats],
+  ['testRenduTelephoneTableauStats', testRenduTelephoneTableauStats],
   ['testRenduStatsCombatDansLaCarte', testRenduStatsCombatDansLaCarte],
   ['testRenduCarteDegatsAdversaireFourni', testRenduCarteDegatsAdversaireFourni],
   ['testRenduLignesArtefactsSaisie', testRenduLignesArtefactsSaisie],

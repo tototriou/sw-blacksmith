@@ -21,9 +21,13 @@ import type { DetailMonstre } from '../src/lib/monsterSkills';
 import type { ArtifactDetail, GearSet, Monster, RelicDetail } from '../src/types';
 import {
   DEFAULT_DAMAGE_SETUP,
+  LEADER_SKILL_STATS,
   estPrisEnCharge,
   monsterDamageSkills,
+  statsDebutCombat,
+  summonerSkillBonus,
   type DamageSetup,
+  type LeaderSkillStat,
 } from '../src/lib/damage';
 import { contexteDegatsSansArtefacts, modificateursDuMonstre } from '../src/lib/contexteDegats';
 import {
@@ -54,8 +58,10 @@ import {
   baseDeLaFiche,
   calculDeLEtat,
   combattantDeLaFiche,
+  detailDesStats,
   ficheDeLEspece,
   ficheDuBuild,
+  leadsProposes,
   ligneLueParLeCalcul,
   lireEtatCalculateur,
   reductionDeLAllieChoisi,
@@ -65,12 +71,13 @@ import {
   setsPortes,
   typesDeReliqueProposes,
   valeurSaisie,
+  type DetailStatDeLaFiche,
   type EtatCalculateur,
 } from '../src/lib/calculateurFiche';
 import { CLE_CALCULATEUR_DEGATS } from '../src/hooks/useCalculateurDegats';
 import { composerSession, ecrireSession, lireSession, type CLES_SESSION } from '../src/lib/session';
 import { ARTIFACT_SUB_MAX } from '../src/lib/artifacts';
-import { RELIC_UNIQUE } from '../src/lib/effects';
+import { RELIC_UNIQUE, relicUniqueAuNiveau } from '../src/lib/effects';
 import { reductionsDuMonstre } from '../src/lib/reductionsSubies';
 import { monsterBaseStats } from '../src/lib/stats';
 import { rune } from './relic-search.test';
@@ -244,6 +251,96 @@ export function testCalculateurFicheSaisie() {
   egal(avecSets(importee, 'fight', 1).source, null, 'un set changé aussi');
 }
 
+export function testCalculateurFicheStatsEnParties() {
+  titre('Calculateur — la fiche : les stats en parties (base, runes, lead, invocateur, total) et les leads proposés');
+  const lushen = espece(LUSHEN);
+  const xingZhe = espece(XING_ZHE);
+  const base = monsterBaseStats(lushen);
+  const invoc = summonerSkillBonus(DEFAULT_DAMAGE_SETUP.summonerSkills, lushen.element);
+  const saisie = avecSaisie(ficheDeLEspece(String(lushen.id)), { bonus: { hp: 12345, atk: 1900, spd: 62, cr: 70, cd: 140 } });
+  const lead = (stat: LeaderSkillStat, pct: number): DamageSetup => ({ ...DEFAULT_DAMAGE_SETUP, leaderSkill: { stat, pct } });
+  const somme = (d: DetailStatDeLaFiche | undefined) => (d ? d.base + d.runes + d.lead + d.invocateur : NaN);
+
+  // Les leads proposés : ceux des stats que la fiche saisit, donc que le calcul lit.
+  egal(leadsProposes('attaquant'), ['HP', 'Attack Power', 'Defense', 'Attack Speed', 'Critical Rate', 'Critical DMG'],
+    'l’attaquant : six leads, dans l’ordre des lignes du tableau');
+  egal(leadsProposes('defenseur'), ['HP', 'Attack Power', 'Defense', 'Attack Speed'],
+    'le défenseur : ni Tx critiq. ni Dgts critiq., que sa fiche ne saisit pas');
+  ok(leadsProposes('attaquant').every((l) => (LEADER_SKILL_STATS as readonly string[]).includes(l)),
+    'chaque lead proposé est un lead du réglage « Dégâts réels »');
+
+  // Sans lead : la colonne Lead est vide, l'invocateur porte sur la base.
+  const sansLead = detailDesStats('attaquant', saisie, lushen, DEFAULT_DAMAGE_SETUP);
+  egal(Object.keys(sansLead), ['hp', 'atk', 'def', 'spd', 'cr', 'cd'], 'l’attaquant : six lignes');
+  egal(Object.keys(detailDesStats('defenseur', saisie, lushen, DEFAULT_DAMAGE_SETUP)), ['hp', 'atk', 'def', 'spd'], 'le défenseur : quatre');
+  egal([sansLead.atk?.base, sansLead.atk?.runes, sansLead.atk?.lead], [base.atk, 1900, 0], 'ATQ : la base du bestiaire, les runes saisies, aucun lead');
+  egal(sansLead.atk?.invocateur, (base.atk * invoc.pct.atk) / 100, 'ATQ : la part des compétences d’invocateur, en % de la base (élément compris)');
+  egal(sansLead.def?.runes, 0, 'une stat jamais saisie : 0 de runes');
+
+  // Le lead : sur sa stat seulement, en % de la base.
+  const leadAtq = detailDesStats('attaquant', saisie, lushen, lead('Attack Power', 33));
+  egal(leadAtq.atk?.lead, (base.atk * 33) / 100, 'lead ATQ 33 % : 33 % de la base dans la colonne Lead de l’ATQ');
+  egal([leadAtq.hp?.lead, leadAtq.def?.lead, leadAtq.spd?.lead, leadAtq.cr?.lead, leadAtq.cd?.lead], [0, 0, 0, 0, 0], '… et rien sur les autres lignes');
+  egal(leadAtq.atk?.total, base.atk + 1900 + Math.ceil((base.atk * (33 + invoc.pct.atk)) / 100),
+    'le total : base + runes + UN arrondi au supérieur de la somme lead + invocateur');
+  egal((leadAtq.atk?.total ?? 0) - (sansLead.atk?.total ?? 0), Math.ceil((base.atk * (33 + invoc.pct.atk)) / 100) - Math.ceil((base.atk * invoc.pct.atk) / 100),
+    '… donc choisir le lead change le total');
+
+  // Le total est celui que le calcul lit, pas une somme refaite pour l'écran.
+  for (const reglage of [DEFAULT_DAMAGE_SETUP, lead('HP', 44), lead('Attack Speed', 24), lead('Defense', 25)]) {
+    const d = detailDesStats('attaquant', saisie, lushen, reglage);
+    const c = combattantDeLaFiche(saisie, lushen);
+    const debut = statsDebutCombat(c.stats, reglage, c.propres, c.element);
+    const nom = reglage.leaderSkill ? `${reglage.leaderSkill.stat} ${reglage.leaderSkill.pct} %` : 'sans lead';
+    egal([d.hp?.total, d.atk?.total, d.def?.total, d.spd?.total], [debut.hp, debut.atk, debut.def, debut.spd], `${nom} : les quatre totaux sont ceux de statsDebutCombat`);
+    ok((['hp', 'atk', 'def', 'spd'] as const).every((s) => { const ecart = (d[s]?.total ?? NaN) - somme(d[s]); return ecart >= 0 && ecart < 1; }),
+      `${nom} : base + runes + lead + invocateur font le total, à moins d’un point (l’arrondi)`);
+  }
+
+  // Un set d'aura de la fiche entre dans le total, dans aucune colonne.
+  const avecFight = avecSets(saisie, 'fight', 1);
+  const fight = detailDesStats('attaquant', avecFight, lushen, DEFAULT_DAMAGE_SETUP);
+  egal(fight.atk?.total, base.atk + 1900 + Math.ceil((base.atk * (invoc.pct.atk + 8)) / 100), 'un set Fight sur la fiche : + 8 % de la base dans le total de l’ATQ');
+  egal([fight.atk?.lead, fight.atk?.invocateur], [sansLead.atk?.lead, sansLead.atk?.invocateur], '… ni dans la colonne Lead ni dans la colonne Invoc.');
+  egal(fight.hp?.total, sansLead.hp?.total, '… et rien sur les PV');
+
+  // Tx critiq. et Dgts critiq. : en points, ajoutés au total de la fiche.
+  egal([sansLead.cr?.base, sansLead.cr?.runes, sansLead.cr?.lead, sansLead.cr?.invocateur, sansLead.cr?.total], [base.cr, 70, 0, 0, base.cr + 70],
+    'Tx critiq. sans lead : la base et les runes, rien d’autre');
+  egal([sansLead.cd?.invocateur, sansLead.cd?.total], [invoc.cdPoints, base.cd + 140 + invoc.cdPoints], 'Dgts critiq. : les points des compétences d’invocateur s’ajoutent');
+  const leadCr = detailDesStats('attaquant', saisie, lushen, lead('Critical Rate', 24));
+  egal([leadCr.cr?.lead, leadCr.cr?.total, leadCr.cd?.lead], [24, base.cr + 70 + 24, 0], 'lead Tx critiq. 24 % : 24 points sur le Tx critiq. seul');
+  const leadCd = detailDesStats('attaquant', saisie, lushen, lead('Critical DMG', 25));
+  egal([leadCd.cd?.lead, leadCd.cd?.total], [25, base.cd + 140 + 25 + invoc.cdPoints], 'lead Dgts critiq. 25 % : 25 points sur les Dgts critiq.');
+  egal(detailDesStats('defenseur', saisie, lushen, lead('Critical Rate', 24)), detailDesStats('defenseur', saisie, lushen, DEFAULT_DAMAGE_SETUP),
+    'un lead que le défenseur ne propose pas ne change aucune de ses lignes');
+  egal(detailDesStats('attaquant', saisie, lushen, lead('Resistance', 41)), sansLead, 'un lead Résistance, hors de la liste : aucune ligne ne change');
+
+  // Ce que le tableau affiche est ce que le coup lit : le même sort, calculé avec le lead ou avec ses points saisis.
+  const attaquant = { monstre: lushen, detail: fiche(LUSHEN) };
+  const defenseur = { monstre: xingZhe, detail: fiche(XING_ZHE) };
+  const etat = (bonusCd: number, reglage: DamageSetup, reglageDefenseur: DamageSetup = DEFAULT_DAMAGE_SETUP): EtatCalculateur => ({
+    ...ETAT_CALCULATEUR_INITIAL,
+    attaquant: avecSaisie(ficheDeLEspece(String(lushen.id)), { bonus: { atk: 1900, cr: 70, cd: bonusCd } }),
+    defenseur: avecSaisie(ficheDeLEspece(String(xingZhe.id)), { bonus: { hp: 9000, def: 500 } }),
+    reglageAttaquant: { ...reglage, skillCom2usId: FLYING_CARDS },
+    reglageDefenseur,
+  });
+  const critique = (e: EtatCalculateur) => { const c = calculDeLEtat(e, attaquant, defenseur, () => null); return c.pret ? c.affrontement.critique.degats : NaN; };
+  ok(critique(etat(140, DEFAULT_DAMAGE_SETUP)) > 0, 'précondition : Flying Cards inflige des dégâts critiques');
+  ok(Math.abs(critique(etat(140, lead('Critical DMG', 25))) - critique(etat(165, DEFAULT_DAMAGE_SETUP))) < 1e-6,
+    'un lead Dgts critiq. 25 % frappe comme 25 points de plus saisis : il s’ajoute au total de la fiche');
+  ok(critique(etat(140, lead('Critical DMG', 25))) > critique(etat(140, DEFAULT_DAMAGE_SETUP)), '… et frappe plus fort que sans lead');
+
+  // Le lead du défenseur : ses PV max au combat sont le total de sa ligne.
+  const leadPv = lead('HP', 44);
+  const calcul = calculDeLEtat(etat(140, DEFAULT_DAMAGE_SETUP, leadPv), attaquant, defenseur, () => null);
+  const lignesDefenseur = detailDesStats('defenseur', etat(140, DEFAULT_DAMAGE_SETUP, leadPv).defenseur, xingZhe, leadPv);
+  egal(calcul.pret && calcul.affrontement.pvMax, lignesDefenseur.hp?.total, 'lead PV 44 % du défenseur : ses PV max au combat sont le total de sa ligne PV');
+  const sansLeadPv = calculDeLEtat(etat(140, DEFAULT_DAMAGE_SETUP), attaquant, defenseur, () => null);
+  ok(calcul.pret && sansLeadPv.pret && calcul.affrontement.pvMax > sansLeadPv.affrontement.pvMax, '… et dépassent ceux du défenseur sans lead');
+}
+
 export function testCalculateurFicheImport() {
   titre('Calculateur — un build importé remplit la fiche, qui calcule comme lui');
   const lushen = espece(LUSHEN);
@@ -375,15 +472,16 @@ export function testCalculateurFicheLignes() {
   egal([...groupes('defenseur')].sort(), ['bravoure', 'eternite', 'origine', 'tenacite'], 'défenseur : Ténacité et les trois hausses de stat, ni Conquête ni Régénération');
   egal(typesDeReliqueProposes('attaquant').length + typesDeReliqueProposes('defenseur').length, 24, 'douze types de chaque côté');
 
-  // Choisir un type pose une propriété que le calcul peut lire et que le stockage relit.
-  for (const type of new Set([...typesDeReliqueProposes('attaquant'), ...typesDeReliqueProposes('defenseur')])) {
-    const posee = reliqueChoisie(type);
-    ok(posee.type === type && posee.tranche > 0 && posee.percent === 1, `type ${type} : une tranche et 1 % par tranche au départ`);
-  }
-  egal(reliqueChoisie(1).tranche, reliqueChoisie(5).tranche, 'ATQ et DEF partent de la même tranche (échelle officielle)');
-  const saisie = { type: 2, tranche: 750, percent: 2 };
-  egal(reliqueChoisie(8, saisie), { type: 8, tranche: 750, percent: 2 }, 'même stat (DEF) : la tranche et le pourcentage déjà saisis sont gardés');
-  egal(reliqueChoisie(3, saisie), reliqueChoisie(3), 'autre stat (PV) : la saisie repart de la tranche de départ');
+  // Choisir un type pose la propriété du jeu pour ce type : ni tranche ni pourcentage à saisir.
+  for (const type of new Set([...typesDeReliqueProposes('attaquant'), ...typesDeReliqueProposes('defenseur')]))
+    egal(reliqueChoisie(type), relicUniqueAuNiveau(type, 0), `type ${type} : la première propriété choisie est celle d’une relique +0`);
+  egal(reliqueChoisie(1), { type: 1, tranche: 2500, percent: 1 }, 'Conquête · ATQ : 1 % par tranche de 2 500 à +0');
+  egal(reliqueChoisie(8), { type: 8, tranche: 2500, percent: 2 }, 'Bravoure · DEF : 2 % par tranche de 2 500 à +0 (règle donnée par l’utilisateur : le pourcentage suit la propriété)');
+  // Changer de type garde le niveau de la relique décrite, pas ses nombres.
+  const aPlus9 = relicUniqueAuNiveau(2, 9)!;
+  egal(reliqueChoisie(8, aPlus9), { type: 8, tranche: 1000, percent: 2 }, 'de Conquête · DEF à Bravoure · DEF, relique +9 : même niveau, le pourcentage devient celui de Bravoure');
+  egal(reliqueChoisie(3, aPlus9), { type: 3, tranche: 18000, percent: 1 }, 'de la DEF aux PV, relique +9 : même niveau, la tranche devient celle des PV');
+  egal(reliqueChoisie(1, { type: 2, tranche: 1234, percent: 1 }), relicUniqueAuNiveau(1, 0), 'une pièce hors de l’échelle connue : le nouveau type repart du niveau +0');
 }
 
 export function testCalculateurEtatRelu() {

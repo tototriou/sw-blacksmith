@@ -614,10 +614,11 @@ export function formatRelicUsage(count: number): string {
  * pour « −1 % de dégâts reçus » (type 5). Sans cette table, aucun affichage
  * juste n'était possible — voir docs/02-app/compte/.
  *
- * ⚠️ **La tranche baisse par paliers de 3 niveaux** : 2 500 à +0, 2 000 à +3,
- * 1 500 à +6, 1 000 à +9, 750 à +12, 500 à +15 (échelle ATQ/DEF ; les échelles
- * PV et VIT suivent la même courbe à un facteur près). Rien à calculer : le
- * fichier porte la valeur du moment.
+ * ⚠️ **La tranche baisse par paliers de 3 niveaux**, et le pourcentage ne
+ * bouge pas : `RELIC_TRANCHES` et `RELIC_POURCENT` plus bas. Une pièce lue
+ * dans un fichier porte sa valeur du moment : rien à calculer pour elle. Ces
+ * deux tables servent à décrire une relique qu'on n'a pas sous la main (la
+ * fiche du Calculateur de dégâts).
  * ----------------------------------------------------------------------- */
 
 // La stat de référence, dans les mots du jeu (`phrase`) et en abrégé pour le
@@ -664,6 +665,107 @@ export const RELIC_UNIQUE: Record<number, { effet: RelicGroupe; groupe: RelicGro
   15: { effet: ORIGINE, groupe: 'origine', stat: R_DEF },
   16: { effet: REGENERATION, groupe: 'regeneration', stat: R_PV },
 };
+
+/* --------------------------------------------------------------------------
+ * Le niveau fixe la tranche, la propriété fixe le pourcentage
+ * -----------------------------------------------------------------------
+ *
+ * Règle donnée par l'utilisateur (2026-12-30) : le pourcentage par tranche ne
+ * dépend que de ce que la propriété augmente, et c'est le niveau de la relique
+ * qui fait varier la tranche, aux stades +3, +6, +9, +12 et +15. Les 42
+ * propriétés distinctes lues dans deux exports de compte la suivent toutes,
+ * pourcentage et palier compris (un niveau +7 a la tranche de +6).
+ * ----------------------------------------------------------------------- */
+
+/** Les niveaux où la tranche d'une propriété unique change. */
+export const RELIC_PALIERS = [0, 3, 6, 9, 12, 15] as const;
+export type RelicPalier = (typeof RELIC_PALIERS)[number];
+
+/** Le palier d'un niveau de relique : celui qu'il a atteint (+7 est au palier +6). */
+export function palierDeRelique(niveau: number): RelicPalier {
+  let atteint: RelicPalier = RELIC_PALIERS[0];
+  for (const palier of RELIC_PALIERS) if (niveau >= palier) atteint = palier;
+  return atteint;
+}
+
+/**
+ * La tranche de chaque stat de référence (`stat.court`), palier par palier
+ * (`RELIC_PALIERS`).
+ *
+ * Lues sur des pièces réelles (deux exports de compte) : ATQ à +3, +6, +9 et
+ * +12 ; DEF à +0, +6, +9 et +12 ; PV de +0 à +12 ; VIT de +0 à +9. L'ATQ et la
+ * DEF ont la même tranche à chaque palier où les deux ont été vues : chacune
+ * prend à l'autre le palier qui lui manque (+0 pour l'ATQ, +3 pour la DEF).
+ *
+ * ⚠️ **Aucune pièce à +15 n'a été lue.** 500 pour l'ATQ et la DEF vient d'un
+ * guide communautaire (gacha.gg : « 2,500 at +0 down to 500 at +15 »), non
+ * recoupé. Et **trois valeurs sont des HYPOTHÈSES**, qu'aucune pièce ni aucun
+ * texte ne donne : PV à +15 (9 000), VIT à +12 (125) et VIT à +15 (100).
+ *   - PV à +15 : la tranche des PV vaut 18 fois celle de l'ATQ aux cinq paliers
+ *     lus ; 18 × 500 = 9 000.
+ *   - VIT à +12 et +15 : la VIT n'a pas la proportion de l'ATQ (300, 250, 200,
+ *     150 contre 2 500, 2 000, 1 500, 1 000). On lui prête la même forme : le
+ *     pas des premiers paliers, divisé par deux pour les deux derniers (ATQ :
+ *     −500 puis −250 ; VIT : −50 puis −25). Deux autres lectures : la
+ *     proportion de l'ATQ (× 0,3 puis × 0,2 de la tranche de +0) donnerait 90
+ *     et 60 ; un pas constant de 50 donnerait 100 et 50.
+ * À remplacer par une valeur lue en jeu.
+ */
+export const RELIC_TRANCHES: Readonly<Record<string, readonly number[]>> = {
+  ATQ: [2500, 2000, 1500, 1000, 750, 500],
+  DEF: [2500, 2000, 1500, 1000, 750, 500],
+  PV: [45000, 36000, 27000, 18000, 13500, 9000],
+  VIT: [300, 250, 200, 150, 125, 100],
+};
+
+// Les trois hypothèses de `RELIC_TRANCHES`, par stat : l'écran qui propose ces
+// paliers les dit supposés (`trancheSupposee`). Une valeur lue en jeu se retire
+// d'ici en même temps qu'elle se corrige au-dessus.
+const RELIC_PALIERS_SUPPOSES: Readonly<Record<string, readonly RelicPalier[]>> = { PV: [15], VIT: [12, 15] };
+
+/**
+ * Le pourcentage accordé par tranche, fixé par le groupe : 1 % pour les dégâts
+ * infligés et les dégâts reçus, 2 % pour l'ATQ, la DEF, les PV et les soins et
+ * boucliers (règle donnée par l'utilisateur). Les pièces lues couvrent les six
+ * groupes et portent toutes ce pourcentage.
+ */
+export const RELIC_POURCENT: Readonly<Record<RelicGroupeNom, number>> = {
+  conquete: 1,
+  tenacite: 1,
+  bravoure: 2,
+  eternite: 2,
+  origine: 2,
+  regeneration: 2,
+};
+
+/**
+ * La propriété unique de ce type sur une relique de ce niveau : sa tranche et
+ * son pourcentage. `undefined` pour un type hors de la table officielle.
+ */
+export function relicUniqueAuNiveau(type: number, niveau: number): RelicUnique | undefined {
+  const def = RELIC_UNIQUE[type];
+  const tranches = def ? RELIC_TRANCHES[def.stat.court] : undefined;
+  if (!def || !tranches) return undefined;
+  return { type, tranche: tranches[RELIC_PALIERS.indexOf(palierDeRelique(niveau))]!, percent: RELIC_POURCENT[def.groupe] };
+}
+
+/**
+ * Le palier où cette propriété unique est celle du jeu : même tranche et même
+ * pourcentage. `null` : elle n'est pas dans l'échelle connue (type ajouté par
+ * le jeu, échelle changée, valeurs saisies à la main).
+ */
+export function palierDeLaPropriete(u: RelicUnique): RelicPalier | null {
+  const def = RELIC_UNIQUE[u.type];
+  const rang = def ? (RELIC_TRANCHES[def.stat.court]?.indexOf(u.tranche) ?? -1) : -1;
+  return rang >= 0 && u.percent === RELIC_POURCENT[def!.groupe] ? RELIC_PALIERS[rang]! : null;
+}
+
+/** Vrai quand la tranche de cette propriété est une des hypothèses de l'échelle, jamais lue. */
+export function trancheSupposee(u: RelicUnique): boolean {
+  const palier = palierDeLaPropriete(u);
+  const stat = RELIC_UNIQUE[u.type]?.stat.court;
+  return palier !== null && stat !== undefined && (RELIC_PALIERS_SUPPOSES[stat]?.includes(palier) ?? false);
+}
 
 // Propriété unique d'une relique : la FORMULE, jamais un libellé d'effet.
 //

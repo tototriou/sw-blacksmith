@@ -207,7 +207,15 @@ Ce que contient ce réglage :
     vert de la fiche du jeu, une valeur fixe), **Lead**, **Invoc.** et
     **Total**, en lecture seule. Au téléphone, Lead et Invoc. disparaissent
     (comptées dans le total) et les champs perdent leurs boutons − / + :
-    cinq colonnes ne tiennent pas dans 360 px ;
+    cinq colonnes ne tiennent pas dans 360 px. **Le nom de chaque colonne
+    est centré sur ce qu'il coiffe**, le champ d'une colonne saisie comme le
+    nombre d'une colonne lue (demande de l'utilisateur) : calé à gauche, il
+    se lisait au-dessus du bouton « − » du champ. Le tableau est
+    [TableauStatsEnParties.tsx](src/components/outils/TableauStatsEnParties.tsx),
+    partagé avec les fiches du
+    [Calculateur de dégâts](../../calculateur-degats/feat-ecran.md) ;
+    [tests/rendu/tableau-stats.test.ts](../../../../tests/rendu/tableau-stats.test.ts)
+    mesure l'alignement au navigateur, aux deux formats ;
   - une phrase sous le tableau dit les compétences d'invocateur appliquées.
   
   Le **total** = base + runes + base × lead % + base × compétences

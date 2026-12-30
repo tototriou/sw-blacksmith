@@ -13,7 +13,11 @@ import {
   champsDuCombat,
   monsterDamageSkills,
   resolveDamageSkill,
+  resolvedLeaderSkill,
+  statsDebutCombat,
+  summonerSkillBonus,
   type DamageSetup,
+  type LeaderSkillStat,
   type SetAura,
   type SkillDamageProfile,
 } from './damage';
@@ -30,7 +34,7 @@ import {
 import { contexteDegatsSansArtefacts, modificateursDuMonstre } from './contexteDegats';
 import { damageSetupApresChangementMonstre } from './damageSetupTransition';
 import { ARTIFACT_SUB_MAX } from './artifacts';
-import { RELIC_UNIQUE, valeurArtefactPropre, type StatKey } from './effects';
+import { RELIC_UNIQUE, palierDeLaPropriete, relicUniqueAuNiveau, valeurArtefactPropre, type StatKey } from './effects';
 import { formesJouables } from './monsterForms';
 import type { DetailMonstre } from './monsterSkills';
 import { damageSetupLu } from './optimizerRecipe';
@@ -182,6 +186,82 @@ export function avecSaisie(fiche: FicheCalculateur, patch: Partial<SaisieCombatt
   return { ...fiche, saisie: { ...fiche.saisie, ...patch }, source: null };
 }
 
+// Le lead qui hausse chaque stat de la fiche.
+const LEAD_DE_LA_STAT: Partial<Record<StatKey, LeaderSkillStat>> = {
+  hp: 'HP',
+  atk: 'Attack Power',
+  def: 'Defense',
+  spd: 'Attack Speed',
+  cr: 'Critical Rate',
+  cd: 'Critical DMG',
+};
+
+/**
+ * Les leads que la fiche de ce rôle propose : ceux des stats qu'elle saisit,
+ * donc que le calcul lit. Ni RES ni Précision, et ni Tx critiq. ni Dgts
+ * critiq. pour le défenseur.
+ */
+export function leadsProposes(role: RoleCalculateur): LeaderSkillStat[] {
+  return STATS_DE_LA_FICHE[role].flatMap((stat) => LEAD_DE_LA_STAT[stat] ?? []);
+}
+
+/** Une stat de la fiche en parties : les colonnes du tableau de la fiche. */
+export interface DetailStatDeLaFiche {
+  base: number;
+  // Le « + » de l'équipement, tel que la fiche le porte.
+  runes: number;
+  lead: number;
+  invocateur: number;
+  total: number;
+}
+
+/**
+ * Les stats de la fiche en parties, comme l'adversaire de la fenêtre « Dégâts
+ * réels » : base, runes, part du lead, part des compétences d'invocateur et
+ * total. `reglage` est celui de ce monstre : son lead et le contenu du combat.
+ *
+ * `total` est la stat **au début du combat** telle que le calcul la lit
+ * (`statsDebutCombat`) : le lead, les compétences d'invocateur et les sets
+ * d'aura, ceux de la fiche comme ceux des alliés, dans un seul arrondi. Les
+ * buffs, les passifs et la propriété de la relique s'ajoutent ensuite, au
+ * calcul. `lead` et `invocateur` en sont les parts, pour l'affichage : avec
+ * la base et les runes, elles font le total à un point d'arrondi près, tant
+ * qu'aucun set d'aura ne compte.
+ *
+ * Tx critiq. et Dgts critiq. se lisent en points : le lead et les compétences
+ * d'invocateur s'ajoutent au total de la fiche, comme dans le calcul du coup.
+ */
+export function detailDesStats(
+  role: RoleCalculateur,
+  fiche: FicheCalculateur,
+  monstre: Monster,
+  reglage: DamageSetup
+): Partial<Record<StatKey, DetailStatDeLaFiche>> {
+  const base = baseDeLaFiche(fiche, monstre);
+  const combattant = combattantDeLaFiche(fiche, monstre);
+  const debut = statsDebutCombat(combattant.stats, reglage, combattant.propres, combattant.element);
+  const invoc = summonerSkillBonus(reglage.summonerSkills, combattant.element);
+  const leader = resolvedLeaderSkill(reglage);
+  const sortie: Partial<Record<StatKey, DetailStatDeLaFiche>> = {};
+  for (const stat of STATS_DE_LA_FICHE[role]) {
+    const runes = fiche.saisie.bonus[stat] ?? 0;
+    const pctLead = leader && leader.stat === LEAD_DE_LA_STAT[stat] ? leader.pct : 0;
+    if (stat === 'hp' || stat === 'atk' || stat === 'def' || stat === 'spd') {
+      sortie[stat] = {
+        base: base[stat],
+        runes,
+        lead: (base[stat] * pctLead) / 100,
+        invocateur: (base[stat] * invoc.pct[stat]) / 100,
+        total: debut[stat],
+      };
+    } else {
+      const invocateur = stat === 'cd' ? invoc.cdPoints : 0;
+      sortie[stat] = { base: base[stat], runes, lead: pctLead, invocateur, total: base[stat] + runes + pctLead + invocateur };
+    }
+  }
+  return sortie;
+}
+
 /** La fiche avec cette valeur dans le champ d'une stat (voir `valeurSaisie`). */
 export function avecStat(fiche: FicheCalculateur, base: BaseStats, stat: StatKey, valeur: number): FicheCalculateur {
   const bonus = STATS_AVEC_BASE.has(stat) ? valeur : valeur - base[stat];
@@ -246,22 +326,16 @@ export function typesDeReliqueProposes(role: RoleCalculateur): number[] {
     .filter((type) => RELIC_UNIQUE[type].groupe !== ecarte && RELIC_UNIQUE[type].groupe !== 'regeneration');
 }
 
-// La tranche posée quand on choisit une propriété à la main. ⚠️ Un point de
-// départ à corriger d'après sa relique, pas une règle du jeu : 2 500 est la
-// tranche d'une relique +0 sur l'ATQ et la DEF (échelle officielle,
-// effects.ts), 45 000 et 250 sont des tranches relevées sur des pièces réelles
-// pour les PV et la VIT. La tranche baisse quand la relique monte.
-const TRANCHE_DE_DEPART: Readonly<Record<string, number>> = { ATQ: 2500, DEF: 2500, PV: 45000, VIT: 250 };
-
 /**
- * La propriété unique que la fiche pose quand on en choisit le type. Une
- * relique déjà saisie sur la même stat garde sa tranche et son pourcentage :
- * passer de Conquête à Bravoure sur la DEF ne change pas la pièce décrite.
+ * La propriété unique que la fiche pose quand on en choisit le type. Sa
+ * tranche et son pourcentage ne se saisissent pas : ce sont ceux du jeu pour
+ * ce type et pour le niveau de la relique (`relicUniqueAuNiveau`, règle donnée
+ * par l'utilisateur). Changer de type garde le niveau de la relique décrite ;
+ * la première propriété choisie, ou celle qui remplace une pièce hors de
+ * l'échelle connue, part du niveau +0.
  */
-export function reliqueChoisie(type: number, actuelle?: RelicUnique): RelicUnique {
-  const stat = RELIC_UNIQUE[type]?.stat.court;
-  if (actuelle && RELIC_UNIQUE[actuelle.type]?.stat.court === stat) return { ...actuelle, type };
-  return { type, tranche: (stat && TRANCHE_DE_DEPART[stat]) || 1000, percent: 1 };
+export function reliqueChoisie(type: number, actuelle?: RelicUnique): RelicUnique | undefined {
+  return relicUniqueAuNiveau(type, (actuelle && palierDeLaPropriete(actuelle)) ?? 0);
 }
 
 /* --------------------------------------------------------------------------

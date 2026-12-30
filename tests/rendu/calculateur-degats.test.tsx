@@ -31,14 +31,15 @@ import {
   type EtatCalculateur,
   type MonstreDuCalcul,
 } from '../../src/lib/calculateurFiche';
-import type { Monster } from '../../src/types';
+import { relicUniqueAuNiveau } from '../../src/lib/effects';
+import type { Monster, RelicUnique } from '../../src/types';
 import { fr } from '../../src/i18n/fr';
 import { en } from '../../src/i18n/en';
 import { setChoixLangue } from '../../src/hooks/useLangue';
 import { loadMonstersList } from '../../scripts/lib/monstersData';
 import { loadMonsterSkills } from '../../scripts/lib/skillsData';
 import { egal, ok, titre } from '../outils';
-import { auTelephone, bouton, onglets, rendre, texteVisible, valeurs } from './outils-rendu';
+import { auTelephone, bouton, boutons, onglets, rendre, texteVisible, valeurs } from './outils-rendu';
 
 const LUSHEN = 13413;
 const FLYING_CARDS = 4703; // un coup
@@ -649,6 +650,33 @@ export function testRenduCalculateurVue() {
     'hors de l’app, sans équipement connu : les deux boutons restent à leur place, désactivés');
   ok(valeurs(ordinateur, 'title').includes("L'app ne connaît aucun équipement de ce monstre : importe un compte, ou saisis ses stats."), '… avec la raison en infobulle');
 
+  titre('Calculateur · rendu — la relique d’une fiche : une propriété et un niveau, rien à recopier');
+  // Les crans de niveau des deux fiches, attaquant puis défenseur : six chacun.
+  const niveaux = (html: string) => boutons(html).filter((b) => b.title?.startsWith('Relique +'));
+  const allumes = (html: string) => niveaux(html).map((b, i) => (b.presse ? `${i < 6 ? 'attaquant' : 'défenseur'} ${b.texte}` : '')).filter(Boolean);
+  egal(niveaux(ordinateur).map((b) => b.texte), ['+0', '+3', '+6', '+9', '+12', '+15', '+0', '+3', '+6', '+9', '+12', '+15'],
+    'chaque fiche propose les six niveaux où la tranche change');
+  ok(niveaux(ordinateur).every((b) => b.desactive && !b.presse), 'sans propriété unique : les niveaux restent à leur place, éteints');
+  egal(texte.split('Sans propriété unique, la relique ne compte que par la stat saisie').length - 1, 2, '… et chaque fiche le dit');
+  const avecRelique = (attaquant: RelicUnique | undefined, defenseur: RelicUnique | undefined) => rendre(vue(scene(LUSHEN, FLYING_CARDS, XING_ZHE, {
+    attaquant: avecSaisie(s.etat.attaquant, { relique: attaquant }),
+    defenseur: avecSaisie(s.etat.defenseur, { relique: defenseur }),
+  })));
+  const plus9 = avecRelique(relicUniqueAuNiveau(1, 9), undefined);
+  egal(allumes(plus9), ['attaquant +9'], 'une Conquête · ATQ +9 en attaque : son niveau est allumé, rien chez le défenseur');
+  egal(niveaux(plus9).map((b) => b.desactive), [false, false, false, false, false, false, true, true, true, true, true, true],
+    'les niveaux de la fiche qui porte une propriété se règlent, ceux de l’autre non');
+  ok(lisible(texteVisible(plus9)).includes('DGTS infligés +1% tous les 1 000 pts d\'ATQ au début du combat'), 'la phrase du jeu, avec la tranche du niveau et le pourcentage de la propriété');
+  ok(!texteVisible(plus9).includes('Tranche supposée'), 'une tranche lue sur des pièces n’est pas dite supposée');
+  const plus15 = avecRelique(undefined, relicUniqueAuNiveau(6, 15));
+  egal(allumes(plus15), ['défenseur +15'], 'une Ténacité · PV +15 en défense');
+  ok(lisible(texteVisible(plus15)).includes('DGTS reçus -1% tous les 9 000 pts du max des PV au début du combat Tranche supposée : jamais relevée sur une relique.'),
+    'HYPOTHÈSE (PV à +15) : l’écran dit que la tranche est supposée');
+  const horsEchelle = avecRelique({ type: 1, tranche: 1234, percent: 1 }, undefined);
+  egal(allumes(horsEchelle), [], 'une pièce importée hors de l’échelle connue : aucun niveau allumé');
+  ok(lisible(texteVisible(horsEchelle)).includes('DGTS infligés +1% tous les 1 234 pts d\'ATQ'), '… et la phrase garde ce que la pièce porte');
+  ok(niveaux(horsEchelle).slice(0, 6).every((b) => !b.desactive), '… ses niveaux restent proposés : en choisir un la ramène à l’échelle');
+
   titre('Calculateur · rendu — la page au téléphone : une fiche à la fois, le résumé du résultat sous les onglets');
   const telephone = auTelephone(() => rendre(vue(s)));
   const texteTel = texteVisible(telephone);
@@ -659,6 +687,69 @@ export function testRenduCalculateurVue() {
   ok(texteTel.includes('Coup normal') && texteTel.includes('Coup critique') && !texteTel.includes('Défenseur au combat'), 'le résumé du résultat, sans son détail');
   ok(texteTel.includes('Le coup') && !texteTel.includes('État du défenseur'), 'le coup de l’attaquant, pas l’état du défenseur');
   ok(texteTel.startsWith('Calculateur de dégâts'), 'le titre de la page');
+
+  titre('Calculateur · rendu — les stats d’une fiche : le lead au-dessus, puis Base, Runes, Lead, Invoc., Total');
+  // Le bloc des stats de chaque fiche, de son titre à la fin de son tableau.
+  const blocsStats = (html: string) => html.split(' data-stats-fiche').slice(1).map((b) => b.slice(0, b.indexOf('</table>')));
+  const rangee = (bloc: string, stat: string) =>
+    lisible(texteVisible(bloc.match(new RegExp(`<tr\\b[^>]*data-stat-fiche="${stat}"[^>]*>([\\s\\S]*?)</tr>`))?.[1] ?? ABSENTE));
+  const menusLead = (html: string, nom = 'Type de leader skill') => [...html.matchAll(new RegExp(`<select\\b[^>]*aria-label="${nom}"[^>]*>([\\s\\S]*?)</select>`, 'g'))]
+    .map(([, contenu]) => [...contenu.matchAll(/<option\b[^>]*>([\s\S]*?)<\/option>/g)].map(([, option]) => texteVisible(option)));
+  const enTetes = (bloc: string) => [...bloc.matchAll(/<th\b[^>]*data-colonne="[^"]*"[^>]*>([\s\S]*?)<\/th>/g)].map(([, nom]) => texteVisible(nom));
+  const champs = (bloc: string) => [...bloc.matchAll(/<input\b[^>]*>/g)].map(([balise]) => `${valeurs(balise, 'aria-label')[0]} = ${valeurs(balise, 'value')[0]}`);
+  const phrasesStats = (html: string) => [...html.matchAll(/<p\b[^>]*\sdata-phrase-stats[^>]*>([\s\S]*?)<\/p>/g)].map(([, phrase]) => lisible(texteVisible(phrase)));
+  const pas = (bloc: string) => boutons(bloc).filter((b) => b.ariaLabel === 'Augmenter' || b.ariaLabel === 'Diminuer').length;
+  const COLONNES = ['Base', 'Runes', 'Lead', 'Invoc.', 'Total'];
+  const [statsAttaquant, statsDefenseur] = blocsStats(ordinateur);
+  egal(blocsStats(ordinateur).length, 2, 'un bloc de stats par fiche');
+  ok([statsAttaquant, statsDefenseur].every((b) => b.includes(' data-lead-fiche') && b.indexOf(' data-lead-fiche') < b.indexOf('<table')),
+    'le lead se choisit dans le bloc des stats, au-dessus du tableau');
+  egal([menusLead(statsAttaquant), menusLead(statsDefenseur)],
+    [[['Aucun', 'PV', 'ATQ', 'DEF', 'VIT', 'Tx critiq.', 'Dgts critiq.']], [['Aucun', 'PV', 'ATQ', 'DEF', 'VIT']]],
+    'les leads proposés sont ceux des stats de la fiche : six pour l’attaquant, quatre pour le défenseur');
+  egal(menusLead(ordinateur).length, 2, '… et la page n’a pas d’autre choix de lead : il a quitté « Ce que l’équipe apporte »');
+  egal([enTetes(statsAttaquant), enTetes(statsDefenseur)], [COLONNES, COLONNES], 'les colonnes de la fenêtre « Dégâts réels » : Base, Runes, Lead, Invoc., Total');
+  egal([valeurs(statsAttaquant, 'data-stat-fiche'), valeurs(statsDefenseur, 'data-stat-fiche')], [['hp', 'atk', 'def', 'spd', 'cr', 'cd'], ['hp', 'atk', 'def', 'spd']],
+    'six lignes pour l’attaquant, quatre pour le défenseur');
+  egal(champs(statsAttaquant),
+    ['PV : bonus des runes = 0', 'ATQ : bonus des runes = 1700', 'DEF : bonus des runes = 0', 'VIT : bonus des runes = 60',
+      'Tx critiq. : total de la fiche, en % = 85', 'Dgts critiq. : total de la fiche, en % = 170'],
+    'un champ par ligne, et un seul : le « + » des runes, ou le total pour Tx critiq. et Dgts critiq. ; la base se lit, elle ne se saisit pas');
+  egal(['hp', 'atk', 'def', 'spd', 'cr', 'cd'].map((stat) => rangee(statsAttaquant, stat)),
+    ['PV 9 225 — +1 845 11 070', 'ATQ 900 — +369 2 969', 'DEF 461 — +92 554', 'VIT 103 — +15 179', 'Tx critiq. % — — 85 %', 'Dgts critiq. % — +25 % 195 %'],
+    'Lushen sans lead : sa base, la part des compétences d’invocateur et le total au début du combat ; les runes sont dans leur champ (le « % » seul est celui du champ)');
+  egal(['hp', 'def'].map((stat) => rangee(statsDefenseur, stat)), ['PV 11 700 — +2 340 23 040', 'DEF 659 — +132 1 291'], 'Xing Zhe : ses PV et sa DEF au début du combat');
+  egal(phrasesStats(ordinateur), [
+    "Total au début du combat : le lead et les compétences d'invocateur (Contenu normal : +20 % PV, +20 % DEF, +41 % ATQ (élément compris), +15 % VIT, +25 % Dgts critiq.) portent sur la base, sets d'aura compris. Les buffs, les passifs et la relique s'ajoutent ensuite.",
+    "Total au début du combat : le lead et les compétences d'invocateur (Contenu normal : +20 % PV, +20 % DEF, +41 % ATQ (élément compris), +15 % VIT) portent sur la base, sets d'aura compris. Les buffs, les passifs et la relique s'ajoutent ensuite.",
+  ], 'sous chaque tableau, ce que le total compte : les Dgts critiq. pour l’attaquant seul');
+  // Un lead et le contenu de guilde : les parts changent de colonne, et le total avec elles.
+  const avecLeads = rendre(vue(scene(LUSHEN, FLYING_CARDS, XING_ZHE, {
+    reglageAttaquant: { ...DEFAULT_DAMAGE_SETUP, skillCom2usId: FLYING_CARDS, summonerSkills: 'guilde', leaderSkill: { stat: 'Attack Power', pct: 33 } },
+    reglageDefenseur: { ...DEFAULT_DAMAGE_SETUP, summonerSkills: 'guilde', leaderSkill: { stat: 'HP', pct: 44 } },
+  })));
+  const [leadAttaquant, leadDefenseur] = blocsStats(avecLeads);
+  egal([selecteur(leadAttaquant, 'Type de leader skill').choisie, selecteur(leadAttaquant, 'Valeur du leader skill').choisie,
+    selecteur(leadDefenseur, 'Type de leader skill').choisie, selecteur(leadDefenseur, 'Valeur du leader skill').choisie].map((v) => v && lisible(v)),
+  ['ATQ', '33 %', 'PV', '44 %'], 'chaque fiche montre son lead : ATQ 33 % en attaque, PV 44 % en défense');
+  egal(['hp', 'atk', 'cd'].map((stat) => rangee(leadAttaquant, stat)), ['PV 9 225 — +3 690 12 915', 'ATQ 900 +297 +549 3 446', 'Dgts critiq. % — +50 % 220 %'],
+    'lead ATQ 33 % en contenu de guilde : 297 dans la colonne Lead de l’ATQ seule, les parts de guilde dans la colonne Invoc.');
+  egal(rangee(leadDefenseur, 'hp'), 'PV 11 700 +5 148 +4 680 30 528', 'lead PV 44 % du défenseur : sa part et son total');
+  ok(phrasesStats(avecLeads)[0].includes('(Contenu de guilde : +40 % PV, +40 % DEF, +61 % ATQ (élément compris), +15 % VIT, +50 % Dgts critiq.)'),
+    '… et la phrase dit le contenu de guilde');
+  // Un lead posé avant que la liste ne se réduise (un état gardé) : il reste lisible, sans ligne où compter.
+  const [, ancienLead] = blocsStats(rendre(vue(scene(LUSHEN, FLYING_CARDS, XING_ZHE, {
+    reglageDefenseur: { ...DEFAULT_DAMAGE_SETUP, leaderSkill: { stat: 'Critical Rate', pct: 24 } },
+  }))));
+  egal([menusLead(ancienLead), selecteur(ancienLead, 'Type de leader skill').choisie], [[['Aucun', 'PV', 'ATQ', 'DEF', 'VIT', 'Tx critiq.']], 'Tx critiq.'],
+    'un lead Tx critiq. déjà posé sur le défenseur reste dans son menu, après les quatre proposés');
+  egal(['hp', 'atk', 'def', 'spd'].map((stat) => rangee(ancienLead, stat)), ['hp', 'atk', 'def', 'spd'].map((stat) => rangee(statsDefenseur, stat)),
+    '… et ne change aucune de ses lignes');
+  // Le format : mêmes colonnes ; les boutons − et + cèdent leur largeur aux nombres quand la fiche est étroite.
+  const [statsTel] = blocsStats(telephone);
+  egal([blocsStats(telephone).length, menusLead(statsTel).length, enTetes(statsTel), champs(statsTel)], [1, 1, COLONNES, champs(statsAttaquant)],
+    'au téléphone, la fiche ouverte seule : le même lead, les mêmes colonnes, les mêmes champs');
+  egal([pas(statsAttaquant), pas(statsTel)], [12, 0], 'à l’ordinateur chaque champ a ses boutons − et + ; au téléphone le champ seul');
 
   titre('Calculateur · rendu — la page sans monstre');
   const vide: Scene = { ...s, etat: ETAT_CALCULATEUR_INITIAL, calcul: { pret: false, manque: 'attaquant' } };
@@ -682,6 +773,15 @@ export function testRenduCalculateurVue() {
     egal(valeurs(anglais, 'aria-label').filter((v) => ['Attacker', 'Defender', 'Result', 'Result detail'].includes(v)), ['Result', 'Result detail', 'Attacker', 'Defender'],
       'le résultat, son détail, puis les deux fiches');
     ok(texteEn.includes('Lushen, Flying Cards, on Xing Zhe'), 'qui frappe qui');
+    const [statsEn, statsDefEn] = blocsStats(anglais);
+    egal([enTetes(statsEn), menusLead(statsEn, 'Leader skill type'), menusLead(statsDefEn, 'Leader skill type')],
+      [['Base', 'Runes', 'Lead', 'Summ.', 'Total'], [['None', 'HP', 'ATK', 'DEF', 'SPD', 'CRI Rate', 'CRI Dmg']], [['None', 'HP', 'ATK', 'DEF', 'SPD']]],
+      'les colonnes et les leads des stats, dans les mots du jeu');
+    egal(champs(statsEn).filter((c) => !c.includes(': rune bonus = ')), ['CRI Rate: sheet total, in % = 85', 'CRI Dmg: sheet total, in % = 170'],
+      'les champs : quatre « rune bonus », et les deux totaux');
+    egal([rangee(statsEn, 'atk'), rangee(statsEn, 'cd')], ['ATK 900 — +369 2,969', 'CRI Dmg % — +25% 195%'], 'les lignes : nombres et pourcentages à l’anglaise');
+    ok(phrasesStats(anglais)[0].startsWith('Total at the start of the battle: the leader skill and the summoner skills (Normal content: +20% HP, +20% DEF, +41% ATK (element included), +15% SPD, +25% CRI Dmg)'),
+      'la phrase sous le tableau');
     const telEn = auTelephone(() => rendre(vue(s)));
     egal(onglets(telEn).filter((o) => ['Attacker', 'Defender', 'Result'].includes(o.texte)).map((o) => o.texte), ['Attacker', 'Defender', 'Result'], 'les trois onglets du téléphone');
   } finally {
