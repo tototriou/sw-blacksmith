@@ -64,7 +64,12 @@ Une pièce **jamais convertie** (hors intangible) est comparée sur ce qu'elle p
 Chaque ligne remplaçable est remplacée tour à tour par chaque propriété cherchée, à **25 % du plafond**
 (`PART_CONVERSION`, médiane mesurée sur 314 conversions réelles, sans amélioration). Le potentiel est
 la meilleure cohérence obtenue. Il sert à la médiane des groupes, au départage, au choix des lignes
-utiles, à « qui peut s'en servir » et au multi-coups. Les rangs et les échelles comparent les valeurs
+utiles, à « qui peut s'en servir » et au multi-coups.
+
+**Une conversion ne change pas ce qu'est la pièce** : hors multi-coups, la ligne la plus montée (le
+plus d'améliorations ; à égalité, au moins l'une d'elles) doit servir le rôle visé. Ici, une ligne de
+dégâts de bombe ne sert que le poseur de bombes : une bombe à trois améliorations ne devient pas un
+artéfact de nuker par un roll. Sans aucune amélioration, rien n'est exigé. Les rangs et les échelles comparent les valeurs
 réelles.
 
 **Départage des ex æquo** : potentiel (au point près), puis la pièce déjà convertie, puis le score.
@@ -88,7 +93,9 @@ Une par sorte, cible (attribut ou type), principale et propriété. Les intangib
 n'y prennent pas de place.
 
 - **Top 3** (`PLACES_TOUJOURS`) : les 3 meilleurs de chaque propriété dans chaque groupe sont gardés,
-  jouée ou non, élémentaire comprise, si la ligne a au moins une amélioration ou est convertie.
+  jouée ou non, élémentaire comprise, si la ligne a au moins une amélioration ou est convertie. Les
+  ex æquo de la 3e valeur en sont : est protégée toute pièce que moins de 3 pièces du groupe
+  dépassent strictement. Cette protection passe avant tout motif de vente.
 - **Au-delà**, les places viennent de ce qui est joué dans la cible, partagé entre les principales
   selon leur part des porteurs. Une ligne n'y a droit que si elle atteint la moitié de son plafond
   (`PLANCHER_ECHELLE`) et **75 % de la valeur de la 3e** (`PART_DE_LA_TROISIEME`).

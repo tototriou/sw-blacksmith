@@ -15,7 +15,7 @@
 // Un artéfact est jugé, dans l'ordre :
 //  1. un INTANGIBLE se garde toujours : c'est le joker du stock ;
 //  2. une ÉCHELLE : les 3 meilleurs de chaque propriété dans chaque groupe (sorte, attribut ou type,
-//     principale) si la ligne est améliorée ou convertie ; au-delà, autant que ce qui est joué (5
+//     principale), ex æquo de la 3e valeur compris, si la ligne est améliorée ou convertie ; au-delà, autant que ce qui est joué (5
 //     par attribut pour les élémentaires), à 75 % de la valeur du 3e au moins ;
 //  3. un QUAD (quatre améliorations sur une ligne) ;
 //  4. MULTI-COUPS : les premiers de son groupe à la somme des parts de plafond de ses lignes de
@@ -133,8 +133,8 @@ const part = (l: EffectLine) => (ARTIFACT_SUB_MAX[l.code] ? l.value / ARTIFACT_S
 
 /* ---- Les seuils ---------------------------------------------------------------- */
 
-// ⚠️ Les meilleurs d'une propriété dans leur groupe se gardent toujours, si la ligne est améliorée
-// ou convertie : un bon rang à la valeur de départ ne prouve rien.
+// ⚠️ Les meilleurs d'une propriété dans leur groupe (moins de `PLACES_TOUJOURS` pièces strictement
+// meilleures) se gardent toujours, si la ligne est améliorée ou convertie : un bon rang à la valeur de départ ne prouve rien.
 export const PLACES_TOUJOURS = 3;
 // Au-delà, l'écart de valeur compte, pas seulement le rang : cette part de la valeur du 3e au moins.
 export const PART_DE_LA_TROISIEME = 0.75;
@@ -338,13 +338,21 @@ interface Potentiel {
   conversion?: { ligne: number; code: number };
 }
 
+const CODE_BOMBE = 210;
+
 // La meilleure cohérence à portée, parmi `roles` : la pièce telle quelle, ou une ligne remplacée par
 // une propriété du rôle, absente de la pièce et possible sur sa sorte. `exclues` : les lignes à ne
 // pas remplacer ; `codes` : les propriétés qu'une conversion peut apporter.
+// ⚠️ Une conversion ne change pas ce qu'est la pièce : hors multi-coups, sa ligne la plus montée (à
+// égalité, l'une d'elles) doit servir le rôle. Une bombe montée ne fait pas ici un nuker.
 function potentielDe(art: ArtifactDetail, codes: readonly number[], roles: readonly Role[] = ROLES, exclues: readonly number[] = []): Potentiel {
   const actuel = coherence(art);
   let meilleur: Potentiel = { potentiel: roles === ROLES ? actuel.coherence : -1, role: actuel.role, art };
   if (!convertible(art)) return meilleur;
+  const montee = Math.max(0, ...art.subs.filter((l) => isArtifactSub(l.code)).map((l) => l.rolls ?? 0));
+  const plusMontees = montee ? art.subs.filter((l) => isArtifactSub(l.code) && l.rolls === montee) : [];
+  const gardeSaNature = (apres: ArtifactDetail, role: Role) =>
+    role === 'multi' || !plusMontees.length || plusMontees.some((l) => (l.code === CODE_BOMBE ? role === 'bombeur' : sertLeRole(apres, l.code, role)));
   // La ligne qui sert le moins d'abord : à cohérence égale, c'est elle qui part.
   const cedables = art.subs
     .filter((l) => remplacable(l) && !exclues.includes(l.code))
@@ -356,7 +364,7 @@ function potentielDe(art: ArtifactDetail, codes: readonly number[], roles: reado
     for (const cede of cedables) {
       const apres = { ...art, subs: art.subs.map((l) => (l === cede ? neuve : l)) };
       for (const role of pour) {
-        if (!sertLeRole(apres, code, role)) continue;
+        if (!sertLeRole(apres, code, role) || !gardeSaNature(apres, role)) continue;
         const c = coherenceDuRole(apres, role);
         if (c && c.coherence > meilleur.potentiel + 1e-9) meilleur = { potentiel: c.coherence, role, art: apres, conversion: { ligne: cede.code, code } };
       }
@@ -536,9 +544,11 @@ export function trierArtefacts(artifacts: readonly ArtifactDetail[], { monstres,
         garder = Math.max(PLACES_TOUJOURS, Math.round((Math.ceil(compte) * tous.length) / porteursDeLaCible.length));
       }
       const troisieme = ligne(tous[Math.min(PLACES_TOUJOURS, tous.length) - 1]).value;
-      const gardes = tous.slice(0, garder).filter((a, i) => {
+      // Le top 3 se compte en valeurs : les ex æquo de la 3e en sont, sans départage.
+      const gardes = tous.filter((a, i) => {
         const l = ligne(a);
-        return i < PLACES_TOUJOURS ? (l.rolls ?? 0) >= 1 || !!l.enchant : ligneForte(l) && l.value >= PART_DE_LA_TROISIEME * troisieme;
+        if (tous.filter((x) => ligne(x).value > l.value).length < PLACES_TOUJOURS && ((l.rolls ?? 0) >= 1 || !!l.enchant)) return true;
+        return i >= PLACES_TOUJOURS && i < garder && ligneForte(l) && l.value >= PART_DE_LA_TROISIEME * troisieme;
       });
       const seuil = gardes.length ? ligne(gardes[gardes.length - 1]).value : null;
       // Les pièces à la valeur du seuil, gardées ou non : plus que la place restante, c'est un départage.
