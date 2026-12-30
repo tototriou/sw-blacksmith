@@ -181,6 +181,7 @@ export function testRenduSiegeTicksVoisins() {
   for (const v of [347, 348]) {
     const t = texte(v, 286);
     ok(t.includes(`manque ${358 - v} pour 358 (tick 4)`) && t.includes(`+${v - 286} au-dessus de 286`), `${v} : ce qui manque pour le tick 4 et le surplus sur 286`);
+    ok(t.indexOf('au-dessus de 286') < t.indexOf('pour 358 (tick 4)'), `${v} : le tick franchi d'abord, le suivant ensuite`);
   }
   ok(texte(200, 0).includes('manque 5 pour 205 (tick 7)'), '200 sans tick visé : « manque 5 pour 205 (tick 7) »');
   ok(texte(205, 0).includes('tick 7 (205) atteint'), '205 sans tick visé : « tick 7 (205) atteint »');

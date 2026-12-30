@@ -76,6 +76,9 @@ export type IndicationTick =
 // ⚠️ **Au tick, un seul repère ; entre deux ticks, les DEUX écarts, sur toute la plage** — comme
 // `fautePhrase`. N'annoncer ce qui manque qu'à l'approche du tick ferait changer la place de
 // discours d'un point à l'autre.
+//
+// ⚠️ **Du tick le plus lent au plus rapide** : le tick franchi, ce qui manque pour le suivant, puis
+// pour le tick visé s'il est encore au-dessus.
 export function indicationsTick(combat: number | null, vise: number): IndicationTick[] {
   if (combat === null) return [];
   if (vise > 0 && combat === vise) return [{ genre: 'pile', tick: vise, diff: 0 }];
@@ -90,7 +93,7 @@ export function indicationsTick(combat: number | null, vise: number): Indication
     const diff = combat - franchi.value;
     return franchi.value === vise
       ? [{ genre: 'auDessus', tick: vise, diff }]
-      : [...manqueVise, { genre: 'atteint', n: franchi.n, tick: franchi.value, diff }];
+      : [{ genre: 'atteint', n: franchi.n, tick: franchi.value, diff }, ...manqueVise];
   }
 
   const manqueSuivant: IndicationTick[] =
@@ -103,7 +106,7 @@ export function indicationsTick(combat: number | null, vise: number): Indication
   const surplus: IndicationTick[] = franchi
     ? [{ genre: 'auDessus', tick: franchi.value, diff: combat - franchi.value }]
     : [];
-  return [...manqueVise, ...manqueSuivant, ...surplus];
+  return [...surplus, ...manqueSuivant, ...manqueVise];
 }
 
 // Message d'alerte d'une équipe, monstre par monstre.

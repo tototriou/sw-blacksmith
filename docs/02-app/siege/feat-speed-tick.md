@@ -422,14 +422,15 @@ on rune un monstre très rapide ou très lent, au tick.
 | Vitesse de combat | Affichage |
 |-----|-----------|
 | au tick (0 à 15 au-dessus), sur un autre que celui visé | « tick 4 (358) atteint +5 » (`good`) |
-| entre deux ticks | « manque 11 pour 358 (tick 4) » (`warn` sur `warn-soft`), puis « +61 au-dessus de 286 » |
+| entre deux ticks | « +61 au-dessus de 286 », puis « manque 11 pour 358 (tick 4) » (`warn` sur `warn-soft`) |
 | à 1–10 sous 205 | « manque 5 pour 205 (tick 7) » |
 | plus de 15 au-dessus de 358 | « +22 au-dessus de 358 » |
 
 - ⚠️ **Entre deux ticks, les deux écarts sur TOUTE la plage**, comme le message d'équipe :
   n'annoncer ce qui manque qu'à l'approche du tick ferait changer la place de discours d'un point
   à l'autre.
-- **Sous le tick visé**, « manque 29 pour 239 » vient d'abord : c'est la demande de l'utilisateur.
+- ⚠️ **Du tick le plus lent au plus rapide**, jamais le plus proche d'abord : le tick franchi, ce qui
+  manque pour le suivant, puis pour le tick visé s'il est plus haut.
 - **Sans tick visé**, elles s'affichent seules (c'est ainsi qu'on rune au 4 ou au 7), sauf dans une
   équipe avec un Swift ou Leo, qui ne se juge pas au tick.
 
