@@ -13,13 +13,14 @@
   dans le même projet que le site (dossier `api` de ce dépôt). Elles relaient chaque requête vers
   l'API REST de Discord avec le jeton du bot, sans base de données ni connexion permanente au
   Gateway. Les recommandations vivent sur l'appareil du membre et dans les salons Discord.
-- **La session tient dans un cookie** `HttpOnly` signé et chiffré, sur le site, pour 30 jours. Il
+- **La session tient dans un cookie** `HttpOnly` signé et chiffré, sur le site, pour 180 jours. Il
   contient le jeton Discord du membre et son jeton de renouvellement, pour relire ses serveurs à
   chaque requête. **Dans l'application de bureau**, la même session scellée est gardée par le
   processus principal, d'où partent les appels au service (en `Authorization: Bearer`) ; la page
   ne la voit jamais. Elle n'est écrite sur le disque, chiffrée par le système (`safeStorage`),
   qu'avec « Garder mes données », et jamais sans chiffrement sûr. La session porte sa propre fin,
-  30 jours après son dernier renouvellement.
+  180 jours après son dernier renouvellement : un membre qui se sert de Discord dans l'app reste
+  connecté jusqu'à ce qu'il se déconnecte.
 - **L'application de bureau se connecte par le navigateur du système, puis par un code à
   copier** : le site affiche, au retour de Discord, un code que l'utilisateur colle dans l'app.
   Le code ne s'échange contre la session qu'avec un secret que l'app seule connaît, et dont le
@@ -49,6 +50,9 @@
   ([recoShare.ts](../../../src/lib/recoShare.ts)), qui sert déjà aux imports de fichiers.
 - **Garder le jeton Discord dans le cookie** tient la liste des serveurs toujours à jour : un
   serveur rejoint après la connexion apparaît sans se reconnecter.
+- **Une session longue** évite de se reconnecter, surtout dans les applications, où il faut copier
+  un code. Elle ne donne accès qu'à ce que Discord accorde encore : se déconnecter, ou retirer
+  l'app dans Discord, révoque ses jetons.
 - **Un code à copier marche partout** : ni protocole à déclarer au système (que l'AppImage, qui
   ne s'installe pas, ne déclare pas), ni serveur local à ouvrir le temps de la connexion. Le
   service, sans état, ne peut pas garantir qu'un code ne sert qu'une fois : c'est le secret de

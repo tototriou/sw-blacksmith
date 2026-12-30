@@ -298,16 +298,34 @@ Tests : [tests/discord-diffusion.test.ts](../../../../tests/discord-diffusion.te
 
 Un cookie `HttpOnly`, `SameSite=Lax`, `Secure` hors du local, limité à
 `/api/discord`, chiffré en AES-GCM avec la clé `CLE_SESSION` ; il porte les
-deux jetons Discord du membre et son identité, pour 30 jours. Le jeton d'accès
-(7 jours) est renouvelé à la volée à moins d'une minute de son échéance, et le
-cookie réécrit. Un cookie illisible, altéré ou d'une autre clé vaut « pas de
-session » ; un jeton refusé par Discord aussi, et le cookie est effacé. Un
+deux jetons Discord du membre et son identité, pour 180 jours
+(`DUREE_SESSION_S`). Un cookie illisible, altéré ou d'une autre clé vaut « pas
+de session » ; un jeton refusé par Discord aussi. Un
 jeton du **bot** refusé est une erreur de configuration (502), qui ne
 déconnecte pas le membre.
 
-La session porte aussi **sa propre fin** (`fin`, 30 jours, repoussée à chaque
+La session porte aussi **sa propre fin** (`fin`, 180 jours, repoussée à chaque
 renouvellement) : le cookie expire de lui-même, la session gardée par
 l'application de bureau non.
+
+⚠️ **Le membre reste connecté tant qu'il ne se déconnecte pas** (décision de
+l'utilisateur) : le jeton d'accès (7 jours) se renouvelle seul, à la première
+requête de son dernier jour, et la session est réécrite.
+
+- **Une panne n'est pas une déconnexion.** Seul le refus du jeton par Discord
+  (`invalid_grant`), une fois le jeton d'accès échu, répond 401. Discord
+  injoignable, en erreur ou qui limite : 502 ou 503, et la session reste. Avant
+  l'échéance, le jeton d'accès sert encore et la requête suivante réessaie.
+- **Discord n'accepte un jeton de renouvellement qu'une fois.** Les requêtes
+  parties ensemble partagent le même renouvellement, gardé 60 s en mémoire de
+  l'instance. Sur deux instances, l'une peut recevoir 401 : ce 401 **n'efface
+  pas le cookie** (il effacerait celui que l'autre vient de poser), et le client
+  réessaie une fois — le site après une seconde (`avecSecondEssai`), les
+  applications avec la session renouvelée (`creerAppelsSession`).
+- **Une session renouvelée repart toujours**, même quand la suite de la requête
+  échoue : l'ancien jeton ne vaut plus rien.
+- **La déconnexion vaut pour tous les appareils** : révoquer un jeton révoque
+  chez Discord toute l'autorisation du membre pour l'app.
 
 ## Application de bureau
 

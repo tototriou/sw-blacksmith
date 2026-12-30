@@ -13,7 +13,7 @@ import {
   type EtatDiscord,
 } from '../lib/etatDiscord';
 import {
-  codeBureau, deconnecter as deconnecterService, lireSalonsEcriture, lireSiege as lireSiegeService, lireSieges as lireSiegesService, lireTout,
+  avecSecondEssai, codeBureau, deconnecter as deconnecterService, lireSalonsEcriture, lireSiege as lireSiegeService, lireSieges as lireSiegesService, lireTout,
   publier as publierService, publierCompteRendu as publierCompteRenduService, publierSiege as publierSiegeService,
   retourDeConnexion, URL_CONNEXION, URL_CONNEXION_STATISTIQUES,
   type CompteRenduEnvoye, type Recuperer, type Reponse, type ResultatCompteRendu, type ResultatPublication, type ResultatSiege, type ServeurEcriture,
@@ -74,7 +74,7 @@ export interface UseDiscord {
   publierSiege: (salonId: string, fichier: FichierSiege) => Promise<ResultatSiege>;
 }
 
-const recupererDuSite: Recuperer = (url, init) => fetch(url, init);
+const recupererDuSite = avecSecondEssai((url, init) => fetch(url, init));
 
 // Les gestes des recommandations que la synchronisation appelle.
 export type RecosSynchronisees = Pick<UseRecoState, 'state' | 'synchroniserDiscord' | 'apresPublicationDiscord' | 'apresConflitDiscord'>;
