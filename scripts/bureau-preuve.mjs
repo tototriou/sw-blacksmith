@@ -303,7 +303,7 @@ if (discord) {
       res.dossierSwexIntact?.export === true && res.dossierSwexIntact?.racine === true && JSON.stringify(res.dossierSwexIntact?.dossierPlugin) === JSON.stringify(['compte.live.jsonl']),
     'interrupteur retenu (coupé à la fin)': res.reglageRetenu?.direct === false,
     'conservation refusée, relance : l’invocateur suivi importé en entier, prépa RTA comprise':
-      res.refus === 'cliqué' &&
+      res.sansInterrupteur === true && res.refus === 'posé' &&
       res.apresRelanceSansConservation?.conservation === '0' &&
       res.apresRelanceSansConservation?.compte === 'Testeur' &&
       /^[1-9]/.test(res.prepaAvantRefus ?? '') &&

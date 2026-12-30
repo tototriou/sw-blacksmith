@@ -363,10 +363,15 @@ export function persistenceChoisie(): boolean {
 // garantie tenue est donc « **au moins une fois par session** ».
 let dialogueMasqueSession = false;
 
-// Au bureau, la question ne revient pas tant que la conservation est active :
-// elle l'est par défaut, et les Paramètres la coupent.
+// Au bureau, tout est gardé d'office : ni question, ni interrupteur dans les
+// Paramètres ; « Tout supprimer » efface. ⚠️ Faux pour qui l'avait refusé :
+// question et interrupteur lui restent, tant qu'il ne l'a pas réactivée.
+export function conservationDOffice(): boolean {
+  return current && estBureau();
+}
+
 export function dialogueMasque(): boolean {
-  return dialogueMasqueSession || (current && estBureau());
+  return dialogueMasqueSession || conservationDOffice();
 }
 
 export function setDialogueMasque(masque: boolean) {

@@ -85,7 +85,7 @@ import { useMarqueursJeu } from './hooks/useMarqueursJeu';
 import ChangementCompteDialog from './components/ChangementCompteDialog';
 import EchecLangue from './components/EchecLangue';
 import { GardeChangementCompte } from './hooks/useEtatSwex';
-import { estBureau, messageEchecChargement, messageEchecSession, sessionBureau, swex, type EchecSession } from './lib/bureau';
+import { estBureau, messageEchecChargement, messageEchecSession, selonSupport, sessionBureau, swex, type EchecSession } from './lib/bureau';
 import { ArtifactDetail, CraftLine, Monster, RelicDetail, RuneDetail } from './types';
 import { useMonsters } from './hooks/useMonsters';
 import { useCustomMonsters } from './hooks/useCustomMonsters';
@@ -1978,7 +1978,7 @@ function Application() {
         {purgeGlobale && (
           <ConfirmDialog
             titre={textes.donnees.supprimerTitre}
-            message={textes.donnees.supprimerMessage}
+            message={selonSupport(textes.donnees.supprimerMessage, textes.donnees.supprimerMessageApplication)}
             libelleAction={textes.donnees.toutSupprimer}
             destructif
             onCancel={() => setPurgeGlobale(false)}

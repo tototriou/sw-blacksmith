@@ -6,6 +6,7 @@
 import HomePage from '../../src/pages/HomePage';
 import { SettingsList } from '../../src/components/SettingsMenu';
 import { KeepAccountDialog } from '../../src/ui/Dialogs';
+import { setPersistence } from '../../src/hooks/usePersistence';
 import { choixTheme } from '../../src/hooks/useTheme';
 import { fr } from '../../src/i18n/fr';
 import { ok, titre } from '../outils';
@@ -49,7 +50,16 @@ export function testRenduBureauTextes() {
     );
     ok(app.question.includes("à la prochaine ouverture de l'application") && app.question.includes("en fermant l'application"), 'question du premier import : « ouverture », « application »');
     ok(app.theme === 'Suit le thème de ton système', 'thème Auto : « ton système »');
+    ok(app.question.includes('avec « Tout supprimer »') && !app.question.includes("changer d'avis"), 'question : « Tout supprimer », plus de réglage où changer d’avis');
+
+    setPersistence(true);
+    const garde = textes();
+    ok(!garde.reglages.includes('Garder mes données'), 'conservation active : pas d’interrupteur au bureau');
+    ok(garde.reglages.includes('Tout supprimer'), 'conservation active : « Tout supprimer » reste');
+    delete pont.swblacksmithBureau;
+    ok(textes().reglages.includes('Garder mes données'), 'sur le site, conservation active : l’interrupteur reste');
   } finally {
+    setPersistence(false);
     delete pont.swblacksmithBureau;
   }
 }

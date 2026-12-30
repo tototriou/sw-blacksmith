@@ -277,9 +277,9 @@ côté du service : [service-discord.md § Application de bureau](../siege/feat-
 
 - **Le stockage est celui de la page**, comme sur le site : `localStorage`
   (prépa, équipes, recos, réglages) et IndexedDB (compte), dans le dossier
-  de l'app — `%APPDATA%\SW Blacksmith` sous Windows. « Garder
-  mes données » décide si tout survit à la fermeture ; ⚠️ ici il est **activé
-  par défaut**, sauf refus déjà enregistré
+  de l'app — `%APPDATA%\SW Blacksmith` sous Windows. ⚠️ Ici
+  tout est **gardé d'office**, sans interrupteur « Garder mes données », sauf
+  refus déjà enregistré ; « Tout supprimer » efface
   ([persistance.md](../transverse/feat-import-compte/persistance.md)).
 - ⚠️ **Le site et l'app ne partagent rien** (deux origines) : passer de l'un
   à l'autre = réimporter son compte SWEX, exporter puis importer prépa et

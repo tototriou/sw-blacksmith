@@ -194,7 +194,9 @@ Contenu actuel, dans l'ordre :
 - Bloc **« Mes données »** :
   - **Garder mes données** → la conservation de toute l'app entre deux
     sessions, prépa, équipes, recommandations et compte (voir
-    [feat-import-compte/persistance.md](../feat-import-compte/persistance.md)) ;
+    [feat-import-compte/persistance.md](../feat-import-compte/persistance.md)).
+    Absent de l'**application de bureau**, où tout est gardé d'office, sauf pour
+    qui l'avait refusé ;
   - **Date de l'export chargé**, sous le réglage — c'est là qu'on se pose la
     question de la fraîcheur des données ;
   - **Session** → « Sauvegarder » : tout l'état de l'app dans un fichier —

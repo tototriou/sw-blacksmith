@@ -3,7 +3,7 @@
 ## Décision
 
 - **SW Blacksmith fonctionne en local par défaut** : sans connexion, l'app lit l'export de compte
-  dans la page, garde ses données sur l'appareil (seulement avec l'accord de l'utilisateur ; dans l'application de bureau, sauf refus) et
+  dans la page, garde ses données sur l'appareil (seulement avec l'accord de l'utilisateur ; dans l'application de bureau, d'office, sauf refus déjà enregistré) et
   n'envoie rien. C'est vrai sur le site comme dans l'application de bureau.
 - **Une seule fonctionnalité passe par le réseau, et seulement sur demande** : la synchronisation
   des recommandations de siège avec Discord. Rien ne part sans un geste de l'utilisateur : se

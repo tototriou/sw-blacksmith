@@ -158,7 +158,7 @@ fiche qui fait foi : les règles détaillées et les valeurs chiffrées restent 
   travail dans un fichier ([feat-sauvegarde-session.md](../02-app/transverse/feat-sauvegarde-session.md)) ;
   le **point de sauvegarde** de l'Optimizer garde ses listes et ses équipes
   ([feat-listes-equipes-et-sauvegarde.md](../02-app/optimizer/feat-listes-equipes-et-sauvegarde.md)) ;
-  **« Garder mes données »** décide si l'app conserve quoi que ce soit dans le navigateur
+  **« Garder mes données »** décide si l'app conserve quoi que ce soit dans le navigateur (au bureau, tout est gardé d'office)
   ([persistance.md](../02-app/transverse/feat-import-compte/persistance.md)) ; la **sauvegarde
   RTA** exporte et partage une prépa ([feat-sauvegarde-partage.md](../02-app/rta/feat-sauvegarde-partage.md)).
 - **Filet de temps** : le temps au-delà duquel l'Optimizer arrête sa recherche : 10 minutes, non

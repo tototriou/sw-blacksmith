@@ -405,16 +405,16 @@ export async function lancerPreuveSwex(fenetre: BrowserWindow, dossier: string, 
     };
     await fermerNotification();
     resultats.prepaAvantRefus = await compteurPrepa();
-    await js(`location.hash = '#/parametres'`);
+    await js(`location.hash = '#/parametres/donnees'`);
     await attendre(1000);
+    // Gardé d'office : pas d'interrupteur, « Tout supprimer » reste. Le refus,
+    // que seul un ancien choix peut porter, se pose donc dans le stockage.
+    resultats.sansInterrupteur = await js(`!document.querySelector('[role="switch"][aria-label="Garder mes données sur cet appareil"]') && [...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Tout supprimer')`);
     resultats.refus = await js(`(() => {
-      const s = document.querySelector('[role="switch"][aria-label="Garder mes données sur cet appareil"]');
-      if (!s) return 'pas d’interrupteur';
-      if (s.getAttribute('aria-checked') !== 'true') return 'déjà refusée';
-      s.click();
-      return 'cliqué';
+      for (const k of ['swblacksmith-rta-v1', 'swblacksmith-siege-defense-v1']) localStorage.removeItem(k);
+      localStorage.setItem('swblacksmith-persist-v1', '0');
+      return 'posé';
     })()`);
-    await attendre(1500);
     fenetre.webContents.reload();
     await new Promise<void>((r) => fenetre.webContents.once('did-finish-load', () => r()));
     await attendre(4000);
