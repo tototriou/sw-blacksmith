@@ -26,6 +26,7 @@ export const RELEASES_EN: Release[] = [
       { kind: 'fix', scope: 'My account', text: 'On desktop, rune markers changed in game update while you play, even with “Live” off.' },
       { kind: 'fix', scope: 'My account', text: 'A marker renamed in game takes its new name without logging in again, once the SW Blacksmith Live plugin is updated.' },
       { kind: 'fix', scope: 'My account', text: 'On desktop, a file imported by hand shows right away, markers included, even if “Live” was on.' },
+      { kind: 'feat', scope: 'My account', text: 'Artifacts: the new “Sort” tab says which ones to sell to free up space, with the rules to copy in game.' },
     ],
   },
   {

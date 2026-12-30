@@ -113,6 +113,7 @@ export const fr = {
     reglage: 'Réglage',
     meules: 'Meules',
     gemmes: 'Gemmes',
+    tri: 'Tri',
   },
 
   // La mention du volet qui affiche une page, en écran partagé.
@@ -2096,6 +2097,51 @@ export const fr = {
     optimise: 'Optimisé',
     actuelle: 'actuelle',
     pts: 'pts',
+  },
+
+  // Mon compte › Artéfacts › Tri (lib/triArtefacts.ts).
+  triArtefacts: {
+    titre: 'Tri',
+    places: 'Places à libérer',
+    vues: { filtre: 'D’un coup, en jeu', liste: 'Pièce par pièce' } as Record<'filtre' | 'liste', string>,
+    explication: 'Une pièce est jugée sur son meilleur usage : plus tu en as de meilleures pour le même usage, moins elle te sert.',
+    horsTri: (portes: string, presets: string, intangibles: string) =>
+      `Jamais proposés : les portés (${portes}), les rangés d’un preset RTA (${presets}) et les intangibles rangés (${intangibles}).`,
+    presetsNonLus: 'Tes presets RTA ne sont pas connus : réimporte ton compte pour les protéger.',
+    aucunVendable: 'Aucun artéfact à proposer : tous sont portés, dans un preset RTA ou intangibles.',
+    usages: {
+      multi: 'multi-coups',
+      encaisse: 'encaisser',
+      nuker: 'faire des dégâts',
+      nukeS1: 'dégâts de la compétence 1',
+      nukeS2: 'dégâts de la compétence 2',
+      nukeS3: 'dégâts de la compétence 3',
+      supportS1: 'support, compétence 1',
+      supportS2: 'support, compétence 2',
+      supportS3: 'support, compétence 3',
+    } as Record<'multi' | 'encaisse' | 'nuker' | 'nukeS1' | 'nukeS2' | 'nukeS3' | 'supportS1' | 'supportS2' | 'supportS3', string>,
+    raison: (usage: string, mieux: number, sur: number, groupe: string) =>
+      `Meilleur usage : ${usage}. ${mieux === 0 ? 'Aucun ne fait mieux' : `${mieux} ${mieux > 1 ? 'font' : 'fait'} mieux`}, sur ${sur} (${groupe}).`,
+    sansUsage: 'Aucune propriété qui serve.',
+    etapes: [
+      'En jeu, ouvre les « Paramètres d’exclusion de la vente » depuis la gestion des artéfacts.',
+      'Recopie ces règles : un artéfact qui en remplit une seule est gardé.',
+      'Touche « Tout sélectionner », puis retire de la sélection les artéfacts montrés sous les règles.',
+    ],
+    controle: (n: string) =>
+      `Avant de vendre, compare : la sélection du jeu doit compter environ ${n}. Si elle est bien plus petite, le jeu laisse de côté ceux qui sont déjà montés : passe par « Pièce par pièce ».`,
+    plusQueDemande: (n: string, places: string) => `Huit règles ne suffisent pas à n’en vendre que ${places} : elles en laissent partir ${n}.`,
+    aucuneRegle: 'À ce nombre de places, tout ce qui est proposé part : il n’y a aucune règle à recopier. Baisse le nombre de places.',
+    regle: (n: number) => `Règle ${n}`,
+    tousAttributs: 'Tous les attributs',
+    tousTypes: 'Tous les types',
+    minimums: (nombre: number, sur: number) =>
+      sur === 1 ? 'Cette propriété, au moins à :' : `Au moins ${nombre} de ces ${sur} propriétés, chacune au moins à :`,
+    aRetirer: 'À retirer de la sélection',
+    aRetirerAide: 'Les règles les laisseraient partir, mais ils te servent plus que les autres.',
+    rienARetirer: 'Rien à retirer : les règles ne laissent partir que les moins utiles.',
+    preset: 'Dans un preset RTA.',
+    intangible: 'Intangible : il se pose sur n’importe quel monstre.',
   },
 
   // Les artéfacts du Compte : liste, résumé, top par propriété.

@@ -37,6 +37,7 @@ export const RELEASES: Release[] = [
       { kind: 'fix', scope: 'Mon compte', text: 'Au bureau, les marqueurs de runes changés en jeu se mettent à jour pendant la partie, même « Direct » coupé.' },
       { kind: 'fix', scope: 'Mon compte', text: 'Un marqueur renommé en jeu prend son nouveau nom sans reconnexion, une fois le plugin SW Blacksmith Live mis à jour.' },
       { kind: 'fix', scope: 'Mon compte', text: 'Au bureau, un fichier importé à la main s’affiche tout de suite, marqueurs compris, même si « Direct » était activé.' },
+      { kind: 'feat', scope: 'Mon compte', text: 'Artéfacts : le nouvel onglet « Tri » dit lesquels vendre pour libérer de la place, avec les règles à recopier en jeu.' },
     ],
   },
   {

@@ -100,6 +100,7 @@ export const en: Dictionnaire = {
     reglage: 'Setup',
     meules: 'Grindstones',
     gemmes: 'Gems',
+    tri: 'Sort',
   },
 
   volet: {
@@ -1992,6 +1993,50 @@ export const en: Dictionnaire = {
     optimise: 'Optimized',
     actuelle: 'current',
     pts: 'pts',
+  },
+
+  triArtefacts: {
+    titre: 'Sort',
+    places: 'Slots to free',
+    vues: { filtre: 'All at once, in game', liste: 'One by one' },
+    explication: 'Each artifact is judged on its best use: the more better ones you own for that use, the less you need it.',
+    horsTri: (portes: string, presets: string, intangibles: string) =>
+      `Never suggested: equipped (${portes}), stored in an RTA preset (${presets}) and stored intangibles (${intangibles}).`,
+    presetsNonLus: 'Your RTA presets are unknown: import your account again to protect them.',
+    aucunVendable: 'No artifact to suggest: all are equipped, in an RTA preset or intangible.',
+    usages: {
+      multi: 'multi-hit',
+      encaisse: 'taking hits',
+      nuker: 'dealing damage',
+      nukeS1: 'Skill 1 damage',
+      nukeS2: 'Skill 2 damage',
+      nukeS3: 'Skill 3 damage',
+      supportS1: 'support, Skill 1',
+      supportS2: 'support, Skill 2',
+      supportS3: 'support, Skill 3',
+    },
+    raison: (usage: string, mieux: number, sur: number, groupe: string) =>
+      `Best use: ${usage}. ${mieux === 0 ? 'None does better' : `${mieux} ${mieux > 1 ? 'do' : 'does'} better`}, out of ${sur} (${groupe}).`,
+    sansUsage: 'No useful property.',
+    etapes: [
+      'In game, open the sell exclusion settings from artifact management.',
+      'Copy these rules: an artifact that meets a single one is kept.',
+      'Tap “Select All”, then remove from the selection the artifacts shown below the rules.',
+    ],
+    controle: (n: string) =>
+      `Before selling, compare: the game’s selection should be about ${n}. If it is far smaller, the game skips the ones already powered up: use “One by one”.`,
+    plusQueDemande: (n: string, places: string) => `Eight rules cannot sell only ${places}: they let ${n} go.`,
+    aucuneRegle: 'With this many slots, everything suggested goes: there is no rule to copy. Lower the number of slots.',
+    regle: (n: number) => `Rule ${n}`,
+    tousAttributs: 'All attributes',
+    tousTypes: 'All types',
+    minimums: (nombre: number, sur: number) =>
+      sur === 1 ? 'This property, at least at:' : `At least ${nombre} of these ${sur} properties, each at least at:`,
+    aRetirer: 'To remove from the selection',
+    aRetirerAide: 'The rules would let them go, but you need them more than the others.',
+    rienARetirer: 'Nothing to remove: the rules only let the least useful go.',
+    preset: 'In an RTA preset.',
+    intangible: 'Intangible: it fits any monster.',
   },
 
   artefactsCompte: {
