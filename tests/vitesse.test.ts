@@ -2,7 +2,7 @@
 // chiffre qu'un joueur compare avec son jeu, et le premier qu'il signale s'il
 // est faux. Règle : docs/02-app/transverse/.
 
-import { TICKS_DE_COMBAT, buffVitesse, combatSpeed, ficheSpeedForTick, indicationsTick, pctSpeedBonus, swiftFlat, tickDanger, tickTeamMessage, ticksDeCombat } from '../src/lib/speed';
+import { TICKS_DE_COMBAT, buffVitesse, combatSpeed, ficheSpeedForTick, indicationsTick, pctSpeedBonus, runesPourTick, swiftFlat, tickDanger, tickTeamMessage, ticksDeCombat } from '../src/lib/speed';
 import { simuler, speedForTick } from '../src/lib/speedTune';
 import { fr } from '../src/i18n/fr';
 import { egal, ok, titre } from './outils';
@@ -73,29 +73,29 @@ export default function testVitesse() {
   const tick5 = { n: 5, tick: 286 };
   const tick6 = { n: 6, tick: 239 };
   const tick7 = { n: 7, tick: 205 };
-  egal(indicationsTick(363, 286), [{ genre: 'atteint', ...tick4, diff: 5 }], '363 en visant 286 → tick 4 atteint, plus « +77 au-dessus de 286 »');
+  egal(indicationsTick(363), [{ genre: 'atteint', ...tick4, diff: 5 }], '363 en visant 286 → tick 4 atteint, plus « +77 au-dessus de 286 »');
   egal(
-    [302, 347, 348, 357].map((v) => indicationsTick(v, 286)),
+    [302, 347, 348, 357].map((v) => indicationsTick(v)),
     [302, 347, 348, 357].map((v) => [
       { genre: 'auDessus', ...tick5, diff: v - 286 },
       { genre: 'suivant', ...tick4, diff: 358 - v },
     ]),
     'entre deux ticks : les deux écarts, du début à la fin de la plage'
   );
-  egal(indicationsTick(380, 286), [{ genre: 'auDessus', ...tick4, diff: 22 }], 'au-dessus du tick le plus rapide : le surplus seul');
-  egal(indicationsTick(300, 286), [{ genre: 'auDessus', ...tick5, diff: 14 }], '300 en visant 286 → +14');
-  egal(indicationsTick(286, 286), [{ genre: 'pile', tick: 286, diff: 0 }], 'pile au tick visé');
-  egal(indicationsTick(280, 286), [{ genre: 'auDessus', ...tick6, diff: 41 }, { genre: 'manque', tick: 286, diff: 6 }], 'le tick visé est aussi le suivant : dit une seule fois');
+  egal(indicationsTick(380), [{ genre: 'auDessus', ...tick4, diff: 22 }], 'au-dessus du tick le plus rapide : le surplus seul');
+  egal(indicationsTick(300), [{ genre: 'atteint', ...tick5, diff: 14 }], '300 : le tick 5 atteint +14, sans tick visé');
+  egal(indicationsTick(286), [{ genre: 'atteint', ...tick5, diff: 0 }], 'pile au tick 5 → atteint, écart nul');
+  egal(indicationsTick(280), [{ genre: 'auDessus', ...tick6, diff: 41 }, { genre: 'suivant', ...tick5, diff: 6 }], '280 : le tick 6 franchi, il manque 6 pour le tick 5');
   egal(
-    indicationsTick(210, 239),
-    [{ genre: 'atteint', ...tick7, diff: 5 }, { genre: 'manque', tick: 239, diff: 29 }],
-    'sous le tick visé : le tick 7 atteint, puis ce qui manque'
+    indicationsTick(210),
+    [{ genre: 'atteint', ...tick7, diff: 5 }],
+    '210 : le tick 7 atteint, rien d’autre à dire'
   );
-  egal(indicationsTick(225, 286).map((x) => x.tick), [205, 239, 286], 'toujours du tick le plus lent au plus rapide');
-  egal(indicationsTick(200, 0), [{ genre: 'suivant', ...tick7, diff: 5 }], 'sans tick visé, proche du tick 7 → il manque 5');
-  egal(indicationsTick(205, 0), [{ genre: 'atteint', ...tick7, diff: 0 }], 'sans tick visé, pile au tick 7');
-  egal(indicationsTick(180, 0), [], 'sans tick visé, loin de tout tick → rien');
-  egal(indicationsTick(null, 286), [], 'vitesse inconnue → rien');
+  egal(indicationsTick(225).map((x) => x.tick), [205, 239], 'toujours du tick le plus lent au plus rapide');
+  egal(indicationsTick(200), [{ genre: 'suivant', ...tick7, diff: 5 }], 'sans tick visé, proche du tick 7 → il manque 5');
+  egal(indicationsTick(205), [{ genre: 'atteint', ...tick7, diff: 0 }], 'sans tick visé, pile au tick 7');
+  egal(indicationsTick(180), [], 'sans tick visé, loin de tout tick → rien');
+  egal(indicationsTick(null), [], 'vitesse inconnue → rien');
 
   // Sous un buff de vitesse : la vitesse à atteindre AVANT le buff.
   egal(ticksDeCombat(), TICKS_DE_COMBAT, 'sans buff, les ticks habituels');
@@ -110,25 +110,31 @@ export default function testVitesse() {
     }
   }
   // Les écarts suivent le buff, les vitesses citées restent les connues.
-  egal(indicationsTick(280, 0, 30), [{ genre: 'atteint', ...tick4, diff: 5 }], '280 sous buff → tick 4 atteint');
-  egal(indicationsTick(300, 0, 30), [{ genre: 'auDessus', ...tick4, diff: 25 }], '300 sous buff → tick 4 franchi de 25');
+  egal(indicationsTick(280, 30), [{ genre: 'atteint', ...tick4, diff: 5 }], '280 sous buff → tick 4 atteint');
+  egal(indicationsTick(300, 30), [{ genre: 'auDessus', ...tick4, diff: 25 }], '300 sous buff → tick 4 franchi de 25');
   egal(
-    indicationsTick(262, 286, 30),
+    indicationsTick(262, 30),
     [{ genre: 'auDessus', ...tick5, diff: 42 }, { genre: 'suivant', ...tick4, diff: 13 }],
     '262 sous buff → 13 de plus pour le tick 4'
   );
   egal(
-    indicationsTick(225, 286, 30),
-    [{ genre: 'auDessus', ...tick5, diff: 5 }, { genre: 'suivant', ...tick4, diff: 50 }],
-    'au tick visé sous buff, le tick 4 est encore dit'
+    indicationsTick(225, 30),
+    [{ genre: 'atteint', ...tick5, diff: 5 }, { genre: 'suivant', ...tick4, diff: 50 }],
+    '225 sous buff : le tick 5 atteint, le tick 4 encore dit'
   );
   egal(
-    indicationsTick(220, 286, 30),
-    [{ genre: 'pile', tick: 286, diff: 0 }, { genre: 'suivant', ...tick4, diff: 55 }],
-    'pile au tick 5 visé : 220 sous buff, puis le tick 4'
+    indicationsTick(220, 30),
+    [{ genre: 'atteint', ...tick5, diff: 0 }, { genre: 'suivant', ...tick4, diff: 55 }],
+    'pile au tick 5 sous buff (220), puis le tick 4'
   );
-  egal(indicationsTick(120, 0, 30), [{ genre: 'suivant', ...tick4, diff: 155 }], 'loin sous tous les ticks : le tick 4 est dit sous buff');
-  egal(indicationsTick(262, 358, 30).filter((x) => x.tick === 358), [{ genre: 'manque', tick: 358, diff: 13 }], 'tick 4 visé : dit une seule fois');
+  egal(indicationsTick(120, 30), [{ genre: 'suivant', ...tick4, diff: 155 }], 'loin sous tous les ticks : le tick 4 est dit sous buff');
+  egal(indicationsTick(262, 30).filter((x) => x.tick === 358), [{ genre: 'suivant', ...tick4, diff: 13 }], 'tick 4 : dit une seule fois');
+  // Sans buff, la vitesse de runes à écrire pour toucher un tick (borne à 0 au-delà).
+  egal(runesPourTick(262, 286), 24, '262 sans buff → 24 de runes pour le tick 5');
+  egal(runesPourTick(262, 286, 30), 0, '262 sous buff +30 : le seuil est 220, déjà passé');
+  egal(runesPourTick(190, 286, 30), 30, 'sous buff +30, le seuil du tick 5 est 220 → 30 de runes');
+  egal(runesPourTick(300, 286), 0, 'au-delà du tick : aucune rune à ajouter');
+  egal(runesPourTick(200, 239), 39, '200 sans buff → 39 de runes pour le tick 6');
   egal([tickDanger(280, 30), tickDanger(280)?.tick], [null, 286], '280 est au tick sous buff, pas sans');
   egal(
     tickTeamMessage([{ nom: 'Camille', danger: tickDanger(262, 30), buff: 30 }], fr),

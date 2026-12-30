@@ -3444,10 +3444,8 @@ export const en: Dictionnaire = {
     choisirMonstre: 'Choose a monster…',
     position: 'Position',
     changerPosition: 'Change the position (swap the monsters)',
-    manque: (n: number, tick: number) => `${n} short of ${tick}`,
     auDessus: (n: number, tick: number) => `+${n} above ${tick}`,
-    pileAuTick: (tick: number) => `right on tick ${tick}`,
-    // Another tick than the target: its number, then its speed.
+    // A tick: its number, then its speed.
     tickAtteint: (n: number, tick: number, surplus: number) => `tick ${n} (${tick}) reached${surplus > 0 ? ` +${surplus}` : ''}`,
     tickSuivant: (n: number, tick: number, manque: number) => `${manque} short of ${tick} (tick ${n})`,
     glisser: 'Drag to swap',
@@ -3460,9 +3458,7 @@ export const en: Dictionnaire = {
     base: (v: number | string) => `base ${v}`,
     vitesseRunesCourt: (stat: string) => `${stat}:`,
     vitesseRunes: (stat: string) => `Rune ${stat}`,
-    off: 'Off',
-    nePlusViser: (tick: number) => `Stop aiming for tick ${tick}`,
-    viser: (tick: number) => `Aim for tick ${tick}`,
+    mettreAuTick: (tick: number) => `Set the rune SPD to reach ${tick}`,
     buffVit: 'SPD buff',
     avecBuffVit: 'See how much speed is missing for each tick under a speed buff, active from the start of the battle',
     sansBuffVit: 'Stop counting the speed buff',

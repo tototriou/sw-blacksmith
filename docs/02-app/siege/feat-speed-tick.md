@@ -33,19 +33,21 @@ combat = base + runes + ceil( base × (15 + lead) / 100 )
 ## Ticks (speed tune) — **par monstre**
 
 - Boutons dans **chaque slot** : **Rapide 286**, **Lent 239** (`SIEGE_TICKS`).
-  Un tick **par monstre** (`slot.tick`, 0 = aucun), pas par équipe → on peut
-  viser 2 monstres en tick rapide et 1 en tick lent dans la même équipe.
-- ⚠️ **Recliquer sur le tick visé l'ENLÈVE** (retour à 0) : un bouton à deux
-  états s'éteint là où on l'a allumé. L'infobulle le dit (« Ne plus viser le
-  tick 239 » / « Viser le tick 286 »). À la souris, il n'y a pas de bouton
-  **« Off »** ; au doigt, « Off » existe et le reclic marche aussi.
-- **Par défaut à l'import** : chaque monstre reçoit le **tick le plus proche** de sa
-  vitesse de combat (`nearestTick` dans [applyAccount.ts](src/lib/applyAccount.ts)),
-  **sauf** si l'équipe contient **au moins un Swift** (équipe speed → pas de tick)
-  ou **Leo** → tick 0. Un monstre ajouté à la main démarre à Off.
-- **But : informer**, pas modifier. Le tick ne change aucune vitesse ; il sert de
-  cible pour le retour manque/surplus de **ce** monstre.
-- Réglé via `setSlotTick(teamId, idx, tick)` ([useSiegeState.ts](src/hooks/useSiegeState.ts)).
+  Ce sont des **boutons d'action**, pas des boutons à deux états : jamais enclenchés, pas
+  d'`aria-pressed`. Il n'y a plus de tick « visé », ni de bouton « Off ».
+- ⚠️ **Un clic ÉCRIT la vitesse de runes** qui amène le monstre pile sur le tick :
+  `runesPourTick(combatSansRunes, tick, buff)` ([speed.ts](src/lib/speed.ts)) =
+  `max(0, seuil − combatSansRunes)`, où `combatSansRunes` est la vitesse de combat sans aucune
+  rune de vitesse (`combatAuto` est affine en `runeSpeed`). Sous buff, le seuil est celui du
+  buff (286 → 220 sous +30 %). Un monstre déjà au-delà du tick reçoit 0.
+  L'infobulle le dit : « Régler la VIT de runes pour atteindre 286 ».
+- **Par défaut à l'import** : `slot.tick` reçoit le **tick le plus proche** de la vitesse de
+  combat (`nearestTick` dans [applyAccount.ts](src/lib/applyAccount.ts)), sauf équipe avec un
+  Swift ou Leo. Ce champ n'est plus affiché : il est gardé pour relire les équipes et fichiers
+  existants.
+- **But : informer et régler**, pas modifier seul. Le clic règle les runes ; sans clic, rien ne
+  change. La place dit le retour (manque / surplus) de **ce** monstre.
+- Pas de setter dédié : le clic passe par `setSlotRune` ([useSiegeState.ts](src/hooks/useSiegeState.ts)).
 - Les mêmes ticks servent de **raccourci de saisie** dans une
   recommandation, sous les libellés « Tick rapide » / « Tick lent » : là, ils
   écrivent la VIT de fiche qui tombe sur le tick, et ne stockent aucun tick
@@ -71,7 +73,7 @@ la place dit des ticks se compte sous un buff de vitesse : l'écart, les deux bo
   boutons, infobulles, pastilles et message. Les écarts se comptent sur les seuils sous buff
   (`ticksDeCombat(buff)`), en points de vitesse à mettre sur les runes : « manque 13 pour 358
   (tick 4) » à 262. Un tick franchi se dit « tick 4 (358) atteint +25 ».
-- ⚠️ **Sous buff, le tick 4 est toujours dit**, au tick visé ou loin sous tous les ticks compris.
+- ⚠️ **Sous buff, le tick 4 est toujours dit**, au tick atteint ou loin sous tous les ticks compris.
 - La ligne de la base donne aussi la vitesse sous buff (« Buff VIT +30 % : 341 »), arrondie au
   supérieur.
 - **Même calcul que le speed tuning** ([feat-formule.md](../speed-tuning/feat-formule.md)) : vitesse
@@ -439,21 +441,12 @@ Sets déterminés depuis `slot.sets` (renseigné à l'import).
 Marges : `TICK_BELOW_MARGIN = 10`, `TICK_ABOVE_MARGIN = 15`.
 
 ### Retour par slot
-`indicationsTick(combat, slot.tick)` ([speed.ts](src/lib/speed.ts)). L'écart au tick **visé**,
-`diff = combat − slot.tick` :
-
-| Cas | Affichage |
-|-----|-----------|
-| `diff < 0` | « manque `-diff` pour `tick` » (`bad` sur `bad-soft`) |
-| `diff > 0` | « +`diff` au-dessus de `tick` » (bleu / `water`) |
-| `diff = 0` | « pile au tick `tick` ✓ » (`good` sur `good-soft`) |
-
-Les boutons ne visent que 286 et 239, mais la place dit aussi les **ticks 4 (358) et 7 (205)** :
-on rune un monstre très rapide ou très lent, au tick.
+`indicationsTick(combat, buff)` ([speed.ts](src/lib/speed.ts)). Pas de tick visé : la place dit
+les ticks **4 (358), 5 (286), 6 (239), 7 (205)** autour de la vitesse de combat.
 
 | Vitesse de combat | Affichage |
 |-----|-----------|
-| au tick (0 à 15 au-dessus), sur un autre que celui visé | « tick 4 (358) atteint +5 » (`good`) |
+| au tick (0 à 15 au-dessus) | « tick 4 (358) atteint +5 » (`good`) |
 | entre deux ticks | « +61 au-dessus de 286 », puis « manque 11 pour 358 (tick 4) » (`warn` sur `warn-soft`) |
 | à 1–10 sous 205 | « manque 5 pour 205 (tick 7) » |
 | plus de 15 au-dessus de 358 | « +22 au-dessus de 358 » |
@@ -462,14 +455,12 @@ on rune un monstre très rapide ou très lent, au tick.
   n'annoncer ce qui manque qu'à l'approche du tick ferait changer la place de discours d'un point
   à l'autre.
 - **Rangées du tick le plus lent au plus rapide** : ce qui est franchi, puis ce qui reste à
-  atteindre, tick visé compris (« tick 7 (205) atteint +5 », « manque 29 pour 239 »).
-- **Sans tick visé**, elles s'affichent seules (c'est ainsi qu'on rune au 4 ou au 7), sauf dans une
-  équipe avec un Swift ou Leo, qui ne se juge pas au tick.
+  atteindre (« tick 7 (205) atteint +5 », « manque 29 pour 239 »).
+- **Sans buff**, une équipe avec un Swift ou Leo ne se juge pas au tick : aucune indication.
 
-« Manque » et « pile au tick » prennent les couleurs d'ÉTAT sur leur fond doux,
-pas celles des éléments : l'or du Vent ne fait que 3,78:1 en Atelier.
-« Au-dessus » est en bleu : aucune couleur d'état ne dit « plus que nécessaire,
-sans faute ».
+Les couleurs sont des couleurs d'ÉTAT sur leur fond doux, pas celles des éléments : l'or du Vent ne
+fait que 3,78:1 en Atelier. Un tick atteint est en `good`, ce qui manque pour le tick suivant en
+`warn`. « Au-dessus » est en bleu : aucune couleur d'état ne dit « plus que nécessaire, sans faute ».
 
 ## Attendus
 

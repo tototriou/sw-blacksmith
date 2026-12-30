@@ -52,10 +52,18 @@ export function ticksDeCombat(buff = 0): { n: number; value: number }[] {
 // La vitesse connue d'un tick, sans buff : celle qu'on affiche.
 const vitesseNominale = (n: number): number => TICKS_DE_COMBAT.find((t) => t.n === n)!.value;
 
-// Le seuil, sous ce buff, d'un tick donné par sa vitesse sans buff (`slot.tick`, 0 si aucun).
+// Le seuil, sous ce buff, d'un tick donné par sa vitesse sans buff (286 ou 239).
 function tickSousBuff(tick: number, buff: number): number {
   const n = TICKS_DE_COMBAT.find((t) => t.value === tick)?.n;
   return ticksDeCombat(buff).find((t) => t.n === n)?.value ?? tick;
+}
+
+// Vitesse de runes à écrire pour qu'un combat amène le monstre pile sur `tick` (286, 239).
+// `combatSansRunes` : la vitesse de combat sans aucune rune de vitesse (la fonction de
+// combat est affine en runes : la rune s'ajoute, sans effet de bord). Bornée à 0 : un
+// monstre déjà au-delà du tick n'a pas de rune à ajouter.
+export function runesPourTick(combatSansRunes: number, tick: number, buff = 0): number {
+  return Math.max(0, tickSousBuff(tick, buff) - combatSansRunes);
 }
 
 // Zone de danger d'un tick : raté de peu (juste en dessous), ou dépassé de trop
@@ -92,29 +100,25 @@ export function tickDanger(
 }
 
 // Ce qu'une place dit de sa vitesse de combat, une indication par pastille.
-//  - `manque`, `pile` : l'écart au tick VISÉ ;
-//  - `auDessus` : l'écart au tick franchi, visé ou non ;
-//  - `atteint` : au tick (0 à 15 au-dessus), sur un autre que celui visé ;
+//  - `auDessus` : l'écart au tick franchi ;
+//  - `atteint` : au tick (0 à 15 au-dessus) ;
 //  - `suivant` : ce qui manque pour le tick juste au-dessus, ou pour le tick 4 sous un buff.
 //
 // `tick` est la vitesse connue du tick (sans buff) ; `diff` se compte sur le seuil sous buff.
-export type IndicationTick =
-  | { genre: 'manque'; tick: number; diff: number }
-  | { genre: 'pile'; tick: number; diff: number }
-  | { genre: 'auDessus' | 'atteint' | 'suivant'; n: number; tick: number; diff: number };
+export type IndicationTick = { genre: 'auDessus' | 'atteint' | 'suivant'; n: number; tick: number; diff: number };
 
-// `tickVise` : la vitesse du tick visé, sans buff, 0 si aucun. `buff` : voir `ticksDeCombat`.
+// `buff` : voir `ticksDeCombat`.
 //
-// ⚠️ **Au tick, un seul repère ; entre deux ticks, les DEUX écarts, sur toute la plage** — comme
+// ⚠️ **Entre deux ticks, les DEUX écarts, sur toute la plage** — comme
 // `fautePhrase`. N'annoncer ce qui manque qu'à l'approche du tick ferait changer la place de
 // discours d'un point à l'autre.
 //
 // Rangées du tick le plus lent au plus rapide : ce qui est franchi, puis ce qui reste à atteindre.
 // ⚠️ Sous un buff, le tick 4 est toujours dit, en dernier s'il n'y est pas déjà : c'est le buff qui
 // le met à portée.
-export function indicationsTick(combat: number | null, tickVise: number, buff = 0): IndicationTick[] {
+export function indicationsTick(combat: number | null, buff = 0): IndicationTick[] {
   if (combat === null) return [];
-  const indications = indicationsDeBase(combat, tickVise, buff);
+  const indications = indicationsDeBase(combat, buff);
   if (buff > 0) {
     const { n, value } = ticksDeCombat(buff)[0];
     const tick = vitesseNominale(n);
@@ -125,13 +129,8 @@ export function indicationsTick(combat: number | null, tickVise: number, buff = 
   return indications;
 }
 
-function indicationsDeBase(combat: number, tickVise: number, buff: number): IndicationTick[] {
+function indicationsDeBase(combat: number, buff: number): IndicationTick[] {
   const ticks = ticksDeCombat(buff);
-  const vise = tickSousBuff(tickVise, buff);
-  if (vise > 0 && combat === vise) return [{ genre: 'pile', tick: tickVise, diff: 0 }];
-
-  const manqueVise: IndicationTick[] =
-    vise > 0 && combat < vise ? [{ genre: 'manque', tick: tickVise, diff: vise - combat }] : [];
   const i = ticks.findIndex((t) => combat >= t.value);
   const franchi = i < 0 ? null : ticks[i];
   const suivant = i < 0 ? ticks[ticks.length - 1] : ticks[i - 1];
@@ -140,19 +139,16 @@ function indicationsDeBase(combat: number, tickVise: number, buff: number): Indi
     : [];
 
   if (franchi && combat - franchi.value <= TICK_ABOVE_MARGIN) {
-    return franchi.value === vise
-      ? surplus
-      : [{ genre: 'atteint', n: franchi.n, tick: vitesseNominale(franchi.n), diff: combat - franchi.value }, ...manqueVise];
+    return [{ genre: 'atteint', n: franchi.n, tick: vitesseNominale(franchi.n), diff: combat - franchi.value }];
   }
 
   const manqueSuivant: IndicationTick[] =
     suivant &&
-    suivant.value !== vise &&
     // Loin sous le tick le plus lent, rien à signaler : le monstre n'en vise aucun.
     (franchi || suivant.value - combat <= TICK_BELOW_MARGIN)
       ? [{ genre: 'suivant', n: suivant.n, tick: vitesseNominale(suivant.n), diff: suivant.value - combat }]
       : [];
-  return [...surplus, ...manqueSuivant, ...manqueVise];
+  return [...surplus, ...manqueSuivant];
 }
 
 // Message d'alerte d'une équipe, monstre par monstre.

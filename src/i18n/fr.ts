@@ -3646,10 +3646,8 @@ export const fr = {
     choisirMonstre: 'Choisir un monstre…',
     position: 'Position',
     changerPosition: 'Changer la position (intervertir les monstres)',
-    manque: (n: number, tick: number) => `manque ${n} pour ${tick}`,
     auDessus: (n: number, tick: number) => `+${n} au-dessus de ${tick}`,
-    pileAuTick: (tick: number) => `pile au tick ${tick}`,
-    // Un autre tick que celui visé : son numéro, puis sa vitesse.
+    // Un tick : son numéro, puis sa vitesse.
     tickAtteint: (n: number, tick: number, surplus: number) => `tick ${n} (${tick}) atteint${surplus > 0 ? ` +${surplus}` : ''}`,
     tickSuivant: (n: number, tick: number, manque: number) => `manque ${manque} pour ${tick} (tick ${n})`,
     glisser: 'Glisser pour intervertir',
@@ -3662,9 +3660,7 @@ export const fr = {
     base: (v: number | string) => `base ${v}`,
     vitesseRunesCourt: (stat: string) => `${stat} :`,
     vitesseRunes: (stat: string) => `${stat} des runes`,
-    off: 'Off',
-    nePlusViser: (tick: number) => `Ne plus viser le tick ${tick}`,
-    viser: (tick: number) => `Viser le tick ${tick}`,
+    mettreAuTick: (tick: number) => `Régler la VIT de runes pour atteindre ${tick}`,
     buffVit: 'Buff VIT',
     avecBuffVit: 'Voir ce qu’il manque pour chaque tick sous un buff de vitesse, actif dès le début du combat',
     sansBuffVit: 'Ne plus compter le buff de vitesse',

@@ -112,7 +112,6 @@ export interface UseSiegeState {
   clearSlot: (teamId: string, idx: number) => void;
   setSlotRune: (teamId: string, idx: number, value: number | null) => void;
   setLead: (teamId: string, lead: number) => void;
-  setSlotTick: (teamId: string, idx: number, tick: number) => void;
   setSlotBuffVit: (teamId: string, idx: number, actif: boolean) => void;
   dismissTickAlert: (teamId: string, dismissed: boolean) => void;
   // Les sorts et les cibles choisis dans « Voir le speed tune ».
@@ -216,12 +215,6 @@ function useEquipes(cle: string, n: number, ancienne?: string): UseSiegeState {
   const setLead = useCallback(
     (teamId: string, lead: number) => updateTeam(teamId, (t) => ({ ...t, lead })),
     [updateTeam]
-  );
-
-  const setSlotTick = useCallback(
-    (teamId: string, idx: number, tick: number) =>
-      updateSlot(teamId, idx, (sl) => ({ ...sl, tick })),
-    [updateSlot]
   );
 
   const setSlotBuffVit = useCallback(
@@ -352,7 +345,6 @@ function useEquipes(cle: string, n: number, ancienne?: string): UseSiegeState {
     clearSlot,
     setSlotRune,
     setLead,
-    setSlotTick,
     setSlotBuffVit,
     dismissTickAlert,
     setSortsSpeedTune,
