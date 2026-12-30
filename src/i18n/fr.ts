@@ -3666,9 +3666,9 @@ export const fr = {
     nePlusViser: (tick: number) => `Ne plus viser le tick ${tick}`,
     viser: (tick: number) => `Viser le tick ${tick}`,
     buffVit: 'Buff VIT',
-    avecBuffVit: 'Voir la vitesse à atteindre pour chaque tick sous un buff de vitesse, actif dès le début du combat',
+    avecBuffVit: 'Voir ce qu’il manque pour chaque tick sous un buff de vitesse, actif dès le début du combat',
     sansBuffVit: 'Ne plus compter le buff de vitesse',
-    buffCompte: (pct: number) => `Buff VIT +${pct} %`,
+    buffCompte: (pct: number, vitesse: number | null) => `Buff VIT +${pct} %${vitesse === null ? '' : ` : ${vitesse}`}`,
     retirerTitre: (nom: string) => `Retirer ${nom} de cette équipe ?`,
     retirerMessage:
       "Sa vitesse saisie et son tick visé partent avec lui. L'emplacement redevient libre, les deux autres monstres ne sont pas touchés.",

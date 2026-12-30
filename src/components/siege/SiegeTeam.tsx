@@ -15,7 +15,6 @@ import {
   fautePhrase,
   indicationsTick,
   buffVitesse,
-  tickSousBuff,
   LeadInfo,
 } from '../../lib/speed';
 import MonsterPicker from '../MonsterPicker';
@@ -955,7 +954,7 @@ function SlotContent({
       <span className="inline-flex flex-wrap items-center gap-1">
         {indications.map((i) => (
           <span
-            key={i.genre}
+            key={`${i.genre}-${i.tick}`}
             className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-micro font-mono font-semibold ${
               i.genre === 'manque'
                 ? 'bg-bad-soft text-bad'
@@ -966,15 +965,18 @@ function SlotContent({
                     : 'bg-water/15 text-water'
             }`}
           >
-            {'n' in i
-              ? i.genre === 'atteint'
-                ? e.tickAtteint(i.n, i.tick, i.diff)
-                : e.tickSuivant(i.n, i.tick, i.diff)
-              : i.genre === 'manque'
-                ? e.manque(i.diff, i.tick)
-                : i.genre === 'auDessus'
-                  ? e.auDessus(i.diff, i.tick)
-                  : `${e.pileAuTick(i.tick)} ✓`}
+            {i.genre === 'atteint'
+              ? e.tickAtteint(i.n, i.tick, i.diff)
+              : i.genre === 'suivant'
+                ? e.tickSuivant(i.n, i.tick, i.diff)
+                : i.genre === 'manque'
+                  ? e.manque(i.diff, i.tick)
+                  : i.genre === 'pile'
+                    ? `${e.pileAuTick(i.tick)} ✓`
+                    : // Sous un buff, « au-dessus de 358 » se lirait à tort sous 358 : le tick est « atteint ».
+                      buff > 0
+                      ? e.tickAtteint(i.n, i.tick, i.diff)
+                      : e.auDessus(i.diff, i.tick)}
           </span>
         ))}
       </span>
@@ -1117,7 +1119,7 @@ function SlotContent({
           </div>
           <div className="mt-1 font-mono text-micro text-ink-dim compact:mt-0.5 compact:text-nano">
             {e.base(base ?? '—')}
-            {buff > 0 && ` · ${e.buffCompte(buff)}`}
+            {buff > 0 && ` · ${e.buffCompte(buff, combat === null ? null : Math.ceil((combat * (100 + buff)) / 100))}`}
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 lg:col-start-1 lg:row-start-2">
@@ -1149,12 +1151,11 @@ function SlotContent({
             key={t.key}
             active={tick === t.value}
             onClick={() => onTick(tick === t.value ? 0 : t.value)}
-            label={`${textes.siege.ticks[t.key]} ${tickSousBuff(t.value, buff)}`}
-            title={(tick === t.value ? e.nePlusViser : e.viser)(tickSousBuff(t.value, buff))}
+            label={`${textes.siege.ticks[t.key]} ${t.value}`}
+            title={(tick === t.value ? e.nePlusViser : e.viser)(t.value)}
           />
         ))}
-        {/* Les vitesses des ticks, ci-contre et dans l'écart, deviennent celles qu'il faut AVANT
-            le buff : le numéro de tick visé, lui, ne change pas. */}
+        {/* Le buff ne change que les écarts : les vitesses des ticks affichées restent les connues. */}
         <TickBtn
           active={buff > 0}
           onClick={() => onBuffVit(buff === 0)}

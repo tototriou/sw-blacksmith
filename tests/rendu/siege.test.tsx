@@ -190,12 +190,16 @@ export function testRenduSiegeTicksVoisins() {
 
   // « Buff VIT » : les mêmes repères, à la vitesse qu'il faut avant le buff.
   const sansBuff = bouton(html(262, 0), 'Buff VIT');
-  ok(!!sansBuff && !texte(262, 0).includes('275'), 'le bouton « Buff VIT » est là, éteint');
+  ok(!!sansBuff && !texte(262, 0).includes('pour 358'), 'le bouton « Buff VIT » est là, éteint');
   ok(!texte(262, 0).includes('Buff VIT') && /aria-label="Buff VIT"[^>]*>\s*<img[^>]*stats\/spd\.png/.test(html(262, 0)), 'il montre l’icône de vitesse, pas son nom');
   const buff = texte(262, 0, [], { buffVit: true });
-  ok(buff.includes('manque 13 pour 275 (tick 4)') && buff.includes('Buff VIT +30 %'), '262 sous buff : « manque 13 pour 275 (tick 4) »');
-  ok(buff.includes('Rapide 220') && buff.includes('Lent 184'), 'les ticks à viser suivent le buff');
-  ok(texte(275, 0, ['swift'], { buffVit: true }).includes('tick 4 (275) atteint'), 'équipe Swift : le buff demandé montre son tick');
+  ok(buff.includes('manque 13 pour 358 (tick 4)') && buff.includes('Buff VIT +30 % : 341'), '262 sous buff : « manque 13 pour 358 (tick 4) », 341 en combat');
+  ok(buff.includes('Rapide 286') && buff.includes('Lent 239'), 'les ticks à viser gardent leurs vitesses connues');
+  ok(texte(300, 0, [], { buffVit: true }).includes('tick 4 (358) atteint +25'), '300 sous buff : « tick 4 (358) atteint +25 »');
+  ok(texte(225, 286, [], { buffVit: true }).includes('manque 50 pour 358 (tick 4)'), '225 en visant 286 : le tick 4 est encore dit');
+  ok(texte(120, 0, [], { buffVit: true }).includes('manque 155 pour 358 (tick 4)'), '120 sans tick visé : « manque 155 pour 358 (tick 4) »');
+  ok(!texte(120, 0).includes('(tick 4)') && texte(300, 286).includes('+14 au-dessus de 286'), 'sans buff, rien ne change');
+  ok(texte(275, 0, ['swift'], { buffVit: true }).includes('tick 4 (358) atteint'), 'équipe Swift : le buff demandé montre son tick');
   const gear = { base: {}, runes: Array.from({ length: 6 }, (_, i) => ({ slot: i + 1 })), artifacts: [{ subs: [{ code: 206, value: 10 }] }, { subs: [] }], relic: null } as unknown as GearSet;
   ok(texte(262, 0, [], { buffVit: true, gear }).includes('Buff VIT +33 %'), 'l’artéfact « Effet aug. VIT » amplifie le buff');
   ok(texte(280, 0, [], { buffVit: true }, true).includes('Tous au tick') && texte(280, 0, [], {}, true).includes('Pas au tick'), '« Vérifier mes speed » compte le buff');

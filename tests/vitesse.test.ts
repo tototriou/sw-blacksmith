@@ -70,20 +70,22 @@ export default function testVitesse() {
 
   // Ce que la place dit de sa vitesse, selon le tick visé (0 : aucun).
   const tick4 = { n: 4, tick: 358 };
+  const tick5 = { n: 5, tick: 286 };
+  const tick6 = { n: 6, tick: 239 };
   const tick7 = { n: 7, tick: 205 };
   egal(indicationsTick(363, 286), [{ genre: 'atteint', ...tick4, diff: 5 }], '363 en visant 286 → tick 4 atteint, plus « +77 au-dessus de 286 »');
   egal(
     [302, 347, 348, 357].map((v) => indicationsTick(v, 286)),
     [302, 347, 348, 357].map((v) => [
-      { genre: 'auDessus', tick: 286, diff: v - 286 },
+      { genre: 'auDessus', ...tick5, diff: v - 286 },
       { genre: 'suivant', ...tick4, diff: 358 - v },
     ]),
     'entre deux ticks : les deux écarts, du début à la fin de la plage'
   );
-  egal(indicationsTick(380, 286), [{ genre: 'auDessus', tick: 358, diff: 22 }], 'au-dessus du tick le plus rapide : le surplus seul');
-  egal(indicationsTick(300, 286), [{ genre: 'auDessus', tick: 286, diff: 14 }], '300 en visant 286 → +14');
+  egal(indicationsTick(380, 286), [{ genre: 'auDessus', ...tick4, diff: 22 }], 'au-dessus du tick le plus rapide : le surplus seul');
+  egal(indicationsTick(300, 286), [{ genre: 'auDessus', ...tick5, diff: 14 }], '300 en visant 286 → +14');
   egal(indicationsTick(286, 286), [{ genre: 'pile', tick: 286, diff: 0 }], 'pile au tick visé');
-  egal(indicationsTick(280, 286), [{ genre: 'auDessus', tick: 239, diff: 41 }, { genre: 'manque', tick: 286, diff: 6 }], 'le tick visé est aussi le suivant : dit une seule fois');
+  egal(indicationsTick(280, 286), [{ genre: 'auDessus', ...tick6, diff: 41 }, { genre: 'manque', tick: 286, diff: 6 }], 'le tick visé est aussi le suivant : dit une seule fois');
   egal(
     indicationsTick(210, 239),
     [{ genre: 'atteint', ...tick7, diff: 5 }, { genre: 'manque', tick: 239, diff: 29 }],
@@ -107,17 +109,30 @@ export default function testVitesse() {
       egal([tour(value), tour(value - 1)], [n, n + 1], `le speed tuning confirme : ${value} sous +${buff} % joue au tick ${n}, ${value - 1} au suivant`);
     }
   }
-  egal(indicationsTick(280, 0, 30), [{ genre: 'atteint', n: 4, tick: 275, diff: 5 }], '280 sous buff → tick 4 atteint');
+  // Les écarts suivent le buff, les vitesses citées restent les connues.
+  egal(indicationsTick(280, 0, 30), [{ genre: 'atteint', ...tick4, diff: 5 }], '280 sous buff → tick 4 atteint');
+  egal(indicationsTick(300, 0, 30), [{ genre: 'auDessus', ...tick4, diff: 25 }], '300 sous buff → tick 4 franchi de 25');
   egal(
     indicationsTick(262, 286, 30),
-    [{ genre: 'auDessus', tick: 220, diff: 42 }, { genre: 'suivant', n: 4, tick: 275, diff: 13 }],
+    [{ genre: 'auDessus', ...tick5, diff: 42 }, { genre: 'suivant', ...tick4, diff: 13 }],
     '262 sous buff → 13 de plus pour le tick 4'
   );
-  egal(indicationsTick(220, 286, 30), [{ genre: 'pile', tick: 220, diff: 0 }], 'le tick 5 visé reste le tick 5 : 220 sous buff');
+  egal(
+    indicationsTick(225, 286, 30),
+    [{ genre: 'auDessus', ...tick5, diff: 5 }, { genre: 'suivant', ...tick4, diff: 50 }],
+    'au tick visé sous buff, le tick 4 est encore dit'
+  );
+  egal(
+    indicationsTick(220, 286, 30),
+    [{ genre: 'pile', tick: 286, diff: 0 }, { genre: 'suivant', ...tick4, diff: 55 }],
+    'pile au tick 5 visé : 220 sous buff, puis le tick 4'
+  );
+  egal(indicationsTick(120, 0, 30), [{ genre: 'suivant', ...tick4, diff: 155 }], 'loin sous tous les ticks : le tick 4 est dit sous buff');
+  egal(indicationsTick(262, 358, 30).filter((x) => x.tick === 358), [{ genre: 'manque', tick: 358, diff: 13 }], 'tick 4 visé : dit une seule fois');
   egal([tickDanger(280, 30), tickDanger(280)?.tick], [null, 286], '280 est au tick sous buff, pas sans');
   egal(
     tickTeamMessage([{ nom: 'Camille', danger: tickDanger(262, 30), buff: 30 }], fr),
-    'Camille (Buff VIT) est entre le tick 4 (275) et le tick 5 (220) : il manque 13 pour le tick 4, 42 de trop pour le tick 5.',
+    'Camille (Buff VIT) est entre le tick 4 (358) et le tick 5 (286) : il manque 13 pour le tick 4, 42 de trop pour le tick 5.',
     'le message dit que le buff est compté'
   );
 

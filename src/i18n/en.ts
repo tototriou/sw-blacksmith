@@ -3464,9 +3464,9 @@ export const en: Dictionnaire = {
     nePlusViser: (tick: number) => `Stop aiming for tick ${tick}`,
     viser: (tick: number) => `Aim for tick ${tick}`,
     buffVit: 'SPD buff',
-    avecBuffVit: 'See the speed each tick requires under a speed buff, active from the start of the battle',
+    avecBuffVit: 'See how much speed is missing for each tick under a speed buff, active from the start of the battle',
     sansBuffVit: 'Stop counting the speed buff',
-    buffCompte: (pct: number) => `SPD buff +${pct}%`,
+    buffCompte: (pct: number, vitesse: number | null) => `SPD buff +${pct}%${vitesse === null ? '' : `: ${vitesse}`}`,
     retirerTitre: (nom: string) => `Remove ${nom} from this team?`,
     retirerMessage:
       'Its set speed and its target tick go with it. The slot becomes free, the other two monsters are not touched.',

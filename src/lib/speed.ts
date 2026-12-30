@@ -40,15 +40,20 @@ export const buffVitesse = (amplification = 0): number => Math.floor((BUFF_VITES
 
 // Les ticks de combat d'un monstre sous un buff de `buff` %, actif dès le premier tick (0 : sans).
 //
-// ⚠️ **C'est le SEUIL qui baisse, pas la vitesse qui monte** : l'écart affiché reste en points de
-// vitesse à mettre sur les runes. Et le seuil se calcule sur la vitesse buffée NON arrondie, comme
-// le moteur : 275 suffit pour le tick 4 (357,5), là où comparer à 358 demanderait 276.
+// ⚠️ **C'est le SEUIL qui baisse, pas la vitesse qui monte** : l'écart reste en points de vitesse à
+// mettre sur les runes. Et le seuil se calcule sur la vitesse buffée NON arrondie, comme le
+// moteur : 275 suffit pour le tick 4 (357,5), là où comparer à 358 demanderait 276.
+//
+// Ces seuils servent aux CALCULS : l'affichage cite toujours les vitesses de `TICKS_DE_COMBAT`.
 export function ticksDeCombat(buff = 0): { n: number; value: number }[] {
   return TICKS_DE_COMBAT.map(({ n }) => ({ n, value: Math.ceil(1_000_000 / (7 * n * (100 + buff))) }));
 }
 
+// La vitesse connue d'un tick, sans buff : celle qu'on affiche.
+const vitesseNominale = (n: number): number => TICKS_DE_COMBAT.find((t) => t.n === n)!.value;
+
 // Le seuil, sous ce buff, d'un tick donné par sa vitesse sans buff (`slot.tick`, 0 si aucun).
-export function tickSousBuff(tick: number, buff = 0): number {
+function tickSousBuff(tick: number, buff: number): number {
   const n = TICKS_DE_COMBAT.find((t) => t.value === tick)?.n;
   return ticksDeCombat(buff).find((t) => t.n === n)?.value ?? tick;
 }
@@ -90,10 +95,13 @@ export function tickDanger(
 //  - `manque`, `pile` : l'écart au tick VISÉ ;
 //  - `auDessus` : l'écart au tick franchi, visé ou non ;
 //  - `atteint` : au tick (0 à 15 au-dessus), sur un autre que celui visé ;
-//  - `suivant` : ce qui manque pour le tick juste au-dessus.
+//  - `suivant` : ce qui manque pour le tick juste au-dessus, ou pour le tick 4 sous un buff.
+//
+// `tick` est la vitesse connue du tick (sans buff) ; `diff` se compte sur le seuil sous buff.
 export type IndicationTick =
-  | { genre: 'manque' | 'auDessus' | 'pile'; tick: number; diff: number }
-  | { genre: 'atteint' | 'suivant'; n: number; tick: number; diff: number };
+  | { genre: 'manque'; tick: number; diff: number }
+  | { genre: 'pile'; tick: number; diff: number }
+  | { genre: 'auDessus' | 'atteint' | 'suivant'; n: number; tick: number; diff: number };
 
 // `tickVise` : la vitesse du tick visé, sans buff, 0 si aucun. `buff` : voir `ticksDeCombat`.
 //
@@ -102,23 +110,39 @@ export type IndicationTick =
 // discours d'un point à l'autre.
 //
 // Rangées du tick le plus lent au plus rapide : ce qui est franchi, puis ce qui reste à atteindre.
+// ⚠️ Sous un buff, le tick 4 est toujours dit, en dernier s'il n'y est pas déjà : c'est le buff qui
+// le met à portée.
 export function indicationsTick(combat: number | null, tickVise: number, buff = 0): IndicationTick[] {
   if (combat === null) return [];
+  const indications = indicationsDeBase(combat, tickVise, buff);
+  if (buff > 0) {
+    const { n, value } = ticksDeCombat(buff)[0];
+    const tick = vitesseNominale(n);
+    if (combat < value && !indications.some((i) => i.tick === tick)) {
+      indications.push({ genre: 'suivant', n, tick, diff: value - combat });
+    }
+  }
+  return indications;
+}
+
+function indicationsDeBase(combat: number, tickVise: number, buff: number): IndicationTick[] {
   const ticks = ticksDeCombat(buff);
   const vise = tickSousBuff(tickVise, buff);
-  if (vise > 0 && combat === vise) return [{ genre: 'pile', tick: vise, diff: 0 }];
+  if (vise > 0 && combat === vise) return [{ genre: 'pile', tick: tickVise, diff: 0 }];
 
   const manqueVise: IndicationTick[] =
-    vise > 0 && combat < vise ? [{ genre: 'manque', tick: vise, diff: vise - combat }] : [];
+    vise > 0 && combat < vise ? [{ genre: 'manque', tick: tickVise, diff: vise - combat }] : [];
   const i = ticks.findIndex((t) => combat >= t.value);
   const franchi = i < 0 ? null : ticks[i];
   const suivant = i < 0 ? ticks[ticks.length - 1] : ticks[i - 1];
+  const surplus: IndicationTick[] = franchi
+    ? [{ genre: 'auDessus', n: franchi.n, tick: vitesseNominale(franchi.n), diff: combat - franchi.value }]
+    : [];
 
   if (franchi && combat - franchi.value <= TICK_ABOVE_MARGIN) {
-    const diff = combat - franchi.value;
     return franchi.value === vise
-      ? [{ genre: 'auDessus', tick: vise, diff }]
-      : [{ genre: 'atteint', n: franchi.n, tick: franchi.value, diff }, ...manqueVise];
+      ? surplus
+      : [{ genre: 'atteint', n: franchi.n, tick: vitesseNominale(franchi.n), diff: combat - franchi.value }, ...manqueVise];
   }
 
   const manqueSuivant: IndicationTick[] =
@@ -126,11 +150,8 @@ export function indicationsTick(combat: number | null, tickVise: number, buff = 
     suivant.value !== vise &&
     // Loin sous le tick le plus lent, rien à signaler : le monstre n'en vise aucun.
     (franchi || suivant.value - combat <= TICK_BELOW_MARGIN)
-      ? [{ genre: 'suivant', n: suivant.n, tick: suivant.value, diff: suivant.value - combat }]
+      ? [{ genre: 'suivant', n: suivant.n, tick: vitesseNominale(suivant.n), diff: suivant.value - combat }]
       : [];
-  const surplus: IndicationTick[] = franchi
-    ? [{ genre: 'auDessus', tick: franchi.value, diff: combat - franchi.value }]
-    : [];
   return [...surplus, ...manqueSuivant, ...manqueVise];
 }
 
@@ -160,7 +181,8 @@ export interface TickFaute {
 // rapide pour l'autre. Ne citer que le tick franchi laisserait croire qu'il faut ralentir,
 // alors qu'accélérer est souvent le bon geste.
 //
-// Sous un buff, le nom le dit : les vitesses citées sont alors celles qu'il faut AVANT le buff.
+// Sous un buff, le nom le dit : les écarts se comptent sur les seuils sous buff, les vitesses citées
+// restent les connues.
 export function fautePhrase(monstre: string, d: NonNullable<ReturnType<typeof tickDanger>>, t: Dictionnaire, buff = 0): string {
   const m = t.siege.fautes;
   const nom = buff > 0 ? m.sousBuff(monstre) : monstre;
@@ -170,9 +192,10 @@ export function fautePhrase(monstre: string, d: NonNullable<ReturnType<typeof ti
   const i = ticks.findIndex((x) => combat >= x.value);
   const franchi = i < 0 ? null : ticks[i];
   const suivant = i < 0 ? ticks[ticks.length - 1] : ticks[i - 1];
-  if (!franchi) return m.sousLePlusLent(nom, suivant.n, suivant.value, suivant.value - combat);
-  if (!suivant) return m.dessusDuPlusRapide(nom, franchi.n, franchi.value, combat - franchi.value);
-  return m.entre(nom, suivant, franchi, suivant.value - combat, combat - franchi.value);
+  const connu = (x: { n: number }) => ({ n: x.n, value: vitesseNominale(x.n) });
+  if (!franchi) return m.sousLePlusLent(nom, suivant.n, vitesseNominale(suivant.n), suivant.value - combat);
+  if (!suivant) return m.dessusDuPlusRapide(nom, franchi.n, vitesseNominale(franchi.n), combat - franchi.value);
+  return m.entre(nom, connu(suivant), connu(franchi), suivant.value - combat, combat - franchi.value);
 }
 
 // Le message, dans la langue de `t` : une phrase par monstre fautif.

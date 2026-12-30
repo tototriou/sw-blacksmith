@@ -28,7 +28,7 @@ export const RELEASES_EN: Release[] = [
       { kind: 'feat', scope: 'My account', text: 'Artifacts: the new “Sort” tab says which ones to sell to free up space, with the rules to copy in game.' },
       { kind: 'feat', scope: 'Siege', text: 'Siege and Arena: a monster’s speed also tells whether it reaches tick 4 (358) or tick 7 (205), or how much it is short.' },
       { kind: 'feat', scope: 'Siege', text: 'The speed check accepts ticks 4 and 7, and tells which ticks an off-tick monster sits between, with both gaps.' },
-      { kind: 'feat', scope: 'Siege', text: 'Siege and Arena: the speed icon, on each monster, gives the speed each tick requires under a speed buff.' },
+      { kind: 'feat', scope: 'Siege', text: 'Siege and Arena: the speed icon, on each monster, tells how much speed it is short of for each tick under a speed buff.' },
     ],
   },
   {
