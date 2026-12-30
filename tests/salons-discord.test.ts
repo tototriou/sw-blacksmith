@@ -2,7 +2,7 @@
 // réunis des deux lectures du service, rangés par catégorie, favoris en tête,
 // masqués. Données fabriquées.
 
-import { cleCategorie, cleServeur, estDeplie, estMasque, nomCourtSalon, parCategorie, reunirSalons, salonsAffiches, salonsProposes, PREFERENCES_VIDES } from '../src/lib/salonsDiscord';
+import { aPlat, cleCategorie, cleServeur, estDeplie, estMasque, nomCourtSalon, parCategorie, reunirSalons, salonDuJoueur, salonsAffiches, salonsProposes, PREFERENCES_VIDES } from '../src/lib/salonsDiscord';
 import type { ServeurDuService, ServeurEcriture } from '../src/lib/discordClient';
 import { lireMasques } from '../src/hooks/useReglagesDiscord';
 import { egal, ok, titre } from './outils';
@@ -81,4 +81,20 @@ export function testSalonsDiscord() {
   egal(nomCourtSalon('blacksmith-reco-'), 'blacksmith-reco-', 'un préfixe suivi de rien : le nom entier, jamais une ligne vide');
   egal(nomCourtSalon('blacksmith-recos'), 'blacksmith-recos', 'un autre nom qui commence pareil : entier');
   egal(nomCourtSalon('general'), 'general', 'un autre salon : entier');
+
+  titre('Siège › compte rendu — le salon au nom du joueur');
+  const s = (...noms: string[]) => noms.map((nom, i) => ({ id: String(i), nom }));
+  const id = (nomJoueur: string | null, salons: { id: string; nom: string }[]) => salonDuJoueur(nomJoueur, salons)?.id ?? null;
+  egal(aPlat('🔥-Dark_Rider é'), 'darkridere', 'mis à plat : sans emoji, majuscules, tirets, espaces ni accents');
+  egal(id('DarkRider', s('general', '🔥-dark-rider', 'darkrider-archives')), '1', 'le nom exact, malgré l’emoji et les tirets — avant un salon qui le contient');
+  egal(id('Élodie', s('general', 'elodie')), '1', 'un accent dans le jeu, aucun dans Discord : exact');
+  egal(id('Black', s('general', 'revue-black', 'revues-black-old')), '1', 'aucun exact : le salon qui contient le nom, le plus court d’abord');
+  egal(id('Blackwolf', s('general', 'black')), '1', 'un salon dont le nom est contenu dans celui du joueur');
+  egal(id('Kaiser', s('general', 'kayser')), '1', 'à une lettre près');
+  egal(id('Kaiser', s('general', 'annonces', 'kzzzer')), null, 'trop loin : aucun — la fenêtre garde le salon retenu');
+  egal(id('Bo', s('general', 'bob', 'bo')), '2', 'un nom court : seulement exact');
+  egal(id('Bo', s('general', 'bob')), null, '… jamais contenu ni approché, il viserait n’importe quel salon');
+  egal(id('Black', s('blacksmith-reco-black', 'blacksmith-siege-black')), null, 'les salons du service ne sont jamais choisis ainsi');
+  egal(id('Black', s('black', 'black')), '0', 'à égalité : le premier, dans l’ordre des serveurs');
+  egal([id(null, s('black')), id('🔥', s('general'))], [null, null], 'pas de nom, ou un nom qui ne garde rien : aucun');
 }
