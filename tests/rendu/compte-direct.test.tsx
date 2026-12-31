@@ -85,6 +85,10 @@ export function testRenduCompteDirect() {
   const tri = (actif: boolean, vendus = ARTEFACTS.slice(0, 1)) =>
     rendreAvec({ ...direct(etat({ actif })), vendus }, 'artefacts', 'tri');
   const reste = tri(true);
+  // Un seul interrupteur, en tête de la rangée du sélecteur : il ne bouge pas quand « Vendus » apparaît.
+  egal(interrupteurs(reste).length, 1, 'Tri : un seul interrupteur (pas de doublon titre / ligne)');
+  egal(interrupteurs(tri(true, [])).length, 1, 'Tri, sans vente : toujours un seul, à la même place');
+  ok(reste.indexOf('data-interrupteur-direct') < reste.indexOf(`${fr.triArtefacts.verdicts.vendre} · `), 'Tri : l’interrupteur précède le sélecteur (et non les cartes de chiffres)');
   ok(reste.includes('data-vendus-en-direct') && texteVisible(reste).includes(fr.triArtefacts.vendusEnDirect('1', 1)), 'en tête : le nombre de ventes');
   ok(texteVisible(reste).includes(`${fr.triArtefacts.vendus} · 1`), 'la quatrième liste « Vendus »');
   for (const html of [tri(true, []), tri(false)]) {

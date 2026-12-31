@@ -165,7 +165,7 @@ sur une pièce disparue est ignoré.
 
 ## Les ventes en direct
 
-Application de bureau : l'interrupteur « Direct » est en tête du tri
+Application de bureau : l'interrupteur « Direct » est en tête de la rangée du sélecteur de verdict, à gauche (au doigt, sur sa propre ligne au-dessus)
 ([feat-swex-direct.md](../bureau/feat-swex-direct.md)). Activé, une pièce vendue en jeu :
 
 - reste **à sa place** dans la liste ouverte, estompée, « Vendu », sans boutons, jusqu'au changement

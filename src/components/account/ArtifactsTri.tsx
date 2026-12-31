@@ -117,11 +117,9 @@ export default function ArtifactsTri({ artifacts, monsters, box, utilises = AUCU
           {textes.artefactsCompte.compte(nombre(artifacts.length), artifacts.length)}
         </span>
         {annonceVentes}
-        <InterrupteurDirect className="ml-auto" />
       </div>
-      {/* Au doigt, sur leur ligne ; rien (pas même la marge) sans eux. */}
+      {/* Au doigt, sur sa ligne ; rien (pas même la marge) sans elle. */}
       <div className="flex items-center justify-between gap-2.5 empty:hidden lg:hidden">
-        <InterrupteurDirect />
         {annonceVentes}
       </div>
 
@@ -134,15 +132,20 @@ export default function ArtifactsTri({ artifacts, monsters, box, utilises = AUCU
       {!utilises.rta && <p className="text-xs text-warn">{t.presetsNonLus}</p>}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Segmented<Liste>
-          size="md"
-          value={choisie}
-          onChange={choisirVerdict}
-          options={[
-            ...VERDICTS.map((v) => ({ key: v, label: `${t.verdicts[v]} · ${nombre(compte[v])}` })),
-            ...(vendus.length > 0 ? [{ key: 'vendus' as const, label: `${t.vendus} · ${nombre(vendus.length)}` }] : []),
-          ]}
-        />
+        {/* L'interrupteur en tête, à gauche, comme en tête de la barre de filtres de « Mon compte » :
+            c'est le premier élément du groupe, donc sa place ne bouge pas quand « Vendus » apparaît. */}
+        <div className="flex min-w-0 flex-col items-start gap-3 lg:flex-row lg:items-center lg:gap-x-6">
+          <InterrupteurDirect className="self-start lg:self-auto" />
+          <Segmented<Liste>
+            size="md"
+            value={choisie}
+            onChange={choisirVerdict}
+            options={[
+              ...VERDICTS.map((v) => ({ key: v, label: `${t.verdicts[v]} · ${nombre(compte[v])}` })),
+              ...(vendus.length > 0 ? [{ key: 'vendus' as const, label: `${t.vendus} · ${nombre(vendus.length)}` }] : []),
+            ]}
+          />
+        </div>
         {pages > 1 && <Pager page={pageBornee} pageCount={pages} onChange={allerPage} />}
       </div>
       <p className="text-xs text-ink-dim">{choisie === 'vendus' ? t.explicationVendus : t.explication[choisie]}</p>
