@@ -82,7 +82,7 @@ export function testRenduCompteDirect() {
   }
 
   titre('rendu · direct — les artéfacts vendus, dans le Tri');
-  const tri = (actif: boolean, vendus = ARTEFACTS.slice(0, 1)) =>
+  const tri = (actif: boolean, vendus = ARTEFACTS.slice(6, 7)) =>
     rendreAvec({ ...direct(etat({ actif })), vendus }, 'artefacts', 'tri');
   const reste = tri(true);
   // Un seul interrupteur, en tête de la rangée du sélecteur : il ne bouge pas quand « Vendus » apparaît.

@@ -223,7 +223,7 @@ function RaisonDuTri({ juge, choix, trancher, vendu }: { juge: ArtefactJuge; cho
       case 'multi': return t.raisons.multi(r.codes.length, r.rang, r.garder);
       case 'multiDepasse': return t.raisons.multiDepasse(r.rang, r.garder);
       case 'battu': return t.raisons.battu(r.battuPar);
-      case 'lignePrincipale': return t.raisons.lignePrincipale(propriete(r.ligne.code), valeur(r.ligne.code, r.ligne.valeur), r.ligne.procs, r.ligne.rang, r.ligne.sur, r.commune, r.garder, r.seuil === null ? null : valeur(r.ligne.code, r.seuil));
+      case 'lignePrincipale': return t.raisons.lignePrincipale(propriete(r.ligne.code), valeur(r.ligne.code, r.ligne.valeur), r.ligne.procs, r.ligne.rang, r.ligne.sur, r.commune, r.garder, r.seuil === null || (!r.commune && r.ligne.code === juge.topSansProcs) ? null : valeur(r.ligne.code, r.seuil));
       case 'peuCoherent': return t.raisons.peuCoherent(Math.round(r.coherence), Math.round(r.mediane));
       case 'coherent': return r.monstres.length ? t.raisons.peutServir(r.monstres.join(', ')) : t.raisons.coherent(r.lignes, t.roles[r.role]);
       case 'aucunMonstre': return t.raisons.aucunMonstre;
@@ -258,6 +258,7 @@ function RaisonDuTri({ juge, choix, trancher, vendu }: { juge: ArtefactJuge; cho
         {atteignable > actuelle && ` · ${t.uneFoisRoll(atteignable)}`}
       </p>
       <p className="mt-1 text-ink">{raison}</p>
+      {juge.topSansProcs !== undefined && <p className="text-ink">{t.raisons.topSansProcs(propriete(juge.topSansProcs))}</p>}
       {autres.length > 0 && <p className="text-ink-dim">{t.autresEchelles(autres.length)}</p>}
       {(choix || juge.verdict !== 'garder') && (
         <div className={`mt-1.5 flex justify-end gap-1.5${vendu ? ' invisible' : ''}`}>

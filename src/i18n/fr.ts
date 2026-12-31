@@ -2105,7 +2105,7 @@ export const fr = {
     verdicts: { garder: 'À garder', voir: 'À voir', vendre: 'À vendre' } as Record<'garder' | 'voir' | 'vendre', string>,
     partDuStock: (pct: number) => `${pct} % du stock`,
     explication: {
-      vendre: 'Tu as assez de meilleurs artéfacts, ou aucun monstre ne se sert de ceux-ci. Une pièce portée ou d’une équipe le dit sur sa carte.',
+      vendre: 'Tu as assez de meilleurs artéfacts, ou leurs lignes ne suffisent pas à les garder. Une pièce portée ou d’une équipe le dit sur sa carte.',
       voir: 'Ces artéfacts peuvent encore servir : à toi de choisir.',
       garder: 'Ces artéfacts sont parmi tes meilleurs, ou le deviennent avec une conversion.',
     } as Record<'garder' | 'voir' | 'vendre', string>,
@@ -2145,13 +2145,14 @@ export const fr = {
       multiDepasse: (rang: number, garder: number) => `Multi-coups ${rang}${rang === 1 ? 're' : 'e'} de son groupe sur les dégâts proportionnels : seules les ${garder} premières sont gardées.`,
       battu: (n: number) => `${n} pièces comparables font mieux sur toutes ses lignes améliorées.`,
       lignePrincipale: (propriete: string, valeur: string, procs: number, rang: number, sur: number, commune: boolean, garder: number, seuil: string | null) =>
-        `Sa ligne la plus montée, ${propriete} ${valeur} (${procs ? `${procs} proc${procs > 1 ? 's' : ''}` : 'sans proc'}), est ${rang}${rang === 1 ? 're' : 'e'} sur ${sur}${commune ? ' toutes principales confondues' : ''}${seuil ? ` (le compte en garde ${garder}, à partir de ${seuil})` : ''}. Ses autres lignes ne vont pas avec.`,
+        `Sa ligne la plus montée, ${propriete} ${valeur} (${procs ? `${procs} proc${procs > 1 ? 's' : ''}` : 'sans proc'}), est ${rang}${rang === 1 ? 're' : 'e'} sur ${sur}${commune ? ' toutes principales confondues' : ''}${seuil ? ` (le compte en garde ${garder} au plus, à partir de ${seuil})` : ''}. Ses autres lignes ne vont pas avec.`,
       peuCoherent: (coherence: number, mediane: number) => `Ses lignes vont mal ensemble : ${coherence} %, contre ${mediane} % pour une pièce comparable moyenne.`,
       coherent: (lignes: number, profil: string) => `${lignes} lignes pour un même monstre (${profil}), sans être parmi les meilleures.`,
       peutServir: (monstres: string) => `Peut servir à ${monstres}.`,
       aucunMonstre: 'Aucun monstre ne se sert de ses lignes ensemble.',
       aConvertir: (forte: string, ligne: string, multi: boolean) =>
         `À roll : garde ${forte} et convertis ${ligne} en ${multi ? 'une deuxième propriété multi-coups' : 'une autre propriété qui va avec'}.`,
+      topSansProcs: (propriete: string) => `${propriete} : dans le top 3, mais avec moins de 3 procs supplémentaires, ce rang ne suffit pas à la garder.`,
       pasMonte: (reste: number) => `Pas encore monté : ${reste} amélioration${reste > 1 ? 's' : ''} à venir.`,
     },
   },

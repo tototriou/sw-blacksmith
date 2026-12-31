@@ -92,9 +92,11 @@ export function testRenduCompteArtefactsTri() {
   ok(t.includes('Aucun artéfact à vendre.'), 'rien à vendre : c’est dit');
   amorcerMemoire({ 'artefacts.tri.verdict': 'garder' });
   const gardes = rendreCompte('artefacts', 'tri');
+  amorcerMemoire({ 'artefacts.tri.verdict': 'voir' });
+  const aVoir = rendreCompte('artefacts', 'tri');
   reinitialiserSticky('artefacts.');
-  const raisons = [...gardes.matchAll(/data-raison="([a-zA-Z]+)"/g)].map((m) => m[1]);
-  ok(raisons.length === 8 && texteVisible(gardes).includes('cohérence'), `« À garder » : chaque artéfact, sa raison et sa cohérence (${raisons.join(', ')})`);
+  const raisons = [gardes, aVoir].flatMap((h) => [...h.matchAll(/data-raison="([a-zA-Z]+)"/g)].map((m) => m[1]));
+  ok(raisons.length === 8 && texteVisible(gardes).includes('cohérence'), `gardés et à voir : chaque artéfact, sa raison et sa cohérence (${raisons.join(', ')})`);
 }
 
 // Où la pièce est posée se dit sur la tuile, sans la protéger ; un choix du joueur prime. La page
@@ -137,6 +139,12 @@ export function testRenduCompteArtefactsTriPortes() {
   const convertie = page('vendre');
   ok(/data-roll[^>]*>.*?Roll<\/span>/.test(convertie), 'la ligne convertie porte « Roll »');
   egal((convertie.match(/data-jamais-roll/g) ?? []).length, (dormante.match(/data-jamais-roll/g) ?? []).length - 1, '… et la pièce n’a plus « Jamais roll »');
+
+  // Première d'une propriété avec deux procs seulement, et non gardée : la carte dit pourquoi.
+  // Seule de son attribut : première partout, sur des lignes trop faibles pour une place ordinaire.
+  faible.element = 'fire';
+  faible.subs = [e(308, 8, 2), e(219, 3), e(400, 4), e(222, 4)];
+  ok(texteVisible(page('voir')).includes('dans le top 3, mais avec moins de 3 procs supplémentaires'), 'un bon rang qui ne suffit pas est expliqué');
 }
 
 export function testRenduCompteMonstres() {

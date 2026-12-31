@@ -43,15 +43,21 @@ export function testTriArtefactsDemande() {
   egal(garder(vit, {}, 221), Math.ceil(99 / 9), '… en VIT prop : 99 sur 9 cibles');
   egal(garder(vit, { box: Array.from({ length: 250 }, () => MONSTRES[0]) }, 221), Math.ceil((99 / 9) * (250 / 751)), '… à la taille de la box');
 
-  // Les trois meilleurs de chaque propriété dans leur groupe : gardés, joués ou non, si la ligne est
-  // améliorée ou convertie.
+  // Les trois meilleurs de chaque propriété dans leur groupe : gardés, joués ou non, si la ligne a
+  // trois procs supplémentaires ou est convertie.
   const resu = (v: number, rolls: number, a: Partial<ArtifactDetail> = {}) => piece([e(216, v, rolls), e(214, 2), e(225, 2)], a);
-  const quatre = [resu(20, 2), resu(19, 0), resu(18, 1), resu(17.5, 3)];
+  const quatre = [resu(20, 3), resu(19, 2), resu(18, 3), resu(17.5, 3)];
   const devant = couvrir(piece([e(214, 2), e(225, 2)]));
   const jugees = quatre.map((a) => juge([...quatre, ...devant], a));
-  egal(jugees.map((j) => j.raisons.some((r) => r.type === 'echelle' && r.code === 216)), [true, false, true, false], 'top 3 : le 2e à la valeur de départ et le 4e n’y sont pas');
+  egal(jugees.map((j) => j.raisons.some((r) => r.type === 'echelle' && r.code === 216)), [true, false, true, false], 'top 3 : le 2e à deux procs et le 4e n’y sont pas');
+  const second = juge([...quatre, ...devant], quatre[1]);
+  egal(second.topSansProcs, 216, '… et sa carte le dit');
+  const exAequo = [resu(20, 3), resu(19, 3), resu(18, 3), resu(18, 3), resu(18, 2)];
+  const jx = exAequo.map((a) => juge([...exAequo, ...devant], a));
+  egal(jx.map((j) => j.raisons.some((r) => r.type === 'echelle' && r.code === 216)), [true, true, true, true, false], 'les ex æquo du 3e à trois procs en sont, pas celui à deux');
+  egal([jx[4].raisons[0].type === 'exAequo', jx[4].topSansProcs], [false, 216], '… écarté pour ses procs, pas sur un départage');
   const enchantee = piece([{ ...e(216, 19), enchant: true }, e(214, 2), e(225, 2)]);
-  egal(juge([enchantee, ...devant], enchantee).raisons[0].type, 'echelle', 'une ligne convertie compte, sans amélioration');
+  egal(juge([enchantee, ...devant], enchantee).raisons[0].type, 'echelle', 'une ligne convertie compte, sans procs');
   const quad = resu(17, 4);
   egal(juge([...quatre, quad, ...devant], quad).raisons[0].type, 'quad', 'un quad se garde quel que soit son rang');
   // Au-delà du 3e : une place jouée, mais 75 % de la valeur du 3e au moins.
@@ -149,9 +155,11 @@ export function testTriArtefactsVerdicts() {
   const jb4 = bombes.map((x) => rb.juges.find((j) => j.art === x)!);
   egal(jb4.map((j) => j.verdict), ['garder', 'garder', 'garder', 'garder'], 'les ex æquo de la 3e valeur sont tous gardés');
   egal(jb4.map((j) => { const r = j.raisons.find((x) => x.type === 'echelle' && x.code === 210); return r?.type === 'echelle' && r.rang; }), [1, 1, 1, 1], 'des ex æquo partagent leur rang');
-  // Le meilleur de chaque propriété : gardé même faible, dès qu'il a une amélioration.
-  const seulFaible = arte({ element: 'fire', subs: [e(216, 5, 1), e(210, 3), e(225, 2), e(214, 3)] });
-  egal(juge([seulFaible], seulFaible).raisons[0].type, 'echelle', 'le seul porteur d’une propriété, amélioré une fois : gardé');
+  // Le meilleur de chaque propriété : gardé même faible, à trois procs ; pas à deux.
+  const seulFaible = arte({ element: 'fire', subs: [e(216, 5, 3), e(210, 3), e(225, 2), e(214, 3)] });
+  egal(juge([seulFaible], seulFaible).raisons[0].type, 'echelle', 'le seul porteur d’une propriété, trois procs : gardé');
+  const deuxProcs = arte({ element: 'fire', subs: [e(216, 5, 2), e(210, 3), e(225, 2), e(214, 3)] });
+  ok(!juge([deuxProcs], deuxProcs).raisons.some((r) => r.type === 'echelle'), 'à deux procs, sans rien de joué : pas d’échelle');
   const defPv = arte({ kind: 'archetype', element: undefined, archetype: 'defense', main: { code: 100, value: 1500 }, subs: [e(220, 16, 3), e(210, 3), e(225, 2), e(216, 4)] });
   const moinsBons = Array.from({ length: 14 }, (_, i) => arte({ kind: 'archetype', element: undefined, archetype: 'defense', main: { code: 102, value: 100 }, subs: [e(220, 14 - (i % 3), 3), e(210, 3), e(225, 2), e(216, 4)] }));
   const jd = juge([defPv, ...moinsBons], defPv);

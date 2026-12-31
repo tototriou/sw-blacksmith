@@ -2000,7 +2000,7 @@ export const en: Dictionnaire = {
     verdicts: { garder: 'Keep', voir: 'Review', vendre: 'Sell' },
     partDuStock: (pct: number) => `${pct}% of the stock`,
     explication: {
-      vendre: 'You own enough better artifacts, or no monster uses these. A piece that is worn or in a team says so on its card.',
+      vendre: 'You own enough better artifacts, or their lines are not enough to keep them. A piece that is worn or in a team says so on its card.',
       voir: 'These artifacts can still be useful: your call.',
       garder: 'These artifacts are among your best, or become so with a conversion.',
     },
@@ -2039,13 +2039,14 @@ export const en: Dictionnaire = {
       multiDepasse: (rang: number, garder: number) => `Multi-hit #${rang} of its group on additional damage: only the first ${garder} are kept.`,
       battu: (n: number) => `${n} comparable pieces do better on all its upgraded lines.`,
       lignePrincipale: (propriete: string, valeur: string, procs: number, rang: number, sur: number, commune: boolean, garder: number, seuil: string | null) =>
-        `Its most upgraded line, ${propriete} ${valeur} (${procs ? `${procs} proc${procs > 1 ? 's' : ''}` : 'no proc'}), is #${rang} of ${sur}${commune ? ' all main stats combined' : ''}${seuil ? ` (the account keeps ${garder}, from ${seuil})` : ''}. Its other lines do not go with it.`,
+        `Its most upgraded line, ${propriete} ${valeur} (${procs ? `${procs} proc${procs > 1 ? 's' : ''}` : 'no proc'}), is #${rang} of ${sur}${commune ? ' all main stats combined' : ''}${seuil ? ` (the account keeps ${garder} at most, from ${seuil})` : ''}. Its other lines do not go with it.`,
       peuCoherent: (coherence: number, mediane: number) => `Its lines fit poorly together: ${coherence}%, against ${mediane}% for an average comparable piece.`,
       coherent: (lignes: number, profil: string) => `${lignes} lines for one monster (${profil}), not among the best.`,
       peutServir: (monstres: string) => `Can serve ${monstres}.`,
       aucunMonstre: 'No monster uses its lines together.',
       aConvertir: (forte: string, ligne: string, multi: boolean) =>
         `To reroll: keep ${forte} and convert ${ligne} into ${multi ? 'a second multi-hit property' : 'another property that goes with it'}.`,
+      topSansProcs: (propriete: string) => `${propriete}: in the top 3, but with fewer than 3 extra procs, that rank is not enough to keep it.`,
       pasMonte: (reste: number) => `Not fully powered up: ${reste} upgrade${reste > 1 ? 's' : ''} to come.`,
     },
   },

@@ -6,7 +6,8 @@ réglage. Calcul pur dans [triArtefacts.ts](../../../src/lib/triArtefacts.ts) (t
 `tri-artefacts`), vue [ArtifactsTri.tsx](../../../src/components/account/ArtifactsTri.tsx), choix du
 joueur dans [useChoixTri.ts](../../../src/hooks/useChoixTri.ts).
 
-Le but : garder les 3 meilleurs de chaque propriété, puis autant que ce qui est joué, sans réserve.
+Le but : garder les 3 meilleurs de chaque propriété dont la ligne a 3 procs ou est convertie, puis
+autant que ce qui est joué, sans réserve.
 Les seuils viennent du stock : une **échelle** garde les meilleurs artéfacts d'une propriété, et la
 valeur du dernier gardé **est** le seuil du compte.
 
@@ -93,14 +94,19 @@ Une par sorte, cible (attribut ou type), principale et propriété. Les intangib
 n'y prennent pas de place.
 
 - **Top 3** (`PLACES_TOUJOURS`) : les 3 meilleurs de chaque propriété dans chaque groupe sont gardés,
-  jouée ou non, élémentaire comprise, si la ligne a au moins une amélioration ou est convertie. Les
-  ex æquo de la 3e valeur en sont : est protégée toute pièce que moins de 3 pièces du groupe
-  dépassent strictement. Cette protection passe avant tout motif de vente.
-- **Au-delà**, les places viennent de ce qui est joué dans la cible, partagé entre les principales
-  selon leur part des porteurs. Une ligne n'y a droit que si elle atteint la moitié de son plafond
+  jouée ou non, élémentaire comprise, si la ligne a au moins 3 procs supplémentaires
+  (`PROCS_DU_TOP`) ou est convertie. Les ex æquo de la 3e valeur en sont : sont du top 3 toutes les
+  pièces que moins de 3 pièces du groupe dépassent strictement. Cette protection passe avant tout
+  motif de vente. La raison : sur un lot de 180 artéfacts neufs, le joueur n'a gardé que des pièces
+  avec une ligne à 3 procs.
+- **Top 3 sans ces procs** : la pièce suit la règle des places ci-dessous, sans le plancher de 3 ;
+  non gardée, sa carte le dit.
+- **Les places**, au-delà du top 3 comme pour lui sans ses procs, viennent de ce qui est joué dans
+  la cible, partagé entre les principales selon leur part des porteurs. Une ligne n'y a droit que si elle atteint la moitié de son plafond
   (`PLANCHER_ECHELLE`) et **75 % de la valeur de la 3e** (`PART_DE_LA_TROISIEME`).
 - **Élémentaires** : en plus du top 3 par principale, une échelle commune aux trois principales, de
-  5 places par attribut (`PROFONDEUR_ELEMENTAIRE`), aux mêmes conditions.
+  5 places par attribut (`PROFONDEUR_ELEMENTAIRE`), aux mêmes conditions. Une élémentaire n'a pas de places
+  jouées : sans ses procs, seule cette échelle commune la garde.
 
 ### 5. Le verdict, dans l'ordre
 
@@ -125,7 +131,7 @@ l'index des compétences.
 - Vendue, jamais convertie, avec une ligne proportionnelle à **la moitié de son plafond** au moins
   (`PART_A_CONVERTIR`) et une autre ligne sans amélioration à céder : **gardée** (« À roll »).
 - Vendue, pas au +15, deux lignes d'un même rôle : **à voir**.
-- Non gardée, à la valeur du seuil d'une échelle sur une ligne forte sans y avoir de place : **à
+- Non gardée, à la valeur du seuil d'une échelle sur une ligne forte, faute de place (pas de procs) : **à
   voir** (« Ex æquo »).
 
 ## Le rang de chaque ligne
