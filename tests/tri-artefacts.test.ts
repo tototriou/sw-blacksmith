@@ -307,14 +307,21 @@ export function testTriArtefactsConversion() {
   egal(conversionDe([e(401, 20, 2), e(224, 4, 1), e(216, 5), e(225, 3, 1)], { main: vit.main })?.ligne, 216, 'le potentiel ne remplace que la ligne à 0');
 
   titre('tri des artéfacts — ce qu’on cherche en roll');
-  egal([CODES_AU_ROLL.tous, CODES_AU_ROLL.nuker], [[218, 219, 220, 221, 206], [224, 400, 401, 410, 411, 222, 223, 300, 301, 302, 303, 304]], 'les propriétés cherchées');
-  // Soins et précision se complètent, mais ne se cherchent pas : seule la VIT ou une prop. vient.
-  const soin = conversionDe([e(406, 15, 2), e(404, 10, 2), e(216, 5), e(225, 3)]);
-  egal(soin?.code, 206, 'un soigneur : l’effet d’augmentation de VIT, jamais des soins ni de la précision');
+  egal([CODES_AU_ROLL.tous, CODES_AU_ROLL.nuker], [[218, 219, 220, 221], [206, 224, 400, 401, 410, 411, 222, 223, 300, 301, 302, 303, 304]], 'les propriétés cherchées');
+  // Soins et précision se complètent, mais ne se cherchent pas ; l'effet de VIT non plus hors nuker.
+  egal(conversionDe([e(406, 15, 2), e(404, 10, 2), e(216, 5), e(225, 3)])?.code, undefined, 'un soigneur : jamais l’effet d’augmentation de VIT');
+  egal(conversionDe([e(214, 12, 2), e(215, 10, 2), e(216, 5), e(225, 3)])?.code, 218, 'un tank : une proportionnelle aux PV, jamais l’effet d’augmentation de VIT');
+  // Un nuker qui porte déjà les proportionnels : l'effet de VIT vient devant les autres lignes.
+  egal(conversionDe([e(219, 20, 3), e(221, 100, 1), e(216, 2)], { main: vit.main })?.code, 218, 'un nuker : les proportionnels d’abord');
+  ok(coherence(arte({ main: vit.main, subs: [e(224, 20, 3), e(206, 6, 1)] })).lignesUtiles.some((l) => l.code === 206), 'à côté d’une ligne de dégâts améliorée, l’effet de VIT sert le nuker');
+  // La ligne la plus montée est l'effet de VIT, sans aucune ligne de dégâts : pas un nuker.
+  const vitSeule = arte({ main: vit.main, subs: [e(206, 6, 3), e(216, 5), e(214, 2), e(215, 2)] });
+  const jvs = juge([vitSeule], vitSeule);
+  ok(jvs.role !== 'nuker' && coherence(vitSeule).role !== 'nuker' && jvs.conversion === undefined, `montée sur l’effet de VIT seul : pas un nuker (${jvs.role})`);
   const bombe = arte({ main: vit.main, subs: [e(210, 13, 3), e(409, 10, 1), e(216, 2), e(214, 2)] });
   const jbo = juge([bombe], bombe);
   ok(jbo.role === 'bombeur' && jbo.potentiel === jbo.coherence, 'un poseur de bombes : aucune propriété cherchée, aucun potentiel');
-  egal(CODES_AU_ROLL.tous.indexOf(conversionDe([e(400, 15, 2), e(401, 10, 2), e(216, 5), e(225, 3, 1)], { main: vit.main })!.code) < 4, true, 'à cohérence égale, les dégâts proportionnels d’abord');
+  egal(CODES_AU_ROLL.tous.includes(conversionDe([e(400, 15, 2), e(401, 10, 2), e(216, 5), e(225, 3, 1)], { main: vit.main })!.code), true, 'à cohérence égale, les dégâts proportionnels d’abord');
 
   const jeune = arte({ level: 9, subs: [e(305, 9, 1), e(306, 5), e(225, 3), e(216, 5)] });
   const jj = juge([jeune, ...vingtMeilleures(jeune)], jeune);

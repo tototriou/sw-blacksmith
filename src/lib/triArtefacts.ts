@@ -93,7 +93,9 @@ const ROLES_DE: Record<number, Role[]> = {
   407: R('debuffeur', 'soigneur'), 408: R('debuffeur', 'soigneur', 'bombeur'), 409: R('debuffeur', 'soigneur', 'bombeur'), // précision S1, S2, S3
   // ⚠️ Les lignes de dégâts servent tout monstre qui frappe, bruiser compris.
   222: R('nuker', 'bruiser'), 223: R('nuker', 'bruiser'), 224: R('nuker', 'bruiser'), // dégâts crit selon les PV d'en face, mono-cible
-  206: R('buffeur', 'soigneur', 'debuffeur'), // effet d'augmentation de VIT
+  // Effet d'augmentation de VIT. Le nuker s'en sert pour jouer calé derrière un buff de VIT : c'est le
+  // seul pour qui on le cherche au roll (`CODES_AU_ROLL`).
+  206: R('nuker', 'buffeur', 'soigneur', 'debuffeur'),
   226: R('nuker', 'buffeur'), 204: R('nuker'), 205: R('tank', 'buffeur', 'soigneur'), // effets de renforcement ATQ/DEF, ATQ, DEF
   214: R('bruiser', 'tank', 'soigneur', 'debuffeur', 'buffeur'), // dégâts crit reçus
   215: R('bruiser', 'tank'), // vol de vie
@@ -104,8 +106,12 @@ const ROLES_DE: Record<number, Role[]> = {
 const rolesDe = (code: number): Role[] => ROLES_DE[code] ?? ROLES;
 // « Dégâts infligés à X » et « reçus de X » (305-309 = 300-304 + 5) font ensemble un artéfact pour
 // se battre contre X : la ligne reçue sert alors aussi le nuker.
-const sertLeRole = (art: Pick<ArtifactDetail, 'subs'>, code: number, role: Role) =>
-  rolesDe(code).includes(role) || (role === 'nuker' && code >= 305 && code <= 309 && art.subs.some((s) => s.code === code - 5));
+// ⚠️ L'effet de VIT (206) ne fait pas un nuker : il ne le sert qu'à côté d'une ligne de dégâts
+// améliorée de ce rôle.
+const sertLeRole = (art: Pick<ArtifactDetail, 'subs'>, code: number, role: Role): boolean => {
+  if (role === 'nuker' && code === 206) return art.subs.some((s) => CODES_DEGATS.has(s.code) && (s.rolls ?? 0) >= 1 && rolesDe(s.code).includes('nuker'));
+  return rolesDe(code).includes(role) || (role === 'nuker' && code >= 305 && code <= 309 && art.subs.some((s) => s.code === code - 5));
+};
 
 // La principale que chaque rôle cherche : ATQ pour qui frappe à l'ATQ, PV ou DEF pour les autres ;
 // un débuffeur s'accommode de tout. Une principale qui ne va pas avec les lignes coûte
@@ -315,11 +321,12 @@ export function coherence(art: ArtifactDetail): { coherence: number; role: Role;
 // Ce que vaut une ligne convertie, en part du plafond (relevé sur 314 conversions réelles : médiane
 // 25 %, sans amélioration).
 export const PART_CONVERSION = 0.25;
-// ⚠️ Ce qu'on cherche en convertissant, et rien d'autre ; à cohérence égale, dans cet ordre. Les
-// propriétés `nuker` ne valent que pour ce rôle. Un rôle qu'aucune ne sert n'a pas de potentiel.
+// ⚠️ Ce qu'on cherche en convertissant, et rien d'autre ; à cohérence égale : proportionnels, puis
+// VIT (206), puis le reste. Les propriétés `nuker` ne valent que pour ce rôle. Un rôle qu'aucune ne
+// sert n'a pas de potentiel.
 export const CODES_AU_ROLL = {
-  tous: [...CODES_PROPORTIONNELS, 206],
-  nuker: [224, 400, 401, 410, 411, 222, 223, ...plage(300, 304)],
+  tous: [...CODES_PROPORTIONNELS],
+  nuker: [206, 224, 400, 401, 410, 411, 222, 223, ...plage(300, 304)],
 };
 const familleAuRoll = (code: number) => (CODES_PROPORTIONNELS.includes(code) ? 0 : code === 206 ? 1 : 2);
 // ⚠️ On ne convertit JAMAIS une ligne qui a reçu une amélioration.

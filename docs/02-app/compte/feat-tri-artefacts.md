@@ -48,6 +48,8 @@ celle de son meilleur rôle. C'est le seul endroit où des propriétés s'additi
 - **Autres rôles** : une principale qui ne convient pas au rôle, ou qui contredit une ligne
   proportionnelle seule, coûte 5 points (`PENALITE_PRINCIPALE`) ; un type d'artéfact qui exclut le
   rôle compte pour 60 %.
+- L'effet d'augmentation de VIT (206) ne sert le nuker qu'à côté d'une ligne de dégâts améliorée de
+  ce rôle : seul, il ne fait pas un nuker.
 - Une ligne sans amélioration compte pour moitié.
 
 ### 2. Le potentiel
@@ -56,10 +58,11 @@ Une pièce **jamais convertie** (hors intangible) est comparée sur ce qu'elle p
 
 - **On ne roll jamais une ligne qui a reçu une amélioration** : seule une ligne à 0 se remplace, celle
   qui sert le moins à cohérence égale. Toutes les lignes améliorées : aucun potentiel.
-- **Ce qu'on cherche** (`CODES_AU_ROLL`) : les dégâts proportionnels (218 à 221) et l'effet
-  d'augmentation de VIT (206) ; pour un nuker, les dégâts crit mono-cible (224), de compétence (400,
-  401, 410, 411), selon les PV d'en face (222, 223) et les dégâts infligés à un élément (300 à 304).
-  Rien d'autre. Un rôle qu'aucune de ces propriétés ne sert (le poseur de bombes) n'a pas de
+- **Ce qu'on cherche** (`CODES_AU_ROLL`) : les dégâts proportionnels (218 à 221) ; pour un nuker
+  seulement, l'effet d'augmentation de VIT (206, pour jouer calé derrière un buff de VIT), les dégâts
+  crit mono-cible (224), de compétence (400, 401, 410, 411), selon les PV d'en face (222, 223) et les
+  dégâts infligés à un élément (300 à 304). Rien d'autre : hors nuker, seule une proportionnelle
+  vient (multi-coups, ou bruiser et tank qu'elle sert) ; un rôle qu'aucune ne sert n'a pas de
   potentiel. À cohérence égale : proportionnels, puis VIT, puis le reste.
 
 Chaque ligne remplaçable est remplacée tour à tour par chaque propriété cherchée, à **25 % du plafond**
