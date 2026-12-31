@@ -90,8 +90,8 @@ Entre deux conversions aussi cohérentes de la même famille, la propriété la 
 
 ### 4. Les échelles
 
-Une par sorte, cible (attribut ou type), principale et propriété. Les intangibles, toujours gardés,
-n'y prennent pas de place.
+Une par sorte, cible (attribut ou type), principale et propriété. Les intangibles n'y prennent pas de
+place : chacun est jugé contre les pièces du groupe, sans bouger leurs places ni leur seuil.
 
 - **Top 3** (`PLACES_TOUJOURS`) : les 3 meilleurs de chaque propriété dans chaque groupe sont gardés,
   jouée ou non, élémentaire comprise, si la ligne a au moins 3 procs supplémentaires
@@ -110,18 +110,21 @@ n'y prennent pas de place.
 
 ### 5. Le verdict, dans l'ordre
 
-1. **Intangible** : gardé, jamais vendu.
-2. **Échelle** : gardé.
-3. **Quad** (quatre améliorations sur une ligne) : gardé.
-4. **Multi-coups**. Chaque groupe (sorte, cible, principale) est classé sur la somme des parts de
+1. **Échelle** : gardé.
+2. **Quad** (quatre améliorations sur une ligne) : gardé.
+3. **Multi-coups**. Chaque groupe (sorte, cible, principale) est classé sur la somme des parts de
    plafond des lignes proportionnelles, plus 25 % pour la ligne qu'une conversion peut ajouter. Une
    pièce à une seule ligne ne concourt que jamais convertie et à la moitié du plafond. Les
    `max(4, ceil(1,5 × multi-coups joués du groupe))` premiers sont gardés (`MINIMUM_MULTI`,
    `FACTEUR_MULTI`). Au-delà, une pièce qui a **déjà deux lignes** est à vendre, sans rattrapage.
-5. **À vendre** si : 6 pièces du même groupe le battent sur toutes ses lignes améliorées
+4. **À vendre** si : 6 pièces du même groupe le battent sur toutes ses lignes améliorées
    (`BATTU_PAR`) ; ou moins de deux lignes solides vont ensemble ; ou son potentiel est sous la
    médiane de son groupe ; ou aucun monstre ne se sert de deux lignes.
-6. Sinon **à voir**, avec jusqu'à trois monstres qui peuvent s'en servir, la box d'abord.
+5. Sinon **à voir**, avec jusqu'à trois monstres qui peuvent s'en servir, la box d'abord.
+
+Un **intangible** se pose sur n'importe quel monstre : il suit les mêmes règles dans chaque attribut
+ou type de sa sorte, et prend le verdict du plus favorable. La raison et les rangs de sa carte sont
+ceux de ce groupe, comptés contre les seules pièces normales. Il ne se convertit pas.
 
 Une ligne « solide » est améliorée, convertie, ou à mi-plafond. La règle « aucun monstre » attend
 l'index des compétences.
@@ -138,7 +141,7 @@ l'index des compétences.
 
 Comme dans le jeu : la place de la ligne parmi les artéfacts de même sorte, même attribut ou type et
 **même principale** qui ont la propriété, lignes élémentaires comprises. Des ex æquo partagent leur
-rang ; un intangible se classe dans toute sa sorte. Ce n'est pas la place dans l'échelle quand
+rang ; un intangible se classe dans le groupe où il est jugé. Ce n'est pas la place dans l'échelle quand
 celle-ci confond les principales (élémentaires) : la raison « ligne la plus
 montée » donne alors le rang de l'échelle et le dit (« toutes principales confondues »).
 

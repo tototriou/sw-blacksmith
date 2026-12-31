@@ -2015,7 +2015,6 @@ export const en: Dictionnaire = {
     coherenceAide: 'Its lines that serve the same monster, each against its maximum. 100%: excellent.',
     rang: (rang: number, sur: number) => `#${rang} / ${sur}`,
     rangAide: (rang: number, sur: number, groupe: string) => `#${rang} of ${sur} among your ${groupe} artifacts`,
-    sortes: { element: 'attribute', archetype: 'type' } as Record<'element' | 'archetype', string>,
     explicationRang: 'At the end of each line, its rank among your artifacts of the same attribute or type and main stat that have this property.',
     autresEchelles: (n: number) => `and ${n} other propert${n > 1 ? 'ies' : 'y'} where it is among the best`,
     ou: { equipe: 'In a team', rta: 'In an RTA preset', monstre: 'Worn' },
@@ -2029,7 +2028,6 @@ export const en: Dictionnaire = {
     apresRoll: (ligne: string, propriete: string, raison: string) => `After rerolling ${ligne} into ${propriete}: ${raison}`,
     memeApresRoll: (ligne: string, propriete: string, raison: string) => `Even after rerolling ${ligne} into ${propriete}: ${raison}`,
     raisons: {
-      intangible: 'Intangible: it fits any monster.',
       quad: (propriete: string) => `Quad in ${propriete}: four upgrades on the same line.`,
       exAequo: (nb: number, propriete: string, valeur: string) =>
         `Tie: ${nb} artifacts have ${propriete} ${valeur}, and the lines of the kept ones fit better together.`,

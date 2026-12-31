@@ -2120,7 +2120,6 @@ export const fr = {
     coherenceAide: 'Ses lignes qui servent le même monstre, chacune rapportée à son maximum. 100 % : excellent.',
     rang: (rang: number, sur: number) => `${rang}${rang === 1 ? 're' : 'e'} / ${sur}`,
     rangAide: (rang: number, sur: number, groupe: string) => `${rang}${rang === 1 ? 're' : 'e'} sur ${sur} parmi tes artéfacts ${groupe}`,
-    sortes: { element: 'd’attribut', archetype: 'de type' } as Record<'element' | 'archetype', string>,
     explicationRang:
       'Au bout de chaque ligne, son rang parmi tes artéfacts du même attribut ou type, de même stat principale, qui ont cette propriété.',
     autresEchelles: (n: number) => `et ${n} autre${n > 1 ? 's' : ''} propriété${n > 1 ? 's' : ''} où il est parmi les meilleurs`,
@@ -2135,7 +2134,6 @@ export const fr = {
     apresRoll: (ligne: string, propriete: string, raison: string) => `Après un roll de ${ligne} en ${propriete} : ${raison}`,
     memeApresRoll: (ligne: string, propriete: string, raison: string) => `Même après un roll de ${ligne} en ${propriete} : ${raison}`,
     raisons: {
-      intangible: 'Intangible : il va sur n’importe quel monstre.',
       quad: (propriete: string) => `Quad en ${propriete} : quatre améliorations sur la même ligne.`,
       exAequo: (nb: number, propriete: string, valeur: string) =>
         `Ex æquo : ${nb} artéfacts ont ${propriete} ${valeur}, et les lignes de ceux qui sont gardés vont mieux ensemble.`,

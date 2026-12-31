@@ -96,7 +96,7 @@ export function testRenduCompteArtefactsTri() {
   const aVoir = rendreCompte('artefacts', 'tri');
   reinitialiserSticky('artefacts.');
   const raisons = [gardes, aVoir].flatMap((h) => [...h.matchAll(/data-raison="([a-zA-Z]+)"/g)].map((m) => m[1]));
-  ok(raisons.length === 8 && texteVisible(gardes).includes('cohérence'), `gardés et à voir : chaque artéfact, sa raison et sa cohérence (${raisons.join(', ')})`);
+  ok(raisons.length === 8 && texteVisible(aVoir).includes('cohérence'), `gardés et à voir : chaque artéfact, sa raison et sa cohérence (${raisons.join(', ')})`);
 }
 
 // Où la pièce est posée se dit sur la tuile, sans la protéger ; un choix du joueur prime. La page

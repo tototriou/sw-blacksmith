@@ -172,9 +172,23 @@ export function testTriArtefactsVerdicts() {
   const jq = juge([quad, ...devantQuad, ...couvrir(quad)], quad);
   egal([jq.verdict, jq.raisons[0].type], ['garder', 'quad'], 'quatre améliorations sur une ligne, douze pièces devant : gardé, c’est un quad');
 
-  // Un intangible : toujours.
-  const joker = arte({ intangible: true, subs: [e(210, 2)] });
-  egal(juge([...stock, joker], joker).raisons[0].type, 'intangible', 'un intangible se garde toujours');
+  // ⚠️ Un intangible se juge comme les autres, dans son groupe le plus favorable, sans prendre de place.
+  const bonJoker = arte({ intangible: true, subs: [e(306, 27, 3), e(210, 3), e(225, 2), e(216, 4)] });
+  const mauvaisJoker = arte({ intangible: true, subs: [e(210, 2), e(225, 2), e(216, 4), e(214, 2)] });
+  const partout = ['water', 'fire', 'wind', 'light', 'dark'].flatMap((element) =>
+    Array.from({ length: 12 }, () => arte({ element: element as ArtifactDetail['element'], subs: [e(210, 14, 3), e(225, 12, 3), e(216, 14, 3), e(214, 20, 3)] })));
+  // Des pièces non gardées aussi : quelques lignes faibles et peu montées.
+  const faibles = Array.from({ length: 4 }, () => arte({ subs: [e(214, 3), e(216, 2), e(225, 1), e(210, 2)] }));
+  const sans = trierArtefacts([...partout, ...faibles], { monstres: MONSTRES });
+  const avec = trierArtefacts([...partout, ...faibles, bonJoker, mauvaisJoker], { monstres: MONSTRES });
+  const [jBon, jMauvais] = [bonJoker, mauvaisJoker].map((a) => avec.juges.find((j) => j.art === a)!);
+  egal([jBon.verdict, jBon.raisons[0].type], ['garder', 'echelle'], 'un bon intangible se garde');
+  egal(jMauvais.verdict, 'vendre', 'un mauvais intangible se vend');
+  const r306 = jBon.raisons.find((x) => x.type === 'echelle' && x.code === 306);
+  egal(r306?.type === 'echelle' && [r306.rang, r306.cible === jBon.groupe], [jBon.rangs.find((x) => x.code === 306)!.rang, true], 'le rang de la ligne est celui de la raison, dans le groupe jugé');
+  const resume = (j: (typeof sans.juges)[number]) => [j.art.id, j.verdict, j.raisons];
+  egal(avec.juges.filter((j) => !j.art.intangible).map(resume), sans.juges.map(resume), 'les autres pièces gardent le même verdict et les mêmes raisons');
+  egal(avec.echelles, sans.echelles, '… et les échelles les mêmes places et les mêmes seuils');
 
   // Multi-coups : deux lignes de dégâts proportionnels.
   const multi = arte({ element: 'fire', main: { code: 101, value: 100 }, subs: [e(219, 8, 1), e(221, 60, 1), e(210, 3), e(225, 2)] });
@@ -342,8 +356,6 @@ export function testTriArtefactsAucunMonstre() {
   egal([avec.verdict, avec.raisons[0].type === 'coherent' && avec.raisons[0].monstres], ['voir', ['Soigneur']], 'un monstre capable dans la box : à voir, avec son nom');
   const duJeu = juge(stock, piece, { competences, monstres: [{ ...soigneur, naturalStars: 5 }] });
   egal(duJeu.raisons[0].type === 'coherent' && duJeu.raisons[0].monstres, ['Soigneur'], 'box vide : un monstre du jeu');
-  const joker = arte({ ...piece, id: 100000, intangible: true });
-  egal(juge([joker, ...stock], joker, { competences }).verdict, 'garder', 'un intangible n’est jamais à vendre');
 }
 
 function elementairesEtConversion() {

@@ -71,6 +71,8 @@ function rendreAvec(valeur: DirectSwex | null, sub: 'monstres' | 'runes' | 'arte
   );
 }
 
+// Les boutons d’une pièce vendue sont masqués, leur place gardée.
+const masques = (html: string) => [...html.matchAll(/gap-1\.5 invisible/g)].length;
 const interrupteurs = (html: string) => [...html.matchAll(/<button\b[^>]*data-interrupteur-direct[^>]*>([\s\S]*?)<\/button>/g)];
 
 export function testRenduCompteDirect() {
@@ -82,7 +84,7 @@ export function testRenduCompteDirect() {
   }
 
   titre('rendu · direct — les artéfacts vendus, dans le Tri');
-  const tri = (actif: boolean, vendus = ARTEFACTS.slice(6, 7)) =>
+  const tri = (actif: boolean, vendus = ARTEFACTS.slice(0, 1)) =>
     rendreAvec({ ...direct(etat({ actif })), vendus }, 'artefacts', 'tri');
   const reste = tri(true);
   // Un seul interrupteur, en tête de la rangée du sélecteur : il ne bouge pas quand « Vendus » apparaît.
@@ -102,7 +104,7 @@ export function testRenduCompteDirect() {
     reinitialiserSticky('artefacts.tri.');
     const n = [...html.matchAll(/data-vendu="/g)].length;
     trouvees += n;
-    if (n) ok(texteVisible(html).includes(fr.triArtefacts.vendu) && !texteVisible(html).includes(fr.triArtefacts.boutons.garder + ' ' + fr.triArtefacts.boutons.vendre), `${v} : la pièce vendue, avec son étiquette, sans boutons`);
+    if (n) ok(texteVisible(html).includes(fr.triArtefacts.vendu) && masques(html) === n, `${v} : la pièce vendue, avec son étiquette, sans boutons`);
   }
   egal(trouvees, 1, 'la pièce vendue : à sa place, dans une seule liste');
   // Une valeur mémorisée « vendus » (ancienne liste) retombe sur « vendre ».

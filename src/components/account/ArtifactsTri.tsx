@@ -162,7 +162,7 @@ export default function ArtifactsTri({ artifacts, monsters, box, utilises = AUCU
                   metric={metric}
                   cherches={AUCUN_CHERCHE}
                   etiquetteRoll={t.roll}
-                  apres={j.art.subs.map((s) => <RangDeLigne key={s.code} art={j.art} rang={j.rangs.find((r) => r.code === s.code)} />)}
+                  apres={j.art.subs.map((s) => <RangDeLigne key={s.code} art={j.art} groupe={j.groupe} rang={j.rangs.find((r) => r.code === s.code)} />)}
                   pied={<RaisonDuTri juge={j} choix={choix[j.art.id]} trancher={trancher} vendu={vendu} />}
                 />
               </div>
@@ -183,12 +183,12 @@ const ELEMENTS = ['water', 'fire', 'wind', 'light', 'dark'];
 const nomCible = (jeu: ReturnType<typeof useTraduction>['jeu'], c: Cible) => (ELEMENTS.includes(c) ? nomElement(jeu, c as ElementKey) : nomArchetype(jeu, c as ArtifactArchetype));
 
 // Le rang d'une ligne, comme dans le jeu, au bout de la ligne ; en gras dans les cinq premiers.
-function RangDeLigne({ art, rang }: { art: ArtifactDetail; rang?: RangLigne }) {
+function RangDeLigne({ art, groupe, rang }: { art: ArtifactDetail; groupe?: Cible; rang?: RangLigne }) {
   const textes = useTraduction();
   const t = textes.triArtefacts;
   const jeu = textes.jeu;
   if (!rang) return null;
-  const cible = art.intangible ? t.sortes[art.kind] : nomCible(jeu, (art.kind === 'element' ? art.element : art.archetype) as Cible);
+  const cible = nomCible(jeu, groupe ?? ((art.kind === 'element' ? art.element : art.archetype) as Cible));
   const aide = t.rangAide(rang.rang, rang.sur, `${cible}, ${jeu.stats[ARTIFACT_MAIN[art.main.code].stat]}`);
   return (
     <span role="img" aria-label={aide} title={aide} data-rang={rang.rang} className={`flex-none whitespace-nowrap font-mono text-micro tabular-nums ${rang.rang <= 5 ? 'font-bold text-ink' : 'text-ink-dim'}`}>
@@ -213,7 +213,6 @@ function RaisonDuTri({ juge, choix, trancher, vendu }: { juge: ArtefactJuge; cho
   const cible = (c: Cible) => nomCible(jeu, c);
   const phrase = (r: Raison): string => {
     switch (r.type) {
-      case 'intangible': return t.raisons.intangible;
       case 'quad': return t.raisons.quad(propriete(r.code));
       case 'echelle': {
         // Sans principale : une échelle commune aux trois.

@@ -191,7 +191,6 @@ const CIBLES: Record<ArtifactKind, Cible[]> = { element: ELEMENTS, archetype: TY
 export type Verdict = 'garder' | 'voir' | 'vendre';
 
 export type Raison =
-  | { type: 'intangible' }
   | { type: 'quad'; code: number }
   | { type: 'echelle'; code: number; rang: number; sur: number; seuil: number; cible: Cible; principale: number }
   // `rang` dans le classement des multi-coups de son groupe, dont les `garder` premiers restent.
@@ -236,6 +235,8 @@ export interface ArtefactJuge {
   potentiel: number;
   // La conversion qui donne ce potentiel : la propriété `ligne` remplacée par `code`.
   conversion?: { ligne: number; code: number };
+  // Intangible : l'attribut ou le type où il est jugé, le plus favorable ; `rangs` est le sien.
+  groupe?: Cible;
   // Pièce non gardée : une propriété où elle est dans le top 3 avec trop peu de procs.
   topSansProcs?: number;
   // Où la pièce est posée, la première qui vaut.
@@ -513,6 +514,24 @@ export function trierArtefacts(artifacts: readonly ArtifactDetail[], { monstres,
   const departage = new Map(ordre.map((a, i) => [a, i]));
   const parValeur = (code: number) => (a: ArtifactDetail, b: ArtifactDetail) => valeur(b, code)! - valeur(a, code)! || departage.get(b)! - departage.get(a)!;
 
+  // ⚠️ Un intangible se pose sur n'importe quel monstre : il est jugé dans chaque attribut ou type de
+  // sa sorte (une « vue » par cible), contre les autres pièces du groupe, sans jamais prendre une de
+  // leurs places ni bouger leur seuil.
+  const vues = new Map<ArtifactDetail, (readonly [Cible, ArtifactDetail])[]>();
+  for (const art of artifacts) {
+    if (!art.intangible) continue;
+    vues.set(art, CIBLES[art.kind].map((c) => {
+      const vue = { ...art, ...(art.kind === 'element' ? { element: c } : { archetype: c }) } as ArtifactDetail;
+      scores.set(vue, scores.get(art)!);
+      coherences.set(vue, coherences.get(art)!);
+      potentiels.set(vue, { ...potentiels.get(art)!, art: vue });
+      departage.set(vue, departage.get(art)!);
+      return [c, vue] as const;
+    }));
+  }
+  const vuesDe = (sorte: ArtifactKind, cible: Cible) =>
+    [...vues].flatMap(([art, v]) => (art.kind === sorte ? v.filter(([c]) => c === cible).map(([, vue]) => vue) : []));
+
   // Les concurrents d'un groupe : même sorte, même attribut ou type ; un intangible concourt
   // partout dans sa sorte (il se pose sur n'importe quel monstre).
   const parCible = new Map<string, ArtifactDetail[]>();
@@ -537,7 +556,8 @@ export function trierArtefacts(artifacts: readonly ArtifactDetail[], { monstres,
     const [sorte, cible] = cle.split('|') as [ArtifactKind, Cible];
     const commune = principale === TOUTES_PRINCIPALES;
     const liste = commune ? deLaCible : deLaCible.filter((a) => a.main.code === principale);
-    const codes = new Set(liste.flatMap((a) => a.subs.map((s) => s.code).filter((c) => isArtifactSub(c) && (!commune || CODES_ELEMENTAIRES.has(c)))));
+    const jokers = vuesDe(sorte, cible).filter((a) => commune || a.main.code === principale);
+    const codes = new Set([...liste, ...jokers].flatMap((a) => a.subs.map((s) => s.code).filter((c) => isArtifactSub(c) && (!commune || CODES_ELEMENTAIRES.has(c)))));
     for (const code of codes) {
       const tous = liste.filter((a) => a.subs.some((s) => s.code === code));
       tous.sort(parValeur(code));
@@ -548,26 +568,33 @@ export function trierArtefacts(artifacts: readonly ArtifactDetail[], { monstres,
         // Ce qui est joué dans la cible se PARTAGE entre les principales, selon leur part des porteurs.
         const compte = reference ? ((REFERENCE_JOUEES[code] ?? 0) / ciblesPossibles(code)) * taille : joueesPar.get(`${sorte}|${cible}|${code}`) ?? 0;
         const porteursDeLaCible = deLaCible.filter((a) => a.subs.some((s) => s.code === code));
-        places = Math.round((Math.ceil(compte) * tous.length) / porteursDeLaCible.length);
+        places = porteursDeLaCible.length ? Math.round((Math.ceil(compte) * tous.length) / porteursDeLaCible.length) : Math.ceil(compte);
       }
       const garder = Math.max(PLACES_TOUJOURS, places);
-      const troisieme = ligne(tous[Math.min(PLACES_TOUJOURS, tous.length) - 1]).value;
+      const troisieme = tous.length ? ligne(tous[Math.min(PLACES_TOUJOURS, tous.length) - 1]).value : 0;
       const ordinaire = (a: ArtifactDetail, i: number) => i < places && ligneForte(ligne(a)) && ligne(a).value >= PART_DE_LA_TROISIEME * troisieme;
+      const sure = (a: ArtifactDetail) => (ligne(a).rolls ?? 0) >= PROCS_DU_TOP || !!ligne(a).enchant;
       // Le top 3 se compte en valeurs : les ex æquo de la 3e en sont, sans départage.
       const dansLeTop = (a: ArtifactDetail) => tous.filter((x) => ligne(x).value > ligne(a).value).length < PLACES_TOUJOURS;
-      const gardes = tous.filter((a, i) => (dansLeTop(a) && ((ligne(a).rolls ?? 0) >= PROCS_DU_TOP || !!ligne(a).enchant)) || ordinaire(a, i));
+      const gardes = tous.filter((a, i) => (dansLeTop(a) && sure(a)) || ordinaire(a, i));
       if (!commune) for (const a of tous) if (dansLeTop(a) && !gardes.includes(a)) topSansProcs.set(a, [...(topSansProcs.get(a) ?? []), code]);
       const seuil = gardes.length ? ligne(gardes[gardes.length - 1]).value : null;
       // Les pièces à la valeur du seuil, gardées ou non : plus que la place restante, c'est un départage.
       // ⚠️ Seules les places ordinaires départagent : au top 3, ce sont les procs qui écartent.
       const departage = tous.some((a, i) => ligne(a).value === seuil && ordinaire(a, i));
       const auSeuil = departage ? tous.filter((a) => ligne(a).value === seuil).length : 0;
-      echelles.push({ sorte, cible, principale, code, garder, seuil, porteurs: tous.filter((a) => ligneForte(ligne(a))).length, auSeuil });
-      for (const a of gardes) {
+      if (tous.length) echelles.push({ sorte, cible, principale, code, garder, seuil, porteurs: tous.filter((a) => ligneForte(ligne(a))).length, auSeuil });
+      const retenus = jokers.filter((a) => {
+        if (!a.subs.some((s) => s.code === code)) return false;
+        const gardee = (dansLeTop(a) && sure(a)) || ordinaire(a, tous.filter((x) => parValeur(code)(x, a) < 0).length);
+        if (!commune && dansLeTop(a) && !gardee) topSansProcs.set(a, [...(topSansProcs.get(a) ?? []), code]);
+        return gardee;
+      });
+      for (const a of [...gardes, ...retenus]) {
         if ((tenues.get(a) ?? []).some((r) => r.type === 'echelle' && r.code === code)) continue;
         // Le rang : combien font strictement mieux, plus un — des ex æquo partagent leur rang.
         const rang = 1 + tous.filter((x) => ligne(x).value > ligne(a).value).length;
-        tenues.set(a, [...(tenues.get(a) ?? []), { type: 'echelle', code, rang, sur: garder, seuil: seuil!, cible, principale }]);
+        tenues.set(a, [...(tenues.get(a) ?? []), { type: 'echelle', code, rang, sur: garder, seuil: Math.min(seuil ?? ligne(a).value, ligne(a).value), cible, principale }]);
       }
     }
   }
@@ -586,8 +613,14 @@ export function trierArtefacts(artifacts: readonly ArtifactDetail[], { monstres,
         valeursPar.set(cle, [...(valeursPar.get(cle) ?? []), l.value]);
     }
   for (const v of valeursPar.values()) v.sort((a, b) => b - a);
+  // Le rang d'un intangible se compte dans le groupe où il est jugé, contre les seules pièces normales.
+  const valeursContre = (a: ArtifactDetail, code: number, principale: number) => [
+    valeur(a, code)!,
+    ...(parCible.get(`${a.kind}|${cibleDe(a)}`) ?? []).flatMap((x) =>
+      !x.intangible && (principale === TOUTES_PRINCIPALES || x.main.code === principale) ? x.subs.filter((s) => s.code === code).map((s) => s.value) : []),
+  ];
   const rangDe = (a: ArtifactDetail, l: EffectLine, principale: number): RangLigne => {
-    const v = valeursPar.get(cleRang(a, l.code, principale)) ?? [];
+    const v = a.intangible ? valeursContre(a, l.code, principale) : valeursPar.get(cleRang(a, l.code, principale)) ?? [];
     return { code: l.code, valeur: l.value, procs: l.rolls ?? 0, rang: 1 + v.filter((x) => x > l.value).length, sur: v.length };
   };
   const rangsDe = (a: ArtifactDetail): RangLigne[] => a.subs.filter((l) => isArtifactSub(l.code)).map((l) => rangDe(a, l, a.main.code));
@@ -635,6 +668,18 @@ export function trierArtefacts(artifacts: readonly ArtifactDetail[], { monstres,
     }),
   );
 
+  for (const [art, v] of vues) {
+    const props = lignesProportionnelles(art);
+    // Jamais converti : une seule ligne ne concourt pas.
+    if (props.length < 2) continue;
+    const somme = props.reduce((t, l) => t + part(l), 0);
+    for (const [c, vue] of v) {
+      const devant = multis.filter((m) => m.art.kind === art.kind && cibleDe(m.art) === c && m.art.main.code === art.main.code &&
+        (Math.abs(m.somme - somme) > 1e-9 ? m.somme > somme : departage.get(m.art)! > departage.get(art)!));
+      multiDe.set(vue, { art: vue, somme, codes: props.map((s) => s.code), conversion: undefined, rang: devant.length + 1 });
+    }
+  }
+
   // La cohérence médiane de chaque groupe (sorte, cible, principale).
   const parGroupe = new Map<string, number[]>();
   for (const a of artifacts) {
@@ -647,7 +692,7 @@ export function trierArtefacts(artifacts: readonly ArtifactDetail[], { monstres,
   // Les pièces du même groupe (sorte, cible, principale) ; puis celles qui battent sur `codes`.
   const groupeDe = (art: ArtifactDetail) => {
     const cible = cibleDe(art);
-    return (cible ? parCible.get(`${art.kind}|${cible}`) ?? [] : []).filter((x) => x !== art && x.main.code === art.main.code);
+    return (cible ? parCible.get(`${art.kind}|${cible}`) ?? [] : []).filter((x) => x !== art && x.main.code === art.main.code && !(art.intangible && x.intangible));
   };
   const battantsDe = (art: ArtifactDetail) => {
     const lignes = lignesJugees(art).map((l) => l.code);
@@ -661,7 +706,6 @@ export function trierArtefacts(artifacts: readonly ArtifactDetail[], { monstres,
     const rangs = rangsDe(art);
     const principale = [...rangs].sort((a, b) => b.procs - a.procs || a.rang / a.sur - b.rang / b.sur)[0] ?? null;
     const base = { art, ...c, potentiel: p.potentiel, conversion: p.conversion, score: scores.get(art)!, rangs, principale };
-    if (art.intangible) return { ...base, verdict: 'garder', raisons: [{ type: 'intangible' }] };
     // Le meilleur rang d'abord : c'est la raison la plus forte.
     const force = (r: Raison) => (r.type === 'echelle' ? r.rang / r.sur : 1);
     const echelle = (tenues.get(art) ?? []).sort((a, b) => force(a) - force(b));
@@ -722,19 +766,39 @@ export function trierArtefacts(artifacts: readonly ArtifactDetail[], { monstres,
   // ⚠️ Une pièce qui atteint le seuil d'une de ses échelles sans y avoir sa place a perdu un
   // départage : un cas limite, à voir, et la raison le dit.
   const exAequo = (j: ArtefactJuge): ArtefactJuge => {
-    if (j.verdict === 'garder' || j.art.intangible || j.raisons[0].type === 'multiDepasse') return j;
+    if (j.verdict === 'garder' || j.raisons[0].type === 'multiDepasse') return j;
+    // Un intangible n'est pas compté au seuil : il s'y ajoute.
+    const enPlus = j.art.intangible ? 1 : 0;
     const e = j.art.subs
       // Celle de sa principale, et la commune des élémentaires.
       .flatMap((l) => [j.art.main.code, TOUTES_PRINCIPALES].map((p) => ({ l, e: echelleDeLaLigne(j.art, l.code, p) })))
       // Sur une ligne forte seulement : sans amélioration, une valeur est partagée par des dizaines.
-      .find(({ l, e }) => e && ligneForte(l) && e.seuil === l.value && e.auSeuil > 1);
-    return e ? { ...j, verdict: 'voir', raisons: [{ type: 'exAequo', code: e.l.code, valeur: e.l.value, nb: e.e!.auSeuil, raison: j.raisons[0] }] } : j;
+      .find(({ l, e }) => e && ligneForte(l) && e.seuil === l.value && e.auSeuil + enPlus > 1);
+    return e ? { ...j, verdict: 'voir', raisons: [{ type: 'exAequo', code: e.l.code, valeur: e.l.value, nb: e.e!.auSeuil + enPlus, raison: j.raisons[0] }] } : j;
   };
-  const juges = artifacts.map((art): ArtefactJuge => {
-    let j = exAequo(rattraper(juger(art)));
+  const finir = (art: ArtifactDetail): ArtefactJuge => {
+    const j = exAequo(rattraper(juger(art)));
     // Un bon rang affiché sur une pièce non gardée doit s'expliquer : celui de sa ligne principale d'abord.
     const codes = j.verdict === 'garder' ? undefined : topSansProcs.get(art);
-    if (codes) j = { ...j, topSansProcs: codes.includes(j.principale?.code ?? -1) ? j.principale!.code : codes[0] };
+    return codes ? { ...j, topSansProcs: codes.includes(j.principale?.code ?? -1) ? j.principale!.code : codes[0] } : j;
+  };
+  // Le groupe le plus favorable à un intangible : le verdict, puis la raison, puis le rang.
+  const FORCE: Record<Verdict, number> = { garder: 0, voir: 1, vendre: 2 };
+  const RAISONS_DE_GARDE = ['echelle', 'quad', 'multi'];
+  const placeDe = (r: RangLigne | null) => (r ? r.rang / r.sur : 1);
+  const meilleurGroupe = (art: ArtifactDetail): ArtefactJuge => {
+    const note = (j: ArtefactJuge) => {
+      const [r] = j.raisons;
+      return [FORCE[j.verdict], RAISONS_DE_GARDE.indexOf(r.type), r.type === 'echelle' ? r.rang / r.sur : placeDe(j.principale)];
+    };
+    const juges = vues.get(art)!.map(([c, vue]) => ({ ...finir(vue), art, groupe: c }));
+    return juges.sort((a, b) => {
+      const [x, y] = [note(a), note(b)];
+      return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
+    })[0];
+  };
+  const juges = artifacts.map((art): ArtefactJuge => {
+    const j = art.intangible ? meilleurGroupe(art) : finir(art);
     const ou = utilises.equipe?.has(art.id) ? 'equipe' : utilises.rta?.has(art.id) ? 'rta' : utilises.portes?.has(art.id) ? 'monstre' : undefined;
     return ou ? { ...j, ou } : j;
   });
