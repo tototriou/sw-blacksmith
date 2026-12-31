@@ -90,15 +90,26 @@ export function testRenduCompteDirect() {
   egal(interrupteurs(tri(true, [])).length, 1, 'Tri, sans vente : toujours un seul, à la même place');
   ok(reste.indexOf('data-interrupteur-direct') < reste.indexOf(`${fr.triArtefacts.verdicts.vendre} · `), 'Tri : l’interrupteur précède le sélecteur (et non les cartes de chiffres)');
   ok(reste.includes('data-vendus-en-direct') && texteVisible(reste).includes(fr.triArtefacts.vendusEnDirect('1', 1)), 'en tête : le nombre de ventes');
-  ok(texteVisible(reste).includes(`${fr.triArtefacts.vendus} · 1`), 'la quatrième liste « Vendus »');
+  ok(!texteVisible(reste).includes('Vendus ·'), 'pas de quatrième liste « Vendus »');
   for (const html of [tri(true, []), tri(false)]) {
-    ok(!html.includes('data-vendus-en-direct') && !texteVisible(html).includes(`${fr.triArtefacts.vendus} ·`), 'sans vente, ou direct coupé : ni nombre ni liste');
+    ok(!html.includes('data-vendus-en-direct') && !texteVisible(html).includes('Vendus ·'), 'sans vente, ou direct coupé : ni nombre');
   }
+  // La pièce vendue reste à sa place, dans la liste de son verdict, avec son étiquette, sans boutons.
+  let trouvees = 0;
+  for (const v of ['vendre', 'voir', 'garder'] as const) {
+    amorcerMemoire({ 'artefacts.tri.verdict': v });
+    const html = tri(true);
+    reinitialiserSticky('artefacts.tri.');
+    const n = [...html.matchAll(/data-vendu="/g)].length;
+    trouvees += n;
+    if (n) ok(texteVisible(html).includes(fr.triArtefacts.vendu) && !texteVisible(html).includes(fr.triArtefacts.boutons.garder + ' ' + fr.triArtefacts.boutons.vendre), `${v} : la pièce vendue, avec son étiquette, sans boutons`);
+  }
+  egal(trouvees, 1, 'la pièce vendue : à sa place, dans une seule liste');
+  // Une valeur mémorisée « vendus » (ancienne liste) retombe sur « vendre ».
   amorcerMemoire({ 'artefacts.tri.verdict': 'vendus' });
-  const liste = tri(true);
+  const repli = tri(true);
   reinitialiserSticky('artefacts.tri.');
-  egal([...liste.matchAll(/data-vendu="/g)].length, 1, 'la liste « Vendus » : la pièce vendue');
-  ok(texteVisible(liste).includes(fr.triArtefacts.vendu) && !texteVisible(liste).includes(fr.triArtefacts.boutons.garder + ' ' + fr.triArtefacts.boutons.vendre), 'avec son étiquette, sans boutons');
+  ok(repli.includes('data-tri-artefacts') && !texteVisible(repli).includes('Vendus ·'), 'état mémorisé « vendus » : repli sur « vendre », sans liste');
 
   titre('rendu · direct — ce que dit l’interrupteur');
   const rendu = (e: EtatDirectSwex | null) => rendre(<DirectSwexContext.Provider value={direct(e)}><InterrupteurDirect /></DirectSwexContext.Provider>);

@@ -170,8 +170,10 @@ Application de bureau : l'interrupteur « Direct » est en tête de la rangée d
 
 - reste **à sa place** dans la liste ouverte, estompée, « Vendu », sans boutons, jusqu'au changement
   de verdict ou de page ; l'ordre affiché se fige jusque-là, verdicts, rangs et compteurs suivent ;
-- compte dans « N vendus en direct », en tête, et dans la liste « Vendus », montrée seulement s'il y en
-  a : la dernière vente d'abord, depuis l'ouverture de l'application.
+- compte dans « N vendus en direct », en tête, depuis l'ouverture de l'application. Il n'y a pas de
+  liste « Vendus » : la pièce vendue reste dans la liste de son verdict, comme ci-dessus.
+
+Un état mémorisé « vendus » (ancienne liste) retombe sur « vendre ».
 
 Une vente est une disparition entre deux états successifs du même compte
 ([ventesDirect.ts](../../../src/lib/ventesDirect.ts)) : un import, l'activation, la coupure, une

@@ -7,7 +7,7 @@ import type { ArtifactArchetype, ArtifactDetail, ElementKey } from '../../types'
 import { CODES_PROPORTIONNELS, trierArtefacts, type ArtefactJuge, type ArtefactsUtilises, type Cible, type MonstreJouable, type Raison, type RangLigne, type Verdict } from '../../lib/triArtefacts';
 import { chargerIndexCompetences, type IndexCompetences } from '../../lib/indexCompetences';
 import { ARTIFACT_MAIN, artifactSubName, splitArtifactSub } from '../../lib/effects';
-import { artifactEfficiency, artifactScore } from '../../lib/artifacts';
+import { artifactEfficiency } from '../../lib/artifacts';
 import { garderEnPlace } from '../../lib/ventesDirect';
 import { useDirectSwex } from '../../hooks/useCompteDirect';
 import { useLangue, useTraduction } from '../../hooks/useLangue';
@@ -26,7 +26,6 @@ import InterrupteurDirect from './InterrupteurDirect';
 const PAGE = 60;
 const AUCUN_CHERCHE = new Set<number>();
 const AUCUN_VENDU: readonly ArtifactDetail[] = [];
-type Liste = Verdict | 'vendus';
 const VERDICTS: Verdict[] = ['vendre', 'voir', 'garder'];
 const TON: Record<Verdict, string> = { garder: 'rgb(var(--good))', voir: 'rgb(var(--warn))', vendre: 'rgb(var(--bad))' };
 const PASTILLE: Record<Verdict, string> = { garder: 'bg-good-soft text-good', voir: 'bg-warn-soft text-warn', vendre: 'bg-bad-soft text-bad' };
@@ -57,7 +56,8 @@ export default function ArtifactsTri({ artifacts, monsters, box, utilises = AUCU
   const t = textes.triArtefacts;
   const langue = useLangue();
   const metric = useRuneMetric();
-  const [verdict, setVerdict] = useStickyState<Liste>('artefacts.tri.verdict', 'vendre');
+  // Une valeur mémorisée hors des trois verdicts (ancienne liste « vendus ») retombe sur « vendre ».
+  const [verdict, setVerdict] = useStickyState<Verdict>('artefacts.tri.verdict', 'vendre');
   const [page, setPage] = useState(0);
   const competences = useIndexCompetences();
   const tri = useMemo(() => trierArtefacts(artifacts, { monstres: monsters, box, competences, utilises }), [artifacts, monsters, box, competences, utilises]);
@@ -67,14 +67,14 @@ export default function ArtifactsTri({ artifacts, monsters, box, utilises = AUCU
   const enDirect = !!direct?.etat?.actif && direct.etat.disponible;
   const ventes = direct?.vendus ?? AUCUN_VENDU;
   const vendus = enDirect ? ventes : AUCUN_VENDU;
-  const choisie = verdict === 'vendus' && vendus.length === 0 ? 'vendre' : verdict;
+  const choisie: Verdict = VERDICTS.includes(verdict) ? verdict : 'vendre';
   // ⚠️ Un clic ne déplace pas ce qu'on vient de cliquer : la liste se compose avec les choix pris à
   // son ouverture, refaits au changement de verdict ou de page. Les compteurs suivent `choix`.
   // Après une vente en direct, l'ordre affiché se fige jusque-là aussi.
   const [ouverture, setOuverture] = useState({ poses: choix, ventes });
   const { poses } = ouverture;
   const vive = useMemo(
-    () => (choisie === 'vendus' ? [] : tri.juges.filter((j) => (poses[j.art.id] ?? j.verdict) === choisie).sort(ORDRE[choisie])),
+    () => tri.juges.filter((j) => (poses[j.art.id] ?? j.verdict) === choisie).sort(ORDRE[choisie]),
     [tri, poses, choisie],
   );
   const [affichee, setAffichee] = useState(vive);
@@ -92,8 +92,7 @@ export default function ArtifactsTri({ artifacts, monsters, box, utilises = AUCU
     return <p className="rounded-xl border border-border bg-panel px-4 py-6 text-center text-sm text-ink-dim">{textes.artefactsCompte.aucunInventaire}</p>;
   }
   const nombre = (n: number) => formatNombre(n, langue);
-  const total = choisie === 'vendus' ? vendus.length : liste.length;
-  const pages = Math.max(1, Math.ceil(total / PAGE));
+  const pages = Math.max(1, Math.ceil(liste.length / PAGE));
   const pageBornee = Math.min(page, pages - 1);
   const annonceVentes = vendus.length > 0 && (
     <span role="status" data-vendus-en-direct className="font-mono text-micro text-ink-dim">
@@ -104,7 +103,7 @@ export default function ArtifactsTri({ artifacts, monsters, box, utilises = AUCU
     setOuverture({ poses: choix, ventes });
     setPage(p);
   };
-  const choisirVerdict = (v: Liste) => {
+  const choisirVerdict = (v: Verdict) => {
     setVerdict(v);
     allerPage(0);
   };
@@ -136,60 +135,39 @@ export default function ArtifactsTri({ artifacts, monsters, box, utilises = AUCU
             c'est le premier élément du groupe, donc sa place ne bouge pas quand « Vendus » apparaît. */}
         <div className="flex min-w-0 flex-col items-start gap-3 lg:flex-row lg:items-center lg:gap-x-6">
           <InterrupteurDirect className="self-start lg:self-auto" />
-          <Segmented<Liste>
+          <Segmented<Verdict>
             size="md"
             value={choisie}
             onChange={choisirVerdict}
-            options={[
-              ...VERDICTS.map((v) => ({ key: v, label: `${t.verdicts[v]} · ${nombre(compte[v])}` })),
-              ...(vendus.length > 0 ? [{ key: 'vendus' as const, label: `${t.vendus} · ${nombre(vendus.length)}` }] : []),
-            ]}
+            options={VERDICTS.map((v) => ({ key: v, label: `${t.verdicts[v]} · ${nombre(compte[v])}` }))}
           />
         </div>
         {pages > 1 && <Pager page={pageBornee} pageCount={pages} onChange={allerPage} />}
       </div>
-      <p className="text-xs text-ink-dim">{choisie === 'vendus' ? t.explicationVendus : t.explication[choisie]}</p>
-      {choisie !== 'vendus' && <p className="text-xs text-ink-dim">{t.explicationRang}</p>}
+      <p className="text-xs text-ink-dim">{t.explication[choisie]}</p>
+      <p className="text-xs text-ink-dim">{t.explicationRang}</p>
 
-      {choisie !== 'vendus' && liste.length === 0 ? (
+      {liste.length === 0 ? (
         <p className="rounded-xl border border-border bg-panel px-4 py-6 text-center text-sm text-ink-dim">{t.aucun[choisie]}</p>
       ) : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(min(240px,100%),1fr))] items-start gap-2">
-          {choisie === 'vendus'
-            ? vendus.slice(pageBornee * PAGE, pageBornee * PAGE + PAGE).map((a) => (
-                <div key={a.id} data-vendu>
-                  <ArtTile
-                    art={a}
-                    score={artifactScore(a)}
-                    eff={artifactEfficiency(a)}
-                    metric={metric}
-                    cherches={AUCUN_CHERCHE}
-                    etiquetteRoll={t.roll}
-                    pied={
-                      <div className="border-t border-border/40 pt-1.5 text-micro">
-                        <EtiquetteVendu />
-                      </div>
-                    }
-                  />
-                </div>
-              ))
-            : liste.slice(pageBornee * PAGE, pageBornee * PAGE + PAGE).map((j) => {
-                const vendu = vendues.has(j.art.id);
-                return (
-                  <div key={j.art.id} data-verdict={vendu ? undefined : (choix[j.art.id] ?? j.verdict)} data-vendu={vendu || undefined} className={vendu ? 'opacity-50' : undefined}>
-                    <ArtTile
-                      art={j.art}
-                      score={j.score}
-                      eff={artifactEfficiency(j.art)}
-                      metric={metric}
-                      cherches={AUCUN_CHERCHE}
-                      etiquetteRoll={t.roll}
-                      apres={j.art.subs.map((s) => <RangDeLigne key={s.code} art={j.art} rang={j.rangs.find((r) => r.code === s.code)} />)}
-                      pied={<RaisonDuTri juge={j} choix={choix[j.art.id]} trancher={trancher} vendu={vendu} />}
-                    />
-                  </div>
-                );
-              })}
+          {liste.slice(pageBornee * PAGE, pageBornee * PAGE + PAGE).map((j) => {
+            const vendu = vendues.has(j.art.id);
+            return (
+              <div key={j.art.id} data-verdict={vendu ? undefined : (choix[j.art.id] ?? j.verdict)} data-vendu={vendu || undefined} className={vendu ? 'opacity-50' : undefined}>
+                <ArtTile
+                  art={j.art}
+                  score={j.score}
+                  eff={artifactEfficiency(j.art)}
+                  metric={metric}
+                  cherches={AUCUN_CHERCHE}
+                  etiquetteRoll={t.roll}
+                  apres={j.art.subs.map((s) => <RangDeLigne key={s.code} art={j.art} rang={j.rangs.find((r) => r.code === s.code)} />)}
+                  pied={<RaisonDuTri juge={j} choix={choix[j.art.id]} trancher={trancher} vendu={vendu} />}
+                />
+              </div>
+            );
+          })}
         </div>
       )}
       {pages > 1 && (
