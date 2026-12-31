@@ -50,12 +50,10 @@ export function testTriArtefactsDemande() {
   const devant = couvrir(piece([e(214, 2), e(225, 2)]));
   const jugees = quatre.map((a) => juge([...quatre, ...devant], a));
   egal(jugees.map((j) => j.raisons.some((r) => r.type === 'echelle' && r.code === 216)), [true, false, true, false], 'top 3 : le 2e à deux procs et le 4e n’y sont pas');
-  const second = juge([...quatre, ...devant], quatre[1]);
-  egal(second.topSansProcs, 216, '… et sa carte le dit');
   const exAequo = [resu(20, 3), resu(19, 3), resu(18, 3), resu(18, 3), resu(18, 2)];
   const jx = exAequo.map((a) => juge([...exAequo, ...devant], a));
   egal(jx.map((j) => j.raisons.some((r) => r.type === 'echelle' && r.code === 216)), [true, true, true, true, false], 'les ex æquo du 3e à trois procs en sont, pas celui à deux');
-  egal([jx[4].raisons[0].type === 'exAequo', jx[4].topSansProcs], [false, 216], '… écarté pour ses procs, pas sur un départage');
+  egal(jx[4].raisons[0].type === 'exAequo', false, '… écarté pour ses procs, pas sur un départage');
   const enchantee = piece([{ ...e(216, 19), enchant: true }, e(214, 2), e(225, 2)]);
   egal(juge([enchantee, ...devant], enchantee).raisons[0].type, 'echelle', 'une ligne convertie compte, sans procs');
   const quad = resu(17, 4);

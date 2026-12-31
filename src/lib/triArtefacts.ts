@@ -237,8 +237,6 @@ export interface ArtefactJuge {
   conversion?: { ligne: number; code: number };
   // Intangible : l'attribut ou le type où il est jugé, le plus favorable ; `rangs` est le sien.
   groupe?: Cible;
-  // Pièce non gardée : une propriété où elle est dans le top 3 avec trop peu de procs.
-  topSansProcs?: number;
   // Où la pièce est posée, la première qui vaut.
   ou?: 'equipe' | 'rta' | 'monstre';
   role: Role;
@@ -549,8 +547,6 @@ export function trierArtefacts(artifacts: readonly ArtifactDetail[], { monstres,
   // monstre, ils ne se disputent pas les mêmes places.
   const echelles: Echelle[] = [];
   const tenues = new Map<ArtifactDetail, Raison[]>();
-  // Les propriétés où la pièce est dans le top 3 sans que ce rang la garde.
-  const topSansProcs = new Map<ArtifactDetail, number[]>();
   const groupesEchelles = [...parCible].flatMap(([cle, deLaCible]) => [TOUTES_PRINCIPALES, ...PRINCIPALES].map((principale) => ({ cle, deLaCible: deLaCible.filter((a) => !a.intangible), principale })));
   for (const { cle, deLaCible, principale } of groupesEchelles) {
     const [sorte, cible] = cle.split('|') as [ArtifactKind, Cible];
@@ -577,7 +573,6 @@ export function trierArtefacts(artifacts: readonly ArtifactDetail[], { monstres,
       // Le top 3 se compte en valeurs : les ex æquo de la 3e en sont, sans départage.
       const dansLeTop = (a: ArtifactDetail) => tous.filter((x) => ligne(x).value > ligne(a).value).length < PLACES_TOUJOURS;
       const gardes = tous.filter((a, i) => (dansLeTop(a) && sure(a)) || ordinaire(a, i));
-      if (!commune) for (const a of tous) if (dansLeTop(a) && !gardes.includes(a)) topSansProcs.set(a, [...(topSansProcs.get(a) ?? []), code]);
       const seuil = gardes.length ? ligne(gardes[gardes.length - 1]).value : null;
       // Les pièces à la valeur du seuil, gardées ou non : plus que la place restante, c'est un départage.
       // ⚠️ Seules les places ordinaires départagent : au top 3, ce sont les procs qui écartent.
@@ -587,7 +582,6 @@ export function trierArtefacts(artifacts: readonly ArtifactDetail[], { monstres,
       const retenus = jokers.filter((a) => {
         if (!a.subs.some((s) => s.code === code)) return false;
         const gardee = (dansLeTop(a) && sure(a)) || ordinaire(a, tous.filter((x) => parValeur(code)(x, a) < 0).length);
-        if (!commune && dansLeTop(a) && !gardee) topSansProcs.set(a, [...(topSansProcs.get(a) ?? []), code]);
         return gardee;
       });
       for (const a of [...gardes, ...retenus]) {
@@ -776,12 +770,7 @@ export function trierArtefacts(artifacts: readonly ArtifactDetail[], { monstres,
       .find(({ l, e }) => e && ligneForte(l) && e.seuil === l.value && e.auSeuil + enPlus > 1);
     return e ? { ...j, verdict: 'voir', raisons: [{ type: 'exAequo', code: e.l.code, valeur: e.l.value, nb: e.e!.auSeuil + enPlus, raison: j.raisons[0] }] } : j;
   };
-  const finir = (art: ArtifactDetail): ArtefactJuge => {
-    const j = exAequo(rattraper(juger(art)));
-    // Un bon rang affiché sur une pièce non gardée doit s'expliquer : celui de sa ligne principale d'abord.
-    const codes = j.verdict === 'garder' ? undefined : topSansProcs.get(art);
-    return codes ? { ...j, topSansProcs: codes.includes(j.principale?.code ?? -1) ? j.principale!.code : codes[0] } : j;
-  };
+  const finir = (art: ArtifactDetail): ArtefactJuge => exAequo(rattraper(juger(art)));
   // Le groupe le plus favorable à un intangible : le verdict, puis la raison, puis le rang.
   const FORCE: Record<Verdict, number> = { garder: 0, voir: 1, vendre: 2 };
   const RAISONS_DE_GARDE = ['echelle', 'quad', 'multi'];

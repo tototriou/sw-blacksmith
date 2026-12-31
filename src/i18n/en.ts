@@ -2016,7 +2016,6 @@ export const en: Dictionnaire = {
     rang: (rang: number, sur: number) => `#${rang} / ${sur}`,
     rangAide: (rang: number, sur: number, groupe: string) => `#${rang} of ${sur} among your ${groupe} artifacts`,
     explicationRang: 'At the end of each line, its rank among your artifacts of the same attribute or type and main stat that have this property.',
-    autresEchelles: (n: number) => `and ${n} other propert${n > 1 ? 'ies' : 'y'} where it is among the best`,
     ou: { equipe: 'In a team', rta: 'In an RTA preset', monstre: 'Worn' },
     roll: 'Rerolled',
     jamaisRoll: 'Never rerolled',
@@ -2025,28 +2024,6 @@ export const en: Dictionnaire = {
     vendusEnDirect: (n: string, _nb: number) => `${n} sold live`,
     boutons: { garder: 'Keep', vendre: 'Sell', annuler: 'Undo' },
     uneFoisRoll: (pct: number) => `${pct}% after a reroll`,
-    apresRoll: (ligne: string, propriete: string, raison: string) => `After rerolling ${ligne} into ${propriete}: ${raison}`,
-    memeApresRoll: (ligne: string, propriete: string, raison: string) => `Even after rerolling ${ligne} into ${propriete}: ${raison}`,
-    raisons: {
-      quad: (propriete: string) => `Quad in ${propriete}: four upgrades on the same line.`,
-      exAequo: (nb: number, propriete: string, valeur: string) =>
-        `Tie: ${nb} artifacts have ${propriete} ${valeur}, and the lines of the kept ones fit better together.`,
-      echelle: (rang: number, sur: number, propriete: string, cible: string, seuil: string) =>
-        `#${rang} of ${sur} in ${propriete} (${cible}) · account threshold ${seuil}`,
-      multi: (lignes: number, rang: number, garder: number) => `${lignes} multi-hit lines: #${rang} of its group, the first ${garder} are kept.`,
-      multiDepasse: (rang: number, garder: number) => `Multi-hit #${rang} of its group on additional damage: only the first ${garder} are kept.`,
-      battu: (n: number) => `${n} comparable pieces do better on all its upgraded lines.`,
-      lignePrincipale: (propriete: string, valeur: string, procs: number, rang: number, sur: number, commune: boolean, garder: number, seuil: string | null) =>
-        `Its most upgraded line, ${propriete} ${valeur} (${procs ? `${procs} proc${procs > 1 ? 's' : ''}` : 'no proc'}), is #${rang} of ${sur}${commune ? ' all main stats combined' : ''}${seuil ? ` (the account keeps ${garder} at most, from ${seuil})` : ''}. Its other lines do not go with it.`,
-      peuCoherent: (coherence: number, mediane: number) => `Its lines fit poorly together: ${coherence}%, against ${mediane}% for an average comparable piece.`,
-      coherent: (lignes: number, profil: string) => `${lignes} lines for one monster (${profil}), not among the best.`,
-      peutServir: (monstres: string) => `Can serve ${monstres}.`,
-      aucunMonstre: 'No monster uses its lines together.',
-      aConvertir: (forte: string, ligne: string, multi: boolean) =>
-        `To reroll: keep ${forte} and convert ${ligne} into ${multi ? 'a second multi-hit property' : 'another property that goes with it'}.`,
-      topSansProcs: (propriete: string) => `${propriete}: in the top 3, but with fewer than 3 extra procs, that rank is not enough to keep it.`,
-      pasMonte: (reste: number) => `Not fully powered up: ${reste} upgrade${reste > 1 ? 's' : ''} to come.`,
-    },
   },
 
   artefactsCompte: {

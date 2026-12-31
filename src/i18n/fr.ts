@@ -2122,7 +2122,6 @@ export const fr = {
     rangAide: (rang: number, sur: number, groupe: string) => `${rang}${rang === 1 ? 're' : 'e'} sur ${sur} parmi tes artéfacts ${groupe}`,
     explicationRang:
       'Au bout de chaque ligne, son rang parmi tes artéfacts du même attribut ou type, de même stat principale, qui ont cette propriété.',
-    autresEchelles: (n: number) => `et ${n} autre${n > 1 ? 's' : ''} propriété${n > 1 ? 's' : ''} où il est parmi les meilleurs`,
     ou: { equipe: 'Dans une équipe', rta: 'Dans un preset RTA', monstre: 'Porté' },
     roll: 'Roll',
     jamaisRoll: 'Jamais roll',
@@ -2131,28 +2130,6 @@ export const fr = {
     vendusEnDirect: (n: string, nb: number) => `${n} vendu${nb > 1 ? 's' : ''} en direct`,
     boutons: { garder: 'Garder', vendre: 'Vendre', annuler: 'Annuler' },
     uneFoisRoll: (pct: number) => `${pct} % une fois roll`,
-    apresRoll: (ligne: string, propriete: string, raison: string) => `Après un roll de ${ligne} en ${propriete} : ${raison}`,
-    memeApresRoll: (ligne: string, propriete: string, raison: string) => `Même après un roll de ${ligne} en ${propriete} : ${raison}`,
-    raisons: {
-      quad: (propriete: string) => `Quad en ${propriete} : quatre améliorations sur la même ligne.`,
-      exAequo: (nb: number, propriete: string, valeur: string) =>
-        `Ex æquo : ${nb} artéfacts ont ${propriete} ${valeur}, et les lignes de ceux qui sont gardés vont mieux ensemble.`,
-      echelle: (rang: number, sur: number, propriete: string, cible: string, seuil: string) =>
-        `${rang}${rang === 1 ? 'er' : 'e'} sur ${sur} en ${propriete} (${cible}) · seuil du compte ${seuil}`,
-      multi: (lignes: number, rang: number, garder: number) => `${lignes} lignes multi-coups : ${rang}${rang === 1 ? 're' : 'e'} de son groupe, les ${garder} premières sont gardées.`,
-      multiDepasse: (rang: number, garder: number) => `Multi-coups ${rang}${rang === 1 ? 're' : 'e'} de son groupe sur les dégâts proportionnels : seules les ${garder} premières sont gardées.`,
-      battu: (n: number) => `${n} pièces comparables font mieux sur toutes ses lignes améliorées.`,
-      lignePrincipale: (propriete: string, valeur: string, procs: number, rang: number, sur: number, commune: boolean, garder: number, seuil: string | null) =>
-        `Sa ligne la plus montée, ${propriete} ${valeur} (${procs ? `${procs} proc${procs > 1 ? 's' : ''}` : 'sans proc'}), est ${rang}${rang === 1 ? 're' : 'e'} sur ${sur}${commune ? ' toutes principales confondues' : ''}${seuil ? ` (le compte en garde ${garder} au plus, à partir de ${seuil})` : ''}. Ses autres lignes ne vont pas avec.`,
-      peuCoherent: (coherence: number, mediane: number) => `Ses lignes vont mal ensemble : ${coherence} %, contre ${mediane} % pour une pièce comparable moyenne.`,
-      coherent: (lignes: number, profil: string) => `${lignes} lignes pour un même monstre (${profil}), sans être parmi les meilleures.`,
-      peutServir: (monstres: string) => `Peut servir à ${monstres}.`,
-      aucunMonstre: 'Aucun monstre ne se sert de ses lignes ensemble.',
-      aConvertir: (forte: string, ligne: string, multi: boolean) =>
-        `À roll : garde ${forte} et convertis ${ligne} en ${multi ? 'une deuxième propriété multi-coups' : 'une autre propriété qui va avec'}.`,
-      topSansProcs: (propriete: string) => `${propriete} : dans le top 3, mais avec moins de 3 procs supplémentaires, ce rang ne suffit pas à la garder.`,
-      pasMonte: (reste: number) => `Pas encore monté : ${reste} amélioration${reste > 1 ? 's' : ''} à venir.`,
-    },
   },
 
   // Les artéfacts du Compte : liste, résumé, top par propriété.

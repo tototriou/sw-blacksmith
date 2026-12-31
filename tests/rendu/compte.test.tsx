@@ -97,6 +97,9 @@ export function testRenduCompteArtefactsTri() {
   reinitialiserSticky('artefacts.');
   const raisons = [gardes, aVoir].flatMap((h) => [...h.matchAll(/data-raison="([a-zA-Z]+)"/g)].map((m) => m[1]));
   ok(raisons.length === 8 && texteVisible(aVoir).includes('cohérence'), `gardés et à voir : chaque artéfact, sa raison et sa cohérence (${raisons.join(', ')})`);
+  // La carte montre la cohérence, sans la phrase de raison (ni les lignes qui la suivaient).
+  const phrasesRetirees = ['Ses lignes vont mal ensemble', 'Peut servir à', 'pour un même monstre', 'Aucun monstre ne se sert', 'seuil du compte', 'Ex æquo :', 'Sa ligne la plus montée', 'Après un roll', 'Pas encore monté', 'mais avec moins de 3 procs', 'À roll : garde'];
+  ok(![gardes, aVoir].some((h) => phrasesRetirees.some((p) => texteVisible(h).includes(p))), 'la carte garde verdict, lieu, cohérence et boutons, sans phrase de raison');
 }
 
 // Où la pièce est posée se dit sur la tuile, sans la protéger ; un choix du joueur prime. La page
@@ -140,11 +143,12 @@ export function testRenduCompteArtefactsTriPortes() {
   ok(/data-roll[^>]*>.*?Roll<\/span>/.test(convertie), 'la ligne convertie porte « Roll »');
   egal((convertie.match(/data-jamais-roll/g) ?? []).length, (dormante.match(/data-jamais-roll/g) ?? []).length - 1, '… et la pièce n’a plus « Jamais roll »');
 
-  // Première d'une propriété avec deux procs seulement, et non gardée : la carte dit pourquoi.
-  // Seule de son attribut : première partout, sur des lignes trop faibles pour une place ordinaire.
+  // Première d'une propriété avec deux procs seulement, et non gardée : la carte ne dit plus pourquoi,
+  // elle montre la cohérence seule.
   faible.element = 'fire';
   faible.subs = [e(308, 8, 2), e(219, 3), e(400, 4), e(222, 4)];
-  ok(texteVisible(page('voir')).includes('dans le top 3, mais avec moins de 3 procs supplémentaires'), 'un bon rang qui ne suffit pas est expliqué');
+  const sansPhrase = texteVisible(page('voir'));
+  ok(!sansPhrase.includes('mais avec moins de 3 procs supplémentaires') && sansPhrase.includes('cohérence'), 'un bon rang qui ne suffit pas : pas de phrase, la cohérence reste');
 }
 
 export function testRenduCompteMonstres() {

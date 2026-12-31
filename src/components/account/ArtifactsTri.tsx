@@ -4,9 +4,9 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import type { ArtifactArchetype, ArtifactDetail, ElementKey } from '../../types';
-import { CODES_PROPORTIONNELS, trierArtefacts, type ArtefactJuge, type ArtefactsUtilises, type Cible, type MonstreJouable, type Raison, type RangLigne, type Verdict } from '../../lib/triArtefacts';
+import { trierArtefacts, type ArtefactJuge, type ArtefactsUtilises, type Cible, type MonstreJouable, type RangLigne, type Verdict } from '../../lib/triArtefacts';
 import { chargerIndexCompetences, type IndexCompetences } from '../../lib/indexCompetences';
-import { ARTIFACT_MAIN, artifactSubName, splitArtifactSub } from '../../lib/effects';
+import { ARTIFACT_MAIN } from '../../lib/effects';
 import { artifactEfficiency } from '../../lib/artifacts';
 import { garderEnPlace } from '../../lib/ventesDirect';
 import { useDirectSwex } from '../../hooks/useCompteDirect';
@@ -202,44 +202,11 @@ function EtiquetteVendu() {
   return <span className="inline-block flex-none rounded border border-border-soft bg-panel2 px-1.5 py-px font-semibold text-ink">{t.vendu}</span>;
 }
 
-// Le verdict, où est la pièce, la cohérence, la raison en une phrase, et le choix du joueur, au pied
-// de la tuile.
+// Le verdict, où est la pièce, la cohérence, et le choix du joueur, au pied de la tuile. La raison
+// (la phrase) ne s'affiche plus : la cohérence la porte ; `data-raison` la garde pour les tests.
 function RaisonDuTri({ juge, choix, trancher, vendu }: { juge: ArtefactJuge; choix?: Choix; trancher: (id: number, c: Choix | null) => void; vendu?: boolean }) {
-  const textes = useTraduction();
-  const t = textes.triArtefacts;
-  const jeu = textes.jeu;
-  const propriete = (code: number) => artifactSubName(code, jeu);
-  const valeur = (code: number, v: number) => splitArtifactSub({ code, value: v }, jeu).valeur || String(v);
-  const cible = (c: Cible) => nomCible(jeu, c);
-  const phrase = (r: Raison): string => {
-    switch (r.type) {
-      case 'quad': return t.raisons.quad(propriete(r.code));
-      case 'echelle': {
-        // Sans principale : une échelle commune aux trois.
-        const groupe = !r.principale ? cible(r.cible) : `${cible(r.cible)}, ${jeu.stats[ARTIFACT_MAIN[r.principale].stat]}`;
-        return t.raisons.echelle(r.rang, r.sur, propriete(r.code), groupe, valeur(r.code, r.seuil));
-      }
-      case 'multi': return t.raisons.multi(r.codes.length, r.rang, r.garder);
-      case 'multiDepasse': return t.raisons.multiDepasse(r.rang, r.garder);
-      case 'battu': return t.raisons.battu(r.battuPar);
-      case 'lignePrincipale': return t.raisons.lignePrincipale(propriete(r.ligne.code), valeur(r.ligne.code, r.ligne.valeur), r.ligne.procs, r.ligne.rang, r.ligne.sur, r.commune, r.garder, r.seuil === null || (!r.commune && r.ligne.code === juge.topSansProcs) ? null : valeur(r.ligne.code, r.seuil));
-      case 'peuCoherent': return t.raisons.peuCoherent(Math.round(r.coherence), Math.round(r.mediane));
-      case 'coherent': return r.monstres.length ? t.raisons.peutServir(r.monstres.join(', ')) : t.raisons.coherent(r.lignes, t.roles[r.role]);
-      case 'aucunMonstre': return t.raisons.aucunMonstre;
-      case 'aConvertir': return t.raisons.aConvertir(propriete(r.code), propriete(r.ligne), CODES_PROPORTIONNELS.includes(r.code));
-      case 'pasMonte': return t.raisons.pasMonte(r.reste);
-      case 'exAequo': return t.raisons.exAequo(r.nb, propriete(r.code), valeur(r.code, r.valeur));
-    }
-  };
-  const [premiere, ...autres] = juge.raisons;
-  // La conversion se dit quand elle décide ; `aConvertir` la porte déjà.
-  const { conversion } = juge;
-  let raison = phrase(premiere);
-  if (conversion) {
-    const [de, vers] = [propriete(conversion.ligne), propriete(conversion.code)];
-    if (premiere.type === 'coherent' || (premiere.type === 'multi' && premiere.codes.includes(conversion.code))) raison = t.apresRoll(de, vers, raison);
-    else if (premiere.type === 'peuCoherent') raison = t.memeApresRoll(de, vers, raison);
-  }
+  const t = useTraduction().triArtefacts;
+  const premiere = juge.raisons[0];
   const verdict = choix ?? juge.verdict;
   const actuelle = Math.round(juge.coherence);
   const atteignable = Math.round(juge.potentiel);
@@ -256,9 +223,6 @@ function RaisonDuTri({ juge, choix, trancher, vendu }: { juge: ArtefactJuge; cho
         {t.coherence(actuelle, t.roles[juge.role])}
         {atteignable > actuelle && ` · ${t.uneFoisRoll(atteignable)}`}
       </p>
-      <p className="mt-1 text-ink">{raison}</p>
-      {juge.topSansProcs !== undefined && <p className="text-ink">{t.raisons.topSansProcs(propriete(juge.topSansProcs))}</p>}
-      {autres.length > 0 && <p className="text-ink-dim">{t.autresEchelles(autres.length)}</p>}
       {(choix || juge.verdict !== 'garder') && (
         <div className={`mt-1.5 flex justify-end gap-1.5${vendu ? ' invisible' : ''}`}>
           {choix ? (

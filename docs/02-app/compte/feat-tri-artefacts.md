@@ -135,15 +135,15 @@ l'index des compétences.
   (`PART_A_CONVERTIR`) et une autre ligne sans amélioration à céder : **gardée** (« À roll »).
 - Vendue, pas au +15, deux lignes d'un même rôle : **à voir**.
 - Non gardée, à la valeur du seuil d'une échelle sur une ligne forte, faute de place (pas de procs) : **à
-  voir** (« Ex æquo »).
+  voir** (ex æquo).
 
 ## Le rang de chaque ligne
 
 Comme dans le jeu : la place de la ligne parmi les artéfacts de même sorte, même attribut ou type et
 **même principale** qui ont la propriété, lignes élémentaires comprises. Des ex æquo partagent leur
 rang ; un intangible se classe dans le groupe où il est jugé. Ce n'est pas la place dans l'échelle quand
-celle-ci confond les principales (élémentaires) : la raison « ligne la plus
-montée » donne alors le rang de l'échelle et le dit (« toutes principales confondues »).
+celle-ci confond les principales (élémentaires) : le rang affiché est alors celui de l'échelle commune,
+sans phrase qui le précise.
 
 ## Les cas limites, tranchés par le joueur
 
@@ -169,8 +169,9 @@ sur une pièce disparue est ignoré.
 - La ligne convertie porte l'étiquette « Roll » (« Rerolled »), en plus du nombre d'améliorations.
 - Au pied de la tuile : verdict, emplacement (« Dans une équipe », « Dans un preset RTA », « Porté »),
   « Jamais roll » (« Never rerolled ») si aucune ligne n'est convertie,
-  cohérence et rôle (« N % une fois roll » si le potentiel est plus haut), la raison en une phrase, qui
-  annonce le roll quand c'est lui qui décide.
+  cohérence et rôle (« N % une fois roll » si le potentiel est plus haut). **Pas de phrase de raison** :
+  la cohérence seule est dite sur la carte ; le verdict et la raison restent dans le calcul et les tests
+  (`data-raison` porte le type de la première raison).
 
 ## Les ventes en direct
 
