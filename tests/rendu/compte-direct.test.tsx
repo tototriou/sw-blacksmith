@@ -14,6 +14,7 @@ import { CHEMIN_PLUGIN_SWEX, FICHIER_PLUGIN_SWEX } from '../../src/lib/pluginSwe
 import { runesUtiliseesVides } from '../../src/lib/importAccount';
 import { fr } from '../../src/i18n/fr';
 import { en } from '../../src/i18n/en';
+import { amorcerMemoire, reinitialiserSticky } from '../../src/hooks/useStickyState';
 import { annoncePlugin, clePlugin } from '../../src/components/MiseAJourPlugin';
 import type { Monster } from '../../src/types';
 import { egal, faussLocalStorage, monstersJson, ok, titre } from '../outils';
@@ -44,6 +45,7 @@ const VUES: ['monstres' | 'runes' | 'artefacts', AccountView][] = [
   ['runes', 'optimisation'],
   ['artefacts', 'resume'],
   ['artefacts', 'liste'],
+  ['artefacts', 'tri'],
 ];
 
 function rendreAvec(valeur: DirectSwex | null, sub: 'monstres' | 'runes' | 'artefacts', vue: AccountView) {
@@ -78,6 +80,21 @@ export function testRenduCompteDirect() {
     ok(interrupteurs(html).length >= 1, `${sub} › ${vue} : l’interrupteur est parmi les filtres`);
     egal(rendreAvec(null, sub, vue).includes('data-interrupteur-direct'), false, `${sub} › ${vue} : sur le site, aucun`);
   }
+
+  titre('rendu · direct — les artéfacts vendus, dans le Tri');
+  const tri = (actif: boolean, vendus = ARTEFACTS.slice(0, 1)) =>
+    rendreAvec({ ...direct(etat({ actif })), vendus }, 'artefacts', 'tri');
+  const reste = tri(true);
+  ok(reste.includes('data-vendus-en-direct') && texteVisible(reste).includes(fr.triArtefacts.vendusEnDirect('1', 1)), 'en tête : le nombre de ventes');
+  ok(texteVisible(reste).includes(`${fr.triArtefacts.vendus} · 1`), 'la quatrième liste « Vendus »');
+  for (const html of [tri(true, []), tri(false)]) {
+    ok(!html.includes('data-vendus-en-direct') && !texteVisible(html).includes(`${fr.triArtefacts.vendus} ·`), 'sans vente, ou direct coupé : ni nombre ni liste');
+  }
+  amorcerMemoire({ 'artefacts.tri.verdict': 'vendus' });
+  const liste = tri(true);
+  reinitialiserSticky('artefacts.tri.');
+  egal([...liste.matchAll(/data-vendu="/g)].length, 1, 'la liste « Vendus » : la pièce vendue');
+  ok(texteVisible(liste).includes(fr.triArtefacts.vendu) && !texteVisible(liste).includes(fr.triArtefacts.boutons.garder + ' ' + fr.triArtefacts.boutons.vendre), 'avec son étiquette, sans boutons');
 
   titre('rendu · direct — ce que dit l’interrupteur');
   const rendu = (e: EtatDirectSwex | null) => rendre(<DirectSwexContext.Provider value={direct(e)}><InterrupteurDirect /></DirectSwexContext.Provider>);

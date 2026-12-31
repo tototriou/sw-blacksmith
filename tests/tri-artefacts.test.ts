@@ -5,6 +5,7 @@ import { ARTIFACT_SUB_MAX } from '../src/lib/artifacts';
 import { CLE_CHOIX_TRI, lireChoixTri } from '../src/hooks/useChoixTri';
 import { CLES_SESSION } from '../src/lib/session';
 import { AMELIORATIONS_QUAD, artefactsDesEquipes, CODES_AU_ROLL, artefactsPortes, BATTU_PAR, coherence, PENALITE_PRINCIPALE, PIECES_JOUEES_MINIMUM, PLACES_TOUJOURS, trierArtefacts, type ContexteTri, type MonstreJouable } from '../src/lib/triArtefacts';
+import { garderEnPlace, SANS_VENTE, suivreVentes } from '../src/lib/ventesDirect';
 import type { IndexCompetences } from '../src/lib/indexCompetences';
 import type { ArtifactDetail, EffectLine } from '../src/types';
 import { egal, ok, titre } from './outils';
@@ -363,4 +364,27 @@ export function testTriArtefactsChoix() {
   egal(lireChoixTri('{"1":"garder","2":"vendre","3":"autre"}'), { 1: 'garder', 2: 'vendre' }, 'seuls « garder » et « vendre » se relisent');
   for (const brut of [null, 'x', '[1]', 'null']) egal(lireChoixTri(brut), {}, `rien à relire : ${brut}`);
   ok((CLES_SESSION as readonly string[]).includes(CLE_CHOIX_TRI), 'les choix entrent dans une session');
+}
+
+export function testVentesDirect() {
+  titre('tri des artéfacts — les ventes en direct');
+  const [a, b, c] = [arte({}), arte({}), arte({})];
+  const compte = (artifacts: ArtifactDetail[], wizardId = 1) => ({ wizardId, artifacts });
+  const activation = suivreVentes(SANS_VENTE, compte([a, b, c]), true);
+  egal(activation.vendus, [], 'activation : rien n’est vendu');
+  const une = suivreVentes(activation, compte([a, c]), false);
+  egal(une.vendus, [b], 'disparue entre deux états : vendue');
+  const deux = suivreVentes(une, compte([c]), false);
+  egal(deux.vendus, [a, b], 'la dernière vente d’abord');
+  egal(suivreVentes(deux, compte([b, c]), false).vendus, [a], 'rachetée : plus vendue');
+  const coupe = suivreVentes(deux, null, true);
+  egal(coupe.vendus, [a, b], 'coupure : rien de plus, les ventes restent');
+  egal(suivreVentes(coupe, compte([]), true).vendus, [a, b], 'réactivation ou nouvelle connexion : rien de plus');
+  egal(suivreVentes(activation, compte([a]), true).vendus, [], 'lecture entière : pas une vente');
+  egal(suivreVentes(deux, compte([a], 2), false).vendus, [], 'un autre compte : ni vente, ni ventes du précédent');
+  ok(suivreVentes(deux, compte(deux.repere as ArtifactDetail[]), false) === deux, 'rien de changé : le même suivi');
+
+  const j = (art: ArtifactDetail, v = 0) => ({ art, v });
+  egal(garderEnPlace([j(a), j(b), j(c)], [j(c, 1), j(a, 1)], [b]).map((x) => [x.art.id, x.v]), [[a.id, 1], [b.id, 0], [c.id, 1]], 'après une vente : chacun à sa place');
+  egal(garderEnPlace([j(a), j(b)], [j(a)], []).length, 1, 'disparue sans vente : retirée');
 }

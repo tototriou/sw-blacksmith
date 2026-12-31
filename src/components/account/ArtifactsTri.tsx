@@ -7,9 +7,11 @@ import type { ArtifactArchetype, ArtifactDetail, ElementKey } from '../../types'
 import { CODES_PROPORTIONNELS, trierArtefacts, type ArtefactJuge, type ArtefactsUtilises, type Cible, type MonstreJouable, type Raison, type RangLigne, type Verdict } from '../../lib/triArtefacts';
 import { chargerIndexCompetences, type IndexCompetences } from '../../lib/indexCompetences';
 import { ARTIFACT_MAIN, artifactSubName, splitArtifactSub } from '../../lib/effects';
-import { artifactEfficiency } from '../../lib/artifacts';
+import { artifactEfficiency, artifactScore } from '../../lib/artifacts';
+import { garderEnPlace } from '../../lib/ventesDirect';
+import { useDirectSwex } from '../../hooks/useCompteDirect';
 import { useLangue, useTraduction } from '../../hooks/useLangue';
-import { useChoixTri, type Choix, type ChoixDuTri } from '../../hooks/useChoixTri';
+import { useChoixTri, type Choix } from '../../hooks/useChoixTri';
 import { useStickyState } from '../../hooks/useStickyState';
 import { useRuneMetric } from '../../hooks/useRuneMetric';
 import { formatNombre } from '../../i18n/format';
@@ -19,9 +21,12 @@ import Segmented from '../../ui/Segmented';
 import { ArtTile } from './ArtifactsList';
 import { CARTE_CHIFFRES_DOIGT, Kpi } from './SummaryBits';
 import Pager from './Pager';
+import InterrupteurDirect from './InterrupteurDirect';
 
 const PAGE = 60;
 const AUCUN_CHERCHE = new Set<number>();
+const AUCUN_VENDU: readonly ArtifactDetail[] = [];
+type Liste = Verdict | 'vendus';
 const VERDICTS: Verdict[] = ['vendre', 'voir', 'garder'];
 const TON: Record<Verdict, string> = { garder: 'rgb(var(--good))', voir: 'rgb(var(--warn))', vendre: 'rgb(var(--bad))' };
 const PASTILLE: Record<Verdict, string> = { garder: 'bg-good-soft text-good', voir: 'bg-warn-soft text-warn', vendre: 'bg-bad-soft text-bad' };
@@ -52,32 +57,54 @@ export default function ArtifactsTri({ artifacts, monsters, box, utilises = AUCU
   const t = textes.triArtefacts;
   const langue = useLangue();
   const metric = useRuneMetric();
-  const [verdict, setVerdict] = useStickyState<Verdict>('artefacts.tri.verdict', 'vendre');
+  const [verdict, setVerdict] = useStickyState<Liste>('artefacts.tri.verdict', 'vendre');
   const [page, setPage] = useState(0);
   const competences = useIndexCompetences();
   const tri = useMemo(() => trierArtefacts(artifacts, { monstres: monsters, box, competences, utilises }), [artifacts, monsters, box, competences, utilises]);
   const { choix, choisir: trancher } = useChoixTri();
+  // Les ventes ne se montrent qu'avec le compte en direct à l'écran.
+  const direct = useDirectSwex();
+  const enDirect = !!direct?.etat?.actif && direct.etat.disponible;
+  const ventes = direct?.vendus ?? AUCUN_VENDU;
+  const vendus = enDirect ? ventes : AUCUN_VENDU;
+  const choisie = verdict === 'vendus' && vendus.length === 0 ? 'vendre' : verdict;
   // ⚠️ Un clic ne déplace pas ce qu'on vient de cliquer : la liste se compose avec les choix pris à
   // son ouverture, refaits au changement de verdict ou de page. Les compteurs suivent `choix`.
-  const [poses, setPoses] = useState<ChoixDuTri>(choix);
-  const liste = useMemo(() => tri.juges.filter((j) => (poses[j.art.id] ?? j.verdict) === verdict).sort(ORDRE[verdict]), [tri, poses, verdict]);
+  // Après une vente en direct, l'ordre affiché se fige jusque-là aussi.
+  const [ouverture, setOuverture] = useState({ poses: choix, ventes });
+  const { poses } = ouverture;
+  const vive = useMemo(
+    () => (choisie === 'vendus' ? [] : tri.juges.filter((j) => (poses[j.art.id] ?? j.verdict) === choisie).sort(ORDRE[choisie])),
+    [tri, poses, choisie],
+  );
+  const [affichee, setAffichee] = useState(vive);
+  const figee = vendus.length > 0 && ventes !== ouverture.ventes;
+  if (!figee && affichee !== vive) setAffichee(vive);
+  const liste = useMemo(() => (figee ? garderEnPlace(affichee, tri.juges, vendus) : vive), [figee, affichee, tri, vendus, vive]);
+  const vendues = useMemo(() => new Set(vendus.map((a) => a.id)), [vendus]);
   const compte = useMemo(() => {
     const n: Record<Verdict, number> = { garder: 0, voir: 0, vendre: 0 };
     for (const j of tri.juges) n[choix[j.art.id] ?? j.verdict]++;
     return n;
   }, [tri, choix]);
 
-  if (artifacts.length === 0) {
+  if (artifacts.length === 0 && vendus.length === 0) {
     return <p className="rounded-xl border border-border bg-panel px-4 py-6 text-center text-sm text-ink-dim">{textes.artefactsCompte.aucunInventaire}</p>;
   }
   const nombre = (n: number) => formatNombre(n, langue);
-  const pages = Math.max(1, Math.ceil(liste.length / PAGE));
+  const total = choisie === 'vendus' ? vendus.length : liste.length;
+  const pages = Math.max(1, Math.ceil(total / PAGE));
   const pageBornee = Math.min(page, pages - 1);
+  const annonceVentes = vendus.length > 0 && (
+    <span role="status" data-vendus-en-direct className="font-mono text-micro text-ink-dim">
+      {t.vendusEnDirect(nombre(vendus.length), vendus.length)}
+    </span>
+  );
   const allerPage = (p: number) => {
-    setPoses(choix);
+    setOuverture({ poses: choix, ventes });
     setPage(p);
   };
-  const choisirVerdict = (v: Verdict) => {
+  const choisirVerdict = (v: Liste) => {
     setVerdict(v);
     allerPage(0);
   };
@@ -89,41 +116,77 @@ export default function ArtifactsTri({ artifacts, monsters, box, utilises = AUCU
         <span className="rounded-full border border-border-soft bg-panel2 px-2 py-0.5 font-mono text-micro text-ink-dim">
           {textes.artefactsCompte.compte(nombre(artifacts.length), artifacts.length)}
         </span>
+        {annonceVentes}
+        <InterrupteurDirect className="ml-auto" />
+      </div>
+      {/* Au doigt, sur leur ligne ; rien (pas même la marge) sans eux. */}
+      <div className="flex items-center justify-between gap-2.5 empty:hidden lg:hidden">
+        <InterrupteurDirect />
+        {annonceVentes}
       </div>
 
       <div className={`grid grid-cols-3 gap-2 lg:flex lg:gap-0 lg:overflow-hidden lg:rounded-xl lg:border lg:border-border-soft lg:bg-panel ${CARTE_CHIFFRES_DOIGT}`}>
         {VERDICTS.map((v, i) => (
-          <Kpi key={v} label={t.verdicts[v]} value={nombre(compte[v])} sub={t.partDuStock(Math.round((100 * compte[v]) / artifacts.length))} tone={TON[v]} bandeau premier={i === 0} />
+          <Kpi key={v} label={t.verdicts[v]} value={nombre(compte[v])} sub={t.partDuStock(Math.round((100 * compte[v]) / Math.max(1, artifacts.length)))} tone={TON[v]} bandeau premier={i === 0} />
         ))}
       </div>
 
       {!utilises.rta && <p className="text-xs text-warn">{t.presetsNonLus}</p>}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Segmented<Verdict> size="md" value={verdict} onChange={choisirVerdict} options={VERDICTS.map((v) => ({ key: v, label: `${t.verdicts[v]} · ${nombre(compte[v])}` }))} />
+        <Segmented<Liste>
+          size="md"
+          value={choisie}
+          onChange={choisirVerdict}
+          options={[
+            ...VERDICTS.map((v) => ({ key: v, label: `${t.verdicts[v]} · ${nombre(compte[v])}` })),
+            ...(vendus.length > 0 ? [{ key: 'vendus' as const, label: `${t.vendus} · ${nombre(vendus.length)}` }] : []),
+          ]}
+        />
         {pages > 1 && <Pager page={pageBornee} pageCount={pages} onChange={allerPage} />}
       </div>
-      <p className="text-xs text-ink-dim">{t.explication[verdict]}</p>
-      <p className="text-xs text-ink-dim">{t.explicationRang}</p>
+      <p className="text-xs text-ink-dim">{choisie === 'vendus' ? t.explicationVendus : t.explication[choisie]}</p>
+      {choisie !== 'vendus' && <p className="text-xs text-ink-dim">{t.explicationRang}</p>}
 
-      {liste.length === 0 ? (
-        <p className="rounded-xl border border-border bg-panel px-4 py-6 text-center text-sm text-ink-dim">{t.aucun[verdict]}</p>
+      {choisie !== 'vendus' && liste.length === 0 ? (
+        <p className="rounded-xl border border-border bg-panel px-4 py-6 text-center text-sm text-ink-dim">{t.aucun[choisie]}</p>
       ) : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(min(240px,100%),1fr))] items-start gap-2">
-          {liste.slice(pageBornee * PAGE, pageBornee * PAGE + PAGE).map((j) => (
-            <div key={j.art.id} data-verdict={choix[j.art.id] ?? j.verdict}>
-              <ArtTile
-                art={j.art}
-                score={j.score}
-                eff={artifactEfficiency(j.art)}
-                metric={metric}
-                cherches={AUCUN_CHERCHE}
-                etiquetteRoll={t.roll}
-                apres={j.art.subs.map((s) => <RangDeLigne key={s.code} art={j.art} rang={j.rangs.find((r) => r.code === s.code)} />)}
-                pied={<RaisonDuTri juge={j} choix={choix[j.art.id]} trancher={trancher} />}
-              />
-            </div>
-          ))}
+          {choisie === 'vendus'
+            ? vendus.slice(pageBornee * PAGE, pageBornee * PAGE + PAGE).map((a) => (
+                <div key={a.id} data-vendu>
+                  <ArtTile
+                    art={a}
+                    score={artifactScore(a)}
+                    eff={artifactEfficiency(a)}
+                    metric={metric}
+                    cherches={AUCUN_CHERCHE}
+                    etiquetteRoll={t.roll}
+                    pied={
+                      <div className="border-t border-border/40 pt-1.5 text-micro">
+                        <EtiquetteVendu />
+                      </div>
+                    }
+                  />
+                </div>
+              ))
+            : liste.slice(pageBornee * PAGE, pageBornee * PAGE + PAGE).map((j) => {
+                const vendu = vendues.has(j.art.id);
+                return (
+                  <div key={j.art.id} data-verdict={vendu ? undefined : (choix[j.art.id] ?? j.verdict)} data-vendu={vendu || undefined} className={vendu ? 'opacity-50' : undefined}>
+                    <ArtTile
+                      art={j.art}
+                      score={j.score}
+                      eff={artifactEfficiency(j.art)}
+                      metric={metric}
+                      cherches={AUCUN_CHERCHE}
+                      etiquetteRoll={t.roll}
+                      apres={j.art.subs.map((s) => <RangDeLigne key={s.code} art={j.art} rang={j.rangs.find((r) => r.code === s.code)} />)}
+                      pied={<RaisonDuTri juge={j} choix={choix[j.art.id]} trancher={trancher} vendu={vendu} />}
+                    />
+                  </div>
+                );
+              })}
         </div>
       )}
       {pages > 1 && (
@@ -153,9 +216,14 @@ function RangDeLigne({ art, rang }: { art: ArtifactDetail; rang?: RangLigne }) {
   );
 }
 
+function EtiquetteVendu() {
+  const t = useTraduction().triArtefacts;
+  return <span className="inline-block flex-none rounded border border-border-soft bg-panel2 px-1.5 py-px font-semibold text-ink">{t.vendu}</span>;
+}
+
 // Le verdict, où est la pièce, la cohérence, la raison en une phrase, et le choix du joueur, au pied
 // de la tuile.
-function RaisonDuTri({ juge, choix, trancher }: { juge: ArtefactJuge; choix?: Choix; trancher: (id: number, c: Choix | null) => void }) {
+function RaisonDuTri({ juge, choix, trancher, vendu }: { juge: ArtefactJuge; choix?: Choix; trancher: (id: number, c: Choix | null) => void; vendu?: boolean }) {
   const textes = useTraduction();
   const t = textes.triArtefacts;
   const jeu = textes.jeu;
@@ -199,7 +267,7 @@ function RaisonDuTri({ juge, choix, trancher }: { juge: ArtefactJuge; choix?: Ch
   return (
     <div className="border-t border-border/40 pt-1.5 text-micro leading-snug" data-raison={premiere.type}>
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className={`flex-none rounded px-1.5 py-px font-semibold ${PASTILLE[verdict]}`}>{t.verdicts[verdict]}</span>
+        {vendu ? <EtiquetteVendu /> : <span className={`flex-none rounded px-1.5 py-px font-semibold ${PASTILLE[verdict]}`}>{t.verdicts[verdict]}</span>}
         {juge.ou && <span className="truncate rounded border border-border-soft px-1.5 text-ink-dim" data-ou={juge.ou}>{t.ou[juge.ou]}</span>}
         {!juge.art.subs.some((s) => s.enchant) && <span className="flex-none whitespace-nowrap rounded border border-border-soft px-1.5 text-ink-dim" data-jamais-roll>{t.jamaisRoll}</span>}
         {choix && <span className="ml-auto flex-none font-semibold text-ink">{t.tonChoix}</span>}
@@ -211,7 +279,7 @@ function RaisonDuTri({ juge, choix, trancher }: { juge: ArtefactJuge; choix?: Ch
       <p className="mt-1 text-ink">{raison}</p>
       {autres.length > 0 && <p className="text-ink-dim">{t.autresEchelles(autres.length)}</p>}
       {(choix || juge.verdict !== 'garder') && (
-        <div className="mt-1.5 flex justify-end gap-1.5">
+        <div className={`mt-1.5 flex justify-end gap-1.5${vendu ? ' invisible' : ''}`}>
           {choix ? (
             bouton(t.boutons.annuler, null)
           ) : (

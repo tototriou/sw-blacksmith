@@ -310,6 +310,8 @@ Activé, et le fichier à jour :
   d'enregistré : le compte en direct vit en mémoire, et le fichier live se
   relit au lancement. Couper « Direct » ramène « Mon compte » au compte de
   l'app.
+- Le [tri des artéfacts](../compte/feat-tri-artefacts.md#les-ventes-en-direct) montre les pièces
+  vendues pendant que « Direct » suit la partie.
 
 ### Les équipes du jeu — [bureau/swexEquipes.ts](bureau/swexEquipes.ts)
 

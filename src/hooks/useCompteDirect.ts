@@ -1,9 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { swex, type EtatDirectSwex } from '../lib/bureau';
 import { creerSuiviDirect, type CompteDirect } from '../lib/compteDirect';
+import { SANS_VENTE, suivreVentes } from '../lib/ventesDirect';
 import type { BoxItem } from '../lib/applyAccount';
 import type { BoxMonster } from '../lib/importAccount';
-import type { Monster } from '../types';
+import type { ArtifactDetail, Monster } from '../types';
 
 // Le compte EN DIRECT, côté page — application de bureau (bureau/swex.ts,
 // src/lib/compteDirect.ts). Sur le site : inerte, `etat` reste `null`.
@@ -15,6 +16,8 @@ import type { Monster } from '../types';
 
 export interface DirectSwex {
   etat: EtatDirectSwex | null;
+  // Les artéfacts vendus en direct depuis l'ouverture de l'app, la dernière vente d'abord.
+  vendus?: readonly ArtifactDetail[];
   activer: (oui: boolean) => void;
   // Redemande l'état (plugin installé depuis, session commencée).
   relire: () => void;
@@ -33,6 +36,7 @@ export function useCompteDirect(
   const [etat, setEtat] = useState<EtatDirectSwex | null>(null);
   const [compte, setCompte] = useState<CompteDirect | null>(null);
   const suivi = useRef(creerSuiviDirect());
+  const [ventes, setVentes] = useState(SANS_VENTE);
   const appliquerRef = useRef(appliquer);
   appliquerRef.current = appliquer;
 
@@ -44,7 +48,11 @@ export function useCompteDirect(
     const desabonnerEtat = s.surEtatDirect(setEtat);
     // `recevoir` rend le MÊME compte quand les lignes ne touchent rien : pas
     // de rendu.
-    const desabonnerLignes = s.surLignesDirect(({ debut, lignes }) => setCompte(suivi.current.recevoir(lignes, debut)));
+    const desabonnerLignes = s.surLignesDirect(({ debut, lignes }) => {
+      const suivant = suivi.current.recevoir(lignes, debut);
+      setCompte(suivant);
+      setVentes((v) => suivreVentes(v, suivant, debut));
+    });
     return () => {
       vivant = false;
       desabonnerEtat();
@@ -93,8 +101,8 @@ export function useCompteDirect(
   }, []);
 
   const direct: DirectSwex = useMemo(
-    () => ({ etat, activer, relire, mettreAJour }),
-    [etat, activer, relire, mettreAJour]
+    () => ({ etat, vendus: ventes.vendus, activer, relire, mettreAJour }),
+    [etat, ventes.vendus, activer, relire, mettreAJour]
   );
   // Le compte à montrer dans « Mon compte » : seulement interrupteur ACTIVÉ et
   // fichier live de la dernière connexion.

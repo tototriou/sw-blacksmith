@@ -163,6 +163,23 @@ sur une pièce disparue est ignoré.
   cohérence et rôle (« N % une fois roll » si le potentiel est plus haut), la raison en une phrase, qui
   annonce le roll quand c'est lui qui décide.
 
+## Les ventes en direct
+
+Application de bureau : l'interrupteur « Direct » est en tête du tri
+([feat-swex-direct.md](../bureau/feat-swex-direct.md)). Activé, une pièce vendue en jeu :
+
+- reste **à sa place** dans la liste ouverte, estompée, « Vendu », sans boutons, jusqu'au changement
+  de verdict ou de page ; l'ordre affiché se fige jusque-là, verdicts, rangs et compteurs suivent ;
+- compte dans « N vendus en direct », en tête, et dans la liste « Vendus », montrée seulement s'il y en
+  a : la dernière vente d'abord, depuis l'ouverture de l'application.
+
+Une vente est une disparition entre deux états successifs du même compte
+([ventesDirect.ts](../../../src/lib/ventesDirect.ts)) : un import, l'activation, la coupure, une
+nouvelle connexion ou un autre compte n'en marquent aucune. Une vente faite entre-temps n'est donc pas
+comptée. Le moteur du plugin ne retire un artéfact que sur une vente (`SellArtifacts`). Une pièce de
+retour dans le compte n'est plus vendue ; un autre compte efface la liste. « Direct » coupé, rien ne
+s'affiche. Rien n'est enregistré.
+
 ## Choix à confirmer
 
 - Multi-coups : facteur 1,5 sur ceux qui sont joués (environ 200 pièces sur le compte de test).
