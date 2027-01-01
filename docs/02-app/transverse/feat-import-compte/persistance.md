@@ -26,7 +26,7 @@ IndexedDB n'a aucun de ces défauts, et son **structured clone** évite le
 ### Ce qu'on stocke
 
 Une base `swblacksmith`, un store `account`, **une clé fixe** `current` :
-`{ schema, savedAt, box, runes, artifacts, relics, crafts, usedRuneIds, relicUsageById, runeMarkerLabels, arenaDecks?, decksEnregistres?, artefactsRta? }`.
+`{ schema, savedAt, wizardId?, box, runes, artifacts, relics, crafts, usedRuneIds, relicUsageById, runeMarkerLabels, arenaDecks?, decksEnregistres?, artefactsRta? }`.
 
 - ⚠️ **Une base nommée `sw-forge` est reprise.**
   À la première ouverture, `reprendreAncienneBase` recopie son compte dans la
@@ -43,8 +43,12 @@ Une base `swblacksmith`, un store `account`, **une clé fixe** `current` :
   où `monsters.json` gagne un monstre, un compte enregistré resterait aveugle.
   En gardant la sortie brute, on re-mappe à chaque démarrage avec les données du
   jour.
-- ⚠️ **Le compte du joueur, et lui seul.** Les JSON d'autres joueurs importés
-  dans la comparaison restent en mémoire, comme les courbes partagées.
+- ⚠️ **Un seul compte, celui affiché.** Les JSON d'autres joueurs importés
+  dans la comparaison restent en mémoire, comme les courbes partagées. Au
+  bureau, les comptes quittés attendent hors de cette base
+  ([feat-travail-par-compte.md](../feat-travail-par-compte.md)).
+- ⚠️ **`wizardId` est facultatif**, comme le nom du compte : il reconnaît le
+  compte après un rechargement. Jamais affiché.
 - ⚠️ **`usedRuneIds` est stocké, pas recalculé.** Les decks ne vivent que dans
   l'**export brut**, qu'on ne conserve jamais (5 à 8 Mo) : sans cette liste, le
   filtre « Runes utilisées » s'éteindrait à chaque rechargement d'un compte
@@ -304,7 +308,9 @@ Ce qui part :
   repart vide, et un Ctrl+S réécrirait le fichier avec ce vide. La
   **connexion à Discord** aussi (`discord.json`), comme toute donnée gardée
   avec « Garder mes données ». Et l'**invocateur suivi** par SW Exporter est
-  lâché, sinon son export reviendrait au rechargement.
+  lâché, sinon son export reviendrait au rechargement ;
+- dans l'application de bureau, le **travail rangé des autres comptes**
+  ([feat-travail-par-compte.md](../feat-travail-par-compte.md)).
 
 Ce qui reste :
 

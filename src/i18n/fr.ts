@@ -1521,6 +1521,8 @@ export const fr = {
     swexEnLecture: (date: string) => `Export du ${date} — lecture en cours…`,
     exportCharge: (nom: string | null) => `${nom ? `Compte de ${nom}` : 'Compte'} chargé depuis SW Exporter`,
     exportMisAJour: (nom: string | null) => `${nom ? `Compte de ${nom}` : 'Compte'} mis à jour depuis SW Exporter`,
+    // Le travail d'un compte, repris en y revenant (application de bureau).
+    travailRepris: (nom: string | null) => `${nom ? `Compte de ${nom}` : 'Compte'} : ton travail est repris`,
     // L'arène dimensionnelle ouverte en jeu, lue par le plugin SWEX.
     dimensionMiseAJour: (n: number) =>
       `Arène dimensionnelle mise à jour depuis SW Exporter : ${n} équipe${n > 1 ? 's' : ''}`,
@@ -2206,6 +2208,7 @@ export const fr = {
     compteEnChargement: 'Ton compte se charge encore : la sauvegarde attend qu’il soit relu.',
     equipesEnChargement: 'Tes équipes enregistrées se relisent encore : la sauvegarde attend qu’elles le soient.',
     sessionEchec: 'La session n’a pas été enregistrée',
+    compteInchange: 'Le compte n’a pas changé : ton travail n’a pas pu être gardé',
     // Le stockage du navigateur refuse d'écrire, faute de place (App.tsx).
     stockagePlein:
       'Stockage plein : tes dernières modifications ne sont pas enregistrées et seront perdues à la fermeture. Exporte-les, puis supprime ce qui ne te sert plus.',
@@ -2228,6 +2231,7 @@ export const fr = {
       avertissementsTexte: 'Le reste de la session est chargé. Ceci n’a pas pu être repris :',
       comptePerime: 'Le compte de cette sauvegarde n’est plus lisible : réimporte ton export SWEX.',
       optimizerIllisible: 'Les critères de l’Optimizer étaient illisibles.',
+      travailIllisible: 'Le travail gardé de ce compte était illisible : l’app repart de son export.',
       equipesIllisibles: (n: number) => (n === 1 ? 'Une équipe de « Mes équipes » était illisible : laissée.' : `${n} équipes de « Mes équipes » étaient illisibles : laissées.`),
       optimizerLaisses: (champs: string) => `Des critères de l’Optimizer d’une autre forme : ${champs}.`,
     },
@@ -2255,7 +2259,10 @@ export const fr = {
     supprimerTitre: 'Supprimer toutes tes données ?',
     supprimerMessage:
       'Prépa RTA, équipes de siège, recommandations, monstres perso et compte importé seront effacés de cet appareil. Cette action est irréversible.',
-    // Dans l'application, la connexion à Discord part avec le reste.
+    // Dans les applications, la connexion à Discord part avec le reste ; au
+    // bureau, le travail rangé des autres comptes aussi.
+    supprimerMessageBureau:
+      'Prépa RTA, équipes, recommandations, monstres perso, compte importé, connexion à Discord et travail gardé de tes autres comptes seront effacés de cet appareil. Cette action est irréversible.',
     supprimerMessageApplication:
       'Prépa RTA, équipes, recommandations, monstres perso, compte importé et connexion à Discord seront effacés de cet appareil. Cette action est irréversible.',
     toutSupprimer: 'Tout supprimer',
@@ -2290,7 +2297,7 @@ export const fr = {
   changementCompte: {
     titre: 'Sauvegarder ta session ?',
     texte:
-      'Le compte de SW Exporter va remplacer ta prépa RTA, tes équipes de siège et d’arène et ta box. Les changements faits depuis ta dernière sauvegarde seront perdus si tu ne sauvegardes pas.',
+      'L’app ne sait pas à quel compte appartient ce travail, et ne peut pas le garder d’office. Le compte choisi va remplacer ta prépa RTA, tes équipes et ta box. Les changements faits depuis ta dernière sauvegarde seront perdus si tu ne sauvegardes pas.',
     sansSauvegarder: 'Changer sans sauvegarder',
     sauvegarderEtChanger: 'Sauvegarder et changer',
     // Avant de charger une session (« Charger… »).

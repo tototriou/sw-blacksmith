@@ -60,8 +60,8 @@ export default function SidebarCompte({
 
   // ⚠️ **App de bureau, dossier SW Exporter choisi** : la carte ouvre
   // un MENU — les invocateurs du dossier (celui suivi, coché), puis l'import
-  // d'un fichier. Choisir un autre invocateur change de compte : tout
-  // s'importe, après la proposition de sauvegarder (`useEtatSwex`).
+  // d'un fichier. Choisir un autre invocateur change de compte : le
+  // travail en cours se range, celui de l'autre revient (`useEtatSwex`).
   // Sans dossier, et sur le site : la carte importe, comme
   // avant.
   const { etat, choisirInvocateur } = useEtatSwex();

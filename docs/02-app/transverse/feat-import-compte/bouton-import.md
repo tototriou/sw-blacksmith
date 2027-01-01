@@ -36,6 +36,10 @@ toujours la prépa RTA, les équipes de siège et la box. Seuls restent les sort
 et les cibles de speed tuning d'une équipe qui a gardé ses monstres
 ([feat-speed-tick.md](../../siege/feat-speed-tick.md)).
 
+Dans l'application de bureau, le fichier d'un **autre compte** ne remplace rien
+et ne pose pas cette question : il fait changer de compte
+([feat-travail-par-compte.md](../feat-travail-par-compte.md)).
+
 Un import complet prend une vingtaine de millisecondes (un seul parse) : **pas
 d'écran d'attente**, il ne ferait que clignoter.
 
@@ -72,20 +76,19 @@ Exporter** et l'**invocateur** à suivre (ses exports `<nom>-<id>.json` à la
 racine) — l'invocateur aussi depuis la **carte du compte** de la barre
 latérale, qui devient alors un menu.
 
-- **Choisir un invocateur change de compte** : son export s'importe **en
-  entier**, comme l'import manuel — prépa RTA, défenses, attaques de siège
-  et « Mon compte » —, annoncé par « Compte de <invocateur> chargé depuis
-  SW Exporter », avec le récapitulatif de l'import. Choisir un **dossier**
-  qui ne contient qu'un export le désigne d'office : même import complet.
-  Rechoisir l'invocateur déjà suivi ne fait rien.
-- ⚠️ **Une page vide importe tout** : sans compte ni équipes (lancement
-  avec la conservation refusée), l'export de l'invocateur suivi s'importe en
-  entier — prépa RTA et siège compris —, comme après un choix.
+- **Choisir un invocateur change de compte** : le travail du compte affiché est
+  rangé et celui du compte choisi revient
+  ([feat-travail-par-compte.md](../feat-travail-par-compte.md)). Choisir un
+  **dossier** qui ne contient qu'un export le désigne d'office. Rechoisir
+  l'invocateur déjà suivi ne fait rien.
+- ⚠️ **Une page vide importe tout** : sans compte ni équipes (compte sans travail
+  rangé, ou lancement avec la conservation refusée), l'export de l'invocateur
+  suivi s'importe en entier — prépa RTA et siège compris —, annoncé par « Compte
+  de <invocateur> chargé depuis SW Exporter ».
 - ⚠️ **Un import manuel (un fichier JSON) lâche l'invocateur suivi** : le
   compte affiché vient du fichier, aucun invocateur n'est plus coché (carte
   du compte, Réglages) et les exports du dossier ne s'appliquent plus ; le
-  dossier, lui, reste choisi. Rechoisir un invocateur repart d'un import
-  complet.
+  dossier, lui, reste choisi.
 - **Puis chaque nouvel export de cet invocateur** — au lancement s'il est
   plus récent que le dernier lu, puis à chaque écriture tant que l'app est
   ouverte — met à jour **« Mon compte »** (box 6★, inventaire, reliques,
@@ -130,44 +133,19 @@ latérale, qui devient alors un menu.
     se connectant. Avec le plugin, les pages s'actualisent de la même façon pendant la partie, « Mon
     compte » excepté ; les défenses attendent la connexion
     ([feat-swex-direct.md](../../bureau/feat-swex-direct.md#les-équipes-du-jeu--bureauswexequipests)).
-- ⚠️ **Après le choix, jamais d'import complet sur une page pleine.** Il REMPLACE
-  la prépa RTA et le siège (classement RTA, leads et ticks remis à zéro) :
-  le faire à chaque connexion au jeu effacerait le travail de
-  l'utilisateur. Le processus principal ([bureau/swex.ts](bureau/swex.ts))
-  marque `complet` le seul export qui suit un choix, jusqu'à ce que la page
-  l'ait appliqué.
-- ⚠️ **Avant de changer de compte, la sauvegarde est proposée.** Choisir un
-  autre invocateur (carte du compte ou Réglages) ou un dossier, quand le
-  travail a changé depuis la dernière sauvegarde de session, ouvre
-  « Sauvegarder ta session ? » (`ChangementCompteDialog`) : « Le compte de
-  SW Exporter va remplacer ta prépa RTA, tes équipes de siège et ta box. Les
-  changements faits depuis ta dernière sauvegarde seront perdus si tu ne
-  sauvegardes pas. » Trois actions, empilées : « Changer sans sauvegarder »
-  (ton `danger`), « Annuler » (rien ne change, Échap aussi) et « Sauvegarder
-  et changer » (mise en avant, le focus) — une sauvegarde annulée ou en
-  échec ne change pas de compte. Désactivé avec la raison en infobulle
-  tant que le compte conservé se relit. Le « Remplacer les données
-  présentes ? » de l'import manuel n'est pas reposé.
-- **« Le travail a changé »** (`travailNonSauvegarde`, `src/lib/session.ts`) :
-  l'empreinte de la session (`empreinteTravail` — stockage et outils, sans
-  la date, la version ni le compte, que l'export redonne) diffère de celle
-  de la dernière sauvegarde. Sans sauvegarde depuis le lancement : dès
-  qu'il y a une prépa RTA ou des équipes de siège, ce que le changement
-  remplacerait. Demander pour rien coûte un clic ; ne pas demander peut
-  coûter la prépa.
+- ⚠️ **Jamais d'import complet sur une page pleine.** Il REMPLACE la prépa RTA
+  et le siège (classement RTA, leads et ticks remis à zéro) : le faire à chaque
+  connexion au jeu effacerait le travail de l'utilisateur. La page seule en
+  décide (`planExportSuivi`).
 - **Un seul chemin** : `appliquerTout` (App.tsx) est l'import complet,
-  appelé par l'import manuel et par le choix d'un invocateur ;
+  appelé par l'import manuel et par l'export reçu sur une page vide ;
   `appliquerCompte` en est la moitié « Mon compte », appelée par les exports
   suivants, après `suivrePages` (les autres pages) — même extraction, même enregistrement (selon « Garder
   mes données »), même remise à zéro de l'exclusion de runes et du speed
   tuning quand l'invocateur CHANGE (`wizard_id`).
 - Pas de question de conservation : le dossier est un réglage, posé une fois.
-- Vérifier : `node tests/run.mjs bureauswex session renduchangementcompte`
-  (l'annonce, le marquage `complet` du processus principal par contrôle de
-  source, l'empreinte, la modale) et `npm run bureau:preuve -- --swex` (le
-  branchement et le parcours entier dans l'app : la garde au choix du
-  dossier et de l'invocateur, « Annuler », « Changer sans sauvegarder »,
-  « Sauvegarder et changer », exports suivants).
+- Vérifier : `node tests/run.mjs bureauswex session renduchangementcompte` et
+  `npm run bureau:preuve -- --swex` (le parcours entier dans l'app).
 - Détail (surveillance, réglage retenu, export illisible) :
   [bureau/README.md](../../bureau/README.md#le-dossier-sw-exporter) § « Le dossier SW Exporter ».
 

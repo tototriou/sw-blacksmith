@@ -1,10 +1,10 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { EtatSwex, swex } from '../lib/bureau';
 
-// Ce qui précède un changement de compte (App.tsx) : proposer de sauvegarder
-// la session si le travail a changé, puis `changer`. Sans fournisseur, le
-// changement se fait tout de suite.
-export const GardeChangementCompte = createContext<((changer: () => void) => void) | null>(null);
+// Passer sur le compte d'un export du dossier (App.tsx, `ouvrirInvocateur`) :
+// le travail du compte affiché est rangé, celui du compte choisi repris. Sans
+// fournisseur, l'export est seulement suivi.
+export const OuvrirInvocateur = createContext<((e: EtatSwex['exports'][number]) => void) | null>(null);
 
 // L'état du dossier SW Exporter (application de bureau — voir
 // bureau/swex.ts), tenu à jour par le processus principal. Deux lecteurs :
@@ -40,20 +40,22 @@ export function useEtatSwex() {
     if (e) setEtat(e);
   };
 
-  // ⚠️ **Choisir un invocateur, ou un dossier qui en désigne un d'office,
-  // CHANGE DE COMPTE** : l'export qui suit remplace prépa RTA, siège et
-  // « Mon compte ». Ces choix passent donc par la garde, qui propose d'abord
-  // de sauvegarder. Choisir celui déjà suivi ne fait rien.
-  const garde = useContext(GardeChangementCompte);
-  const avecGarde = (faire: Parameters<typeof agir>[0]) => {
-    const changer = () => void agir(faire);
-    if (garde) garde(changer);
-    else changer();
+  // ⚠️ **Choisir un invocateur CHANGE DE COMPTE.** Choisir celui déjà suivi ne
+  // fait rien ; un dossier qui n'en a qu'un le désigne d'office.
+  const ouvrir = useContext(OuvrirInvocateur);
+  const choisir = (e: EtatSwex['exports'][number] | undefined) => {
+    if (!e) return;
+    if (ouvrir) ouvrir(e);
+    else void agir((s) => s.choisirInvocateur(e.fichier));
   };
   const choisirInvocateur = (fichier: string) => {
-    if (fichier === etat?.fichier) return;
-    avecGarde((s) => s.choisirInvocateur(fichier));
+    if (fichier !== etat?.fichier) choisir(etat?.exports.find((e) => e.fichier === fichier));
   };
-  const choisirDossier = () => avecGarde((s) => s.choisirDossier());
+  const choisirDossier = () =>
+    void agir(async (s) => {
+      const e = await s.choisirDossier();
+      if (e?.exports.length === 1) choisir(e.exports[0]);
+      return e;
+    });
   return { etat, agir, choisirInvocateur, choisirDossier };
 }

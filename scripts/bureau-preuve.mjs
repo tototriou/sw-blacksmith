@@ -12,14 +12,15 @@
 // par défaut) et choisit une session en cours, le second relit et
 // la réécrit par Ctrl+S — puis compare ; code de sortie 1 si quelque chose
 // s'est perdu.
-// `--swex` : le dossier SW Exporter sur des fixtures — choix (sauvegarde
-// proposée, puis import complet), export réécrit, rechargement,
-// sous-dossier `live` ; après le choix, prépa RTA et siège jamais touchés ;
-// puis le direct du plugin SWEX — « Direct » dans « Mon compte », une ligne
-// ajoutée au fichier live, la carte du plugin et « Mettre à jour mon compte »
-// de la page SW Exporter, rien d'écrit dans le dossier de SWEX ; enfin une
-// relance avec la conservation refusée (tout importé) et un import manuel qui
-// lâche l'invocateur suivi ; et « Tout supprimer », qui le lâche aussi.
+// `--swex` : le dossier SW Exporter sur des fixtures — du travail fait sur le
+// compte A, passage à B (travail de A rangé, app sur B seul), export réécrit,
+// rechargement, sous-dossier `live`, retour à A (travail revenu) ; le direct du
+// plugin SWEX — « Direct » dans « Mon compte », une ligne ajoutée au fichier
+// live, la carte du plugin et « Mettre à jour mon compte » de la page SW
+// Exporter, rien d'écrit dans le dossier de SWEX ; un import manuel d'un
+// troisième compte, sans « Remplacer » ; enfin une relance avec la conservation
+// refusée puis réacceptée, et « Tout supprimer » (userData/comptes, invocateur
+// suivi lâché).
 // `--session` (docs/02-app/transverse/) : conservation refusée,
 // « Sauvegarder » depuis les Paramètres, Ctrl K, Ctrl+S et la barre du haut,
 // puis « Sauvegarder sous… » ; chaque fichier relu par `lireSession`.
@@ -254,43 +255,70 @@ if (discord) {
   writeFileSync(resolve(fixtures, 'Autre-2.json'), JSON.stringify({ ...compte, wizard_info: { ...compte.wizard_info, wizard_id: 2, wizard_name: 'Autre' } }));
   const r = lancerElectronEtAttendre(
     { SWBLACKSMITH_PREUVE: dossier, SWBLACKSMITH_PREUVE_SWEX: fixtures, SWBLACKSMITH_PREUVE_COMPTE: source },
-    150_000,
+    240_000,
     exe
   );
   if (r.error) throw r.error;
   const res = JSON.parse(readFileSync(resolve(dossier, 'resultats-swex.json'), 'utf8'));
-  console.log(JSON.stringify(res, null, 2));
+  // Le travail rangé de A, relu par le vrai `lireSession`, puis retiré de
+  // l'affichage (tout le compte y est).
+  const { lireSession } = await chargerModule('src/lib/session.ts');
+  const lu = typeof res.rangeA === 'string' ? lireSession(res.rangeA) : { ok: false };
+  const rangeA = lu.ok
+    ? {
+        compte: lu.session.compte?.wizardName ?? null,
+        section: (JSON.parse(lu.session.stockage['swblacksmith-rta-v1'] ?? 'null')?.sections ?? []).includes(res.section),
+        equipes: JSON.parse(lu.session.stockage['swblacksmith-siege-defense-v1'] ?? 'null')?.teams?.length ?? 0,
+        monstre: lu.session.outils.optimizer?.selectedId ?? null,
+      }
+    : null;
+  delete res.rangeA;
+  console.log(JSON.stringify({ ...res, rangeA }, null, 2));
   // « 8 runes » → 8 ; illisible → NaN (jamais égal).
   const nombre = (texte) => Number(/^(\d+)/.exec(texte ?? '')?.[1] ?? NaN);
   const verdicts = {
-    'import manuel : prépa RTA et siège remplis': res.travailRempli === true,
+    'import manuel : prépa RTA et siège remplis': res.travailRempli === true && res.compteApresImport === 'Testeur',
     'deux invocateurs proposés, live/ ignoré': JSON.stringify(res.options) === JSON.stringify(['Choisir…', 'Autre', 'Testeur']),
-    'choix du dossier : la sauvegarde proposée d’abord': res.modaleDossier === true && res.changerSansSauvegarderDossier === 'cliqué',
     'carte du compte : menu des invocateurs, puis l’import': JSON.stringify(res.menuCompte) === JSON.stringify(['Autre', 'Testeur', 'Importer un fichier…']),
-    'invocateur choisi au menu : la sauvegarde proposée d’abord': res.choisirInvocateur === 'cliqué' && res.modaleInvocateur === true,
-    '« Annuler » : ni compte, ni réglage, ni travail changés':
-      res.annuler === 'cliqué' && res.apresAnnuler?.modale === false && res.apresAnnuler?.compte === 'Testeur' && res.apresAnnuler?.selecteur === '' && res.apresAnnuler?.travailInchange === true,
-    '« Changer sans sauvegarder » : tout importé, annoncé « chargé »':
-      res.changerSansSauvegarder === 'cliqué' &&
-      res.apresChoix?.compte === 'Autre' &&
-      res.apresChoix?.notification === 'Compte de Autre chargé depuis SW Exporter' &&
-      /^Import : .*monstres 6★.*monstres RTA/.test(res.apresChoix?.recapitulatif ?? ''),
-    'les Réglages suivent le même choix': res.selecteurReglages === 'Autre-2.json',
+    'l’invocateur du compte affiché : suivi sans redémarrer, rien de rangé, aucune boîte':
+      res.suivreA === 'cliqué' && res.apresSuivreA?.memePage === true && res.apresSuivreA?.compte === 'Testeur' &&
+      res.apresSuivreA?.selecteur === 'Testeur-1.json' && res.apresSuivreA?.boites === 'aucune' && res.apresSuivreA?.ranges?.length === 0,
+    'témoin : le fichier du même compte demande « Remplacer », et la preuve le voit':
+      /Remplacer/.test(res.temoinRemplacer ?? '') && res.temoinAnnuler === 'cliqué',
+    'travail fait sur A : une section RTA, une équipe de siège, un monstre dans l’Optimizer':
+      typeof res.section === 'string' && res.creerSection === 'cliqué' && res.ajouterEquipe === 'cliqué' && /^choisi/.test(res.monstre ?? '') &&
+      res.travailA?.photo?.sections?.includes(res.section) &&
+      nombre(res.travailA?.siege) === nombre(res.travailA?.siegeImport) + 1 && res.travailA?.photo?.monstre !== null,
+    'passer à B : la page redémarre sur B, sans aucune boîte':
+      res.versB?.geste === 'cliqué' && res.versB?.redemarree === true && res.versB?.compte === 'Autre' && res.versB?.boites === 'aucune' && res.versB?.selecteur === 'Autre-2.json',
+    'le travail de A rangé dans comptes/1.json, relu par lireSession':
+      res.versB?.ranges?.includes('1.json') && rangeA?.compte === 'Testeur' && rangeA.section === true &&
+      rangeA.equipes === res.travailA?.photo?.equipesDefense && rangeA.monstre === res.travailA?.photo?.monstre,
+    'B sans travail gardé : app vide, son export importé en entier':
+      res.versB?.notification === 'Compte de Autre chargé depuis SW Exporter' &&
+      /^Import : .*monstres 6★.*monstres RTA/.test(res.versB?.recapitulatif ?? ''),
+    'rien du travail de A chez B':
+      res.versB?.photo?.compte === 'Autre' && !res.versB.photo.sections.includes(res.section) &&
+      res.versB.siege === res.travailA?.siegeImport && res.versB.photo.monstre === null,
+    'Ctrl+S chez B écrit un autre fichier que celui de A': res.versB?.photo?.fichier !== null && res.versB?.photo?.fichier !== res.travailA?.photo?.fichier,
     'export réécrit : « Mon compte » relu, annoncé « mis à jour »': res.apresReecriture?.compte === 'Autre-bis' && res.apresReecriture?.notification === 'Compte de Autre-bis mis à jour depuis SW Exporter',
-    'invocateur déjà suivi, rechoisi : ni modale, ni import': res.memeInvocateur?.modale === false && res.memeInvocateur?.notification === 'aucune',
+    'invocateur déjà suivi, rechoisi : ni redémarrage, ni import': res.memeInvocateur?.memePage === true && res.memeInvocateur?.notification === 'aucune',
     'rechargement : rien de réannoncé, compte gardé': res.apresRechargement?.notification === 'aucune' && res.apresRechargement?.compte === 'Autre-bis',
     'écriture dans live/ : ignorée': res.apresLive?.notification === 'aucune',
-    'après le choix, prépa RTA et siège INCHANGÉS par les exports suivants':
+    'chez B, prépa RTA et siège INCHANGÉS par les exports suivants':
       res.apresReecriture?.travailInchange === true && res.memeInvocateur?.travailInchange === true && res.apresRechargement?.travailInchange === true,
-    '« Sauvegarder et changer » : la session écrite, puis tout importé':
-      res.modaleRetour === true &&
-      res.sauvegarderEtChanger === 'cliqué' &&
-      res.apresSauvegarde?.sessionsEcrites === 1 &&
-      res.apresSauvegarde?.compte === 'Testeur' &&
-      /^Import : /.test(res.apresSauvegarde?.recapitulatif ?? ''),
+    'revenir à A : redémarrage, aucune boîte, B rangé à son tour':
+      res.retourA?.geste === 'cliqué' && res.retourA?.redemarree === true && res.retourA?.compte === 'Testeur' && res.retourA?.boites === 'aucune' &&
+      res.retourA?.ranges?.includes('2.json') && /ton travail est repris/.test(res.retourA?.notification ?? ''),
+    'le travail de A est revenu : section RTA, équipe de siège, stockage identique':
+      res.retourA?.stockageIdentique === true && res.retourA?.photo?.sections?.includes(res.section) &&
+      res.retourA?.siege === res.travailA?.siege && res.retourA?.prepa === res.travailA?.prepa,
+    'et le monstre de l’Optimizer, et sa session en cours':
+      res.retourA?.photo?.monstre === res.travailA?.photo?.monstre && res.retourA?.photo?.fichier === res.travailA?.photo?.fichier,
     'réglage retenu (dossier, invocateur, dernier lu)': res.reglageRetenu?.fichier === 'Testeur-1.json' && typeof res.reglageRetenu?.dernierLu === 'number',
     'direct : l’interrupteur dans « Mon compte », coupé par défaut': res.directAvant?.interrupteur?.presse === 'false',
     'direct activé : même compte (fichier live de la même connexion)': res.directActive?.interrupteur?.presse === 'true' && res.directActive?.runes === res.directAvant?.runes,
+    'direct : le plugin ancien est notifié': /^Nouvelle version du plugin/.test(res.notifPlugin ?? ''),
     'direct : une rune vendue pendant la partie disparaît, sans notification':
       nombre(res.directVente?.runes) === nombre(res.directAvant?.runes) - 1 && res.directVente?.notification === 'aucune',
     'page SW Exporter : plugin ancien signalé, session en direct':
@@ -302,25 +330,38 @@ if (discord) {
     'rien d’écrit dans le dossier de SWEX':
       res.dossierSwexIntact?.export === true && res.dossierSwexIntact?.racine === true && JSON.stringify(res.dossierSwexIntact?.dossierPlugin) === JSON.stringify(['compte.live.jsonl']),
     'interrupteur retenu (coupé à la fin)': res.reglageRetenu?.direct === false,
-    'conservation refusée, relance : l’invocateur suivi importé en entier, prépa RTA comprise':
-      res.sansInterrupteur === true && res.refus === 'posé' &&
-      res.apresRelanceSansConservation?.conservation === '0' &&
-      res.apresRelanceSansConservation?.compte === 'Testeur' &&
-      /^[1-9]/.test(res.prepaAvantRefus ?? '') &&
-      res.apresRelanceSansConservation?.prepa === res.prepaAvantRefus,
-    'import manuel : l’invocateur lâché, le dossier gardé, aucun coché':
-      res.remplacerManuel === 'cliqué' &&
-      res.apresImportManuel?.compte === 'Manuel' &&
+    'import manuel d’un 3e compte : change de compte, sans « Remplacer »':
+      res.apresImportManuel?.geste === 'déposé' && res.apresImportManuel?.redemarree === true &&
+      res.apresImportManuel?.compte === 'Manuel' && res.apresImportManuel?.boites === 'aucune',
+    'le travail de A rangé, et rien de lui chez le 3e':
+      res.apresImportManuel?.ranges?.includes('1.json') && res.apresImportManuel?.siege === res.travailA?.siegeImport &&
+      res.apresImportManuel?.sections?.includes(res.section) === false,
+    'l’invocateur lâché, le dossier gardé, aucun coché':
       JSON.stringify(res.apresImportManuel?.menu) === JSON.stringify(['Autre', 'Testeur', 'Importer un fichier…']) &&
       res.apresImportManuel?.selecteur === '' &&
       res.apresImportManuel?.reglage?.fichier === null &&
       typeof res.apresImportManuel?.reglage?.dossier === 'string',
     'après l’import manuel, l’export de l’ancien invocateur ne s’applique plus':
       res.apresAncienExport?.compte === 'Manuel' && res.apresAncienExport?.notification === 'aucune',
+    'second retour à A, export changé entre-temps : travail toujours là':
+      res.secondRetourA?.redemarree === true && res.secondRetourA?.compte === 'Testeur-bis' && res.secondRetourA?.boites === 'aucune' &&
+      res.secondRetourA?.ranges?.includes('3.json') && res.secondRetourA?.photo?.sections?.includes(res.section) &&
+      res.secondRetourA?.siege === res.travailA?.siege && res.secondRetourA?.photo?.monstre === res.travailA?.photo?.monstre,
+    'conservation gardée d’office : pas d’interrupteur au bureau': res.sansInterrupteur === true,
+    'conservation refusée : plus aucun travail rangé sur le disque': res.refus === 'posé' && res.rangesApresRefus?.length === 0,
+    'conservation refusée, relance : l’invocateur suivi importé en entier, prépa RTA comprise':
+      res.apresRelanceSansConservation?.conservation === '0' &&
+      res.apresRelanceSansConservation?.compte === 'Testeur-bis' &&
+      /^[1-9]/.test(res.prepaAvantRefus ?? '') &&
+      res.apresRelanceSansConservation?.prepa === res.prepaAvantRefus &&
+      res.apresRelanceSansConservation?.ranges?.length === 0,
+    'conservation réacceptée : le travail gardé en mémoire revient sur le disque':
+      res.reaccepter === 'cliqué' && res.rangesReacceptes?.includes('2.json') && res.rangesReacceptes?.includes('3.json'),
+    '« Tout supprimer » efface aussi userData/comptes':
+      res.toutSupprimer === 'cliqué' && res.apresPurge?.geste === 'cliqué' && res.apresPurge?.redemarree === true && res.apresPurge?.dossierComptes === false,
     'Tout supprimer : le compte suivi ne revient pas':
       res.avantToutSupprimer?.compte === 'Testeur-bis' &&
       res.avantToutSupprimer?.reglage?.fichier === 'Testeur-1.json' &&
-      res.confirmer === 'cliqué' &&
       res.apresToutSupprimer?.compte !== 'Testeur-bis' &&
       res.apresToutSupprimer?.prepa !== res.avantToutSupprimer?.prepa &&
       res.apresToutSupprimer?.reglage?.fichier === null &&

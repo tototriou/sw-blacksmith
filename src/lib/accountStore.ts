@@ -49,6 +49,11 @@ export interface StoredAccount {
   // avant cette version n'a pas de nom : l'app affiche « Compte importé », et
   // le nom apparaît au prochain import.
   wizardName?: string | null;
+  // Identifiant du joueur (`wizard_id`) : reconnaître le compte après un
+  // rechargement, pour ranger son travail à son nom (application de bureau,
+  // docs/02-app/transverse/feat-travail-par-compte.md). Facultatif, comme le
+  // nom : absent d'un compte enregistré avant ce champ. Jamais affiché.
+  wizardId?: number | null;
   box: BoxMonster[];
   runes: RuneDetail[];
   artifacts: ArtifactDetail[];
@@ -123,9 +128,10 @@ const DB_NAME = 'swblacksmith';
 const ANCIENNE_BASE = 'sw-forge';
 const DB_VERSION = 1;
 const STORE = 'account';
-const KEY = 'current'; // ⚠️ clé FIXE : un seul compte, celui du joueur.
+const KEY = 'current'; // ⚠️ clé FIXE : un seul compte, celui qui est affiché.
 // Les JSON d'autres joueurs importés dans la comparaison de courbes restent en
-// mémoire — on ne stocke jamais le compte de quelqu'un d'autre sur sa machine.
+// mémoire. Au bureau, les comptes qu'on a quittés attendent dans les données de
+// l'application (bureau/travaux.ts), pas ici.
 
 /* --------------------------------------------------------------------------
  * Ouverture — toute erreur devient `null`, jamais une exception
@@ -364,6 +370,7 @@ export function saveAccount(
     | 'runeMarkerLabels'
     | 'exportedAt'
     | 'wizardName'
+    | 'wizardId'
     | 'arenaDecks'
     | 'decksEnregistres'
     | 'artefactsRta'
@@ -375,6 +382,7 @@ export function saveAccount(
       savedAt: Date.now(),
       exportedAt: data.exportedAt,
       wizardName: data.wizardName ?? null,
+      wizardId: data.wizardId ?? null,
       box: data.box,
       runes: data.runes,
       artifacts: data.artifacts,

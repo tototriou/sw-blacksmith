@@ -339,8 +339,7 @@ export default function testImport() {
   // L'export du compte suivi (dossier SW Exporter) : ce qu'en fait la page.
   const sansAttaques = { ...pleines, siegeOffense: 0 };
   const plan = (e: Partial<Parameters<typeof planExportSuivi>[0]>) =>
-    planExportSuivi({ complet: false, nouveau: true, aCompte: true, aDesEquipes: true, contenus: pleines, jamaisSuivies: [], ...e });
-  egal(plan({ complet: true, contenus: sansAttaques }), { tout: true, compte: true, pages: [], actualiser: [] }, 'après le choix d’un invocateur : tout');
+    planExportSuivi({ nouveau: true, aCompte: true, aDesEquipes: true, contenus: pleines, jamaisSuivies: [], ...e });
   egal(plan({ aCompte: false, aDesEquipes: false }), { tout: true, compte: true, pages: [], actualiser: [] }, 'page sans compte ni équipes : tout');
   egal(plan({}), { tout: false, compte: true, pages: [], actualiser: Object.keys(pleines) }, 'export nouveau, pages pleines : « Mon compte », et chacune actualisée');
   egal(plan({ contenus: sansAttaques }), { tout: false, compte: true, pages: ['siegeOffense'], actualiser: Object.keys(pleines).filter((x) => x !== 'siegeOffense') },
@@ -486,6 +485,7 @@ export default function testImport() {
   // manuelle de runes de l'Optimizer).
   egal(parseWizardId('{"wizard_id":6399149}'), 6399149, 'wizard_id lu depuis la racine');
   egal(parseWizardId('{"unit_list":[]}'), null, 'pas de wizard_id → aucune identité');
+  egal(parseWizardId('{"wizard_info":{"wizard_id":7}}'), 7, 'sans racine : celui de wizard_info');
   egal(parseWizardId('{"wizard_id":0}'), null, 'wizard_id à zéro → rejeté (jamais un vrai compte)');
   egal(parseWizardId('{"wizard_id":"abc"}'), null, 'wizard_id non numérique → rejeté');
 

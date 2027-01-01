@@ -128,6 +128,15 @@ export function supprimerEquipes(ids: readonly string[]): Promise<boolean> {
   });
 }
 
+// Les équipes d'un autre compte prennent la place de celles-ci (application de
+// bureau). ⚠️ Les entrées illisibles restent, comme à la relecture.
+export async function remplacerEquipes(equipes: readonly EquipeEnregistree[]): Promise<void> {
+  const gardees = new Set(equipes.map((e) => e.id));
+  const avant = await chargerEquipes();
+  await supprimerEquipes((avant?.equipes ?? []).map((e) => e.id).filter((id) => !gardees.has(id)));
+  await enregistrerEquipes(equipes);
+}
+
 export function viderEquipes(): Promise<boolean> {
   return enfiler(async () => (await transaction<undefined>('readwrite', (s) => s.clear())) !== null);
 }
