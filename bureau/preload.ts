@@ -87,6 +87,14 @@ contextBridge.exposeInMainWorld(
         };
       },
       equipesLues: (cle: string) => ipcRenderer.send('bureau:swex-equipes-lues', cle),
+      // Les marqueurs de runes changés depuis la connexion au jeu.
+      surMarqueurs: (rappel: (marqueurs: unknown) => void) => {
+        const ecouteur = (_e: unknown, marqueurs: unknown) => rappel(marqueurs);
+        ipcRenderer.on('bureau:swex-marqueurs', ecouteur);
+        return () => {
+          ipcRenderer.removeListener('bureau:swex-marqueurs', ecouteur);
+        };
+      },
       // Le direct : le fichier live du plugin, ligne à ligne, l'interrupteur,
       // et « Mettre à jour ».
       etatDirect: () => ipcRenderer.invoke('bureau:swex-direct-etat'),
@@ -148,6 +156,10 @@ contextBridge.exposeInMainWorld(
       charger: () => ipcRenderer.invoke('bureau:session-charger'),
       confirmerChargement: () => ipcRenderer.invoke('bureau:session-charger-confirmer'),
       aCharger: () => ipcRenderer.invoke('bureau:session-a-charger'),
+      // Changer de compte : ranger le travail de celui qu'on quitte, préparer
+      // celui du compte choisi pour le redémarrage (`aCharger`).
+      compteGarde: (id: string) => ipcRenderer.invoke('bureau:compte-garde', id),
+      changerCompte: (demande: unknown) => ipcRenderer.invoke('bureau:compte-changer', demande),
       choisirDossier: () => ipcRenderer.invoke('bureau:session-choisir-dossier'),
       oublierDossier: () => ipcRenderer.invoke('bureau:session-oublier-dossier'),
       oublier: () => ipcRenderer.invoke('bureau:session-oublier'),

@@ -26,7 +26,7 @@ IndexedDB n'a aucun de ces défauts, et son **structured clone** évite le
 ### Ce qu'on stocke
 
 Une base `swblacksmith`, un store `account`, **une clé fixe** `current` :
-`{ schema, savedAt, box, runes, artifacts, relics, crafts, usedRuneIds, relicUsageById, runeMarkerLabels, arenaDecks?, decksEnregistres? }`.
+`{ schema, savedAt, wizardId?, box, runes, artifacts, relics, crafts, usedRuneIds, relicUsageById, runeMarkerLabels, arenaDecks?, decksEnregistres?, artefactsRta? }`.
 
 - ⚠️ **Une base nommée `sw-forge` est reprise.**
   À la première ouverture, `reprendreAncienneBase` recopie son compte dans la
@@ -43,8 +43,12 @@ Une base `swblacksmith`, un store `account`, **une clé fixe** `current` :
   où `monsters.json` gagne un monstre, un compte enregistré resterait aveugle.
   En gardant la sortie brute, on re-mappe à chaque démarrage avec les données du
   jour.
-- ⚠️ **Le compte du joueur, et lui seul.** Les JSON d'autres joueurs importés
-  dans la comparaison restent en mémoire, comme les courbes partagées.
+- ⚠️ **Un seul compte, celui affiché.** Les JSON d'autres joueurs importés
+  dans la comparaison restent en mémoire, comme les courbes partagées. Au
+  bureau, les comptes quittés attendent hors de cette base
+  ([feat-travail-par-compte.md](../feat-travail-par-compte.md)).
+- ⚠️ **`wizardId` est facultatif**, comme le nom du compte : il reconnaît le
+  compte après un rechargement. Jamais affiché.
 - ⚠️ **`usedRuneIds` est stocké, pas recalculé.** Les decks ne vivent que dans
   l'**export brut**, qu'on ne conserve jamais (5 à 8 Mo) : sans cette liste, le
   filtre « Runes utilisées » s'éteindrait à chaque rechargement d'un compte
@@ -60,6 +64,9 @@ Une base `swblacksmith`, un store `account`, **une clé fixe** `current` :
 - ⚠️ **`decksEnregistres` aussi**, pour la même raison : les decks enregistrés du
   jeu (`parseDecksEnregistres`, [decks-enregistres.md](decks-enregistres.md)),
   sources de « Mes équipes ». Mal formé, il est oublié, pas le compte.
+- ⚠️ **`artefactsRta` aussi** : les artéfacts des presets RTA (`parseArtefactsRta`),
+  que le [tri des artéfacts](../../compte/feat-tri-artefacts.md) ne propose jamais
+  à la vente. Absent, seules les pièces portées sont protégées, et le tri demande de réimporter.
 - `schema` (`ACCOUNT_SCHEMA`, **7**) est à **incrémenter dès qu'un extracteur
   produit un champ de plus** : un enregistrement d'un autre schéma est ignoré à
   la lecture, et l'app invite à réimporter — sinon elle afficherait des
@@ -84,6 +91,22 @@ des clics). Deux conséquences voulues :
 - une purge déclenchée après un import → **l'effacement tient**. Une écriture en
   retard ne doit jamais ressusciter un compte que l'utilisateur vient d'effacer :
   une action explicite annulée par un effet de bord invisible, c'est le pire cas.
+
+### Dans l'application de bureau : gardé d'office
+
+⚠️ **Décision de l'utilisateur** : au bureau, tout est gardé d'office. Rien n'est demandé à
+l'import ni à la première équipe, et les Paramètres n'ont pas d'interrupteur « Garder mes données »
+(`conservationDOffice`). L'app est installée sur la machine de l'utilisateur : tout perdre à chaque
+fermeture (travail, compte, connexion à Discord) surprend plus que le garder.
+
+- **« Tout supprimer » est le seul moyen d'effacer**, sur un ordinateur partagé par exemple. Sa
+  confirmation nomme aussi la connexion à Discord, qui part avec le reste.
+
+- **Un refus reste un refus** (`etatDepuisStockage`, `parDefaut`) : le défaut ne vaut que sans choix
+  enregistré. Qui l'avait refusé garde l'interrupteur et la question à l'import, jusqu'à ce qu'il
+  accepte. ⚠️ L'interrupteur réactivé reste en place jusqu'à la prochaine ouverture des
+  Paramètres : un clic ne déplace pas ce qu'on vient de cliquer.
+- **Le site et l'application Android ne changent pas** : rien n'y est conservé sans accord.
 
 ### La question est POSÉE, pas planquée dans un réglage
 
@@ -209,7 +232,8 @@ utilisateur**, où les navigateurs accordent plus volontiers.
 ## Un seul interrupteur pour toute l'app — [usePersistence.ts](src/hooks/usePersistence.ts)
 
 Prépa RTA, équipes de siège, recommandations, catégories, monstres perso **et**
-compte importé sont conservés **si et seulement si** l'utilisateur l'a accepté.
+compte importé sont conservés **si et seulement si** l'utilisateur l'a accepté — au bureau, tant
+qu'il ne l'a pas refusé.
 Rien n'est envoyé à un serveur. Aucune authentification.
 
 - ⚠️ **Un seul régime de mémoire.** Si les équipes survivaient au
@@ -219,6 +243,10 @@ Rien n'est envoyé à un serveur. Aucune authentification.
 - ⚠️ **Aucun hook de données n'appelle `localStorage.setItem` directement** :
   tout passe par `saveLocal`. C'est ce qui garantit qu'un refus vaut pour l'app
   entière, et qu'un futur état persistant n'ouvrira pas une fuite.
+- **`saveLocalDiffere` regroupe les écritures** d'une valeur lourde (les recommandations) : 300 ms
+  après le dernier changement, 2 s au plus après le premier. ⚠️ Ce qui attend s'écrit avant toute
+  lecture (`lireTravail`) et quand la page se ferme ou se masque ; « Tout supprimer » l'annule,
+  sinon le rechargement le ressusciterait.
 - **Exception** : les **réglages** restent écrits, par leur propre hook — choix
   de conservation, mesure de score, langue, thème, thème clair, overcap, adversaire de référence,
   builds les plus rapides, forme des résultats de l'Optimizer (cartes ou
@@ -242,6 +270,20 @@ Rien n'est envoyé à un serveur. Aucune authentification.
   jour retirerait en silence une conservation dont il dispose depuis toujours.
   Un réglage seul ne vaut pas consentement.
 
+### Stockage plein
+
+`localStorage` tient environ 5 Mo pour toute l'app. Au-delà, le navigateur refuse l'écriture : la
+valeur d'avant reste sur le disque, la nouvelle n'est que dans le miroir et serait perdue à la
+fermeture.
+
+- `saveLocal` reconnaît ce refus (`estErreurDeQuota`) et retient la clé ; `useStockagePlein` est
+  vrai tant qu'une clé attend. Une écriture réussie de la même clé, son oubli ou une purge l'en
+  retire.
+- `App.tsx` affiche alors une notification d'alerte, qui reste jusqu'à la croix. ⚠️ **Une seule fois
+  par lancement** : près du plafond, chaque frappe est un refus.
+- ⚠️ Un stockage **bloqué** (navigation privée) n'est pas un stockage plein : rien ne s'affiche, le
+  réglage est déjà grisé.
+
 ## « Tout supprimer » — `clearAllData` dans [App.tsx](src/App.tsx)
 
 Le bouton est la dernière ligne du bloc « Mes données » des Paramètres, section Compte et données
@@ -264,10 +306,14 @@ Ce qui part :
 - dans l'**application de bureau**, la **session en cours** est oubliée : l'app
   repart vide, et un Ctrl+S réécrirait le fichier avec ce vide. La
   **connexion à Discord** aussi (`discord.json`), comme toute donnée gardée
-  avec « Garder mes données ».
+  avec « Garder mes données ». Et l'**invocateur suivi** par SW Exporter est
+  lâché, sinon son export reviendrait au rechargement ;
+- dans l'application de bureau, le **travail rangé des autres comptes**
+  ([feat-travail-par-compte.md](../feat-travail-par-compte.md)).
 
 Ce qui reste :
 
+- dans l'application de bureau, le **dossier de SW Exporter** choisi ;
 - les **réglages** (`CLES_DE_REGLAGE`) : choix de conservation, mesure de
   score, langue, thème, thème clair, overcap, adversaire de référence, builds les plus rapides,
   objectifs du compte, recommandations masquées ;

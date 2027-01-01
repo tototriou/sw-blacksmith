@@ -10,57 +10,7 @@
 // La version affichée dans le pied de page vient, elle, de `package.json`
 // (`__APP_VERSION__`, injecté par Vite) : les deux doivent rester alignées.
 
-import type { Langue } from '../i18n/langue';
-import { RELEASES_EN } from './releases.en';
-
-export type ChangeKind = 'feat' | 'fix' | 'docs';
-
-export interface ReleaseChange {
-  kind: ChangeKind;
-  scope: string; // « Siège », « Mon compte »… dans la langue du journal, comme l'interface
-  text: string; // ce que ça change POUR LE JOUEUR, pas le détail technique
-}
-
-export interface Release {
-  // ⚠️ `null` tant que le numéro n'est PAS DÉCIDÉ. Une version se développe
-  // sans savoir si elle sortira en corrective ou en mineure — c'est ce qu'elle
-  // contient à la fin qui tranche. Écrire un numéro d'avance oblige à le
-  // corriger en route ; `null` dit simplement « pas encore fixé », et la page
-  // affiche « En préparation ». Le numéro s'écrit ici au moment de publier.
-  version: string | null; // « 1.1.0 »
-  date: string; // ISO court, « 2026-08-09 »
-  title: string; // résumé en une ligne
-  highlights?: string[]; // 1 à 3 points mis en avant
-  changes: ReleaseChange[];
-  // ⚠️ `false` quand AUCUN tag Git ne correspond : le lien « GitHub ↗ » est
-  // alors masqué au lieu de mener à un 404. C'est le cas de la 1.0.0, publiée
-  // avant que le dépôt existe. Une version en préparation (`version: null`) n'a
-  // pas de tag non plus : le lien est masqué sans avoir à le préciser.
-  tag?: boolean;
-}
-
-// Libellé d'une version pour l'interface : « v1.4.0 », ou, tant que le numéro
-// n'est pas tranché, `enPreparation` (« En préparation », du dictionnaire).
-// ⚠️ Le « v » est porté ICI et non par l'appelant : préfixé en dur, il donnait
-// « vEn préparation ».
-export function libelleVersion(version: string | null, enPreparation: string): string {
-  return version === null ? enPreparation : `v${version}`;
-}
-
-// La couleur de chaque sorte de changement ; son nom vient du dictionnaire
-// (`nouveautes.sortes`).
-export const CHANGE_META: Record<ChangeKind, { color: string }> = {
-  feat: { color: 'text-good' },
-  fix: { color: 'text-warn' },
-  docs: { color: 'text-ink-dim' },
-};
-
-// Le journal dans la langue de l'interface. ⚠️ **Un journal par langue**, de
-// même forme : une version, une ligne ajoutée ici s'ajoute aussi dans
-// releases.en.ts, au même rang (test : `testJournalAligne`).
-export function journal(langue: Langue): Release[] {
-  return langue === 'en' ? RELEASES_EN : RELEASES;
-}
+import type { Release } from './journal';
 
 // Le journal en FRANÇAIS, la plus RÉCENTE en premier — c'est l'ordre d'affichage.
 //
@@ -69,6 +19,33 @@ export function journal(langue: Langue): Release[] {
 // détail d'implémentation — tout ça vit dans les commits et dans `docs/`.
 // Si une ligne dépasse ~15 mots, c'est qu'elle raconte l'implémentation.
 export const RELEASES: Release[] = [
+  {
+    version: '2.8.4',
+    date: '2026-12-30',
+    title: 'L’app s’ouvre plus vite et garde mieux tes données',
+    changes: [
+      { kind: 'fix', scope: 'Application', text: 'L’app s’ouvre plus vite : chaque page se charge quand on en a besoin, dans ta langue seulement.' },
+      { kind: 'fix', scope: 'Application', text: 'Ouvrir un menu ou la recherche répond plus vite, surtout dans l’Optimizer, la RTA et le siège.' },
+      { kind: 'fix', scope: 'Application', text: 'Quand le stockage du navigateur est plein, l’app le dit au lieu de perdre tes modifications sans prévenir.' },
+      { kind: 'fix', scope: 'Application', text: 'Après une coupure du réseau, les compétences d’un monstre se rechargent sans relancer l’app.' },
+      { kind: 'fix', scope: 'Application', text: 'Les polices sont livrées avec l’app : même aspect sans réseau, et plus aucune demande à Google.' },
+      { kind: 'fix', scope: 'Recommandations', text: 'Une recommandation s’enregistre quand tu poses la frappe, plus à chaque lettre, et celles de Discord prennent jusqu’à deux fois moins de place.' },
+      { kind: 'fix', scope: 'Siège', text: 'Passer des recommandations aux statistiques ou aux paramètres ne relit plus tous les salons Discord à chaque fois.' },
+      { kind: 'feat', scope: 'Siège', text: 'Publier le compte rendu d’un membre propose d’office le salon à son nom.' },
+      { kind: 'fix', scope: 'Siège', text: 'Tu restes connecté à Discord jusqu’à ce que tu te déconnectes, sans avoir à te reconnecter.' },
+      { kind: 'fix', scope: 'Application', text: 'Au bureau, tes données sont gardées d’office, sans réglage ; « Tout supprimer » les efface. Si tu l’avais refusé, rien ne change.' },
+      { kind: 'fix', scope: 'Mon compte', text: 'Au bureau, les marqueurs de runes changés en jeu se mettent à jour pendant la partie, même « Direct » coupé.' },
+      { kind: 'fix', scope: 'Mon compte', text: 'Un marqueur renommé en jeu prend son nouveau nom sans reconnexion, une fois le plugin SW Blacksmith Live mis à jour.' },
+      { kind: 'fix', scope: 'Mon compte', text: 'Au bureau, un fichier importé à la main s’affiche tout de suite, marqueurs compris, même si « Direct » était activé.' },
+      { kind: 'feat', scope: 'Mon compte', text: 'Au bureau, chaque compte garde son travail (RTA, siège, arènes, Optimizer, équipes) : change de compte, il t’attend au retour.' },
+      { kind: 'fix', scope: 'Application', text: 'Au bureau, charger une session reprend aussi « Mes équipes ».' },
+      { kind: 'feat', scope: 'Mon compte', text: 'Artéfacts : le nouvel onglet « Tri » dit lesquels vendre pour libérer de la place, avec les règles à recopier en jeu.' },
+      { kind: 'feat', scope: 'Siège', text: 'Siège et arène : la vitesse d’un monstre dit aussi s’il atteint le tick 4 (358) ou le tick 7 (205), ou combien il lui manque.' },
+      { kind: 'feat', scope: 'Siège', text: '« Vérifier mes speed » accepte les ticks 4 et 7, et dit entre quels ticks est un monstre mal calé, avec les deux écarts.' },
+      { kind: 'feat', scope: 'Siège', text: 'Siège et arène : l’icône de vitesse, sur chaque monstre, dit combien il lui manque pour chaque tick sous un buff de vitesse.' },
+      { kind: 'feat', scope: 'Siège', text: 'Siège et arène : « Rapide 286 » et « Lent 239 » règlent d’un clic la vitesse de runes du monstre pour atteindre le tick.' },
+    ],
+  },
   {
     version: '2.8.3',
     date: '2026-12-24',

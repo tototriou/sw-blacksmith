@@ -12,6 +12,11 @@
 // redémarre vide, et un Ctrl+S machinal écraserait la sauvegarde avec ce vide.
 // La page dit à chaque changement si elle conserve (`bureau:session-retenir`),
 // et le fichier retenu n'est repris qu'à sa PREMIÈRE réponse, si elle est oui.
+//
+// Changer de compte (`bureau:compte-changer`) passe aussi par ici : le travail du
+// compte quitté est une session, rangée d'office (bureau/travaux.ts), et la page
+// redémarre sur celle du compte choisi par le même chemin que « Charger… ».
+// Spec : docs/02-app/transverse/feat-travail-par-compte.md.
 
 import { app, BrowserWindow, dialog, ipcMain } from 'electron';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -23,9 +28,12 @@ import {
   dossierSessions,
   ecrireSansRisque,
   etatDe,
+  idCompteValide,
   EtatSession,
+  lireDemandeCompte,
   lireDossierRetenu,
   lireSessionRetenue,
+  lireSessionsParCompte,
   codeErreur,
   nomProposeValide,
   sessionLaPlusRecente,
@@ -33,6 +41,7 @@ import {
   texteSessionValide,
 } from './sessionPur';
 import { textesBureau } from './textes';
+import { travauxParCompte } from './travaux';
 
 export type IssueSession =
   | { issue: 'enregistree'; etat: EtatSession }
@@ -46,6 +55,22 @@ export type IssueChargement =
   | { issue: 'annulee' }
   | { issue: 'echec'; motif: 'pas-une-session' | 'lecture'; code: string | null };
 
+// « Changer de compte » : prêt (la page redémarre), ou rien n'a changé.
+export type IssueCompte =
+  | { issue: 'pret' }
+  | { issue: 'annulee' }
+  | { issue: 'echec'; motif: 'pas-une-session' | 'rangement'; code: string | null };
+
+// Ce que la page redémarrée applique avant son premier rendu : une session
+// choisie (« Charger… »), ou le travail d'un compte (`texte` nul : aucun, elle
+// repart vide), avec le fichier importé à la main qu'elle appliquera ensuite.
+export type ACharger =
+  | { motif: 'session'; texte: string; nom: string }
+  | { motif: 'compte'; texte: string | null; nom: string | null; importe: string | null; communs: string | null };
+
+// Le dossier SW Exporter, vu d'ici : quel export suivre (bureau/swex.ts).
+export interface SuiviCompte { connu: (fichier: unknown) => boolean; suivre: (fichier: string | null, repris: boolean) => boolean }
+
 // Mode preuve : aucune boîte ne s'ouvre. Le dossier SW Blacksmith « choisi »
 // est `dossier` ; « Sauvegarder sous… » rend `<dossier>/sessions/<n>-<nom>` ;
 // « Charger… », la session la plus récente de `<dossier>/sessions`.
@@ -58,7 +83,8 @@ export interface PreuveSession {
 // session en cours : la connexion à Discord (bureau/discord.ts).
 export interface SuiviConservation { retenir: (oui: boolean) => void; oublier: () => void }
 
-export function brancherSession(fenetre: BrowserWindow, preuve?: PreuveSession, suivre?: SuiviConservation) {
+export function brancherSession(fenetre: BrowserWindow, swex: SuiviCompte, preuve?: PreuveSession, suivre?: SuiviConservation) {
+  const travaux = travauxParCompte(join(app.getPath('userData'), 'comptes'));
   const cheminRetenu = () => join(app.getPath('userData'), 'session.json');
   const cheminReglage = () => join(app.getPath('userData'), 'dossier-swblacksmith.json');
   let courante: string | null = null;
@@ -67,6 +93,10 @@ export function brancherSession(fenetre: BrowserWindow, preuve?: PreuveSession, 
   // mais il reste retenu pour l'ouverture suivante, jusqu'à ce qu'une
   // sauvegarde ou « Tout supprimer » le remplace.
   let absente: string | null = null;
+  // La session en cours des comptes quittés : chacun retrouve la sienne.
+  // ⚠️ Sans cela, un Ctrl+S après le changement écrirait le travail d'un compte
+  // dans le fichier de l'autre.
+  let parCompte: Record<string, string> = {};
   let dossier = lireDossier();
   let retenir = false;
   let repris = false;
@@ -77,7 +107,7 @@ export function brancherSession(fenetre: BrowserWindow, preuve?: PreuveSession, 
   // (`lue`), puis gardé jusqu'à ce que la page redémarrée le demande
   // (`aCharger`). En mémoire seulement : une fermeture entre-temps l'oublie.
   let lue: { chemin: string; texte: string } | null = null;
-  let aCharger: { texte: string; nom: string } | null = null;
+  let aCharger: ACharger | null = null;
 
   const deLaPage = (e: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent) => e.sender === fenetre.webContents;
   const envoyer = (canal: string, valeur: unknown) => {
@@ -111,7 +141,7 @@ export function brancherSession(fenetre: BrowserWindow, preuve?: PreuveSession, 
   function memoriser() {
     try {
       const chemin = courante ?? absente;
-      if (retenir && chemin) writeFileSync(cheminRetenu(), JSON.stringify({ chemin }, null, 2));
+      if (retenir && (chemin || Object.keys(parCompte).length)) writeFileSync(cheminRetenu(), JSON.stringify({ chemin, parCompte }, null, 2));
       else rmSync(cheminRetenu(), { force: true });
     } catch {
       /* disque en lecture seule : la session en cours vaut pour cette ouverture */
@@ -123,7 +153,9 @@ export function brancherSession(fenetre: BrowserWindow, preuve?: PreuveSession, 
     repris = true;
     if (!retenir) return;
     try {
-      const chemin = lireSessionRetenue(JSON.parse(readFileSync(cheminRetenu(), 'utf8')));
+      const retenu: unknown = JSON.parse(readFileSync(cheminRetenu(), 'utf8'));
+      parCompte = { ...lireSessionsParCompte(retenu), ...parCompte };
+      const chemin = lireSessionRetenue(retenu);
       // Introuvable : pas de session en cours, la prochaine sauvegarde en crée
       // une. Mais il reste retenu (`absente`) : un support pas encore monté
       // n'efface pas la session de l'utilisateur.
@@ -232,9 +264,11 @@ export function brancherSession(fenetre: BrowserWindow, preuve?: PreuveSession, 
 
   // « Garder mes données » : la page le redit au chargement et à chaque
   // changement. La session en cours, elle, reste jusqu'à la fermeture.
-  ipcMain.handle('bureau:session-retenir', (e, oui: unknown) => {
+  ipcMain.handle('bureau:session-retenir', async (e, oui: unknown) => {
     if (!deLaPage(e) || typeof oui !== 'boolean') return null;
     retenir = oui;
+    // Disque plein ou en lecture seule : le travail rangé reste en mémoire.
+    await travaux.conserver(oui).catch(() => {});
     reprendre();
     memoriser();
     suivre?.retenir(oui);
@@ -319,7 +353,7 @@ export function brancherSession(fenetre: BrowserWindow, preuve?: PreuveSession, 
   // redémarre pour l'appliquer.
   ipcMain.handle('bureau:session-charger-confirmer', (e) => {
     if (!deLaPage(e) || !lue) return null;
-    aCharger = { texte: lue.texte, nom: basename(lue.chemin) };
+    aCharger = { motif: 'session', texte: lue.texte, nom: basename(lue.chemin) };
     courante = lue.chemin;
     absente = null;
     lue = null;
@@ -336,12 +370,52 @@ export function brancherSession(fenetre: BrowserWindow, preuve?: PreuveSession, 
     return r;
   });
 
+  ipcMain.handle('bureau:compte-garde', (e, id: unknown) => (deLaPage(e) && idCompteValide(id) ? travaux.lire(id) !== null : null));
+
+  // Changer de compte : le travail du compte quitté est rangé, celui du compte
+  // choisi attend la page, qui redémarre. ⚠️ **Un échec d'écriture ne change
+  // rien** : le travail serait perdu.
+  ipcMain.handle('bureau:compte-changer', async (e, brut: unknown): Promise<IssueCompte | null> => {
+    if (!deLaPage(e)) return null;
+    const demande = lireDemandeCompte(brut);
+    if (!demande || (demande.fichier !== null && !swex.connu(demande.fichier))) return { issue: 'echec', motif: 'pas-une-session', code: null };
+    if (occupe) return { issue: 'annulee' };
+    occupe = true;
+    try {
+      const { depart, vers, fichier, importe, communs } = demande;
+      if (depart) {
+        try {
+          await travaux.ranger(depart.id, depart.texte);
+        } catch (err) {
+          return { issue: 'echec', motif: 'rangement', code: codeErreur(err) };
+        }
+        const chemin = courante ?? absente;
+        if (chemin) parCompte[depart.id] = chemin;
+        else delete parCompte[depart.id];
+      }
+      const texte = travaux.lire(vers.id);
+      swex.suivre(fichier, texte !== null);
+      aCharger = { motif: 'compte', texte, nom: vers.nom, importe, communs };
+      const sienne = texte === null ? null : (parCompte[vers.id] ?? null);
+      courante = sienne && existsSync(sienne) ? sienne : null;
+      absente = courante ? null : sienne;
+      delete parCompte[vers.id];
+      memoriser();
+      repondre();
+      return { issue: 'pret' };
+    } finally {
+      occupe = false;
+    }
+  });
+
   // « Tout supprimer » : l'app repart vide, elle n'a plus de session en cours,
-  // ni de connexion à Discord. Le dossier SW Blacksmith, un réglage, reste.
+  // ni de travail gardé d'un autre compte, ni de connexion à Discord. Le dossier SW Blacksmith, un réglage, reste.
   ipcMain.handle('bureau:session-oublier', (e) => {
     if (!deLaPage(e)) return null;
     courante = null;
     absente = null;
+    parCompte = {};
+    travaux.oublier();
     memoriser();
     suivre?.oublier();
     return repondre();

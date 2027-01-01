@@ -22,6 +22,7 @@ import { PREFIXE_FICHIER } from '../marque';
 import { OPTIMIZER_MEMBERS_STORAGE_KEY } from './optimizerMemberStorage';
 import { OPTIMIZER_BACKUP_STORAGE_KEY } from './optimizerBackup';
 import { lireCompetencesInvocateur } from './competencesInvocateur';
+import { recosCompletes } from './recoStockage';
 import { triDesResultats } from './colonnesResultats';
 import { CLE_ECRAN_PARTAGE } from './volets';
 import { LANGUES } from '../i18n/langue';
@@ -34,8 +35,11 @@ export const VERSION_SESSION = 2;
 // une session, et elles seules — à la relecture, une clé hors de
 // cette liste est ignorée. Hors liste, à dessein : « Garder mes données »
 // (`-persist-v1`), propre à l'appareil, et les anciennes clés déjà migrées.
-export const CLES_SESSION = [
-  // Le travail.
+//
+// Le travail d'UN compte : ce qui décrit ses monstres, ses équipes et ses
+// objectifs. Au bureau, changer de compte le range et reprend celui du compte
+// choisi (docs/02-app/transverse/feat-travail-par-compte.md).
+export const CLES_COMPTE = [
   'swblacksmith-rta-v1',
   'swblacksmith-rta-categories-v1',
   'swblacksmith-rta-backup-v1',
@@ -48,12 +52,19 @@ export const CLES_SESSION = [
   'swblacksmith-arene-dimension-defense-v1',
   'swblacksmith-arene-dimension-offense-v1',
   'swblacksmith-arene-dimension-runes-v1',
-  'swblacksmith-siege-recos-v1',
   'swblacksmith-siege-comptes-rendus-v1',
-  'swblacksmith-custom-monsters-v1',
   'swblacksmith-optimizer-lists-v1',
   OPTIMIZER_MEMBERS_STORAGE_KEY,
   OPTIMIZER_BACKUP_STORAGE_KEY,
+  // Du JSON, relu par `lireObjectifsStockes` (objectifsCompte.ts).
+  'swblacksmith-objectifs-compte-v1',
+] as const;
+
+// Commun à tous les comptes : un changement de compte n'y touche pas.
+export const CLES_COMMUNES = [
+  // Du travail qui ne dépend d'aucune box.
+  'swblacksmith-siege-recos-v1',
+  'swblacksmith-custom-monsters-v1',
   // Les réglages.
   'swblacksmith-theme-v1',
   'swblacksmith-theme-clair-v1',
@@ -63,10 +74,10 @@ export const CLES_SESSION = [
   'swblacksmith-adversaire-reference-v1',
   // Du JSON, relu et validé par son hook (`lireReglageBuildsRapides`).
   'swblacksmith-builds-rapides-v1',
-  // Du JSON aussi, relu par `lireObjectifsStockes` (objectifsCompte.ts).
-  'swblacksmith-objectifs-compte-v1',
   'swblacksmith-optimizer-resultats-forme-v1',
 ] as const;
+
+export const CLES_SESSION = [...CLES_COMPTE, ...CLES_COMMUNES] as const;
 
 // La forme de chaque valeur, telle que son hook l'ÉCRIT. ⚠️ Pas toutes du
 // JSON : les réglages sont des mots ou des `0`/`1` écrits tels quels.
@@ -196,7 +207,7 @@ export function composerSession(s: SourcesSession): Session {
   const stockage: Session['stockage'] = {};
   for (const cle of CLES_SESSION) {
     const v = s.stockage[cle];
-    if (typeof v === 'string') stockage[cle] = v;
+    if (typeof v === 'string') stockage[cle] = cle === 'swblacksmith-siege-recos-v1' ? recosCompletes(v) : v;
   }
   const memoire: Record<string, unknown> = {};
   for (const [cle, v] of Object.entries(s.memoire)) {
@@ -251,7 +262,8 @@ export type ErreurSession =
   | { code: 'travailIllisible' }
   | { code: 'valeurIllisible'; cle: string };
 // `equipesIllisibles` porte le nombre d'équipes de « Mes équipes » laissées.
-export type AvertissementSession = 'comptePerime' | 'optimizerIllisible' | { code: 'equipesIllisibles'; nombre: number };
+// `travailIllisible` : le travail gardé d'un compte n'a pas pu se relire.
+export type AvertissementSession = 'comptePerime' | 'optimizerIllisible' | 'travailIllisible' | { code: 'equipesIllisibles'; nombre: number };
 
 export type LectureSession =
   | { ok: true; session: Session; avertissements: AvertissementSession[] }

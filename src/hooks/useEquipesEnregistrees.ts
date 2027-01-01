@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ecrituresEntre, fusionnerRelecture, type EquipeEnregistree, type SignalementEquipe } from '../lib/equipesEnregistrees';
 import { chargerEquipes, enregistrerEquipes, supprimerEquipes } from '../lib/equipesStore';
+import { sessionChargee } from '../lib/chargementSession';
 import { persistenceEnabled, usePersistence } from './usePersistence';
+import { useApiStable } from './useStable';
 
 // Les équipes de « Mes équipes », instancié dans App.tsx (la page et
 // l'Optimizer s'en servent). Spec : docs/02-app/compte/feat-equipes.md,
@@ -31,7 +33,9 @@ export interface EquipesEnregistreesApi {
 
 export function useEquipesEnregistrees(): EquipesEnregistreesApi {
   const persiste = usePersistence();
-  const [equipes, setEquipes] = useState<EquipeEnregistree[]>([]);
+  const [equipes, setEquipes] = useState<EquipeEnregistree[]>(() =>
+    // Conservation refusée, les équipes d'une session chargée ne sont que là.
+    persistenceEnabled() ? [] : (sessionChargee()?.equipes ?? []));
   const [relecture, setRelecture] = useState<RelectureEquipesEtat>(() => (persistenceEnabled() ? 'en-cours' : 'finie'));
   const [illisibles, setIllisibles] = useState(0);
   const [signalements, setSignalements] = useState<EquipesEnregistreesApi['signalements']>([]);
@@ -91,5 +95,5 @@ export function useEquipesEnregistrees(): EquipesEnregistreesApi {
   const remplacerTout = useCallback((e: EquipeEnregistree[]) => setEquipes(e), []);
   const signaler = useCallback((s: EquipesEnregistreesApi['signalements']) => { if (s.length) setSignalements((p) => [...p, ...s]); }, []);
 
-  return { equipes, relecture, illisibles, signalements, clesReservees, signaler, appliquer, remplacerTout };
+  return useApiStable({ equipes, relecture, illisibles, signalements, clesReservees, signaler, appliquer, remplacerTout });
 }

@@ -36,11 +36,8 @@ export function exportASuivre(exports: readonly (ExportCompte & { modifie: numbe
   return exports.filter((e) => e.id === suivi.id).reduce<{ fichier: string; modifie: number } | null>((m, e) => (!m || e.modifie > m.modifie ? e : m), null)?.fichier ?? fichier;
 }
 
-// Le réglage retenu (`swex.json`, dossier des données de l'app), relu avec
-// méfiance : un fichier abîmé ne doit ni planter l'app ni inventer un chemin.
-export interface ReglageSwex {
-  dossier: string | null;
-  fichier: string | null;
+// Ce que la page a APPLIQUÉ d'un invocateur suivi.
+export interface LuSwex {
   // Date de modification (ms) du dernier export APPLIQUÉ par la page.
   dernierLu: number | null;
   // Heure serveur du dernier changement de la saison de l'arène
@@ -50,6 +47,17 @@ export interface ReglageSwex {
   // Le dernier changement des équipes du jeu APPLIQUÉ par la page
   // (`cleEquipes`, bureau/swexEquipes.ts).
   equipesLues: string | null;
+}
+export const RIEN_LU: LuSwex = { dernierLu: null, dimensionLue: null, equipesLues: null };
+
+// Le réglage retenu (`swex.json`, dossier des données de l'app), relu avec
+// méfiance : un fichier abîmé ne doit ni planter l'app ni inventer un chemin.
+export interface ReglageSwex extends LuSwex {
+  dossier: string | null;
+  fichier: string | null;
+  // Les comptes quittés, par identifiant : revenir sur l'un d'eux ne redonne
+  // que ce qui a changé depuis, son travail étant repris (bureau/session.ts).
+  lusParCompte: Record<string, LuSwex>;
   // « Direct » : « Mon compte » suit le fichier live du plugin. Coupé par
   // défaut, retenu comme le dossier.
   direct: boolean;
@@ -60,15 +68,32 @@ export function lireReglage(brut: unknown): ReglageSwex {
   const texte = (v: unknown) => (typeof v === 'string' && v.trim() ? v : null);
   const nombre = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
   const fichier = texte(o.fichier);
+  const lu = (v: unknown): LuSwex => {
+    const l = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+    return { dernierLu: nombre(l.dernierLu), dimensionLue: nombre(l.dimensionLue), equipesLues: texte(l.equipesLues) };
+  };
+  const parCompte = (o.lusParCompte && typeof o.lusParCompte === 'object' ? o.lusParCompte : {}) as Record<string, unknown>;
   return {
     dossier: texte(o.dossier),
     // ⚠️ Un nom de fichier, jamais un chemin : il se joint au dossier.
     fichier: fichier && lireNomExport(fichier) && !/[\\/]/.test(fichier) ? fichier : null,
-    dernierLu: nombre(o.dernierLu),
-    dimensionLue: nombre(o.dimensionLue),
-    equipesLues: texte(o.equipesLues),
+    ...lu(o),
+    lusParCompte: Object.fromEntries(Object.entries(parCompte).filter(([id]) => /^\d+$/.test(id)).map(([id, v]) => [id, lu(v)])),
     direct: o.direct === true,
   };
+}
+
+// Changer de compte : ce qui était lu du compte suivi est mis de côté, et ce
+// qui l'était du compte choisi (`fichier`, `null` : aucun suivi) revient — si
+// son travail est REPRIS. Sans travail gardé, la page repart vide : tout est à
+// redonner.
+export function changerDeSuivi(r: ReglageSwex, fichier: string | null, repris: boolean): ReglageSwex {
+  const quitte = r.fichier ? lireNomExport(r.fichier)?.id : undefined;
+  const choisi = fichier ? lireNomExport(fichier)?.id : undefined;
+  const lusParCompte = { ...r.lusParCompte };
+  if (quitte) lusParCompte[quitte] = { dernierLu: r.dernierLu, dimensionLue: r.dimensionLue, equipesLues: r.equipesLues };
+  const lu = (repris && choisi && lusParCompte[choisi]) || RIEN_LU;
+  return { ...r, fichier, lusParCompte, ...lu };
 }
 
 // ── Le direct : le plugin SWEX « SW Blacksmith Live » ────────────────────

@@ -333,9 +333,25 @@ le tient : les pages **prépa RTA, siège et arène** suivent pendant la partie,
   `swex.json`) : au lancement, ce qui a changé app fermée lui est donné.
 - ⚠️ **Toujours après l'export** : celui du disque est d'avant elles. Une page
   incomplète, que l'export déjà lu vient de remplir, les reçoit même déjà
-  appliquées ; et tant que l'import complet qui suit un choix d'invocateur n'est
-  pas appliqué, rien ne part — la page porte encore l'autre compte.
+  appliquées ; et après un changement de compte, rien ne part avant que la page
+  redémarrée se redise prête — elle porte encore l'autre compte.
 - Sans changement depuis la connexion, rien ne part : l'export dit tout.
+
+### Les marqueurs de runes — [bureau/swexMarqueurs.ts](bureau/swexMarqueurs.ts)
+
+« Direct » coupé, « Mon compte » reste celui de la connexion, **sauf les
+marqueurs** posés, changés, retirés ou renommés en jeu : l'onglet Optimisation
+des runes les suit pendant la partie, en silence.
+
+- Le processus principal ne retient que les **changements** depuis la connexion
+  (`marqueursDeLaLigne`) et les donne à la page (`bureau:swex-marqueurs`) ; ceux
+  de la connexion sont dans l'export. `null` : plus de fichier live à jour.
+- **La page** ([useMarqueursJeu.ts](src/hooks/useMarqueursJeu.ts),
+  [marqueursJeu.ts](src/lib/marqueursJeu.ts)) les pose sur l'inventaire donné à
+  « Mon compte », seules les runes nommées. ⚠️ **Le compte de l'app ne change
+  pas** : le remplacer remettrait l'Optimizer à zéro à chaque marqueur. Rien
+  d'enregistré ; au lancement, le fichier live se relit.
+- « Direct » activé, le compte en direct les porte déjà.
 
 ### « Mettre à jour mon compte »
 
@@ -396,7 +412,8 @@ toute autre est dans l'inventaire ; de même pour un artéfact (`occupied_id`).
   lui : son objet dit son nouveau porteur.
 - Les **équipes du jeu** et les marqueurs de runes sont des registres comme les
   autres, sous les entrées de l'export : `deck_list` (clé : type et rang),
-  `world_arena_rune_equip_list`, `favorite_unit_list`, `rune_lock_list`. Une
+  `world_arena_rune_equip_list`, `favorite_unit_list`, `rune_lock_list`, et
+  `markers` pour les noms des marqueurs (clé : type et numéro). Une
   liste absente de la connexion et restée vide ne s'écrit pas.
 - ⚠️ **Une relique n'est pas exclusive** : plusieurs monstres portent la même,
   et la liste du compte (`relics`) les contient toutes, portées ou non. Elle se
@@ -446,7 +463,13 @@ pas d'objet du compte.
 | `setDeckList` | les decks enregistrés d'un contenu (attaques de siège 22, d'arène 1, donjons…). ⚠️ La réponse donne **tous** ceux du type : un deck absent est supprimé, les suivants renumérotés. Seuls ceux qui diffèrent s'écrivent. |
 | `UpdateRuneEquip` (`content_type` 1, `type` 1) | un build RTA : les runes posées quittent le build qui les avait, les retirées n'en ont plus. Ce que le monstre porte hors RTA ne bouge pas. |
 | `updateFavoriteUnitIdList` | une liste de favoris (type 1 : RTA), en entier dans la **requête** : la réponse ne la redit pas. |
-| `setRuneMarker` | le marqueur d'une rune ; `lock_type` 0, retiré. |
+| `setRuneMarker` | le marqueur d'une rune ; `lock_type` 0, retiré. Une rune demandée que la réponse ne redit pas prend le marqueur de la **requête**. |
+
+⚠️ **Les noms des marqueurs** (`lireNomsMarqueurs`) se reconnaissent à leur
+**forme** (`type`, `sub_type`, `description`, celle de `markers` à la connexion) :
+la commande qui renomme **n'a pas été relevée** dans un journal réel. On lit la
+liste `markers` de toute réponse du compte, et la requête puis la réponse d'une
+commande dont le nom contient « marker ».
 
 ⚠️ **Le rachat** (`RepurchaseRune`) est hors lecture générale, comme tout ce
 qui touche aux listes de rachat (des runes vendues) ; sa règle pose la rune
@@ -579,5 +602,8 @@ contenus ne sont pas lus : voir [pistes-guilde.md](../../05-feuille-de-route/pis
   actions : sans leurs commandes, pas de règle. « Mettre à jour mon compte » les
   laisse tels qu'à la connexion ; une mise à jour du plugin les ajoutera, sur un
   journal où ils se produisent.
+- **Un marqueur renommé en jeu** : suivi d'après la forme supposée de sa
+  commande, à confirmer sur un journal réel. Si elle diffère, le nom arrive à la
+  connexion suivante.
 - Une commande renommée par Com2uS n'est plus suivie jusqu'à la connexion
   suivante, qui remet tout à plat.

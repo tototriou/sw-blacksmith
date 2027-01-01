@@ -354,7 +354,7 @@ function meilleurePaireFaisable(
  * `a` domine `b` quand, sur chaque forme où `b` est faisable, `a` l'est aussi
  * et a chaque canal au moins égal, et que `a` gagne l'égalité
  * (`prefereeALEgalite`). ⚠️ **Repose sur la règle de jeu R, confirmée par
- * l'utilisateur** (docs/03-developpeur/optimizer/invariants.md) : les dégâts
+ * l'utilisateur** (docs/03-developpeur/optimizer/invariants/reliques.md) : les dégâts
  * ne baissent jamais quand PV, ATQ, DEF ou les dégâts infligés augmentent ;
  * alors la note de `a` vaut au moins celle de `b` sur toute paire que `b`
  * peut porter, et `bestRelicForBuild` ne choisit jamais `b`. Comparaison

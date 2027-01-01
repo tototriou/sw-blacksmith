@@ -302,7 +302,7 @@ pager est **le même composant** que les autres listes de l'app
   qu'on en voit 240 se lit comme un bug d'affichage. Même règle que l'inventaire
   d'artéfacts.
 - ⚠️ **Aucune animation de grille** : la tuile est un bouton ordinaire, son
-  survol se fait en CSS — le FLIP de framer-motion saccaderait sur une page
+  survol se fait en CSS — une animation de disposition (FLIP) saccaderait sur une page
   pleine. La tuile est mémoïsée (`React.memo`), et les jumeaux de collaboration
   sont cherchés une fois par bloc : la grille se redessine à chaque frappe.
 

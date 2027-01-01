@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { clearAccount, isAvailable, requestPersistence } from '../lib/accountStore';
+import { estBureau } from '../lib/bureau';
 import { viderEquipes } from '../lib/equipesStore';
 import { PREFIXE_STOCKAGE } from '../lib/migrationStockage';
 
@@ -17,6 +18,10 @@ import { PREFIXE_STOCKAGE } from '../lib/migrationStockage';
 // défaut confondrait « a refusé » et « n'a jamais été consulté ». La question est
 // posée à la fin du premier import (`KeepAccountDialog`), au moment où elle a un
 // sens — pas dans un menu que personne n'ouvre.
+//
+// ⚠️ **Sauf dans l'application de bureau** (décision de l'utilisateur) : la
+// conservation y est active tant que l'utilisateur ne l'a pas refusée. Une
+// application installée sur sa machine n'est pas un navigateur de passage.
 
 const STORAGE_KEY = 'swblacksmith-persist-v1';
 const ANCIENNE_CLE = 'swblacksmith-keep-account-v1'; // réglage limité au compte
@@ -69,7 +74,8 @@ function clesDeDonnees(): string[] {
 // Règle de reprise, **isolée et pure** pour être vérifiable telle quelle : c'est
 // la décision la plus lourde de conséquences du module, et elle ne s'observe
 // qu'au tout premier chargement.
-export function etatDepuisStockage(entrees: Record<string, string>): {
+// `parDefaut` : sans choix ni données, conserve-t-on ? Oui au bureau seulement.
+export function etatDepuisStockage(entrees: Record<string, string>, parDefaut = false): {
   actif: boolean;
   choisi: boolean;
 } {
@@ -86,7 +92,8 @@ export function etatDepuisStockage(entrees: Record<string, string>): {
   // disque valent donc consentement.
   if (Object.keys(entrees).some(estUneCleDeDonnees)) return { actif: true, choisi: true };
 
-  return { actif: false, choisi: false };
+  // Actif par défaut vaut « tranché » : la question n'est plus à poser.
+  return { actif: parDefaut, choisi: parDefaut };
 }
 
 function load(): { actif: boolean; choisi: boolean } {
@@ -96,7 +103,7 @@ function load(): { actif: boolean; choisi: boolean } {
       const v = localStorage.getItem(k);
       if (v !== null) entrees[k] = v;
     }
-    return etatDepuisStockage(entrees);
+    return etatDepuisStockage(entrees, estBureau());
   } catch {
     return { actif: false, choisi: false };
   }
@@ -109,28 +116,93 @@ const listeners = new Set<() => void>();
  * Écriture — le seul chemin autorisé vers `localStorage`
  * ----------------------------------------------------------------------- */
 
+// Les écritures en attente (`saveLocalDiffere`) : la clé, et de quoi composer
+// sa valeur au moment d'écrire.
+const differees = new Map<string, () => string>();
+
 // Le travail tel que les hooks l'ont écrit en dernier, conservation acceptée
 // OU refusée. ⚠️ C'est là que la sauvegarde de session le lit
 // (`lireTravail`) : conservation refusée, rien n'est sur le disque, et une
 // session lue dans `localStorage` serait vide.
 const miroir = new Map<string, string>();
 
+// Les clés dont la dernière écriture a été refusée faute de place : leur valeur
+// n'est qu'en mémoire, et serait perdue à la fermeture (`useStockagePlein`).
+const nonEcrites = new Set<string>();
+const abonnesPlein = new Set<() => void>();
+
+function marquerEcriture(key: string, refusee: boolean) {
+  const avant = nonEcrites.size > 0;
+  if (refusee) nonEcrites.add(key);
+  else nonEcrites.delete(key);
+  if ((nonEcrites.size > 0) !== avant) for (const l of abonnesPlein) l();
+}
+
+// Le stockage est-il PLEIN (et non bloqué, en navigation privée par exemple) ?
+// Firefox a son propre nom d'erreur ; les codes couvrent les anciens moteurs.
+export function estErreurDeQuota(e: unknown): boolean {
+  const x = e as { name?: unknown; code?: unknown } | null;
+  return x?.name === 'QuotaExceededError' || x?.name === 'NS_ERROR_DOM_QUOTA_REACHED' || x?.code === 22 || x?.code === 1014;
+}
+
 // ⚠️ **Aucun hook n'appelle `localStorage.setItem` directement.** Tout passe par
 // ici : c'est ce qui garantit qu'un refus de conservation vaut pour l'app
 // entière, et qu'ajouter un état persistant demain n'ouvrira pas une fuite.
 export function saveLocal(key: string, value: string) {
+  differees.delete(key); // plus ancienne que celle-ci
   miroir.set(key, value);
   try {
     if (!current) {
       // Refus : on n'écrit pas, et on efface ce qui traînerait d'une session
       // précédente — sinon un vieil état ressusciterait au prochain démarrage.
+      marquerEcriture(key, false);
       localStorage.removeItem(key);
       return;
     }
     localStorage.setItem(key, value);
-  } catch {
-    /* stockage indisponible : l'état vaut pour la session */
+    marquerEcriture(key, false);
+  } catch (e) {
+    // Stockage indisponible : l'état vaut pour la session, comme un refus.
+    // ⚠️ Plein, il se DIT (App.tsx) : l'utilisateur croit son travail gardé.
+    if (estErreurDeQuota(e)) marquerEcriture(key, true);
   }
+}
+
+// Écriture REGROUPÉE, pour une valeur lourde qui change à chaque frappe : elle
+// ne se compose qu'une fois la frappe posée, et au plus tard `ATTENTE_MAX`
+// après le premier changement.
+// ⚠️ Rien ne lit une valeur périmée ni ne se perd : `lireTravail` écrit d'abord
+// ce qui attend, et quitter ou masquer la page aussi (sur un téléphone, une app
+// masquée peut être tuée sans autre signal).
+const ATTENTE = 300;
+const ATTENTE_MAX = 2000;
+let minuteur: ReturnType<typeof setTimeout> | undefined;
+let echeance = 0;
+let quitterEcoute = false;
+
+export function saveLocalDiffere(key: string, composer: () => string) {
+  const maintenant = Date.now();
+  if (differees.size === 0) echeance = maintenant + ATTENTE_MAX;
+  differees.set(key, composer);
+  if (!quitterEcoute && typeof window !== 'undefined' && typeof document !== 'undefined') {
+    quitterEcoute = true;
+    window.addEventListener('pagehide', ecrireDifferees);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') ecrireDifferees();
+    });
+  }
+  clearTimeout(minuteur);
+  minuteur = setTimeout(ecrireDifferees, Math.max(0, Math.min(ATTENTE, echeance - maintenant)));
+}
+
+function ecrireDifferee(key: string) {
+  const composer = differees.get(key);
+  if (composer) saveLocal(key, composer());
+}
+
+export function ecrireDifferees() {
+  clearTimeout(minuteur);
+  for (const key of [...differees.keys()]) ecrireDifferee(key);
 }
 
 // La lecture, elle, n'est jamais bloquée : au démarrage on ne sait pas encore si
@@ -145,7 +217,9 @@ export function loadLocal(key: string): string | null {
 
 // L'effacement d'une valeur du travail : sur le disque ET dans le miroir.
 export function oublierLocal(key: string) {
+  differees.delete(key);
   miroir.delete(key);
+  marquerEcriture(key, false);
   try {
     localStorage.removeItem(key);
   } catch {
@@ -158,6 +232,7 @@ export function oublierLocal(key: string) {
 // encore écrite). ⚠️ Les hooks y relisent leur état AU DÉMARRAGE : une
 // session chargée sans conservation n'est que dans le miroir.
 export function lireTravail(key: string): string | null {
+  ecrireDifferee(key);
   return miroir.get(key) ?? loadLocal(key);
 }
 
@@ -165,6 +240,7 @@ export function lireTravail(key: string): string | null {
 // Pour les tests, qui simulent un lancement par un faux stockage neuf
 // (`faussLocalStorage`, tests/outils.ts).
 export function viderMiroir() {
+  differees.clear();
   miroir.clear();
 }
 
@@ -195,7 +271,11 @@ export function ecrireDepuisSession(key: string, value: string | null) {
 export async function purgeDonneesConservees(oublierTravail = true) {
   // Refuser le disque garde le travail de la session ; « Tout supprimer »
   // oublie aussi le miroir, y compris les valeurs jamais écrites sur disque.
+  // ⚠️ L'écriture en attente aussi : la page qui se recharge ensuite l'écrirait,
+  // et ressusciterait ce qu'on vient d'effacer.
+  if (oublierTravail) for (const k of differees.keys()) if (estUneCleDeDonnees(k)) differees.delete(k);
   if (oublierTravail) for (const k of miroir.keys()) if (estUneCleDeDonnees(k)) miroir.delete(k);
+  for (const k of nonEcrites) marquerEcriture(k, false);
   for (const k of clesDeDonnees()) {
     try {
       localStorage.removeItem(k);
@@ -238,13 +318,26 @@ export function setPersistence(actif: boolean, onEnable?: () => void) {
   }
 }
 
-function subscribe(l: () => void) {
+// Suivre le réglage hors de React (la session Discord d'Android).
+export function surPersistence(l: () => void) {
   listeners.add(l);
   return () => listeners.delete(l);
 }
 
 export function usePersistence(): boolean {
-  return useSyncExternalStore(subscribe, () => current, () => current);
+  return useSyncExternalStore(surPersistence, () => current, () => current);
+}
+
+// Du travail attend-il, en mémoire seulement, faute de place sur le disque ?
+export const stockagePlein = (): boolean => nonEcrites.size > 0;
+
+function abonnerPlein(l: () => void) {
+  abonnesPlein.add(l);
+  return () => abonnesPlein.delete(l);
+}
+
+export function useStockagePlein(): boolean {
+  return useSyncExternalStore(abonnerPlein, stockagePlein, stockagePlein);
 }
 
 export function persistenceEnabled(): boolean {
@@ -270,8 +363,15 @@ export function persistenceChoisie(): boolean {
 // garantie tenue est donc « **au moins une fois par session** ».
 let dialogueMasqueSession = false;
 
+// Au bureau, tout est gardé d'office : ni question, ni interrupteur dans les
+// Paramètres ; « Tout supprimer » efface. ⚠️ Faux pour qui l'avait refusé :
+// question et interrupteur lui restent, tant qu'il ne l'a pas réactivée.
+export function conservationDOffice(): boolean {
+  return current && estBureau();
+}
+
 export function dialogueMasque(): boolean {
-  return dialogueMasqueSession;
+  return dialogueMasqueSession || conservationDOffice();
 }
 
 export function setDialogueMasque(masque: boolean) {

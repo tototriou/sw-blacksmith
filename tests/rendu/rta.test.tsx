@@ -7,9 +7,11 @@
 // faux). Le téléphone a son propre lot (11).
 
 import RtaPage from '../../src/pages/RtaPage';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { useRtaBackup, type UseRtaBackup } from '../../src/hooks/useRtaBackup';
 import { useRtaState } from '../../src/hooks/useRtaState';
 import type { Monster, RtaState } from '../../src/types';
-import type { RtaSub } from '../../src/App';
+import type { RtaSub } from '../../src/pages/routes';
 import { egal, faussLocalStorage, monstersJson, ok, titre } from '../outils';
 import { bouton, boutons, rendre, texteVisible, valeurs } from './outils-rendu';
 
@@ -165,6 +167,18 @@ export function testRenduRtaSauvegarde() {
   const reinit = bouton(html, 'Réinitialiser');
   ok(!!reinit && (reinit.title ?? '').startsWith("Remettre la prépa dans l'état de ton dernier import de compte ("), '« Réinitialiser » présent après un import, son infobulle');
   ok(t.includes('Point de sauvegarde ·'), 'ligne « Point de sauvegarde · … »');
+
+  // `importes` dit quels monstres l'export suivi a posés : perdu à la relecture,
+  // il manquerait à la prépa que « Reprendre » ou « Réinitialiser » ramène.
+  const importes = ['1', '2'];
+  faussLocalStorage({ 'swblacksmith-rta-backup-v1': JSON.stringify({ ...point, state: { ...PREPA, importes } }) });
+  let relu: UseRtaBackup['backup'] = null;
+  const Sonde = () => {
+    relu = useRtaBackup().backup;
+    return null;
+  };
+  renderToStaticMarkup(<Sonde />);
+  egal((relu as UseRtaBackup['backup'])?.state.importes, importes, 'le point relu garde les monstres posés par l’export suivi');
 }
 
 // « Sauvegardé il y a … » — ajouté avec lui. Avant tout

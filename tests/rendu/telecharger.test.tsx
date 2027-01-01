@@ -3,7 +3,8 @@
 // ce que la page dit et permet, jamais l'apparence.
 
 import TelechargerPage from '../../src/pages/TelechargerPage';
-import { RELEASES, libelleVersion } from '../../src/data/releases';
+import { libelleVersion } from '../../src/data/journal';
+import { RELEASES } from '../../src/data/releases';
 import { DEPOT, TELECHARGEMENTS } from '../../src/lib/bureau';
 import { ok, titre } from '../outils';
 import { rendre, texteVisible } from './outils-rendu';

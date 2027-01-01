@@ -18,7 +18,14 @@ const barre = () => document.querySelector<HTMLElement>('nav[aria-label="Navigat
 const onglets = () => [...(barre()?.querySelectorAll<HTMLElement>('a, button') ?? [])];
 const onglet = (nom: string) => onglets().find((o) => o.textContent?.trim() === nom);
 // L'onglet allumé : celui qui porte le trait (un seul trait pour toute la barre).
-const allume = () => onglets().filter((o) => o.querySelector('span.bg-ctx')).map((o) => o.textContent?.trim()).join(', ');
+// Son glissement est mené à terme : c'est la colonne d'arrivée qu'on lit.
+const allume = () => {
+  const trait = barre()?.querySelector('[data-trait-onglet]');
+  if (!trait) return '';
+  trait.getAnimations().forEach((a) => a.finish());
+  const { left } = trait.getBoundingClientRect();
+  return onglets().filter((o) => Math.abs(o.getBoundingClientRect().left - left) < 1).map((o) => o.textContent?.trim()).join(', ');
+};
 const panneau = () => [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].find(visible) ?? null;
 const entrees = () => [...(panneau()?.querySelectorAll<HTMLElement>('nav a, nav button') ?? [])].filter(visible);
 const noms = () => entrees().map((e) => e.textContent?.trim()).join(', ');

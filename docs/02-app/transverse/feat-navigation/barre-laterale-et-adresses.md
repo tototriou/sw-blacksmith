@@ -27,7 +27,7 @@ RESSOURCES   Bestiaire  Bot Discord  Mécaniques  Nouveautés  SW Exporter  Tél
 bureau, qui s'en sert. Voir [sw-exporter/](../../sw-exporter/).
 
 « Télécharger » n'existe que sur le
-**site** : `RESOURCES` d'App.tsx l'omet dans l'app de bureau et dans l'app
+**site** : `RESOURCES` de menus.tsx l'omet dans l'app de bureau et dans l'app
 Android (`estApplication()`),
 et la barre latérale, le panneau mobile, la palette et le titre, qui en
 dérivent tous, le perdent d'un coup. Voir [telecharger/](../../telecharger/).
@@ -43,7 +43,7 @@ groupe ([barre-onglets.md](barre-onglets.md), « Les cinq onglets »).
 
 ## Adresses — ce que lit la barre d'adresse
 
-Routage par hash, sans routeur : `parseHash` ([App.tsx](src/App.tsx)) lit
+Routage par hash, sans routeur : `parseHash` ([routes.ts](src/pages/routes.ts)) lit
 l'adresse et en déduit la page et ses sous-niveaux.
 
 | Adresse | Page |

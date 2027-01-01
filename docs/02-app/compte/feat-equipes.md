@@ -676,7 +676,8 @@ calcul dans [ajoutOffenseReco.ts](../../../src/lib/ajoutOffenseReco.ts) ;
   salon), et dit d'avance ce que fera le clic : « Nouveau deck », ou **« Déjà dedans »**,
   désactivée, quand la même équipe (`cleEquipe`) y est déjà — jamais de doublon. « Nouvelle
   recommandation » dans le pied ; la fenêtre reste ouverte après un ajout.
-- **Discord** : la fenêtre lit les salons à son ouverture, Discord activé
+- **Discord** : la fenêtre lit les salons à son ouverture, Discord activé, s'ils
+  n'ont pas été lus à l'instant
   (`AjoutOffenseRecoDiscord`) — la page, elle, ne lit rien. Sans connexion, elle le dit et
   renvoie à la page Recommandations. Un ajout dans une recommandation de salon y est « Modifié »
   jusqu'à sa publication ([interactions.md](../siege/feat-recommandations/interactions.md#modifiés)) ;
@@ -693,7 +694,9 @@ calcul dans [ajoutOffenseReco.ts](../../../src/lib/ajoutOffenseReco.ts) ;
 - **Sous l'interrupteur unique de conservation** (`usePersistence`) : écrites
   seulement si l'utilisateur l'a accepté ; sans accord, elles vivent en mémoire pour
   la session.
-- **État « jamais demandé »** : la première équipe créée ou importée pose la question
+- Dans l'application de bureau, **chaque compte a ses équipes**
+  ([feat-travail-par-compte.md](../transverse/feat-travail-par-compte.md)).
+- **État « jamais demandé »** (jamais au bureau, où la conservation est active par défaut) : la première équipe créée ou importée pose la question
   de conservation (`KeepAccountDialog`), comme le premier import de compte. Fermer
   sans répondre n'enregistre rien. Une fois la question tranchée, créer une équipe
   ne la repose pas : elle revient à l'import de compte, comme aujourd'hui.

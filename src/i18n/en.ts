@@ -30,6 +30,11 @@ export const en: Dictionnaire = {
     autoSysteme: 'Follows your system language',
   },
 
+  chargementLangue: {
+    titre: 'The language could not be loaded',
+    texte: (langue: string) => `The “${langue}” text did not arrive. Check your connection, then try again. If it keeps failing, keep or export your work, then reload the app.`,
+    reessayer: 'Try again',
+  },
   theme: {
     auto: 'Auto',
     autoNavigateur: 'Follows your browser theme',
@@ -95,6 +100,7 @@ export const en: Dictionnaire = {
     reglage: 'Setup',
     meules: 'Grindstones',
     gemmes: 'Gems',
+    tri: 'Sort',
   },
 
   volet: {
@@ -1318,6 +1324,8 @@ export const en: Dictionnaire = {
   },
 
   nouveautes: {
+    echec: 'The changelog could not be loaded. Check your connection, then try again.',
+    reessayer: 'Try again',
     titre: "What's new",
     intro: (app: string) => `What changed in each version of ${app}. The current version is shown at the bottom of every page.`,
     voirSurGithub: 'See the releases on GitHub',
@@ -1348,6 +1356,14 @@ export const en: Dictionnaire = {
     exporterOptimizer: 'Export to the Optimizer',
     chargementMonstres: 'Loading monsters…',
     confirmer: 'Confirm',
+  },
+
+  // Une page chargée à la demande (src/components/composantALaDemande.tsx).
+  chargementPage: {
+    attente: 'Loading the page…',
+    echecTitre: 'This part of the app could not be loaded',
+    echecTexte: 'Check your connection, then try again. If it keeps failing, a new version is probably online: keep or export your work, then reload the app.',
+    reessayer: 'Try again',
   },
 
   controles: {
@@ -1428,6 +1444,7 @@ export const en: Dictionnaire = {
     swexEnLecture: (date: string) => `Export of ${date} — reading…`,
     exportCharge: (nom: string | null) => `${nom ? `${nom}’s account` : 'Account'} loaded from SW Exporter`,
     exportMisAJour: (nom: string | null) => `${nom ? `${nom}’s account` : 'Account'} updated from SW Exporter`,
+    travailRepris: (nom: string | null) => `${nom ? `${nom}’s account` : 'Account'}: your work is back`,
     dimensionMiseAJour: (n: number) => `Dimensional Arena updated from SW Exporter: ${n} team${n > 1 ? 's' : ''}`,
   },
 
@@ -1486,7 +1503,8 @@ export const en: Dictionnaire = {
     chargement: 'Loading your account…',
     videTitre: 'No account data loaded',
     videTexte:
-      'Import your account (“Import a JSON” button) to see your 6★ monsters, your runes and your artifacts. Turn on “Keep my data” in the Settings so you do not have to drop it again on every visit.',
+      'Import your account (“Import a JSON” button) to see your 6★ monsters, your runes and your artifacts.',
+    videGarder: 'Turn on “Keep my data” in the Settings so you do not have to drop it again on every visit.',
   },
 
   filtresRunes: {
@@ -1978,6 +1996,50 @@ export const en: Dictionnaire = {
     pts: 'pts',
   },
 
+  triArtefacts: {
+    titre: 'Sort',
+    places: 'Slots to free',
+    vues: { filtre: 'All at once, in game', liste: 'One by one' },
+    explication: 'Each artifact is judged on its best use: the more better ones you own for that use, the less you need it.',
+    horsTri: (portes: string, presets: string, intangibles: string) =>
+      `Never suggested: equipped (${portes}), stored in an RTA preset (${presets}) and stored intangibles (${intangibles}).`,
+    presetsNonLus: 'Your RTA presets are unknown: import your account again to protect them.',
+    aucunVendable: 'No artifact to suggest: all are equipped, in an RTA preset or intangible.',
+    usages: {
+      multi: 'multi-hit',
+      encaisse: 'taking hits',
+      nuker: 'dealing damage',
+      nukeS1: 'Skill 1 damage',
+      nukeS2: 'Skill 2 damage',
+      nukeS3: 'Skill 3 damage',
+      supportS1: 'support, Skill 1',
+      supportS2: 'support, Skill 2',
+      supportS3: 'support, Skill 3',
+    },
+    raison: (usage: string, mieux: number, sur: number, groupe: string) =>
+      `Best use: ${usage}. ${mieux === 0 ? 'None does better' : `${mieux} ${mieux > 1 ? 'do' : 'does'} better`}, out of ${sur} (${groupe}).`,
+    sansUsage: 'No useful property.',
+    etapes: [
+      'In game, open the sell exclusion settings from artifact management.',
+      'Copy these rules: an artifact that meets a single one is kept.',
+      'Tap “Select All”, then remove from the selection the artifacts shown below the rules.',
+    ],
+    controle: (n: string) =>
+      `Before selling, compare: the game’s selection should be about ${n}. If it is far smaller, the game skips the ones already powered up: use “One by one”.`,
+    plusQueDemande: (n: string, places: string) => `Eight rules cannot sell only ${places}: they let ${n} go.`,
+    aucuneRegle: 'With this many slots, everything suggested goes: there is no rule to copy. Lower the number of slots.',
+    regle: (n: number) => `Rule ${n}`,
+    tousAttributs: 'All attributes',
+    tousTypes: 'All types',
+    minimums: (nombre: number, sur: number) =>
+      sur === 1 ? 'This property, at least at:' : `At least ${nombre} of these ${sur} properties, each at least at:`,
+    aRetirer: 'To remove from the selection',
+    aRetirerAide: 'The rules would let them go, but you need them more than the others.',
+    rienARetirer: 'Nothing to remove: the rules only let the least useful go.',
+    preset: 'In an RTA preset.',
+    intangible: 'Intangible: it fits any monster.',
+  },
+
   artefactsCompte: {
     titre: 'Artifacts',
     sortes: { element: 'Attribute', archetype: 'Type' },
@@ -2049,6 +2111,9 @@ export const en: Dictionnaire = {
     compteEnChargement: 'Your account is still loading: saving waits until it is read again.',
     equipesEnChargement: 'Your saved teams are still loading: saving waits until they are read again.',
     sessionEchec: 'The session was not saved',
+    compteInchange: 'The account was not switched: your work could not be kept',
+    stockagePlein:
+      'Storage full: your latest changes are not saved and will be lost when you close the app. Export them, then delete what you no longer need.',
     sessionChargee: (nom: string) => `Session loaded · ${nom}`,
     chargement: {
       echecTitre: 'The session was not loaded',
@@ -2065,6 +2130,7 @@ export const en: Dictionnaire = {
       avertissementsTexte: 'The rest of the session is loaded. This could not be restored:',
       comptePerime: 'The account in this save can no longer be read: import your SWEX export again.',
       optimizerIllisible: 'The Optimizer criteria could not be read.',
+      travailIllisible: 'The work kept for this account was unreadable: the app starts again from its export.',
       equipesIllisibles: (n: number) => (n === 1 ? 'One team of “My teams” could not be read: left out.' : `${n} teams of “My teams” could not be read: left out.`),
       optimizerLaisses: (champs: string) => `Optimizer criteria of another shape: ${champs}.`,
     },
@@ -2090,6 +2156,10 @@ export const en: Dictionnaire = {
     supprimerTitre: 'Delete all your data?',
     supprimerMessage:
       'RTA prep, siege teams, recommendations, custom monsters and imported account will be erased from this device. This cannot be undone.',
+    supprimerMessageBureau:
+      'RTA prep, teams, recommendations, custom monsters, imported account, Discord connection and the work kept for your other accounts will be erased from this device. This cannot be undone.',
+    supprimerMessageApplication:
+      'RTA prep, teams, recommendations, custom monsters, imported account and Discord connection will be erased from this device. This cannot be undone.',
     toutSupprimer: 'Delete all',
     neRienGarderTitre: 'Keep nothing anymore?',
     neRienGarderMessage:
@@ -2105,6 +2175,7 @@ export const en: Dictionnaire = {
     recommandeNavigateur: 'Recommended: without it, you lose all your work when you close the tab.',
     recommandeApplication: 'Recommended: without it, you lose all your work when you close the app.',
     changerDAvis: 'You can change your mind at any time in the settings ⚙.',
+    changerDAvisBureau: 'You can erase everything at any time in the settings ⚙, with “Delete all”.',
     non: 'No, keep none of my information',
     oui: 'Keep my data (recommended)',
     localAvant: 'Everything stays',
@@ -2118,7 +2189,7 @@ export const en: Dictionnaire = {
   changementCompte: {
     titre: 'Save your session?',
     texte:
-      'The SW Exporter account will replace your RTA prep, your siege and arena teams and your box. Changes made since your last save will be lost if you do not save.',
+      'The app can’t tell which account this work belongs to, so it can’t keep it by itself. The chosen account will replace your RTA prep, your teams and your box. Changes made since your last save will be lost if you do not save.',
     sansSauvegarder: 'Switch without saving',
     sauvegarderEtChanger: 'Save and switch',
     session: {
@@ -2782,9 +2853,12 @@ export const en: Dictionnaire = {
     equipeVide: 'empty team',
     ticks: { fast: 'Fast', slow: 'Slow' },
     fautes: {
-      nAtteintPas: (nom: string, tick: number) => `${nom} does not reach tick ${tick}`,
-      depasseSans: (nom: string, tick: number, suivant: number) => `${nom} passes tick ${tick} without reaching ${suivant}`,
-      depasse: (nom: string, tick: number) => `${nom} passes tick ${tick}`,
+      sousBuff: (nom: string) => `${nom} (SPD buff)`,
+      sousLePlusLent: (nom: string, n: number, v: number, manque: number) => `${nom} does not reach tick ${n} (${v}): ${manque} short.`,
+      dessusDuPlusRapide: (nom: string, n: number, v: number, trop: number) => `${nom} passes tick ${n} (${v}): ${trop} too many.`,
+      // `haut` : le tick plus rapide, pas atteint ; `bas` : le plus lent, franchi.
+      entre: (nom: string, haut: { n: number; value: number }, bas: { n: number; value: number }, manque: number, trop: number) =>
+        `${nom} is between tick ${haut.n} (${haut.value}) and tick ${bas.n} (${bas.value}): ${manque} short of tick ${haut.n}, ${trop} too many for tick ${bas.n}.`,
       et: 'and',
     },
     raisons: {
@@ -3354,8 +3428,6 @@ export const en: Dictionnaire = {
     terminerEdition: 'Finish editing',
     editer: 'Edit the team',
     supprimer: 'Delete the team',
-    sousLeTick: (diff: number, tick: number) => `${diff} below tick ${tick}`,
-    auDessusDuTick: (diff: number, tick: number) => `${diff} above tick ${tick} (overshoot)`,
     modifier: 'Edit',
     leader: 'Leader',
     slot: 'Slot',
@@ -3381,9 +3453,10 @@ export const en: Dictionnaire = {
     choisirMonstre: 'Choose a monster…',
     position: 'Position',
     changerPosition: 'Change the position (swap the monsters)',
-    manque: (n: number, tick: number) => `${n} short of ${tick}`,
     auDessus: (n: number, tick: number) => `+${n} above ${tick}`,
-    pileAuTick: (tick: number) => `right on tick ${tick}`,
+    // A tick: its number, then its speed.
+    tickAtteint: (n: number, tick: number, surplus: number) => `tick ${n} (${tick}) reached${surplus > 0 ? ` +${surplus}` : ''}`,
+    tickSuivant: (n: number, tick: number, manque: number) => `${manque} short of ${tick} (tick ${n})`,
     glisser: 'Drag to swap',
     dejaPremier: 'Already in first position',
     gaucheLeader: 'Move left (becomes the leader)',
@@ -3394,9 +3467,11 @@ export const en: Dictionnaire = {
     base: (v: number | string) => `base ${v}`,
     vitesseRunesCourt: (stat: string) => `${stat}:`,
     vitesseRunes: (stat: string) => `Rune ${stat}`,
-    off: 'Off',
-    nePlusViser: (tick: number) => `Stop aiming for tick ${tick}`,
-    viser: (tick: number) => `Aim for tick ${tick}`,
+    mettreAuTick: (tick: number) => `Set the rune SPD to reach ${tick}`,
+    buffVit: 'SPD buff',
+    avecBuffVit: 'See how much speed is missing for each tick under a speed buff, active from the start of the battle',
+    sansBuffVit: 'Stop counting the speed buff',
+    buffCompte: (pct: number, vitesse: number | null) => `SPD buff +${pct}%${vitesse === null ? '' : `: ${vitesse}`}`,
     retirerTitre: (nom: string) => `Remove ${nom} from this team?`,
     retirerMessage:
       'Its set speed and its target tick go with it. The slot becomes free, the other two monsters are not touched.',

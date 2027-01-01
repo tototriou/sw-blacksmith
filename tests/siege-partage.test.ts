@@ -27,7 +27,7 @@ export default function testSiegePartage() {
       lead: 0,
       tickAlertDismissed: false,
       slots: [
-        { monsterId: String(lushen.id), runeSpeed: 120, tick: 286, sets: ['swift'] },
+        { monsterId: String(lushen.id), runeSpeed: 120, tick: 286, buffVit: true, sets: ['swift'] },
         { monsterId: String(veromos.id), runeSpeed: 90, tick: 0, sets: [] },
         { monsterId: String(perso.id), runeSpeed: 50, tick: 239, sets: [] },
       ],
@@ -39,7 +39,7 @@ export default function testSiegePartage() {
   egal(nbPerso, 1, 'le monstre perso est compté (son emplacement part vide)');
   const fichier = JSON.parse(texte);
   egal(fichier.format, FORMAT_SIEGE, 'format swblacksmith/siege-equipes');
-  egal(fichier.equipes[0].monstres[0], { com2usId: lushen.com2usId, nom: 'Lushen', vitesseRunes: 120, tick: 286, sets: ['swift'] }, 'le leader part avec son com2usId, sa vitesse, son tick et ses sets');
+  egal(fichier.equipes[0].monstres[0], { com2usId: lushen.com2usId, nom: 'Lushen', vitesseRunes: 120, tick: 286, buffVit: true, sets: ['swift'] }, 'le leader part avec son com2usId, sa vitesse, son tick et ses sets');
   egal(fichier.equipes[0].monstres[2].com2usId, null, 'le monstre perso part vide');
   ok(!texte.includes('gear'), 'le détail des runes ne part pas');
 
@@ -48,7 +48,7 @@ export default function testSiegePartage() {
   ok(lu.ok, 'le fichier exporté se relit');
   if (lu.ok) {
     egal(lu.cote, 'offense', 'le côté est relu');
-    egal(lu.equipes[0].slots[0], { monsterId: String(lushen.id), runeSpeed: 120, tick: 286, sets: ['swift'] }, 'le leader revient tel quel');
+    egal(lu.equipes[0].slots[0], { monsterId: String(lushen.id), runeSpeed: 120, tick: 286, buffVit: true, sets: ['swift'] }, 'le leader revient tel quel');
     egal(lu.equipes[0].slots[2].monsterId, null, 'l\'emplacement du perso revient vide');
     egal(lu.inconnus, [], 'aucun monstre inconnu');
   }

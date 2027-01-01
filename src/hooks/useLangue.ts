@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
-import { ChoixLangue, ETIQUETTE, LANGUE_SOURCE, Langue, estUneLangue, resoudreLangue } from '../i18n/langue';
-import { DICTIONNAIRES, type Dictionnaire } from '../i18n';
+import { CLE_LANGUE, ChoixLangue, ETIQUETTE, LANGUE_SOURCE, Langue, estUneLangue, resoudreLangue } from '../i18n/langue';
+import { chargerDictionnaire, dictionnaire, dictionnaireCharge, type Dictionnaire } from '../i18n';
 
 // Langue de l'interface : le réglage « Langue » des Paramètres.
 // Voir docs/02-app/transverse/feat-langues.md.
@@ -11,7 +11,7 @@ import { DICTIONNAIRES, type Dictionnaire } from '../i18n';
 
 // **Persisté** même si la conservation est refusée : c'est un RÉGLAGE, pas une
 // donnée de l'utilisateur (docs/02-app/transverse/feat-import-compte/persistance.md).
-export const CLE_LANGUE = 'swblacksmith-langue-v1';
+export { CLE_LANGUE };
 
 function charger(): ChoixLangue {
   try {
@@ -40,15 +40,50 @@ function appliquer() {
 }
 appliquer();
 
+// La langue demandée dont le dictionnaire n'a pas pu être téléchargé.
+let echec: Langue | null = null;
+
+function noterEchec(l: Langue | null) {
+  if (l === echec) return;
+  echec = l;
+  for (const a of abonnes) a();
+}
+
+// ⚠️ `langue` est la langue AFFICHÉE : elle ne change qu'une fois son
+// dictionnaire chargé, l'écran garde l'ancienne pendant ce temps.
 function recalculer() {
-  const avant = langue;
-  langue = resoudreLangue(choix, languesDuNavigateur());
+  const voulue = resoudreLangue(choix, languesDuNavigateur());
+  noterEchec(null);
+  if (voulue === langue) return;
+  if (!dictionnaireCharge(voulue)) {
+    // Le choix est relu à l'arrivée : un autre a pu être fait entre-temps.
+    // Un échec (hors ligne) laisse la langue affichée et se dit ; le réglage,
+    // lui, est gardé.
+    chargerDictionnaire(voulue).then(recalculer, () => {
+      if (resoudreLangue(choix, languesDuNavigateur()) === voulue) noterEchec(voulue);
+    });
+    return;
+  }
+  langue = voulue;
   appliquer();
-  if (langue !== avant) for (const a of abonnes) a();
+  for (const a of abonnes) a();
+}
+
+export const reessayerLangue = () => recalculer();
+export const ignorerEchecLangue = () => noterEchec(null);
+
+export function useEchecLangue(): Langue | null {
+  return useSyncExternalStore(abonner, () => echec, () => echec);
+}
+
+// À attendre avant le premier rendu (`main.tsx`).
+export function preparerLangue(): Promise<void> {
+  return chargerDictionnaire(langue);
 }
 
 export function setChoixLangue(nouveau: ChoixLangue) {
-  if (nouveau === choix) return;
+  // Rechoisir la même langue redemande un dictionnaire qui n'était pas arrivé.
+  if (nouveau === choix) return recalculer();
   choix = nouveau;
   try {
     localStorage.setItem(CLE_LANGUE, nouveau);
@@ -76,7 +111,7 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 
 // Le rendu serveur (les tests) n'a pas de navigateur : « Auto » y donne la
 // langue SOURCE, un choix explicite reste ce choix.
-const langueServeur = (): Langue => (choix === 'auto' ? LANGUE_SOURCE : choix);
+const langueServeur = (): Langue => (choix === 'auto' ? LANGUE_SOURCE : dictionnaireCharge(choix) ? choix : langue);
 
 export function useChoixLangue(): ChoixLangue {
   return useSyncExternalStore(abonner, () => choix, () => choix);
@@ -89,5 +124,5 @@ export function useLangue(): Langue {
 
 // Les textes de l'interface dans la langue affichée.
 export function useTraduction(): Dictionnaire {
-  return DICTIONNAIRES[useLangue()];
+  return dictionnaire(useLangue());
 }

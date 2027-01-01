@@ -1,5 +1,5 @@
 // Construit la banque de portraits de la lecture de capture
-// (src/lib/capture/banque-portraits.json) : une signature par icône
+// (src/lib/capture/banque-portraits.bin) : une signature par icône
 // SWARFARM de monstre obtenable et éveillé (public/data/monsters.json).
 //
 // Lancé à la demande, quand les données des monstres changent :
@@ -10,11 +10,11 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { decoderImage } from '../api/_source/capture/decodage';
-import { COTE, quantifier, signature, TAILLE, type BanqueSerialisee } from '../src/lib/capture/portraits';
+import { ecrireBanque, quantifier, signature, TAILLE } from '../src/lib/capture/portraits';
 import type { Monster } from '../src/types';
 
 const CACHE = 'node_modules/.cache/portraits-swarfarm';
-const SORTIE = 'src/lib/capture/banque-portraits.json';
+const SORTIE = 'src/lib/capture/banque-portraits.bin';
 const PARALLELE = 8;
 
 // Monstre de la banque : obtenable, avec une icône, et éveillé. La forme non
@@ -68,14 +68,11 @@ async function main() {
   const gardes = resultats.filter((r): r is NonNullable<typeof r> => r !== null);
   const dessins = new Int8Array(gardes.length * TAILLE);
   gardes.forEach((g, k) => dessins.set(g.dessin, k * TAILLE));
-  const banque: BanqueSerialisee = {
-    version: 1,
-    cote: COTE,
+  writeFileSync(SORTIE, ecrireBanque({
     ids: gardes.map((g) => g.id),
-    teintes: gardes.flatMap((g) => g.teinte.map((v) => Math.round(v * 1e4) / 1e4)),
-    dessins: Buffer.from(dessins.buffer).toString('base64'),
-  };
-  writeFileSync(SORTIE, JSON.stringify(banque) + '\n');
+    teintes: Float32Array.from(gardes.flatMap((g) => g.teinte.map((v) => Math.round(v * 1e4) / 1e4))),
+    dessins,
+  }));
   console.log(`banque : ${gardes.length} portraits sur ${monstres.length} monstres retenus → ${SORTIE}`);
   if (manquants.length) console.log(`sans icône lisible : ${manquants.join(', ')}`);
 }

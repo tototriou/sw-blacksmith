@@ -9,8 +9,9 @@ commits, vérifications) sont dans [AGENTS.md](../../AGENTS.md) et
 | | |
 | --- | --- |
 | Framework | React 18 + TypeScript 5 strict, **sans router** (routage par `window.location.hash`) |
-| Build | Vite 6, Tailwind 3, PostCSS + autoprefixer, et le plugin de l'écran partagé (`scripts/lib/postcssVolets.ts`), tous déclarés dans `vite.config.ts` |
-| Dépendances runtime | `lucide-react` (icônes), `framer-motion` (animations), `react-resizable-panels` (séparateur de l'écran partagé) — aucune mesure d'audience |
+| Build | Vite 6, Tailwind 3, PostCSS + autoprefixer, le plugin de l'écran partagé (`scripts/lib/postcssVolets.ts`) et le préchargement de l'app (`scripts/lib/prechargerApp.ts`), tous déclarés dans `vite.config.ts` |
+| Polices | servies avec l'app : `src/polices.css` déclare les fichiers des paquets `@fontsource` (dépendances de développement : le build les copie), et `vite.config.ts` précharge celle du texte |
+| Dépendances runtime | `lucide-react` (icônes), `react-resizable-panels` (séparateur de l'écran partagé) — aucune mesure d'audience |
 | Node | **24** (LTS active), déclaré à trois endroits qui doivent rester alignés : `engines` de `package.json` (`24.x` : une borne ouverte comme `>=24` fait construire Vercel sur la dernière version majeure, au mépris du réglage du projet), `.nvmrc` et la CI |
 | Calcul lourd | Web Workers de recherche, classement et résolution (`src/workers/`) ; corps de calcul partagés avec les outils Node |
 | Langues | français et anglais, par dictionnaires TypeScript typés (`src/i18n/`), sans bibliothèque de traduction ; règle ESLint locale `swblacksmith/texte-en-dur` ([feat-langues.md](../02-app/transverse/feat-langues.md)) |
@@ -38,9 +39,11 @@ Code dans **`bureau/`** (hors de `src/` : il tourne dans Node) :
   `swexLive.ts` (le fichier live du plugin SWEX, lu au fil de l'eau : « Mon compte » en direct,
   « Mettre à jour mon compte », la version du plugin installé) ;
   `swexEquipes.ts` (les équipes du jeu changées pendant la partie, tenues par le plugin) ;
+  `swexMarqueurs.ts` (les marqueurs de runes changés depuis la connexion) ;
   `swexDimension.ts` (la saison de l'arène dimensionnelle tenue par le plugin SWEX) ;
   `swexGuilde.ts` (les fichiers de guilde du plugin : les sièges) ;
   `swexHistorique.ts` (l'archive du compte du plugin : l'historique des runes) ;
+- `travaux.ts` (le travail rangé de chaque compte) ;
 - `session.ts` + `sessionPur.ts` (session en cours : « Sauvegarder » la réécrit, « Sauvegarder
   sous… », `session.json` ; dossier SW Blacksmith et son sous-dossier `sessions`,
   `dossier-swblacksmith.json`) ;
@@ -64,11 +67,12 @@ mise à jour, cœurs physiques), `src/components/MiseAJourBureau.tsx` (la mise �
 Général des Paramètres : version, mise à jour à portée, dossier SW Exporter), `src/components/SuiviSwex.tsx` (applique l'export : tout après le
 choix d'un invocateur, « Mon compte » ensuite), `src/hooks/useCompteDirect.ts` +
 `src/lib/compteDirect.ts` (« Mon compte » en direct, objet par objet, et « Mettre à jour mon compte »),
+`src/hooks/useMarqueursJeu.ts` + `src/lib/marqueursJeu.ts` (les marqueurs changés en jeu, « Direct » coupé),
 `src/components/account/InterrupteurDirect.tsx` (l'interrupteur « Direct » des vues de « Mon compte »),
 `src/hooks/useEtatSwex.ts` (l'état du dossier, lu
 par les Réglages et par `SidebarCompte`, dont la carte devient le menu des invocateurs ; ses choix
-passent par la garde `GardeChangementCompte`), `src/components/ChangementCompteDialog.tsx`
-(« Sauvegarder ta session ? » avant un changement de compte), `src/hooks/useSessionEnCours.ts`
+passent par `OuvrirInvocateur`), `src/components/ChangementCompteDialog.tsx`
+(« Sauvegarder ta session ? » avant de remplacer un travail que rien ne garde), `src/hooks/useSessionEnCours.ts`
 (la session en cours, « Garder mes données » redit au bureau ; `useEtatSession` pour la ligne
 « Dossier SW Blacksmith » de `SettingsList`, bloc « Mes données » de la section Compte et données). Comportement :
 [bureau/](../02-app/bureau/README.md).
@@ -201,7 +205,8 @@ Source de vérité du rendu : [03-developpeur/interface/](../03-developpeur/inte
   [les scripts de diagnostic](../03-developpeur/optimizer/harnais/scripts.md#worktrees-de-comparaison).
 - `scripts/lib/relicOracle.ts` — oracle de contrôle de la dimension relique : N recherches du
   moteur réel, une par principale éligible distincte, et point d'entrée CLI pour les mesures.
-- `src/data/releases.ts` — le journal des versions, lu par l'accueil **et** la page Nouveautés.
+- `src/data/releases.ts` et `releases.en.ts` — le journal des versions, chargé à la demande par la
+  page Nouveautés (`journal.ts`) ; l'accueil n'en reçoit que la dernière version publiée, au build.
 
 ## Tests — `tests/`
 

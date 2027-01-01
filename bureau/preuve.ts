@@ -102,10 +102,20 @@ async function releverSession(fenetre: BrowserWindow, dossier: string) {
 }
 
 
+// Refuser « Garder mes données », active par défaut, puis fermer : le lancement
+// suivant démarre sur ce refus (`--session`).
+export async function lancerPreuveRefus(fenetre: BrowserWindow) {
+  if (fenetre.webContents.isLoading()) {
+    await new Promise<void>((r) => fenetre.webContents.once('did-finish-load', () => r()));
+  }
+  await fenetre.webContents.executeJavaScript(`localStorage.setItem('swblacksmith-persist-v1', '0')`, true);
+  fenetre.close();
+}
+
 // ── Les données survivent à la fermeture de l'app ───────────────
 // Deux lancements sur le MÊME dossier de données (`npm run bureau:preuve --
 // --conservation`). `ecrire` importe un compte de test par le vrai champ
-// fichier de l'accueil, répond « Garder mes données », puis l'app se ferme ;
+// fichier de l'accueil (conservation active par défaut : aucune question), puis l'app se ferme ;
 // `relire` relance et relève la même chose. Le script compare les deux.
 export async function lancerPreuveConservation(fenetre: BrowserWindow, dossier: string, etape: 'ecrire' | 'relire', compte: string) {
   mkdirSync(dossier, { recursive: true });
@@ -126,8 +136,8 @@ export async function lancerPreuveConservation(fenetre: BrowserWindow, dossier: 
         champ.dispatchEvent(new Event('change', { bubbles: true }));
         return 'déposé';
       })()`);
-      resultats.garder = await cliquerQuandPret(fenetre, 'Garder mes données (recommandé)');
-      await attendre(2500);
+      await attendre(3500);
+      resultats.question = await js(`document.body.innerText.includes('Garder mes données (recommandé)')`);
       // La session en cours, choisie maintenant : conservation activée, elle
       // doit être retenue pour le lancement suivant.
       resultats.sauvegarde = await cliquerDansLaBarre(fenetre, 'Sauvegarder');
@@ -158,84 +168,202 @@ export async function lancerPreuveConservation(fenetre: BrowserWindow, dossier: 
   }
 }
 
+// Un monstre choisi dans l'Optimizer, par de vrais gestes (l'écran est affiché
+// d'abord par l'appelant).
+function choisirMonstreOptimizer(js: (code: string) => Promise<unknown>): Promise<unknown> {
+  return js(`(async () => {
+    const attendreQue = async (f) => {
+      for (let i = 0; i < 40; i++) {
+        const v = f();
+        if (v) return v;
+        await new Promise((r) => setTimeout(r, 150));
+      }
+      return null;
+    };
+    // La première suggestion choisissable : la box du compte de test n'a
+    // que trois monstres, leur nom importe peu. ⚠️ La saisie est RETENTÉE :
+    // l'écran finit de se monter juste après l'apparition du champ, et peut
+    // remplacer celui où l'on vient de taper.
+    let champ = null;
+    let o = null;
+    for (let essai = 0; essai < 3 && !o; essai++) {
+      champ = await attendreQue(() => [...document.querySelectorAll('input[placeholder="Rechercher un monstre…"]')].find((x) => x.offsetParent !== null));
+      if (!champ) return 'pas de champ';
+      // ⚠️ La liste ne s'ouvre qu'au focus (useComboboxNav). Fenêtre sans le
+      // focus du système, \`focus()\` n'émet pas l'événement que React écoute :
+      // il est émis ici.
+      champ.focus();
+      champ.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(champ, 'e');
+      champ.dispatchEvent(new Event('input', { bubbles: true }));
+      for (let i = 0; i < 10 && !o; i++) {
+        await new Promise((r) => setTimeout(r, 150));
+        o = [...document.querySelectorAll('[role="option"]')].find((x) => x.getAttribute('aria-disabled') !== 'true') ?? null;
+      }
+    }
+    if (!o) return 'pas de suggestion : ' + JSON.stringify({
+      champs: document.querySelectorAll('input[placeholder="Rechercher un monstre…"]').length,
+      valeur: champ.value,
+      options: document.querySelectorAll('[role="option"]').length,
+      listes: document.querySelectorAll('[role="listbox"]').length,
+      actif: document.activeElement === champ,
+      hash: location.hash,
+    });
+    o.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+    return 'choisi : ' + o.textContent.trim();
+  })()`);
+}
+
 // ── Le dossier SW Exporter ─────────────────────────────────────
 // `npm run bureau:preuve -- --swex` : un dossier de fixtures (deux
-// invocateurs, un sous-dossier `live`), « choisi » sans boîte de dialogue (main.ts). Un
-// import MANUEL d'abord (prépa RTA et siège remplis), puis le dossier depuis
-// les Réglages et l'invocateur depuis la carte du compte — chaque choix
-// propose d'abord de sauvegarder ; le choix de l'invocateur importe TOUT.
-// Puis l'export réécrit pendant que l'app tourne, l'invocateur déjà suivi
-// rechoisi, un rechargement, une écriture dans `live` : « Mon compte »
-// seulement, la prépa RTA et le siège INCHANGÉS. Puis le direct du plugin
-// SWEX ; une relance avec la conservation refusée (tout importé) ; enfin un
-// import manuel : l'invocateur suivi est lâché, ses exports ne s'appliquent
-// plus.
+// invocateurs, un sous-dossier `live`), « choisi » sans boîte de dialogue
+// (main.ts). Un import MANUEL du compte A d'abord, le dossier, puis du travail
+// fait à la main sur A (section RTA, équipe de siège, monstre de l'Optimizer).
+// Passer à B range le travail de A (userData/comptes) et l'app repart sur B
+// seul ; l'export réécrit, rechargement, `live` ; revenir à A rend son travail.
+// Puis le direct du plugin SWEX ; un import manuel d'un TROISIÈME compte, qui
+// change de compte sans « Remplacer » ; retour à A ; la conservation refusée
+// (posée dans le stockage : gardé d'office, sans interrupteur ; rien sur le
+// disque, tout réimporté), réacceptée, puis « Tout supprimer », qui lâche aussi
+// l'invocateur suivi.
+// Aucune boîte « Sauvegarder ta session ? » ni « Remplacer » à un changement de
+// compte : un observateur les note, et un témoin positif (le fichier du MÊME
+// compte réimporté) vérifie qu'il les voit.
 export async function lancerPreuveSwex(fenetre: BrowserWindow, dossier: string, fixtures: string, compte: string) {
   mkdirSync(dossier, { recursive: true });
   const resultats: Record<string, unknown> = {};
   const js = (code: string) => fenetre.webContents.executeJavaScript(code, true);
-  const travail = () =>
-    js(`JSON.stringify(['swblacksmith-rta-v1', 'swblacksmith-siege-defense-v1', 'swblacksmith-siege-offense-v1'].map((k) => localStorage.getItem(k)))`);
+  const CLES = ['swblacksmith-rta-v1', 'swblacksmith-rta-categories-v1', 'swblacksmith-siege-defense-v1', 'swblacksmith-siege-offense-v1'];
+  const travail = () => js(`JSON.stringify(${JSON.stringify(CLES)}.map((k) => localStorage.getItem(k)))`);
   const notification = () =>
     js(`document.querySelector('[aria-label="Fermer la notification"]')?.closest('[role="status"]')?.innerText.replace(/\\s+/g, ' ').trim() ?? 'aucune'`);
+  const notifications = () => js(`[...document.querySelectorAll('[role="status"]')].map((e) => e.innerText.replace(/\\s+/g, ' ').trim()).join(' | ')`);
   const fermerNotification = () => js(`document.querySelector('[aria-label="Fermer la notification"]')?.click()`);
   // Le nom porté par la CARTE du compte — pas n'importe où dans la barre :
   // le menu des invocateurs y garde ses entrées, même fermé.
   const compteAffiche = () =>
     js(`document.querySelector('aside button[aria-label="Changer de compte"], aside button[aria-label="Importer un compte"]')?.querySelector('.font-semibold')?.textContent.trim() ?? 'aucun'`);
   const reglage = () => js(`document.querySelector('[data-reglage-swex]')?.innerText.replace(/\\s+/g, ' ').trim() ?? 'aucun bloc'`);
+  const selecteur = async () => {
+    await js(`location.hash = '#/parametres'`);
+    await attendre(1000);
+    return js(`document.querySelector('[data-reglage-swex] select')?.value`);
+  };
+  // Le récapitulatif d'un import complet (« Import : … »), ou `aucun`.
+  const recapitulatif = () =>
+    js(`[...document.querySelectorAll('[role="status"] > p')].map((p) => p.textContent.trim()).find((t) => t.startsWith('Import :')) ?? 'aucun'`);
+  const menuCarte = () =>
+    js(`(() => {
+      const carte = document.querySelector('aside button[aria-label="Changer de compte"]');
+      if (!carte) return 'pas de menu sur la carte du compte';
+      carte.click();
+      return [...document.querySelectorAll('aside [role="menuitemcheckbox"], aside [role="menuitem"]')]
+        .map((e) => e.textContent.trim() + (e.getAttribute('aria-checked') === 'true' ? ' ✓' : ''));
+    })()`);
+  const choisirAuMenu = (nom: string) =>
+    js(`(() => {
+      const e = [...document.querySelectorAll('aside [role="menuitemcheckbox"]')].find((x) => x.textContent.trim() === ${JSON.stringify(nom)});
+      if (!e) return 'pas d’entrée « ${nom} »';
+      e.click();
+      return 'cliqué';
+    })()`);
+  const fermerMenu = () => js(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+  const importerALaMain = (texte: string) =>
+    js(`(() => {
+      const champ = document.querySelector('aside input[type="file"]') ?? document.querySelector('input[type="file"][accept*="json"]');
+      if (!champ) return 'pas de champ fichier';
+      const dt = new DataTransfer();
+      dt.items.add(new File([${JSON.stringify(texte)}], 'compte.json', { type: 'application/json' }));
+      champ.files = dt.files;
+      champ.dispatchEvent(new Event('change', { bubbles: true }));
+      return 'déposé';
+    })()`);
+
+  // Toute boîte « Sauvegarder ta session ? » ou « Remplacer » apparue, notée
+  // dans `sessionStorage` (il survit au redémarrage de la page). L'observateur,
+  // lui, se repose après chaque chargement.
+  const observer = () =>
+    js(`(() => {
+      if (window.__preuveBoites) return;
+      window.__preuveBoites = true;
+      new MutationObserver(() => {
+        for (const d of document.querySelectorAll('[role="dialog"]')) {
+          if (/Sauvegarder ta session|Remplacer/.test(d.innerText)) sessionStorage.setItem('preuve-boites', d.innerText.replace(/\\s+/g, ' ').slice(0, 120));
+        }
+      }).observe(document.body, { subtree: true, childList: true });
+    })()`);
+  const boites = () => js(`sessionStorage.getItem('preuve-boites') ?? 'aucune'`);
+  const oublierBoites = () => js(`sessionStorage.removeItem('preuve-boites')`);
+
+  // Un geste qui doit faire redémarrer la page (changement de compte). Un
+  // redémarrage qui n'a pas lieu se relève, il ne bloque pas la preuve.
+  const avecRedemarrage = async (geste: () => Promise<unknown>) => {
+    let fini = () => {};
+    const charge = new Promise<boolean>((r) => {
+      fini = () => r(true);
+      fenetre.webContents.once('did-finish-load', fini);
+    });
+    const fait = await geste();
+    const redemarree = await Promise.race([charge, attendre(8000).then(() => false)]);
+    if (!redemarree) fenetre.webContents.removeListener('did-finish-load', fini);
+    await attendre(3500);
+    await observer();
+    return { geste: fait, redemarree };
+  };
+  const changerAuMenu = async (nom: string) => {
+    await menuCarte();
+    await attendre(300);
+    return avecRedemarrage(() => choisirAuMenu(nom));
+  };
+
+  // Ce que les deux pages montrent : le compteur de « Ma prépa » et celui du
+  // siège (bureau : à côté du titre).
+  const compteurPrepa = async () => {
+    await js(`location.hash = '#/rta'`);
+    await attendre(1200);
+    return js(`[...document.querySelectorAll('h1')].find((h) => h.textContent.trim() === 'Ma prépa')?.nextElementSibling?.textContent.trim() ?? 'aucun'`);
+  };
+  const compteurSiege = async () => {
+    await js(`location.hash = '#/siege/defense'`);
+    await attendre(1200);
+    return js(`[...document.querySelectorAll('span, p, div')].map((e) => e.textContent.trim()).find((t) => /^\\d+ équipes?$/.test(t)) ?? 'aucun'`);
+  };
+  // Le travail tel que l'app le TIENT : la session que Ctrl+S écrit (les
+  // critères de l'Optimizer ne se lisent pas dans le stockage).
+  const photo = async () => {
+    await js(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true }))`);
+    const releve = await releverSession(fenetre, dossier);
+    const fichier = /Sauvegarder dans (.+) \(Ctrl\+S\)/.exec(releve.infobulle ?? '')?.[1] ?? null;
+    const s = fichier ? JSON.parse(readFileSync(join(dossier, 'swblacksmith', 'sessions', fichier), 'utf8')) : null;
+    const lire = (cle: string) => JSON.parse(s?.stockage?.[cle] ?? 'null');
+    return {
+      fichier,
+      compte: (s?.compte?.wizardName ?? null) as string | null,
+      sections: (lire('swblacksmith-rta-v1')?.sections ?? []) as string[],
+      equipesDefense: (lire('swblacksmith-siege-defense-v1')?.teams?.length ?? 0) as number,
+      monstre: (s?.outils?.optimizer?.selectedId ?? null) as string | null,
+    };
+  };
+
+  // Le travail rangé d'un compte (userData/comptes/<wizard_id>.json).
+  const comptes = join(dossier, 'donnees', 'comptes');
+  const ranges = () => (existsSync(comptes) ? readdirSync(comptes).sort() : []);
+  const range = (id: string) => (existsSync(join(comptes, `${id}.json`)) ? readFileSync(join(comptes, `${id}.json`), 'utf8') : null);
+
   try {
     if (fenetre.webContents.isLoading()) {
       await new Promise<void>((r) => fenetre.webContents.once('did-finish-load', () => r()));
     }
     await attendre(2500);
+    await observer();
 
-    // 1. Import manuel : la prépa RTA et le siège se remplissent.
-    resultats.importManuel = await js(`(() => {
-      const champ = document.querySelector('input[type="file"][accept*="json"]');
-      const dt = new DataTransfer();
-      dt.items.add(new File([${JSON.stringify(compte)}], 'compte.json', { type: 'application/json' }));
-      champ.files = dt.files;
-      champ.dispatchEvent(new Event('change', { bubbles: true }));
-      return 'déposé';
-    })()`);
-    resultats.garder = await cliquerQuandPret(fenetre, 'Garder mes données (recommandé)');
-    await attendre(1500);
-    const avant = await travail();
-    resultats.travailRempli = JSON.parse(avant).every((v: string | null) => v !== null && v.length > 50);
+    // 1. Import manuel de A : la prépa RTA et le siège se remplissent.
+    resultats.importManuel = await importerALaMain(compte);
+    await attendre(2500);
+    resultats.travailRempli = JSON.parse(await travail()).every((v: string | null, i: number) => i === 1 || (v !== null && v.length > 50));
     resultats.compteApresImport = await compteAffiche();
 
-    // La modale du changement de compte est-elle ouverte ? Ses boutons se
-    // cherchent DANS elle : la page peut porter un autre « Annuler ».
-    const modale = () => js(`[...document.querySelectorAll('[role="dialog"]')].some((d) => d.innerText.includes('Sauvegarder ta session ?'))`);
-    const cliquerDansModale = (libelle: string) =>
-      js(`(() => {
-        const b = [...document.querySelectorAll('[role="dialog"] button')].find((x) => x.textContent.trim() === ${JSON.stringify(libelle)});
-        if (!b) return 'pas de bouton « ${libelle} » dans la modale';
-        b.click();
-        return 'cliqué';
-      })()`);
-    // Le récapitulatif d'un import complet (« Import : … »), ou `aucun`.
-    const recapitulatif = () =>
-      js(`[...document.querySelectorAll('[role="status"] > p')].map((p) => p.textContent.trim()).find((t) => t.startsWith('Import :')) ?? 'aucun'`);
-    const menuCarte = () =>
-      js(`(() => {
-        const carte = document.querySelector('aside button[aria-label="Changer de compte"]');
-        if (!carte) return 'pas de menu sur la carte du compte';
-        carte.click();
-        return [...document.querySelectorAll('aside [role="menuitemcheckbox"], aside [role="menuitem"]')]
-          .map((e) => e.textContent.trim() + (e.getAttribute('aria-checked') === 'true' ? ' ✓' : ''));
-      })()`);
-    const choisirAuMenu = (nom: string) =>
-      js(`(() => {
-        const e = [...document.querySelectorAll('aside [role="menuitemcheckbox"]')].find((x) => x.textContent.trim() === ${JSON.stringify(nom)});
-        if (!e) return 'pas d’entrée « ${nom} »';
-        e.click();
-        return 'cliqué';
-      })()`);
-
-    // 2. Les Réglages : choisir le dossier — il peut désigner un invocateur
-    // d'office, donc la sauvegarde est proposée d'abord.
+    // 2. Les Réglages : choisir le dossier. Deux invocateurs : aucun d'office.
     await js(`location.hash = '#/parametres'`);
     await attendre(1200);
     resultats.reglageAvant = await reglage();
@@ -247,43 +375,96 @@ export async function lancerPreuveSwex(fenetre: BrowserWindow, dossier: string, 
       b.click();
       return 'cliqué';
     })()`);
-    await attendre(500);
-    resultats.modaleDossier = await modale();
-    resultats.changerSansSauvegarderDossier = await cliquerDansModale('Changer sans sauvegarder');
-    await attendre(1200);
+    await attendre(1700);
     resultats.reglageDossier = await reglage();
     resultats.options = await js(`[...document.querySelectorAll('[data-reglage-swex] select option')].map((o) => o.textContent)`);
     await fermerNotification();
 
-    // 3. L'invocateur « Autre », depuis la CARTE DU COMPTE : la modale
-    // d'abord. « Annuler » ne change rien.
+    // 3. L'invocateur du compte DÉJÀ affiché : suivi, sans redémarrage.
     resultats.menuCompte = await menuCarte();
     await attendre(300);
-    resultats.choisirInvocateur = await choisirAuMenu('Autre');
-    await attendre(500);
-    resultats.modaleInvocateur = await modale();
-    resultats.annuler = await cliquerDansModale('Annuler');
-    await attendre(1500);
-    resultats.apresAnnuler = {
-      modale: await modale(),
+    // Une marque en mémoire : un redémarrage l'effacerait.
+    await js(`window.__preuveMarque = true`);
+    resultats.suivreA = await choisirAuMenu('Testeur');
+    await attendre(3000);
+    resultats.apresSuivreA = {
+      memePage: await js(`window.__preuveMarque === true`),
       compte: await compteAffiche(),
-      selecteur: await js(`document.querySelector('[data-reglage-swex] select')?.value`),
-      travailInchange: (await travail()) === avant,
+      selecteur: await selecteur(),
+      boites: await boites(),
+      ranges: ranges(),
     };
+    await fermerNotification();
 
-    // 4. « Changer sans sauvegarder » : TOUT s'importe — annoncé « chargé »,
-    // avec le récapitulatif de l'import.
-    await menuCarte();
-    await attendre(300);
-    await choisirAuMenu('Autre');
+    // 4. Témoin de l'observateur : le fichier du MÊME compte réimporté demande
+    // toujours « Remplacer ». Puis « Annuler ».
+    await importerALaMain(compte);
+    await attendre(1000);
+    resultats.temoinRemplacer = await boites();
+    resultats.temoinAnnuler = await js(`(() => {
+      const b = [...document.querySelectorAll('[role="dialog"] button')].find((x) => x.textContent.trim() === 'Annuler');
+      if (!b) return 'pas de bouton « Annuler »';
+      b.click();
+      return 'cliqué';
+    })()`);
+    await attendre(800);
+    await oublierBoites();
+
+    // 5. Du travail sur A que nul export ne peut donner : une section RTA, une
+    // équipe de siège, un monstre choisi dans l'Optimizer.
+    const prepaImport = await compteurPrepa();
+    const siegeImport = await compteurSiege();
+    await compteurPrepa();
+    resultats.section = await js(`(() => {
+      const s = [...document.querySelectorAll('select')].find((x) => [...x.options].some((o) => o.textContent === 'Choisir un set de runes…'));
+      if (!s || s.options.length < 2) return null;
+      const cle = s.options[1].value;
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, cle);
+      s.dispatchEvent(new Event('change', { bubbles: true }));
+      return cle;
+    })()`);
     await attendre(500);
-    resultats.changerSansSauvegarder = await cliquerDansModale('Changer sans sauvegarder');
-    await attendre(2500);
-    resultats.selecteurReglages = await js(`document.querySelector('[data-reglage-swex] select')?.value`);
-    resultats.apresChoix = { compte: await compteAffiche(), notification: await notification(), recapitulatif: await recapitulatif(), reglage: await reglage() };
+    resultats.creerSection = await cliquerQuandPret(fenetre, 'Créer', 3000);
+    await attendre(500);
+    await compteurSiege();
+    resultats.ajouterEquipe = await js(`(() => {
+      const b = [...document.querySelectorAll('button[aria-label="Ajouter une équipe"]')].find((x) => x.offsetParent !== null);
+      if (!b) return 'pas de bouton';
+      b.click();
+      return 'cliqué';
+    })()`);
+    await attendre(800);
+    await js(`location.hash = '#/outils/optimizer'`);
+    await attendre(1500);
+    resultats.monstre = await choisirMonstreOptimizer(js);
+    await attendre(1200);
+    const compteurs = { prepaImport, siegeImport, prepa: await compteurPrepa(), siege: await compteurSiege() };
+    resultats.travailA = { ...compteurs, photo: await photo() };
+    const stockageA = await travail();
+    await fermerNotification();
+
+    // 6. Passer à B (menu de la carte) : la page redémarre, le travail de A est
+    // rangé, celui de B n'existe pas — son export s'importe EN ENTIER.
+    const versB = await changerAuMenu('Autre');
+    const notificationB = await notification();
+    const recapitulatifB = await recapitulatif();
+    const rangeA = range('1');
+    resultats.rangeA = rangeA;
+    resultats.versB = {
+      ...versB,
+      compte: await compteAffiche(),
+      notification: notificationB,
+      recapitulatif: recapitulatifB,
+      boites: await boites(),
+      ranges: ranges(),
+      selecteur: await selecteur(),
+      prepa: await compteurPrepa(),
+      siege: await compteurSiege(),
+      photo: await photo(),
+    };
     const apresChoix = await travail();
 
-    // 5. SW Exporter réécrit l'export pendant que l'app tourne : « Mon
+    // 7. SW Exporter réécrit l'export pendant que l'app tourne : « Mon
     // compte » seulement.
     await fermerNotification();
     const autre = JSON.parse(compte);
@@ -292,47 +473,49 @@ export async function lancerPreuveSwex(fenetre: BrowserWindow, dossier: string, 
     await attendre(4500);
     resultats.apresReecriture = { compte: await compteAffiche(), notification: await notification(), travailInchange: (await travail()) === apresChoix };
 
-    // 6. L'invocateur déjà suivi, rechoisi : rien — ni modale, ni import.
+    // 8. L'invocateur déjà suivi, rechoisi : rien — ni redémarrage, ni import.
     await fermerNotification();
     await menuCarte();
     await attendre(300);
+    await js(`window.__preuveMarque = true`);
     await choisirAuMenu('Autre');
     await attendre(2000);
-    resultats.memeInvocateur = { modale: await modale(), notification: await notification(), travailInchange: (await travail()) === apresChoix };
-    await js(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+    resultats.memeInvocateur = {
+      memePage: await js(`window.__preuveMarque === true`),
+      notification: await notification(),
+      travailInchange: (await travail()) === apresChoix,
+    };
+    await fermerMenu();
 
-    // 7. Un rechargement (comme un relancement, compte conservé) : rien de
+    // 9. Un rechargement (comme un relancement, compte conservé) : rien de
     // nouveau, rien d'annoncé.
     fenetre.webContents.reload();
     await new Promise<void>((r) => fenetre.webContents.once('did-finish-load', () => r()));
     await attendre(3500);
+    await observer();
     resultats.apresRechargement = { compte: await compteAffiche(), notification: await notification(), travailInchange: (await travail()) === apresChoix };
 
-    // 8. Une écriture dans `live` (SW Exporter en partie) : ignorée.
+    // 10. Une écriture dans `live` (SW Exporter en partie) : ignorée.
     writeFileSync(join(fixtures, 'live', 'partie.json'), '{}');
     await attendre(3500);
     resultats.apresLive = { notification: await notification() };
 
-    // 9. Retour à « Testeur » par « Sauvegarder et changer » : la session
-    // s'écrit (dossier SW Blacksmith du mode preuve), PUIS le compte change.
-    const sessions = () => {
-      try {
-        return readdirSync(join(dossier, 'swblacksmith', 'sessions')).filter((f) => f.endsWith('.json'));
-      } catch {
-        return [];
-      }
+    // 11. Revenir à A : son travail revient.
+    const versA = await changerAuMenu('Testeur');
+    const notificationA = await notifications();
+    resultats.retourA = {
+      ...versA,
+      compte: await compteAffiche(),
+      notification: notificationA,
+      boites: await boites(),
+      ranges: ranges(),
+      stockageIdentique: (await travail()) === stockageA,
+      prepa: await compteurPrepa(),
+      siege: await compteurSiege(),
+      photo: await photo(),
     };
-    const sessionsAvant = sessions().length;
-    await menuCarte();
-    await attendre(300);
-    await choisirAuMenu('Testeur');
-    await attendre(500);
-    resultats.modaleRetour = await modale();
-    resultats.sauvegarderEtChanger = await cliquerDansModale('Sauvegarder et changer');
-    await attendre(3000);
-    resultats.apresSauvegarde = { sessionsEcrites: sessions().length - sessionsAvant, compte: await compteAffiche(), recapitulatif: await recapitulatif() };
 
-    // 10. Le direct (plugin SWEX) : un plugin ANCIEN installé, et le fichier
+    // 12. Le direct (plugin SWEX) : un plugin ANCIEN installé, et le fichier
     // live de « Testeur », à la même connexion que son export.
     await fermerNotification();
     const racineAvant = readdirSync(fixtures).sort();
@@ -357,6 +540,10 @@ export async function lancerPreuveSwex(fenetre: BrowserWindow, dossier: string, 
     await basculer();
     await attendre(1500);
     resultats.directActive = { runes: await nombreRunes(), interrupteur: await interrupteur() };
+    // Le plugin ancien est notifié, à l'écran jusqu'à la croix : relevé puis
+    // fermé, pour que « sans notification » porte sur la suite.
+    resultats.notifPlugin = await notification();
+    await fermerNotification();
     // Une rune vendue pendant la partie : une ligne ajoutée au fichier.
     const vendue = Number(JSON.parse(compte).runes[0].rune_id);
     appendFileSync(live, `${JSON.stringify({ type: 'changement', t: (etatLive.tvalue ?? 0) + 10, commande: 'SellRune', maj: {}, retires: { runes: [vendue] } })}\n`);
@@ -385,27 +572,62 @@ export async function lancerPreuveSwex(fenetre: BrowserWindow, dossier: string, 
     const reglageDisque = () => JSON.parse(readFileSync(join(dossier, 'donnees', 'swex.json'), 'utf8'));
     resultats.reglageRetenu = reglageDisque();
 
-    // 11. La conservation refusée (Paramètres), puis une relance : rien
-    // n'est resté sur le disque, et l'export de l'invocateur suivi
-    // s'importe EN ENTIER — la prépa RTA revient, pas seulement « Mon compte ».
-    // Le compteur de « Ma prépa » en témoigne (bureau : à côté du titre).
-    const compteurPrepa = async () => {
-      await js(`location.hash = '#/rta'`);
-      await attendre(1200);
-      return js(`[...document.querySelectorAll('h1')].find((h) => h.textContent.trim() === 'Ma prépa')?.nextElementSibling?.textContent.trim() ?? 'aucun'`);
+    // 13. Un fichier d'un TROISIÈME compte importé à la main : il change de
+    // compte, sans « Remplacer » ; l'invocateur suivi est lâché, le dossier
+    // reste. Puis l'export de l'ancien invocateur, réécrit : il ne s'applique
+    // pas.
+    await fermerNotification();
+    const avantManuel = await travail();
+    const manuel = JSON.parse(compte);
+    manuel.wizard_info = { ...manuel.wizard_info, wizard_id: 3, wizard_name: 'Manuel' };
+    const versManuel = await avecRedemarrage(() => importerALaMain(JSON.stringify(manuel)));
+    const menuManuel = await menuCarte();
+    await fermerMenu();
+    resultats.apresImportManuel = {
+      ...versManuel,
+      compte: await compteAffiche(),
+      boites: await boites(),
+      ranges: ranges(),
+      menu: menuManuel,
+      selecteur: await selecteur(),
+      reglage: reglageDisque(),
+      siege: await compteurSiege(),
+      sections: (JSON.parse(JSON.parse(await travail())[0] ?? 'null')?.sections ?? []) as string[],
     };
     await fermerNotification();
+    writeFileSync(join(fixtures, 'Testeur-1.json'), JSON.stringify({ ...manuel, wizard_info: { ...manuel.wizard_info, wizard_id: 1, wizard_name: 'Testeur-bis' } }));
+    await attendre(4500);
+    resultats.apresAncienExport = { compte: await compteAffiche(), notification: await notification() };
+
+    // 14. Retour à A : son export a changé entre-temps (« Mon compte » suit),
+    // son travail revient quand même.
+    const retour = await changerAuMenu('Testeur');
+    resultats.secondRetourA = {
+      ...retour,
+      compte: await compteAffiche(),
+      boites: await boites(),
+      ranges: ranges(),
+      stockageIdentique: (await travail()) === avantManuel,
+      prepa: await compteurPrepa(),
+      siege: await compteurSiege(),
+      photo: await photo(),
+    };
+
+    // 15. La conservation refusée, puis une relance : le travail rangé quitte
+    // le disque, et l'export de l'invocateur suivi s'importe EN
+    // ENTIER — la prépa RTA revient, pas seulement « Mon compte ».
+    await fermerNotification();
     resultats.prepaAvantRefus = await compteurPrepa();
-    await js(`location.hash = '#/parametres'`);
+    await js(`location.hash = '#/parametres/donnees'`);
     await attendre(1000);
+    // Gardé d'office : pas d'interrupteur, « Tout supprimer » reste. Le refus,
+    // que seul un ancien choix peut porter, se pose donc dans le stockage.
+    resultats.sansInterrupteur = await js(`!document.querySelector('[role="switch"][aria-label="Garder mes données sur cet appareil"]') && [...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Tout supprimer')`);
     resultats.refus = await js(`(() => {
-      const s = document.querySelector('[role="switch"][aria-label="Garder mes données sur cet appareil"]');
-      if (!s) return 'pas d’interrupteur';
-      if (s.getAttribute('aria-checked') !== 'true') return 'déjà refusée';
-      s.click();
-      return 'cliqué';
+      for (const k of ['swblacksmith-rta-v1', 'swblacksmith-siege-defense-v1']) localStorage.removeItem(k);
+      localStorage.setItem('swblacksmith-persist-v1', '0');
+      return 'posé';
     })()`);
-    await attendre(1500);
     fenetre.webContents.reload();
     await new Promise<void>((r) => fenetre.webContents.once('did-finish-load', () => r()));
     await attendre(4000);
@@ -414,39 +636,41 @@ export async function lancerPreuveSwex(fenetre: BrowserWindow, dossier: string, 
       compte: await compteAffiche(),
       prepa: await compteurPrepa(),
       notification: await notification(),
+      ranges: ranges(),
     };
-    await js(`location.hash = '#/parametres'`);
-    await attendre(1000);
+    resultats.rangesApresRefus = ranges();
 
-    // 12. Un import MANUEL, « Testeur » suivi : l'invocateur est lâché, le
-    // dossier reste — aucun coché, ni au menu ni dans les Réglages. Puis
-    // l'export de l'ancien invocateur, réécrit : il ne s'applique plus.
+    // 16. Réacceptée : le travail gardé en mémoire revient sur le disque. Puis
+    // « Tout supprimer » l'efface, avec le reste.
     await fermerNotification();
-    const manuel = JSON.parse(compte);
-    manuel.wizard_info = { ...manuel.wizard_info, wizard_id: 3, wizard_name: 'Manuel' };
-    await js(`(() => {
-      const champ = document.querySelector('aside input[type="file"]');
-      const dt = new DataTransfer();
-      dt.items.add(new File([${JSON.stringify(JSON.stringify(manuel))}], 'manuel.json', { type: 'application/json' }));
-      champ.files = dt.files;
-      champ.dispatchEvent(new Event('change', { bubbles: true }));
-    })()`);
+    await js(`location.hash = '#/parametres/donnees'`);
+    await attendre(1000);
+    // Refus chargé à l'ouverture : l'interrupteur est là.
+    const interrupteurConservation = () =>
+      js(`(() => {
+        const s = document.querySelector('[role="switch"][aria-label="Garder mes données sur cet appareil"]');
+        if (!s) return 'pas d’interrupteur';
+        s.click();
+        return 'cliqué';
+      })()`);
+    resultats.reaccepter = await interrupteurConservation();
+    await attendre(2000);
+    resultats.rangesReacceptes = ranges();
+    resultats.avantToutSupprimer = { compte: await compteAffiche(), prepa: await compteurPrepa(), reglage: reglageDisque() };
+    await js(`location.hash = '#/parametres/donnees'`);
+    await attendre(1000);
+    resultats.toutSupprimer = await cliquerQuandPret(fenetre, 'Tout supprimer', 3000);
     await attendre(800);
-    resultats.remplacerManuel = await cliquerDansModale('Remplacer');
-    await attendre(1500);
-    await cliquerQuandPret(fenetre, 'Garder mes données (recommandé)', 2000);
-    await attendre(800);
-    resultats.apresImportManuel = {
-      compte: await compteAffiche(),
-      menu: await menuCarte(),
-      selecteur: await js(`document.querySelector('[data-reglage-swex] select')?.value`),
-      reglage: reglageDisque(),
-    };
-    await js(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
-    await fermerNotification();
-    writeFileSync(join(fixtures, 'Testeur-1.json'), JSON.stringify({ ...manuel, wizard_info: { ...manuel.wizard_info, wizard_id: 1, wizard_name: 'Testeur-bis' } }));
-    await attendre(4500);
-    resultats.apresAncienExport = { compte: await compteAffiche(), notification: await notification() };
+    const purge = await avecRedemarrage(() =>
+      js(`(() => {
+        const b = [...document.querySelectorAll('[role="dialog"] button, [role="alertdialog"] button')].find((x) => x.textContent.trim() === 'Tout supprimer');
+        if (!b) return 'pas de bouton dans la confirmation';
+        b.click();
+        return 'cliqué';
+      })()`)
+    );
+    resultats.apresPurge = { ...purge, ranges: ranges(), dossierComptes: existsSync(comptes) };
+    resultats.apresToutSupprimer = { compte: await compteAffiche(), prepa: await compteurPrepa(), reglage: reglageDisque() };
   } catch (e) {
     resultats.erreur = String(e);
   } finally {
@@ -504,8 +728,8 @@ export async function lancerPreuveSession(fenetre: BrowserWindow, dossier: strin
       await attendre(1500);
     }
     // 1. « Sauvegarder », ligne « Session » des Paramètres (hors de la barre
-    // du haut, qui porte le même libellé).
-    await js(`location.hash = '#/parametres'`);
+    // du haut, qui porte le même libellé). Section « Compte et données ».
+    await js(`location.hash = '#/parametres/donnees'`);
     await attendre(1200);
     const boutonReglages = `[...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Sauvegarder' && !x.closest('header'))`;
     resultats.ligneSession = await js(`(() => {
@@ -592,47 +816,7 @@ export async function lancerPreuveSession(fenetre: BrowserWindow, dossier: strin
     await attendre(1500);
     // ⚠️ Attentes RELANCÉES, pas fixes : l'écran de l'Optimizer se charge à
     // part, son champ et ses suggestions peuvent tarder.
-    (resultats.etatRiche as Record<string, unknown>).monstre = await js(`(async () => {
-      const attendreQue = async (f) => {
-        for (let i = 0; i < 40; i++) {
-          const v = f();
-          if (v) return v;
-          await new Promise((r) => setTimeout(r, 150));
-        }
-        return null;
-      };
-      // La première suggestion choisissable : la box du compte de test n'a
-      // que trois monstres, leur nom importe peu. ⚠️ La saisie est RETENTÉE :
-      // l'écran finit de se monter juste après l'apparition du champ, et peut
-      // remplacer celui où l'on vient de taper.
-      let champ = null;
-      let o = null;
-      for (let essai = 0; essai < 3 && !o; essai++) {
-        champ = await attendreQue(() => [...document.querySelectorAll('input[placeholder="Rechercher un monstre…"]')].find((x) => x.offsetParent !== null));
-        if (!champ) return 'pas de champ';
-        // ⚠️ La liste ne s'ouvre qu'au focus (useComboboxNav). Fenêtre sans le
-        // focus du système, \`focus()\` n'émet pas l'événement que React écoute :
-        // il est émis ici.
-        champ.focus();
-        champ.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(champ, 'e');
-        champ.dispatchEvent(new Event('input', { bubbles: true }));
-        for (let i = 0; i < 10 && !o; i++) {
-          await new Promise((r) => setTimeout(r, 150));
-          o = [...document.querySelectorAll('[role="option"]')].find((x) => x.getAttribute('aria-disabled') !== 'true') ?? null;
-        }
-      }
-      if (!o) return 'pas de suggestion : ' + JSON.stringify({
-        champs: document.querySelectorAll('input[placeholder="Rechercher un monstre…"]').length,
-        valeur: champ.value,
-        options: document.querySelectorAll('[role="option"]').length,
-        listes: document.querySelectorAll('[role="listbox"]').length,
-        actif: document.activeElement === champ,
-        hash: location.hash,
-      });
-      o.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
-      return 'choisi : ' + o.textContent.trim();
-    })()`);
+    (resultats.etatRiche as Record<string, unknown>).monstre = await choisirMonstreOptimizer(js);
     await attendre(1200);
 
     resultats.prepaAvantChargement = await compteurPrepa();
@@ -704,8 +888,13 @@ export async function lancerPreuveDiscord(fenetre: BrowserWindow, dossier: strin
     return false;
   };
   const connecte = `!!document.querySelector('[data-compte-discord="connecte"]')`;
+  // Les recommandations se lisent sous « Decks », quand l'onglet est là.
+  const montrerDecks = async () => {
+    await js(`[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Decks')?.click()`);
+    await attendre(300);
+  };
   // La colonne : le compte, les salons dans leur ordre, les étoiles.
-  const releve = async () => ({
+  const releve = async () => (await montrerDecks(), {
     compte: await js(`document.querySelector('[data-compte-discord]')?.getAttribute('data-compte-discord') ?? null`),
     colonne: await js(`document.querySelector('[data-colonne-provenances]')?.innerText.replace(/\\s+/g, ' ').trim() ?? null`),
     etoiles: await js(`[...document.querySelectorAll('[data-colonne-provenances] button[aria-pressed]')].map((b) => b.getAttribute('aria-label'))`),
@@ -720,6 +909,10 @@ export async function lancerPreuveDiscord(fenetre: BrowserWindow, dossier: strin
     await js(`location.hash = '#/siege/recommandations'`);
     await attendre(1500);
     if (etape === 'connecter') {
+      // Active par défaut : la refuser d'abord, pour voir que rien ne s'écrit.
+      await js(`localStorage.setItem('swblacksmith-persist-v1', '0'); location.reload()`);
+      await new Promise<void>((r) => fenetre.webContents.once('did-finish-load', () => r()));
+      await attendre(2500);
       resultats.depart = await releve();
       // Le guide d'installation : « Inviter le bot » ouvre le navigateur sur
       // le service, qui renvoie vers l'invitation Discord.
@@ -769,7 +962,7 @@ export async function lancerPreuveDiscord(fenetre: BrowserWindow, dossier: strin
       resultats.apresConnexion = await releve();
       // Un favori : le second salon.
       resultats.favori = await js(`(() => {
-        const ligne = [...document.querySelectorAll('[data-colonne-provenances] [data-serveur] > div')].find((d) => d.innerText.includes('blacksmith-reco-offs'));
+        const ligne = [...document.querySelectorAll('[data-colonne-provenances] [data-serveur] > div')].find((d) => d.querySelector('[title="blacksmith-reco-offs"]'));
         const b = ligne?.querySelector('button[aria-pressed]');
         if (!b) return 'pas d’étoile';
         b.click();

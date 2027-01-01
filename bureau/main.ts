@@ -21,7 +21,7 @@ import { brancherDiscord } from './discord';
 import { adresseService } from './discordPur';
 import { SCHEMA, URL_ACCUEIL, cheminDuFichier } from './protocole';
 import { definirLangue, langueDuSysteme } from './textes';
-import { lancerPreuve, lancerPreuveConservation, lancerPreuveDiscord, lancerPreuveSession, lancerPreuveSwex, TemoinsPreuve } from './preuve';
+import { lancerPreuve, lancerPreuveConservation, lancerPreuveRefus, lancerPreuveDiscord, lancerPreuveSession, lancerPreuveSwex, TemoinsPreuve } from './preuve';
 
 // Les couleurs du clair par défaut et du sombre, LUES dans `src/index.css` à la compilation
 // (scripts/construire-bureau.mjs) — jamais recopiées ici. Elles habillent la
@@ -168,14 +168,15 @@ function creerFenetre(preuve: TemoinsPreuve | undefined): BrowserWindow {
   // preuve, simulée.
   brancherMiseAJour(fenetre, preuve?.miseAJour);
   // Le dossier SW Exporter : « Mon compte » suit les exports.
-  brancherSwex(fenetre, RACINE, preuve?.swex);
+  const suiviSwex = brancherSwex(fenetre, RACINE, preuve?.swex);
   // La connexion à Discord (recommandations de siège) : la session du service,
   // gardée ici, jamais par la page.
   const discord = brancherDiscord(fenetre, { service: adresseService(process.env.SWBLACKSMITH_SERVICE_DISCORD), preuve });
   // La session en cours : « Sauvegarder » la réécrit, « Sauvegarder sous… »
   // la remplace. « Garder mes données » et « Tout supprimer » valent aussi
-  // pour la connexion à Discord.
-  brancherSession(fenetre, preuve?.session, discord);
+  // pour la connexion à Discord. Changer de compte y passe aussi, et fait suivre
+  // l'export du compte choisi.
+  brancherSession(fenetre, suiviSwex, preuve?.session, discord);
   // Les cœurs physiques, que le navigateur ne connaît pas : le nombre de
   // Workers de la recherche de runes en dérive.
   brancherCoeurs(fenetre);
@@ -219,7 +220,8 @@ void app.whenReady().then(() => {
   // La preuve de conservation (deux lancements, `ecrire` puis
   // `relire`, sur le même dossier) à la place de la preuve ordinaire.
   const conservation = process.env.SWBLACKSMITH_PREUVE_CONSERVATION;
-  if (DOSSIER_PREUVE && (conservation === 'ecrire' || conservation === 'relire')) {
+  if (DOSSIER_PREUVE && process.env.SWBLACKSMITH_PREUVE_REFUS) void lancerPreuveRefus(fenetre);
+  else if (DOSSIER_PREUVE && (conservation === 'ecrire' || conservation === 'relire')) {
     const compte = conservation === 'ecrire' ? readFileSync(process.env.SWBLACKSMITH_PREUVE_COMPTE ?? '', 'utf8') : '';
     void lancerPreuveConservation(fenetre, DOSSIER_PREUVE, conservation, compte);
   } else if (DOSSIER_PREUVE && preuve && process.env.SWBLACKSMITH_PREUVE_SESSION) {

@@ -4,6 +4,7 @@
 
 import { useSiegeRecos } from '../../src/hooks/useSiegeRecos';
 import { etatLien, recoLiee } from '../../src/lib/recoDiscord';
+import { ecrireRecos } from '../../src/lib/recoStockage';
 import type { Reco, RecoDeck } from '../../src/types';
 import { egal, faussLocalStorage, ok, titre } from '../outils';
 import { rendre } from './outils-rendu';
@@ -30,5 +31,10 @@ export function testRenduRecoDiscordStockage() {
   const [a, b] = sortie.recos ?? [];
   egal([a?.lien?.salonId, a?.lien?.base.messageId, a?.contributeurs, etatLien(a)], ['C1', 'm1', ['Toto', 'Lulu'], 'modifiee'],
     'lien, base et contributeurs relus : la copie reste « modifiée » après un rechargement');
+  faussLocalStorage({ 'swblacksmith-siege-recos-v1': ecrireRecos({ recos: [recoLiee(salon, { messageId: 'm1', date: 'd1', reco: contenu }, () => 'r3')] }) });
+  const compacte: { recos?: Reco[] } = {};
+  rendre(<Capture sortie={compacte} />);
+  const [c] = compacte.recos ?? [];
+  egal([c?.lien?.base.messageId, c?.lien?.base.reco, etatLien(c)], ['m1', a?.lien?.base.reco, 'a-jour'], 'écrite sans répéter sa base : le hook la relit entière, à jour');
   ok(!!b && !b.lien && b.name === 'Défenses', 'un lien illisible tombe ; la recommandation reste, locale');
 }

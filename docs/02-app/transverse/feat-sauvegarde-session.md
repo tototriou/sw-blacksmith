@@ -116,7 +116,8 @@ testé).
   retire le temporaire et laisse l'ancien fichier intact.
 - **La session en cours n'est retenue après fermeture qu'avec « Garder mes
   données »** : dans `session.json` du dossier des données
-  (`{ "chemin": … }`). La page redit la conservation au chargement et à
+  (`{ "chemin": …, "parCompte": … }` : chaque compte quitté a la sienne,
+  [feat-travail-par-compte.md](feat-travail-par-compte.md)). La page redit la conservation au chargement et à
   chaque changement (`retenir`) ; le fichier retenu n'est repris qu'à la
   première réponse, si elle est oui, et si le fichier existe encore.
   Introuvable (support pas encore monté, fichier déplacé), il n'est pas la
@@ -141,8 +142,9 @@ testé).
 - **Messages** (`bureau/preload.ts`, objet `session`) : `etat()`,
   `surEtat(rappel)`, `retenir(oui)`, `sauvegarder(texte, nomPropose)`,
   `sauvegarderSous(texte, nomPropose)`, `charger()`,
-  `confirmerChargement()`, `aCharger()`, `choisirDossier()`,
-  `oublierDossier()`, `oublier()`. L'état vaut `{ chemin, nom, dossier }`
+  `confirmerChargement()`, `aCharger()`, `compteGarde(id)`,
+  `changerCompte(demande)`, `choisirDossier()`, `oublierDossier()`,
+  `oublier()`. L'état vaut `{ chemin, nom, dossier }`
   et il est diffusé à chaque changement ; `sauvegarder` et
   `sauvegarderSous` rendent `enregistree` (avec l'état), `annulee` ou
   `echec` (avec le message) ; `charger` rend `lue` (le texte et le nom),
@@ -190,7 +192,8 @@ Le geste :
 qu'ensuite) : des réglages se lisent au chargement de leur module (thème,
 langue, mesure…), et recoller une quinzaine d'états à chaud aurait été
 fragile. Au démarrage, la page demande au bureau la session choisie
-(`aCharger`, une seule fois), la relit, puis :
+(`aCharger`, une seule fois), la relit, puis (le changement de compte passe
+par là aussi, [feat-travail-par-compte.md](feat-travail-par-compte.md)) :
 
 - **le stockage** : TOUTES les clés de `CLES_SESSION`, une clé absente du
   fichier effaçant la valeur d'avant (`ecrireDepuisSession`,
@@ -205,6 +208,9 @@ fragile. Au démarrage, la page demande au bureau la session choisie
 - **le compte** : écrit dans IndexedDB si la conservation est acceptée
   (effacé si la session n'en a pas), et relu par `App.tsx` depuis
   `sessionChargee()` dans les deux cas ;
+- **« Mes équipes »** : remplacées par celles de la session, dans IndexedDB si
+  la conservation est acceptée (les entrées illisibles restent), sinon reprises
+  de `sessionChargee()`. Un fichier sans équipe ne les change pas ;
 - **la mémoire des outils** : posée dans `useStickyState`
   (`amorcerMemoire`) ;
 - **l'Optimizer** : rejoué une fois le compte relu, par les `set…` de ses
@@ -220,20 +226,25 @@ rien n'est à sauvegarder juste après.
 
 ## Changements non enregistrés (application de bureau)
 
-Avant un changement de compte — choisir un autre invocateur du dossier SW
-Exporter, ou un dossier —, l'app propose « Sauvegarder ta session ? » si le
-travail a changé depuis la dernière sauvegarde ; « Sauvegarder et changer »
-passe par `sauvegarderSession`, et ne change de compte que si la session
-est écrite. Détail : [feat-import-compte/bouton-import.md](feat-import-compte/bouton-import.md), § « Le dossier SW
-Exporter ».
+Avant de remplacer un travail que rien ne garde — « Charger… », ou quitter un
+compte dont l'identifiant est inconnu
+([feat-travail-par-compte.md](feat-travail-par-compte.md#un-compte-sans-identifiant)) —,
+l'app propose « Sauvegarder ta session ? » (`ChangementCompteDialog`) si le
+travail a changé depuis la dernière sauvegarde. Trois actions, empilées :
+« Changer sans sauvegarder » (ton `danger`), « Annuler » (rien ne change, Échap
+aussi) et « Sauvegarder et changer » (mise en avant, le focus) ; une sauvegarde
+annulée ou en échec ne change rien. Avant un chargement, les libellés disent
+« charger ».
 
 - Chaque sauvegarde réussie retient l'**empreinte** de la session (`empreinteTravail`,
-  `src/lib/session.ts`) : le stockage et les outils, sans la date, la
-  version de l'app ni le compte. Elle n'est retenue qu'en mémoire, pour la
+  `src/lib/session.ts`) : le stockage, « Mes équipes » et les outils, sans
+  la date, la version de l'app ni le compte. Elle n'est retenue qu'en mémoire, pour la
   durée de l'ouverture.
 - Le travail a changé (`travailNonSauvegarde`) quand l'empreinte du moment
   diffère de la retenue ; sans sauvegarde depuis le lancement, dès qu'il y
-  a une prépa RTA ou des équipes de siège.
+  a une prépa RTA, des équipes (siège, arène, « Mes équipes ») ou des
+  listes de l'Optimizer. Un travail repris au changement de compte ne pose pas
+  d'empreinte.
 
 ## Ce que contient le fichier
 
@@ -245,7 +256,7 @@ compact (`composerSession`, `ecrireSession`, `src/lib/session.ts`) :
 |-------|---------|-------------------|
 | `format`, `version` | `swblacksmith/session`, `2` pour toute session écrite | — |
 | `enregistreeLe`, `versionApp` | date ISO du clic ; version de l'app | — |
-| `stockage` | clé → valeur brute, pour les clés de `CLES_SESSION` : prépa RTA, ses catégories, ses deux points de retour ; siège défense et offense ; recommandations ; monstres perso ; listes de l'Optimizer ; thème, thème clair, langue, score, overcap, adversaire de référence, builds les plus rapides (du JSON, relu et validé par `lireReglageBuildsRapides`), objectifs du compte (du JSON, relu par `lireObjectifsStockes`) | `lireTravail` (`usePersistence.ts`) : la dernière valeur écrite par `saveLocal`, gardée en mémoire même conservation refusée (`saveLocal` n'écrit alors rien sur le disque), sinon le stockage local ; `oublierLocal` efface les deux |
+| `stockage` | clé → valeur brute, pour les clés de `CLES_SESSION` : prépa RTA, ses catégories, ses deux points de retour ; siège défense et offense ; recommandations ; monstres perso ; listes de l'Optimizer ; thème, thème clair, langue, score, overcap, adversaire de référence, builds les plus rapides (du JSON, relu et validé par `lireReglageBuildsRapides`), objectifs du compte (du JSON, relu par `lireObjectifsStockes`) | `lireTravail` (`usePersistence.ts`) : la dernière valeur écrite par `saveLocal`, gardée en mémoire même conservation refusée (`saveLocal` n'écrit alors rien sur le disque), sinon le stockage local ; `oublierLocal` efface les deux. Les recommandations y sont sous leur forme complète (`recosCompletes`) |
 | `compte` | le compte importé (`StoredAccount`, schéma 7), ou `null` | le compte en mémoire de `App.tsx`, pas IndexedDB |
 | `equipes` | les équipes de « Mes équipes » ([feat-equipes.md](../compte/feat-equipes.md)) ; absent d'une session plus ancienne, relu comme un tableau vide | `useEquipesEnregistrees` (`App.tsx`), en mémoire, pas IndexedDB |
 | `outils.memoire` | clé → valeur de chaque `useStickyState`, sauf `STICKY_HORS_SESSION` (`sidebar.retractee`, `mobileNotice.ferme`, `ecranPartage.volets`) | `photographierMemoire` (`useStickyState.ts`) |
@@ -261,8 +272,10 @@ compact (`composerSession`, `ecrireSession`, `src/lib/session.ts`) :
   barre latérale repliée et l'avertissement mobile fermé ; les résultats de
   l'Optimizer et ses builds épinglés (`epingles`, photographies de cartes
   et de leur recherche) ; ce qu'un écran oublie déjà en changeant de page.
-- Une clé de stockage ou un état `useStickyState` ajoutés entrent dans
-  `CLES_SESSION`, ou dans `STICKY_HORS_SESSION` s'ils ne doivent pas
+- `CLES_SESSION` réunit `CLES_COMPTE` et `CLES_COMMUNES`
+  ([feat-travail-par-compte.md](feat-travail-par-compte.md#ce-qui-change-de-compte)).
+  Une clé de stockage ou un état `useStickyState` ajoutés entrent dans l'une
+  des deux listes, ou dans `STICKY_HORS_SESSION` s'ils ne doivent pas
   voyager.
 
 Les mémoires de critères par membre et les équipes de l’Optimizer voyagent dans

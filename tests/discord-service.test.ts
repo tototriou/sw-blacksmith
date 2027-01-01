@@ -6,6 +6,7 @@
 
 import { ADMINISTRATEUR, droitsSurSalon, ENVOYER, JOINDRE, resumeDroits, VOIR_LE_SALON, type Role, type Salon } from '../api/_source/service/droits';
 import { candidats, ESSAIS_MAX, lireVersion, messagePublication, nomDuMembre, preparerPublication, type MessageDiscord } from '../api/_source/service/recoSalon';
+import { parLots } from '../api/_source/service/parLots';
 import { creerRouteur, PAGE_RECOS } from '../api/_source/service/routeur';
 import {
   COOKIE_ETAT, COOKIE_SESSION, desceller, empreinte, ENTETE_SESSION, estSession, lireCookies, sceller, signer, verifierSignature, type Cle, type Session,
@@ -148,7 +149,7 @@ export async function testDiscordRouteurConnexion() {
   const retour = await r.traiter(requete(`callback&code=c&state=${etat}`, { cookie: `${COOKIE_ETAT}=${etat}` }));
   egal(retour.headers.get('location'), PAGE_RECOS, 'connecté : retour à la page Recommandations');
   const pose = retour.headers.getSetCookie().find((c) => c.startsWith(`${COOKIE_SESSION}=`)) ?? '';
-  ok(pose.includes(`Max-Age=${30 * 24 * 3600}`), 'session de 30 jours');
+  ok(pose.includes(`Max-Age=${180 * 24 * 3600}`), 'session de 180 jours');
   const session = await desceller<Session>(lireCookies(pose.split(';')[0]).get(COOKIE_SESSION), CLE);
   egal([session?.acces, session?.utilisateur], ['acces-authorization_code', { id: 'U', nom: 'Toto' }], 'la session porte le jeton et l\'identité');
 
@@ -159,9 +160,10 @@ export async function testDiscordRouteurConnexion() {
   // Jeton d'accès échu : renouvelé, nouveau cookie posé.
   const echue = await r.traiter(requete('session', { cookie: await cookieSession('U', 1_000_000) }));
   ok(echue.status === 200 && echue.headers.getSetCookie().some((c) => c.startsWith(`${COOKIE_SESSION}=`)), 'jeton échu : renouvelé, cookie réécrit');
-  egal((await r.traiter(requete('session', { cookie: await cookieSession('U', 1e12, 1_000_000) }))).status, 401, 'session de plus de 30 jours : non connecté');
+  egal((await r.traiter(requete('session', { cookie: await cookieSession('U', 1e12, 1_000_000) }))).status, 401, 'session arrivée à sa fin : non connecté');
   w.jetonRefuse = true;
-  egal((await r.traiter(requete('session', { cookie: await cookieSession('U', 1_000_000) }))).status, 401, 'renouvellement refusé : non connecté');
+  // Une instance neuve : celle d'avant garde une minute le renouvellement réussi.
+  egal((await banc(w).traiter(requete('session', { cookie: await cookieSession('U', 1_000_000) }))).status, 401, 'renouvellement refusé : non connecté');
 
   const sortie = await r.traiter(requete('deconnexion', { method: 'POST', cookie: await cookieSession() }));
   ok(sortie.status === 204 && sortie.headers.getSetCookie().some((c) => c.startsWith(`${COOKIE_SESSION}=;`) && c.includes('Max-Age=0')), 'déconnexion : cookie effacé');
@@ -184,6 +186,58 @@ export async function testDiscordRouteurConnexion() {
   const partout = Object.fromEntries((config.headers.find((h) => h.source === '/(.*)')?.headers ?? []).map((h) => [h.key, h.value]));
   egal([partout['Content-Security-Policy'], partout['X-Frame-Options'], partout['X-Content-Type-Options'], partout['Referrer-Policy']],
     ["frame-ancestors 'none'", 'DENY', 'nosniff', 'same-origin'], 'en-têtes de sécurité sur tout le site');
+}
+
+export async function testDiscordRenouvellement() {
+  titre('Service Discord — la session se renouvelle seule, et ne se perd pas sur une panne');
+  const JOUR = 24 * 3600_000;
+  const T = 1_000_000;
+  const w = monde();
+  w.jetonsUtilises = new Set();
+  const r = banc(w);
+  const echue = await cookieSession('U', T);
+  const deux = await Promise.all([r.traiter(requete('session', { cookie: echue })), r.traiter(requete('sources', { cookie: echue }))]);
+  egal([deux.map((x) => x.status), w.appels.filter((a) => a === 'POST /oauth2/token').length], [[200, 200], 1],
+    'deux requêtes ensemble avec un jeton échu : un seul renouvellement, les deux répondent');
+  ok(deux.every((x) => x.headers.getSetCookie().some((c) => c.startsWith(`${COOKIE_SESSION}=`))), '… et chacune rend la session renouvelée');
+
+  // Une autre instance du service, qui ne partage pas ce renouvellement.
+  const autre = banc(w);
+  const perdue = await autre.traiter(requete('session', { cookie: echue }));
+  egal([perdue.status, perdue.headers.getSetCookie()], [401, []], 'jeton déjà utilisé et accès échu : 401, sans effacer le cookie qu\'une autre réponse vient de poser');
+  egal((await autre.traiter(requete('session', { cookie: await cookieSession('U', T + JOUR / 2) }))).status, 200, 'jeton déjà utilisé, mais accès encore valable : toujours connecté');
+
+  const avance = monde();
+  const tot = await banc(avance).traiter(requete('session', { cookie: await cookieSession('U', T + JOUR / 2) }));
+  ok(tot.headers.getSetCookie().length === 1, 'renouvelé dès le dernier jour du jeton');
+  ok((await banc(avance).traiter(requete('session', { cookie: await cookieSession('U', T + 2 * JOUR) }))).headers.getSetCookie().length === 0, '… pas avant');
+
+  const statuts = async (panne: number, expire: number) => {
+    const m = monde();
+    m.jetonEnPanne = panne;
+    const rep = await banc(m).traiter(requete('session', { cookie: await cookieSession('U', expire) }));
+    return [rep.status, rep.headers.getSetCookie().length];
+  };
+  egal([await statuts(500, T + JOUR / 2), await statuts(500, T), await statuts(429, T), await statuts(401, T)], [[200, 0], [502, 0], [503, 0], [502, 0]],
+    'Discord en panne, qui limite, ou service mal configuré : jamais « non connecté »');
+
+  const coupe = monde();
+  const reseau = simulateur(coupe);
+  const sansReseau = (echoue: (url: string) => boolean) => creerRouteur({
+    env: { clientId: 'client', clientSecret: 'secret', jetonBot: 'bot', cle: CLE }, maintenant: () => T, attendre: async () => {}, t: fr, lectureEnCache: false,
+    recuperer: async (url, init) => { if (echoue(url)) throw new Error('réseau'); return reseau(url, init); },
+  });
+  egal((await sansReseau((u) => u.endsWith('/oauth2/token')).traiter(requete('session', { cookie: echue }))).status, 502, 'Discord injoignable : une panne, pas une déconnexion');
+  const erreurs = console.error;
+  console.error = () => {}; // la panne attendue s'écrit dans le journal du service
+  const apres = await sansReseau((u) => u.endsWith('/users/@me/guilds')).traiter(requete('sources', { cookie: echue }));
+  console.error = erreurs;
+  egal([apres.status, apres.headers.getSetCookie().length], [500, 1], 'renouvelée puis panne : la nouvelle session repart quand même');
+
+  const sortie = monde();
+  sortie.jetonEnPanne = 500;
+  const s = await banc(sortie).traiter(requete('deconnexion', { method: 'POST', cookie: echue }));
+  egal([s.status, sortie.revoques.length], [204, 2], 'se déconnecter avec un jeton échu : révoqué sans le renouveler d\'abord');
 }
 
 export async function testDiscordRouteurBureau() {
@@ -264,6 +318,25 @@ export async function testDiscordRouteurToutEtLimites() {
   egal([rep.status, corps.serveurs[0].salons.map((s) => s.id), corps.versions['1001']?.messageId, corps.versions['1001']?.reco.name], [200, ['1001'], '7', 'Défenses'],
     '`tout` : les sources et la version de chaque salon, en une requête');
   egal(w.appels.filter((a) => a.startsWith('GET /guilds/G1/members/')).length, 2, 'le bot et le membre lus une fois chacun, pas une fois par salon');
+
+  // Ce que la page a déjà ne repart pas ; une app installée qui ne le dit pas reçoit tout (ci-dessus).
+  const versionsDe = async (connus: string) =>
+    (await (await r.traiter(requete(`tout&connus=${connus}`, { cookie: await cookieSession() }))).json() as { versions: Record<string, unknown> }).versions['1001'];
+  egal(await versionsDe('5,7'), { messageId: '7', date: 't7', inchangee: true }, '`tout?connus=` : une version déjà connue revient sans son contenu');
+  egal((await versionsDe('5') as { reco?: Reco }).reco?.name, 'Défenses', 'une version que la page n\'a pas : entière');
+
+  let enCours = 0;
+  let pic = 0;
+  const lots = await parLots(4, [...Array(10).keys()], async (i) => {
+    pic = Math.max(pic, ++enCours);
+    await new Promise((fin) => setTimeout(fin, i % 3));
+    enCours--;
+    return i * 2;
+  });
+  egal([pic, lots], [4, [0, 2, 4, 6, 8, 10, 12, 14, 16, 18]], 'dix salons : quatre lus à la fois au plus, rendus dans l\'ordre');
+  const entames: number[] = [];
+  const echec = await parLots(1, [1, 2, 3], async (i) => { entames.push(i); if (i === 2) throw new Error('panne'); }).catch((e: Error) => e.message);
+  egal([echec, entames], ['panne', [1, 2]], 'un salon en échec : l\'ensemble échoue, sans entamer la suite');
 
   const salonSeul = monde();
   const r2 = banc(salonSeul);

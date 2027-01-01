@@ -8,7 +8,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { aDonner, dimensionADonner, equipesADonner, exportASuivre, exportsDuDossier, lireNomExport, lireReglage } from '../bureau/swexPur';
+import { aDonner, changerDeSuivi, dimensionADonner, equipesADonner, exportASuivre, exportsDuDossier, lireNomExport, lireReglage, RIEN_LU } from '../bureau/swexPur';
 import { lireDimension } from '../bureau/swexDimension';
 import { appliquerDimension } from '../plugin-swex/source/dimension';
 import { COMPTE_LIVE, DIMENSION, DOSSIER_PLUGIN } from '../plugin-swex/source/fichiers';
@@ -33,17 +33,29 @@ export default function testBureauSwex() {
   );
 
   titre('bureau · SW Exporter — le réglage relu avec méfiance');
-  const vide = { dossier: null, fichier: null, dernierLu: null, dimensionLue: null, equipesLues: null, direct: false };
+  const vide = { dossier: null, fichier: null, dernierLu: null, dimensionLue: null, equipesLues: null, lusParCompte: {}, direct: false };
   egal(lireReglage(null), vide, 'premier lancement : rien, direct coupé');
   egal(lireReglage('abîmé'), vide, 'fichier abîmé : rien');
-  const bon = { dossier: 'C:\\SWEX', fichier: 'tototriou-12889591.json', dernierLu: 1759737040000, dimensionLue: 1794858558, equipesLues: '1794858558:3', direct: true };
+  const bon = { dossier: 'C:\\SWEX', fichier: 'tototriou-12889591.json', dernierLu: 1759737040000, dimensionLue: 1794858558, equipesLues: '1794858558:3', lusParCompte: { 42: { dernierLu: 5, dimensionLue: null, equipesLues: null } }, direct: true };
   egal(lireReglage(bon), bon, 'réglage complet : relu tel quel');
   egal(lireReglage({ ...bon, fichier: '..\\..\\Windows\\win.ini' }).fichier, null, 'un CHEMIN à la place du nom de fichier : refusé');
   egal(lireReglage({ ...bon, fichier: 'sous/tototriou-1.json' }).fichier, null, 'un sous-dossier : refusé');
   egal(lireReglage({ ...bon, dernierLu: 'hier' }).dernierLu, null, 'date illisible : oubliée');
   egal(lireReglage({ ...bon, dimensionLue: 'hier' }).dimensionLue, null, 'saison dimensionnelle illisible : oubliée');
   egal(lireReglage({ ...bon, equipesLues: 3 }).equipesLues, null, 'équipes lues illisibles : oubliées');
+  const { lusParCompte: _, ...dAvant } = bon;
+  egal(lireReglage(dAvant), { ...bon, lusParCompte: {} }, 'réglage d’une version d’avant les comptes gardés : relu, rien de côté');
+  egal(lireReglage({ ...bon, lusParCompte: { '../x': {}, 7: 'abîmé' } }).lusParCompte, { 7: RIEN_LU }, 'comptes de côté : un identifiant est un nombre, une valeur illisible est oubliée');
   egal(lireReglage({ ...bon, direct: 'oui' }).direct, false, 'direct illisible : coupé');
+
+  titre('bureau · SW Exporter — changer de compte : ce qui était lu de chacun');
+  const chezMoi = lireReglage({ ...bon, lusParCompte: {} });
+  const lui = changerDeSuivi(chezMoi, 'Collegue-42.json', false);
+  egal([lui.fichier, lui.dernierLu, lui.dimensionLue, lui.equipesLues], ['Collegue-42.json', null, null, null], 'un compte jamais ouvert : tout est à redonner');
+  const retour = changerDeSuivi({ ...lui, dernierLu: 9 }, bon.fichier, true);
+  egal([retour.dernierLu, retour.dimensionLue, retour.equipesLues], [bon.dernierLu, bon.dimensionLue, bon.equipesLues], 'retour sur un travail repris : seul ce qui a changé depuis sera redonné');
+  egal(changerDeSuivi(lui, bon.fichier, false).dernierLu, null, 'retour sans travail gardé (la page repart vide) : tout est à redonner');
+  egal(changerDeSuivi(chezMoi, null, true).fichier, null, 'un fichier importé à la main : aucun invocateur suivi');
 
   titre('bureau · SW Exporter — donner l’export à la page, ou pas');
   egal(aDonner(1000, null, false), { donner: true, nouveau: true }, 'jamais lu : donné, annoncé');
@@ -86,20 +98,18 @@ export default function testBureauSwex() {
   egal(messageExportSwex('Sam', false, fr), 'Compte de Sam mis à jour depuis SW Exporter', 'export suivant : mis à jour');
   egal(messageExportSwex(null, false, fr), 'Compte mis à jour depuis SW Exporter', 'sans nom de joueur');
 
-  // ⚠️ Le marquage `complet` vit dans le processus principal, qu'aucun test
-  // unitaire n'atteint sans Electron : un contrôle de source ici. La garde
-  // et l'import complet, côté page, se prouvent dans l'app
+  // ⚠️ Le processus principal n'est atteint par aucun test unitaire sans
+  // Electron : des contrôles de source ici, le parcours entier dans l'app
   // (`npm run bureau:preuve -- --swex`).
-  titre('bureau · SW Exporter — l’export qui suit un choix part complet');
+  titre('bureau · SW Exporter — rien ne part à la page d’un autre compte');
   const principal = readFileSync('bureau/swex.ts', 'utf8');
-  ok(/fichier, dernierLu: null, dimensionLue: null, equipesLues: null \};\s*complet = true;/.test(principal), 'bureau/swex.ts : choisir un invocateur rend l’export suivant complet, et sa saison dimensionnelle et ses équipes à redonner');
-  ok(/dernierLu: modifie \};\s*complet = false;/.test(principal), 'bureau/swex.ts : appliqué par la page, l’export suivant redevient « Mon compte »');
-  ok(principal.includes("envoyer('bureau:swex-export', { texte, modifie, nouveau, fichier, complet });"), 'bureau/swex.ts : `complet` part avec l’export');
+  ok(/suivre\(fichier: string \| null, repris: boolean\): boolean \{[^]*?pagePrete = false;\s*reglage = changerDeSuivi/.test(principal), 'bureau/swex.ts : changer de compte coupe la page jusqu’à son redémarrage');
+  ok(/async function donner\(pageIncomplete: boolean\) \{[^]*?if \(!pagePrete/.test(principal) && principal.includes('if (!pagePrete) return;'), 'bureau/swex.ts : ni export ni équipes à une page qui n’est pas prête');
   ok(/pagePrete = true;[^]*?void donner\(pageIncomplete === true\)\.then\(\(\) => donnerEquipes\(pageIncomplete === true\)\);/.test(principal), 'bureau/swex.ts : à la page prête, l’export déjà lu est redonné si elle est incomplète, puis les équipes');
-  ok(principal.includes('if (!pagePrete || complet) return;'), 'bureau/swex.ts : jamais d’équipes avant l’import complet qui suit un choix');
-  ok(/complet = false;\s*ecrire\(\);[^}]*donnerEquipes\(\);/.test(principal), 'bureau/swex.ts : l’export appliqué, les équipes changées depuis le suivent');
+  ok(/'bureau:swex-aucun-invocateur'[^]*?void suivreDirect\(true\);[^]*?return repondre\(\);/.test(principal.slice(0, principal.indexOf("'bureau:swex-oublier'"))), 'bureau/swex.ts : un import manuel retire de l’écran le direct et les marqueurs de l’invocateur lâché');
   const pont = readFileSync('bureau/preload.ts', 'utf8');
   ok(pont.includes("'bureau:swex-equipes'") && pont.includes("'bureau:swex-equipes-lues'"), 'bureau/preload.ts : les deux canaux des équipes');
+  ok(pont.includes("'bureau:swex-marqueurs'") && principal.includes("envoyer('bureau:swex-marqueurs'"), 'bureau : le canal des marqueurs, des deux côtés');
 }
 
 // L'arène dimensionnelle : la saison tenue par le plugin SWEX, lue dans son

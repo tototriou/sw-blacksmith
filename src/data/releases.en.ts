@@ -5,9 +5,36 @@
 // `testJournalAligne`). Les mots du jeu sont ses noms anglais (SWARFARM) ; les
 // noms de monstres et de sorts restent tels quels.
 
-import type { Release } from './releases';
+import type { Release } from './journal';
 
 export const RELEASES_EN: Release[] = [
+  {
+    version: '2.8.4',
+    date: '2026-12-30',
+    title: 'The app opens faster and keeps your data safer',
+    changes: [
+      { kind: 'fix', scope: 'Application', text: 'The app opens faster: each page loads when you need it, in your language only.' },
+      { kind: 'fix', scope: 'Application', text: 'Opening a menu or the search responds faster, especially in the Optimizer, RTA and Siege.' },
+      { kind: 'fix', scope: 'Application', text: 'When the browser’s storage is full, the app says so instead of silently losing your changes.' },
+      { kind: 'fix', scope: 'Application', text: 'After a network drop, a monster’s skills load again without restarting the app.' },
+      { kind: 'fix', scope: 'Application', text: 'Fonts ship with the app: same look offline, and no more requests to Google.' },
+      { kind: 'fix', scope: 'Recommendations', text: 'A recommendation is saved when you pause typing, no longer at every letter, and those from Discord take up to half the space.' },
+      { kind: 'fix', scope: 'Siege', text: 'Moving between recommendations, statistics and settings no longer rereads every Discord channel each time.' },
+      { kind: 'feat', scope: 'Siege', text: 'Publishing a member’s report now picks the channel named after them.' },
+      { kind: 'fix', scope: 'Siege', text: 'You stay signed in to Discord until you sign out, with no need to sign in again.' },
+      { kind: 'fix', scope: 'Application', text: 'On desktop, your data is now always kept, with no setting; “Delete all” erases it. If you had turned it down, nothing changes.' },
+      { kind: 'fix', scope: 'My account', text: 'On desktop, rune markers changed in game update while you play, even with “Live” off.' },
+      { kind: 'fix', scope: 'My account', text: 'A marker renamed in game takes its new name without logging in again, once the SW Blacksmith Live plugin is updated.' },
+      { kind: 'fix', scope: 'My account', text: 'On desktop, a file imported by hand shows right away, markers included, even if “Live” was on.' },
+      { kind: 'feat', scope: 'My account', text: 'On desktop, each account keeps its own work (RTA, siege, arenas, Optimizer, teams): switch accounts, it’s there when you come back.' },
+      { kind: 'fix', scope: 'Application', text: 'On desktop, loading a session now brings back “My teams” too.' },
+      { kind: 'feat', scope: 'My account', text: 'Artifacts: the new “Sort” tab says which ones to sell to free up space, with the rules to copy in game.' },
+      { kind: 'feat', scope: 'Siege', text: 'Siege and Arena: a monster’s speed also tells whether it reaches tick 4 (358) or tick 7 (205), or how much it is short.' },
+      { kind: 'feat', scope: 'Siege', text: 'The speed check accepts ticks 4 and 7, and tells which ticks an off-tick monster sits between, with both gaps.' },
+      { kind: 'feat', scope: 'Siege', text: 'Siege and Arena: the speed icon, on each monster, tells how much speed it is short of for each tick under a speed buff.' },
+      { kind: 'feat', scope: 'Siege', text: 'Siege and Arena: "Fast 286" and "Slow 239" set the rune speed of the monster in one click to reach the tick.' },
+    ],
+  },
   {
     version: '2.8.3',
     date: '2026-12-24',

@@ -5,7 +5,7 @@
 
 import AccountPage from '../../src/pages/AccountPage';
 import RunesSection from '../../src/components/account/RunesSection';
-import type { AccountView } from '../../src/App';
+import type { AccountView } from '../../src/pages/routes';
 import type { Monster } from '../../src/types';
 import { egal, faussLocalStorage, monstersJson, ok, titre } from '../outils';
 import { runesUtiliseesVides } from '../../src/lib/importAccount';
@@ -72,6 +72,8 @@ export function testRenduTelephoneArtefacts() {
   egal(dialogues(resume), 0, 'Résumé : pas de panneau');
   ok(texteVisible(resume).includes('Artéfacts 8 5 attribut · 3 type · 2 à monter'), 'Résumé : les chiffres clés');
   ok(texteVisible(resume).includes('Quad rolls · sur quelle propriété Aucun quad roll dans l\'inventaire.'), 'Résumé : jusqu\'au dernier panneau');
+  const tri = rendreCompte('artefacts', 'tri', true);
+  ok(tri.includes('data-tri-artefacts') && texteVisible(tri).includes('Places à libérer') && texteVisible(tri).includes('Pièce par pièce'), 'Tri : les places à libérer et les deux vues, au doigt');
 }
 
 export function testRenduTelephoneRunes() {

@@ -1,6 +1,6 @@
 # Diagnostics de la recherche de runes
 
-Voir aussi : ../../../02-app/optimizer/ (ecran/resultats.md), ../harnais/mode-d-emploi.md, elagages.md, pipeline.md, ../invariants.md.
+Voir aussi : ../../../02-app/optimizer/ (ecran/resultats.md), ../harnais/mode-d-emploi.md, elagages.md, pipeline.md, ../invariants/README.md.
 
 Calcul pur dans `src/lib/runeBuildOptim.ts`. Les trois diagnostics lisent
 les conditions par les mêmes bornes que la recherche (`deriveMinMaxContext` :

@@ -82,6 +82,9 @@ l'utilisateur est prise telle quelle.
 | `TOTEM_SPEED = 15` | Constante totem. |
 | `SPEED_LEADS = [33,30,28,24,23,19]` | Leads SPD possibles, **du plus grand au plus petit**. |
 | `SIEGE_TICKS = [{fast,286},{slow,239}]` | Ticks de vitesse de siège. |
+| `TICKS_DE_COMBAT` | Les ticks 4 à 7 (358, 286, 239, 205) auxquels une vitesse se compare. |
+| `indicationsTick(combat, buff)` | Ce qu'une place dit de sa vitesse : tick atteint, ou les deux écarts entre deux ticks, sous un buff éventuel. |
+| `runesPourTick(combatSansRunes, tick, buff)` | Vitesse de runes à écrire pour qu'un combat tombe pile sur `tick` (286, 239) : `max(0, seuil − combatSansRunes)`. |
 | `SWIFT_SPEED = 25` | Bonus du set Swift, en % de la base. |
 | `pctSpeedBonus(base, lead, swift)` | `ceil(base × (15 + lead + swift) / 100)` — **une seule** somme, **un seul** arrondi. |
 | `swiftFlat(base)` | Le Swift déjà compté à plat dans la « SPD runes », à retirer avant de le remettre dans la somme. |

@@ -15,6 +15,7 @@ prop depuis [App.tsx](src/App.tsx) : `box` (6★), `runes`, `artifacts`.
 | `src/components/MonsterCard.tsx`, `src/components/MonsterGrid.tsx`, `src/components/MonsterDetailDialog.tsx`, `src/lib/monsterSkills.ts`, `src/lib/monsterSort.ts`, `src/lib/monsterSections.ts` | [feat-monstres.md](feat-monstres.md) |
 | `src/components/account/` côté runes (`RunesSection`, `RunesSummary`, `BuildsRapides`, `RunesList`, `RunesCurve`, `RunesCompare`, `RunesOptim`, filtres), `src/lib/buildsRapides.ts` | [feat-runes/](feat-runes/README.md) |
 | `src/components/account/ArtifactsSection.tsx`, `src/components/account/ArtifactsList.tsx`, `src/components/account/ArtifactsSummary.tsx`, `src/components/account/ArtifactsTop.tsx`, `src/lib/artifactsTop.ts` | [feat-artefacts.md](feat-artefacts.md) |
+| `src/lib/triArtefacts.ts`, `src/components/account/ArtifactsTri.tsx`, le tri des artéfacts à vendre | [feat-tri-artefacts.md](feat-tri-artefacts.md) |
 | `src/lib/runeOptim.ts`, `src/lib/stats.ts`, `src/lib/effects.ts`, une formule d'efficience ou le décodage SWEX | [feat-calcul-runes.md](feat-calcul-runes.md) |
 | `src/lib/artifacts.ts`, le score ou l'efficience d'un artéfact | [feat-calcul-artefacts.md](feat-calcul-artefacts.md) |
 | `src/lib/objectifsCompte.ts`, `src/lib/farmObjectifs.ts`, `src/hooks/useObjectifsCompte.ts`, `src/components/account/ObjectifsSection.tsx`, `src/components/account/VueObjectifs.tsx`, `src/components/ReglagesObjectifs.tsx`, `src/components/IconePrincipale.tsx` | [feat-objectifs.md](feat-objectifs.md) |
@@ -29,7 +30,7 @@ prop depuis [App.tsx](src/App.tsx) : `box` (6★), `runes`, `artifacts`.
 |--------------|-------|------|
 | Monstres (box 6★) | `#/compte` | [feat-monstres.md](feat-monstres.md) |
 | Runes | `#/compte/runes` | [feat-runes/](feat-runes/README.md) |
-| Artéfacts | `#/compte/artefacts` | [feat-artefacts.md](feat-artefacts.md) |
+| Artéfacts | `#/compte/artefacts` | [feat-artefacts.md](feat-artefacts.md) ; le Tri : [feat-tri-artefacts.md](feat-tri-artefacts.md) |
 | Objectifs | `#/compte/objectifs` | [feat-objectifs.md](feat-objectifs.md) |
 | Mes équipes | `#/compte/equipes` | [feat-equipes.md](feat-equipes.md) |
 
@@ -43,7 +44,7 @@ les artéfacts (score et efficience, sans lire le code) :
 [feat-calcul-artefacts.md](feat-calcul-artefacts.md).
 
 La sous-section courante est déduite du hash (`parseHash` dans
-[App.tsx](src/App.tsx)) et passée en prop `sub` ; `AccountPage` rend la section
+[routes.ts](src/pages/routes.ts)) et passée en prop `sub` ; `AccountPage` rend la section
 correspondante. Le bouton de nav reste **actif** sur n'importe quelle
 sous-section.
 
@@ -51,7 +52,7 @@ sous-section.
 
 - **En mémoire** (`useState` dans [App.tsx](src/App.tsx)), donc ré-import à
   chaque session — **sauf** si l'utilisateur active « Garder mes données » dans
-  les réglages : le compte est alors relu au démarrage depuis IndexedDB. Jamais
+  les réglages (au bureau, gardé d'office) : le compte est alors relu au démarrage depuis IndexedDB. Jamais
   `localStorage`. Voir
   [transverse/feat-import-compte/persistance.md](../transverse/feat-import-compte/persistance.md).
 - Si rien n'est chargé (les trois vides) : écran d'invite « Aucune donnée de compte
@@ -77,7 +78,8 @@ ou rune posée y arrive en quelques instants, sans notification.
 - Activé, App.tsx donne à `AccountPage` le compte en direct
   (`useCompteDirect`) à la place du compte de l'app ; **les autres pages
   gardent le compte de l'app**, que seul « Mettre à jour mon compte » (page
-  SW Exporter) change.
+  SW Exporter) change. Coupé, les **marqueurs de runes** suivent quand même le
+  jeu (`useMarqueursJeu`).
 
 Détail : [bureau/feat-swex-direct.md](../bureau/feat-swex-direct.md) § « Dans
 l'application de bureau ».

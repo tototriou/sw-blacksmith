@@ -16,7 +16,7 @@ l'application de bureau, `mobile` pour l'application Android. Les fichiers de co
 | [accueil/](accueil/README.md) | `#/` | Live | La page d'entrée : premier import du compte, reprise là où l'habitué s'était arrêté, cartes et ordre des pages |
 | [rta/](rta/README.md) | `#/rta`, `#/rta/ami` | Live | La prépa RTA (Ma prépa / Ami) : recherche et import, classement par sets, ordre de tour, catégories, sauvegarde et partage |
 | [siege/](siege/README.md) | `#/siege/defense`, `#/siege/offense`, `#/siege/recommandations`, `#/siege/statistiques` | Live | Le siège : composition des équipes de défense et d'offense, vitesse et ticks, lots de decks recommandés, statistiques des sièges joués (application de bureau, ou publiées sur Discord) |
-| [compte/](compte/README.md) | `#/compte`, `#/compte/runes`, `#/compte/artefacts`, `#/compte/objectifs`, `#/compte/equipes` | Live | Mon compte : box 6★, inventaire des runes et des artéfacts, références de calcul (efficience, score), les objectifs du compte, et « Mes équipes », le stockage des équipes construites |
+| [compte/](compte/README.md) | `#/compte`, `#/compte/runes`, `#/compte/artefacts`, `#/compte/objectifs`, `#/compte/equipes` | Live | Mon compte : box 6★, inventaire des runes et des artéfacts (dont le tri des artéfacts à vendre), références de calcul (efficience, score), les objectifs du compte, et « Mes équipes », le stockage des équipes construites |
 | [outils/](outils/README.md) | `#/outils` | Live | La page Outils : navigation entre les outils, garde d'accès aux données de compte, briques de calcul partagées |
 | [optimizer/](optimizer/README.md) | `#/outils/optimizer` | Live | L'Optimizer : écran carte par carte, listes de travail et équipes, import d'équipes, exclusion, interruption, limites connues |
 | [speed-tuning/](speed-tuning/README.md) | `#/outils/speed-tuning` | Live | Le speed tuning : formule ATB, chaîne d'ouverture, écran, export vers l'Optimizer, inventaire des passifs de vitesse |
@@ -40,8 +40,8 @@ l'application de bureau, `mobile` pour l'application Android. Les fichiers de co
 
 Points d'entrée de l'Optimizer, avant un chantier qui le touche :
 
-- [03-developpeur/optimizer/invariants.md](../03-developpeur/optimizer/invariants.md) — les
-  contraintes critiques, chacune avec sa source ; se lit en entier.
+- [03-developpeur/optimizer/invariants/](../03-developpeur/optimizer/invariants/README.md) — les
+  contraintes critiques, chacune avec sa source ; le sommaire dit quels fichiers lire.
 - [optimizer/routage-par-tache.md](optimizer/routage-par-tache.md) — routage par tâche : quelle
   spec lire selon ce qu'on touche.
 
@@ -55,5 +55,5 @@ de l'outil) ; Télécharger n'existe que sur le site. Le regroupement de la barr
 
 > ⚠️ **Règle permanente** : toute page ou section **ajoutée, renommée ou
 > supprimée** doit être répercutée sur **l'accueil** ([accueil/](accueil/README.md) —
-> carte + ordre) **et** dans la nav de [App.tsx](../../src/App.tsx), **dans le même
+> carte + ordre) **et** dans la nav de [menus.tsx](../../src/components/menus.tsx), **dans le même
 > commit** que la fonctionnalité, et dans ce README.

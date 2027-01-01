@@ -27,6 +27,7 @@ import {
   statutPlugin,
 } from '../bureau/swexPur';
 import { cheminLive, enteteDuLive, heureExport, lireLive, lirePluginDe, pluginsInstalles } from '../bureau/swexLive';
+import { suivreMarqueurs } from '../bureau/swexMarqueurs';
 import { cleEquipes, exportDuLive, suivreEquipes } from '../bureau/swexEquipes';
 import { CHEMIN_PLUGIN, texteDuPluginSwex } from '../scripts/lib/construirePluginSwex.mjs';
 import { connexion, connexionEquipes, PARTIE, PARTIE_EQUIPES } from './plugin-swex.test';
@@ -205,6 +206,25 @@ export async function testBureauSwexDirect() {
     s = await suivreEquipes(live, s);
     egal(cleEquipes(s), '1000:3', 'deux changements d’un coup : la clé avance ; les marqueurs ne comptent pas');
     egal(cleEquipes(await suivreEquipes(live, null)), '1000:3', 'le fichier entier (app relancée) : la même clé');
+    // Les marqueurs, sur le même fichier : seulement ce qui a changé depuis la connexion.
+    let m = await suivreMarqueurs(live, null);
+    egal(m.changes, { runes: { 11: 3, 12: 0 }, noms: {} }, 'marqueurs : posé (3), retiré (0)');
+    const m0 = m;
+    m = await suivreMarqueurs(live, m);
+    ok(m.changes === m0.changes, 'aucune ligne de marqueur : le même objet, rien ne part à la page');
+    const renomme = depuisConnexion(connexionEquipes());
+    const c = appliquer(renomme, 'setRuneMarker', { wizard_id: 100, rune_id_list: [11], lock_type: 4 }, { ret_code: 0, markers: [{ type: 1, sub_type: 4, description: 'neuf ' }] });
+    appendFileSync(live, `${JSON.stringify(c)}\n`);
+    m = await suivreMarqueurs(live, m);
+    egal(m.changes, { runes: { 11: 4, 12: 0 }, noms: { 4: 'neuf' } }, 'une ligne de plus s’ajoute aux précédentes, noms compris');
+    ecrire(0, [JSON.stringify(ligneConnexion(etat, '9.9.9'))]);
+    egal((await suivreMarqueurs(live, m)).changes, { runes: {}, noms: {} }, 'nouvelle connexion : l’export dit tout, on repart de rien');
+    ecrire(0, [JSON.stringify(ligneConnexion(depuisConnexion(connexionEquipes()), '9.9.9'))]);
+    const refaits = depuisConnexion(connexionEquipes());
+    for (const [commande, rq, rs] of [...PARTIE.slice(0, 3), ...PARTIE_EQUIPES]) {
+      const l = appliquer(refaits, commande, rq, rs);
+      if (l) appendFileSync(live, `${JSON.stringify(l)}\n`);
+    }
     const lu = await exportDuLive(live);
     egal([JSON.parse(lu!.texte), lu!.t], [versExport(etat), 1440], 'le compte du fichier live, sous la forme d’un export');
     ecrire(0, [JSON.stringify(ligneConnexion(depuisConnexion({ ...connexionEquipes(), tvalue: 2000 }), '9.9.9'))]);

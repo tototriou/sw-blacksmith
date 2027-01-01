@@ -13,7 +13,7 @@ meilleur build d'un monstre, partager des recommandations de decks avec sa guild
 
 **Local par défaut.** Pas de compte à créer : l'export de compte que tu importes est lu dans la page
 et n'est jamais envoyé nulle part. Rien ne quitte ton appareil sans un geste de ta part, rien n'est
-conservé sans ton accord, et « Tout supprimer » efface tout.
+conservé sans ton accord (dans l'application de bureau, tout l'est d'office), et « Tout supprimer » efface tout.
 
 ## Le bot Discord
 
@@ -70,7 +70,6 @@ Une question, un retour ou une demande particulière :
 - [Vite](https://vitejs.dev) — build et serveur de dev
 - [Tailwind CSS](https://tailwindcss.com) — styles
 - [lucide-react](https://lucide.dev) — icônes d'interface
-- [framer-motion](https://www.framer.com/motion/) — animations
 - [react-resizable-panels](https://github.com/bvaughn/react-resizable-panels) — séparateur de l'écran partagé
 - [Electron](https://www.electronjs.org) — application de bureau
 - [Capacitor](https://capacitorjs.com) — application Android

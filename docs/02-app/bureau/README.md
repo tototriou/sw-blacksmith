@@ -63,7 +63,8 @@ Electron `44.11.4`, electron-builder `26.15.3`, electron-updater `6.8.9`
    (`app.requestSingleInstanceLock`) : un second lancement quitte et ramène
    la fenêtre du premier au premier plan. Deux processus sur les mêmes
    données se disputeraient le stockage de la page et réécriraient tour à
-   tour `session.json`, `swex.json` et `fenetre.json`.
+   tour `session.json`, `swex.json`, `fenetre.json` et le travail
+   rangé des comptes.
 2. **À `ready`** : aucun menu (`Menu.setApplicationMenu(null)`) ;
    `protocol.handle` sert les fichiers du build ; la fenêtre est créée,
    puis branchés la navigation, la mise à jour, le dossier SW Exporter, la
@@ -91,6 +92,7 @@ lecteur côté page (`estBureau()` = l'objet présent, avec `bureau: true`).
 | `swex.surEtat(rappel)`, `swex.surExport(rappel)` | `bureau:swex-etat`, `bureau:swex-export` | bureau → page |
 | `swex.pret(pageIncomplete, pageSansDimension)`, `swex.lu(modifie)` | `bureau:swex-pret`, `bureau:swex-lu` | page → bureau |
 | `swex.surEquipes(rappel)`, `swex.equipesLues(cle)` | `bureau:swex-equipes`, `bureau:swex-equipes-lues` | bureau → page : les équipes du jeu changées pendant la partie ; page → bureau : appliquées |
+| `swex.surMarqueurs(rappel)` | `bureau:swex-marqueurs` | bureau → page : les marqueurs de runes changés depuis la connexion, `null` sans fichier live à jour |
 | `swex.etatDirect()`, `swex.activerDirect(oui)`, `swex.mettreAJour()` | `bureau:swex-direct-etat`, `bureau:swex-direct-activer`, `bureau:swex-mettre-a-jour` (`invoke`) | le direct du plugin SWEX : son état, l'interrupteur, le compte du fichier live sous forme d'export ([feat-swex-direct.md](feat-swex-direct.md)) |
 | `swex.surEtatDirect(rappel)`, `swex.surLignesDirect(rappel)` | `bureau:swex-direct-etat`, `bureau:swex-direct-lignes` | bureau → page |
 | `swex.historique()`, `swex.etatHistorique(cle)` | `bureau:swex-historique`, `bureau:swex-historique-etat` (`invoke`) | l'archive du compte du plugin SWEX, de l'invocateur suivi : la liste des états (sans rien décompresser), puis les runes brutes d'un état ([comparaison.md](../compte/feat-runes/comparaison.md), « Historique ») |
@@ -98,6 +100,7 @@ lecteur côté page (`estBureau()` = l'objet présent, avec `bureau: true`).
 | `session.etat()`, `retenir(oui)`, `choisirDossier()`, `oublierDossier()`, `oublier()` | `bureau:session-etat`, `bureau:session-retenir`, `bureau:session-choisir-dossier`, `bureau:session-oublier-dossier`, `bureau:session-oublier` (`invoke`) | rendent l'état : session en cours, dossier SW Blacksmith |
 | `session.sauvegarder(texte, nomPropose)`, `sauvegarderSous(texte, nomPropose)` | `bureau:session-sauvegarder`, `bureau:session-sauvegarder-sous` (`invoke`) | rendent l'issue de l'écriture |
 | `session.charger()`, `confirmerChargement()`, `aCharger()` | `bureau:session-charger`, `bureau:session-charger-confirmer`, `bureau:session-a-charger` (`invoke`) | « Charger… » : le fichier choisi et lu ; confirmé, il devient la session en cours ; la page redémarrée le reprend, une fois ([feat-sauvegarde-session.md](../transverse/feat-sauvegarde-session.md#charger-application-de-bureau)) |
+| `session.compteGarde(id)`, `changerCompte(demande)` | `bureau:compte-garde`, `bureau:compte-changer` (`invoke`) | un travail est-il rangé pour ce compte ; le ranger et préparer celui du compte choisi ([feat-travail-par-compte.md](../transverse/feat-travail-par-compte.md)) |
 | `session.surEtat(rappel)` | `bureau:session-etat` | bureau → page |
 | `discord.etat()`, `connecter()`, `annuler()`, `code(code)` | `bureau:discord-etat`, `bureau:discord-connecter`, `bureau:discord-annuler`, `bureau:discord-code` (`invoke`) | la connexion à Discord (voir « Discord ») |
 | `discord.inviter()` | `bureau:discord-inviter` (`invoke`) | ouvre l'invitation du bot dans le navigateur du système (la page ne connaît pas l'adresse du service) |
@@ -237,7 +240,8 @@ côté du service : [service-discord.md § Application de bureau](../siege/feat-
 - ⚠️ **La page ne voit jamais la session** : elle demande une route au
   processus principal (`discord.appeler`), qui l'appelle avec la session en
   `Authorization: Bearer` et rend le statut et le corps. Seules les routes de
-  la page passent (`session`, `sources`, `tout`, `salon?id=`, `publier`,
+  la page passent (`session`, `sources`, `tout`, `tout?connus=`,
+  `salon?id=`, `publier`,
   `deconnexion`, pour le compte rendu de siège `salons-ecriture` et
   `compte-rendu`, pour les sièges publiés `sieges`, `siege?salon=&message=` et
   `publier-siege` ; `routeAutorisee`), avec leur méthode : jamais une adresse
@@ -254,10 +258,13 @@ côté du service : [service-discord.md § Application de bureau](../siege/feat-
   `TAILLE_MAX_COMPTE_RENDU` du routeur, 128 Ko), et celui d'un siège publié
   (`CORPS_SIEGE_MAX`, `TAILLE_MAX_SIEGE` de `src/lib/siegePublie.ts` × 1,2).
 - **La session** : remplacée par celle que rend le service quand il la
-  renouvelle (en-tête `x-session-discord`) ; oubliée à la déconnexion, à un
-  401, et par « Tout supprimer ». Un appel attend la première réponse de la
+  renouvelle (en-tête `x-session-discord`) ; oubliée à la déconnexion (même
+  sans réseau), à un 401 et par « Tout supprimer ». ⚠️ Un 401 attend d'abord les
+  appels partis avec la même session : si l'un d'eux l'a renouvelée, l'appel
+  repart avec la nouvelle (`creerAppelsSession`, `src/lib/discordConnexion.ts`). Un appel attend la première réponse de la
   page à « Garder mes données » (5 s au plus), pour reprendre la session
-  retenue avant de dire « non connecté ».
+  retenue avant de dire « non connecté » ; passé ce délai, il répond
+  « injoignable », jamais « non connecté ».
 - ⚠️ **Retenue après fermeture seulement avec « Garder mes données »**, dans
   `discord.json`, chiffrée par le système (`safeStorage`) ; « Garder mes
   données » et « Tout supprimer » lui parviennent par `bureau/session.ts`.
@@ -272,8 +279,10 @@ côté du service : [service-discord.md § Application de bureau](../siege/feat-
 
 - **Le stockage est celui de la page**, comme sur le site : `localStorage`
   (prépa, équipes, recos, réglages) et IndexedDB (compte), dans le dossier
-  de l'app — `%APPDATA%\SW Blacksmith` sous Windows. Même règle : « Garder
-  mes données » décide si tout survit à la fermeture.
+  de l'app — `%APPDATA%\SW Blacksmith` sous Windows. ⚠️ Ici
+  tout est **gardé d'office**, sans interrupteur « Garder mes données », sauf
+  refus déjà enregistré ; « Tout supprimer » efface
+  ([persistance.md](../transverse/feat-import-compte/persistance.md)).
 - ⚠️ **Le site et l'app ne partagent rien** (deux origines) : passer de l'un
   à l'autre = réimporter son compte SWEX, exporter puis importer prépa et
   équipes.
@@ -307,15 +316,15 @@ Le compte tenu à jour **pendant la partie** par le plugin SWEX du dépôt :
   `swex.json` (dossier des données de l'app) **même sans « Garder mes
   données »** : c'est un réglage. Relu avec méfiance — un nom de fichier,
   jamais un chemin.
-- **Ce qui est importé** : **tout** (prépa RTA, siège, « Mon compte »)
-  pour l'export qui suit le choix d'un invocateur — ou d'un dossier qui en
-  désigne un d'office —, après la proposition de sauvegarder la session si
-  le travail a changé ; puis **« Mon compte »** pour chaque export suivant,
-  et **chaque page vide** (prépa RTA, défenses et attaques de siège, chaque
-  côté de l'arène classique) remplie de l'export, chaque page pleine **actualisée**
-  sans toucher au travail de l'utilisateur (voir [transverse/feat-import-compte/bouton-import.md](../transverse/feat-import-compte/bouton-import.md), § « Le dossier SW
-  Exporter »). Le processus principal marque `complet` l'export qui suit un
-  choix (`bureau:swex-export`), jusqu'au `bureau:swex-lu` de la page.
+- **Ce qui est importé** : la page en décide — **tout** (prépa RTA, siège,
+  « Mon compte ») si elle est vide ; sinon **« Mon compte »**, **chaque page
+  vide** remplie de l'export et chaque page pleine **actualisée** sans toucher
+  au travail de l'utilisateur
+  ([bouton-import.md](../transverse/feat-import-compte/bouton-import.md#le-dossier-sw-exporter--lapp-de-bureau-seulement)).
+- **Choisir un autre invocateur change de compte** : le travail est rangé et la
+  page redémarre
+  ([feat-travail-par-compte.md](../transverse/feat-travail-par-compte.md)). Rien
+  ne part à la page avant qu'elle se redise prête.
 - **Un pseudo changé en jeu** : SW Exporter écrit un autre fichier (`<nouveau>-<id>.json`) ; l'app suit
   l'export le plus récent du même identifiant (`exportASuivre`).
 - ⚠️ **Un import manuel lâche l'invocateur suivi** (`aucunInvocateur`,
@@ -323,11 +332,12 @@ Le compte tenu à jour **pendant la partie** par le plugin SWEX du dépôt :
   dans le menu de la carte du compte, ni dans les Réglages, et ses exports
   ne sont plus appliqués. Sinon, son prochain export remplaçait « Mon
   compte » sous la prépa RTA et le siège du fichier : deux comptes mêlés,
-  selon la page. Le rechoisir est un changement de compte : import complet.
+  selon la page.
+  Le compte en direct et les marqueurs changés en jeu quittent aussi l'écran :
+  ils couvriraient ceux du fichier.
 - ⚠️ **Une page vide importe tout** : ni compte, ni équipes (prépa RTA,
   siège, arènes) — le lancement avec la conservation refusée. L'export de
-  l'invocateur suivi s'y importe en entier, comme après un choix : elle n'a
-  rien à perdre, et « Mon compte » seul laissait la prépa et le siège vides.
+  l'invocateur suivi s'y importe en entier : elle n'a rien à perdre, et « Mon compte » seul laissait la prépa et le siège vides.
 - **Quand** : au chargement de la page, si l'export est plus récent que le
   dernier appliqué (annoncé), ou si la page est incomplète — sans compte
   (conservation refusée), ou avec une page vide que l'export sait remplir :
@@ -351,7 +361,8 @@ Le compte tenu à jour **pendant la partie** par le plugin SWEX du dépôt :
   « Direct », coupé par défaut, retenu dans `swex.json`), et « Mettre à jour
   mon compte » (page SW Exporter) applique son compte comme un nouvel export.
   Les **équipes du jeu** qu'il tient (`bureau/swexEquipes.ts`) actualisent la
-  prépa RTA, le siège et l'arène, interrupteur coupé ou non.
+  prépa RTA, le siège et l'arène, interrupteur coupé ou non ; les **marqueurs
+  de runes** (`bureau/swexMarqueurs.ts`) suivent de même dans « Mon compte ».
   Détail : [feat-swex-direct.md](feat-swex-direct.md) § « Dans l'application
   de bureau ».
 
@@ -537,8 +548,8 @@ boutons restent affichés, désactivés quand il n'y a rien à faire.
 ```
 npm run bureau:preuve                  # l'app se contrôle elle-même (resultats.json)
 npm run bureau:preuve -- --conservation  # les données et la session en cours survivent à la fermeture
-npm run bureau:preuve -- --swex        # le dossier SW Exporter, sur des fixtures : choix, sauvegarde proposée, import complet, exports suivants, relance sans conservation, import manuel qui lâche l'invocateur ; puis le direct du plugin (« Direct », ligne ajoutée, « Mettre à jour mon compte », dossier SWEX intact)
-npm run bureau:preuve -- --session     # « Sauvegarder », « Sauvegarder sous… », conservation refusée
+npm run bureau:preuve -- --swex        # le dossier SW Exporter, sur des fixtures : choix, changement de compte, import complet, exports suivants, relance sans conservation, import manuel qui lâche l'invocateur ; puis le direct du plugin (« Direct », ligne ajoutée, « Mettre à jour mon compte », dossier SWEX intact)
+npm run bureau:preuve -- --session     # « Sauvegarder », « Sauvegarder sous… », conservation refusée d'avance
 npm run bureau:preuve -- --discord     # la connexion à Discord, devant le vrai service et un Discord simulé : code collé, conservation refusée puis acceptée, favori, réouverture, déconnexion
 npm run bureau:preuve -- <dossier> --exe "<app installée>"  # la même chose, sur l'app installée
 npm run bureau:local                   # la regarder

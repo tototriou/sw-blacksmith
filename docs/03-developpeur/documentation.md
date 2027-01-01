@@ -39,7 +39,7 @@ jamais à un document hors du dépôt : un lecteur ne peut pas l'ouvrir.
   pas en anecdote. Une date, quand elle sert, s'écrit en absolu.
 - **Une mise à jour remplace le texte périmé**, elle n'ajoute pas un
   paragraphe « depuis la v… » : l'historique Git garde le texte remplacé.
-- **[optimizer/invariants.md](optimizer/invariants.md) est un index** : une
+- **[optimizer/invariants/](optimizer/invariants/README.md) est un index** : une
   règle modifiée se modifie dans sa source ET dans l'index, dans le même
   commit.
 - **Les libellés du jeu et de l'écran**, tels quels, entre guillemets
@@ -77,7 +77,7 @@ jamais à un document hors du dépôt : un lecteur ne peut pas l'ouvrir.
   mention « `fichier.md` § Titre » ne se vérifie pas et casse sans bruit
   quand le fichier ou le titre change. Les mentions existantes restent
   valables, en particulier les `Source :` de
-  [optimizer/invariants.md](optimizer/invariants.md).
+  [optimizer/invariants/](optimizer/invariants/README.md).
 - **Depuis le code**, un commentaire cite le chemin depuis la racine
   (`docs/03-developpeur/…`) : le test des renvois le lit alors et le
   vérifie.

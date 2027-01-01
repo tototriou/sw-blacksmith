@@ -18,8 +18,8 @@
 // « Tout supprimer » et le refus de conservation l'effacent avec le reste.
 
 import type { IssueCodeDiscord, PontDiscord } from './bureau';
-import { adresseConnexion, adresseInvitation, codeColle, corpsAutorise, corpsTropGros, ENTETE_SESSION, routeAutorisee, SERVICE_PAR_DEFAUT } from './discordConnexion';
-import { loadLocal, oublierLocal, saveLocal } from '../hooks/usePersistence';
+import { adresseConnexion, adresseInvitation, codeColle, corpsAutorise, corpsTropGros, creerAppelsSession, ENTETE_SESSION, routeAutorisee, SERVICE_PAR_DEFAUT } from './discordConnexion';
+import { loadLocal, oublierLocal, persistenceEnabled, saveLocal, surPersistence } from '../hooks/usePersistence';
 
 export const CLE_SESSION_DISCORD_MOBILE = 'swblacksmith-discord-session-v1';
 
@@ -60,6 +60,12 @@ export function creerDiscordMobile(transport: TransportMobile, service: string =
     if (nouvelle) saveLocal(CLE_SESSION_DISCORD_MOBILE, nouvelle);
     else oublierLocal(CLE_SESSION_DISCORD_MOBILE);
   }
+  const appelerAvecSession = creerAppelsSession(() => session, changerSession);
+  // « Garder mes données » accepté APRÈS la connexion : la session en cours
+  // s'écrit aussitôt, sans quoi la fermeture de l'app déconnecterait.
+  surPersistence(() => {
+    if (session && persistenceEnabled()) saveLocal(CLE_SESSION_DISCORD_MOBILE, session);
+  });
 
   return {
     // Le stockage de l'app est privé et exclu des sauvegardes : la session y
@@ -112,26 +118,19 @@ export function creerDiscordMobile(transport: TransportMobile, service: string =
       if (route && corpsTropGros(route, corpsBrut)) return { statut: 413, corps: '{"erreur":"trop-gros"}' };
       const corps = route ? corpsAutorise(route, corpsBrut) : null;
       if (!route || corps === null) return { statut: 400, corps: '{"erreur":"route"}' };
-      if (!session) return { statut: 401, corps: '{"connecte":false}' };
-      const envoyee = session;
-      let r: ReponseNative;
-      try {
-        r = await transport.requete(
-          `${service}/api/discord/${route}`,
-          methode,
-          { Authorization: `Bearer ${envoyee}`, ...(corps !== undefined ? { 'Content-Type': 'application/json' } : {}) },
-          corps,
-        );
-      } catch {
-        return { statut: 0, corps: '' };
-      }
-      const renouvelee = entete(r.entetes, ENTETE_SESSION);
-      // Une déconnexion, une session échue ou refusée : oubliée, si c'est
-      // encore celle qui a été envoyée (une connexion a pu la remplacer).
-      if (route === 'deconnexion' || r.statut === 401) {
-        if (session === envoyee) changerSession(null);
-      } else if (renouvelee && session === envoyee) changerSession(renouvelee);
-      return { statut: r.statut, corps: r.corps };
+      return appelerAvecSession(route, async (envoyee) => {
+        try {
+          const r = await transport.requete(
+            `${service}/api/discord/${route}`,
+            methode,
+            { Authorization: `Bearer ${envoyee}`, ...(corps !== undefined ? { 'Content-Type': 'application/json' } : {}) },
+            corps,
+          );
+          return { statut: r.statut, corps: r.corps, renouvelee: entete(r.entetes, ENTETE_SESSION) };
+        } catch {
+          return null;
+        }
+      });
     },
   };
 }

@@ -5,6 +5,7 @@
 // jamais sur le moment où le travail est fait (voir `useArtifactOptimQueue`,
 // qui a besoin d'un navigateur) ni sur le choix de la paire (artefact-optim).
 
+import { CHAMPS_OPTIMIZER_SESSION } from '../src/lib/sessionOptimizer';
 import { readFileSync } from 'node:fs';
 import { BuildCandidate } from '../src/lib/runeBuildOptim';
 import { candidatAvecSaPaire, cleBuild, ordonnerParDepartage, prochainsATraiter, signatureReglages, signatureArtefacts } from '../src/lib/artifactQueue';
@@ -491,9 +492,17 @@ export default function testArtefactFile() {
     // resetSearch('compte') sans liste —, jamais la relecture du compte
     // conservé (`hydrationJustAppliedRef`).
     ok(
-      /if \(hydrationJustAppliedRef\.current\) \{\s*hydrationJustAppliedRef\.current = false;\s*return;\s*\}[\s\S]*?optimizer\.appliquerReverificationMembres\([\s\S]*?\} else \{[\s\S]*?optimizer\.resetSearch\('compte'\);/.test(app),
+      /if \(hydrationJustAppliedRef\.current\) \{\s*hydrationJustAppliedRef\.current = false;\s*return;\s*\}[\s\S]*?optimizer\.appliquerReverificationMembres\([\s\S]*?\} else \{[\s\S]*?garderCriteres\(\(\) => optimizer\.resetSearch\('compte'\)\);/.test(app),
       'App : chaque import réel avance l’identité, pas la relecture du compte conservé'
     );
+    // `garderCriteres` (application de bureau) reprend les critères APRÈS
+    // l'effacement : il l'appelle toujours, et la reprise ne rend jamais
+    // l'identité d'avant.
+    ok(
+      /function garderCriteres\(effacer: \(\) => void\) \{[^{}]*?\n\s*effacer\(\);/.test(app),
+      'App : garder les critères n’empêche jamais l’effacement, donc l’avance de l’identité'
+    );
+    ok(!(CHAMPS_OPTIMIZER_SESSION as readonly string[]).includes('importDuCompte'), 'état : les critères repris ne rembobinent pas l’identité');
   }
 
   titre('File d’artéfacts — départage canonique');

@@ -98,6 +98,19 @@ export async function testClientDiscord() {
       'la version de chaque salon ; `null` pour un salon sans version');
   }
   egal(s1.appels, ['GET /api/discord/tout'], 'une seule requête pour tout lire');
+  // Les versions déjà là : le service n'en renvoie que l'identifiant.
+  const demandes: string[] = [];
+  const connue = { messageId: '7', date: 'd', reco: contenu('Déjà là') };
+  const differentiel: Recuperer = async (url) => {
+    demandes.push(url);
+    return new Response(JSON.stringify({ ...sources, versions: { A: { messageId: '7', date: 'd', inchangee: true }, B: { ...v, messageId: '8' }, C: null } }));
+  };
+  const relu = await lireTout(differentiel, new Map([['7', connue], ['../x', connue]]));
+  egal(demandes, ['/api/discord/tout?connus=7'], 'les versions connues sont dites au service, des identifiants seulement');
+  egal(relu.ok ? [relu.valeur.versions.get('A'), relu.valeur.versions.get('B')?.reco?.name, relu.valeur.versions.get('C')] : null, [connue, 'R', null],
+    'une version inchangée reprend le contenu de l\'appareil ; une nouvelle arrive entière');
+  const ancien = await lireTout(service({ '/api/discord/tout?connus=7': { statut: 200, corps: { ...sources, versions: { A: { ...connue, reco: contenu('Du service') } } } } }).recuperer, new Map([['7', connue]]));
+  egal(ancien.ok ? ancien.valeur.versions.get('A')?.reco?.name : null, 'Du service', 'un service qui ignore le paramètre renvoie tout : lu de même');
   const s2 = service({ '/api/discord/tout': { statut: 401, corps: { connecte: false } } });
   egal(await lireTout(s2.recuperer), { ok: false, echec: 'non-connecte' }, 'session échue : non connecté');
   egal(await lireTout(service({ '/api/discord/tout': { statut: 503, corps: { erreur: 'limite' } } }).recuperer), { ok: false, echec: 'limite' },

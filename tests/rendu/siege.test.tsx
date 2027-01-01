@@ -5,8 +5,10 @@
 
 import SiegeBoard from '../../src/components/siege/SiegeBoard';
 import SiegeTeam from '../../src/components/siege/SiegeTeam';
+import { setChoixLangue } from '../../src/hooks/useLangue';
 import { useSiegeState, SiegeSide } from '../../src/hooks/useSiegeState';
-import type { GearSet, Monster } from '../../src/types';
+import { runeSpeedForTarget } from '../../src/lib/speed';
+import type { GearSet, Monster, SiegeSlot } from '../../src/types';
 import { egal, faussLocalStorage, monstersJson, ok, titre } from '../outils';
 import { bouton, boutons, rendre, texteVisible, valeurs } from './outils-rendu';
 
@@ -126,7 +128,7 @@ export function testRenduSiegeEdition() {
       onPickMonster={rien}
       onClearSlot={rien}
       onSlotRune={rien}
-      onSlotTick={rien}
+      onSlotBuffVit={rien}
       checkTicks={false}
       onDismissAlert={rien}
       onVoirSpeedTune={rien}
@@ -140,22 +142,73 @@ export function testRenduSiegeEdition() {
   egal(boutons(html).filter((b) => b.ariaLabel === 'Retirer' || b.title === 'Retirer').length, 2, 'chaque monstre posé a sa croix « Retirer »');
   egal(valeurs(html, 'aria-label').filter((v) => v === 'VIT des runes').length, 2, 'chaque monstre posé a son champ « VIT des runes »');
   egal((t.match(/base \d+/g) ?? []).length, 2, 'chaque monstre posé affiche sa vitesse de base');
-  egal(boutons(html).filter((b) => b.texte === 'Off').length, 2, 'chaque monstre posé a sa rangée de ticks (« Off » + les ticks)');
-  ok(/manque \d+ pour 239|\+\d+ au-dessus de 239|pile au tick 239/.test(t), 'le monstre visant 239 affiche son écart au tick');
+  egal(boutons(html).filter((b) => b.texte === 'Rapide 286' || b.texte === 'Lent 239').length, 4, 'chaque monstre posé a sa rangée de deux ticks');
+  egal(boutons(html).filter((b) => b.texte === 'Off').length, 0, 'plus de bouton « Off »');
+  egal(boutons(html).filter((b) => b.texte === 'Rapide 286' || b.texte === 'Lent 239').map((b) => b.presse), [null, null, null, null], 'les ticks ne sont pas à deux états : ni aria-pressed');
   ok(valeurs(html, 'title').filter((v) => v === 'Changer la position (intervertir les monstres)').length >= 2, 'chaque monstre posé a son sélecteur « Position »');
   ok(t.includes('1 · Leader'), 'la position « 1 · Leader » est proposée');
 
   // À la souris, les flèches ← → (demandées par le mainteneur). Aux bords,
   // affichées mais désactivées, et l'infobulle dit pourquoi.
-  // Recliquer sur le tick visé l'enlève (demandé par le mainteneur) : l'infobulle
-  // du tick actif le dit, celle des autres propose de le viser.
-  ok(valeurs(html, 'title').includes('Ne plus viser le tick 239'), 'le tick visé (239) se désactive d\'un reclic — son infobulle le dit');
-  ok(valeurs(html, 'title').includes('Viser le tick 286'), 'un tick non visé propose « Viser le tick 286 »');
+  // Un clic sur un tick écrit la vitesse de runes : l'infobulle le dit.
+  ok(valeurs(html, 'title').includes('Régler la VIT de runes pour atteindre 286'), 'le tick 286 propose « Régler la VIT de runes pour atteindre 286 »');
+  ok(valeurs(html, 'title').includes('Régler la VIT de runes pour atteindre 239'), 'le tick 239 propose « Régler la VIT de runes pour atteindre 239 »');
 
   const premier = bouton(html, 'Déjà en première position');
   ok(!!premier && premier.desactive, 'slot 1 : « ← » désactivé — « Déjà en première position »');
   ok(!!bouton(html, 'Déplacer à gauche (devient le leader)'), 'slot 2 : « ← » annonce qu\'il devient le leader');
   ok(!!bouton(html, 'Déplacer à droite (le monstre suivant devient le leader)'), 'slot 1 : « → » annonce que le suivant devient le leader');
+}
+
+// Les ticks 4 et 7 se disent dans la place, sans bouton de plus.
+export function testRenduSiegeTicksVoisins() {
+  titre('rendu · Siège — la place dit les ticks 4 et 7');
+  faussLocalStorage();
+  const monsterById = new Map(MONSTRES.map((m) => [String(m.id), m]));
+  const lushen = monsterById.get(id('Lushen', 'wind'))!;
+  const rien = () => {};
+  const html = (combat: number, sets: string[] = [], plus: Partial<SiegeSlot> = {}, checkTicks = false) => {
+    const seul = equipe([['Lushen', 'wind'], ['', ''], ['', '']], [runeSpeedForTarget(lushen.stats.speed, 0, combat, sets.includes('swift')), null, null], 0);
+    const team = { ...seul, slots: seul.slots.map((s, i) => ({ ...s, tick: 0, sets: i === 0 ? sets : [], ...(i === 0 ? plus : {}) })) };
+    return rendre(
+      <SiegeTeam team={team} index={0} monsters={MONSTRES} monsterById={monsterById} expanded onToggleExpand={rien}
+        onRemoveTeam={rien} onPickMonster={rien} onClearSlot={rien} onSlotRune={rien} onSlotBuffVit={rien}
+        checkTicks={checkTicks} onDismissAlert={rien} onSwap={rien} />
+    );
+  };
+  const texte = (...a: Parameters<typeof html>) => texteVisible(html(...a));
+  const rapide = texte(363);
+  ok(rapide.includes('tick 4 (358) atteint +5') && !rapide.includes('au-dessus de 286'), '363 : « tick 4 (358) atteint +5 »');
+  for (const v of [347, 348]) {
+    const t = texte(v);
+    const surplus = t.indexOf(`+${v - 286} au-dessus de 286`);
+    ok(surplus >= 0 && surplus < t.indexOf(`manque ${358 - v} pour 358 (tick 4)`), `${v} : le surplus sur 286, puis ce qui manque pour le tick 4`);
+  }
+  ok(texte(200).includes('manque 5 pour 205 (tick 7)'), '200 : « manque 5 pour 205 (tick 7) »');
+  ok(texte(205).includes('tick 7 (205) atteint'), '205 : « tick 7 (205) atteint »');
+  ok(!/tick 4 \(358\)/.test(texte(363, ['swift'])), 'équipe Swift sans buff : on ne lui parle pas de tick');
+
+  // « Buff VIT » : les mêmes repères, à la vitesse qu'il faut avant le buff.
+  const sansBuff = bouton(html(262), 'Buff VIT');
+  ok(!!sansBuff && !texte(262).includes('pour 358'), 'le bouton « Buff VIT » est là, éteint');
+  ok(!texte(262).includes('Buff VIT') && /aria-label="Buff VIT"[^>]*>\s*<img[^>]*stats\/spd\.png/.test(html(262)), 'il montre l’icône de vitesse, pas son nom');
+  const buff = texte(262, [], { buffVit: true });
+  ok(buff.includes('manque 13 pour 358 (tick 4)') && buff.includes('Buff VIT +30 % : 341'), '262 sous buff : « manque 13 pour 358 (tick 4) », 341 en combat');
+  ok(buff.includes('Rapide 286') && buff.includes('Lent 239'), 'les ticks à viser gardent leurs vitesses connues');
+  ok(texte(300, [], { buffVit: true }).includes('tick 4 (358) atteint +25'), '300 sous buff : « tick 4 (358) atteint +25 »');
+  ok(texte(225, [], { buffVit: true }).includes('manque 50 pour 358 (tick 4)'), '225 sous buff : le tick 4 est encore dit');
+  ok(texte(120, [], { buffVit: true }).includes('manque 155 pour 358 (tick 4)'), '120 sous buff : « manque 155 pour 358 (tick 4) »');
+  ok(!texte(120).includes('(tick 4)') && texte(300).includes('tick 5 (286) atteint +14'), 'sans buff, le tick atteint est dit');
+  ok(texte(275, ['swift'], { buffVit: true }).includes('tick 4 (358) atteint'), 'équipe Swift : le buff demandé montre son tick');
+  const gear = { base: {}, runes: Array.from({ length: 6 }, (_, i) => ({ slot: i + 1 })), artifacts: [{ subs: [{ code: 206, value: 10 }] }, { subs: [] }], relic: null } as unknown as GearSet;
+  ok(texte(262, [], { buffVit: true, gear }).includes('Buff VIT +30 % : 341'), 'l’artéfact « Effet aug. VIT » n’est pas compté');
+  ok(texte(280, [], { buffVit: true }, true).includes('Tous au tick') && texte(280, [], {}, true).includes('Pas au tick'), '« Vérifier mes speed » compte le buff');
+  setChoixLangue('en');
+  try {
+    ok(texte(363).includes('tick 4 (358) reached +5'), 'en anglais : « tick 4 (358) reached +5 »');
+  } finally {
+    setChoixLangue('auto');
+  }
 }
 
 // L'équipement incomplet : 6 runes, aucun artéfact. Au siège, l'équipe le dit ;
@@ -183,7 +236,7 @@ export function testRenduSiegeArtefactsDimension() {
           onPickMonster={rien}
           onClearSlot={rien}
           onSlotRune={rien}
-          onSlotTick={rien}
+          onSlotBuffVit={rien}
           checkTicks={false}
           onDismissAlert={rien}
           onVoirSpeedTune={rien}

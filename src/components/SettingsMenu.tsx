@@ -3,7 +3,7 @@ import { FolderOpen, Save, Trash2 } from 'lucide-react';
 import { IconeParametres } from './IconesAtelier';
 import { choixMesure, setRuneMetric, useRuneMetric } from '../hooks/useRuneMetric';
 import { setFormeResultats, useFormeResultats, type FormeResultats } from '../hooks/useFormeResultats';
-import { setPersistence, storageAvailable, usePersistence } from '../hooks/usePersistence';
+import { conservationDOffice, setPersistence, storageAvailable, usePersistence } from '../hooks/usePersistence';
 import { choixTheme, choixThemeClair, setTheme, setThemeClair, useTheme, useThemeClair } from '../hooks/useTheme';
 import { setChoixLangue, useChoixLangue, useTraduction } from '../hooks/useLangue';
 import { LANGUES, NOM_LANGUE, type ChoixLangue, type Dictionnaire } from '../i18n';
@@ -124,6 +124,9 @@ export function SettingsList({
   const formeResultats = useFormeResultats();
   const keep = usePersistence();
   const storageOk = storageAvailable();
+  // ⚠️ Lu à l'ouverture seulement : réactivé au bureau, l'interrupteur reste
+  // sous le doigt qui vient de le cliquer, et disparaît à l'ouverture suivante.
+  const [sansInterrupteur] = useState(conservationDOffice);
   const theme = useTheme();
   const themeClair = useThemeClair();
   const overcap = useOvercapDisplay();
@@ -251,17 +254,19 @@ export function SettingsList({
       <section>
       {intitule(t.blocDonnees)}
       <div className={carteLg}>
-      <Setting
-        title={t.garder}
-        hint={storageOk ? selonSupport(t.garderAideNavigateur, t.garderAideBureau, t.garderAideMobile) : t.garderIndisponible}
-      >
-        <Switch
-          checked={keep && storageOk}
-          disabled={!storageOk}
-          onChange={(v) => setPersistence(v, onKeepAccount)}
-          label={t.garderInterrupteur}
-        />
-      </Setting>
+      {!sansInterrupteur && (
+        <Setting
+          title={t.garder}
+          hint={storageOk ? selonSupport(t.garderAideNavigateur, t.garderAideBureau, t.garderAideMobile) : t.garderIndisponible}
+        >
+          <Switch
+            checked={keep && storageOk}
+            disabled={!storageOk}
+            onChange={(v) => setPersistence(v, onKeepAccount)}
+            label={t.garderInterrupteur}
+          />
+        </Setting>
+      )}
 
       {/* L'âge des données vit ICI, à côté du réglage qui décide de leur
           conservation : c'est là qu'on se pose la question, et ça n'encombre

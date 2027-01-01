@@ -13,7 +13,9 @@ import { droitsMiseEnForme, droitsServeur, droitsSurSalon, estAdministrateur, re
 import type { Monster } from '../../../src/types';
 import type { Emojis } from '../speedtune/emojis';
 import { encadresCompteRendu, lireCompteRendu } from './compteRendu';
+import { Cache } from './cache';
 import { categorieDe, ordreDuServeur } from './categories';
+import { parLots } from './parLots';
 import { buildCouvert, clePanneau, fichiersDiffuses, plafondBuild, type MessageDiffusion } from './diffusionSalon';
 import { candidats, descriptionPublication, lireVersion, messagePublication, nomDeFichier, nomDuMembre, preparerPublication, sourceDuSalon, TAILLE_MAX, type MessageDiscord } from './recoSalon';
 import { entreesSieges, lireNomFichierSiege, meilleursSieges, messageSiege, nomFichierSiege, PAGES_MAX, PREFIXE_SALON_SIEGES, type EntreeSiege } from './siegeSalon';
@@ -46,7 +48,15 @@ const CACHE_SALONS_S = 60; // liste des salons d'un serveur : 10 lectures par mi
 // Le fichier d'un siège publié ne change jamais : son message est remplacé, pas
 // modifié. Une heure de CDN, partagée par toute la guilde.
 const CACHE_FICHIER_SIEGE_S = 3600;
-const MARGE_RENOUVELLEMENT_MS = 60_000;
+// Les salons lus en même temps par `tout` : sans borne, un membre de plusieurs
+// guildes ferait partir toutes ses lectures d'un coup, sur le quota du bot.
+const SALONS_A_LA_FOIS = 4;
+// Le jeton d'accès (7 jours) se renouvelle un jour avant son échéance : si
+// Discord ne répond pas à ce moment-là, il sert encore, et la requête suivante
+// réessaie.
+const MARGE_RENOUVELLEMENT_MS = 24 * 3600_000;
+// Un renouvellement réussi, rendu aux requêtes qui portent encore l'ancienne session.
+const DUREE_RENOUVELLEMENT_MS = 60_000;
 // Un compte rendu : des noms de fichiers et du texte borné (compteRendu.ts),
 // quelques dizaines de Ko au plus.
 export const TAILLE_MAX_COMPTE_RENDU = 128 * 1024;
@@ -93,20 +103,6 @@ export interface VersionLue { messageId: string; date: string; reco: RecoPayload
 
 interface Acces { serveurId: string; salon: Salon; membre: MembreDiscord; utilisateur: DroitsSalon; bot: DroitsSalon; botForme: DroitsMiseEnForme }
 
-class Cache<T> {
-  private valeurs = new Map<string, { expire: number; valeur: Promise<T> }>();
-  constructor(private maintenant: () => number, private duree: number) {}
-  obtenir(cle: string, calculer: () => Promise<T>): Promise<T> {
-    const v = this.valeurs.get(cle);
-    if (v && v.expire > this.maintenant()) return v.valeur;
-    const valeur = calculer();
-    this.valeurs.set(cle, { expire: this.maintenant() + this.duree, valeur });
-    // Un échec ne reste pas en cache : la requête suivante réessaie.
-    valeur.catch(() => this.valeurs.delete(cle));
-    return valeur;
-  }
-}
-
 function json(statut: number, corps: unknown, entetes: Record<string, string> = {}, cookies: string[] = []): Response {
   const h = new Headers({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...entetes });
   for (const c of cookies) h.append('Set-Cookie', c);
@@ -119,6 +115,9 @@ function redirection(vers: string, cookies: string[] = []): Response {
   return new Response(null, { status: 302, headers: h });
 }
 
+// Le jeton de renouvellement n'est plus accepté par Discord : déjà utilisé, ou révoqué.
+class JetonPerime extends Error {}
+
 export function creerRouteur(d: Dependances) {
   const discord = client(d.recuperer, d.env.jetonBot, d.attendre);
   const cacheBot = new Cache<{ id: string }>(d.maintenant, 24 * 3600_000);
@@ -127,6 +126,9 @@ export function creerRouteur(d: Dependances) {
   const cacheSalonsServeur = new Cache<SalonBrut[]>(d.maintenant, CACHE_SALONS_S * 1000);
   const cacheMembre = new Cache<MembreDiscord | null>(d.maintenant, DUREE_CACHE_MS);
   const cacheSalon = new Cache<SalonBrut | null>(d.maintenant, DUREE_CACHE_MS);
+  // ⚠️ Discord n'accepte un jeton de renouvellement qu'UNE fois : deux requêtes
+  // parties ensemble avec la même session partagent le même renouvellement.
+  const cacheRenouvellement = new Cache<{ session: Session; renouvelee: string }>(d.maintenant, DUREE_RENOUVELLEMENT_MS);
 
   // L'identifiant du bot est la première partie de son jeton (base64) : un
   // appel à Discord de moins. Repli sur `/users/@me` pour un jeton d'une autre forme.
@@ -296,26 +298,43 @@ export function creerRouteur(d: Dependances) {
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ ...corps, client_id: d.env.clientId, client_secret: d.env.clientSecret }),
     });
-    if (!r.ok) throw new ErreurDiscord(r.status, null, 'jeton refusé');
+    if (!r.ok) {
+      const corps = (await r.json().catch(() => null)) as { error?: unknown } | null;
+      throw corps?.error === 'invalid_grant' ? new JetonPerime() : new ErreurDiscord(r.status, null, 'jeton refusé');
+    }
     return (await r.json()) as { access_token: string; refresh_token: string; expires_in: number };
   }
 
   const finDeSession = () => d.maintenant() + DUREE_SESSION_S * 1000;
 
   // La session — du cookie (site) ou de `Authorization: Bearer` (application
-  // de bureau) —, renouvelée si son jeton d'accès arrive à échéance :
-  // `renouvelee` est alors la session scellée à rendre.
-  async function lireSession(requete: Request, jeton: string | null): Promise<{ session: Session; renouvelee: string | null } | null> {
+  // de bureau) —, sans la renouveler.
+  async function sessionPortee(requete: Request, jeton: string | null): Promise<Session | null> {
     const scellee = jeton ?? lireCookies(requete.headers.get('cookie')).get(COOKIE_SESSION);
     const brut = await desceller<unknown>(scellee, d.env.cle);
-    if (!estSession(brut) || brut.fin <= d.maintenant()) return null;
+    return estSession(brut) && brut.fin > d.maintenant() ? brut : null;
+  }
+
+  // La même, renouvelée si son jeton d'accès arrive à échéance : `renouvelee`
+  // est alors la session scellée à rendre.
+  // ⚠️ Seul un refus du jeton par Discord (`invalid_grant`) met fin à la
+  // session, et seulement une fois le jeton d'accès échu : une autre requête a
+  // pu le renouveler à l'instant. Une panne ou une limite de Discord remonte
+  // en erreur, et le membre reste connecté.
+  async function lireSession(requete: Request, jeton: string | null): Promise<{ session: Session; renouvelee: string | null } | null> {
+    const brut = await sessionPortee(requete, jeton);
+    if (!brut) return null;
     if (brut.expire > d.maintenant() + MARGE_RENOUVELLEMENT_MS) return { session: brut, renouvelee: null };
     try {
-      const j = await jetons({ grant_type: 'refresh_token', refresh_token: brut.renouvellement });
-      const session: Session = { ...brut, acces: j.access_token, renouvellement: j.refresh_token, expire: d.maintenant() + j.expires_in * 1000, fin: finDeSession() };
-      return { session, renouvelee: await sceller(session, d.env.cle) };
-    } catch {
-      return null;
+      return await cacheRenouvellement.obtenir(brut.renouvellement, async () => {
+        const j = await jetons({ grant_type: 'refresh_token', refresh_token: brut.renouvellement });
+        const session: Session = { ...brut, acces: j.access_token, renouvellement: j.refresh_token, expire: d.maintenant() + j.expires_in * 1000, fin: finDeSession() };
+        return { session, renouvelee: await sceller(session, d.env.cle) };
+      });
+    } catch (e) {
+      if (brut.expire > d.maintenant()) return { session: brut, renouvelee: null };
+      if (e instanceof JetonPerime) return null;
+      throw e instanceof ErreurDiscord ? e : new ErreurDiscord(0, null, 'Discord injoignable');
     }
   }
 
@@ -324,7 +343,9 @@ export function creerRouteur(d: Dependances) {
     const chemin = (url.searchParams.get('chemin') ?? url.pathname.replace(/^\/api\/discord\/?/, '')).replace(/\/+$/, '');
     const securise = url.protocol === 'https:';
     const route = `${requete.method} ${chemin}`;
-    const nonConnecte = () => json(401, { connecte: false }, {}, [cookieEfface(COOKIE_SESSION, securise)]);
+    // ⚠️ Le cookie n'est PAS effacé : une requête parallèle a pu le renouveler,
+    // et cette réponse, arrivée après la sienne, effacerait le nouveau.
+    const nonConnecte = () => json(401, { connecte: false });
     // L'application de bureau envoie sa session en `Authorization: Bearer` ;
     // le cookie est alors ignoré.
     const jeton = jetonPorteur(requete.headers.get('authorization'));
@@ -440,7 +461,30 @@ export function creerRouteur(d: Dependances) {
       return fichier ? json(200, { fichier }, { 'Vercel-CDN-Cache-Control': `max-age=${CACHE_FICHIER_SIEGE_S}` }) : json(404, { erreur: 'siege' });
     }
 
-    const lue = await lireSession(requete, jeton);
+    // ⚠️ Les DEUX jetons sont révoqués : la session est sans état, le service
+    // ne peut pas l'oublier ; une copie volée du cookie ne vaut plus rien dès
+    // que Discord refuse ses jetons — celui d'accès comme celui qui le renouvelle.
+    // Sans renouvellement d'abord : une panne de Discord n'empêche pas de se déconnecter.
+    if (route === 'POST deconnexion') {
+      const session = await sessionPortee(requete, jeton);
+      if (session) {
+        const revoquer = (token: string, token_type_hint: string) => d.recuperer(`${API}/oauth2/token/revoke`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({ token, token_type_hint, client_id: d.env.clientId, client_secret: d.env.clientSecret }),
+        }).catch(() => undefined);
+        await Promise.all([revoquer(session.acces, 'access_token'), revoquer(session.renouvellement, 'refresh_token')]);
+      }
+      return json(204, null, {}, [cookieEfface(COOKIE_SESSION, securise)]);
+    }
+
+    let lue: Awaited<ReturnType<typeof lireSession>>;
+    try {
+      lue = await lireSession(requete, jeton);
+    } catch (e) {
+      if (!(e instanceof ErreurDiscord)) throw e;
+      return e.statut === 429 ? json(503, { erreur: 'limite' }) : json(502, { erreur: 'discord', statut: e.statut });
+    }
     // Une session renouvelée revient au site par son cookie, à l'application
     // de bureau par un en-tête.
     const renouvelee = lue?.renouvelee ?? null;
@@ -450,21 +494,6 @@ export function creerRouteur(d: Dependances) {
 
     if (route === 'GET session') {
       return lue ? repondre(200, { connecte: true, utilisateur: lue.session.utilisateur }) : nonConnecte();
-    }
-
-    // ⚠️ Les DEUX jetons sont révoqués : la session est sans état, le service
-    // ne peut pas l'oublier ; une copie volée du cookie ne vaut plus rien dès
-    // que Discord refuse ses jetons — celui d'accès comme celui qui le renouvelle.
-    if (route === 'POST deconnexion') {
-      if (lue) {
-        const revoquer = (token: string, token_type_hint: string) => d.recuperer(`${API}/oauth2/token/revoke`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          body: new URLSearchParams({ token, token_type_hint, client_id: d.env.clientId, client_secret: d.env.clientSecret }),
-        }).catch(() => undefined);
-        await Promise.all([revoquer(lue.session.acces, 'access_token'), revoquer(lue.session.renouvellement, 'refresh_token')]);
-      }
-      return json(204, null, {}, [cookieEfface(COOKIE_SESSION, securise)]);
     }
 
     if (!lue) return nonConnecte();
@@ -631,10 +660,16 @@ export function creerRouteur(d: Dependances) {
       // ⚠️ La lecture d'ouverture de page, en UNE requête : les sources, puis
       // la version de chaque salon lisible. Le serveur, le bot et le membre ne
       // sont lus qu'une fois, là où un appel par salon les relirait chacun.
+      // `connus` : les messages que la page a déjà, dont le contenu ne repart pas.
+      // Une app installée qui ne l'envoie pas reçoit tout, comme avant.
       if (route === 'GET tout') {
         const serveurs = await decouvrir();
         const salons = serveurs.flatMap((s) => s.salons.map((c) => c.id));
-        const lues = await Promise.all(salons.map((id) => lireEnCache(url.origin, id).then(versionLue)));
+        const connus = new Set((url.searchParams.get('connus') ?? '').split(','));
+        const lues = await parLots(SALONS_A_LA_FOIS, salons, async (id) => {
+          const v = await lireEnCache(url.origin, id);
+          return v && connus.has(v.messageId) ? { messageId: v.messageId, date: v.date, inchangee: true as const } : versionLue(v);
+        });
         const versions = Object.fromEntries(salons.map((id, i) => [id, lues[i]]));
         return repondre(200, { utilisateur: session.utilisateur, serveurs, versions });
       }
@@ -722,7 +757,11 @@ export function creerRouteur(d: Dependances) {
       // page le dit (« réessaie dans une minute ») plutôt qu'une panne.
       if (e instanceof ErreurDiscord && e.statut === 429) return repondre(503, { erreur: 'limite' });
       if (e instanceof ErreurDiscord) return repondre(502, { erreur: 'discord', statut: e.statut });
-      throw e;
+      // ⚠️ Une session renouvelée repart même avec une panne : l'ancien jeton
+      // de renouvellement a déjà servi, la perdre déconnecterait le membre.
+      if (!renouvelee) throw e;
+      console.error(e);
+      return repondre(500, { erreur: 'service' });
     }
 
     return repondre(404, { erreur: 'route' });

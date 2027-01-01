@@ -6,9 +6,9 @@
 // `#/…` affiché : un lien ajouté à l'app sans être inscrit ici fait échouer
 // la suite — c'est voulu, on dit alors où il mène.
 
-import { parseHash } from '../src/App';
+import { parseHash } from '../src/pages/routes';
 import { VUES_INVENTAIRE, hashVue, vueParDefaut, vueValide } from '../src/lib/accountViews';
-import type { AccountSub } from '../src/App';
+import type { AccountSub } from '../src/pages/routes';
 import { egal, ok, titre } from './outils';
 
 // La page RÉELLEMENT affichée pour une adresse, en une chaîne lisible :
@@ -57,6 +57,7 @@ export const ADRESSES: Record<string, string> = {
   '#/compte/runes/gemmes': 'compte/runes/gemmes',
   '#/compte/artefacts/resume': 'compte/artefacts/resume',
   '#/compte/artefacts/liste': 'compte/artefacts/liste',
+  '#/compte/artefacts/tri': 'compte/artefacts/tri',
   '#/compte/objectifs/resume': 'compte/objectifs/resume',
   '#/compte/objectifs/runes': 'compte/objectifs/runes',
   '#/compte/objectifs/artefacts': 'compte/objectifs/artefacts',
@@ -196,6 +197,8 @@ export function testNavigationVuesCompte() {
   // `vueValide` garde une vue qui existe, remplace celle qui n'existe pas.
   egal(vueValide('runes', 'courbes'), 'courbes', 'Runes · Courbes existe : gardée');
   egal(vueValide('artefacts', 'courbes'), 'resume', 'Artéfacts · Courbes n’existe pas : Résumé');
+  egal(vueValide('artefacts', 'tri'), 'tri', 'Artéfacts · Tri existe : gardée');
+  egal(vueValide('runes', 'tri'), 'resume', 'Runes · Tri n’existe pas : Résumé');
   egal(vueValide('monstres', 'resume'), 'liste', 'Monstres · Résumé n’existe pas : la box');
 
   // Aller-retour : l'adresse écrite par `hashVue` (barre, onglets, liens

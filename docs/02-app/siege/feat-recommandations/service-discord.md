@@ -10,11 +10,13 @@ Fichiers :
 - [api/discord.mjs](../../../../api/discord.mjs) — la fonction Vercel ; elle charge le service empaqueté.
 - [api/_source/discord.ts](../../../../api/_source/discord.ts) — le point d'entrée : variables d'environnement, routeur créé une fois par instance.
 - [routeur.ts](../../../../api/_source/service/routeur.ts) — les routes.
+- [cache.ts](../../../../api/_source/service/cache.ts) — le cache en mémoire de l'instance.
 - [categories.ts](../../../../api/_source/service/categories.ts) — la catégorie d'un salon et l'ordre du serveur (calcul pur).
 - [droits.ts](../../../../api/_source/service/droits.ts) — les droits d'un membre sur un salon (calcul pur).
 - [recoSalon.ts](../../../../api/_source/service/recoSalon.ts) — la version courante d'un salon et le fichier publié (calcul pur).
 - [diffusionSalon.ts](../../../../api/_source/service/diffusionSalon.ts) — les fichiers d'un salon de diffusion (calcul pur).
 - [session.ts](../../../../api/_source/service/session.ts) — cookie chiffré, signature des lectures internes.
+- [parLots.ts](../../../../api/_source/service/parLots.ts) — quelques lectures à la fois.
 - [discordApi.ts](../../../../api/_source/service/discordApi.ts) — les appels à l'API de Discord.
 - [scripts/construire-api.mjs](../../../../scripts/construire-api.mjs) — l'empaquetage au build.
 - [vercel.json](../../../../vercel.json) — région, réécriture des routes, en-têtes de sécurité du site.
@@ -36,7 +38,7 @@ code (`erreur`), que la page traduit.
 | `GET session` | `{ connecte, utilisateur }` ; 401 sans session valide. |
 | `POST deconnexion` | Révoque chez Discord les **deux** jetons (accès et renouvellement) et efface le cookie (204) : la session est sans état, une copie volée du cookie ne vaut plus rien une fois ses jetons révoqués. |
 | `GET sources` | Les serveurs communs au membre et au bot, et dans chacun les salons `blacksmith-reco…` que le bot et le membre peuvent lire, dans l'ordre du serveur, avec le droit de publier (`ecrire`) et leur `categorie` ; `botAdmin` signale un bot administrateur, sans bloquer. Un serveur sans tel salon n'est pas renvoyé. |
-| `GET tout` | La lecture d'ouverture de la page, en une requête : les sources, puis `versions`, la version courante de chaque salon lisible. Le serveur, le bot et le membre n'y sont lus qu'une fois. |
+| `GET tout` | La lecture d'ouverture de la page, en une requête : les sources, puis `versions`, la version courante de chaque salon lisible. Le serveur, le bot et le membre n'y sont lus qu'une fois, et quatre salons à la fois au plus (`SALONS_A_LA_FOIS`). `?connus=<messages>` (facultatif, séparés par des virgules) : les versions que la page a déjà reviennent sans contenu, `{ messageId, date, inchangee: true }`. ⚠️ Une application installée avant ce paramètre ne l'envoie pas et reçoit tout ; une application plus récente que le service reçoit tout aussi, et sait le lire. |
 | `GET salon?id=` | La version courante du salon (`messageId`, `date`, `reco`, ou `null` si le salon n'a jamais été publié) et `ecrire`. 403 si le membre ou le bot ne le lit pas, ou si ce n'est pas un salon de recommandations. |
 | `POST publier` | Corps `{ salon, base, contenu }` : `base` est la version sur laquelle le membre a travaillé (`null` s'il n'en connaissait aucune), `contenu` le fichier JSON d'une recommandation. Voir « Publier ». |
 | `GET salons-ecriture` | Pour le compte rendu de siège : les serveurs communs au membre et au bot, et dans chacun les salons de **texte** (texte, annonces), dans l'ordre du serveur, avec leur `categorie`, où le membre écrit et où le bot écrit et intègre des liens — sans préfixe de nom. Voir « Compte rendu de siège ». |
@@ -296,16 +298,34 @@ Tests : [tests/discord-diffusion.test.ts](../../../../tests/discord-diffusion.te
 
 Un cookie `HttpOnly`, `SameSite=Lax`, `Secure` hors du local, limité à
 `/api/discord`, chiffré en AES-GCM avec la clé `CLE_SESSION` ; il porte les
-deux jetons Discord du membre et son identité, pour 30 jours. Le jeton d'accès
-(7 jours) est renouvelé à la volée à moins d'une minute de son échéance, et le
-cookie réécrit. Un cookie illisible, altéré ou d'une autre clé vaut « pas de
-session » ; un jeton refusé par Discord aussi, et le cookie est effacé. Un
+deux jetons Discord du membre et son identité, pour 180 jours
+(`DUREE_SESSION_S`). Un cookie illisible, altéré ou d'une autre clé vaut « pas
+de session » ; un jeton refusé par Discord aussi. Un
 jeton du **bot** refusé est une erreur de configuration (502), qui ne
 déconnecte pas le membre.
 
-La session porte aussi **sa propre fin** (`fin`, 30 jours, repoussée à chaque
+La session porte aussi **sa propre fin** (`fin`, 180 jours, repoussée à chaque
 renouvellement) : le cookie expire de lui-même, la session gardée par
 l'application de bureau non.
+
+⚠️ **Le membre reste connecté tant qu'il ne se déconnecte pas** (décision de
+l'utilisateur) : le jeton d'accès (7 jours) se renouvelle seul, à la première
+requête de son dernier jour, et la session est réécrite.
+
+- **Une panne n'est pas une déconnexion.** Seul le refus du jeton par Discord
+  (`invalid_grant`), une fois le jeton d'accès échu, répond 401. Discord
+  injoignable, en erreur ou qui limite : 502 ou 503, et la session reste. Avant
+  l'échéance, le jeton d'accès sert encore et la requête suivante réessaie.
+- **Discord n'accepte un jeton de renouvellement qu'une fois.** Les requêtes
+  parties ensemble partagent le même renouvellement, gardé 60 s en mémoire de
+  l'instance. Sur deux instances, l'une peut recevoir 401 : ce 401 **n'efface
+  pas le cookie** (il effacerait celui que l'autre vient de poser), et le client
+  réessaie une fois — le site après une seconde (`avecSecondEssai`), les
+  applications avec la session renouvelée (`creerAppelsSession`).
+- **Une session renouvelée repart toujours**, même quand la suite de la requête
+  échoue : l'ancien jeton ne vaut plus rien.
+- **La déconnexion vaut pour tous les appareils** : révoquer un jeton révoque
+  chez Discord toute l'autorisation du membre pour l'app.
 
 ## Application de bureau
 
@@ -359,6 +379,9 @@ service, rien ne la distingue de l'application de bureau.
   vérifiés avant. La publication relit l'index en direct.
 - **Droits** : le serveur (rôles, propriétaire), le bot et chaque membre
   restent **30 s** en mémoire de l'instance. Un échec n'est pas gardé.
+  ⚠️ Une instance vit parfois des heures : chaque écriture retire les entrées
+  expirées, et chaque cache en garde **500** au plus (`ENTREES_MAX`), la plus
+  ancienne sortant d'abord ([cache.ts](../../../../api/_source/service/cache.ts)).
   L'identifiant du bot se tire de son jeton, sans appel.
 - **Autres quotas relevés** : la liste des serveurs (`/users/@me/guilds`)
   1 lecture par seconde ; un membre d'un serveur, 5 par seconde ; les

@@ -16,7 +16,7 @@ import { PNG } from 'pngjs';
 import jpeg from 'jpeg-js';
 import { decoderImage } from '../api/_source/capture/decodage';
 import { decouper, demiTaille, dimensionsPng, imageTropGrande, reduire, type Image } from '../src/lib/capture/image';
-import { Banque, quantifier, RETENUS, signature, TAILLE, COTE, variantes, type BanqueSerialisee } from '../src/lib/capture/portraits';
+import { Banque, quantifier, RETENUS, signature, TAILLE, variantes, ecrireBanque, lireBanque } from '../src/lib/capture/portraits';
 import { HAUTEUR_CHIFFRE_MIN, lireNombre, scoresParSynthese, type Gabarits } from '../src/lib/capture/chiffres';
 import { hypothesesVit, lireEcranPreparation, lirePortraits, lireVitesse } from '../src/lib/capture/ecranPreparation';
 import { trouverCartes } from '../src/lib/capture/cartes';
@@ -26,7 +26,6 @@ import { champsDeModale, embedErreur, ICONE_APP, LIEN_OUTIL, langueDe, type Bout
 import { decoderEtat, encoderEtat, LONGUEUR_MAX, VIT_INCONNUE, type Etat } from '../api/_source/speedtune/etat';
 import { creerEmojis } from '../api/_source/speedtune/emojis';
 import gabaritsJson from '../src/lib/capture/chiffres-gabarits.json';
-import banqueJson from '../src/lib/capture/banque-portraits.json';
 import { combatSpeed, runeSpeedForTarget, siegeLeadFor, speedLeadOf } from '../src/lib/speed';
 import { kitVitesse, sortsVitesse } from '../src/lib/speedTuneKit';
 import { passifsVitesse, pointsDeGain } from '../src/lib/speedTunePassif';
@@ -110,8 +109,8 @@ function banqueDe(entrees: { id: number; img: Image }[]): Banque {
   const sigs = entrees.map((e) => signature(e.img)!);
   const dessins = new Int8Array(entrees.length * TAILLE);
   sigs.forEach((s, k) => dessins.set(quantifier(s.dessin), k * TAILLE));
-  const s: BanqueSerialisee = { version: 1, cote: COTE, ids: entrees.map((e) => e.id), teintes: sigs.flatMap((x) => x.teinte), dessins: Buffer.from(dessins.buffer).toString('base64') };
-  return new Banque(JSON.parse(JSON.stringify(s)));
+  // Par le fichier, comme la vraie banque.
+  return new Banque(lireBanque(ecrireBanque({ ids: entrees.map((e) => e.id), teintes: Float32Array.from(sigs.flatMap((x) => x.teinte)), dessins })));
 }
 
 type Rect = [number, number, number, number];
@@ -238,6 +237,30 @@ export function testCaptureImage() {
 }
 
 // ---- Portraits --------------------------------------------------------------
+
+const vraieBanque = () => lireBanque(new Uint8Array(readFileSync('src/lib/capture/banque-portraits.bin')));
+
+// Le fichier de la banque : lu tel qu'écrit, refusé s'il est abîmé.
+export function testCaptureBanqueFichier() {
+  titre('Lecture de capture — le fichier de la banque de portraits');
+  const contenu = { ids: [14212, 4_000_000_000], teintes: Float32Array.from([0.5, -0.25, 1, 0]), dessins: Int8Array.from({ length: 2 * TAILLE }, (_, i) => (i % 256) - 128) };
+  const octets = ecrireBanque(contenu);
+  const brut = (c: typeof contenu) => [c.ids, [...c.teintes], [...c.dessins]];
+  // ⚠️ Décalé d'un octet : esbuild et Node rendent des vues non alignées.
+  const decale = new Uint8Array(octets.length + 1);
+  decale.set(octets, 1);
+  egal(brut(lireBanque(decale.subarray(1)) as typeof contenu), brut(contenu), 'aller-retour exact, même sur une vue non alignée');
+  const refuse = (o: Uint8Array) => { try { lireBanque(o); return 'lue'; } catch (e) { return (e as Error).message; } };
+  egal(refuse(octets.subarray(0, -1)), 'banque de portraits tronquée', 'fichier incomplet : refusé');
+  egal(refuse(new TextEncoder().encode('<!doctype html><html></html>')), 'banque de portraits incompatible', 'une page HTML à la place : refusée');
+  egal(refuse(new Uint8Array()), 'banque de portraits incompatible', 'fichier vide : refusé');
+
+  // La vraie banque : chacun de ses portraits est celui d'un monstre des données.
+  const banque = vraieBanque();
+  const connus = new Set(MONSTRES.map((m) => m.com2usId));
+  ok(banque.ids.length > 1000, `la vraie banque se lit (${banque.ids.length} portraits)`);
+  egal(banque.ids.filter((id) => !connus.has(id)), [], 'chaque portrait est celui d’un monstre des données');
+}
 
 export function testCapturePortraits() {
   titre('Speed tune par capture — portraits reconnus, élément départagé par la teinte');
@@ -502,7 +525,7 @@ export function testCapturesReelles() {
     return;
   }
   egal(presentes.filter((f) => !attendus[f]), [], 'chaque capture du dossier a ses valeurs attendues (attendus.json)');
-  const banque = new Banque(banqueJson as unknown as BanqueSerialisee);
+  const banque = new Banque(vraieBanque());
   const lire = (img: Image) => {
     const r = lireEcranPreparation(img, banque, gabarits);
     return r && { vit: r.attaquants.map((a) => a.vitesse?.valeur ?? null), monstres: r.attaquants.map((a) => a.portrait?.meilleur.com2usId ?? null) };

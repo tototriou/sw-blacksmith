@@ -24,6 +24,9 @@ await build({
   platform: 'node',
   format: 'esm',
   target: 'node24',
+  // La banque de portraits, inlinée dans le paquet : importée, elle donne ses
+  // octets (`Uint8Array`).
+  loader: { '.bin': 'binary' },
   // Les dépendances en CommonJS (pngjs, de la lecture de capture) font des
   // `require` de modules de Node : un paquet ESM n'en a pas sans ce `require`
   // recréé.

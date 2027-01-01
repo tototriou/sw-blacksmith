@@ -24,6 +24,7 @@ import {
   contenuListeValide, type ContenuListeOptimizer,
   type DonneesMembresOptimizer, type EquipeOptimizer, type MemoireMembreOptimizer, type StockageOptimizer,
 } from '../lib/optimizerMemberStorage';
+import { useApiStable } from './useStable';
 
 // « Listes de travail » de l'Optimizer (docs/02-app/optimizer/
 // § Créer, valider et réserver dans une liste) :
@@ -520,7 +521,7 @@ export function useOptimizerLists(): UseOptimizerLists {
   const synchroniserLeadsEquipes = useCallback((data: ExclusionSourceData) => {
     const synchroniser = (s: State) => s.activeListId
       ? synchroniserLeadsMembresOptimizer({ ...s.memberStorage, members: s.members }, s.activeListId, data, textesVivants.current) : null;
-    // Appelée après chaque rendu : aucune mise à jour envoyée sans écriture.
+    // Appelée à chaque changement de ses entrées : aucune mise à jour envoyée sans écriture.
     if (!synchroniser(courant.current)?.ecrits.length) return;
     setState((s) => {
       const resultat = synchroniser(s);
@@ -531,7 +532,7 @@ export function useOptimizerLists(): UseOptimizerLists {
     });
   }, [setState]);
 
-  return {
+  return useApiStable({
     lireStockageCourant,
     ajouterParImport,
     completerParImport,
@@ -569,5 +570,5 @@ export function useOptimizerLists(): UseOptimizerLists {
     setTeams,
     synchroniserLeadsEquipes,
     replaceAfterRevalidation,
-  };
+  });
 }

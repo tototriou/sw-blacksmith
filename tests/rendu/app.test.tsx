@@ -26,6 +26,11 @@ function fenetre(hash: string) {
   };
 }
 
+// ⚠️ `App` charge ses pages à la demande : sans cet appel, fait une fois par
+// tests/index.ts avant les vérifications, un rendu serveur n'en montrerait que
+// l'écran d'attente.
+export { chargerToutesLesPages as preparerPages } from '../../src/pages/chargeurs';
+
 export function rendreApp(hash: string): string {
   faussLocalStorage();
   fenetre(hash);
@@ -67,6 +72,7 @@ const TITRES: [string, string][] = [
   ['#/compte/runes/gemmes', 'Mon compte · Runes Gemmes'],
   ['#/compte/artefacts/resume', 'Mon compte · Artéfacts Résumé'],
   ['#/compte/artefacts/liste', 'Mon compte · Artéfacts Liste'],
+  ['#/compte/artefacts/tri', 'Mon compte · Artéfacts Tri'],
   ['#/compte/objectifs/resume', 'Mon compte · Objectifs Résumé'],
   ['#/compte/objectifs/runes', 'Mon compte · Objectifs Runes'],
   ['#/compte/objectifs/artefacts', 'Mon compte · Objectifs Artéfacts'],

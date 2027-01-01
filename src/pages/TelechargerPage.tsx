@@ -1,6 +1,6 @@
 import { ExternalLink } from 'lucide-react';
 import { LogoAndroid, LogoLinux, LogoWindows } from '../components/IconesSystemes';
-import { RELEASES, libelleVersion } from '../data/releases';
+import { libelleVersion } from '../data/journal';
 import { useTraduction } from '../hooks/useLangue';
 import { DEPOT, TELECHARGEMENTS } from '../lib/bureau';
 import { NOM_APP } from '../marque';
@@ -26,9 +26,8 @@ import { Bouton } from '../ui';
 export default function TelechargerPage() {
   const t = useTraduction();
   const tt = t.telecharger;
-  // La version que télécharge `releases/latest` : la dernière PUBLIÉE (une
-  // version en préparation est en tête du journal sans être en ligne).
-  const derniere = RELEASES.find((r) => r.version !== null) ?? RELEASES[0];
+  // La version que télécharge `releases/latest` : la dernière PUBLIÉE.
+  const derniere = __DERNIERE_PUBLICATION__;
   return (
     <div className="mx-auto max-w-[760px]">
       <h1 className="font-display font-black text-[clamp(28px,4vw,42px)] text-ink mb-2">{tt.titre}</h1>

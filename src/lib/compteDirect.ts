@@ -38,6 +38,7 @@ import {
   craftLineOf,
   indexRuneMarkers,
   parseAccountWizardName,
+  parseArtefactsRta,
   parseRuneMarkerLabels,
   parseUsedRuneIdsParPerimetre,
   runeToDetail,
@@ -56,6 +57,8 @@ export interface CompteDirect {
   crafts: CraftLine[];
   usedRuneIds: RunesUtilisees;
   runeMarkerLabels: Record<number, string>;
+  // Les artéfacts des presets RTA, lus à la connexion comme les libellés de marqueurs.
+  artefactsRta: number[];
 }
 
 // Ce qu'une ligne a touché : les registres, et s'il faut recalculer les runes
@@ -178,7 +181,8 @@ export function creerSuiviDirect() {
       artifacts: listeArtefacts,
       crafts: listeCrafts,
       usedRuneIds,
-      runeMarkerLabels: vue && !tout ? vue.runeMarkerLabels : parseRuneMarkerLabels(e.connexion),
+      runeMarkerLabels: vue && !a('nomsMarqueurs') ? vue.runeMarkerLabels : parseRuneMarkerLabels({ markers: [...e.nomsMarqueurs.values()] }),
+      artefactsRta: vue && !tout ? vue.artefactsRta : parseArtefactsRta(e.connexion),
     };
     return vue;
   }

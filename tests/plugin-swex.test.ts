@@ -11,6 +11,7 @@ import {
   depuisConnexion,
   depuisLignesLive,
   ligneConnexion,
+  marqueursDeLaLigne,
   versEtatArchive,
   versExport,
   type Json,
@@ -368,6 +369,35 @@ export function testPluginSwexEquipes() {
   egal([idsPortees(x, 1), idsInventaire(x)], [[11], [12, 13]], 'build RTA : les runes portées hors RTA ne bougent pas');
   egal(x.favorite_unit_list.map((f: Json) => f.unit_id_list), [[[1, 2], []], [[], [2]]], 'favoris : la liste de ce type seulement');
   egal(x.rune_lock_list.map((m: Json) => [m.rune_id, m.lock_type]), [[11, 3]], 'marqueurs : posé, puis retiré (0)');
+
+  // Un marqueur que la réponse ne redit pas : la requête acceptée le dit.
+  const m = depuisConnexion(connexionEquipes());
+  const marques = () => [...m.marqueurs.values()].map((x) => [x.rune_id, x.lock_type]);
+  appliquer(m, 'setRuneMarker', req({ rune_id_list: [11, 13], lock_type: 4 }), ok0());
+  egal(marques(), [[12, 2], [11, 4], [13, 4]], 'marqueur : réponse sans liste, la requête fait foi');
+  appliquer(m, 'setRuneMarker', req({ rune_id_list: [11, 12], lock_type: 0 }), ok0({ rune_lock_list: [] }));
+  egal(marques(), [[13, 4]], 'marqueur retiré : réponse vide, la requête fait foi');
+  egal(appliquer(m, 'setRuneMarker', req({ rune_id_list: [13], lock_type: 4 }), ok0()), null, 'même marqueur : aucune ligne');
+  egal(appliquer(m, 'setRuneMarker', req({ rune_id_list: [13], lock_type: 1 }), { ret_code: 1 }), null, 'commande refusée : rien');
+
+  // Les noms des marqueurs, reconnus à leur forme (celle de `markers`).
+  const nom = (n: number, description: string, type = 1) => ({ type, sub_type: n, description });
+  const lignesNoms = [JSON.stringify(ligneConnexion(m, '9.9.9'))];
+  const poser = (...a: Parameters<typeof appliquer> extends [any, ...infer R] ? R : never) => {
+    const c = appliquer(m, ...a);
+    if (c) lignesNoms.push(JSON.stringify(c));
+    return c;
+  };
+  poser('setMarkerEssai', req({ ...nom(2, 'Requête'), session_key: 'secret' }), ok0());
+  egal(versExport(m).markers, [nom(2, 'Requête')], 'nom lu dans la requête, sans rien d’autre d’elle');
+  poser('setMarkerEssai', req(nom(2, 'Requête 2')), ok0({ info: { marker: nom(2, 'Réponse') } }));
+  egal(versExport(m).markers, [nom(2, 'Réponse')], 'la réponse l’emporte sur la requête');
+  poser('AutreCommande', req(), ok0({ markers: [nom(2, 'Réponse'), nom(5, 'Neuf'), nom(2, 'Monstre', 3)] }));
+  egal(versExport(m).markers, [nom(2, 'Réponse'), nom(5, 'Neuf'), nom(2, 'Monstre', 3)], 'une liste `markers` dans toute réponse ; ceux des monstres à part');
+  egal(poser('AutreCommande', req(nom(5, 'x')), ok0({ quete: nom(5, 'x') })), null, 'même forme hors d’une commande de marqueur : ignorée');
+  egal(poser('AutreCommande', req(), ok0({ markers: [nom(5, 'Neuf')] })), null, 'même nom : aucune ligne');
+  egal(versExport(depuisLignesLive(lignesNoms)!), versExport(m), 'noms : le fichier live relu est l’état du moteur');
+  egal(marqueursDeLaLigne(lignesNoms[3]), { runes: {}, noms: { 5: 'Neuf' } }, 'une ligne ne donne que les noms des marqueurs de runes');
 
   // Une suppression renumérote : la dernière place disparaît.
   const suppression = appliquer(e, 'setDeckList', req(), ok0({ deck_info: { deck_type: 22, deck_list: [deck(22, 1, [1], [13])] } }));

@@ -7,6 +7,7 @@
 
 import type { Dictionnaire } from '../i18n/fr';
 import type { ErreurSession } from './session';
+import type { MarqueursJeu } from './marqueursJeu';
 import type { RelevesSiege } from './siegeStatistiques';
 import { discordMobile, estMobile, natifMiseAJour } from './mobile';
 import { creerMiseAJourMobile, RELEASE_RECENTE, type MiseAJourMobile } from './miseAJourMobile';
@@ -29,7 +30,9 @@ interface PontBureau {
   };
   swex: {
     etat: () => Promise<EtatSwex | null>;
+    // `null` : la boîte a été annulée.
     choisirDossier: () => Promise<EtatSwex | null>;
+    // Sans changer de compte : la page est vide, ou porte déjà celui-là.
     choisirInvocateur: (fichier: string) => Promise<EtatSwex | null>;
     // Plus aucun invocateur suivi, le dossier gardé (après un import manuel).
     aucunInvocateur: () => Promise<EtatSwex | null>;
@@ -42,6 +45,7 @@ interface PontBureau {
     dimensionLue: (cle: number) => void;
     surEquipes: (rappel: (equipes: EquipesSwex) => void) => () => void;
     equipesLues: (cle: string) => void;
+    surMarqueurs: (rappel: (marqueurs: MarqueursJeu | null) => void) => () => void;
     etatDirect: () => Promise<EtatDirectSwex | null>;
     activerDirect: (oui: boolean) => Promise<EtatDirectSwex | null>;
     surEtatDirect: (rappel: (etat: EtatDirectSwex) => void) => () => void;
@@ -67,7 +71,12 @@ interface PontBureau {
     // il devient la session en cours et attend le redémarrage (`aCharger`).
     charger: () => Promise<IssueChargement | null>;
     confirmerChargement: () => Promise<EtatSession | null>;
-    aCharger: () => Promise<{ texte: string; nom: string } | null>;
+    aCharger: () => Promise<ACharger | null>;
+    // Un travail est-il gardé pour ce compte ?
+    compteGarde: (id: string) => Promise<boolean | null>;
+    // Changer de compte : ranger le travail de celui qu'on quitte ; `pret`, la
+    // page redémarre sur celui du compte choisi (`aCharger`).
+    changerCompte: (demande: DemandeCompte) => Promise<{ issue: 'pret' } | { issue: 'annulee' } | EchecSession | null>;
     choisirDossier: () => Promise<EtatSession | null>;
     oublierDossier: () => Promise<EtatSession | null>;
     oublier: () => Promise<EtatSession | null>;
@@ -122,7 +131,25 @@ export type IssueSession =
   | EchecSession;
 // Un échec rendu par le bureau : son motif et le code d'erreur du système.
 // Le message se rédige ici, dans la langue de l'app (`messageEchecSession`).
-export type EchecSession = { issue: 'echec'; motif: 'pas-une-session' | 'ecriture' | 'dossier'; code: string | null };
+// `rangement` : le travail du compte quitté n'a pas pu être gardé.
+export type EchecSession = { issue: 'echec'; motif: 'pas-une-session' | 'ecriture' | 'dossier' | 'rangement'; code: string | null };
+
+// Changer de compte (bureau/sessionPur.ts, `lireDemandeCompte`) : le compte
+// quitté et son travail (`null` : rien à ranger), le compte choisi, et d'où il
+// vient — un export du dossier SW Exporter, ou un fichier importé à la main.
+export interface DemandeCompte {
+  depart: { id: string; texte: string } | null;
+  vers: { id: string; nom: string | null };
+  fichier: string | null;
+  importe: string | null;
+  // Les valeurs de `CLES_COMMUNES`, en JSON : elles traversent le redémarrage.
+  communs: string | null;
+}
+
+// Ce que la page redémarrée applique avant son premier rendu (main.tsx).
+export type ACharger =
+  | { motif: 'session'; texte: string; nom: string }
+  | { motif: 'compte'; texte: string | null; nom: string | null; importe: string | null; communs: string | null };
 // « Charger… » : le fichier lu (la page le valide), ou pourquoi il ne l'a pas été.
 export type IssueChargement =
   | { issue: 'lue'; texte: string; nom: string }
@@ -183,7 +210,7 @@ export function messageEchecSession(echec: EchecSession, t: Dictionnaire): strin
   }
   switch (code) {
     case 'ENOENT':
-      return e.introuvable;
+      return echec.motif === 'rangement' ? e.autre(code) : e.introuvable;
     case 'EACCES':
     case 'EPERM':
       return e.refus;
@@ -212,16 +239,13 @@ export interface EtatSwex {
   dernierLu: number | null;
   introuvable: boolean;
 }
-// Un export donné à la page : son texte, sa date, s'il est NOUVEAU (à
-// annoncer) ou seulement relu (page incomplète, au lancement), et s'il suit
-// le CHOIX d'un invocateur (`complet` : tout s'importe, prépa RTA et siège
-// compris — sinon « Mon compte » seulement).
+// Un export donné à la page : son texte, sa date, et s'il est NOUVEAU (à
+// annoncer) ou seulement relu (page incomplète, au lancement).
 export interface ExportSwex {
   texte: string;
   modifie: number;
   nouveau: boolean;
   fichier: string;
-  complet: boolean;
 }
 // L'arène dimensionnelle donnée à la page : la saison de l'invocateur suivi,
 // tenue par le plugin SWEX (`dimension.json`, la forme de

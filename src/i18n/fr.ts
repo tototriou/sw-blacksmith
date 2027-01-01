@@ -37,6 +37,12 @@ export const fr = {
     autoSysteme: 'Suit la langue de ton système',
   },
 
+  // Les textes d'une langue choisie qui ne sont pas arrivés (EchecLangue).
+  chargementLangue: {
+    titre: 'La langue n’a pas pu être chargée',
+    texte: (langue: string) => `Les textes « ${langue} » ne sont pas arrivés. Vérifie ta connexion, puis réessaie. Si l’échec dure, garde ou exporte ton travail, puis recharge l’app.`,
+    reessayer: 'Réessayer',
+  },
   theme: {
     auto: 'Auto',
     autoNavigateur: 'Suit le thème de ton navigateur',
@@ -107,6 +113,7 @@ export const fr = {
     reglage: 'Réglage',
     meules: 'Meules',
     gemmes: 'Gemmes',
+    tri: 'Tri',
   },
 
   // La mention du volet qui affiche une page, en écran partagé.
@@ -1387,6 +1394,8 @@ export const fr = {
   },
 
   nouveautes: {
+    echec: 'Impossible de charger le journal. Vérifie ta connexion, puis réessaie.',
+    reessayer: 'Réessayer',
     titre: 'Nouveautés',
     intro: (app: string) => `Ce qui a changé à chaque version de ${app}. La version en cours est rappelée en bas de chaque page.`,
     voirSurGithub: 'Voir les releases sur GitHub',
@@ -1418,6 +1427,14 @@ export const fr = {
     exporterOptimizer: "Exporter vers l'Optimizer",
     chargementMonstres: 'Chargement des monstres…',
     confirmer: 'Confirmer',
+  },
+
+  // Une page chargée à la demande (src/components/composantALaDemande.tsx).
+  chargementPage: {
+    attente: 'Chargement de la page…',
+    echecTitre: 'Impossible de charger cette partie de l’app',
+    echecTexte: 'Vérifie ta connexion, puis réessaie. Si l’échec dure, une nouvelle version est sans doute en ligne : garde ou exporte ton travail, puis recharge l’app.',
+    reessayer: 'Réessayer',
   },
 
   // Les contrôles de src/ui/ et les composants partagés par plusieurs écrans.
@@ -1504,6 +1521,8 @@ export const fr = {
     swexEnLecture: (date: string) => `Export du ${date} — lecture en cours…`,
     exportCharge: (nom: string | null) => `${nom ? `Compte de ${nom}` : 'Compte'} chargé depuis SW Exporter`,
     exportMisAJour: (nom: string | null) => `${nom ? `Compte de ${nom}` : 'Compte'} mis à jour depuis SW Exporter`,
+    // Le travail d'un compte, repris en y revenant (application de bureau).
+    travailRepris: (nom: string | null) => `${nom ? `Compte de ${nom}` : 'Compte'} : ton travail est repris`,
     // L'arène dimensionnelle ouverte en jeu, lue par le plugin SWEX.
     dimensionMiseAJour: (n: number) =>
       `Arène dimensionnelle mise à jour depuis SW Exporter : ${n} équipe${n > 1 ? 's' : ''}`,
@@ -1569,7 +1588,8 @@ export const fr = {
     chargement: 'Chargement de ton compte…',
     videTitre: 'Aucune donnée de compte chargée',
     videTexte:
-      'Importe ton compte (bouton « Importer un JSON ») pour afficher tes monstres 6★, tes runes et tes artéfacts. Active « Garder mes données » dans les Paramètres pour ne pas avoir à le redéposer à chaque visite.',
+      'Importe ton compte (bouton « Importer un JSON ») pour afficher tes monstres 6★, tes runes et tes artéfacts.',
+    videGarder: 'Active « Garder mes données » dans les Paramètres pour ne pas avoir à le redéposer à chaque visite.',
   },
 
   // Les filtres de runes (Compte, Optimisation des runes).
@@ -2081,6 +2101,51 @@ export const fr = {
     pts: 'pts',
   },
 
+  // Mon compte › Artéfacts › Tri (lib/triArtefacts.ts).
+  triArtefacts: {
+    titre: 'Tri',
+    places: 'Places à libérer',
+    vues: { filtre: 'D’un coup, en jeu', liste: 'Pièce par pièce' } as Record<'filtre' | 'liste', string>,
+    explication: 'Une pièce est jugée sur son meilleur usage : plus tu en as de meilleures pour le même usage, moins elle te sert.',
+    horsTri: (portes: string, presets: string, intangibles: string) =>
+      `Jamais proposés : les portés (${portes}), les rangés d’un preset RTA (${presets}) et les intangibles rangés (${intangibles}).`,
+    presetsNonLus: 'Tes presets RTA ne sont pas connus : réimporte ton compte pour les protéger.',
+    aucunVendable: 'Aucun artéfact à proposer : tous sont portés, dans un preset RTA ou intangibles.',
+    usages: {
+      multi: 'multi-coups',
+      encaisse: 'encaisser',
+      nuker: 'faire des dégâts',
+      nukeS1: 'dégâts de la compétence 1',
+      nukeS2: 'dégâts de la compétence 2',
+      nukeS3: 'dégâts de la compétence 3',
+      supportS1: 'support, compétence 1',
+      supportS2: 'support, compétence 2',
+      supportS3: 'support, compétence 3',
+    } as Record<'multi' | 'encaisse' | 'nuker' | 'nukeS1' | 'nukeS2' | 'nukeS3' | 'supportS1' | 'supportS2' | 'supportS3', string>,
+    raison: (usage: string, mieux: number, sur: number, groupe: string) =>
+      `Meilleur usage : ${usage}. ${mieux === 0 ? 'Aucun ne fait mieux' : `${mieux} ${mieux > 1 ? 'font' : 'fait'} mieux`}, sur ${sur} (${groupe}).`,
+    sansUsage: 'Aucune propriété qui serve.',
+    etapes: [
+      'En jeu, ouvre les « Paramètres d’exclusion de la vente » depuis la gestion des artéfacts.',
+      'Recopie ces règles : un artéfact qui en remplit une seule est gardé.',
+      'Touche « Tout sélectionner », puis retire de la sélection les artéfacts montrés sous les règles.',
+    ],
+    controle: (n: string) =>
+      `Avant de vendre, compare : la sélection du jeu doit compter environ ${n}. Si elle est bien plus petite, le jeu laisse de côté ceux qui sont déjà montés : passe par « Pièce par pièce ».`,
+    plusQueDemande: (n: string, places: string) => `Huit règles ne suffisent pas à n’en vendre que ${places} : elles en laissent partir ${n}.`,
+    aucuneRegle: 'À ce nombre de places, tout ce qui est proposé part : il n’y a aucune règle à recopier. Baisse le nombre de places.',
+    regle: (n: number) => `Règle ${n}`,
+    tousAttributs: 'Tous les attributs',
+    tousTypes: 'Tous les types',
+    minimums: (nombre: number, sur: number) =>
+      sur === 1 ? 'Cette propriété, au moins à :' : `Au moins ${nombre} de ces ${sur} propriétés, chacune au moins à :`,
+    aRetirer: 'À retirer de la sélection',
+    aRetirerAide: 'Les règles les laisseraient partir, mais ils te servent plus que les autres.',
+    rienARetirer: 'Rien à retirer : les règles ne laissent partir que les moins utiles.',
+    preset: 'Dans un preset RTA.',
+    intangible: 'Intangible : il se pose sur n’importe quel monstre.',
+  },
+
   // Les artéfacts du Compte : liste, résumé, top par propriété.
   artefactsCompte: {
     titre: 'Artéfacts',
@@ -2155,6 +2220,10 @@ export const fr = {
     compteEnChargement: 'Ton compte se charge encore : la sauvegarde attend qu’il soit relu.',
     equipesEnChargement: 'Tes équipes enregistrées se relisent encore : la sauvegarde attend qu’elles le soient.',
     sessionEchec: 'La session n’a pas été enregistrée',
+    compteInchange: 'Le compte n’a pas changé : ton travail n’a pas pu être gardé',
+    // Le stockage du navigateur refuse d'écrire, faute de place (App.tsx).
+    stockagePlein:
+      'Stockage plein : tes dernières modifications ne sont pas enregistrées et seront perdues à la fermeture. Exporte-les, puis supprime ce qui ne te sert plus.',
     sessionChargee: (nom: string) => `Session chargée · ${nom}`,
     // « Charger… » : pourquoi le fichier n'a pas été chargé
     // (`messageEchecChargement`, src/lib/bureau.ts), et ce qui n'a pas pu en
@@ -2174,6 +2243,7 @@ export const fr = {
       avertissementsTexte: 'Le reste de la session est chargé. Ceci n’a pas pu être repris :',
       comptePerime: 'Le compte de cette sauvegarde n’est plus lisible : réimporte ton export SWEX.',
       optimizerIllisible: 'Les critères de l’Optimizer étaient illisibles.',
+      travailIllisible: 'Le travail gardé de ce compte était illisible : l’app repart de son export.',
       equipesIllisibles: (n: number) => (n === 1 ? 'Une équipe de « Mes équipes » était illisible : laissée.' : `${n} équipes de « Mes équipes » étaient illisibles : laissées.`),
       optimizerLaisses: (champs: string) => `Des critères de l’Optimizer d’une autre forme : ${champs}.`,
     },
@@ -2201,6 +2271,12 @@ export const fr = {
     supprimerTitre: 'Supprimer toutes tes données ?',
     supprimerMessage:
       'Prépa RTA, équipes de siège, recommandations, monstres perso et compte importé seront effacés de cet appareil. Cette action est irréversible.',
+    // Dans les applications, la connexion à Discord part avec le reste ; au
+    // bureau, le travail rangé des autres comptes aussi.
+    supprimerMessageBureau:
+      'Prépa RTA, équipes, recommandations, monstres perso, compte importé, connexion à Discord et travail gardé de tes autres comptes seront effacés de cet appareil. Cette action est irréversible.',
+    supprimerMessageApplication:
+      'Prépa RTA, équipes, recommandations, monstres perso, compte importé et connexion à Discord seront effacés de cet appareil. Cette action est irréversible.',
     toutSupprimer: 'Tout supprimer',
     neRienGarderTitre: 'Ne plus rien garder ?',
     neRienGarderMessage:
@@ -2217,6 +2293,7 @@ export const fr = {
     recommandeNavigateur: "Recommandé : sans ça, tu perds tout ton travail en fermant l'onglet.",
     recommandeApplication: "Recommandé : sans ça, tu perds tout ton travail en fermant l'application.",
     changerDAvis: "Tu pourras changer d'avis à tout moment dans les réglages ⚙.",
+    changerDAvisBureau: 'Tu pourras tout effacer à tout moment dans les réglages ⚙, avec « Tout supprimer ».',
     non: 'Non, ne rien garder de mes informations',
     oui: 'Garder mes données (recommandé)',
     localAvant: 'Tout reste',
@@ -2232,7 +2309,7 @@ export const fr = {
   changementCompte: {
     titre: 'Sauvegarder ta session ?',
     texte:
-      'Le compte de SW Exporter va remplacer ta prépa RTA, tes équipes de siège et d’arène et ta box. Les changements faits depuis ta dernière sauvegarde seront perdus si tu ne sauvegardes pas.',
+      'L’app ne sait pas à quel compte appartient ce travail, et ne peut pas le garder d’office. Le compte choisi va remplacer ta prépa RTA, tes équipes et ta box. Les changements faits depuis ta dernière sauvegarde seront perdus si tu ne sauvegardes pas.',
     sansSauvegarder: 'Changer sans sauvegarder',
     sauvegarderEtChanger: 'Sauvegarder et changer',
     // Avant de charger une session (« Charger… »).
@@ -2943,10 +3020,12 @@ export const fr = {
     // Le message d'une équipe mal calée : chaque monstre fautif est nommé, sans
     // accord de genre (le genre d'un monstre n'est pas dans les données).
     fautes: {
-      nAtteintPas: (nom: string, tick: number) => `${nom} n'atteint pas le tick ${tick}`,
-      depasseSans: (nom: string, tick: number, suivant: number) =>
-        `${nom} dépasse le tick ${tick} sans atteindre le ${suivant}`,
-      depasse: (nom: string, tick: number) => `${nom} dépasse le tick ${tick}`,
+      sousBuff: (nom: string) => `${nom} (Buff VIT)`,
+      sousLePlusLent: (nom: string, n: number, v: number, manque: number) => `${nom} n'atteint pas le tick ${n} (${v}) : il manque ${manque}.`,
+      dessusDuPlusRapide: (nom: string, n: number, v: number, trop: number) => `${nom} dépasse le tick ${n} (${v}) : ${trop} de trop.`,
+      // `haut` : le tick plus rapide, pas atteint ; `bas` : le plus lent, franchi.
+      entre: (nom: string, haut: { n: number; value: number }, bas: { n: number; value: number }, manque: number, trop: number) =>
+        `${nom} est entre le tick ${haut.n} (${haut.value}) et le tick ${bas.n} (${bas.value}) : il manque ${manque} pour le tick ${haut.n}, ${trop} de trop pour le tick ${bas.n}.`,
       et: 'et',
     },
     // Pourquoi une équipe n'a pas de verdict quand la vérification est allumée.
@@ -3554,8 +3633,6 @@ export const fr = {
     terminerEdition: "Terminer l'édition",
     editer: "Éditer l'équipe",
     supprimer: "Supprimer l'équipe",
-    sousLeTick: (diff: number, tick: number) => `À ${diff} sous le tick ${tick}`,
-    auDessusDuTick: (diff: number, tick: number) => `${diff} au-dessus du tick ${tick} (overshoot)`,
     modifier: 'Modifier',
     leader: 'Leader',
     slot: 'Slot',
@@ -3581,9 +3658,10 @@ export const fr = {
     choisirMonstre: 'Choisir un monstre…',
     position: 'Position',
     changerPosition: 'Changer la position (intervertir les monstres)',
-    manque: (n: number, tick: number) => `manque ${n} pour ${tick}`,
     auDessus: (n: number, tick: number) => `+${n} au-dessus de ${tick}`,
-    pileAuTick: (tick: number) => `pile au tick ${tick}`,
+    // Un tick : son numéro, puis sa vitesse.
+    tickAtteint: (n: number, tick: number, surplus: number) => `tick ${n} (${tick}) atteint${surplus > 0 ? ` +${surplus}` : ''}`,
+    tickSuivant: (n: number, tick: number, manque: number) => `manque ${manque} pour ${tick} (tick ${n})`,
     glisser: 'Glisser pour intervertir',
     dejaPremier: 'Déjà en première position',
     gaucheLeader: 'Déplacer à gauche (devient le leader)',
@@ -3594,9 +3672,11 @@ export const fr = {
     base: (v: number | string) => `base ${v}`,
     vitesseRunesCourt: (stat: string) => `${stat} :`,
     vitesseRunes: (stat: string) => `${stat} des runes`,
-    off: 'Off',
-    nePlusViser: (tick: number) => `Ne plus viser le tick ${tick}`,
-    viser: (tick: number) => `Viser le tick ${tick}`,
+    mettreAuTick: (tick: number) => `Régler la VIT de runes pour atteindre ${tick}`,
+    buffVit: 'Buff VIT',
+    avecBuffVit: 'Voir ce qu’il manque pour chaque tick sous un buff de vitesse, actif dès le début du combat',
+    sansBuffVit: 'Ne plus compter le buff de vitesse',
+    buffCompte: (pct: number, vitesse: number | null) => `Buff VIT +${pct} %${vitesse === null ? '' : ` : ${vitesse}`}`,
     retirerTitre: (nom: string) => `Retirer ${nom} de cette équipe ?`,
     retirerMessage:
       "Sa vitesse saisie et son tick visé partent avec lui. L'emplacement redevient libre, les deux autres monstres ne sont pas touchés.",

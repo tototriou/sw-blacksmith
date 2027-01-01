@@ -93,13 +93,11 @@ export function parseAccountWizardName(src: AccountSource): string | null {
 // l'exclusion manuelle de runes de l'Optimizer uniquement dans ce second
 // cas : des sélections qui référencent des monstres/runes d'un AUTRE compte
 // n'ont plus de sens, alors qu'un simple réexport garde les mêmes ids).
-// ⚠️ Racine `wizard_id`, pas `wizard_info.wizard_id` : les deux existent
-// dans un export réel et portent la même valeur, mais la racine est plus
-// courte à lire et déjà utilisée ailleurs dans le format SWEX (`tvalue`, cf.
-// ci-dessus).
+// Racine `wizard_id`, sinon `wizard_info.wizard_id` : les deux existent dans un
+// export réel et portent la même valeur.
 export function parseWizardId(src: AccountSource): number | null {
   const data = parseAccountSource(src);
-  const id = Number(data?.wizard_id);
+  const id = Number(data?.wizard_id ?? data?.wizard_info?.wizard_id);
   return Number.isFinite(id) && id > 0 ? id : null;
 }
 
@@ -175,14 +173,16 @@ const indexRunes = memoByData((data: any): ReadonlyMap<number, any> => {
 // ⚠️ **Aucune valeur ne dit « aucun marqueur »** : une rune sans marqueur est
 // simplement ABSENTE de la liste. Chaque rune_id y figure au plus une fois
 // (vérifié sur deux exports réels).
+//
+// ⚠️ Une liste du jeu peut arriver en objet indexé (`{"1": …, "3": …}`) :
+// `listeDuJeu` la lit aussi.
+const listeDuJeu = (x: unknown): any[] => (Array.isArray(x) ? x : x && typeof x === 'object' ? Object.values(x) : []);
 export const indexRuneMarkers = memoByData((data: any): ReadonlyMap<number, number> => {
   const m = new Map<number, number>();
-  if (Array.isArray(data?.rune_lock_list)) {
-    for (const e of data.rune_lock_list) {
-      const id = Number(e?.rune_id);
-      const type = Number(e?.lock_type);
-      if (Number.isFinite(id) && Number.isInteger(type) && type > 0) m.set(id, type);
-    }
+  for (const e of listeDuJeu(data?.rune_lock_list)) {
+    const id = Number(e?.rune_id);
+    const type = Number(e?.lock_type);
+    if (Number.isFinite(id) && Number.isInteger(type) && type > 0) m.set(id, type);
   }
   return m;
 });
@@ -501,6 +501,20 @@ function rtaArtifactsByUnit(data: any, artById: ReadonlyMap<number, any>): Map<n
     }
   }
   return m;
+}
+
+// Les artéfacts des presets RTA (`world_arena_artifact_equip_list`), triés. ⚠️ Une pièce d'un preset
+// peut dormir dans l'inventaire : le tri des artéfacts ne la vend pas (lib/triArtefacts.ts).
+export function parseArtefactsRta(src: AccountSource): number[] {
+  const data = parseAccountSource(src);
+  const list = data?.world_arena_artifact_equip_list;
+  if (!Array.isArray(list)) return [];
+  const ids = new Set<number>();
+  for (const e of list) {
+    const id = Number(e?.artifact_id);
+    if (id > 0) ids.add(id);
+  }
+  return [...ids].sort((a, b) => a - b);
 }
 
 // Aplati récursivement une structure d'ids (gère les groupes imbriqués
@@ -971,8 +985,7 @@ export function parseUsedRuneIds(src: AccountSource): number[] {
 export function parseRuneMarkerLabels(src: AccountSource): Record<number, string> {
   const data = parseAccountSource(src);
   const labels: Record<number, string> = {};
-  if (!data || !Array.isArray(data.markers)) return labels;
-  for (const m of data.markers) {
+  for (const m of listeDuJeu(data?.markers)) {
     if (Number(m?.type) !== 1) continue;
     const n = Number(m?.sub_type);
     const texte = typeof m?.description === 'string' ? m.description.trim() : '';

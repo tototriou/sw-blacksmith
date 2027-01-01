@@ -46,27 +46,20 @@ pour la même donnée.
 
 ## Animation
 
-Framer Motion, déjà présent — pas de keyframes écrites à la main.
+En transitions CSS, comme toute l'app
+([mouvement-et-gestes.md](../../../03-developpeur/interface/design/mouvement-et-gestes.md#mouvement)).
 
-- **Glissement entre niveaux** : on entre par la droite, on ressort par la
-  gauche, comme on tourne une page. 8 px, 180 ms : la liste doit sembler
+- **Au bureau**, la barre latérale déroule ses sous-sections sur place : rien
+  n'y glisse. ⚠️ Le fond de l'entrée active change par une transition de
+  couleur, il ne se déplace pas d'une ligne à l'autre.
+- **Au téléphone**, le trait des onglets glisse de l'un à l'autre
+  ([barre-onglets.md](barre-onglets.md)), et les deux temps du panneau de
+  navigation se succèdent en glissant : on entre par la droite, on ressort par
+  la gauche, comme on tourne une page. 8 px, 180 ms : la liste doit sembler
   *glisser*, pas voler à travers l'écran.
-- ⚠️ **Pas de `mode="wait"`** : le niveau sortant devrait finir avant que
-  l'entrant commence, et une navigation rapide interromprait la sortie —
-  l'entrant ne monterait jamais, **la barre resterait vide**. Les deux
-  niveaux se superposent dans une même cellule de grille.
-- ⚠️ **La clé désigne le NIVEAU, pas la section.** Avec le titre dans la clé
-  (`section:Siège`), passer d'une section à l'autre la changerait alors
-  qu'on reste au niveau 2, et deux transitions se chevaucheraient.
-- ⚠️ **Pas de `layoutId` sur le fond de l'entrée active.** Un fond qui glisse
-  d'une ligne à l'autre est joli, mais ce nœud traverserait le changement de
-  niveau géré par `AnimatePresence` : Framer le déplacerait entre deux parents
-  dont l'un se démonte, et **les icônes disparaîtraient en naviguant**. Une
-  transition d'opacité ne peut pas casser.
-- ⚠️ **`MotionConfig reducedMotion="user"`** à la racine
-  ([main.tsx](src/main.tsx)) : Framer Motion ne respecte **pas**
-  `prefers-reduced-motion` par défaut. Sans cette ligne, chaque animation
-  devrait le gérer une par une, et la première oubliée passerait inaperçue.
+- ⚠️ **L'entrant n'attend pas que le sortant ait fini** : une navigation rapide
+  interromprait la sortie, et l'entrant ne monterait jamais. Les deux se
+  croisent, le sortant hors du flux.
 
 ## ⚠️ Un seul contour au focus
 
