@@ -8,10 +8,9 @@ import { useNotifier } from '../ui/Notification';
 // l'écran : il reçoit les exports du compte suivi, les applique (`appliquer`,
 // App.tsx `rafraichirCompte`) et l'annonce. Sur le site : inerte.
 //
-// ⚠️ **`complet` après le choix d'un invocateur seulement** : tout s'importe
-// (prépa RTA, siège, « Mon compte »). Les exports suivants du même
-// invocateur mettent à jour « Mon compte », remplissent les pages vides et
-// actualisent les pleines (prépa RTA, siège, arène), travail gardé.
+// Sur une page vide, tout s'importe (prépa RTA, siège, « Mon compte ») ; sinon
+// « Mon compte » se met à jour, les pages vides se remplissent et les pleines
+// s'actualisent (prépa RTA, siège, arène), travail gardé.
 //
 // ⚠️ **`pret` seulement une fois les monstres chargés ET le compte conservé
 // relu** (App.tsx) : appliqué plus tôt, l'export donnerait une box vide
@@ -35,7 +34,8 @@ export default function SuiviSwex({
   incomplete,
   sansDimension,
 }: {
-  appliquer: (texte: string, complet: boolean, nouveau: boolean) => { ok: boolean; nom: string | null };
+  // `tout` : l'import complet d'une page vide.
+  appliquer: (texte: string, nouveau: boolean, fichier: string) => { ok: boolean; nom: string | null; tout: boolean };
   appliquerDimension: (saison: Record<string, any>, recents: unknown[]) => number;
   appliquerEquipes: (texte: string) => boolean;
   pret: boolean;
@@ -71,13 +71,12 @@ export default function SuiviSwex({
     const s = swex();
     if (!s || !pret) return;
     const desabonner = s.surExport((exp) => {
-      const complet = exp.complet === true;
-      const r = appliquerRef.current(exp.texte, complet, exp.nouveau);
+      const r = appliquerRef.current(exp.texte, exp.nouveau, exp.fichier);
       // Illisible (à moitié écrit ?) : rien n'est marqué lu, le prochain
       // changement du fichier le redonnera.
       if (!r.ok) return;
       s.lu(exp.modifie);
-      if (exp.nouveau || complet) notifier({ message: messageExportSwex(r.nom, complet, textesVivants.current) });
+      if (exp.nouveau) notifier({ message: messageExportSwex(r.nom, r.tout, textesVivants.current) });
     });
     const desabonnerDimension = s.surDimension((dim) => {
       const n = appliquerDimensionRef.current(dim.saison, dim.recents);
@@ -99,8 +98,8 @@ export default function SuiviSwex({
   return null;
 }
 
-// L'annonce d'un export appliqué : chargé en entier (choix d'un invocateur),
+// L'annonce d'un export appliqué : chargé en entier (une page vide),
 // ou « Mon compte » mis à jour.
-export function messageExportSwex(nom: string | null, complet: boolean, t: Dictionnaire): string {
-  return complet ? t.application.exportCharge(nom) : t.application.exportMisAJour(nom);
+export function messageExportSwex(nom: string | null, tout: boolean, t: Dictionnaire): string {
+  return tout ? t.application.exportCharge(nom) : t.application.exportMisAJour(nom);
 }

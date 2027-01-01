@@ -15,6 +15,7 @@ renvoie au lieu de les redécrire.
 | `src/components/FenetreImport.tsx`, `src/lib/fenetreImport.ts`, la fenêtre « Importer » de Mes équipes et de l'Optimizer | [feat-fenetre-import.md](feat-fenetre-import.md) |
 | `src/i18n/`, `src/hooks/useLangue.ts`, `scripts/lib/regleTexteEnDur.mjs`, un texte affiché, le réglage « Langue » | [feat-langues.md](feat-langues.md) |
 | `src/lib/session.ts`, `src/lib/sessionOptimizer.ts`, `src/hooks/useSessionEnCours.ts`, « Sauvegarder la session » | [feat-sauvegarde-session.md](feat-sauvegarde-session.md) |
+| `bureau/travaux.ts`, le changement de compte dans l'application de bureau | [feat-travail-par-compte.md](feat-travail-par-compte.md) |
 
 ## Documents
 
@@ -28,6 +29,7 @@ renvoie au lieu de les redécrire.
 | [feat-fenetre-import.md](feat-fenetre-import.md) | La **fenêtre d'import** partagée par Mes équipes et l'Optimizer : sources (decks du jeu, Mes équipes, Optimizer, recommandations), filtre par contenu, sélection d'équipes, de blocs ou de monstres, conflits, ce que produit l'import. |
 | [feat-recherche-clavier.md](feat-recherche-clavier.md) | La navigation au clavier des **barres de recherche à suggestions** (↑/↓, Entrée sur l'élément surligné, Échap). Implémentation unique dans [useComboboxNav.ts](../../../src/hooks/useComboboxNav.ts), partagée par tous les champs de recherche. |
 | [feat-sauvegarde-session.md](feat-sauvegarde-session.md) | La **sauvegarde de session** : ses accès (barre du haut, Ctrl+S, Paramètres, palette), la session en cours de l'application de bureau, le format `swblacksmith/session` (compte, travail, réglages, état des outils), ce qu'il refuse à la relecture, et où déclarer une clé nouvelle. |
+| [feat-travail-par-compte.md](feat-travail-par-compte.md) | Dans l'application de bureau, **chaque compte garde son travail** : ce qui est propre à un compte ou commun, le rangement et la reprise au changement de compte, la conservation. |
 
 Voir aussi, hors de ce dossier :
 

@@ -93,13 +93,11 @@ export function parseAccountWizardName(src: AccountSource): string | null {
 // l'exclusion manuelle de runes de l'Optimizer uniquement dans ce second
 // cas : des sélections qui référencent des monstres/runes d'un AUTRE compte
 // n'ont plus de sens, alors qu'un simple réexport garde les mêmes ids).
-// ⚠️ Racine `wizard_id`, pas `wizard_info.wizard_id` : les deux existent
-// dans un export réel et portent la même valeur, mais la racine est plus
-// courte à lire et déjà utilisée ailleurs dans le format SWEX (`tvalue`, cf.
-// ci-dessus).
+// Racine `wizard_id`, sinon `wizard_info.wizard_id` : les deux existent dans un
+// export réel et portent la même valeur.
 export function parseWizardId(src: AccountSource): number | null {
   const data = parseAccountSource(src);
-  const id = Number(data?.wizard_id);
+  const id = Number(data?.wizard_id ?? data?.wizard_info?.wizard_id);
   return Number.isFinite(id) && id > 0 ? id : null;
 }
 

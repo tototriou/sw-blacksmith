@@ -25,6 +25,7 @@ import SidebarSearch from './components/SidebarSearch';
 import MobileNotice from './components/MobileNotice';
 import { loadAccount, saveAccount } from './lib/accountStore';
 import {
+  CLES_COMMUNES,
   CLES_SESSION,
   compteDeSession,
   composerSession,
@@ -84,7 +85,7 @@ import { DirectSwexContext, useCompteDirect } from './hooks/useCompteDirect';
 import { useMarqueursJeu } from './hooks/useMarqueursJeu';
 import ChangementCompteDialog from './components/ChangementCompteDialog';
 import EchecLangue from './components/EchecLangue';
-import { GardeChangementCompte } from './hooks/useEtatSwex';
+import { OuvrirInvocateur } from './hooks/useEtatSwex';
 import { estBureau, messageEchecChargement, messageEchecSession, selonSupport, sessionBureau, swex, type EchecSession } from './lib/bureau';
 import { ArtifactDetail, CraftLine, Monster, RelicDetail, RuneDetail } from './types';
 import { useMonsters } from './hooks/useMonsters';
@@ -296,7 +297,7 @@ function Application() {
       if (resultat.rapport.compteVide) return;
       compteReimporteRef.current = { box, runes };
       if (resultat.stockage !== optimizerLists) optimizerLists.replaceAfterRevalidation(resultat.stockage);
-      optimizer.appliquerReverificationMembres(resultat.stockage, resultat.rapport, data, runeIds);
+      garderCriteres(() => optimizer.appliquerReverificationMembres(resultat.stockage, resultat.rapport, data, runeIds));
       if (resultat.rapport.messages.length > 0) {
         setImportMsg((prev) => ({
           ok: prev?.ok ?? true,
@@ -307,17 +308,30 @@ function Application() {
     } else {
       stockageAvantImportRef.current = null;
       compteReimporteRef.current = { box, runes };
-      optimizer.resetSearch('compte');
+      garderCriteres(() => optimizer.resetSearch('compte'));
     }
   }, [box, runes, artifacts]);
+  // Le premier export reçu après être revenu sur un compte n'efface pas les
+  // critères de l'Optimizer qu'on vient de reprendre : c'est le même joueur, qui
+  // s'est reconnecté. Une rune imposée partie entre-temps est oubliée.
+  const criteresAGarder = useRef(false);
+  function garderCriteres(effacer: () => void) {
+    const photo = criteresAGarder.current ? photoOptimizer(optimizer) : null;
+    criteresAGarder.current = false;
+    effacer();
+    if (!photo) return;
+    const presentes = new Set(runes.map((r) => r.id));
+    const imposees = Object.entries(photo.lockedRunes as Record<string, number>).filter(([, id]) => presentes.has(id));
+    restaurerOptimizer(optimizer, { ...photo, lockedRunes: Object.fromEntries(imposees) });
+  }
 
   // Identité du DERNIER compte importé cette session (`wizard_id`, voir
   // parseWizardId) — comparée dans `appliquerImport` pour réinitialiser
   // l'exclusion manuelle de runes de l'Optimizer UNIQUEMENT sur un compte
   // réellement différent, jamais sur un simple réexport (même wizard_id,
   // seule la date d'export change). `null` : rien d'importé pour l'instant
-  // cette session (ne couvre pas un compte hydraté depuis le stockage local
-  // d'une session précédente — non persisté, cf. `appliquerImport`).
+  // cette session. Relu avec le compte conservé (`StoredAccount.wizardId`).
+  // C'est aussi le nom sous lequel son travail se range (`changerDeCompte`).
   const wizardIdRef = useRef<number | null>(null);
 
   // Box telle que sortie de l'extracteur, avant résolution en monstres. C'est
@@ -618,6 +632,7 @@ function Application() {
         setArtefactsRta(rec.artefactsRta ?? null);
         setAccountExportedAt(rec.exportedAt);
         setAccountName(rec.wizardName ?? null);
+        wizardIdRef.current = rec.wizardId ?? null;
       }
       setAccountHydrating(false);
     });
@@ -680,6 +695,21 @@ function Application() {
   }
 
   function importAccount(text: string) {
+    // Application de bureau : le fichier d'un AUTRE compte ne remplace rien, il
+    // fait changer de compte.
+    const data = sessionBureau() ? parseAccountSource(text) : null;
+    const id = data ? parseWizardId(data) : null;
+    if (data && id !== null && parseAccountBox(data, textes).monsters?.length) {
+      void changeDeCompte(String(id)).then((change) => {
+        if (change) void changerDeCompte({ id: String(id), nom: parseAccountWizardName(data) }, { importe: text });
+        else confirmerImport(text);
+      });
+      return;
+    }
+    confirmerImport(text);
+  }
+
+  function confirmerImport(text: string) {
     if (aDesEquipes()) {
       setImportEnAttente(text);
       return;
@@ -705,9 +735,9 @@ function Application() {
   }
 
   // L'import COMPLET d'un export déjà parsé : prépa RTA, siège et « Mon
-  // compte ». Partagé par l'import manuel et par le dossier SW Exporter
-  // après le choix d'un invocateur — qui, lui, ne pose pas la question de
-  // conservation (`demanderConservation`) : le dossier est un réglage.
+  // compte ». Partagé par l'import manuel et par le dossier SW Exporter sur
+  // une page vide — qui, lui, ne pose pas la question de conservation
+  // (`demanderConservation`) : le dossier est un réglage.
   // L'arène dimensionnelle n'en vient pas : sa box est tenue par le plugin
   // SWEX, lue par l'application de bureau (`appliquerDimension`). Rend `false`
   // si l'export n'avait rien à importer (rien n'est touché).
@@ -870,6 +900,7 @@ function Application() {
         runeMarkerLabels: markerLabels,
         exportedAt: exporte,
         wizardName: nomJoueur,
+        wizardId,
         arenaDecks: decksArene,
         decksEnregistres: decksDuCompte,
         artefactsRta: artefactsRtaDuCompte,
@@ -878,8 +909,8 @@ function Application() {
   }
 
   // Le dossier SW Exporter : un export du compte suivi, appliqué selon
-  // `planExportSuivi` (lib/applyAccount.ts) — tout après le choix d'un
-  // invocateur ou sur une page sans compte ni équipes ; sinon « Mon compte »
+  // `planExportSuivi` (lib/applyAccount.ts) — tout sur une page sans compte
+  // ni équipes ; sinon « Mon compte »
   // (export nouveau), chaque page VIDE remplie de l'export, et chaque page
   // PLEINE actualisée : ce qui vient du jeu suit, le travail de
   // l'utilisateur reste (lib/suiviExport.ts). Pas de question de
@@ -887,18 +918,27 @@ function Application() {
   // `ok: false` — fichier illisible (à moitié écrit ?) ou sans box : rien
   // n'est touché, et l'export n'est pas marqué lu (bureau/swex.ts le
   // redonnera au prochain changement).
-  function rafraichirCompte(text: string, complet: boolean, nouveau: boolean): { ok: boolean; nom: string | null } {
+  // ⚠️ `fichier` (un export du dossier) : celui d'un autre compte que l'affiché
+  // ne s'y mêle jamais, il fait changer de compte. Le cas d'un changement
+  // interrompu : l'app fermée avant d'avoir redémarré.
+  function rafraichirCompte(text: string, nouveau: boolean, fichier?: string): { ok: boolean; nom: string | null; tout: boolean } {
+    const rien = { ok: false, nom: null, tout: false };
     const data = parseAccountSource(text);
-    if (!data) return { ok: false, nom: null };
+    if (!data) return rien;
     const compte = preparerCompte(data);
-    if (compte.boxItems.length === 0) return { ok: false, nom: null };
-    const plan = planExportSuivi({ complet, nouveau, aCompte: box.length > 0, aDesEquipes: aDesEquipes(), contenus: contenusPages(), jamaisSuivies: pagesJamaisSuivies() });
+    if (compte.boxItems.length === 0) return rien;
+    const id = parseWizardId(data);
+    if (fichier && id !== null && wizardIdRef.current !== null && id !== wizardIdRef.current) {
+      void changerDeCompte({ id: String(id), nom: compte.nomJoueur }, { fichier });
+      return rien;
+    }
+    const plan = planExportSuivi({ nouveau, aCompte: box.length > 0, aDesEquipes: aDesEquipes(), contenus: contenusPages(), jamaisSuivies: pagesJamaisSuivies() });
     if (plan.tout) appliquerTout(data, compte, false);
     else {
       suivrePages(data, plan.pages, plan.actualiser);
       if (plan.compte) appliquerCompte(data, compte);
     }
-    return { ok: true, nom: compte.nomJoueur };
+    return { ok: true, nom: compte.nomJoueur, tout: plan.tout };
   }
 
   // Les équipes du jeu, changées pendant la partie (le plugin SWEX) : les pages s'actualisent
@@ -907,8 +947,8 @@ function Application() {
   function appliquerEquipes(text: string): boolean {
     const data = parseAccountSource(text);
     if (!data) return false;
-    const plan = planExportSuivi({ complet: false, nouveau: true, aCompte: box.length > 0, aDesEquipes: aDesEquipes(), contenus: contenusPages(), jamaisSuivies: [] });
-    if (plan.tout) return rafraichirCompte(text, false, true).ok;
+    const plan = planExportSuivi({ nouveau: true, aCompte: box.length > 0, aDesEquipes: aDesEquipes(), contenus: contenusPages(), jamaisSuivies: [] });
+    if (plan.tout) return rafraichirCompte(text, true).ok;
     suivrePages(data, plan.pages, plan.actualiser);
     return true;
   }
@@ -1034,7 +1074,12 @@ function Application() {
   // en mémoire, sinon il faudrait réimporter le même fichier pour rien.
   function persistCurrentAccount() {
     if (rawBoxRef.current.length === 0 && runes.length === 0 && artifacts.length === 0) return;
-    void saveAccount({
+    void saveAccount(compteEnMemoire());
+  }
+
+  // Le compte affiché, tel qu'il s'enregistre.
+  function compteEnMemoire() {
+    return {
       box: rawBoxRef.current,
       runes,
       artifacts,
@@ -1045,10 +1090,11 @@ function Application() {
       runeMarkerLabels,
       exportedAt: accountExportedAt,
       wizardName: accountName,
+      wizardId: wizardIdRef.current,
       ...(arenaDecks ? { arenaDecks } : {}),
       ...(decksEnregistres ? { decksEnregistres } : {}),
       ...(artefactsRta ? { artefactsRta } : {}),
-    });
+    };
   }
 
   // « Sauvegarder la session » (docs/02-app/transverse/) : tout
@@ -1098,52 +1144,83 @@ function Application() {
       versionApp: __APP_VERSION__,
       stockage: Object.fromEntries(CLES_SESSION.map((cle) => [cle, lireTravail(cle)])),
       equipes: equipesEnregistrees.equipes,
-      compte: compteDeSession(
-        {
-          exportedAt: accountExportedAt,
-          wizardName: accountName,
-          box: rawBoxRef.current,
-          runes,
-          artifacts,
-          relics,
-          crafts,
-          usedRuneIds,
-          relicUsageById,
-          runeMarkerLabels,
-          ...(arenaDecks ? { arenaDecks } : {}),
-          ...(decksEnregistres ? { decksEnregistres } : {}),
-          ...(artefactsRta ? { artefactsRta } : {}),
-        },
-        maintenant
-      ),
+      compte: compteDeSession(compteEnMemoire(), maintenant),
       memoire: photographierMemoire(),
       optimizer: photoOptimizer(optimizer),
     });
   }
 
-  // Changer de compte (application de bureau : choisir un autre invocateur
-  // du dossier SW Exporter) remplace prépa RTA, siège et « Mon compte ».
-  // Si le travail a changé depuis la dernière sauvegarde, on propose d'abord
+  // Avant de REMPLACER un travail que rien ne garde : charger une session
+  // (`motif` 'session'), ou quitter un compte que l'app ne sait pas nommer
+  // ('compte'). S'il a changé depuis la dernière sauvegarde, on propose d'abord
   // de sauvegarder (`ChangementCompteDialog`) ; `changementCompte` garde le
   // changement le temps de la réponse.
-  // ⚠️ La même garde avant de CHARGER une session (`motif` 'session') : elle
-  // remplace tout le travail, comme un changement de compte.
   const empreinteSauvegardeRef = useRef<string | null>(null);
   const [changementCompte, setChangementCompte] = useState<{ changer: () => void; motif: 'compte' | 'session' } | null>(null);
-  function avantChangementCompte(changer: () => void, motif: 'compte' | 'session' = 'compte') {
+  function avantChangementCompte(changer: () => void, motif: 'compte' | 'session') {
     // Ce que le changement remplacerait — ce qui serait perdu.
-    const aDuTravail =
-      Object.keys(rta.state.entries).length > 0 || siegeDef.state.teams.length > 0 || siegeOff.state.teams.length > 0 ||
-      areneDef.state.teams.length > 0 || areneOff.state.teams.length > 0 || areneInter.state.teams.length > 0 ||
-      areneDimDef.state.teams.length > 0 || areneDimOff.state.teams.length > 0;
+    const aDuTravail = aDesEquipes() || equipesEnregistrees.equipes.length > 0 || optimizerLists.members.length > 0 || optimizerLists.teams.length > 0;
     const empreinte = empreinteTravail(sessionCourante(new Date()));
     if (travailNonSauvegarde(empreinte, empreinteSauvegardeRef.current, aDuTravail)) setChangementCompte({ changer, motif });
     else changer();
   }
-  // La garde lit la DERNIÈRE version ; le fournisseur, lui, ne change pas.
-  const avantChangementCompteRef = useRef(avantChangementCompte);
-  avantChangementCompteRef.current = avantChangementCompte;
-  const gardeChangementCompte = useCallback((changer: () => void) => avantChangementCompteRef.current(changer), []);
+
+  // Changer de compte (application de bureau, docs/02-app/transverse/
+  // feat-travail-par-compte.md) : le travail du compte affiché est rangé à son
+  // nom, et la page redémarre sur celui du compte choisi (main.tsx) — ou vide,
+  // s'il n'en a pas, et son export la remplit. ⚠️ **Rien ne se perd** : un
+  // travail qui n'a pas pu être rangé ne change pas de compte.
+  async function changerDeCompte(vers: { id: string; nom: string | null }, source: { fichier: string } | { importe: string }) {
+    const pont = sessionBureau();
+    if (!pont) return;
+    if (sauvegardeIndisponible) {
+      notifier({ message: sauvegardeIndisponible });
+      return;
+    }
+    const depart = await compteAffiche();
+    const partir = () => {
+      void (async () => {
+        const r = await pont.changerCompte({
+          depart: depart === null ? null : { id: depart, texte: ecrireSession(sessionCouranteRef.current(new Date())) },
+          vers,
+          fichier: 'fichier' in source ? source.fichier : null,
+          importe: 'importe' in source ? source.importe : null,
+          communs: JSON.stringify(Object.fromEntries(CLES_COMMUNES.map((cle) => [cle, lireTravail(cle)]))),
+        });
+        if (r?.issue === 'pret') location.reload();
+        else if (r?.issue === 'echec') setEchecSession(r);
+      })();
+    };
+    if (depart === null) avantChangementCompte(partir, 'compte');
+    else partir();
+  }
+
+  // L'identifiant du compte affiché. Un compte conservé avant que l'app ne le
+  // retienne est celui de l'invocateur suivi, dont un export a été appliqué.
+  async function compteAffiche(): Promise<string | null> {
+    if (wizardIdRef.current !== null) return String(wizardIdRef.current);
+    if (box.length === 0) return null;
+    const etat = await swex()?.etat();
+    return (etat?.dernierLu != null && etat.exports.find((e) => e.fichier === etat.fichier)?.id) || null;
+  }
+
+  // Passer au compte `id` change-t-il de compte ? Non s'il est affiché. Rien à
+  // l'écran et aucun travail gardé à son nom : non plus, il s'installe ici.
+  async function changeDeCompte(id: string): Promise<boolean> {
+    const affiche = await compteAffiche();
+    if (affiche !== null) return affiche !== id;
+    return box.length > 0 || aDesEquipes() || (await sessionBureau()?.compteGarde(id)) === true;
+  }
+
+  // Un invocateur choisi (carte du compte, Réglages). Sans changement de compte,
+  // son export est seulement suivi.
+  const ouvrirInvocateur = useGestionnaire((e: { fichier: string; nom: string; id: string }) => {
+    void (async () => {
+      // Le compte conservé se relit encore : `changerDeCompte` le dit.
+      if (sauvegardeIndisponible || (await changeDeCompte(e.id))) await changerDeCompte({ id: e.id, nom: e.nom }, { fichier: e.fichier });
+      else await swex()?.choisirInvocateur(e.fichier);
+    })();
+  });
   async function sauvegarderPuisChanger() {
     const changer = changementCompte?.changer;
     setChangementCompte(null);
@@ -1224,19 +1301,38 @@ function Application() {
   const [empreinteAPoser, setEmpreinteAPoser] = useState(false);
   useEffect(() => {
     const chargee = sessionChargee();
-    if (!chargee || accountHydrating || chargementRepris.current) return;
+    if (!chargee || accountHydrating || allMonsters.length === 0 || chargementRepris.current) return;
     chargementRepris.current = true;
     const c = textes.donnees.chargement;
     const avertissements = chargee.avertissements.map((a) =>
-      (a === 'comptePerime' ? c.comptePerime : a === 'optimizerIllisible' ? c.optimizerIllisible : c.equipesIllisibles(a.nombre)));
+      (typeof a === 'string' ? c[a] : c.equipesIllisibles(a.nombre)));
     if (chargee.optimizer) {
       const laisses = restaurerOptimizer(optimizer, chargee.optimizer);
       if (laisses.length) avertissements.push(c.optimizerLaisses(laisses.join(', ')));
     }
     setAvertissementsChargement(avertissements);
-    notifier({ message: textes.donnees.sessionChargee(chargee.nom) });
-    setEmpreinteAPoser(true);
-  }, [accountHydrating, optimizer, notifier, textes]);
+    const { origine } = chargee;
+    if (origine.motif === 'session') {
+      notifier({ message: textes.donnees.sessionChargee(chargee.nom ?? '') });
+      setEmpreinteAPoser(true);
+      return;
+    }
+    // ⚠️ Pas d'empreinte : le travail repris n'est pas forcément dans un fichier
+    // de session, « Charger… » doit encore proposer de l'y mettre.
+    if (origine.repris) {
+      criteresAGarder.current = true;
+      notifier({ message: textes.application.travailRepris(chargee.nom) });
+    }
+    if (origine.importe) setImporteAAppliquer(origine.importe);
+  }, [accountHydrating, allMonsters.length, optimizer, notifier, textes]);
+  // Le fichier importé à la main qui a fait changer de compte, au rendu d'APRÈS
+  // la reprise : il s'applique au travail repris, comme un nouvel export.
+  const [importeAAppliquer, setImporteAAppliquer] = useState<string | null>(null);
+  useEffect(() => {
+    if (importeAAppliquer === null) return;
+    setImporteAAppliquer(null);
+    rafraichirCompte(importeAAppliquer, true);
+  }, [importeAAppliquer]);
   // Le rendu APRÈS la reprise : l'Optimizer rejoué y est à l'écran.
   const sessionCouranteRef = useRef(sessionCourante);
   sessionCouranteRef.current = sessionCourante;
@@ -1739,8 +1835,8 @@ function Application() {
 
   return (
     // Les deux accès au choix de l'invocateur (carte du compte, Réglages)
-    // passent par la garde du changement de compte.
-    <GardeChangementCompte.Provider value={gardeChangementCompte}>
+    // rangent le travail du compte affiché avant d'en changer.
+    <OuvrirInvocateur.Provider value={ouvrirInvocateur}>
     <DirectSwexContext.Provider value={direct}>
     <EquipesAreneContext.Provider value={equipesArene}>
     {/* Application de bureau : « Mise à jour prête · Redémarrer ». Inerte sur le site. */}
@@ -1992,7 +2088,11 @@ function Application() {
         {purgeGlobale && (
           <ConfirmDialog
             titre={textes.donnees.supprimerTitre}
-            message={selonSupport(textes.donnees.supprimerMessage, textes.donnees.supprimerMessageApplication)}
+            message={selonSupport(
+              textes.donnees.supprimerMessage,
+              textes.donnees.supprimerMessageBureau,
+              textes.donnees.supprimerMessageApplication,
+            )}
             libelleAction={textes.donnees.toutSupprimer}
             destructif
             onCancel={() => setPurgeGlobale(false)}
@@ -2017,7 +2117,7 @@ function Application() {
           <Modale
             onClose={() => setEchecSession(null)}
             labelledBy="echec-session-titre"
-            titre={textes.donnees.sessionEchec}
+            titre={echecSession.motif === 'rangement' ? textes.donnees.compteInchange : textes.donnees.sessionEchec}
             sousTitre={messageEchecSession(echecSession, textes)}
             icone={
               <span className="mt-0.5 flex-none rounded-lg bg-bad/15 p-2 text-bad">
@@ -2119,6 +2219,6 @@ function Application() {
     </div>
     </EquipesAreneContext.Provider>
     </DirectSwexContext.Provider>
-    </GardeChangementCompte.Provider>
+    </OuvrirInvocateur.Provider>
   );
 }

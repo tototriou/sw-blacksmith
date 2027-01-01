@@ -37,6 +37,8 @@ export const RELEASES: Release[] = [
       { kind: 'fix', scope: 'Mon compte', text: 'Au bureau, les marqueurs de runes changés en jeu se mettent à jour pendant la partie, même « Direct » coupé.' },
       { kind: 'fix', scope: 'Mon compte', text: 'Un marqueur renommé en jeu prend son nouveau nom sans reconnexion, une fois le plugin SW Blacksmith Live mis à jour.' },
       { kind: 'fix', scope: 'Mon compte', text: 'Au bureau, un fichier importé à la main s’affiche tout de suite, marqueurs compris, même si « Direct » était activé.' },
+      { kind: 'feat', scope: 'Mon compte', text: 'Au bureau, chaque compte garde son travail (RTA, siège, arènes, Optimizer, équipes) : change de compte, il t’attend au retour.' },
+      { kind: 'fix', scope: 'Application', text: 'Au bureau, charger une session reprend aussi « Mes équipes ».' },
       { kind: 'feat', scope: 'Mon compte', text: 'Artéfacts : le nouvel onglet « Tri » dit lesquels vendre pour libérer de la place, avec les règles à recopier en jeu.' },
       { kind: 'feat', scope: 'Siège', text: 'Siège et arène : la vitesse d’un monstre dit aussi s’il atteint le tick 4 (358) ou le tick 7 (205), ou combien il lui manque.' },
       { kind: 'feat', scope: 'Siège', text: '« Vérifier mes speed » accepte les ticks 4 et 7, et dit entre quels ticks est un monstre mal calé, avec les deux écarts.' },

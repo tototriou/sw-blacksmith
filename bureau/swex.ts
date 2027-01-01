@@ -6,11 +6,11 @@
 // sans « Garder mes données »), surveille le dossier et donne le texte de
 // l'export à la page (src/App.tsx, `rafraichirCompte`).
 //
-// ⚠️ **Import complet après un CHOIX seulement.** L'export qui suit le choix
-// d'un invocateur (ou d'un dossier qui en désigne un d'office) part
-// `complet` : la page remplace alors prépa RTA, siège et « Mon compte ». Les
-// exports suivants du même invocateur — chaque connexion au jeu — ne mettent
-// à jour que « Mon compte » : la prépa ne s'efface pas à chaque partie.
+// ⚠️ **La page décide seule de ce qu'elle fait d'un export** (`planExportSuivi`,
+// src/lib/applyAccount.ts) : tout, si elle est vide ; sinon ce qui vient du jeu,
+// le travail gardé. Suivre un AUTRE compte passe par `suivre`, que le changement
+// de compte appelle (bureau/session.ts) : la page redémarre sur le travail de ce
+// compte, et ne reçoit rien avant de s'être redite prête.
 //
 // ⚠️ **La page confirme ce qu'elle a appliqué** (`bureau:swex-lu`) : un export
 // à moitié écrit, illisible, n'avance pas « dernier export lu », et sera
@@ -70,7 +70,9 @@ import {
   lireReglage,
   pluginAMontrer,
   PluginLu,
+  changerDeSuivi,
   ReglageSwex,
+  RIEN_LU,
   StatutPlugin,
 } from './swexPur';
 import { cheminLive, enteteDuLive, heureExport, lireLive, LectureLive, lirePluginDe, pluginsInstalles } from './swexLive';
@@ -141,9 +143,6 @@ export function brancherSwex(fenetre: BrowserWindow, racine: string, preuve?: Pr
   let minuterie: ReturnType<typeof setTimeout> | null = null;
   let relance: ReturnType<typeof setTimeout> | null = null;
   let pagePrete = false;
-  // Le prochain export donné suit un choix : complet, jusqu'à ce que la page
-  // l'ait appliqué (`bureau:swex-lu`) — un export illisible le garde complet.
-  let complet = false;
   // Le direct : la dernière lecture du fichier live DONNÉE à la page, la
   // surveillance du dossier `SWBlacksmith`, et la file de ses lectures (une à la fois :
   // deux lectures croisées enverraient deux fois les mêmes lignes).
@@ -209,7 +208,7 @@ export function brancherSwex(fenetre: BrowserWindow, racine: string, preuve?: Pr
       const { donner: oui, nouveau } = aDonner(modifie, reglage.dernierLu, pageIncomplete);
       if (!oui) return;
       const texte = await promises.readFile(chemin, 'utf8');
-      envoyer('bureau:swex-export', { texte, modifie, nouveau, fichier, complet });
+      envoyer('bureau:swex-export', { texte, modifie, nouveau, fichier });
     } catch {
       /* fichier absent ou verrouillé : rien, le prochain changement redonnera */
     }
@@ -328,13 +327,10 @@ export function brancherSwex(fenetre: BrowserWindow, racine: string, preuve?: Pr
   // Donne à la page les équipes du jeu, si elles ont changé depuis les
   // dernières appliquées. Dans la file du direct : le même fichier, une lecture
   // à la fois.
-  // ⚠️ **Jamais avant l'import complet qui suit un choix** (`complet`) : la
-  // page porte encore l'autre compte. Elle les reçoit une fois l'export
-  // appliqué (`bureau:swex-lu`).
   function donnerEquipes(pageIncomplete = false) {
     fileDirect = fileDirect
       .then(async () => {
-        if (!pagePrete || complet) return;
+        if (!pagePrete) return;
         const { chemin } = await calculerDirect();
         if (!chemin) {
           suiviEquipes = null;
@@ -494,6 +490,9 @@ export function brancherSwex(fenetre: BrowserWindow, racine: string, preuve?: Pr
     }
   }
 
+  // Un export de CE dossier, jamais un chemin venu de la page.
+  const connu = (fichier: unknown): fichier is string => typeof fichier === 'string' && etat().exports.some((x) => x.fichier === fichier);
+
   ipcMain.handle('bureau:swex-etat', (e) => (deLaPage(e) ? etat() : null));
 
   // ⚠️ Après chaque CHOIX, l'état est aussi DIFFUSÉ : deux endroits de la page
@@ -515,30 +514,26 @@ export function brancherSwex(fenetre: BrowserWindow, racine: string, preuve?: Pr
         properties: ['openDirectory'],
         defaultPath: reglage.dossier ?? app.getPath('desktop'),
       });
-      if (r.canceled || !r.filePaths[0]) return etat();
+      if (r.canceled || !r.filePaths[0]) return null;
       dossier = r.filePaths[0];
     }
-    reglage = { dossier, fichier: null, dernierLu: null, dimensionLue: null, equipesLues: null, direct: reglage.direct };
-    // Un seul invocateur dans le dossier : c'est lui.
-    const seul = etat().exports;
-    if (seul.length === 1) reglage.fichier = seul[0].fichier;
-    complet = reglage.fichier !== null;
+    // Aucun invocateur suivi : la page choisit d'office celui d'un dossier qui
+    // n'en a qu'un (useEtatSwex.ts), par le même chemin qu'un choix au menu.
+    reglage = { ...changerDeSuivi(reglage, null, false), dossier };
     ecrire();
     surveiller();
-    void donner(false);
-    void donnerDimension();
     void suivreDirect(true);
     siegesChanges();
     historiqueChange();
     return repondre();
   });
 
+  // Suivre un invocateur SANS changer de compte : la page est vide, ou porte
+  // déjà son compte. Un autre compte passe par `bureau:compte-changer`.
   ipcMain.handle('bureau:swex-choisir-invocateur', (e, fichier: unknown) => {
     if (!deLaPage(e)) return null;
-    // Seulement un export de CE dossier : jamais un chemin venu de la page.
-    if (typeof fichier !== 'string' || !etat().exports.some((x) => x.fichier === fichier)) return etat();
-    reglage = { ...reglage, fichier, dernierLu: null, dimensionLue: null, equipesLues: null };
-    complet = true;
+    if (!connu(fichier)) return etat();
+    reglage = { ...reglage, fichier, ...RIEN_LU };
     ecrire();
     void donner(false);
     void donnerDimension();
@@ -551,13 +546,11 @@ export function brancherSwex(fenetre: BrowserWindow, racine: string, preuve?: Pr
   // ⚠️ **Un import manuel lâche l'invocateur suivi** (le dossier reste) : le
   // compte affiché n'est plus le sien. Le garder, c'était laisser son
   // prochain export remplacer « Mon compte » sous une prépa RTA et un siège
-  // venus du fichier — deux comptes mêlés, selon la page. Le rechoisir est
-  // un changement de compte comme un autre : import complet.
+  // venus du fichier — deux comptes mêlés, selon la page.
   ipcMain.handle('bureau:swex-aucun-invocateur', (e) => {
     if (!deLaPage(e)) return null;
     if (reglage.fichier === null) return etat();
-    reglage = { ...reglage, fichier: null, dernierLu: null, dimensionLue: null, equipesLues: null };
-    complet = false;
+    reglage = { ...reglage, fichier: null, ...RIEN_LU };
     ecrire();
     // ⚠️ Le fichier importé fait foi : le compte en direct et les marqueurs de
     // l'invocateur lâché quittent l'écran, sinon ils le couvriraient.
@@ -568,8 +561,7 @@ export function brancherSwex(fenetre: BrowserWindow, racine: string, preuve?: Pr
 
   ipcMain.handle('bureau:swex-oublier', (e) => {
     if (!deLaPage(e)) return null;
-    reglage = { dossier: null, fichier: null, dernierLu: null, dimensionLue: null, equipesLues: null, direct: reglage.direct };
-    complet = false;
+    reglage = { ...changerDeSuivi(reglage, null, false), dossier: null };
     ecrire();
     surveiller();
     void suivreDirect(true);
@@ -656,7 +648,6 @@ export function brancherSwex(fenetre: BrowserWindow, racine: string, preuve?: Pr
   ipcMain.on('bureau:swex-lu', (e, modifie: unknown) => {
     if (!deLaPage(e) || typeof modifie !== 'number' || !Number.isFinite(modifie)) return;
     reglage = { ...reglage, dernierLu: modifie };
-    complet = false;
     ecrire();
     // Ce que le jeu a changé depuis la connexion de cet export.
     donnerEquipes();
@@ -664,4 +655,19 @@ export function brancherSwex(fenetre: BrowserWindow, racine: string, preuve?: Pr
   });
 
   surveiller();
+
+  return {
+    // Le compte change (bureau/session.ts) : `fichier` devient l'export suivi,
+    // `null` pour un fichier importé à la main. `false` : pas un export de CE
+    // dossier, rien n'a changé. ⚠️ Plus rien ne part à la page jusqu'à ce que,
+    // redémarrée, elle se redise prête : elle porte encore l'autre compte.
+    suivre(fichier: string | null, repris: boolean): boolean {
+      if (fichier !== null && !connu(fichier)) return false;
+      pagePrete = false;
+      reglage = changerDeSuivi(reglage, fichier, repris);
+      ecrire();
+      return true;
+    },
+    connu,
+  };
 }

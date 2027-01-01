@@ -62,6 +62,47 @@ export function lireSessionRetenue(brut: unknown): string | null {
   return cheminSessionValide(o.chemin) ? o.chemin : null;
 }
 
+// La session en cours de chaque compte quitté (`parCompte` de `session.json`) :
+// identifiant → chemin.
+export function lireSessionsParCompte(brut: unknown): Record<string, string> {
+  const o = (brut && typeof brut === 'object' ? brut : {}) as Record<string, unknown>;
+  const p = (o.parCompte && typeof o.parCompte === 'object' ? o.parCompte : {}) as Record<string, unknown>;
+  return Object.fromEntries(Object.entries(p).filter((e): e is [string, string] => idCompteValide(e[0]) && cheminSessionValide(e[1])));
+}
+
+// L'identifiant d'un compte (`wizard_id`) : des chiffres. Il nomme le fichier
+// de son travail gardé.
+export function idCompteValide(v: unknown): v is string {
+  return typeof v === 'string' && /^\d{1,20}$/.test(v);
+}
+
+// Ce que la page demande en changeant de compte, relu avec méfiance.
+export interface DemandeCompte {
+  // Le compte quitté et son travail ; `null` : rien à ranger.
+  depart: { id: string; texte: string } | null;
+  vers: { id: string; nom: string | null };
+  // L'export du dossier SW Exporter à suivre, ou le texte d'un fichier importé
+  // à la main, que la page redémarrée appliquera.
+  fichier: string | null;
+  importe: string | null;
+  // Ce qui est commun aux comptes, rendu tel quel à la page redémarrée :
+  // conservation refusée, il ne vit que dans sa mémoire.
+  communs: string | null;
+}
+export function lireDemandeCompte(brut: unknown): DemandeCompte | null {
+  const o = (brut && typeof brut === 'object' ? brut : {}) as Record<string, unknown>;
+  const vers = (o.vers && typeof o.vers === 'object' ? o.vers : {}) as Record<string, unknown>;
+  if (!idCompteValide(vers.id)) return null;
+  let depart: DemandeCompte['depart'] = null;
+  if (o.depart !== null) {
+    const d = (typeof o.depart === 'object' ? o.depart : {}) as Record<string, unknown>;
+    if (!idCompteValide(d.id) || !texteSessionValide(d.texte)) return null;
+    depart = { id: d.id, texte: d.texte };
+  }
+  const texte = (v: unknown) => (typeof v === 'string' && v.length <= TAILLE_MAX ? v : null);
+  return { depart, vers: { id: vers.id, nom: texte(vers.nom) }, fichier: texte(o.fichier), importe: texte(o.importe), communs: texte(o.communs) };
+}
+
 // Le nom que la page propose : un nom de fichier, jamais un chemin.
 export function nomProposeValide(v: unknown): v is string {
   return typeof v === 'string' && v.length <= 200 && /^[^\\/:*?"<>|\0]+\.json$/i.test(v) && !/^\.+\.json$/i.test(v);

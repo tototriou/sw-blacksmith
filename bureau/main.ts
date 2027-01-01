@@ -168,14 +168,15 @@ function creerFenetre(preuve: TemoinsPreuve | undefined): BrowserWindow {
   // preuve, simulée.
   brancherMiseAJour(fenetre, preuve?.miseAJour);
   // Le dossier SW Exporter : « Mon compte » suit les exports.
-  brancherSwex(fenetre, RACINE, preuve?.swex);
+  const suiviSwex = brancherSwex(fenetre, RACINE, preuve?.swex);
   // La connexion à Discord (recommandations de siège) : la session du service,
   // gardée ici, jamais par la page.
   const discord = brancherDiscord(fenetre, { service: adresseService(process.env.SWBLACKSMITH_SERVICE_DISCORD), preuve });
   // La session en cours : « Sauvegarder » la réécrit, « Sauvegarder sous… »
   // la remplace. « Garder mes données » et « Tout supprimer » valent aussi
-  // pour la connexion à Discord.
-  brancherSession(fenetre, preuve?.session, discord);
+  // pour la connexion à Discord. Changer de compte y passe aussi, et fait suivre
+  // l'export du compte choisi.
+  brancherSession(fenetre, suiviSwex, preuve?.session, discord);
   // Les cœurs physiques, que le navigateur ne connaît pas : le nombre de
   // Workers de la recherche de runes en dérive.
   brancherCoeurs(fenetre);

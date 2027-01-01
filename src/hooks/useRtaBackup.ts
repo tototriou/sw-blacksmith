@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { RtaState } from '../types';
 import { RtaCategory } from './useRtaCategories';
+import { listeDeTextes } from '../lib/suiviExport';
 import { lireTravail, oublierLocal, saveLocal, usePersistence } from './usePersistence';
 
 // **Point de restauration de la prépa RTA** — l'instantané que pose
@@ -59,6 +60,7 @@ function load(cle = KEY): RtaBackup | null {
       state: {
         sections: Array.isArray(st.sections) ? st.sections.filter((s) => typeof s === 'string') : [],
         entries: st.entries,
+        ...(listeDeTextes(st.importes) ? { importes: st.importes } : {}),
       },
       categories: Array.isArray(o.categories) ? o.categories : [],
     };

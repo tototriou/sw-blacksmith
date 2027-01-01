@@ -1444,6 +1444,7 @@ export const en: Dictionnaire = {
     swexEnLecture: (date: string) => `Export of ${date} — reading…`,
     exportCharge: (nom: string | null) => `${nom ? `${nom}’s account` : 'Account'} loaded from SW Exporter`,
     exportMisAJour: (nom: string | null) => `${nom ? `${nom}’s account` : 'Account'} updated from SW Exporter`,
+    travailRepris: (nom: string | null) => `${nom ? `${nom}’s account` : 'Account'}: your work is back`,
     dimensionMiseAJour: (n: number) => `Dimensional Arena updated from SW Exporter: ${n} team${n > 1 ? 's' : ''}`,
   },
 
@@ -2110,6 +2111,7 @@ export const en: Dictionnaire = {
     compteEnChargement: 'Your account is still loading: saving waits until it is read again.',
     equipesEnChargement: 'Your saved teams are still loading: saving waits until they are read again.',
     sessionEchec: 'The session was not saved',
+    compteInchange: 'The account was not switched: your work could not be kept',
     stockagePlein:
       'Storage full: your latest changes are not saved and will be lost when you close the app. Export them, then delete what you no longer need.',
     sessionChargee: (nom: string) => `Session loaded · ${nom}`,
@@ -2128,6 +2130,7 @@ export const en: Dictionnaire = {
       avertissementsTexte: 'The rest of the session is loaded. This could not be restored:',
       comptePerime: 'The account in this save can no longer be read: import your SWEX export again.',
       optimizerIllisible: 'The Optimizer criteria could not be read.',
+      travailIllisible: 'The work kept for this account was unreadable: the app starts again from its export.',
       equipesIllisibles: (n: number) => (n === 1 ? 'One team of “My teams” could not be read: left out.' : `${n} teams of “My teams” could not be read: left out.`),
       optimizerLaisses: (champs: string) => `Optimizer criteria of another shape: ${champs}.`,
     },
@@ -2153,6 +2156,8 @@ export const en: Dictionnaire = {
     supprimerTitre: 'Delete all your data?',
     supprimerMessage:
       'RTA prep, siege teams, recommendations, custom monsters and imported account will be erased from this device. This cannot be undone.',
+    supprimerMessageBureau:
+      'RTA prep, teams, recommendations, custom monsters, imported account, Discord connection and the work kept for your other accounts will be erased from this device. This cannot be undone.',
     supprimerMessageApplication:
       'RTA prep, teams, recommendations, custom monsters, imported account and Discord connection will be erased from this device. This cannot be undone.',
     toutSupprimer: 'Delete all',
@@ -2184,7 +2189,7 @@ export const en: Dictionnaire = {
   changementCompte: {
     titre: 'Save your session?',
     texte:
-      'The SW Exporter account will replace your RTA prep, your siege and arena teams and your box. Changes made since your last save will be lost if you do not save.',
+      'The app can’t tell which account this work belongs to, so it can’t keep it by itself. The chosen account will replace your RTA prep, your teams and your box. Changes made since your last save will be lost if you do not save.',
     sansSauvegarder: 'Switch without saving',
     sauvegarderEtChanger: 'Save and switch',
     session: {

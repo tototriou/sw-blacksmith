@@ -333,8 +333,8 @@ le tient : les pages **prépa RTA, siège et arène** suivent pendant la partie,
   `swex.json`) : au lancement, ce qui a changé app fermée lui est donné.
 - ⚠️ **Toujours après l'export** : celui du disque est d'avant elles. Une page
   incomplète, que l'export déjà lu vient de remplir, les reçoit même déjà
-  appliquées ; et tant que l'import complet qui suit un choix d'invocateur n'est
-  pas appliqué, rien ne part — la page porte encore l'autre compte.
+  appliquées ; et après un changement de compte, rien ne part avant que la page
+  redémarrée se redise prête — elle porte encore l'autre compte.
 - Sans changement depuis la connexion, rien ne part : l'export dit tout.
 
 ### Les marqueurs de runes — [bureau/swexMarqueurs.ts](bureau/swexMarqueurs.ts)

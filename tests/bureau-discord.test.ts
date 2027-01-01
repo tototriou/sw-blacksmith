@@ -98,7 +98,7 @@ export default async function testBureauDiscord() {
     'un corps trop gros répond 413, avant le refus d\'une route ou d\'un corps (400)');
   ok(!/session/.test(preload.slice(preload.indexOf('discord:'))), 'la page ne reçoit jamais la session');
   const main = sansCommentaires(readFileSync('bureau/main.ts', 'utf8'));
-  ok(/brancherSession\(fenetre, preuve\?\.session, discord\)/.test(main), '« Garder mes données » et « Tout supprimer » suivis par la connexion');
+  ok(/brancherSession\(fenetre, suiviSwex, preuve\?\.session, discord\)/.test(main), '« Garder mes données » et « Tout supprimer » suivis par la connexion');
   const session = sansCommentaires(readFileSync('bureau/session.ts', 'utf8'));
   ok(/suivre\?\.retenir\(oui\)/.test(session) && /suivre\?\.oublier\(\)/.test(session), 'la session relaie les deux signaux');
 }

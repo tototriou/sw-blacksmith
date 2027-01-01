@@ -432,6 +432,7 @@ import testDiscordMobile from './discord-mobile.test';
 import testMiseAJourMobile from './mise-a-jour-mobile.test';
 import testSession from './session.test';
 import { testAllerRetourSession, testChargementSession, testMessageEchecChargement, testRestaurerOptimizer } from './chargement-session.test';
+import { testTravailParCompte } from './travail-par-compte.test';
 import { testOptimizerPointAllerRetourComplet, testOptimizerPointMemoireMemeGeste, testOptimizerPointLectureDefensive, testOptimizerPointSessionRelue,
   testOptimizerPointRepriseRattachement, testOptimizerPointRepriseCompteVide, testOptimizerPointSuppressionConservation,
   testOptimizerPointSessionIllisibleConserve } from './optimizer-backup.test';
@@ -1546,6 +1547,7 @@ const VERIFICATIONS: [string, () => void | Promise<void>][] = [
   ['testAllerRetourSession', testAllerRetourSession],
   ['testRestaurerOptimizer', testRestaurerOptimizer],
   ['testMessageEchecChargement', testMessageEchecChargement],
+  ['testTravailParCompte', testTravailParCompte],
   ['testOptimizerImportActionDemontee', testOptimizerImportActionDemontee],
   ['testOptimizerImportNavigation', testOptimizerImportNavigation],
   ['testOptimizerImportRtaRecoBranchement', testOptimizerImportRtaRecoBranchement],
